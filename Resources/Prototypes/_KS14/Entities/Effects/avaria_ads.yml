@@ -1,0 +1,16 @@
+- type: entity
+  id: KsAvariaAdsImpactEffect
+  categories: [ HideSpawnMenu ]
+  name: defense battery impact
+  components:
+  - type: PointLight
+    radius: 15
+    energy: 15
+    color: "#ffb870"
+  - type: LightFade
+    duration: 0.8
+  - type: TimedDespawn
+    lifetime: 0.8
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/explosion4.ogg

@@ -1,0 +1,12 @@
+- type: entity
+  parent: BaseGameRule
+  id: KsAvariaAds
+  components:
+  - type: KsAvariaThreat
+    announcement: ks-avaria-ads-warning
+  - type: KsAvariaAds
+  - type: KsAvariaRelayNetwork
+    requiredItems: 12
+    additionalItemsPerLostRelay: 3
+    minimumRelays: 1
+    itemPool: [Crowbar, Screwdriver, Multitool, PowerCellSmall]

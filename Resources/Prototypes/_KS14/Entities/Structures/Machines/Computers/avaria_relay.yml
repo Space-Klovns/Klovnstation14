@@ -1,0 +1,19 @@
+- type: entity
+  parent: BaseComputerAiAccess
+  id: KsAvariaRelayComputer
+  name: communications relay computer
+  description: Repairs and operates a long-range communications relay.
+  components:
+  - type: Computer
+    board: KsAvariaRelayCircuitboard
+  - type: KsAvariaRelay
+  - type: ActivatableUI
+    key: enum.KsAvariaRelayUiKey.Key
+  - type: ActivatableUIRequiresAnchor
+  - type: ActivatableUIRequiresVision
+  - type: UserInterface
+    interfaces:
+      enum.KsAvariaRelayUiKey.Key:
+        type: KsAvariaRelayBoundUserInterface
+      enum.WiresUiKey.Key:
+        type: WiresBoundUserInterface

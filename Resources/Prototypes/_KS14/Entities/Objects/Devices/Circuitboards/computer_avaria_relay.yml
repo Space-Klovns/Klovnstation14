@@ -1,0 +1,10 @@
+- type: entity
+  parent: BaseComputerCircuitboard
+  id: KsAvariaRelayCircuitboard
+  name: communications relay computer board
+  description: A printed circuit board for a communications relay computer.
+  components:
+  - type: Sprite
+    state: cpu_command
+  - type: ComputerBoard
+    prototype: KsAvariaRelayComputer
