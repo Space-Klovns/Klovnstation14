@@ -10,6 +10,8 @@
     events:
     - KsAvariaWireMalfunction
     - KsAvariaChemicalFireMalfunction
+  - type: KsAvariaDirector
+    threats: [KsAvariaAsteroid, KsAvariaAds]
 
 - type: gamePreset
   id: KsAvaria
@@ -20,6 +22,7 @@
   supportedMaps: KsAvariaMapPool
   rules:
   - KsAvariaRule
+  - KsAvariaTraitorRule
 
 - type: gameMapPool
   id: KsAvariaMapPool

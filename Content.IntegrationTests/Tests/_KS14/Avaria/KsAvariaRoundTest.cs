@@ -25,6 +25,11 @@ public sealed class KsAvariaRoundTest : GameTest
             var ticker = SEntMan.System<GameTicker>();
             var rule = ticker.AddGameRule(Rule);
             Assert.That(ticker.StartGameRule(rule), Is.True);
+            var director = SEntMan.GetComponent<KsAvariaDirectorComponent>(rule);
+            Assert.That(director.SelectedThreat, Is.Not.Null);
+            var threat = director.SelectedThreat!.Value;
+            Assert.That(SEntMan.HasComponent<KsAvariaAsteroidComponent>(threat) || SEntMan.HasComponent<KsAvariaAdsComponent>(threat), Is.True);
+            Assert.That(ticker.IsGameRuleActive(threat), Is.False, "the threat starts after the preparation period");
             foreach (var lateJoin in new[] { false, true })
             {
                 var human = SEntMan.SpawnEntity("MobHuman", map.GridCoords);

@@ -71,11 +71,25 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 ### Asteroid destruction front
 
-- [ ] On a disposable station, start the `KsAvariaAsteroid` rule using the admin game-rule tools. The rule is not yet wired to Avaria's disaster selection.
+- [ ] Start Avaria repeatedly and confirm either the asteroid or ADS threat is selected. The crew should receive its warning after about five minutes and the disaster should start after about fifteen minutes.
 - [ ] Try all four impact directions and confirm the warning names the side from which destruction begins. The rock edge should be jagged and advance in periodic bursts.
 - [ ] Confirm floor, walls, and anchored machinery disappear progressively from the impact side, including after the station splits into separate grids. The far side should remain intact until the front reaches it.
 - [ ] Put a living person in a locker or other container in the front's path. They should be released into the resulting space rather than deleted with the container. Check that the front disappears when its rule ends.
 - [ ] When the asteroid evacuation shuttle arrives, confirm it is in space beyond the side opposite the incoming front and requires a spacewalk. Repeat with a rotated or fragmented station and check it does not overlap another grid.
-- [ ] Confirm the asteroid rule automatically calls the shuttle during the destruction phase, with the configured travel time, and that the shuttle cannot be recalled. The complete Avaria preset and ADS fallback are still pending.
+- [ ] Confirm the asteroid rule automatically calls the shuttle during the destruction phase, with the configured travel time, and that the shuttle cannot be recalled.
+
+### ADS battery and communications relays
+
+- [ ] In an ADS round, locate the departmental relay computers on the placeholder map. Confirm they have power and display a requested item and shared progress when the warning arrives.
+- [ ] Install the requested items at different relays and confirm progress updates at each one. Try an incorrect item and an unpowered relay; neither should accept it.
+- [ ] Destroy a relay and confirm the remaining required item count increases. Establish the uplink using the survivors and confirm the battery stands down and the round ends with crew success.
+- [ ] In a separate round, destroy the last relay. Confirm the evacuation announcement and a five-minute shuttle call. The shuttle should arrive nearby in space and require a spacewalk.
+- [ ] Allow the battery to fire. Confirm an announcement precedes each strike by ten seconds, impacts occur near living crew, and floor and structures are destroyed while people and occupants of destroyed containers are not gibbed.
+
+### Avaria traitor
+
+- [ ] Enable the Avaria traitor preference and start an Avaria round with enough players. Confirm the selected traitor keeps their crew job and receives the traitor briefing and a working PDA uplink code (or an implant if no suitable PDA exists).
+- [ ] Open the uplink and confirm the Avaria placeholder catalogue and starting currency are present. Verify ordinary traitor uplinks retain their normal catalogue.
+- [ ] Check that the traitor receives the objective to prevent the crew objective. Verify it succeeds when the crew fails and fails when the ADS uplink succeeds or a living non-antagonist escapes aboard the emergency shuttle.
 
 Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.
