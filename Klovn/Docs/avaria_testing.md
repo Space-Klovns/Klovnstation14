@@ -5,7 +5,8 @@ These are **manual tests still to be performed**. Automated integration tests do
 ## Setup
 
 - [ ] Start the `avaria` preset on the space-based Saltern placeholder or a disposable test map. The preset is hidden from the normal vote while unfinished.
-- [ ] Provide power and access to a sealed, initially breathable 3x3 room. The placeholder adds relay computers automatically; place the other Avaria equipment using mapping or the administrator spawn menu.
+- [ ] Manually map spawn points for `KsAvariaCrew` and `KsAvariaSecurity`; the placeholder keeps Saltern's original spawn markers.
+- [ ] Provide power and access to a sealed, initially breathable 3x3 room. Place Avaria equipment using mapping or the administrator spawn menu; Saltern is not modified automatically.
 - [ ] Place a security chip dispenser (`KsComputerSecurityChipDispenser`), an Avaria autolathe (`KsAvariaAutolathe`) and an Avaria security techfab (`KsAvariaSecurityTechFab`), an Avaria research server (`KsAvariaResearchServer`), and a research catalogue computer (`KsComputerResearchCatalogue`). Connect the lathes and catalogue to the server.
 - [ ] Place a life support unit (`KsAvariaLifeSupportMachine`), life support conduits (`KsAvariaLifeSupportPipe`), and a vent (`KsAvariaLifeSupportVent`) on anchored adjacent tiles. Run a conduit into the test room. Provide filled and empty Avaria normal and emergency oxygen tanks.
 
@@ -81,7 +82,7 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 ### ADS battery and communications relays
 
-- [ ] In an ADS round, locate the departmental relay computers on the placeholder map. Confirm they have power and display a requested item and shared progress when the warning arrives.
+- [ ] Before an ADS round, manually place powered `KsAvariaRelayComputer` entities on the station. Confirm they display a requested item and shared progress when the warning arrives.
 - [ ] Install the requested items at different relays and confirm progress updates at each one. Try an incorrect item and an unpowered relay; neither should accept it.
 - [ ] Destroy a relay and confirm the remaining required item count increases. Establish the uplink using the survivors and confirm the battery stands down and the round ends with crew success.
 - [ ] In a separate round, destroy the last relay. Confirm the evacuation announcement and a five-minute shuttle call. The shuttle should arrive nearby in space and require a spacewalk.
