@@ -188,7 +188,10 @@ namespace Content.Client.Viewport
                 DrawCrewVehicleBackdropPass(); // KS14: inside a crew vehicle, the world outside is drawn first, under the passes below
 
                 if (TryDrawZLevels(handle, drawBox, drawBoxGlobal))
+                {
+                    DrawGhostLevels(handle, drawBox); // the mapper's preview of the levels above and below, over the stack
                     return;
+                }
 
                 _viewport.Eye = _eye;
                 _viewport.Render();
@@ -210,6 +213,7 @@ namespace Content.Client.Viewport
                 handle.DrawingHandleScreen.UseShader(null);
             // KS14 end
             _viewport.RenderScreenOverlaysAbove(handle, this, drawBoxGlobal);
+            DrawGhostLevels(handle, drawBox); // KS14: the mapper's preview of the levels above and below
         }
 
         public void Screenshot(CopyPixelsDelegate<Rgba32> callback)

@@ -44,7 +44,16 @@
         </ksTgui:KsTguiSection>
         <!-- Options: toggles that change how the mapping view looks, one section each. Add controls to OptionsBox. -->
         <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-options'}">
-            <BoxContainer Name="OptionsBox" Access="Public" Orientation="Vertical" SeparationOverride="4"/>
+            <BoxContainer Name="OptionsBox" Access="Public" Orientation="Vertical" SeparationOverride="4">
+                <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+                    <ksTgui:KsTguiCheckboxButton Name="GhostLevelsCheckbox" Access="Public"
+                                                 Text="{Loc 'ks-zlevel-mapping-ghost-levels'}"
+                                                 ToolTip="{Loc 'ks-zlevel-mapping-ghost-levels-tooltip'}"/>
+                    <Label Text="{Loc 'ks-zlevel-mapping-ghost-opacity'}" VerticalAlignment="Center"/>
+                    <ksTgui:KsTguiSlider Name="GhostOpacitySlider" Access="Public" Unit="%" MinValue="5" MaxValue="100"
+                                         Step="5" TickWhileDragging="True" HorizontalExpand="True"/>
+                </BoxContainer>
+            </BoxContainer>
         </ksTgui:KsTguiSection>
         <Label Name="StatusLabel" Access="Public" Visible="False" StyleClasses="LabelWeak"/>
     </BoxContainer>

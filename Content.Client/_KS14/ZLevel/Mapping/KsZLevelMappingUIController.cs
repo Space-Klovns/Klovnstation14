@@ -28,6 +28,7 @@ public sealed partial class KsZLevelMappingUIController : UIController
     [UISystemDependency] private KsZLevelSystem _zLevelSystem = default!;
     [UISystemDependency] private MapSystem _mapSystem = default!;
     [UISystemDependency] private TransformSystem _transformSystem = default!;
+    [UISystemDependency] private KsZLevelGhostPreviewSystem? _ghostPreviewSystem = default; // null while no game is running
 
     private KsZLevelMappingWindow? _window;
     private KsZLevelMappingSaveChoiceWindow? _saveChoiceWindow;
@@ -67,6 +68,7 @@ public sealed partial class KsZLevelMappingUIController : UIController
         }
 
         _window.Open();
+        ShowGhostPreview();
         Refresh();
     }
 
@@ -75,6 +77,10 @@ public sealed partial class KsZLevelMappingUIController : UIController
     /// </summary>
     public void Reset()
     {
+        // The preview is a mapping tool: it ends with mapping, and is off again when mapping next starts.
+        _ghostPreviewSystem?.SetEnabled(false);
+        ShowGhostPreview();
+
         _window?.Close();
         _saveChoiceWindow?.Close();
         _saveChoiceWindow = null;
@@ -91,6 +97,17 @@ public sealed partial class KsZLevelMappingUIController : UIController
         _window.LevelStepRequested += up => StepLevel(up);
         _window.SaveStackRequested += OnSaveStackRequested;
         _window.LoadStackRequested += OnLoadStackRequested;
+        _window.GhostLevelsToggled += enabled => _ghostPreviewSystem?.SetEnabled(enabled);
+        _window.GhostOpacityChanged += opacity => _ghostPreviewSystem?.SetOpacity(opacity);
+    }
+
+    /// <summary>
+    ///     Puts the preview's settings, as the system holds them, into the window.
+    /// </summary>
+    private void ShowGhostPreview()
+    {
+        if (_ghostPreviewSystem != null)
+            _window?.SetGhostLevels(_ghostPreviewSystem.Enabled, _ghostPreviewSystem.Opacity);
     }
 
     public override void FrameUpdate(FrameEventArgs args)

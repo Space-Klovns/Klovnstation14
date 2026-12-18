@@ -4,12 +4,16 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._KS14.ZLevel.Mapping;
+using Content.Client.Viewport;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.ZLevel;
+using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Graphics;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -154,6 +158,54 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
 
         await Client.WaitAssertion(() => Assert.That(Rows(), Has.Count.EqualTo(1), "and the list follows"));
         await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
+    public async Task GhostPreviewFollowsTheWindowAndEndsWithMapping()
+    {
+        var bottomUid = await StandOnNewMap();
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+
+        var stack = ServerStack(bottomUid);
+        Assert.That(stack, Has.Count.EqualTo(2));
+        var bottomNetEntity = Server.EntMan.GetNetEntity(stack[0]);
+
+        await Client.WaitAssertion(() =>
+        {
+            var ghostPreviewSystem = Client.System<KsZLevelGhostPreviewSystem>();
+            var eyeManager = Client.ResolveDependency<IEyeManager>();
+            var localUid = Client.ResolveDependency<IPlayerManager>().LocalEntity!.Value;
+            var mapId = Client.EntMan.GetComponent<TransformComponent>(localUid).MapID;
+
+            // The viewer's viewport, and one with an eye of its own on the same spot, as a camera's would be.
+            var viewerEye = new Eye { Position = new MapCoordinates(Vector2.Zero, mapId) };
+            eyeManager.CurrentEye = viewerEye;
+            var viewerViewport = new ScalingViewport { Eye = viewerEye };
+            var cameraViewport = new ScalingViewport { Eye = new Eye { Position = viewerEye.Position } };
+            var levels = new List<EntityUid>();
+
+            Assert.That(viewerViewport.KsCollectGhostLevels(levels), Is.False, "off until the mapper asks");
+
+            Controller.Window!.GhostLevelsCheckbox.Press();
+
+            Assert.That(ghostPreviewSystem.Enabled, Is.True, "the option reached the preview");
+            Assert.That(viewerViewport.KsCollectGhostLevels(levels), Is.True, "and the viewer's viewport draws it");
+            Assert.That(levels, Is.EqualTo(new[] { Client.EntMan.GetEntity(bottomNetEntity) }),
+                "the level below; the top of the stack has nothing above");
+            Assert.That(cameraViewport.KsCollectGhostLevels(levels), Is.False, "never another viewport");
+
+            Controller.Reset();
+
+            Assert.That(ghostPreviewSystem.Enabled, Is.False, "mapping ending turns it off");
+            Assert.That(viewerViewport.KsCollectGhostLevels(levels), Is.False);
+            Assert.That(Controller.Window!.GhostLevelsCheckbox.Checked, Is.False, "and the window shows it off");
+
+            viewerViewport.Dispose();
+            cameraViewport.Dispose();
+        });
     }
 
     [Test]

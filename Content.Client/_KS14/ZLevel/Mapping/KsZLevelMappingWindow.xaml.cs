@@ -31,6 +31,8 @@ public sealed partial class KsZLevelMappingWindow : DefaultWindow
         SaveStackButton.OnPressed += _ => SaveStackRequested?.Invoke();
         LoadStackButton.OnPressed += _ => LoadStackRequested?.Invoke(LoadPathEdit.Text);
         LoadPathEdit.OnTextEntered += args => LoadStackRequested?.Invoke(args.Text);
+        GhostLevelsCheckbox.Toggled += enabled => GhostLevelsToggled?.Invoke(enabled);
+        GhostOpacitySlider.OnChanged += percent => GhostOpacityChanged?.Invoke(percent / 100f);
     }
 
     /// <summary>
@@ -51,6 +53,25 @@ public sealed partial class KsZLevelMappingWindow : DefaultWindow
     public event Action? SaveStackRequested;
 
     public event Action<string>? LoadStackRequested;
+
+    /// <summary>
+    ///     The mapper turned the preview of the levels above and below on (true) or off (false).
+    /// </summary>
+    public event Action<bool>? GhostLevelsToggled;
+
+    /// <summary>
+    ///     The mapper set how opaque the preview is, 0 to 1.
+    /// </summary>
+    public event Action<float>? GhostOpacityChanged;
+
+    /// <summary>
+    ///     Shows the preview's settings as they are, without raising anything.
+    /// </summary>
+    public void SetGhostLevels(bool enabled, float opacity)
+    {
+        GhostLevelsCheckbox.Checked = enabled;
+        GhostOpacitySlider.Value = opacity * 100f;
+    }
 
     /// <summary>
     ///     Shows these levels, listed top to bottom. Empty means the mapper is not on a map.

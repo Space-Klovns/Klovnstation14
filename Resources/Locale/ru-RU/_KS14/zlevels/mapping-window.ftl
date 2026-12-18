@@ -36,3 +36,6 @@ ks-zlevel-mapping-save-choice-prompt = Эта карта — один из { $co
 ks-zlevel-mapping-save-choice-level = Сохранить только этот уровень
 ks-zlevel-mapping-save-choice-stack = Сохранить всю стопку (уровней: { $count })
 ks-zlevel-mapping-save-choice-cancel = Отмена
+ks-zlevel-mapping-ghost-levels = Призраки уровней выше и ниже
+ks-zlevel-mapping-ghost-levels-tooltip = Рисует уровни прямо над и под этим поверх него, полупрозрачно, совмещая их тайлы. Видите только вы.
+ks-zlevel-mapping-ghost-opacity = Непрозрачность

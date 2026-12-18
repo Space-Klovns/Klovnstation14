@@ -36,3 +36,6 @@ ks-zlevel-mapping-save-choice-prompt = This map is one of { $count } levels in a
 ks-zlevel-mapping-save-choice-level = Save this level only
 ks-zlevel-mapping-save-choice-stack = Save the whole stack ({ $count } levels)
 ks-zlevel-mapping-save-choice-cancel = Cancel
+ks-zlevel-mapping-ghost-levels = Ghost levels above and below
+ks-zlevel-mapping-ghost-levels-tooltip = Draws the levels directly above and below this one over it, see-through, lined up with its tiles. Only you see it.
+ks-zlevel-mapping-ghost-opacity = Opacity
