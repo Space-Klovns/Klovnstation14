@@ -1,0 +1,12 @@
+- type: ksDeathmatchMap
+  id: KsDeathmatchTestArena
+  name: ks-deathmatch-map-test-arena-name
+  description: ks-deathmatch-map-test-arena-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/test_arena.yml
+  minPlayers: 2
+  maxPlayers: 6
+  loadouts:
+  - KsDeathmatchBrawler
+  - KsDeathmatchOfficer
+  - KsDeathmatchOperative
+  - KsDeathmatchMedic

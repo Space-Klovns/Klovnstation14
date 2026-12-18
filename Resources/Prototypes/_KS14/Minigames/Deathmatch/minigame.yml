@@ -1,0 +1,12 @@
+# The server-side KsDeathmatch component is added to this entity with the match systems.
+- type: entity
+  parent: KsMinigameLobbyBase
+  id: KsDeathmatchLobby
+
+- type: ksMinigame
+  id: KsDeathmatch
+  name: ks-deathmatch-name
+  description: ks-deathmatch-description
+  minPlayers: 2
+  maxPlayers: 8
+  lobbyEntity: KsDeathmatchLobby

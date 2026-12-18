@@ -1,0 +1,13 @@
+- type: entity
+  parent: MarkerBase
+  id: KsDeathmatchSpawnPoint
+  name: deathmatch spawn point
+  components:
+  - type: Sprite
+    state: green
+  - type: KsDeathmatchSpawnPoint
+
+- type: entity
+  parent: WarpPoint
+  id: KsDeathmatchWarpPoint
+  name: deathmatch arena

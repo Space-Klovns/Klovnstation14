@@ -1,0 +1,14 @@
+ks-deathmatch-name = Deathmatch
+ks-deathmatch-description = Everyone fights in a small arena. The last one standing wins; there are no respawns.
+
+ks-deathmatch-map-test-arena-name = Test Arena
+ks-deathmatch-map-test-arena-description = A small walled arena with a few pillars to hide behind.
+
+ks-deathmatch-loadout-brawler-name = Brawler
+ks-deathmatch-loadout-brawler-description = A baseball bat and a bandage.
+ks-deathmatch-loadout-officer-name = Officer
+ks-deathmatch-loadout-officer-description = Armour, a pistol and a baton.
+ks-deathmatch-loadout-operative-name = Operative
+ks-deathmatch-loadout-operative-description = A submachine gun and a knife.
+ks-deathmatch-loadout-medic-name = Medic
+ks-deathmatch-loadout-medic-description = A medkit and a kitchen knife.
