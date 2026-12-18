@@ -1,10 +1,10 @@
 using Robust.Shared.GameStates;
-using Robust.Shared.Map;
 
 namespace Content.Shared._KS14.Extraction.Devices;
 
 /// <summary>
-///     On a pinpointer: while it is switched on, it points at the nearest live extraction beacon on its own map, and
+///     On a pinpointer: while it is switched on, it points at the nearest live extraction beacon on its own map (of the
+///         kind its <see cref="Mode"/> asks for), and
 ///         retargets as beacons go live or dead and as it is carried about. Switching it on and off is the
 ///         pinpointer's own. Where the live beacons are is networked, so a client works the arrow out itself, from
 ///         where it sees the locator, without waiting for the server's.
@@ -35,5 +35,12 @@ public sealed partial class KsRaidPinpointerComponent : Component
     ///         up. Not saved: it follows the beacons.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
-    public List<MapCoordinates> LiveBeacons = new();
+    public List<KsRaidLiveBeacon> LiveBeacons = new();
+
+    /// <summary>
+    ///     Which beacons it looks for. Changed only through <see cref="KsSharedRaidPinpointerSystem.SetMode"/>, which
+    ///         makes it look again at once.
+    /// </summary>
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    public KsRaidPinpointerMode Mode = KsRaidPinpointerMode.Reliable;
 }

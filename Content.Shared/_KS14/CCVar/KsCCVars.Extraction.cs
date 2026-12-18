@@ -18,4 +18,18 @@ public sealed partial class KsCCVars
     /// </summary>
     public static readonly CVarDef<float> ExtractionNpcDamageMultiplier =
         CVarDef.Create("klovn.extraction.npc_damage_multiplier", 1.8f, CVar.SERVER | CVar.REPLICATED | CVar.ARCHIVE);
+
+    /// <summary>
+    ///     How close, in tiles, a contractor in a raid must come to an extraction point to find it: what it is, and
+    ///         whether it works, appear on their exfil panel. Read by the server only.
+    /// </summary>
+    public static readonly CVarDef<float> ExtractionExfilDiscoveryRange =
+        CVarDef.Create("klovn.extraction.exfil_discovery_range", 12f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Show the time until the damping pulse on the folded exfil panel. Read by the client UI only, which shows or
+    ///         hides it live when it changes.
+    /// </summary>
+    public static readonly CVarDef<bool> ExtractionHudPulseTimer =
+        CVarDef.Create("klovn.hud.extraction_pulse_timer", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 }

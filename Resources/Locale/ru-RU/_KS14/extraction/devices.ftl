@@ -12,3 +12,15 @@ ks-extraction-watch-examine-time = До зачистки [color=yellow]{ $minute
 ks-extraction-watch-examine-purge = На циферблате мигает [color=red]ЗАЧИСТКА[/color].
 ks-extraction-watch-examine-garbled = Цифры показывают [color=gray]{ $minutes }:{ $seconds }[/color], потом другое, потом ничего.
 ks-extraction-watch-examine-racing = Секундная стрелка несётся как сумасшедшая.
+ks-raid-pinpointer-verb-mode = Режим: { $mode ->
+    [any] любой выход
+   *[reliable] надёжные выходы
+}
+ks-raid-pinpointer-mode-set = Искатель теперь ищет { $mode ->
+    [any] любой пункт эвакуации.
+   *[reliable] только надёжные выходы.
+}
+ks-raid-pinpointer-mode-examine = Он ищет [color=yellow]{ $mode ->
+    [any] любой выход
+   *[reliable] надёжные выходы
+}[/color].
