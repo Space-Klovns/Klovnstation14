@@ -11,11 +11,14 @@ using Robust.Shared.Prototypes;
 namespace Content.Client._KS14.Minigames.UI;
 
 /// <summary>
-///     The window once the viewer is in a lobby: its header (who, how many, what state, the host's lock and start buttons),
-///         the host's settings, and the players. Dropdowns outlive each state, so one the player has open stays open.
+///     The window once the viewer is in a lobby: its header (who, how many, what state on one line, the host's lock and
+///         start buttons), the host's settings, and the players with the viewer's own character previewed beside them.
+///         Dropdowns outlive each state, so one the player has open stays open.
 /// </summary>
 public sealed class KsMinigameLobbyView : BoxContainer
 {
+    private const string Separator = " · ";
+
     private readonly IPrototypeManager _prototypes;
     private readonly Func<KsPopupPayload, string> _format;
     private readonly Action<EuiMessageBase> _send;
@@ -30,6 +33,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly BoxContainer _settingsBody = new() { Orientation = LayoutOrientation.Vertical };
     private readonly Dictionary<string, KsMinigameOptionPicker> _settingPickers = new();
     private readonly KsMinigamePlayersSection _players;
+    private readonly KsMinigameCharacterPreview _preview = new() { Visible = false };
 
     private bool _locked;
 
@@ -48,8 +52,15 @@ public sealed class KsMinigameLobbyView : BoxContainer
         _settings.AddChild(_settingsBody);
         AddChild(_header);
         AddChild(_settings);
-        AddChild(_players);
+        AddChild(new BoxContainer
+        {
+            Orientation = LayoutOrientation.Horizontal,
+            SeparationOverride = KsTguiSection.Gap,
+            Children = { _players, _preview },
+        });
     }
+
+    public KsMinigameCharacterPreview Preview => _preview;
 
     public void SetState(KsMinigamesEuiState state, KsMinigameLobbyDetail lobby)
     {
@@ -61,6 +72,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
         FillHeader(lobby);
         FillSettings(lobby, isHost && gathering);
         _players.SetState(lobby, state.IsAdmin);
+        _preview.SetState(lobby, _prototypes.TryIndex(lobby.Type, out var type) ? type.CharacterCopy : new());
     }
 
     private void BuildHeader()
@@ -110,17 +122,34 @@ public sealed class KsMinigameLobbyView : BoxContainer
         else if (lobby.Locked)
             _headerBody.AddChild(Notice(Loc.GetString("ks-tgui-minigames-notice-locked"), KsTguiNoticeColor.Warning));
 
-        var list = new KsTguiLabeledList();
         var host = lobby.Members.FirstOrDefault(member => member.User == lobby.Host)?.Name ?? string.Empty;
-        list.AddItem(Loc.GetString("ks-tgui-minigames-label-host"), host);
-        list.AddItem(Loc.GetString("ks-tgui-minigames-label-players"),
-            Loc.GetString("ks-tgui-minigames-player-range",
-                ("count", lobby.Members.Count), ("min", lobby.MinPlayers), ("max", lobby.MaxPlayers)));
-        list.AddItem(Loc.GetString("ks-tgui-minigames-label-state"), Loc.GetString(PhaseText(lobby.Phase)));
+        var line = new BoxContainer { Orientation = LayoutOrientation.Horizontal };
+        var hostCaption = Caption(Loc.GetString("ks-tgui-minigames-label-host"));
+        hostCaption.Margin = new Thickness(0f, 0f, 4f, 0f);
+        line.AddChild(hostCaption);
+        line.AddChild(new Label { Text = host });
+        AddPart(line, Loc.GetString("ks-tgui-minigames-header-players",
+            ("count", lobby.Members.Count), ("min", lobby.MinPlayers), ("max", lobby.MaxPlayers)));
+        AddPart(line, Loc.GetString(PhaseText(lobby.Phase)));
         if (lobby.Status != null)
-            list.AddItem(Loc.GetString("ks-tgui-minigames-label-status"), _format(lobby.Status));
+            AddPart(line, _format(lobby.Status));
 
-        _headerBody.AddChild(list);
+        _headerBody.AddChild(line);
+    }
+
+    /// <summary>A separator, then one part of the header's line.</summary>
+    private static void AddPart(BoxContainer line, string text)
+    {
+        line.AddChild(Caption(Separator));
+        line.AddChild(new Label { Text = text });
+    }
+
+    /// <summary>Label-coloured under tgui, by a class, so Baron keeps its own colour.</summary>
+    private static Label Caption(string text)
+    {
+        var label = new Label { Text = text };
+        label.AddStyleClass(KsTguiSheetlet.StyleClassLabelKey);
+        return label;
     }
 
     private void FillSettings(KsMinigameLobbyDetail lobby, bool enabled)

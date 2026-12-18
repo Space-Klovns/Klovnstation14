@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using Content.Server._KS14.Minigames;
 using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Roles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames;
 
@@ -14,7 +16,8 @@ public sealed partial class KsTestMinigameComponent : Component;
 
 /// <summary>
 ///     A minigame type for the framework tests: one host option, one host option that narrows the player limit, one
-///         player option whose choices depend on the host option, and a log of the hooks the framework raised. The test
+///         player option whose choices depend on the host option (k1 and k2 with preview gear, k3 without), and a log
+///         of the hooks the framework raised. The test
 ///         assembly's systems are registered on both sides; only the server half is used.
 /// </summary>
 public sealed partial class KsTestMinigameSystem : EntitySystem
@@ -23,6 +26,9 @@ public sealed partial class KsTestMinigameSystem : EntitySystem
     public const string SizeOption = "size";
     public const string KitOption = "kit";
     public const string SmallSize = "small";
+
+    public readonly ProtoId<StartingGearPrototype> KitGearA = "KsTestMinigameKitGearA";
+    public readonly ProtoId<StartingGearPrototype> KitGearB = "KsTestMinigameKitGearB";
 
     public int StartedCount;
     public readonly List<(NetUserId User, KsMinigameLeaveReason Reason, KsMinigamePhase Phase)> Left = new();
@@ -47,7 +53,13 @@ public sealed partial class KsTestMinigameSystem : EntitySystem
         args.Options.Add(new KsMinigameOption(SizeOption, "ks-minigames-random", KsMinigameOptionScope.Host,
             Choices(SmallSize, "big"), AllowRandom: false));
 
-        var kits = args.Settings.GetValueOrDefault(ModeOption) == "b" ? Choices("k3") : Choices("k1", "k2");
+        var kits = args.Settings.GetValueOrDefault(ModeOption) == "b"
+            ? Choices("k3")
+            : new List<KsMinigameChoice>
+            {
+                new("k1", "ks-minigames-random", PreviewGear: KitGearA),
+                new("k2", "ks-minigames-random", PreviewGear: KitGearB),
+            };
         args.Options.Add(new KsMinigameOption(KitOption, "ks-minigames-random", KsMinigameOptionScope.Player, kits));
     }
 

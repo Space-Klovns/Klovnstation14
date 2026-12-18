@@ -48,7 +48,7 @@ public sealed class KsDeathmatchCloneTest : KsDeathmatchTestBase
     }
 
     [Test]
-    public async Task TheLobbyOffersEveryArenaAndTheLoadoutsOfTheChosenOne()
+    public async Task TheLobbyOffersEveryArenaAndTheLoadoutsOfTheChosenOneWithTheirGear()
     {
         var map = await Pair.CreateTestMap();
         var fighters = await Fighters(2, map);
@@ -69,6 +69,11 @@ public sealed class KsDeathmatchCloneTest : KsDeathmatchTestBase
             Assert.That(loadoutOption.Scope, Is.EqualTo(KsMinigameOptionScope.Player));
             Assert.That(loadoutOption.Choices.Select(choice => choice.Value),
                 Is.EquivalentTo(Server.ProtoMan.Index(QuickArena).Loadouts.Select(id => id.Id)), "only the chosen arena's loadouts");
+            foreach (var choice in loadoutOption.Choices)
+            {
+                Assert.That(choice.PreviewGear, Is.EqualTo(Server.ProtoMan.Index<KsDeathmatchLoadoutPrototype>(choice.Value).Gear),
+                    "the lobby previews the gear the loadout starts with");
+            }
 
             Assert.That(options.GetLimits(lobby).Max, Is.EqualTo(Server.ProtoMan.Index(QuickArena).MaxPlayers));
         });

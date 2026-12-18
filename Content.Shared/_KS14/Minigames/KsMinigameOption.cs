@@ -1,4 +1,6 @@
+using Content.Shared.Roles;
 using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Minigames;
@@ -16,8 +18,16 @@ public enum KsMinigameOptionScope : byte
 
 /// <summary>One allowed value of an option.</summary>
 /// <param name="Value">The stored value, compared as a string.</param>
+/// <param name="PreviewGear">
+///     For a player option that dresses the player's copy: the gear the lobby window shows their character wearing while
+///         this is their choice.
+/// </param>
 [Serializable, NetSerializable]
-public sealed record KsMinigameChoice(string Value, LocId Name, LocId? Description = null);
+public sealed record KsMinigameChoice(
+    string Value,
+    LocId Name,
+    LocId? Description = null,
+    ProtoId<StartingGearPrototype>? PreviewGear = null);
 
 /// <summary>A setting a minigame type offers, for the host or for each player.</summary>
 /// <param name="AllowRandom">Whether leaving the option unset (random) is allowed. Otherwise it defaults to the first choice.</param>

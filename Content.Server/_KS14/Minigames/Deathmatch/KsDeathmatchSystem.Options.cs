@@ -35,7 +35,7 @@ public sealed partial class KsDeathmatchSystem
             .Distinct()
             .OrderBy(id => id.Id)
             .Select(id => ProtoMan.Index(id))
-            .Select(loadout => new KsMinigameChoice(loadout.ID, loadout.Name, loadout.Description))
+            .Select(loadout => new KsMinigameChoice(loadout.ID, loadout.Name, loadout.Description, PreviewGear: loadout.Gear))
             .ToList();
         args.Options.Add(new KsMinigameOption(LoadoutOption, LoadoutOptionLabel, KsMinigameOptionScope.Player, loadoutChoices));
     }

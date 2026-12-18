@@ -7,26 +7,30 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
-using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Minigames.UI;
 
 /// <summary>
-///     The lobby's player list: one row per member, with their choices (a dropdown on the viewer's own row, text on the
-///         rest), and the host's transfer and kick buttons. The viewer's dropdowns live as long as the section, so a
-///         state the server sends does not reset one the player has open.
+///     The lobby's player list: one striped row per member, with their choices (a dropdown on the viewer's own row with
+///         what it means under it, text on the rest), and the host's transfer and kick buttons. Every row is at least a
+///         dropdown tall, with its text on the dropdown's middle, so the rows are evenly spaced. The viewer's dropdowns
+///         live as long as the section, so a state the server sends does not reset one the player has open.
 /// </summary>
 public sealed class KsMinigamePlayersSection : BoxContainer
 {
     /// <summary>With the tgui header class on a column header, so a rule that wants both can only be Baron's.</summary>
     public const string StyleClassHeaderLabel = "KsMinigameHeaderLabel";
 
+    /// <summary>The height every member row has at least: a dropdown's, under tgui.</summary>
+    public const float RowHeight = 22f;
+
+    /// <summary>The width a choice's description wraps at, under its dropdown.</summary>
+    public const float DescriptionWidth = 200f;
+
     private readonly Action<EuiMessageBase> _send;
     private readonly KsTguiSection _section = new()
     {
         Title = Loc.GetString("ks-tgui-minigames-players-heading"),
-        Fill = true,
-        Scrollable = true,
         VerticalExpand = true,
         HorizontalExpand = true,
     };
@@ -36,7 +40,6 @@ public sealed class KsMinigamePlayersSection : BoxContainer
     public KsMinigamePlayersSection(Action<EuiMessageBase> send)
     {
         _send = send;
-        VerticalExpand = true;
         HorizontalExpand = true;
         _section.AddChild(_body);
         AddChild(_section);
@@ -61,8 +64,6 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         foreach (var member in lobby.Members)
         {
             table.AddChild(MemberRow(lobby, member, options, canChange, isAdmin));
-            if (member.User == lobby.You && DescriptionRow(member, options) is { } description)
-                table.AddChild(description);
         }
 
         _body.AddChild(table);
@@ -101,9 +102,7 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         var isYou = member.User == lobby.You;
         var row = new KsTguiTableRow { Candystripe = true };
 
-        row.AddChild(member.User == lobby.Host
-            ? new KsTguiIcon { Glyph = KsTguiIcons.Crown, ToolTip = Loc.GetString("ks-tgui-minigames-host-tooltip") }
-            : new Label());
+        row.AddChild(HostCell(member.User == lobby.Host));
         row.AddChild(new Label { Text = member.Name, HorizontalExpand = true });
 
         foreach (var option in options)
@@ -116,11 +115,31 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         return row;
     }
 
+    /// <summary>
+    ///     The first cell: the host's crown, in a box a dropdown tall. Not text, so the row's baseline sits on its middle,
+    ///         where a dropdown's text is.
+    /// </summary>
+    private static Control HostCell(bool isHost)
+    {
+        var cell = new Control { MinHeight = RowHeight, Margin = new Thickness(0f, 1f) };
+        if (isHost)
+        {
+            cell.AddChild(new KsTguiIcon
+            {
+                Glyph = KsTguiIcons.Crown,
+                ToolTip = Loc.GetString("ks-tgui-minigames-host-tooltip"),
+                VerticalAlignment = VAlignment.Center,
+            });
+        }
+
+        return cell;
+    }
+
     private KsMinigameOptionPicker OwnPicker(KsMinigameOption option, string? value, bool enabled)
     {
         if (!_ownPickers.TryGetValue(option.Id, out var picker))
         {
-            picker = new KsMinigameOptionPicker(showDescription: false);
+            picker = new KsMinigameOptionPicker(showDescription: true, descriptionWidth: DescriptionWidth);
             var optionId = option.Id;
             picker.Picked += picked => _send(new KsMinigamesSetChoiceMessage(optionId, picked));
             _ownPickers[option.Id] = picker;
@@ -167,29 +186,5 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         };
         kick.Confirmed += () => _send(new KsMinigamesKickMessage(user));
         return kick;
-    }
-
-    /// <summary>A row under the viewer's own, spanning the columns after the crown, with what they have chosen described.</summary>
-    private static KsTguiTableRow? DescriptionRow(KsMinigameMemberEntry member, List<KsMinigameOption> options)
-    {
-        var cell = new KsTguiTableCell { ColSpan = options.Count + 2 };
-        foreach (var option in options)
-        {
-            var text = KsMinigameOptionPicker.Describe(option, member.Choices.GetValueOrDefault(option.Id));
-            if (text == null)
-                continue;
-
-            var note = new RichTextLabel { HorizontalExpand = true, Margin = new Thickness(0f, 0f, 0f, 3f) };
-            note.SetMessage(FormattedMessage.FromUnformatted(text), defaultColor: KsTguiPalettes.Label);
-            cell.AddChild(note);
-        }
-
-        if (cell.ChildCount == 0)
-            return null;
-
-        var row = new KsTguiTableRow();
-        row.AddChild(new Label());
-        row.AddChild(cell);
-        return row;
     }
 }

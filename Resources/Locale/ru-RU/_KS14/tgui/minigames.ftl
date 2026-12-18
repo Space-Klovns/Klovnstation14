@@ -11,7 +11,11 @@ ks-tgui-minigames-column-players = Игроки
 ks-tgui-minigames-column-player = Игрок
 
 ks-tgui-minigames-player-count = { $count }/{ $max }
-ks-tgui-minigames-player-range = { $count } ({ $min }-{ $max })
+ks-tgui-minigames-header-players = { $count } { $count ->
+    [one] игрок
+    [few] игрока
+   *[other] игроков
+} ({ $min }-{ $max })
 
 ks-tgui-minigames-state-in-game = Игра идёт.
 ks-tgui-minigames-state-locked = Это лобби закрыто.
@@ -31,9 +35,6 @@ ks-tgui-minigames-notice-in-game = Игра идёт.
 ks-tgui-minigames-notice-locked = Это лобби закрыто. Новые игроки не могут войти.
 
 ks-tgui-minigames-label-host = Хост
-ks-tgui-minigames-label-players = Игроки
-ks-tgui-minigames-label-state = Состояние
-ks-tgui-minigames-label-status = Статус
 
 ks-tgui-minigames-phase-gathering = Сбор игроков
 ks-tgui-minigames-phase-in-game = Игра идёт
@@ -44,3 +45,6 @@ ks-tgui-minigames-players-heading = Игроки
 ks-tgui-minigames-host-tooltip = Хост
 ks-tgui-minigames-transfer-host = Сделать хостом
 ks-tgui-minigames-kick = Выгнать
+
+ks-tgui-minigames-preview-heading = Предпросмотр
+ks-tgui-minigames-preview-rotate = Повернуть

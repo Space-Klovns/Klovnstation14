@@ -42,6 +42,10 @@ public abstract class KsMinigameTestBase : GameTest
   endDelay: 1
   idleTimeout: 600
   lobbyEntity: KsTestMinigameLobby
+  characterCopy:
+    replacedSpecies:
+    - Vox
+    fallbackSpecies: Human
 
 - type: ksMinigame
   id: KsTestMinigameQuickIdle
@@ -49,6 +53,26 @@ public abstract class KsMinigameTestBase : GameTest
   description: ks-minigames-random
   idleTimeout: 1
   lobbyEntity: KsTestMinigameLobby
+
+- type: entity
+  id: KsTestMinigameKitItemA
+  components:
+  - type: Item
+
+- type: entity
+  id: KsTestMinigameKitItemB
+  components:
+  - type: Item
+
+- type: startingGear
+  id: KsTestMinigameKitGearA
+  equipment:
+    pocket1: KsTestMinigameKitItemA
+
+- type: startingGear
+  id: KsTestMinigameKitGearB
+  equipment:
+    pocket1: KsTestMinigameKitItemB
 ";
 
     protected readonly ProtoId<KsMinigamePrototype> TestMinigame = "KsTestMinigame";

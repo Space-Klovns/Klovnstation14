@@ -49,21 +49,19 @@ public sealed class KsCharacterCopyTest : GameTest
     [Test]
     public async Task AReplacedSpeciesBecomesTheFallbackWithItsNameAndOthersAreKept()
     {
-        var copies = Server.EntMan.System<KsCharacterCopySystem>();
-
         await Server.WaitAssertion(() =>
         {
             var rules = ReplaceVoxWithHuman();
             var replaced = HumanoidCharacterProfile.RandomWithSpecies(_replaced).WithName("Skree Skree");
-            var result = copies.ApplySpeciesFallback(replaced, rules);
+            var result = rules.ApplySpeciesFallback(replaced);
             Assert.That(result.Species, Is.EqualTo(_fallback.Id));
             Assert.That(result.Name, Is.EqualTo("Skree Skree"));
 
             var kept = HumanoidCharacterProfile.RandomWithSpecies(_fallback);
-            Assert.That(copies.ApplySpeciesFallback(kept, rules), Is.SameAs(kept), "other species are kept");
+            Assert.That(rules.ApplySpeciesFallback(kept), Is.SameAs(kept), "other species are kept");
 
             var noFallback = new KsCharacterCopyRules { ReplacedSpecies = new() { _replaced } };
-            Assert.That(copies.ApplySpeciesFallback(replaced, noFallback), Is.SameAs(replaced), "no fallback replaces nothing");
+            Assert.That(noFallback.ApplySpeciesFallback(replaced), Is.SameAs(replaced), "no fallback replaces nothing");
         });
     }
 

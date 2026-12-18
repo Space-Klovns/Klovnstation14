@@ -28,7 +28,8 @@ public sealed class KsMinigameOptionPicker : BoxContainer
     public event Action<string?>? Picked;
 
     /// <param name="showDescription">Whether the chosen choice's description sits under the dropdown.</param>
-    public KsMinigameOptionPicker(bool showDescription)
+    /// <param name="descriptionWidth">Where the description wraps; null for as wide as the picker is given.</param>
+    public KsMinigameOptionPicker(bool showDescription, float? descriptionWidth = null)
     {
         Orientation = LayoutOrientation.Vertical;
         HorizontalExpand = true;
@@ -38,6 +39,8 @@ public sealed class KsMinigameOptionPicker : BoxContainer
         if (showDescription)
         {
             _description = new RichTextLabel { Visible = false, HorizontalExpand = true };
+            if (descriptionWidth is { } width)
+                _description.MaxWidth = width;
             AddChild(_description);
         }
 
