@@ -19,13 +19,14 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     private static readonly ProtoId<ShaderPrototype> PrizeOutlineShaderId = "KsMysteryBoxPrizeOutline";
 
     [SubscribeLocalEvent]
     private void OnAfterAutoHandleState(Entity<KsMysteryBoxComponent> entity, ref AfterAutoHandleStateEvent args)
     {
-        if (!TryComp<SpriteComponent>(entity.Owner, out var sprite))
+        if (!_spriteQuery.TryGetComponent(entity.Owner, out var sprite))
             return;
 
         var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, sprite);
@@ -43,6 +44,10 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         // The prop starts hidden, so the next open begins by showing the initial icon again.
         entity.Comp.ShownRoll = -2;
 
+        // The roll schedule changes only with the (networked) choose duration, so cache it here rather than
+        // allocating a new list every frame.
+        entity.Comp.RollTimes = GetRollTimes(entity.Comp.ChooseDuration);
+
         // Warm the prototype-icon cache here; a cold lookup inside the frame loop may spawn a dummy entity.
         foreach (var roll in entity.Comp.Rolls)
             _spriteSystem.GetPrototypeIcon(roll);
@@ -57,18 +62,20 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         var query = EntityQueryEnumerator<KsMysteryBoxComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var component, out var sprite))
         {
-            var spriteEntity = new Entity<SpriteComponent?>(uid, sprite);
+            var entity = new Entity<KsMysteryBoxComponent, SpriteComponent>(uid, component, sprite);
 
-            if (IsOpen(component.State))
-                UpdateProp(spriteEntity, component, sprite, curTime - component.ActivatedAt);
+            if (IsOpen(entity.Comp1.State))
+                UpdateProp(entity, curTime - entity.Comp1.ActivatedAt);
 
-            UpdateShake(spriteEntity, component, sprite, curTime);
+            UpdateShake(entity, curTime);
         }
     }
 
-    private void UpdateProp(Entity<SpriteComponent?> spriteEntity, KsMysteryBoxComponent component,
-        SpriteComponent sprite, TimeSpan elapsed)
+    private void UpdateProp(Entity<KsMysteryBoxComponent, SpriteComponent> entity, TimeSpan elapsed)
     {
+        var component = entity.Comp1;
+        var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, entity.Comp2);
+
         var chooseSeconds = component.ChooseDuration.TotalSeconds;
         var presentSeconds = component.PresentDuration.TotalSeconds;
         var expireSeconds = component.ExpireDuration.TotalSeconds;
@@ -79,8 +86,8 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         if (seconds < chooseSeconds)
         {
             // Quad ease-out: f(x) = 1 - (1 - x)^2.
-            var x = (float)(seconds / chooseSeconds);
-            var eased = 1f - (1f - x) * (1f - x);
+            var progress = (float)(seconds / chooseSeconds);
+            var eased = 1f - (1f - progress) * (1f - progress);
             offset = float.Lerp(component.PrizeStartOffset, component.PrizeEndOffset, eased);
             scale = float.Lerp(component.PrizeStartScale, 1f, eased);
         }
@@ -91,9 +98,9 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         }
         else
         {
-            var x = (float)Math.Clamp((seconds - chooseSeconds - presentSeconds) / expireSeconds, 0.0, 1.0);
-            offset = float.Lerp(component.PrizeEndOffset, component.PrizeStartOffset, x);
-            scale = float.Lerp(1f, component.PrizeStartScale, x);
+            var progress = (float)Math.Clamp((seconds - chooseSeconds - presentSeconds) / expireSeconds, 0.0, 1.0);
+            offset = float.Lerp(component.PrizeEndOffset, component.PrizeStartOffset, progress);
+            scale = float.Lerp(1f, component.PrizeStartScale, progress);
         }
 
         var layerOffset = new Vector2(0f, offset);
@@ -103,8 +110,12 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         _spriteSystem.LayerSetScale(spriteEntity, KsMysteryBoxLayers.Prize, layerScale);
         _spriteSystem.LayerSetScale(spriteEntity, KsMysteryBoxLayers.Rays, layerScale);
 
+        // No rolls to show; keep whatever texture the layer already holds.
+        if (component.Rolls.Count == 0)
+            return;
+
         // The shown roll is the last whose change time has passed; -1 shows the initial icon.
-        var rollTimes = GetRollTimes(component.ChooseDuration);
+        var rollTimes = component.RollTimes;
         var shownRoll = -1;
         for (var i = rollTimes.Count - 1; i >= 0; i--)
         {
@@ -115,6 +126,10 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             }
         }
 
+        // Defend against a stale schedule longer than the networked rolls (e.g. a mismatched choose duration).
+        if (shownRoll >= component.Rolls.Count)
+            shownRoll = component.Rolls.Count - 1;
+
         if (component.ShownRoll == shownRoll)
             return;
 
@@ -124,9 +139,11 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         component.ShownRoll = shownRoll;
     }
 
-    private void UpdateShake(Entity<SpriteComponent?> spriteEntity, KsMysteryBoxComponent component,
-        SpriteComponent sprite, TimeSpan curTime)
+    private void UpdateShake(Entity<KsMysteryBoxComponent, SpriteComponent> entity, TimeSpan curTime)
     {
+        var component = entity.Comp1;
+        var spriteEntity = new Entity<SpriteComponent?>(entity.Owner, entity.Comp2);
+
         var ready = component.ReadyAt;
         // ReadyAt is only set by a close, always to a time in the future, so a box that has never been
         // opened (ReadyAt == 0) does not shake at round start.
@@ -136,7 +153,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
 
         if (!shaking)
         {
-            if (sprite.Offset != Vector2.Zero)
+            if (entity.Comp2.Offset != Vector2.Zero)
                 _spriteSystem.SetOffset(spriteEntity, Vector2.Zero);
 
             return;
@@ -148,8 +165,8 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         var fraction = (float)(position - step);
 
         var range = (uint)(2 * component.ShakePixels + 1);
-        var xPixels = float.Lerp(HashOffset(step, shakeSteps, range, component, spriteEntity.Owner),
-            HashOffset(step + 1, shakeSteps, range, component, spriteEntity.Owner), fraction);
+        var xPixels = float.Lerp(HashOffset(step, shakeSteps, range, entity),
+            HashOffset(step + 1, shakeSteps, range, entity), fraction);
 
         _spriteSystem.SetOffset(spriteEntity, new Vector2(xPixels / EyeManager.PixelsPerMeter, 0f));
     }
@@ -157,12 +174,12 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     /// <summary>
     ///     The pixel offset of one shake step, deterministic per box and step, and back at zero once past the last step.
     /// </summary>
-    private static int HashOffset(int step, int shakeSteps, uint range, KsMysteryBoxComponent component, EntityUid uid)
+    private static int HashOffset(int step, int shakeSteps, uint range, Entity<KsMysteryBoxComponent> entity)
     {
         if (step >= shakeSteps)
             return 0;
 
-        var value = (uint)step * 2654435761u ^ (uint)uid.Id;
-        return (int)(value % range) - component.ShakePixels;
+        var value = (uint)step * 2654435761u ^ (uint)entity.Owner.Id;
+        return (int)(value % range) - entity.Comp.ShakePixels;
     }
 }

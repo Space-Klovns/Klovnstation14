@@ -45,31 +45,31 @@ public sealed partial class KsMysteryBoxComponent : Component
     /// <summary>
     ///     How long the box rolls through the pool before settling on the prize.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan ChooseDuration = TimeSpan.FromSeconds(5);
 
     /// <summary>
     ///     How long the prize sits claimable before it starts sinking back in.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan PresentDuration = TimeSpan.FromSeconds(3.5);
 
     /// <summary>
     ///     How long the prize takes to sink back into the box, still claimable throughout.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan ExpireDuration = TimeSpan.FromSeconds(4.5);
 
     /// <summary>
     ///     How long the box stays closed after it closes, before it is ready again.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan CooldownDuration = TimeSpan.FromSeconds(2.7);
 
     /// <summary>
     ///     How long the box shakes for when it becomes ready again.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan ShakeDuration = TimeSpan.FromSeconds(0.5);
 
     /// <summary>
@@ -172,6 +172,13 @@ public sealed partial class KsMysteryBoxComponent : Component
     ///     The index into <see cref="Rolls"/> whose texture the prize layer currently holds; −1 for
     ///         <see cref="InitialDisplay"/>. Client only.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
     public int ShownRoll = -2;
+
+    /// <summary>
+    ///     The roll change times for the current <see cref="ChooseDuration"/>, cached so the client's frame loop does
+    ///         not allocate a list every frame. Client only.
+    /// </summary>
+    [ViewVariables, Access(Other = AccessPermissions.ReadWriteExecute)]
+    public List<TimeSpan> RollTimes = new();
 }

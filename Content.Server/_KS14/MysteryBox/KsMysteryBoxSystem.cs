@@ -1,4 +1,3 @@
-using System.Linq;
 using Content.Shared._KS14.MysteryBox;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Containers.ItemSlots;
@@ -8,7 +7,6 @@ using Content.Shared.Popups;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Player;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -28,10 +26,6 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    private static readonly ProtoId<EntityCategoryPrototype> DoNotMapCategory = "DoNotMap";
-
-    private readonly Dictionary<string, List<EntProtoId>> _queryPools = new();
-
     [SubscribeLocalEvent]
     private void OnInteractHand(Entity<KsMysteryBoxComponent> entity, ref InteractHandEvent args)
     {
@@ -48,74 +42,6 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             Grant(entity, args.User);
             args.Handled = true;
         }
-    }
-
-    [SubscribeLocalEvent]
-    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
-    {
-        if (args.WasModified<EntityPrototype>())
-            _queryPools.Clear();
-    }
-
-    internal List<EntProtoId> GetPool(Entity<KsMysteryBoxComponent> entity)
-    {
-        if (entity.Comp.PrizeComponents.Count == 0)
-            return entity.Comp.Prizes;
-
-        var key = string.Join(',', entity.Comp.PrizeComponents.Keys.Order());
-        if (!_queryPools.TryGetValue(key, out var pool))
-        {
-            pool = BuildPool(entity.Comp.PrizeComponents.Keys);
-            _queryPools[key] = pool;
-        }
-
-        if (entity.Comp.ExcludedPrizes.Count == 0)
-            return pool;
-
-        var excluded = new HashSet<EntProtoId>(entity.Comp.ExcludedPrizes);
-        return pool.Where(id => !excluded.Contains(id)).ToList();
-    }
-
-    private List<EntProtoId> BuildPool(IEnumerable<string> componentNames)
-    {
-        var required = componentNames.ToArray();
-        var pool = new List<EntProtoId>();
-
-        foreach (var proto in ProtoMan.EnumeratePrototypes<EntityPrototype>())
-        {
-            // The query pool is every item-like prototype, minus admin, debug, mapping and hidden-spawn-menu things.
-            if (proto.Abstract || proto.HideSpawnMenu)
-                continue;
-
-            if (proto.Categories.Any(category => category.ID == DoNotMapCategory))
-                continue;
-
-            if (proto.ID.Contains("Admin") || proto.ID.Contains("Debug"))
-                continue;
-
-            // Sprite is a server-ignored component, so it never appears in proto.Components; ask the raw
-            // prototype data instead, which keeps it. The prize must have an icon for the client to show.
-            var prototypeData = ProtoMan.GetPrototypeData(proto);
-            if (!prototypeData.ContainsKey("Sprite"))
-                continue;
-
-            var hasAll = true;
-            foreach (var name in required)
-            {
-                if (!proto.Components.ContainsKey(name))
-                {
-                    hasAll = false;
-                    break;
-                }
-            }
-
-            if (!hasAll)
-                continue;
-
-            pool.Add(proto.ID);
-        }
-
-        return pool;
     }
 
     private void Activate(Entity<KsMysteryBoxComponent> entity)
@@ -218,7 +144,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         _audioSystem.PlayPvs(entity.Comp.GrantSound, uid);
         Close(entity);
 
-        _handsSystem.PickupOrDrop(user, prize);
+        _handsSystem.PickupOrDrop(user, prize, dropNear: true);
 
         if (entity.Comp.GrantExtraMagazine
             && HasComp<ItemSlotsComponent>(prize)
@@ -226,7 +152,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             && slot.StartingItem is { } magazine)
         {
             var spare = SpawnAtPosition(magazine, Transform(uid).Coordinates);
-            _handsSystem.PickupOrDrop(user, spare);
+            _handsSystem.PickupOrDrop(user, spare, dropNear: true);
         }
     }
 

@@ -1,8 +1,10 @@
 #nullable enable
+using Content.Client._KS14.MysteryBox;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.MysteryBox;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.MysteryBox;
 
@@ -10,7 +12,7 @@ namespace Content.IntegrationTests.Tests._KS14.MysteryBox;
 ///     The mystery box's client visuals: the prize prop rises and swaps its texture while the box is open, and
 ///         hides once the box closes. A headless client still runs <c>FrameUpdate</c>, so the layer state is real.
 /// </summary>
-[TestOf(typeof(KsSharedMysteryBoxSystem))]
+[TestOf(typeof(KsMysteryBoxSystem))]
 public sealed class KsMysteryBoxVisualsTest : InteractionTest
 {
     [TestPrototypes]
@@ -30,12 +32,12 @@ public sealed class KsMysteryBoxVisualsTest : InteractionTest
     - KsTestMysteryVisualPrize
 ";
 
-    private const string BoxPrototype = "KsTestMysteryVisualBox";
+    private readonly EntProtoId _box = "KsTestMysteryVisualBox";
 
     [Test]
     public async Task PrizePropRisesWhileOpenAndHidesOnceClosed()
     {
-        await SpawnTarget(BoxPrototype);
+        await SpawnTarget(_box);
         var box = Comp<KsMysteryBoxComponent>();
         var clientBox = ToClient(Target!.Value);
 
@@ -68,6 +70,36 @@ public sealed class KsMysteryBoxVisualsTest : InteractionTest
             var spriteSystem = CEntMan.System<SpriteSystem>();
             var layer = (SpriteComponent.Layer)sprite[spriteSystem.LayerMapGet((clientBox, sprite), KsMysteryBoxLayers.Prize)];
             Assert.That(layer.Visible, Is.False, "the prize prop should hide once the box closes");
+        });
+    }
+
+    [Test]
+    public async Task ClientClampsARollScheduleLongerThanItsRolls()
+    {
+        await SpawnTarget(_box);
+        var box = Comp<KsMysteryBoxComponent>();
+        var clientBoxUid = ToClient(Target!.Value);
+
+        await Interact();
+
+        // Run well past the point where every roll has changed, so the shown roll is the last one.
+        await RunSeconds((float)(box.ChooseDuration.TotalSeconds + 1.0));
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientBox = CEntMan.GetComponent<KsMysteryBoxComponent>(clientBoxUid);
+            // Simulate the desync the clamp exists for: a roll schedule longer than the networked rolls.
+            clientBox.RollTimes = KsSharedMysteryBoxSystem.GetRollTimes(TimeSpan.FromSeconds(100));
+            clientBox.ShownRoll = -2;
+        });
+
+        await RunTicks(1);
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientBox = CEntMan.GetComponent<KsMysteryBoxComponent>(clientBoxUid);
+            Assert.That(clientBox.ShownRoll, Is.EqualTo(clientBox.Rolls.Count - 1),
+                "the shown roll must be clamped to the last networked roll");
         });
     }
 }
