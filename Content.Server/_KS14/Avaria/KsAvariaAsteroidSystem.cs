@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Server.Destructible;
 using Content.Server.GameTicking.Rules;
+using Content.Server.RoundEnd;
 using Content.Server.Station.Systems;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Mind.Components;
@@ -30,6 +31,8 @@ public sealed partial class KsAvariaAsteroidComponent : Component
     [DataField] public float SweepDuration = 1800f;
     [DataField] public float BurstInterval = 20f;
     [DataField] public float Jaggedness = 3f;
+    [DataField] public float EvacuationCallDelay = 1200f;
+    [DataField] public float EvacuationTravelTime = 300f;
 
     [ViewVariables(VVAccess.ReadOnly)] public KsAvariaImpactDirection Direction;
     [ViewVariables(VVAccess.ReadOnly)] public EntityUid? Station;
@@ -47,6 +50,7 @@ public sealed partial class KsAvariaAsteroidComponent : Component
     public float NextBurst;
     public int CrossMinimum;
     public int CrossMaximum;
+    public bool EvacuationCalled;
     public readonly Dictionary<int, float> EdgeOffsets = new();
     public readonly Dictionary<int, EntityUid> Visuals = new();
 }
@@ -63,11 +67,23 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedContainerSystem _containers = default!;
     [Dependency] private DestructibleSystem _destructible = default!;
+    [Dependency] private KsAvariaEvacuationSystem _evacuation = default!;
+    [Dependency] private RoundEndSystem _roundEnd = default!;
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<KsAvariaAsteroidComponent, ComponentShutdown>(OnShutdown);
+        SubscribeLocalEvent<KsAvariaAsteroidComponent, KsAvariaThreatAnnouncedEvent>(OnAnnounced);
+    }
+
+    private void OnAnnounced(Entity<KsAvariaAsteroidComponent> entity, ref KsAvariaThreatAnnouncedEvent args)
+    {
+        if (TryGetRandomStation(out var station) && _station.GetLargestGrid(station.Value) is { } grid)
+        {
+            entity.Comp.Station = station;
+            _evacuation.SetAsteroidDestination(station.Value, grid, entity.Comp.Direction);
+        }
     }
 
     protected override void Added(EntityUid uid, KsAvariaAsteroidComponent component, GameRuleComponent gameRule, GameRuleAddedEvent args)
@@ -89,7 +105,8 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
     protected override void Started(EntityUid uid, KsAvariaAsteroidComponent component, GameRuleComponent gameRule, GameRuleStartedEvent args)
     {
         base.Started(uid, component, gameRule, args);
-        if (!TryGetRandomStation(out var station) || _station.GetLargestGrid(station.Value) is not { } gridUid ||
+        var station = component.Station;
+        if ((station == null && !TryGetRandomStation(out station)) || _station.GetLargestGrid(station!.Value) is not { } gridUid ||
             !TryComp<MapGridComponent>(gridUid, out var grid))
         {
             Log.Error("The asteroid disaster could not find a station grid.");
@@ -99,6 +116,7 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
 
         component.Station = station;
         component.ReferenceGrid = gridUid;
+        _evacuation.SetAsteroidDestination(station.Value, gridUid, component.Direction);
         component.Map = Transform(gridUid).MapID;
         component.InitialInverse = _transform.GetInvWorldMatrix(gridUid);
         component.InitialWorld = _transform.GetWorldMatrix(gridUid);
@@ -118,6 +136,7 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
         component.Elapsed = 0f;
         component.NextBurst = Math.Max(0.1f, component.BurstInterval);
         component.Finished = false;
+        component.EvacuationCalled = false;
         component.EdgeOffsets.Clear();
         var (crossMinimum, crossMaximum) = component.Direction is KsAvariaImpactDirection.West or KsAvariaImpactDirection.East
             ? (bounds.Bottom, bounds.Top)
@@ -134,6 +153,11 @@ public sealed partial class KsAvariaAsteroidSystem : GameRuleSystem<KsAvariaAste
             return;
 
         component.Elapsed += frameTime;
+        if (!component.EvacuationCalled && component.Elapsed >= Math.Max(0f, component.EvacuationCallDelay))
+        {
+            component.EvacuationCalled = true;
+            _roundEnd.RequestRoundEnd(TimeSpan.FromSeconds(Math.Max(0f, component.EvacuationTravelTime)), checkCooldown: false, cantRecall: true);
+        }
         if (component.Elapsed < component.NextBurst)
             return;
 

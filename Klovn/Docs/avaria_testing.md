@@ -71,9 +71,11 @@ These are **manual tests still to be performed**. Automated integration tests do
 
 ### Asteroid destruction front
 
-- [ ] On a disposable station, start the `KsAvariaAsteroid` rule using the admin game-rule tools. This standalone front is not yet wired to Avaria's disaster selection or evacuation.
+- [ ] On a disposable station, start the `KsAvariaAsteroid` rule using the admin game-rule tools. The rule is not yet wired to Avaria's disaster selection.
 - [ ] Try all four impact directions and confirm the warning names the side from which destruction begins. The rock edge should be jagged and advance in periodic bursts.
 - [ ] Confirm floor, walls, and anchored machinery disappear progressively from the impact side, including after the station splits into separate grids. The far side should remain intact until the front reaches it.
 - [ ] Put a living person in a locker or other container in the front's path. They should be released into the resulting space rather than deleted with the container. Check that the front disappears when its rule ends.
+- [ ] When the asteroid evacuation shuttle arrives, confirm it is in space beyond the side opposite the incoming front and requires a spacewalk. Repeat with a rotated or fragmented station and check it does not overlap another grid.
+- [ ] Confirm the asteroid rule automatically calls the shuttle during the destruction phase, with the configured travel time, and that the shuttle cannot be recalled. The complete Avaria preset and ADS fallback are still pending.
 
 Add manual checks here as each requested disaster, malfunction, objective, role, shuttle, or fabrication feature is implemented. Do not mark an unimplemented feature as tested.

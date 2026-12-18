@@ -35,6 +35,10 @@ public sealed partial class KsAvariaThreatComponent : Component
     [DataField] public string Announcement = string.Empty;
 }
 
+/// <summary>Sent when the crew is warned, before the disaster starts.</summary>
+[ByRefEvent]
+public readonly struct KsAvariaThreatAnnouncedEvent { }
+
 public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDirectorComponent>
 {
     [Dependency] private KsAvariaAnnouncementSystem _announcements = default!;
@@ -65,6 +69,8 @@ public sealed partial class KsAvariaDirectorSystem : GameRuleSystem<KsAvariaDire
         if (!component.Announced && component.Elapsed >= Math.Max(0f, component.AnnouncementDelay))
         {
             component.Announced = true;
+            var announced = new KsAvariaThreatAnnouncedEvent();
+            RaiseLocalEvent(threat, ref announced);
             if (TryComp<KsAvariaThreatComponent>(threat, out var threatComponent) && threatComponent.Announcement.Length > 0)
                 _announcements.Announce(threatComponent.Announcement, Filter.Empty().AddWhere(GameTicker.UserHasJoinedGame));
         }

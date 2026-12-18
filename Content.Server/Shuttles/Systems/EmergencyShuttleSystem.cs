@@ -289,6 +289,10 @@ public sealed partial class EmergencyShuttleSystem : SharedEmergencyShuttleSyste
             };
         }
 
+        // KS14: Avaria evacuation requires a spacewalk and may have a specified safe side.
+        if (TryComp<Content.Server._KS14.Avaria.KsAvariaEvacuationComponent>(stationUid, out var avariaEvacuation))
+            return KsDockAvariaShuttle(stationUid, stationShuttle, targetGrid.Value, avariaEvacuation);
+
         ShuttleDockResultType resultType;
         if (_shuttle.TryFTLDock(stationShuttle.EmergencyShuttle.Value, shuttle, targetGrid.Value, out var config, DockTag))
         {
