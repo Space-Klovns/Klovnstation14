@@ -176,8 +176,13 @@ public abstract partial class SharedToolSystem : EntitySystem
             AttemptFrequency = fuel > 0 ? AttemptFrequency.EveryTick : AttemptFrequency.Never
         };
 
+        // KS14 start
         if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) /* KS14: added check */)
-            KsPlayStartSound(toolComponent, target ?? tool); // KS14
+        {
+            KsPlayStartSound(toolComponent, target ?? tool);
+            KsPlayOperatingSound(toolComponent, target ?? tool, doAfterArgs.Delay);
+        }
+        // KS14 end
         return true;
     }
 

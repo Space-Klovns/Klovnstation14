@@ -64,6 +64,18 @@ public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
     }
 
     /// <summary>
+    ///     What <paramref name="source"/> displaces <paramref name="uid"/>'s sprite by, in the sprite's own frame; zero for
+    ///         nothing.
+    /// </summary>
+    public Vector2 GetContribution(EntityUid uid, KsSpriteFrameOffset source)
+    {
+        return _frameOffsetQuery.TryComp(uid, out var frameOffsetComponent) &&
+               frameOffsetComponent.Contributions.TryGetValue(source, out var offset)
+            ? offset
+            : Vector2.Zero;
+    }
+
+    /// <summary>
     ///     Takes every displacement off its sprite's offset. Run before each tick, and before each frame's animations.
     /// </summary>
     public void TakeOffAll()

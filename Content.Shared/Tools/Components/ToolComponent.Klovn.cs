@@ -1,3 +1,5 @@
+using Robust.Shared.Audio;
+
 namespace Content.Shared.Tools.Components;
 
 public sealed partial class ToolComponent
@@ -13,4 +15,11 @@ public sealed partial class ToolComponent
     /// </summary>
     [DataField]
     public bool KsInstant;
+
+    /// <summary>
+    ///     KS14: played as a long use starts (<see cref="Systems.SharedToolSystem.KsOperatingSoundMinimumDelay"/> or more),
+    ///         so prying out a plate or cutting through a grille isn't silent until the click at the end.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? KsOperatingSound;
 }

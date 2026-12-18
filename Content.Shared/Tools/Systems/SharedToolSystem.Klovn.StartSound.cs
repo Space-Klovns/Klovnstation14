@@ -21,4 +21,24 @@ public abstract partial class SharedToolSystem
 
         _audioSystem.PlayPvs(useSound, soundSourceUid);
     }
+
+    /// <summary>
+    ///     KS14: how long a use has to take for <see cref="ToolComponent.KsOperatingSound"/> to play
+    /// </summary>
+    public static readonly TimeSpan KsOperatingSoundMinimumDelay = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    ///     KS14: plays the tool's <see cref="ToolComponent.KsOperatingSound"/> on <paramref name="soundSourceUid"/> as a
+    ///         use of at least <see cref="KsOperatingSoundMinimumDelay"/> starts. Played by the server, as
+    ///         <see cref="KsPlayStartSound"/> is.
+    /// </summary>
+    private void KsPlayOperatingSound(ToolComponent toolComponent, EntityUid soundSourceUid, TimeSpan delay)
+    {
+        if (toolComponent.KsOperatingSound is not { } operatingSound ||
+            delay < KsOperatingSoundMinimumDelay ||
+            !_net.IsServer)
+            return;
+
+        _audioSystem.PlayPvs(operatingSound, soundSourceUid);
+    }
 }
