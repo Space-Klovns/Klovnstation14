@@ -121,6 +121,9 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         if (options.TryGetValue("reload", out var reloadText) && TryParseFloat(shell, "reload", reloadText, out var reload))
             settings = settings with { ReloadSeconds = reload };
 
+        if (options.TryGetValue("wielded", out var wieldedText))
+            settings = settings with { Wielded = !bool.TryParse(wieldedText, out var wielded) || wielded };
+
         if (options.TryGetValue("dead", out var deadText))
             settings = settings with { ToCritical = !bool.TryParse(deadText, out var dead) || !dead };
 
@@ -256,7 +259,8 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         output.AppendLine(Loc.GetString("cmd-ks-gunbalance-ttk-header",
             ("health", Format(_gunBalanceSystem.GetHealth(settings), "0")),
             ("state", settings.ToCritical ? "critical" : "dead"),
-            ("width", Format(settings.TargetWidth, "0.0#"))));
+            ("width", Format(settings.TargetWidth, "0.0#")),
+            ("wielded", settings.Wielded ? "wielded" : "unwielded")));
         var header = new List<string> { "gun", "armor", "dmg/hit" };
         header.AddRange(settings.Ranges.Select(range => Format(range, "0.#") + "t"));
 
@@ -424,6 +428,11 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
             }
 
             kneeScore = _gunBalanceSystem.GetPowerScore(kneeProfile, armors, weights, settings).Combined;
+            if (kneeScore <= anchorScore)
+            {
+                shell.WriteError(Loc.GetString("cmd-ks-gunbalance-bad-knee", ("knee", kneeId.Id), ("anchor", anchorId.Id)));
+                return false;
+            }
         }
 
         var rows = new List<(float Score, string[] Row)>();

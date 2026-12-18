@@ -79,6 +79,9 @@ public sealed record KsGunBalanceSettings
     /// <summary>Whether the target is brought to critical (false: to death).</summary>
     public bool ToCritical { get; init; } = true;
 
+    /// <summary>Whether a gun with a wield bonus is shot wielded (its spread is the steadier one). False: held in one hand's way.</summary>
+    public bool Wielded { get; init; } = true;
+
     /// <summary>The ranges, in tiles, the tables are worked out at.</summary>
     public IReadOnlyList<float> Ranges { get; init; } = [ 2f, 4f, 7f, 10f, 14f, 20f ];
 }

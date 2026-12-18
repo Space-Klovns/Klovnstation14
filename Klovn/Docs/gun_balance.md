@@ -23,7 +23,7 @@ ks_gunbalance price [ids|all] [exp=2] [exp2=2.2] [knee=Id|none]            a pri
 
 Options (all optional, `key=value`): `ranges=` tiles; `armor=name:Clothing+Clothing` adds a loadout or replaces one of the same
 name (the defaults are `none`, `vest` = the shop's helmet and vest, `bulletproof`); `width=` target width in tiles (0.6);
-`semicap=` shots a second a semi-automatic gun is fired at, at most (4); `reload=` seconds (2); `dead=true` to death instead of
+`semicap=` shots a second a semi-automatic gun is fired at, at most (4); `reload=` seconds (2); `wielded=false` to shoot guns that have a wield bonus unwielded (wielded by default); `dead=true` to death instead of
 critical; `anchor=Id:price` (the gun `WeaponPistolMk58` = 700, the magazine `MagazinePistol` = 120); `exp=` price exponent (2); `knee=` a gun (default `WeaponSubMachineGunC20r`) whose score is where the curve bends, and `exp2=` the exponent above it (2.2), so the dearer guns climb faster;
 `endurance=` weight of the magazine term (0.5); `save=file.txt` also writes the output under the server's user data,
 `ks_gunbalance/`.

@@ -116,7 +116,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             var maxAngle = gunComponent.MaxAngle;
             var angleIncrease = gunComponent.AngleIncrease;
             var angleDecay = gunComponent.AngleDecay;
-            if (gunPrototype.TryComp<GunWieldBonusComponent>(out var wieldComponent, Factory))
+            if (settings.Wielded && gunPrototype.TryComp<GunWieldBonusComponent>(out var wieldComponent, Factory))
             {
                 // Rifles are shot wielded: their wield bonus is how steady they are.
                 minAngle = ClampAngle(minAngle + wieldComponent.MinAngle);
@@ -442,7 +442,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             return 0;
 
         float raw;
-        if (kneeScore is { } knee && knee > anchorScore && score > knee)
+        if (kneeScore is { } knee && score > knee)
         {
             var kneePrice = anchorPrice * MathF.Pow(knee / anchorScore, exponent);
             raw = kneePrice * MathF.Pow(score / knee, upperExponent ?? exponent);

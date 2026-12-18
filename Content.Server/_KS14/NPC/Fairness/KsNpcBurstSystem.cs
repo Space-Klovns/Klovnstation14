@@ -11,6 +11,8 @@ namespace Content.Server._KS14.NPC.Fairness;
 /// </summary>
 public sealed partial class KsNpcBurstSystem : EntitySystem
 {
+    private const double StaleBurstSeconds = 3d;
+
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
 
@@ -39,7 +41,8 @@ public sealed partial class KsNpcBurstSystem : EntitySystem
             return;
 
         var now = _gameTiming.CurTime;
-        var stale = now - fairnessComponent.BurstLastShotAt > settings.MaxPause * 3;
+        // Well past the pause and the gun's own interval (a slow gun may wait a second between rounds) it is a new fight.
+        var stale = now - fairnessComponent.BurstLastShotAt > TimeSpan.FromSeconds(Math.Max(settings.MaxPause.TotalSeconds * 3d, StaleBurstSeconds));
         fairnessComponent.BurstLastShotAt = now;
         if (distance < settings.MinRange)
         {
