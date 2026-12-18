@@ -2,19 +2,24 @@ using System.Linq;
 using Content.Server.Administration.Logs;
 using Content.Server.Construction.Components;
 using Content.Server.Temperature.Components;
+using Content.Shared._KS14.PopupLocalization; // KS14
 using Content.Shared.Construction;
 using Content.Shared.Construction.Components;
 using Content.Shared.Construction.EntitySystems;
 using Content.Shared.Construction.Steps;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
+using Content.Shared.IdentityManagement; // KS14
 using Content.Shared.Interaction.Components;
+using Content.Shared.Popups; // KS14
 using Content.Shared.Prying.Systems;
 using Content.Shared.Radio.EntitySystems;
 using Content.Shared.Stacks;
 using Content.Shared.Temperature;
 using Content.Shared.Temperature.Components;
+using Content.Shared.Tools; // KS14
 using Content.Shared.Tools.Systems;
+using Robust.Shared.Prototypes; // KS14
 using Robust.Shared.Containers;
 using Robust.Shared.Utility;
 #if EXCEPTION_TOLERANCE
@@ -166,6 +171,8 @@ namespace Content.Server.Construction
             // We increase the step index, meaning we move to the next step!
             construction.StepIndex++;
 
+            var ksEdgeCompleted = construction.StepIndex >= edge.Steps.Count; // KS14
+
             // Check if the new step index is greater than the amount of steps in the edge...
             if (construction.StepIndex >= edge.Steps.Count)
             {
@@ -182,6 +189,11 @@ namespace Content.Server.Construction
                 // We change the node now.
                 ChangeNode(uid, user, edge.Target, true, construction);
             }
+
+            // KS14 start: what is next can be offered once this step is done
+            var ksStepCompletedEv = new Content.Shared._KS14.Construction.KsConstructionStepCompletedEvent(user, ksEdgeCompleted);
+            RaiseLocalEvent(uid, ref ksStepCompletedEv);
+            // KS14 end
 
             return HandleResult.True;
         }
@@ -357,6 +369,8 @@ namespace Content.Server.Construction
 
                         user = interactUsing.User;
 
+                        // KS14 start: the step can take more than one quality, or anything sharp
+                        /*
                         // If we're validating whether this event handles the step...
                         if (validation)
                         {
@@ -365,11 +379,20 @@ namespace Content.Server.Construction
                                 ? HandleResult.Validated
                                 : HandleResult.False;
                         }
+                        */
+                        if (!KsCanDoToolStep(toolInsertStep, interactUsing.Used, out var ksQuality))
+                            return HandleResult.False;
+
+                        if (validation)
+                            return HandleResult.Validated;
+                        // KS14 end
 
                         // If we're handling an event after its DoAfter finished...
                         if (doAfterState == DoAfterState.Completed)
                             return HandleResult.True;
 
+                        // KS14 start: through KsStartToolStep, for the quality found or something sharp
+                        /*
                         var result = _toolSystem.UseTool(
                             interactUsing.Used,
                             interactUsing.User,
@@ -379,6 +402,21 @@ namespace Content.Server.Construction
                             new ConstructionInteractDoAfterEvent(EntityManager, interactUsing),
                             out var doAfter,
                             toolInsertStep.Fuel);
+                        */
+                        var result = KsStartToolStep(toolInsertStep, interactUsing, uid, ksQuality, out var doAfter);
+                        // KS14 end
+
+                        // KS14 start: says what is being done as the step starts
+                        if (result && doAfter != null && toolInsertStep.KsPopup is { } ksPopup)
+                        {
+                            _popup.PopupEntity(KsPopupMessage.Create(ksPopup,
+                                    ("user", Identity.Entity(interactUsing.User, EntityManager)),
+                                    ("target", Identity.Entity(uid, EntityManager)),
+                                    ("tool", interactUsing.Used)),
+                                uid,
+                                PopupType.Medium);
+                        }
+                        // KS14 end
 
                         return result && doAfter != null ? HandleResult.DoAfter : HandleResult.False;
                     }

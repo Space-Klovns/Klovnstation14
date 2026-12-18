@@ -1,3 +1,7 @@
+# Surgery on a body (ComplexBodyBase). Removal options are picked from the surgery menu (ConstructionEdgeDialogue) and
+# are done step by step, tg-style: retract the skin, saw the bone, cut the part free. No step takes a hemostat, which
+# tends wounds on an open incision (KsWoundTending), so a click never means two things. Every edge needs the patient lying
+# down with no suit on, and a hand or foot bare.
 - type: constructionGraph
   id: SurgeryGraph
   start: start
@@ -9,19 +13,29 @@
     - !type:RemoveAttachableOrganCategory
       category: Ears
     edges:
-    - to: OpenIncision # Start surgery -> Incision
+    - to: OpenIncision
       conditions:
-      - !type:KsLyingDown # nobody is cut open standing up
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       steps:
       - tool: Slicing
+        ksSharp: true # glass shards and the like, too
         doAfter: 12 # use the proper tool smh
-    - to: OpenIncision # Start surgery -> Incision
+        ksPopup: ks-surgery-step-incision
+    - to: OpenIncision
       conditions:
-      - !type:KsLyingDown # nobody is cut open standing up
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       steps:
       - tool: Incision
         doAfter: 3
-  - node: OpenIncision # Incision
+        ksPopup: ks-surgery-step-incision
+
+  - node: OpenIncision
     actions:
     - !type:AddAttachableOrganCategory
       category: Eyes
@@ -30,29 +44,50 @@
     edges:
     # Cauterise to stop surgery early
     - to: start
-      completed: # cauterise finish
+      conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+      completed:
       - !type:PlaySound
         sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Welding
         doAfter: 6.5
+        ksPopup: ks-surgery-step-cauterise
     - to: start
-      completed: # cauterise finish
+      conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+      completed:
       - !type:PlaySound
         sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2.5
+        ksPopup: ks-surgery-step-cauterise
 
-    # Open ribcage
     - to: Saw open ribcage
+      conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       steps:
       - tool: Sawing
         doAfter: 4
+        ksPopup: ks-surgery-step-saw-ribcage
 
-    ## Subset: Open head
-    - to: Saw head to expose brain # Incision -> Cut head open
+    # Head
+    - to: ExposeBrain
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Head
       - !type:HasTag
@@ -61,226 +96,454 @@
       steps:
       - tool: Sawing
         doAfter: 2
-
-    - to: Remove brain # Incision -> Close head
+        ksPopup: ks-surgery-step-saw-skull
+    - to: RemoveBrain
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Brain
       - !type:HasTag
         tag: KsSurgeryMainBrainExposed
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
-      - tool: Slicing
+      - tool: Incision
         doAfter: 2
-
-    - to: Cauterize head wound # Incision -> Close head
+        ksPopup: ks-surgery-step-incise-brain
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-extract-brain
+    - to: CloseHead
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Head
       - !type:HasTag
         tag: KsSurgeryMainBrainExposed
-      completed: # cauterise finish
+      completed:
       - !type:PlaySound
         sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 2
+        ksPopup: ks-surgery-step-close-skull
 
-    ## Limb removal edges
-    - to: Saw Head off # Incision -> Cut head
+    # Limbs and the head's parts. A limb comes off with whatever is attached to it.
+    - to: AmputateHead
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Head
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-retract-head
       - tool: Sawing
-        doAfter: 6.5
-    - to: Cut Ears off # Incision -> Cut ears
+        doAfter: 5
+        ksPopup: ks-surgery-step-saw-head
+      - tool: Incision
+        ksTools:
+        - Sawing
+        doAfter: 2
+        ksPopup: ks-surgery-step-sever-head
+    - to: RemoveEars
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Ears
-      steps: &cutting_amputation_steps
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-ears
       - tool: Cutting
-        doAfter: 3
-    - to: Cut Eyes off # Incision -> Cut ears
+        ksTools:
+        - Incision
+        doAfter: 2
+        ksPopup: ks-surgery-step-cut-out-ears
+    - to: RemoveEyes
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Eyes
-      steps: *cutting_amputation_steps
-
-    ## Limb amputation edges (arms, hands, legs, feet)
-    - to: Saw Arm Left off # Incision -> Cut left arm
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-eyes
+      - tool: Cutting
+        ksTools:
+        - Incision
+        doAfter: 2
+        ksPopup: ks-surgery-step-cut-out-eyes
+    - to: AmputateArmLeft
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: ArmLeft
-      - !type:HasOrgan
-        category: HandLeft
-        inverted: true
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-retract-arm-left
       - tool: Sawing
-        doAfter: 5
-    - to: Saw Arm Right off # Incision -> Cut right arm
+        doAfter: 4
+        ksPopup: ks-surgery-step-saw-arm-left
+      - tool: Incision
+        ksTools:
+        - Sawing
+        doAfter: 2
+        ksPopup: ks-surgery-step-sever-arm-left
+    - to: AmputateArmRight
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: ArmRight
-      - !type:HasOrgan
-        category: HandRight
-        inverted: true
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-retract-arm-right
       - tool: Sawing
-        doAfter: 5
-    - to: Saw Hand Left off # Incision -> Cut left hand
+        doAfter: 4
+        ksPopup: ks-surgery-step-saw-arm-right
+      - tool: Incision
+        ksTools:
+        - Sawing
+        doAfter: 2
+        ksPopup: ks-surgery-step-sever-arm-right
+    - to: AmputateHandLeft
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+        - gloves
       - !type:HasOrgan
         category: HandLeft
-      steps: *cutting_amputation_steps
-    - to: Saw Hand Right off # Incision -> Cut right hand
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-hand-left
+      - tool: Sawing
+        ksTools:
+        - Cutting
+        doAfter: 2.5
+        ksPopup: ks-surgery-step-sever-hand-left
+    - to: AmputateHandRight
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+        - gloves
       - !type:HasOrgan
         category: HandRight
-      steps: *cutting_amputation_steps
-    - to: Saw Leg Left off # Incision -> Cut left leg
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-hand-right
+      - tool: Sawing
+        ksTools:
+        - Cutting
+        doAfter: 2.5
+        ksPopup: ks-surgery-step-sever-hand-right
+    - to: AmputateLegLeft
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: LegLeft
-      - !type:HasOrgan
-        category: FootLeft
-        inverted: true
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-retract-leg-left
       - tool: Sawing
-        doAfter: 6.5
-    - to: Saw Leg Right off # Incision -> Cut right leg
+        doAfter: 5
+        ksPopup: ks-surgery-step-saw-leg-left
+      - tool: Incision
+        ksTools:
+        - Sawing
+        doAfter: 2
+        ksPopup: ks-surgery-step-sever-leg-left
+    - to: AmputateLegRight
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: LegRight
-      - !type:HasOrgan
-        category: FootRight
-        inverted: true
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-retract-leg-right
       - tool: Sawing
-        doAfter: 6.5
-    - to: Cut Foot Left off # Incision -> Cut left foot
+        doAfter: 5
+        ksPopup: ks-surgery-step-saw-leg-right
+      - tool: Incision
+        ksTools:
+        - Sawing
+        doAfter: 2
+        ksPopup: ks-surgery-step-sever-leg-right
+    - to: AmputateFootLeft
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+        - shoes
       - !type:HasOrgan
         category: FootLeft
-      steps: *cutting_amputation_steps
-    - to: Cut Foot Right off # Incision -> Cut right foot
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-foot-left
+      - tool: Sawing
+        ksTools:
+        - Cutting
+        doAfter: 2.5
+        ksPopup: ks-surgery-step-sever-foot-left
+    - to: AmputateFootRight
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+        - shoes
       - !type:HasOrgan
         category: FootRight
-      steps: *cutting_amputation_steps
-    ##
-  ## Limb removal nodes
-  - node: Saw Head off # Transient node for: OpenIncision
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
+      steps:
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-retract-foot-right
+      - tool: Sawing
+        ksTools:
+        - Cutting
+        doAfter: 2.5
+        ksPopup: ks-surgery-step-sever-foot-right
+
+  - node: AmputateHead # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: Head
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 150
+      bleed: 10
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
-  - node: Cut Ears off # Transient node for: OpenIncision
+      performActions: false # don't re-add the attachable categories
+
+  - node: RemoveEars # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: Ears
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
-  - node: Cut Eyes off # Transient node for: OpenIncision
+      performActions: false # don't re-add the attachable categories
+
+  - node: RemoveEyes # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: Eyes
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
+      performActions: false # don't re-add the attachable categories
 
-  ## Limb amputation nodes
-  - node: Saw Arm Left off # Transient node for: OpenIncision
+  - node: AmputateArmLeft # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: ArmLeft
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 30
+      bleed: 4
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Saw Arm Right off # Transient node for: OpenIncision
+  - node: AmputateArmRight # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: ArmRight
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 30
+      bleed: 4
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Saw Hand Left off # Transient node for: OpenIncision
+  - node: AmputateHandLeft # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: HandLeft
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 15
+      bleed: 2
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Saw Hand Right off # Transient node for: OpenIncision
+  - node: AmputateHandRight # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: HandRight
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 15
+      bleed: 2
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Saw Leg Left off # Transient node for: OpenIncision
+  - node: AmputateLegLeft # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: LegLeft
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 30
+      bleed: 4
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Saw Leg Right off # Transient node for: OpenIncision
+  - node: AmputateLegRight # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: LegRight
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 30
+      bleed: 4
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Cut Foot Left off # Transient node for: OpenIncision
+  - node: AmputateFootLeft # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: FootLeft
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 15
+      bleed: 2
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
+      performActions: false # don't re-add the attachable categories
 
-  - node: Cut Foot Right off # Transient node for: OpenIncision
+  - node: AmputateFootRight # transient, back to OpenIncision
     actions:
     - !type:TakeOrgan
       category: FootRight
+      damage: # healed when something is put back in its place
+        types:
+          Slash: 15
+      bleed: 2
+      emote: Scream
     - !type:SetNode
       node: OpenIncision
-      performActions: false
-  ##
+      performActions: false # don't re-add the attachable categories
 
-  # Exposed head
-  - node: Saw head to expose brain # Transient node for: OpenIncision
+  - node: RemoveBrain # transient, back to OpenIncision
+    actions:
+    - !type:TakeOrgan
+      category: Brain
+    - !type:SetNode
+      node: OpenIncision
+      performActions: false # don't re-add the attachable categories
+
+  - node: ExposeBrain # transient, back to OpenIncision
     actions:
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
+      performActions: false
     - !type:AddAttachableOrganCategory
       category: Brain
     - !type:AddTag
       tag: KsSurgeryMainBrainExposed
 
-  - node: Remove brain # Transient node for: OpenIncision
-    actions:
-    - !type:TakeOrgan
-      category: Brain
-    - !type:SetNode
-      node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
-
-  - node: Cauterize head wound # Transient node for: OpenIncision
+  - node: CloseHead # transient, back to OpenIncision
     actions:
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
+      performActions: false
     - !type:RemoveAttachableOrganCategory
       category: Brain
     - !type:RemoveTag
@@ -294,56 +557,80 @@
     - !type:AddAttachableOrganCategory
       category: Lungs
     edges:
-    - to: Close Ribcage
-      completed: # cauterise finish
+    - to: CloseRibcage
+      conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
+      completed:
       - !type:PlaySound
         sound: /Audio/_KS14/Handling/surgery/cautery1.ogg
       steps:
       - tool: Cauterisation
         doAfter: 1
-
-    ## Limb removal edges
-    - to: Cut Heart out # Transient node for: Saw open ribcage
+        ksPopup: ks-surgery-step-close-ribcage
+    - to: RemoveHeart
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Heart
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
       - tool: Incision
-        doAfter: 4.5
-
-    - to: Cut Lungs out # Transient node for: Saw open ribcage
+        doAfter: 2.5
+        ksPopup: ks-surgery-step-incise-heart
+      - tool: Retracting
+        doAfter: 2
+        ksPopup: ks-surgery-step-extract-heart
+    - to: RemoveLungs
       conditions:
+      - !type:KsLyingDown
+      - !type:KsSlotsEmpty
+        slots:
+        - outerClothing
       - !type:HasOrgan
         category: Lungs
+      completed:
+      - !type:PlaySound
+        sound:
+          collection: KsHandlingOrgan
       steps:
       - tool: Incision
-        doAfter: 3.5
-    ##
+        doAfter: 2
+        ksPopup: ks-surgery-step-incise-lungs
+      - tool: Retracting
+        doAfter: 1.5
+        ksPopup: ks-surgery-step-extract-lungs
 
-  - node: Close Ribcage # Transient node for: OpenIncision
+  - node: CloseRibcage # transient, back to OpenIncision
     actions:
     - !type:SetNode
       node: OpenIncision
-      performActions: false # Dont perform actions so as to not re-add the category
+      performActions: false
     - !type:RemoveAttachableOrganCategory
       category: Heart
     - !type:RemoveAttachableOrganCategory
       category: Lungs
 
-  ## Limb removal nodes
-  - node: Cut Heart out # Transient node for: Saw open ribcage
+  - node: RemoveHeart # transient, back to Saw open ribcage
     actions:
     - !type:TakeOrgan
       category: Heart
     - !type:SetNode
       node: Saw open ribcage
-      performActions: false # Dont perform actions so as to not re-add the category
+      performActions: false # don't re-add the attachable categories
 
-  - node: Cut Lungs out # Transient node for: Saw open ribcage
+  - node: RemoveLungs # transient, back to Saw open ribcage
     actions:
     - !type:TakeOrgan
       category: Lungs
     - !type:SetNode
       node: Saw open ribcage
-      performActions: false # Dont perform actions so as to not re-add the category
-  ##
+      performActions: false # don't re-add the attachable categories

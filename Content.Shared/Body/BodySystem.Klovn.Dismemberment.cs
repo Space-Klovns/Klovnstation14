@@ -1,4 +1,7 @@
+using Content.Shared._KS14.Klovnmed.ItemLimb;
+using Content.Shared._KS14.Klovnmed.LimbVisibility;
 using Content.Shared.HealthExaminable;
+using Content.Shared.Inventory;
 using JetBrains.Annotations;
 using Robust.Shared.Prototypes;
 
@@ -6,47 +9,68 @@ namespace Content.Shared.Body;
 
 public sealed partial class BodySystem : EntitySystem
 {
+    [Dependency] private InventorySystem _inventorySystem = default!;
+
+    /// <summary>
+    ///     The <c>species</c> a limb's name is given when it has none to tell.
+    /// </summary>
+    private const string NoSpecies = "none";
+
     public void InitializeKlovn()
     {
         SubscribeLocalEvent<BodyComponent, HealthBeingExaminedEvent>(OnHealthBeingExamined);
     }
 
+    /// <summary>
+    ///     The health examine itself tells how each limb that can be seen is: what fills it, by name, or that it is
+    ///         missing. One hidden by clothing isn't told about (<see cref="KsLimbVisibilityComponent"/>).
+    /// </summary>
     private void OnHealthBeingExamined(Entity<BodyComponent> entity, ref HealthBeingExaminedEvent args)
     {
-        if (!TryComp<InitialBodyComponent>(entity, out var initialBodyComponent))
+        if (!args.KsDetailed || !TryComp<KsLimbVisibilityComponent>(entity, out var visibilityComponent))
             return;
 
-        var presentCategories = new HashSet<ProtoId<OrganCategoryPrototype>>();
-        foreach (var childUid in entity.Comp.RecursiveChildUids)
+        foreach (var (category, coveringSlots) in visibilityComponent.CoveredBy)
         {
-            if (_organQuery.GetComponent(childUid).Category is not { } category)
-                continue;
-
-            presentCategories.Add(category);
-        }
-
-        var allOkay = true;
-
-        foreach (var requiredCategory in initialBodyComponent.TotalCategories)
-        {
-            if (presentCategories.Contains(requiredCategory))
-                continue;
-
-            if (!Loc.TryGetString("ks-body-component-dismemberedcategory-" + requiredCategory.Id, out var categoryLoc))
+            if (_inventorySystem.KsTryGetFirstInSlots(entity, coveringSlots, out _))
                 continue;
 
             args.Message.PushNewline();
-            args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-dismembered", ("target", entity.Owner), ("category", categoryLoc)));
 
-            // FUCK SOMETHING IS MISSING
-            allOkay = false;
+            if (entity.Comp.PresentOrganCategories.TryGetValue(category, out var organ))
+            {
+                args.Message.AddText(DescribeLimb((entity, visibilityComponent), category, organ.Owner));
+                continue;
+            }
+
+            if (Loc.TryGetString("ks-body-component-dismemberedcategory-" + category.Id, out var categoryLoc))
+                args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-dismembered", ("target", entity.Owner), ("category", categoryLoc)));
         }
+    }
 
-        if (allOkay)
+    /// <summary>
+    ///     "He has a human head", by the species of the organ's markings; or, for an item standing in for the limb,
+    ///         "he has a chainsaw for a right arm".
+    /// </summary>
+    private string DescribeLimb(Entity<KsLimbVisibilityComponent> entity, ProtoId<OrganCategoryPrototype> category, EntityUid organUid)
+    {
+        var limbLoc = entity.Comp.LimbLabelPrefix + category.Id;
+        if (HasComp<KsItemLimbComponent>(organUid))
         {
-            args.Message.PushNewline();
-            args.Message.AddMarkupOrThrow(Loc.GetString("ks-body-component-limbs-fine"));
+            return Loc.GetString(entity.Comp.StandInMessage,
+                ("target", entity.Owner),
+                ("organ", organUid),
+                ("part", Loc.GetString(limbLoc, ("species", NoSpecies))));
         }
+
+        var species = TryComp<VisualOrganMarkingsComponent>(organUid, out var markingsComponent) &&
+            Loc.TryGetString(entity.Comp.SpeciesLabelPrefix + markingsComponent.MarkingData.Group.Id, out var speciesName)
+            ? speciesName
+            : NoSpecies;
+
+        return Loc.GetString(entity.Comp.PresentMessage,
+            ("target", entity.Owner),
+            ("part", Loc.GetString(limbLoc, ("species", species))));
     }
 
     /// <summary>

@@ -38,6 +38,7 @@ public abstract partial class SharedStunSystem : EntitySystem
     [Dependency] protected SharedDoAfterSystem DoAfter = default!;
     [Dependency] protected SharedStaminaSystem Stamina = default!;
     [Dependency] private StatusEffectsSystem _status = default!;
+    [Dependency] private Content.Shared._KS14.Sleep.KsSleepFallSystem _ksSleepFall = default!; // KS14
 
     public override void Initialize()
     {
@@ -367,6 +368,11 @@ public abstract partial class SharedStunSystem : EntitySystem
     {
         if (GameTiming.ApplyingState)
             return;
+
+        // KS14 start: falling asleep, they fall with a thud everyone hears, themselves included
+        if (HasComp<Content.Shared.Bed.Sleep.ForcedSleepingStatusEffectComponent>(entity))
+            _ksSleepFall.FallAsleep(args.Target);
+        // KS14 end
 
         // If you make something that shouldn't crawl, crawl, that's your own fault.
         if (entity.Comp.Crawl)

@@ -144,6 +144,9 @@ namespace Content.Client.Verbs.UI
 
             foreach (var verb in CurrentVerbs)
             {
+                if (verb.KsHiddenInMenu) // KS14
+                    continue;
+
                 if (verb.Category == null)
                 {
                     var element = new VerbMenuElement(verb);
@@ -173,7 +176,7 @@ namespace Content.Client.Verbs.UI
             var drawIcons = false;
             foreach (var verb in CurrentVerbs)
             {
-                if (verb.Category?.Text == category.Text)
+                if (verb.Category?.Text == category.Text && !verb.KsHiddenInMenu /* KS14 */)
                 {
                     verbsInCategory.Add(verb);
                     drawIcons = drawIcons || verb.Icon != null || verb.IconEntity != null;

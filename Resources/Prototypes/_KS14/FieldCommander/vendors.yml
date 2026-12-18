@@ -33,6 +33,8 @@
       entries:
       - id: DefibrillatorCompact
         amount: 2
+      - id: KsSurgicalOmnitool
+        amount: 2
       - id: ScenarioNightVisionGogglesBasic
         amount: 1
       - id: KsHyposprayTricordrazine

@@ -14,6 +14,9 @@
         - id: Cautery
         - id: Retractor
         - id: Scalpel
+        # KS14 start: dressings to close up with
+        - id: Gauze
+        # KS14 end
 
 - type: entity
   parent: ClothingBackpackDuffelSyndicateMedicalBundle
@@ -29,10 +32,13 @@
         - id: SawAdvanced
         - id: Drill
         - id: KsCauteryAdvanced # KS14: Cautery -> KsCauteryAdvanced, syndicate tools are tier 2
-        - id: Retractor
+        # - id: Retractor # KS14: the mechanical pinches switch to a retractor
         - id: ScalpelAdvanced
         - id: ClothingHandsGlovesNitrile
         - id: EmergencyRollerBedSpawnFolded
+        # KS14 start: dressings to close up with
+        - id: MedicatedSuture
+        # KS14 end
 
 - type: entity
   parent: ClothingBackpackDuffelSyndicateMedicalBundle

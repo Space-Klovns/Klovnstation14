@@ -2,7 +2,9 @@
 using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.Construction.Components;
+using Content.Shared._KS14.ConstructionEdgeDialogue;
 using Content.Shared._KS14.Klovnmed.WoundTending;
+using Content.Shared.Examine;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
@@ -331,5 +333,34 @@ public sealed class KsWoundTendingTest : InteractionTest
 
         await AwaitTending();
         Assert.That(DamageOf(_blunt), Is.EqualTo(FixedPoint2.Zero), "the verb should tend until healed");
+    }
+
+    /// <summary>
+    ///     Tending picked from the surgery menu with nothing in hand is chosen, as a surgery step is: examining shows
+    ///         the tool it takes, and then a stand-in used on the patient tends rather than cuts.
+    /// </summary>
+    [Test]
+    public async Task PickedTendingShowsItsToolAndTakesAStandIn()
+    {
+        await SpawnOpenPatient();
+        await Damage((_blunt, SeveralSteps));
+
+        await Server.WaitAssertion(() =>
+        {
+            var ev = new KsConstructionEdgeMenuExtraSelectedEvent(SPlayer, "tend:0");
+            SEntMan.EventBus.RaiseLocalEvent(STarget!.Value, ref ev);
+
+            var examine = SEntMan.System<ExamineSystemShared>().GetExamineText(STarget.Value, SPlayer).ToMarkup();
+            Assert.That(examine, Does.Contain("kstoolstep=\"Clamping\""), "examining should show the tool the picked tending takes");
+        });
+
+        await InteractUsing(CuttersProto, awaitDoAfters: false);
+        await AwaitTending();
+        Assert.Multiple(() =>
+        {
+            Assert.That(SEntMan.GetComponent<ConstructionComponent>(STarget!.Value).Node, Is.EqualTo(OpenNode),
+                "with tending picked, the cutters should tend, not cut");
+            Assert.That(DamageOf(_blunt), Is.LessThan(SeveralSteps));
+        });
     }
 }

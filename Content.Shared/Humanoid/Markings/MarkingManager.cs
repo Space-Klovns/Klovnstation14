@@ -258,7 +258,7 @@ public sealed partial class MarkingManager
         var organs = new Dictionary<ProtoId<OrganCategoryPrototype>, EntProtoId<OrganComponent>>();
         void Recurse(InitialBodyPart initialBodyPart)
         {
-            organs[initialBodyPart.Category] = initialBodyPart.Entity;
+            organs[initialBodyPart.Category] = initialBodyPart.Entity.Id; // species bodies list real organs only
             if (initialBodyPart.Children is not { } children)
                 return;
 

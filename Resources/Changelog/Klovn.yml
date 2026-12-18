@@ -3587,3 +3587,95 @@ Entries:
         becoming 0 K.
   id: 305
   time: '2026-12-15T14:52:48.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Hold left-click with a chainsaw to keep it out and saw through whatever
+        is in front of you.
+    - type: Add
+      message: >-
+        Hold right-click with a chainsaw and drag to sweep across everything in
+        between for double damage.
+    - type: Add
+      message: >-
+        Small and tiny food or weapons can be attached in place of a hand or
+        foot, spears as a hand or a whole leg, and a chainsaw as either arm.
+        Item feet and legs slow you by 30%, spear legs hurt anyone lying down
+        you walk over, and gloves and shoes don't fit on them.
+    - type: Add
+      message: A food hand can be eaten or fed to someone, and is gone afterwards.
+    - type: Add
+      message: >-
+        Surgery now has a radial menu on alt-click, sorted by body part, with
+        tending options for the wounds the patient has.
+    - type: Add
+      message: >-
+        Hold something that fits and the surgery menu lets you insert it as the
+        body part you pick.
+    - type: Add
+      message: >-
+        Removing a limb or organ by surgery takes several steps (retract, saw,
+        sever), each announced as it starts, with its own sounds.
+    - type: Add
+      message: >-
+        Examining a patient mid-surgery shows the next tool, with a picture of
+        it.
+    - type: Add
+      message: >-
+        Surgical amputation hurts, makes the patient bleed and scream. Putting a
+        part back in its place heals that and stops the bleeding.
+    - type: Add
+      message: An open ribcage can be seen on an undressed patient.
+    - type: Add
+      message: >-
+        Walking about with an incision open can tear it and make it bleed; with
+        the ribcage open, it can knock you out.
+    - type: Add
+      message: >-
+        The health examine verb lists every limb you can see, and what is in its
+        place.
+    - type: Add
+      message: Traitors can buy a chainsaw from the uplink for 20 TC.
+    - type: Add
+      message: >-
+        Surgical tray! Simpler way to get tools in and out during a surgery, i
+        guess.
+    - type: Tweak
+      message: Chainsaws now get through half of armour against slash and blunt.
+    - type: Tweak
+      message: >-
+        Spears can now be used as hands/legs. Food or any "small" weapon can now
+        be used to replace hands/feet.
+    - type: Tweak
+      message: >-
+        Surgery needs the patient lying down with no suit on, plus no gloves for
+        hand work and no shoes for foot work.
+    - type: Tweak
+      message: >-
+        Hands and feet can be sawn off, not only cut, and an arm or leg can come
+        off with its hand or foot still on it.
+    - type: Tweak
+      message: Radial menus grow from the centre as they open.
+    - type: Tweak
+      message: Picking insert or tend from the surgery menu starts at once.
+    - type: Tweak
+      message: Rewrote the Surgery guidebook entry.
+    - type: Tweak
+      message: >-
+        Nerfed simpler topical count from 15->10. Buffed aloe cream to be 30 per
+        craft.
+    - type: Tweak
+      message: Nerfed suture speed from being 2.5->2 times faster than normal topicals.
+    - type: Tweak
+      message: More ghetto options for tools, esword, cables, more sharp stuff, etc.
+    - type: Tweak
+      message: Changed duffle bag sprites
+    - type: Fix
+      message: >-
+        Falling asleep on your feet makes a thud you hear too, not only people
+        around you.
+    - type: Fix
+      message: Falling asleep no longer leaves client warnings behind.
+  id: 306
+  time: '2026-12-18T14:25:28.0000000+00:00'
