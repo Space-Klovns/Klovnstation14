@@ -27,6 +27,8 @@
     speedModifier: 1.5
     pryPowered: true
     useSound: /Audio/Items/jaws_pry.ogg
+    ksInstantUnpowered: true # KS14
+    ksCanHoldDoors: true # KS14
   - type: MultipleTool
     statusShowBehavior: true
     entries:
@@ -75,6 +77,8 @@
   - type: Prying
     force: true
     speedModifier: 3.0
+    ksInstantUnpowered: true # KS14
+    ksCanHoldDoors: true # KS14
   - type: MultipleTool
     entries:
       - behavior: [ Prying ]
