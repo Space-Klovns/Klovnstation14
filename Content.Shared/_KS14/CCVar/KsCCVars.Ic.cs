@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.CCVar;
 public sealed partial class KsCCVars
 {
     /// <summary>
-    ///     Whether the server-side word filters (prohibited and normal) apply to IC and OOC chat.
+    ///     Whether the server-side word filters apply: prohibited to IC and OOC, normal rewrites to IC only.
     /// </summary>
     [CVarControl(AdminFlags.Server)]
     public static readonly CVarDef<bool> WordFilterEnabled =

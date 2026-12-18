@@ -11,7 +11,7 @@ namespace Content.Server._KS14.ChatFilter;
 
 /// <summary>
 ///     Applies the server-side word filters: <see cref="WordFilterCategory.Prohibited"/> blocks a message,
-///         <see cref="WordFilterCategory.Normal"/> rewrites it. Slurs are filtered on each client instead.
+///         <see cref="WordFilterCategory.Normal"/> rewrites it (IC only). Slurs are filtered on each client instead.
 /// </summary>
 public sealed partial class KsChatFilterSystem : EntitySystem
 {
@@ -51,16 +51,12 @@ public sealed partial class KsChatFilterSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Runs every server-side filter over an OOC message.
+    ///     Checks an OOC message against the prohibited filters. The IC word rewrites don't apply to OOC.
     /// </summary>
     /// <returns>False if the message must not be sent.</returns>
-    public bool TryFilterOoc(ICommonSession session, ref string message)
+    public bool TryFilterOoc(ICommonSession session, string message)
     {
-        if (IsProhibited(session, message))
-            return false;
-
-        TryRewrite(session, ref message);
-        return true;
+        return !IsProhibited(session, message);
     }
 
     private bool IsProhibited(ICommonSession session, string message)
