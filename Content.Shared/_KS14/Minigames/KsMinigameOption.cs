@@ -16,7 +16,7 @@ public enum KsMinigameOptionScope : byte
     Player,
 }
 
-/// <summary>One allowed value of an option.</summary>
+/// <summary>One allowed value of an option. Its name is formatted with <c>$value</c>.</summary>
 /// <param name="Value">The stored value, compared as a string.</param>
 /// <param name="PreviewGear">
 ///     For a player option that dresses the player's copy: the gear the lobby window shows their character wearing while

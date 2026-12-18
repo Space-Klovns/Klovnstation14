@@ -9,13 +9,30 @@ ks-tgui-minigames-column-host = Хост
 ks-tgui-minigames-column-settings = Настройки
 ks-tgui-minigames-column-players = Игроки
 ks-tgui-minigames-column-player = Игрок
+ks-tgui-minigames-column-ready = Готов
 
-ks-tgui-minigames-player-count = { $count }/{ $max }
+ks-tgui-minigames-player-count = { $count } / { $max }
+ks-tgui-minigames-unlimited = ∞
 ks-tgui-minigames-header-players = { $count } { $count ->
     [one] игрок
     [few] игрока
    *[other] игроков
 } ({ $min }-{ $max })
+ks-tgui-minigames-header-ready = { $ready }/{ $count } готовы
+ks-tgui-minigames-countdown = Старт через { $seconds } { $seconds ->
+    [one] секунду
+    [few] секунды
+   *[other] секунд
+}.
+ks-tgui-minigames-start-tooltip = Старт через { $seconds } { $seconds ->
+    [one] секунду
+    [few] секунды
+   *[other] секунд
+}.
+
+ks-tgui-minigames-ready = Готов
+ks-tgui-minigames-unready = Не готов
+ks-tgui-minigames-ready-tooltip = Готов
 
 ks-tgui-minigames-state-in-game = Игра идёт.
 ks-tgui-minigames-state-locked = Это лобби закрыто.

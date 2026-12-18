@@ -152,7 +152,8 @@ public abstract class KsDeathmatchTestBase : GameTest
                 Assert.That(Lobbies.SetChoice(fighters[index].Session, KsDeathmatchSystem.LoadoutOption, loadouts[index]), Is.Null, "the loadout is chosen");
             }
 
-            Assert.That(Lobbies.Start(host), Is.Null, "the match starts");
+            Assert.That(Lobbies.CanStart(lobby), Is.Null, "the lobby can start");
+            Lobbies.BeginGame(lobby);
             match = (lobby.Owner, SEntMan.GetComponent<KsDeathmatchComponent>(lobby));
         });
         await Pair.RunTicksSync(3);

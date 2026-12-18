@@ -29,6 +29,8 @@ public sealed partial class KsDeathmatchMapPrototype : IPrototype
     [DataField]
     public int MinPlayers = 2;
 
+    /// <summary>The number of players the map is made for. It no longer caps the lobby: a host-chosen map is used
+    ///     whatever the count, with spawns shared, and a random pick prefers a map of this size.</summary>
     [DataField]
     public int MaxPlayers = 8;
 

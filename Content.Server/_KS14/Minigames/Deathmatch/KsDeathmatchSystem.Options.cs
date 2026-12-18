@@ -48,7 +48,6 @@ public sealed partial class KsDeathmatchSystem
             return;
 
         args.Min = Math.Max(args.Min, maps.Min(map => map.MinPlayers));
-        args.Max = Math.Min(args.Max, maps.Max(map => map.MaxPlayers));
     }
 
     [SubscribeLocalEvent]

@@ -82,4 +82,92 @@ public sealed class KsMinigamesClientTest : KsMinigameTestBase
             window.Close();
         });
     }
+
+    [Test]
+    public async Task AnUnlimitedLobbyShowsTheInfinitySign()
+    {
+        var sessions = await GhostSessions(2);
+        // The round spawns each dummy into a body a few ticks after it connects; settle them and make them ghosts again.
+        await Pair.RunTicksSync(60);
+        await Server.WaitPost(() =>
+        {
+            foreach (var session in sessions)
+                Attach(session, ghost: true);
+        });
+
+        // A dummy hosts the unlimited lobby, so the viewer's own window stays on the browser list.
+        await Server.WaitPost(() => Lobbies.Create(sessions[1], UnlimitedMinigame, out _));
+        await Client.WaitPost(() => Client.System<KsMinigamesSystem>().RequestOpen());
+        await Pair.RunTicksSync(10);
+
+        var window = FindWindow();
+        Assert.That(window, Is.Not.Null);
+
+        var infinity = "";
+        await Client.WaitPost(() => infinity =
+            Client.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().GetString("ks-tgui-minigames-unlimited"));
+
+        await Client.WaitPost(() =>
+        {
+            var text = Descendants<Label>(window.BrowserView)
+                .Select(label => label.Text)
+                .FirstOrDefault(candidate => candidate != null && candidate.Contains(infinity));
+            Assert.That(text, Is.Not.Null, "the unlimited lobby's player count shows ∞");
+            window.Close();
+        });
+    }
+
+    [Test]
+    public async Task BrowserPlayersColumnDoesNotMoveWhenALobbyLocks()
+    {
+        var sessions = await GhostSessions(2);
+        await Pair.RunTicksSync(60);
+        await Server.WaitPost(() =>
+        {
+            foreach (var session in sessions)
+                Attach(session, ghost: true);
+        });
+
+        await Server.WaitPost(() => Lobbies.Create(sessions[1], TestMinigame, out _));
+        await Client.WaitPost(() => Client.System<KsMinigamesSystem>().RequestOpen());
+        await Pair.RunTicksSync(10);
+
+        var window = FindWindow();
+        Assert.That(window, Is.Not.Null);
+
+        float before = 0f;
+        await Client.WaitPost(() =>
+        {
+            var label = PlayerCountLabel(window.BrowserView);
+            Assert.That(label, Is.Not.Null, "the lobby row has a player count");
+            before = label!.GlobalPosition.X;
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var lobby = Lobbies.GetLobbies().Single();
+            Assert.That(Lobbies.SetLocked(sessions[1], true), Is.Null);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitPost(() =>
+        {
+            var label = PlayerCountLabel(window.BrowserView);
+            Assert.That(label, Is.Not.Null);
+            Assert.That(label!.GlobalPosition.X, Is.EqualTo(before).Within(0.5f),
+                "the players column does not move when the lock icon appears");
+            window.Close();
+        });
+    }
+
+    /// <summary>The player-count label of the first lobby row: the cell before the state-icon column.</summary>
+    private static Label? PlayerCountLabel(KsMinigameBrowserView view)
+    {
+        var rows = view.LobbyTable?.Children.ToList();
+        if (rows is not { Count: >= 2 })
+            return null;
+
+        var cells = rows[1].Children.ToList();
+        return cells.Count >= 4 ? cells[3] as Label : null;
+    }
 }

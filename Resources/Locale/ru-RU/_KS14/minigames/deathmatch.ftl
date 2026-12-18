@@ -32,3 +32,6 @@ ks-deathmatch-status-alive = { $remaining ->
 ks-deathmatch-result-winner = { $name } побеждает в смертельной битве!
 ks-deathmatch-result-draw = Победителя нет: выбыли все.
 ks-deathmatch-result-time-up = Время вышло. Победителя нет.
+
+ks-deathmatch-notice-winner = [bold]{ $name }[/bold] побеждает в смертельной битве #{ $id } на карте «{ $map }»!
+ks-deathmatch-notice-no-winner = Смертельная битва #{ $id } на карте «{ $map }» закончилась без победителя.

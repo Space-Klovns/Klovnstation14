@@ -11,6 +11,9 @@ namespace Content.Client._KS14.Minigames.UI;
 /// <summary>The window before the viewer is in a lobby: the types they can start and the lobbies they can join.</summary>
 public sealed class KsMinigameBrowserView : BoxContainer
 {
+    /// <summary>The state column's width, whether or not a row shows an icon, so the columns before it never move.</summary>
+    public const float StateIconWidth = 16f;
+
     private readonly IPrototypeManager _prototypes;
     private readonly Action<EuiMessageBase> _send;
 
@@ -24,6 +27,9 @@ public sealed class KsMinigameBrowserView : BoxContainer
         VerticalExpand = true,
     };
     private readonly BoxContainer _lobbyRows = new() { Orientation = LayoutOrientation.Vertical };
+
+    /// <summary>The table holding the lobby rows, for layout tests.</summary>
+    internal KsTguiTable? LobbyTable { get; private set; }
 
     public KsMinigameBrowserView(IPrototypeManager prototypes, Action<EuiMessageBase> send)
     {
@@ -91,6 +97,7 @@ public sealed class KsMinigameBrowserView : BoxContainer
             table.AddChild(LobbyRow(lobby, state.IsAdmin));
         }
 
+        LobbyTable = table;
         _lobbyRows.AddChild(table);
     }
 
@@ -101,7 +108,7 @@ public sealed class KsMinigameBrowserView : BoxContainer
         row.AddChild(new Label { Text = Loc.GetString("ks-tgui-minigames-column-host") });
         row.AddChild(new Label { Text = Loc.GetString("ks-tgui-minigames-column-settings"), HorizontalExpand = true });
         row.AddChild(new Label { Text = Loc.GetString("ks-tgui-minigames-column-players") });
-        row.AddChild(new Label { Text = string.Empty });
+        row.AddChild(new Control { MinWidth = StateIconWidth });
         row.AddChild(new Label { Text = string.Empty });
         return row;
     }
@@ -117,7 +124,7 @@ public sealed class KsMinigameBrowserView : BoxContainer
         row.AddChild(new Label { Text = summary, HorizontalExpand = true, ClipText = true });
         row.AddChild(new Label
         {
-            Text = Loc.GetString("ks-tgui-minigames-player-count", ("count", lobby.MemberCount), ("max", lobby.MaxPlayers)),
+            Text = Loc.GetString("ks-tgui-minigames-player-count", ("count", lobby.MemberCount), ("max", KsMinigameText.MaxText(lobby.MaxPlayers))),
         });
         row.AddChild(StateIcon(lobby));
         row.AddChild(ActionCell(lobby, isAdmin));
@@ -126,15 +133,19 @@ public sealed class KsMinigameBrowserView : BoxContainer
 
     private static Control StateIcon(KsMinigameLobbyEntry lobby)
     {
+        var cell = new Control { MinWidth = StateIconWidth };
         var inGame = lobby.Phase != KsMinigamePhase.Gathering;
-        if (!inGame && !lobby.Locked)
-            return new Label();
-
-        return new KsTguiIcon
+        if (inGame || lobby.Locked)
         {
-            Glyph = inGame ? KsTguiIcons.Play : KsTguiIcons.Lock,
-            ToolTip = Loc.GetString(inGame ? "ks-tgui-minigames-state-in-game" : "ks-tgui-minigames-state-locked"),
-        };
+            cell.AddChild(new KsTguiIcon
+            {
+                Glyph = inGame ? KsTguiIcons.Play : KsTguiIcons.Lock,
+                ToolTip = Loc.GetString(inGame ? "ks-tgui-minigames-state-in-game" : "ks-tgui-minigames-state-locked"),
+                HorizontalAlignment = HAlignment.Center,
+            });
+        }
+
+        return cell;
     }
 
     private Control ActionCell(KsMinigameLobbyEntry lobby, bool isAdmin)

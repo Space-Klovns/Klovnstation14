@@ -30,3 +30,6 @@ ks-deathmatch-status-alive = { $remaining ->
 ks-deathmatch-result-winner = { $name } wins the deathmatch!
 ks-deathmatch-result-draw = Nobody wins: everyone is out.
 ks-deathmatch-result-time-up = Time is up. Nobody wins.
+
+ks-deathmatch-notice-winner = [bold]{ $name }[/bold] won Deathmatch #{ $id } on { $map }!
+ks-deathmatch-notice-no-winner = Deathmatch #{ $id } on { $map } ended with no winner.

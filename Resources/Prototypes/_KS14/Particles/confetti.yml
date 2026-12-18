@@ -1,0 +1,58 @@
+# Confetti burst over a minigame's winner. A one-shot: the emitter deletes itself once the last piece is down.
+- type: ksParticles
+  id: KsConfetti
+  size: 8, 8
+  count: 220
+  burst: 220
+  spawning: 0
+  oneShot: true
+  lifespan:
+    kind: num
+    a: 1.8
+    b: 2.4
+  fade: 0.5
+  sprites:
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/generic.rsi
+      state: dot
+    weight: 3
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/generic.rsi
+      state: curl
+  gradient:
+    colors: [ "#FF4D4D", "#FFB13B", "#FFF34D", "#5BE65B", "#4DC3FF", "#9B6BFF", "#FF6BD5" ]
+    space: Hsl
+  color:
+    kind: num
+    a: 0
+    b: 6
+  position:
+    kind: box
+    a: [ -0.25, 0 ]
+    b: [ 0.25, 0.5 ]
+  velocity:
+    kind: box
+    a: [ -3.2, 3.5 ]
+    b: [ 3.2, 7 ]
+    dist: normal
+  gravity: 0, -6
+  friction:
+    kind: num
+    a: 1.2
+    b: 2
+  drift:
+    kind: box
+    a: [ -0.3, -0.1 ]
+    b: [ 0.3, 0.1 ]
+  scale:
+    kind: box
+    a: [ 1.2, 0.5 ]
+    b: [ 2, 0.9 ]
+  rotation:
+    kind: num
+    a: 0
+    b: 360
+  spin:
+    kind: num
+    a: -540
+    b: 540

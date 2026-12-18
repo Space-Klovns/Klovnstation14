@@ -1,8 +1,8 @@
 using System.Linq;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Popups;
 using Robust.Shared.Network;
+using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Minigames.Deathmatch;
 
@@ -66,13 +66,22 @@ public sealed partial class KsDeathmatchSystem
         }
     }
 
-    /// <summary>Shows a large popup to everyone who entered the match, wherever they are now.</summary>
+    /// <summary>Prints a chat line to everyone who entered the match, wherever they are now.</summary>
     private void Announce(KsDeathmatchComponent component, KsPopupMessage message)
     {
+        _notices.SendChatLine(ParticipantFilter(component), message);
+    }
+
+    /// <summary>Every player who entered the match, as a filter for a line or a sound.</summary>
+    private Filter ParticipantFilter(KsDeathmatchComponent component)
+    {
+        var filter = Filter.Empty();
         foreach (var entry in component.Players)
         {
             if (_playerManager.TryGetSessionById(entry.User, out var session))
-                _popupSystem.PopupCursor(message, session, PopupType.Large);
+                filter.AddPlayer(session);
         }
+
+        return filter;
     }
 }

@@ -10,6 +10,7 @@ namespace Content.Server._KS14.Minigames;
 public sealed partial class KsMinigameLobbySystem
 {
     private readonly List<(Entity<KsMinigameLobbyComponent> Lobby, KsMinigameCloseReason Reason)> _due = new();
+    private readonly List<Entity<KsMinigameLobbyComponent>> _dueStarts = new();
 
     public override void Initialize()
     {
@@ -55,6 +56,8 @@ public sealed partial class KsMinigameLobbySystem
         {
             Close(lobby, KsMinigameCloseReason.RoundRestart);
         }
+
+        _matchesStarted.Clear();
     }
 
     public override void Update(float frameTime)
@@ -68,18 +71,35 @@ public sealed partial class KsMinigameLobbySystem
             if (EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
-            if (lobby.Phase == KsMinigamePhase.Gathering && now >= lobby.IdleCloseAt)
+            if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt == null && now >= lobby.IdleCloseAt)
                 _due.Add(((uid, lobby), KsMinigameCloseReason.Idle));
+            else if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt is { } startAt && now >= startAt)
+                _dueStarts.Add((uid, lobby));
             else if (lobby.Phase == KsMinigamePhase.Ending && lobby.CloseAt is { } closeAt && now >= closeAt)
                 _due.Add(((uid, lobby), KsMinigameCloseReason.Ended));
         }
 
-        // Closing lets the type delete things, so it happens after the enumeration.
+        // Closing and starting let the type delete and create things, so they happen after the enumeration.
         foreach (var (lobby, reason) in _due)
         {
             Close(lobby, reason);
         }
 
+        foreach (var lobby in _dueStarts)
+        {
+            if (CanStart(lobby) != null)
+            {
+                // Something changed under the countdown: cancel it rather than start anyone unprepared.
+                lobby.Comp.StartAt = null;
+                lobby.Comp.StartForced = false;
+                Changed();
+                continue;
+            }
+
+            BeginGame(lobby);
+        }
+
         _due.Clear();
+        _dueStarts.Clear();
     }
 }

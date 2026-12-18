@@ -60,7 +60,7 @@ public sealed class KsMinigamePlayersSection : BoxContainer
 
         var canChange = lobby.Phase == KsMinigamePhase.Gathering;
         var table = new KsTguiTable();
-        table.AddChild(HeaderRow(options));
+        table.AddChild(HeaderRow(options, canChange));
         foreach (var member in lobby.Members)
         {
             table.AddChild(MemberRow(lobby, member, options, canChange, isAdmin));
@@ -69,10 +69,12 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         _body.AddChild(table);
     }
 
-    private static KsTguiTableRow HeaderRow(List<KsMinigameOption> options)
+    private static KsTguiTableRow HeaderRow(List<KsMinigameOption> options, bool canChange)
     {
         var row = new KsTguiTableRow { Header = true };
         row.AddChild(new Label());
+        if (canChange)
+            row.AddChild(HeaderLabel(Loc.GetString("ks-tgui-minigames-column-ready"), expand: false));
         row.AddChild(HeaderLabel(Loc.GetString("ks-tgui-minigames-column-player"), expand: true));
         foreach (var option in options)
         {
@@ -103,6 +105,8 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         var row = new KsTguiTableRow { Candystripe = true };
 
         row.AddChild(HostCell(member.User == lobby.Host));
+        if (canChange)
+            row.AddChild(ReadyCell(member.Ready));
         row.AddChild(new Label { Text = member.Name, HorizontalExpand = true });
 
         foreach (var option in options)
@@ -128,6 +132,25 @@ public sealed class KsMinigamePlayersSection : BoxContainer
             {
                 Glyph = KsTguiIcons.Crown,
                 ToolTip = Loc.GetString("ks-tgui-minigames-host-tooltip"),
+                VerticalAlignment = VAlignment.Center,
+            });
+        }
+
+        return cell;
+    }
+
+    /// <summary>A green check for a ready member; empty otherwise. In the same box as the crown, so the rows line up.</summary>
+    private static Control ReadyCell(bool ready)
+    {
+        var cell = new Control { MinHeight = RowHeight, Margin = new Thickness(0f, 1f) };
+        if (ready)
+        {
+            cell.AddChild(new KsTguiIcon
+            {
+                Glyph = KsTguiIcons.Check,
+                ToolTip = Loc.GetString("ks-tgui-minigames-ready-tooltip"),
+                IconColor = KsTguiPalettes.Good,
+                HorizontalAlignment = HAlignment.Center,
                 VerticalAlignment = VAlignment.Center,
             });
         }

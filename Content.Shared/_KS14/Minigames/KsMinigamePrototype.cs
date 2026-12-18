@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Shared._KS14.Minigames.CharacterCopy;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -26,13 +27,36 @@ public sealed partial class KsMinigamePrototype : IPrototype
     [DataField]
     public int MinPlayers = 2;
 
-    /// <summary>Players a lobby holds. The type may lower it with its settings.</summary>
+    /// <summary>A player count meaning "no cap", shown to players as ∞.</summary>
+    public const int UnlimitedPlayers = int.MaxValue;
+
+    /// <summary>Players a lobby holds; unlimited unless set. The type or the host's player limit may lower it.</summary>
     [DataField]
-    public int MaxPlayers = 16;
+    public int MaxPlayers = UnlimitedPlayers;
+
+    /// <summary>The caps the host may pick besides none; empty hides the option.</summary>
+    [DataField]
+    public List<int> PlayerLimits = new() { 2, 4, 6, 8, 10, 12, 16, 24, 32 };
+
+    /// <summary>The countdown once enough members are ready.</summary>
+    [DataField]
+    public TimeSpan StartCountdown = TimeSpan.FromSeconds(30);
+
+    /// <summary>The countdown when nearly everyone is ready or the host presses Start; a longer one is cut to it.</summary>
+    [DataField]
+    public TimeSpan ShortStartCountdown = TimeSpan.FromSeconds(5);
+
+    /// <summary>The share of members, in percent, that must be ready for the countdown to start.</summary>
+    [DataField]
+    public int ReadyPercent = 50;
+
+    /// <summary>The share of members, in percent, ready at which the countdown is cut short.</summary>
+    [DataField]
+    public int HurryPercent = 90;
 
     /// <summary>How long a lobby stays open after the game ends.</summary>
     [DataField]
-    public TimeSpan EndDelay = TimeSpan.FromSeconds(10);
+    public TimeSpan EndDelay = TimeSpan.FromSeconds(2.5);
 
     /// <summary>How long a lobby may sit unstarted before it closes.</summary>
     [DataField]

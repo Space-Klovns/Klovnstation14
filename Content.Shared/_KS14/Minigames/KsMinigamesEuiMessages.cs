@@ -54,6 +54,13 @@ public sealed class KsMinigamesTransferHostMessage(NetUserId user) : EuiMessageB
 [Serializable, NetSerializable]
 public sealed class KsMinigamesStartMessage : EuiMessageBase;
 
+/// <summary>Sets the sender's own readiness to start; ignored outside the gathering phase.</summary>
+[Serializable, NetSerializable]
+public sealed class KsMinigamesSetReadyMessage(bool ready) : EuiMessageBase
+{
+    public bool Ready = ready;
+}
+
 /// <summary>Sets a host-scope option; a null value means random.</summary>
 [Serializable, NetSerializable]
 public sealed class KsMinigamesSetSettingMessage(string optionId, string? value) : EuiMessageBase

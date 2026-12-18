@@ -9,12 +9,27 @@ ks-tgui-minigames-column-host = Host
 ks-tgui-minigames-column-settings = Settings
 ks-tgui-minigames-column-players = Players
 ks-tgui-minigames-column-player = Player
+ks-tgui-minigames-column-ready = Ready
 
-ks-tgui-minigames-player-count = { $count }/{ $max }
+ks-tgui-minigames-player-count = { $count } / { $max }
+ks-tgui-minigames-unlimited = ∞
 ks-tgui-minigames-header-players = { $count } { $count ->
     [one] player
    *[other] players
 } ({ $min }-{ $max })
+ks-tgui-minigames-header-ready = { $ready }/{ $count } ready
+ks-tgui-minigames-countdown = Starting in { $seconds } { $seconds ->
+    [one] second
+   *[other] seconds
+}.
+ks-tgui-minigames-start-tooltip = Start in { $seconds } { $seconds ->
+    [one] second
+   *[other] seconds
+}.
+
+ks-tgui-minigames-ready = Ready
+ks-tgui-minigames-unready = Not ready
+ks-tgui-minigames-ready-tooltip = Ready
 
 ks-tgui-minigames-state-in-game = The game is running.
 ks-tgui-minigames-state-locked = This lobby is locked.

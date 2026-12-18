@@ -1,5 +1,9 @@
 ks-minigames-random = Random
 
+ks-minigames-option-player-limit = Player limit
+ks-minigames-player-limit-none = No limit
+ks-minigames-player-limit-value = { $value }
+
 ks-minigames-refused-disabled = Minigames are turned off.
 ks-minigames-refused-not-ghost = Only ghosts can use minigames.
 ks-minigames-refused-not-in-round = Minigames can only be used while a round is running.

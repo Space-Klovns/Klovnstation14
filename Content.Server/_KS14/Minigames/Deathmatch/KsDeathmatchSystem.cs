@@ -2,7 +2,9 @@ using Robust.Server.Player;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
 using System.Linq;
+using Content.Server._KS14.Minigames.Celebration;
 using Content.Server._KS14.Minigames.CharacterCopy;
+using Content.Server._KS14.Minigames.Notice;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Server.Mind;
 using Content.Shared._KS14.Minigames;
@@ -10,11 +12,14 @@ using Content.Shared._KS14.Minigames.Deathmatch;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Popups;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
+using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Minigames.Deathmatch;
 
@@ -26,12 +31,14 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
 {
     [Dependency] private KsMinigameLobbySystem _lobbies = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
+    [Dependency] private KsMinigameLobbyNoticeSystem _notices = default!;
+    [Dependency] private KsMinigameCelebrationSystem _celebration = default!;
     [Dependency] private KsDeathmatchArenaSystem _arenas = default!;
     [Dependency] private KsCharacterCopySystem _characterCopies = default!;
     [Dependency] private KsTemporaryBodySystem _bodies = default!;
     [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -39,6 +46,9 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     private static readonly LocId ResultTimeUp = "ks-deathmatch-result-time-up";
     private static readonly LocId ResultWinner = "ks-deathmatch-result-winner";
     private static readonly LocId ResultDraw = "ks-deathmatch-result-draw";
+    private static readonly LocId NoticeWinner = "ks-deathmatch-notice-winner";
+    private static readonly LocId NoticeNoWinner = "ks-deathmatch-notice-no-winner";
+    private static readonly SoundSpecifier StartSound = new SoundPathSpecifier("/Audio/_KS14/GhostSounds/bloop.ogg");
 
     [SubscribeLocalEvent]
     private void OnStarted(Entity<KsDeathmatchComponent> entity, ref KsMinigameStartedEvent args)
@@ -54,6 +64,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         }
 
         entity.Comp.Arena = arena;
+        entity.Comp.Map = map.ID;
         var spawns = _arenas.GetSpawns(arena);
         if (spawns.Count == 0)
         {
@@ -77,16 +88,18 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         entity.Comp.Phase = KsDeathmatchPhase.Running;
         entity.Comp.EndsAt = _gameTiming.CurTime + map.TimeLimit;
         UpdateStatus((entity, entity.Comp));
+        _audioSystem.PlayGlobal(StartSound, ParticipantFilter(entity.Comp), recordReplay: true);
     }
 
-    /// <summary>The arena to play in: the chosen one, if it fits the players, otherwise one that does.</summary>
+    /// <summary>The arena to play in: the one the host chose, else one that fits the players, else the largest.</summary>
     private KsDeathmatchMapPrototype? ResolveMap(Entity<KsMinigameLobbyComponent> lobby, int playerCount)
     {
-        var maps = GetMaps(lobby.Comp.Settings);
-        if (maps.Count == 1 && maps[0].MaxPlayers >= playerCount)
-            return maps[0];
+        // The map is chosen (explicitly, or resolved at start): play it whatever the count, spawns are shared.
+        if (_options.GetSetting(lobby, MapOption) is { } chosen
+            && ProtoMan.TryIndex<KsDeathmatchMapPrototype>(chosen, out var chosenMap))
+            return chosenMap;
 
-        // The choice was random or cannot hold everyone (a random pick made before the players were counted).
+        // No map is set yet: prefer one made for this many players, else the largest.
         var all = GetMaps(new Dictionary<string, string>());
         var fitting = all.FindAll(map => map.MaxPlayers >= playerCount);
         if (fitting.Count > 0)
@@ -193,6 +206,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     {
         component.Phase = KsDeathmatchPhase.Over;
         component.Arena = null;
+        component.Map = null;
         component.Players.Clear();
     }
 
@@ -228,16 +242,39 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         var result = alive.Count == 1
             ? KsPopupMessage.Create(ResultWinner, ("name", alive[0].Name))
             : KsPopupMessage.Create(ResultDraw);
-        EndMatch(entity, result);
+        EndMatch(entity, result, alive.Count == 1 ? alive[0] : null);
     }
 
-    private void EndMatch(Entity<KsDeathmatchComponent> entity, KsPopupMessage result)
+    private void EndMatch(Entity<KsDeathmatchComponent> entity, KsPopupMessage result, KsDeathmatchEntry? winner = null)
     {
         entity.Comp.Phase = KsDeathmatchPhase.Over;
-        var lobby = (entity.Owner, Comp<KsMinigameLobbyComponent>(entity));
+        var lobbyComp = Comp<KsMinigameLobbyComponent>(entity);
+        var lobby = (entity.Owner, lobbyComp);
         _lobbies.SetStatus(lobby, null);
         _lobbies.EndGame(lobby, result);
         Announce(entity.Comp, result);
+
+        var players = ParticipantFilter(entity.Comp);
+        if (winner != null)
+            _celebration.Celebrate(winner.Clone, players);
+
+        var ghosts = _notices.GetGhostFilter();
+        ghosts.RemovePlayers(players.Recipients);
+        _notices.NotifyGhosts(GhostResult(lobbyComp.MatchNumber, entity.Comp.Map, winner), ghosts);
+    }
+
+    /// <summary>The deadchat line about how the match ended: the winner and the map, or "no winner".</summary>
+    private KsPopupMessage GhostResult(int matchNumber, ProtoId<KsDeathmatchMapPrototype>? map, KsDeathmatchEntry? winner)
+    {
+        var mapName = map != null && ProtoMan.TryIndex(map.Value, out var mapPrototype)
+            ? KsPopupMessage.Create(mapPrototype.Name)
+            : KsPopupMessage.Create("ks-minigames-random");
+
+        if (winner != null)
+            return KsPopupMessage.Create(NoticeWinner,
+                ("name", FormattedMessage.EscapeText(winner.Name)), ("id", matchNumber), ("map", mapName));
+
+        return KsPopupMessage.Create(NoticeNoWinner, ("id", matchNumber), ("map", mapName));
     }
 
     [SubscribeLocalEvent]

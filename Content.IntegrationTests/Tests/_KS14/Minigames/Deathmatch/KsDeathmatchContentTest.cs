@@ -112,4 +112,10 @@ public sealed class KsDeathmatchContentTest : GameTest
         Assert.That(rules.ReplacedSpecies, Does.Not.Contain(rules.FallbackSpecies!.Value));
         Assert.That(Server.ProtoMan.Index(rules.FallbackSpecies.Value).RoundStart, "the fallback species is playable");
     }
+
+    [Test]
+    public void TheMatchEndDelayIsShortEnoughForTheCelebration()
+    {
+        Assert.That(Server.ProtoMan.Index(_deathmatch).EndDelay.TotalSeconds, Is.LessThanOrEqualTo(2.5), "the fanfare and confetti fit in the delay");
+    }
 }

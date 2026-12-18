@@ -1,5 +1,9 @@
 ks-minigames-random = Случайно
 
+ks-minigames-option-player-limit = Лимит игроков
+ks-minigames-player-limit-none = Без лимита
+ks-minigames-player-limit-value = { $value }
+
 ks-minigames-refused-disabled = Мини-игры отключены.
 ks-minigames-refused-not-ghost = Мини-играми могут пользоваться только призраки.
 ks-minigames-refused-not-in-round = Мини-игры доступны только во время раунда.

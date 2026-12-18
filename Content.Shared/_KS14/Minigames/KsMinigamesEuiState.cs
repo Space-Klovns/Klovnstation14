@@ -45,13 +45,16 @@ public sealed record KsMinigameLobbyEntry(
 public sealed record KsMinigameOptionState(KsMinigameOption Option, string? Value);
 
 /// <param name="Choices">The member's player-scope choices; an absent option is random.</param>
+/// <param name="Ready">Whether the member is ready to start; only meaningful while gathering.</param>
 [Serializable, NetSerializable]
-public sealed record KsMinigameMemberEntry(NetUserId User, string Name, Dictionary<string, string> Choices);
+public sealed record KsMinigameMemberEntry(NetUserId User, string Name, Dictionary<string, string> Choices, bool Ready);
 
 /// <summary>The viewer's own lobby.</summary>
 /// <param name="Status">A line the type shows while the game runs, such as how many players are alive.</param>
 /// <param name="Result">How the game ended, once it has.</param>
 /// <param name="CannotStart">Why the lobby cannot start now, or null if it can.</param>
+/// <param name="StartAt">Server <c>CurTime</c> at which the game starts; the client counts down to it with its own <c>IGameTiming.CurTime</c>.</param>
+/// <param name="StartForced">The host pressed Start, so readiness no longer cancels the countdown.</param>
 [Serializable, NetSerializable]
 public sealed record KsMinigameLobbyDetail(
     int Id,
@@ -66,4 +69,6 @@ public sealed record KsMinigameLobbyDetail(
     List<KsMinigameMemberEntry> Members,
     KsPopupPayload? Status,
     KsPopupPayload? Result,
-    KsPopupPayload? CannotStart);
+    KsPopupPayload? CannotStart,
+    TimeSpan? StartAt,
+    bool StartForced);

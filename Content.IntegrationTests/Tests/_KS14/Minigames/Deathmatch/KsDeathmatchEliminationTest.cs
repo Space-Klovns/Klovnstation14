@@ -1,6 +1,8 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._KS14.Minigames.Notice;
+using Content.Client.Popups;
 using Content.Server._KS14.Minigames.Deathmatch;
 using Content.Server.Ghost;
 using Content.Shared._KS14.CCVar;
@@ -8,10 +10,12 @@ using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.Minigames;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
+using Content.Shared.Popups;
 using NUnit.Framework;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Utility;
 using Robust.UnitTesting.Pool;
 using ServerGhostRespawnSystem = Content.Server._KS14.GhostRespawn.GhostRespawnSystem;
 
@@ -226,6 +230,28 @@ public sealed class KsDeathmatchEliminationTest : KsDeathmatchTestBase
             Assert.That(match.Comp.Players.Single(entry => entry.Eliminated).User, Is.EqualTo(fighters[1].Session.UserId), "the player was taken out");
             Assert.That(SEntMan.Deleted(clone), Is.False, "the clone is the admin's now");
             Assert.That(admin.AttachedEntity, Is.EqualTo(clone));
+        });
+    }
+
+    [Test]
+    public async Task EliminationPrintsAChatLineAndNoPopup()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map);
+        await StartMatch(fighters);
+
+        var notice = CEntMan.System<KsMinigameNoticeSystem>();
+        var before = notice.ChatLinesReceived;
+
+        await Kill(CloneOf(fighters[1]));
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(notice.ChatLinesReceived, Is.GreaterThan(before), "the kill became a chat line");
+            Assert.That(FormattedMessage.TryFromMarkup(notice.LastWrappedMessage, out _), Is.True, "as valid markup");
+            Assert.That(notice.LastWrappedMessage, Does.Contain("#D3D3D3"), "in the large popup's colour");
+            Assert.That(CEntMan.System<PopupSystem>().CursorLabels.Any(label => label.Type == PopupType.Large), Is.False,
+                "no large cursor popup remains");
         });
     }
 }

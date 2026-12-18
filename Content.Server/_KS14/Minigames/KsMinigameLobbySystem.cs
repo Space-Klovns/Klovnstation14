@@ -34,6 +34,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     private int _nextId = 1;
+    private readonly Dictionary<ProtoId<KsMinigamePrototype>, int> _matchesStarted = new();
 
     #region Queries
 
@@ -172,6 +173,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
 
         lobby.Comp.Members.Add(session.UserId);
         lobby.Comp.Choices[session.UserId] = new Dictionary<string, string>();
+        UpdateCountdown(lobby);
         Changed();
         return null;
     }
@@ -227,21 +229,37 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         return null;
     }
 
+    public KsPopupMessage? SetReady(ICommonSession session, bool ready)
+    {
+        if (CheckMember(session, out var lobby) is { } refusal)
+            return refusal;
+        if (lobby.Comp.Phase != KsMinigamePhase.Gathering)
+            return KsMinigameRefusals.NotGathering;
+
+        if (ready)
+            lobby.Comp.Ready.Add(session.UserId);
+        else
+            lobby.Comp.Ready.Remove(session.UserId);
+
+        UpdateCountdown(lobby);
+        Changed();
+        return null;
+    }
+
+    /// <summary>The host forces the countdown: the game starts after the short countdown, whatever the readiness.</summary>
     public KsPopupMessage? Start(ICommonSession session)
     {
         if (CheckHost(session, out var lobby) is { } refusal)
             return refusal;
         if (CanStart(lobby) is { } cannotStart)
             return cannotStart;
+        if (lobby.Comp.StartForced)
+            return null;
 
-        _options.ResolveRandoms(lobby);
-        lobby.Comp.Phase = KsMinigamePhase.InGame;
-        var ev = new KsMinigameStartedEvent();
-        RaiseLocalEvent(lobby, ref ev);
+        lobby.Comp.StartForced = true;
+        Hurry(lobby, ProtoMan.Index(lobby.Comp.Minigame));
         Changed();
-
-        // The type closed the lobby because it could not set the game up (the members were told why).
-        return EntityManager.IsQueuedForDeletion(lobby) ? KsMinigameRefusals.StartFailed : null;
+        return null;
     }
 
     public KsPopupMessage? SetSetting(ICommonSession session, string optionId, string? value)
@@ -251,6 +269,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (_options.SetSetting(lobby, optionId, value) is { } optionRefusal)
             return optionRefusal;
 
+        UpdateCountdown(lobby);
         Changed();
         return null;
     }
@@ -309,6 +328,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
             return;
 
         lobby.Comp.Choices.Remove(user);
+        lobby.Comp.Ready.Remove(user);
         if (lobby.Comp.Host == user && lobby.Comp.Members.Count > 0)
             lobby.Comp.Host = lobby.Comp.Members[0];
 
@@ -318,7 +338,30 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (lobby.Comp.Members.Count == 0)
             Close(lobby, KsMinigameCloseReason.Empty);
         else
+        {
+            UpdateCountdown(lobby);
             Changed();
+        }
+    }
+
+    /// <summary>
+    ///     Starts the game now, skipping the countdown. The countdown and tests call it. Clears the ready state before
+    ///         raising <see cref="KsMinigameStartedEvent"/>.
+    /// </summary>
+    public void BeginGame(Entity<KsMinigameLobbyComponent> lobby)
+    {
+        lobby.Comp.Ready.Clear();
+        lobby.Comp.StartAt = null;
+        lobby.Comp.StartForced = false;
+        _matchesStarted.TryGetValue(lobby.Comp.Minigame, out var started);
+        lobby.Comp.MatchNumber = started + 1;
+        _matchesStarted[lobby.Comp.Minigame] = started + 1;
+
+        _options.ResolveRandoms(lobby);
+        lobby.Comp.Phase = KsMinigamePhase.InGame;
+        var ev = new KsMinigameStartedEvent();
+        RaiseLocalEvent(lobby, ref ev);
+        Changed();
     }
 
     /// <summary>The game is over: shows the result and closes the lobby after the type's end delay.</summary>
@@ -351,6 +394,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         TellMembersWhy(lobby, reason);
         lobby.Comp.Members.Clear();
         lobby.Comp.Choices.Clear();
+        lobby.Comp.Ready.Clear();
         QueueDel(lobby);
         Changed();
     }

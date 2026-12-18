@@ -7,6 +7,7 @@ using Content.Shared.Eui;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Minigames.UI;
 
@@ -22,9 +23,12 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly IPrototypeManager _prototypes;
     private readonly Func<KsPopupPayload, string> _format;
     private readonly Action<EuiMessageBase> _send;
+    private readonly IGameTiming _timing;
 
     private readonly KsTguiSection _header = new();
     private readonly BoxContainer _headerBody = new() { Orientation = LayoutOrientation.Vertical, SeparationOverride = KsTguiSection.Gap };
+    private readonly KsTguiNoticeBox _countdownNotice = new() { NoticeColor = KsTguiNoticeColor.Info };
+    private readonly KsTguiButton _readyButton = new() { Icon = KsTguiIcons.Check };
     private readonly KsTguiButton _lockButton = new();
     private readonly KsTguiConfirmButton _leaveButton = new();
     private readonly KsTguiButton _startButton = new() { Icon = KsTguiIcons.Play, Color = KsTguiColor.Good };
@@ -36,12 +40,16 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly KsMinigameCharacterPreview _preview = new() { Visible = false };
 
     private bool _locked;
+    private bool _ready;
+    private TimeSpan? _startAt;
+    private int _lastCountdownSeconds = int.MinValue;
 
-    public KsMinigameLobbyView(IPrototypeManager prototypes, Func<KsPopupPayload, string> format, Action<EuiMessageBase> send)
+    public KsMinigameLobbyView(IPrototypeManager prototypes, Func<KsPopupPayload, string> format, Action<EuiMessageBase> send, IGameTiming timing)
     {
         _prototypes = prototypes;
         _format = format;
         _send = send;
+        _timing = timing;
 
         Orientation = LayoutOrientation.Vertical;
         SeparationOverride = KsTguiSection.Gap;
@@ -77,6 +85,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
 
     private void BuildHeader()
     {
+        _readyButton.OnPressed += _ => _send(new KsMinigamesSetReadyMessage(!_ready));
         _lockButton.OnPressed += _ => _send(new KsMinigamesSetLockedMessage(!_locked));
 
         _leaveButton.Icon = KsTguiIcons.SignOut;
@@ -91,7 +100,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
         {
             Orientation = LayoutOrientation.Horizontal,
             SeparationOverride = 4,
-            Children = { _lockButton, _leaveButton, _startButton },
+            Children = { _readyButton, _lockButton, _leaveButton, _startButton },
         };
         _header.AddChild(_headerBody);
     }
@@ -99,6 +108,12 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private void UpdateButtons(KsMinigameLobbyDetail lobby, bool isHost, bool gathering)
     {
         _locked = lobby.Locked;
+        _ready = lobby.Members.FirstOrDefault(member => member.User == lobby.You)?.Ready ?? false;
+        _readyButton.Visible = gathering;
+        _readyButton.Selected = _ready;
+        _readyButton.Text = Loc.GetString(_ready ? "ks-tgui-minigames-unready" : "ks-tgui-minigames-ready");
+        _readyButton.Color = _ready ? KsTguiColor.Default : KsTguiColor.Good;
+
         _lockButton.Visible = isHost;
         _lockButton.Disabled = !gathering;
         _lockButton.Selected = lobby.Locked;
@@ -107,13 +122,23 @@ public sealed class KsMinigameLobbyView : BoxContainer
 
         var cannotStart = lobby.CannotStart == null ? null : _format(lobby.CannotStart);
         _startButton.Visible = isHost;
-        _startButton.Disabled = !gathering || cannotStart != null;
-        _startButton.ToolTip = cannotStart;
+        _startButton.Disabled = !gathering || cannotStart != null || lobby.StartForced;
+        _startButton.ToolTip = cannotStart ?? (gathering && _startAt != null
+            ? Loc.GetString("ks-tgui-minigames-start-tooltip", ("seconds", CountdownSeconds()))
+            : null);
     }
 
     private void FillHeader(KsMinigameLobbyDetail lobby)
     {
         _headerBody.RemoveAllChildren();
+        _startAt = lobby.StartAt;
+
+        if (lobby.Phase == KsMinigamePhase.Gathering && lobby.StartAt != null)
+        {
+            _lastCountdownSeconds = int.MinValue;
+            _headerBody.AddChild(_countdownNotice);
+            UpdateCountdownText();
+        }
 
         if (lobby.Result != null)
             _headerBody.AddChild(Notice(_format(lobby.Result), KsTguiNoticeColor.Success));
@@ -129,7 +154,12 @@ public sealed class KsMinigameLobbyView : BoxContainer
         line.AddChild(hostCaption);
         line.AddChild(new Label { Text = host });
         AddPart(line, Loc.GetString("ks-tgui-minigames-header-players",
-            ("count", lobby.Members.Count), ("min", lobby.MinPlayers), ("max", lobby.MaxPlayers)));
+            ("count", lobby.Members.Count), ("min", lobby.MinPlayers), ("max", KsMinigameText.MaxText(lobby.MaxPlayers))));
+        if (lobby.Phase == KsMinigamePhase.Gathering)
+        {
+            AddPart(line, Loc.GetString("ks-tgui-minigames-header-ready",
+                ("ready", lobby.Members.Count(member => member.Ready)), ("count", lobby.Members.Count)));
+        }
         AddPart(line, Loc.GetString(PhaseText(lobby.Phase)));
         if (lobby.Status != null)
             AddPart(line, _format(lobby.Status));
@@ -205,5 +235,30 @@ public sealed class KsMinigameLobbyView : BoxContainer
             KsMinigamePhase.InGame => "ks-tgui-minigames-phase-in-game",
             _ => "ks-tgui-minigames-phase-ending",
         };
+    }
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+        if (_startAt != null && _countdownNotice.Parent != null)
+            UpdateCountdownText();
+    }
+
+    private int CountdownSeconds()
+    {
+        return _startAt is { } startAt
+            ? Math.Max(0, (int) Math.Ceiling((startAt - _timing.CurTime).TotalSeconds))
+            : 0;
+    }
+
+    /// <summary>Re-counts the countdown notice, only when the whole second changed so the layout is not redone every frame.</summary>
+    private void UpdateCountdownText()
+    {
+        var seconds = CountdownSeconds();
+        if (seconds == _lastCountdownSeconds)
+            return;
+
+        _lastCountdownSeconds = seconds;
+        _countdownNotice.Text = Loc.GetString("ks-tgui-minigames-countdown", ("seconds", seconds));
     }
 }

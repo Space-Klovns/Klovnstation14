@@ -22,6 +22,7 @@ public sealed partial class KsMinigamesWindow : FancyWindow
 {
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     private readonly KsTguiNoticeBox _refusal = new() { NoticeColor = KsTguiNoticeColor.Danger, Visible = false };
     private readonly KsMinigameBrowserView _browser;
@@ -52,7 +53,7 @@ public sealed partial class KsMinigamesWindow : FancyWindow
         Modulate = Color.Transparent;
 
         _browser = new KsMinigameBrowserView(_prototypes, Send);
-        _lobby = new KsMinigameLobbyView(_prototypes, Format, Send);
+        _lobby = new KsMinigameLobbyView(_prototypes, Format, Send, _timing);
 
         var root = new BoxContainer
         {

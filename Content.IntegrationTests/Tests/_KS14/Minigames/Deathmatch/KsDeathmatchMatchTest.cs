@@ -1,16 +1,21 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._KS14.Minigames.Notice;
 using Content.Server._KS14.Minigames;
 using Content.Server._KS14.Minigames.Deathmatch;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.Particles;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
+using Content.Shared.Mobs;
 using NUnit.Framework;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames.Deathmatch;
 
@@ -19,6 +24,13 @@ namespace Content.IntegrationTests.Tests._KS14.Minigames.Deathmatch;
 [TestOf(typeof(KsDeathmatchSystem))]
 public sealed class KsDeathmatchMatchTest : KsDeathmatchTestBase
 {
+    private static readonly ProtoId<KsParticlesPrototype> Confetti = "KsConfetti";
+    private static readonly string StartSoundPath = "/Audio/_KS14/GhostSounds/bloop.ogg";
+    private static readonly string[] FanfarePaths =
+    {
+        "/Audio/_KS14/Minigames/tada_fanfare.ogg",
+        "/Audio/_KS14/Minigames/party_horn.ogg",
+    };
     [Test]
     public async Task PlayersVisitCloneOnTheArenaAndTheDeadOneGetsItsGhostBack()
     {
@@ -184,6 +196,102 @@ public sealed class KsDeathmatchMatchTest : KsDeathmatchTestBase
         {
             Assert.That(Lobbies.GetLobbies(), Is.Empty);
             Assert.That(SEntMan.Deleted(arena), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task MatchStartPlaysTheStartSound()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+
+        int before = 0;
+        await Server.WaitPost(() =>
+            before = SEntMan.AllComponents<AudioComponent>().Count(pair => pair.Component.FileName == StartSoundPath));
+
+        await StartMatch(fighters);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.AllComponents<AudioComponent>().Count(pair => pair.Component.FileName == StartSoundPath),
+                Is.GreaterThan(before), "the start sound plays to the participants");
+        });
+    }
+
+    [Test]
+    public async Task WinnerGetsConfettiAndFanfare()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        await StartMatch(fighters);
+
+        await Kill(CloneOf(fighters[0]));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.AllComponents<KsParticlesComponent>().Any(pair => pair.Component.Prototype == Confetti),
+                Is.True, "confetti bursts over the winner");
+            Assert.That(SEntMan.AllComponents<AudioComponent>().Any(pair => FanfarePaths.Contains(pair.Component.FileName)),
+                Is.True, "the fanfare plays");
+        });
+    }
+
+    [Test]
+    public async Task DrawHasNoConfetti()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        await StartMatch(fighters);
+
+        await Kill(CloneOf(fighters[0]), CloneOf(fighters[1]));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.AllComponents<KsParticlesComponent>().Any(pair => pair.Component.Prototype == Confetti),
+                Is.False, "a draw has no winner to celebrate");
+        });
+    }
+
+    [Test]
+    public async Task GhostsAreToldTheWinnerInDeadchat()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(3, map);
+
+        // The test client's ghost stays out of the lobby; the two dummies play.
+        EntityUid matchUid = EntityUid.Invalid;
+        int matchNumber = 0;
+        await Server.WaitPost(() =>
+        {
+            var host = fighters[1].Session;
+            Assert.That(Lobbies.Create(host, DeathmatchType, out var lobby), Is.Null);
+            Assert.That(Lobbies.Join(fighters[2].Session, lobby.Comp.Id), Is.Null);
+            Assert.That(Lobbies.SetSetting(host, KsDeathmatchSystem.MapOption, Arena), Is.Null);
+            Assert.That(Lobbies.CanStart(lobby), Is.Null);
+            Lobbies.BeginGame(lobby);
+            matchUid = lobby.Owner;
+            matchNumber = lobby.Comp.MatchNumber;
+        });
+        await Pair.RunTicksSync(3);
+
+        var notice = CEntMan.System<KsMinigameNoticeSystem>();
+        var before = notice.GhostNoticesReceived;
+
+        string winnerName = "";
+        await Server.WaitPost(() =>
+        {
+            var clones = SEntMan.GetComponent<KsDeathmatchComponent>(matchUid).Players.Select(entry => entry.Clone).ToArray();
+            winnerName = SEntMan.GetComponent<MetaDataComponent>(clones[1]).EntityName;
+            MobStates.ChangeMobState(clones[0], MobState.Dead);
+        });
+        await Pair.RunTicksSync(3);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(notice.GhostNoticesReceived, Is.EqualTo(before + 1), "the ghost outside the lobby is told");
+            Assert.That(FormattedMessage.TryFromMarkup(notice.LastWrappedMessage, out _), Is.True, "as valid markup");
+            Assert.That(notice.LastWrappedMessage, Does.Contain(winnerName), "with the winner's name");
+            Assert.That(notice.LastWrappedMessage, Does.Contain(matchNumber.ToString()), "with the match number");
         });
     }
 }

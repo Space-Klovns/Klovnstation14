@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.PopupLocalization;
@@ -14,10 +15,31 @@ public sealed partial class KsMinigameOptionsSystem : EntitySystem
 {
     [Dependency] private IRobustRandom _random = default!;
 
+    public const string PlayerLimitOption = "player-limit";
+    private static readonly LocId PlayerLimitLabel = "ks-minigames-option-player-limit";
+    private static readonly LocId NoLimitName = "ks-minigames-player-limit-none";
+    private static readonly LocId LimitName = "ks-minigames-player-limit-value";
+
     public List<KsMinigameOption> GetOptions(Entity<KsMinigameLobbyComponent> lobby)
     {
         var ev = new KsGetMinigameOptionsEvent(lobby.Comp.Settings, new List<KsMinigameOption>());
         RaiseLocalEvent(lobby, ref ev);
+
+        var prototype = ProtoMan.Index(lobby.Comp.Minigame);
+        if (prototype.PlayerLimits.Count > 0)
+        {
+            // First choice is "no limit", so an unset setting and ResolveRandoms both mean unlimited.
+            var choices = new List<KsMinigameChoice> { new("0", NoLimitName) };
+            foreach (var limit in prototype.PlayerLimits)
+            {
+                if (limit >= prototype.MinPlayers)
+                    choices.Add(new KsMinigameChoice(limit.ToString(CultureInfo.InvariantCulture), LimitName));
+            }
+
+            ev.Options.Insert(0, new KsMinigameOption(PlayerLimitOption, PlayerLimitLabel, KsMinigameOptionScope.Host, choices,
+                AllowRandom: false));
+        }
+
         return ev.Options;
     }
 
@@ -26,6 +48,13 @@ public sealed partial class KsMinigameOptionsSystem : EntitySystem
         var prototype = ProtoMan.Index(lobby.Comp.Minigame);
         var ev = new KsGetMinigamePlayerLimitsEvent(lobby.Comp.Settings, prototype.MinPlayers, prototype.MaxPlayers);
         RaiseLocalEvent(lobby, ref ev);
+
+        // The host's player-limit cap; "0" (no limit) and a missing value leave the maximum as it is.
+        if (GetSetting(lobby, PlayerLimitOption) is { } text
+            && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var cap)
+            && cap > 0)
+            ev.Max = Math.Min(ev.Max, cap);
+
         return (ev.Min, ev.Max);
     }
 

@@ -44,7 +44,7 @@ public sealed class KsMinigamesUiTest : KsMinigameTestBase
             Assert.That((detail.MinPlayers, detail.MaxPlayers), Is.EqualTo((2, 4)));
             Assert.That(detail.Members.Select(member => member.User), Is.EqualTo(new[] { sessions[0].UserId, sessions[1].UserId }));
             Assert.That(detail.Options.Select(option => option.Option.Id), Is.EquivalentTo(
-                new[] { KsTestMinigameSystem.ModeOption, KsTestMinigameSystem.SizeOption, KsTestMinigameSystem.KitOption }));
+                new[] { KsMinigameOptionsSystem.PlayerLimitOption, KsTestMinigameSystem.ModeOption, KsTestMinigameSystem.SizeOption, KsTestMinigameSystem.KitOption }));
             Assert.That(detail.Options.Single(option => option.Option.Id == KsTestMinigameSystem.ModeOption).Value, Is.EqualTo("a"));
             Assert.That(detail.Status, Is.Not.Null);
             Assert.That(detail.CannotStart, Is.Null);
@@ -72,6 +72,26 @@ public sealed class KsMinigamesUiTest : KsMinigameTestBase
 
             Assert.That(Ui.HandleMessage(sessions[1], new KsMinigamesJoinMessage(lobby.Comp.Id)), Is.Null);
             Assert.That(lobby.Comp.Members, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task SetReadyFlowsToTheState()
+    {
+        var sessions = await GhostSessions(2);
+        await Server.WaitPost(() =>
+        {
+            var lobby = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], lobby.Comp.Id);
+
+            Assert.That(Ui.HandleMessage(sessions[1], new KsMinigamesSetReadyMessage(true)), Is.Null);
+            var detail = Ui.BuildState(sessions[1]).Own!;
+            Assert.That(detail.Members.Single(member => member.User == sessions[1].UserId).Ready, Is.True, "the member entry carries readiness");
+
+            Assert.That(Ui.HandleMessage(sessions[0], new KsMinigamesStartMessage()), Is.Null);
+            var forced = Ui.BuildState(sessions[0]).Own!;
+            Assert.That(forced.StartForced, Is.True, "the host's Start is reflected");
+            Assert.That(forced.StartAt, Is.Not.Null, "and the countdown it forced");
         });
     }
 }

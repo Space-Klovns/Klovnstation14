@@ -25,7 +25,7 @@ public sealed class KsMinigameMemberLossTest : KsMinigameTestBase
             Lobbies.Join(sessions[1], gathering.Comp.Id);
             Assert.That(Lobbies.Create(sessions[2], TestMinigame, out var running), Is.Null);
             Lobbies.Join(sessions[3], running.Comp.Id);
-            Lobbies.Start(sessions[2]);
+            Lobbies.BeginGame(running);
             ids = new[] { gathering.Comp.Id, running.Comp.Id };
         });
 
@@ -59,7 +59,7 @@ public sealed class KsMinigameMemberLossTest : KsMinigameTestBase
             Lobbies.Join(sessions[1], gathering.Comp.Id);
             Assert.That(Lobbies.Create(sessions[2], TestMinigame, out var running), Is.Null);
             Lobbies.Join(sessions[3], running.Comp.Id);
-            Lobbies.Start(sessions[2]);
+            Lobbies.BeginGame(running);
 
             Attach(sessions[1], ghost: false);
             Attach(sessions[3], ghost: false);

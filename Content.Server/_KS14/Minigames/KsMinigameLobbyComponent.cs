@@ -50,6 +50,22 @@ public sealed partial class KsMinigameLobbyComponent : Component
     [ViewVariables(VVAccess.ReadOnly)]
     public KsPopupMessage? Result;
 
+    /// <summary>Members who are ready. Only meaningful while gathering.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public HashSet<NetUserId> Ready = new();
+
+    /// <summary>When the game starts by itself; null while no countdown runs.</summary>
+    [DataField, AutoPausedField]
+    public TimeSpan? StartAt;
+
+    /// <summary>The host pressed Start: readiness no longer cancels the countdown.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool StartForced;
+
+    /// <summary>The Nth match of this lobby's minigame started this round, for messages.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int MatchNumber;
+
     /// <summary>When a lobby that never started closes.</summary>
     [DataField, AutoPausedField]
     public TimeSpan IdleCloseAt;

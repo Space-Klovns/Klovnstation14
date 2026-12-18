@@ -66,7 +66,7 @@ public sealed class KsMinigameOptionPicker : BoxContainer
     public static string ChoiceName(KsMinigameOption option, string? value)
     {
         var choice = option.Choices.FirstOrDefault(candidate => candidate.Value == value);
-        return Loc.GetString(choice?.Name ?? "ks-minigames-random");
+        return Loc.GetString(choice?.Name ?? "ks-minigames-random", ("value", choice?.Value ?? value ?? string.Empty));
     }
 
     /// <summary>What a chosen value's description says, or null if it has none.</summary>
@@ -92,7 +92,7 @@ public sealed class KsMinigameOptionPicker : BoxContainer
 
         foreach (var choice in option.Choices)
         {
-            AddValue(choice.Value, Loc.GetString(choice.Name));
+            AddValue(choice.Value, Loc.GetString(choice.Name, ("value", choice.Value)));
         }
     }
 

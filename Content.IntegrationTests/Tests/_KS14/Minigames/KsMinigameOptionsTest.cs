@@ -1,7 +1,9 @@
 #nullable enable
+using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Minigames;
+using Content.Shared._KS14.Minigames;
 using NUnit.Framework;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames;
@@ -72,6 +74,57 @@ public sealed class KsMinigameOptionsTest : KsMinigameTestBase
             AssertRefused(Lobbies.SetSetting(sessions[0], KsTestMinigameSystem.SizeOption, KsTestMinigameSystem.SmallSize), KsMinigameRefusals.LimitExceeded);
             Assert.That(Options.GetSetting(lobby, KsTestMinigameSystem.SizeOption), Is.EqualTo("big"));
             Assert.That(Options.GetLimits(lobby).Max, Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task UnlimitedByDefault()
+    {
+        var sessions = await GhostSessions(6);
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Lobbies.Create(sessions[0], UnlimitedMinigame, out var lobby), Is.Null);
+            Assert.That(Options.GetLimits(lobby).Max, Is.EqualTo(KsMinigamePrototype.UnlimitedPlayers));
+
+            foreach (var session in sessions.Skip(1))
+                Assert.That(Lobbies.Join(session, lobby.Comp.Id), Is.Null, "a lobby with no cap never fills");
+        });
+    }
+
+    [Test]
+    public async Task HostCapLimitsJoins()
+    {
+        var sessions = await GhostSessions(5);
+        await Server.WaitPost(() =>
+        {
+            var lobby = CreateLobby(sessions[0]);
+            var proto = Server.ProtoMan.Index(TestMinigame);
+            var cap = proto.PlayerLimits.First(n => n >= proto.MinPlayers + 2);
+            var below = proto.PlayerLimits.First(n => n < cap);
+
+            Assert.That(Lobbies.SetSetting(sessions[0], KsMinigameOptionsSystem.PlayerLimitOption, cap.ToString()), Is.Null);
+            Assert.That(Options.GetLimits(lobby).Max, Is.EqualTo(cap));
+
+            for (var i = 1; i < cap; i++)
+                Assert.That(Lobbies.Join(sessions[i], lobby.Comp.Id), Is.Null);
+
+            AssertRefused(Lobbies.Join(sessions[cap], lobby.Comp.Id), KsMinigameRefusals.Full);
+
+            AssertRefused(Lobbies.SetSetting(sessions[0], KsMinigameOptionsSystem.PlayerLimitOption, below.ToString()), KsMinigameRefusals.LimitExceeded);
+            Assert.That(Options.GetLimits(lobby).Max, Is.EqualTo(cap), "the cap is unchanged");
+        });
+    }
+
+    [Test]
+    public async Task PlayerLimitOptionListsNoLimitFirst()
+    {
+        var sessions = await GhostSessions(1);
+        await Server.WaitPost(() =>
+        {
+            var lobby = CreateLobby(sessions[0]);
+            var option = Options.GetOptions(lobby).First(entry => entry.Id == KsMinigameOptionsSystem.PlayerLimitOption);
+            Assert.That(option.AllowRandom, Is.False);
+            Assert.That(option.Choices[0].Value, Is.EqualTo("0"), "no limit is the first choice");
         });
     }
 }

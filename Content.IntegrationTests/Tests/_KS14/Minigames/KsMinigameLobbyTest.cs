@@ -82,6 +82,12 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
             AssertRefused(Lobbies.Join(sessions[1], other.Comp.Id), KsMinigameRefusals.AlreadyInLobby);
 
             Assert.That(Lobbies.Start(sessions[0]), Is.Null);
+            Assert.That(lobby.Comp.Phase, Is.EqualTo(KsMinigamePhase.Gathering), "Start only forces the countdown");
+            Assert.That(lobby.Comp.StartAt, Is.Not.Null, "the countdown runs");
+            AssertRefused(Lobbies.Join(sessions[2], id), KsMinigameRefusals.Full);
+
+            // Once the game actually starts, joining is refused with "started".
+            Lobbies.BeginGame(lobby);
             AssertRefused(Lobbies.Join(sessions[2], id), KsMinigameRefusals.NotGathering);
         });
     }
@@ -148,7 +154,7 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
     }
 
     [Test]
-    public async Task StartNeedsEnoughPlayersAndNoVetoThenResolvesRandomsAndRaisesStartedOnce()
+    public async Task StartNeedsEnoughPlayersAndNoVetoThenForcesTheCountdownAndBeginGameStarts()
     {
         var sessions = await GhostSessions(2);
         await Server.WaitPost(() =>
@@ -162,7 +168,13 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
             TestSystem.CancelStart = false;
             Assert.That(TestSystem.StartedCount, Is.Zero);
 
+            // Start only forces the countdown; the game begins when the countdown runs out.
             Assert.That(Lobbies.Start(sessions[0]), Is.Null);
+            Assert.That(lobby.Comp.Phase, Is.EqualTo(KsMinigamePhase.Gathering));
+            Assert.That(lobby.Comp.StartAt, Is.Not.Null);
+            Assert.That(TestSystem.StartedCount, Is.Zero);
+
+            Lobbies.BeginGame(lobby);
             Assert.That(TestSystem.StartedCount, Is.EqualTo(1));
             Assert.That(lobby.Comp.Phase, Is.EqualTo(KsMinigamePhase.InGame));
 
@@ -188,7 +200,7 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
         {
             lobby = CreateLobby(sessions[0]);
             Lobbies.Join(sessions[1], lobby.Comp.Id);
-            Lobbies.Start(sessions[0]);
+            Lobbies.BeginGame(lobby);
             Lobbies.EndGame(lobby, Content.Shared._KS14.PopupLocalization.KsPopupMessage.Create("ks-minigames-random"));
             Assert.That(lobby.Comp.Phase, Is.EqualTo(KsMinigamePhase.Ending));
             Assert.That(lobby.Comp.Result, Is.Not.Null);
@@ -228,7 +240,28 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
     }
 
     [Test]
-    public async Task AStartTheTypeClosesIsRefusedAndTellsTheMembersWhy()
+    public async Task MatchNumbersCountWithinARound()
+    {
+        var sessions = await GhostSessions(2);
+        await Server.WaitPost(() =>
+        {
+            var first = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], first.Comp.Id);
+            Lobbies.BeginGame(first);
+            Assert.That(first.Comp.MatchNumber, Is.EqualTo(1));
+
+            Lobbies.Close(first, KsMinigameCloseReason.Ended);
+            Assert.That(Lobbies.GetLobbies(), Is.Empty);
+
+            var second = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], second.Comp.Id);
+            Lobbies.BeginGame(second);
+            Assert.That(second.Comp.MatchNumber, Is.EqualTo(2), "the counter counts within the round");
+        });
+    }
+
+    [Test]
+    public async Task AStartTheTypeFailsTellsTheMembersWhy()
     {
         var sessions = await GhostSessions(2);
         await Server.WaitPost(() =>
@@ -237,7 +270,8 @@ public sealed class KsMinigameLobbyTest : KsMinigameTestBase
             Assert.That(Lobbies.Join(sessions[1], lobby.Comp.Id), Is.Null);
             TestSystem.FailStart = true;
 
-            AssertRefused(Lobbies.Start(sessions[0]), KsMinigameRefusals.StartFailed);
+            Assert.That(Lobbies.CanStart(lobby), Is.Null);
+            Lobbies.BeginGame(lobby);
             Assert.That(Lobbies.GetLobbies(), Is.Empty, "the type closed the lobby");
         });
         await Pair.RunTicksSync(5);

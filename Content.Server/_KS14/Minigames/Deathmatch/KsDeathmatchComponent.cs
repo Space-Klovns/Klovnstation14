@@ -1,4 +1,6 @@
+using Content.Shared._KS14.Minigames.Deathmatch;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Minigames.Deathmatch;
 
@@ -16,6 +18,10 @@ public sealed partial class KsDeathmatchComponent : Component
     /// <summary>The loaded arena map, while there is one.</summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid? Arena;
+
+    /// <summary>The arena the match is played on, while there is one, for messages.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public ProtoId<KsDeathmatchMapPrototype>? Map;
 
     /// <summary>Everyone who entered the match, in the order they were dealt.</summary>
     [ViewVariables(VVAccess.ReadOnly)]

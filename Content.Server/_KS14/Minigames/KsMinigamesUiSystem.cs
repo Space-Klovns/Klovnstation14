@@ -46,6 +46,7 @@ public sealed partial class KsMinigamesUiSystem : EntitySystem
             KsMinigamesKickMessage kick => _lobbies.Kick(session, kick.User),
             KsMinigamesTransferHostMessage transfer => _lobbies.TransferHost(session, transfer.User),
             KsMinigamesStartMessage => _lobbies.Start(session),
+            KsMinigamesSetReadyMessage ready => _lobbies.SetReady(session, ready.Ready),
             KsMinigamesSetSettingMessage setting => _lobbies.SetSetting(session, setting.OptionId, setting.Value),
             KsMinigamesSetChoiceMessage choice => _lobbies.SetChoice(session, choice.OptionId, choice.Value),
             KsMinigamesAdminCloseMessage close => _lobbies.AdminClose(session, close.LobbyId),

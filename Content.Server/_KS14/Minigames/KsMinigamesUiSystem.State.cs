@@ -57,8 +57,9 @@ public sealed partial class KsMinigamesUiSystem
                 ? _options.GetSetting(lobby, option.Id)
                 : _options.GetChoice(lobby, viewer, option.Id)))
             .ToList();
+        var readyMembers = lobby.Comp.Ready;
         var members = lobby.Comp.Members
-            .Select(user => new KsMinigameMemberEntry(user, GetName(user), new Dictionary<string, string>(lobby.Comp.Choices[user])))
+            .Select(user => new KsMinigameMemberEntry(user, GetName(user), new Dictionary<string, string>(lobby.Comp.Choices[user]), readyMembers.Contains(user)))
             .ToList();
         var cannotStart = lobby.Comp.Phase == KsMinigamePhase.Gathering ? _lobbies.CanStart(lobby) : null;
 
@@ -75,7 +76,9 @@ public sealed partial class KsMinigamesUiSystem
             members,
             lobby.Comp.Status?.ToPayload(EntityManager),
             lobby.Comp.Result?.ToPayload(EntityManager),
-            cannotStart?.ToPayload(EntityManager));
+            cannotStart?.ToPayload(EntityManager),
+            lobby.Comp.StartAt,
+            lobby.Comp.StartForced);
     }
 
     /// <summary>Usernames are shown as they are, like tg's ckeys; they are not translated.</summary>

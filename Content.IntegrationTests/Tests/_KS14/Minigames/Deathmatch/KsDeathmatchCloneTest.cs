@@ -75,7 +75,7 @@ public sealed class KsDeathmatchCloneTest : KsDeathmatchTestBase
                     "the lobby previews the gear the loadout starts with");
             }
 
-            Assert.That(options.GetLimits(lobby).Max, Is.EqualTo(Server.ProtoMan.Index(QuickArena).MaxPlayers));
+            Assert.That(options.GetLimits(lobby).Max, Is.EqualTo(KsMinigamePrototype.UnlimitedPlayers), "no map caps the lobby any more");
         });
     }
 }
