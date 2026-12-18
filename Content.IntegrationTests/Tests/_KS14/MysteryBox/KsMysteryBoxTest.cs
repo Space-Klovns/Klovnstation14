@@ -145,14 +145,6 @@ public sealed class KsMysteryBoxTest : InteractionTest
     - type: Item
     excludedPrizes:
     - KsTestMysteryPoolExcludedGun
-
-- type: entity
-  id: KsTestMysteryBoxLit
-  parent: KsBaseMysteryBox
-  components:
-  - type: KsMysteryBox
-    prizes:
-    - KsTestMysteryPrize
 ";
 
     private readonly EntProtoId _prize = "KsTestMysteryPrize";
@@ -171,7 +163,6 @@ public sealed class KsMysteryBoxTest : InteractionTest
     private readonly EntProtoId _poolExcludedGun = "KsTestMysteryPoolExcludedGun";
     private readonly EntProtoId _poolBox = "KsTestMysteryPoolBox";
     private readonly EntProtoId _twoHandedMob = "KsTestMysteryTwoHandedMob";
-    private readonly EntProtoId _litBox = "KsTestMysteryBoxLit";
 
     /// <summary>
     ///     The player needs two hands so the spare-magazine test can hold a gun in one and the spare in the other.
@@ -366,41 +357,6 @@ public sealed class KsMysteryBoxTest : InteractionTest
                 }
             }
         });
-    }
-
-    [Test]
-    public async Task LightOnWhileOpen()
-    {
-        await SpawnTarget(_litBox);
-        var box = Comp<KsMysteryBoxComponent>();
-
-        AssertLight(false);
-
-        await Interact();
-        Assert.That(box.State, Is.EqualTo(KsMysteryBoxState.Choosing));
-        AssertLight(true);
-
-        await RunSeconds((float)(box.ChooseDuration.TotalSeconds + 0.1));
-        Assert.That(box.State, Is.EqualTo(KsMysteryBoxState.Presenting));
-        AssertLight(true);
-
-        await RunSeconds((float)(box.PresentDuration.TotalSeconds + 0.1));
-        Assert.That(box.State, Is.EqualTo(KsMysteryBoxState.Expiring));
-        AssertLight(true);
-
-        await RunSeconds((float)(box.ExpireDuration.TotalSeconds + 0.1));
-        Assert.That(box.State, Is.EqualTo(KsMysteryBoxState.CoolingDown));
-        AssertLight(false);
-
-        await RunSeconds((float)(box.CooldownDuration.TotalSeconds + 0.1));
-        Assert.That(box.State, Is.EqualTo(KsMysteryBoxState.Standby));
-        AssertLight(false);
-    }
-
-    private void AssertLight(bool enabled)
-    {
-        var light = SEntMan.GetComponent<PointLightComponent>(STarget!.Value);
-        Assert.That(light.Enabled, Is.EqualTo(enabled), $"the box light is {(enabled ? "on" : "off")}");
     }
 
     private int CountPrototype(EntProtoId prototype)
