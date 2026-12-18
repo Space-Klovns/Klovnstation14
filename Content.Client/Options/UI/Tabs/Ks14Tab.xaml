@@ -41,6 +41,9 @@
                           Text="{Loc 'ks-ui-options-action-folders'}"/>
                 <CheckBox Name="ActionLayoutPersistenceEnabled"
                           Text="{Loc 'ks-ui-options-action-layout-persistence'}"/>
+                <!-- KS14: how hard a storage squashes when opened or used -->
+                <ui:OptionSlider Name="SliderStorageSquish"
+                                 Title="{Loc 'ks-ui-options-storage-squish'}"/>
                 <ui:OptionDropDown Name="DropDownTranslateLanguage"
                                    Title="{Loc 'ks-ui-options-translate-language'}"/>
                 <!-- KS14 start: voice chat, shown only while the server has it enabled -->
