@@ -113,7 +113,8 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
     /// <summary>
     ///     Sizes the window to the screen it opens on and puts all of it in view: the controller anchors the window at the
     ///         screen's centre, which puts its corner there and its right half off any screen narrower than twice the window. It
-    ///         is centred the first time and, once the player has moved it, kept where it was as far as the screen allows.
+    ///         is centred the first time and, once the player has moved or resized it, kept where and as large as it was, as far
+    ///         as the screen allows.
     /// </summary>
     private void FitToViewport()
     {
@@ -122,7 +123,7 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
 
         var room = parent.Size;
         MinSize = Vector2.Min(_wantedMinSize, room);
-        SetSize = Vector2.Min(_wantedSize, room);
+        SetSize = Vector2.Min(_placed ? Size : _wantedSize, room);
         Measure(Vector2Helpers.Infinity);
         var size = Vector2.Min(DesiredSize, room);
 
@@ -130,12 +131,14 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
         var topLeft = Vector2.Clamp(wanted, Vector2.Zero, Vector2.Max(room - size, Vector2.Zero));
         _placed = true;
 
-        // From the top-left corner and not the centre, so the margins are the position and nothing else.
+        // From the top-left corner, with an empty margin box as every other window has, so SetSize alone sizes it. A margin
+        //     box the size of the window would be a floor under it: dragging the left or top edge has to shrink SetSize below
+        //     that box, and the layout keeps the larger of the two.
         LayoutContainer.SetAnchorPreset(this, LayoutContainer.LayoutPreset.TopLeft);
         LayoutContainer.SetMarginLeft(this, topLeft.X);
         LayoutContainer.SetMarginTop(this, topLeft.Y);
-        LayoutContainer.SetMarginRight(this, topLeft.X + size.X);
-        LayoutContainer.SetMarginBottom(this, topLeft.Y + size.Y);
+        LayoutContainer.SetMarginRight(this, topLeft.X);
+        LayoutContainer.SetMarginBottom(this, topLeft.Y);
     }
 
     protected override void Dispose(bool disposing)
