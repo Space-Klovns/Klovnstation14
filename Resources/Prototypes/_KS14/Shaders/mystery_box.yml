@@ -1,0 +1,12 @@
+# The yellow outline the mystery box's prize gets while it is claimable. Same shape as the selection outline, but
+#     thin (1 px) and faint (20% alpha), standing in for BYOND's outline filter (size 0.2, COLOR_VIVID_YELLOW).
+- type: shader
+  id: KsMysteryBoxPrizeOutline
+  kind: source
+  path: "/Textures/Shaders/outline.swsl"
+  params:
+    outline_color: "#FBFF2333"
+    outline_width: 1
+    light_boost: 2
+    light_gamma: 1.5
+    light_whitepoint: 48

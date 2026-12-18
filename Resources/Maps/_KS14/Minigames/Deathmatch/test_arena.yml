@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 12/18/2026 12:00:00
-  entityCount: 71
+  entityCount: 72
 maps:
 - 1
 grids:
@@ -430,6 +430,13 @@ entities:
     components:
     - type: Transform
       pos: 7.5,6.5
+      parent: 2
+- proto: KsMysteryBoxThunderdome
+  entities:
+  - uid: 72
+    components:
+    - type: Transform
+      pos: 8.5,5.5
       parent: 2
 - proto: AlwaysPoweredLightLED
   entities:
