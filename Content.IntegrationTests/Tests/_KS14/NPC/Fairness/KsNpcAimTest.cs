@@ -306,15 +306,19 @@ public sealed class KsNpcAimTest : GameTest
         entManager.EventBus.RaiseLocalEvent(gunUid, ref ammoEv);
         Assert.That(shots.Count, Is.GreaterThanOrEqualTo(8), $"it should be firing: {seen.Count} projectiles seen, {ammoEv.Count} ammo left");
 
-        var early = shots.Take(3).Select(shot => Math.Abs(shot.Degrees)).Average();
+        // The widest of the first shots, not their average: each rolls anywhere within its spread, so three small rolls
+        //      in a row (an average under a tenth of the spread about one run in a hundred) would fail a working aim block.
+        //      All three within a fiftieth of their spreads is about one in seventy thousand.
+        var early = shots.Take(3).Max(shot => Math.Abs(shot.Degrees));
         var lateShots = shots.Where(shot => shot.At - shots[0].At > TimeSpan.FromSeconds(SettleSeconds + 0.2)).ToList();
         Assert.That(lateShots.Count, Is.GreaterThanOrEqualTo(3), "it should still be firing after the settle time");
-        var late = lateShots.Select(shot => Math.Abs(shot.Degrees)).Average();
+        var late = lateShots.Max(shot => Math.Abs(shot.Degrees));
+        var margin = FirstSpreadDegrees * 0.02;
 
         if (withAim)
-            Assert.That(early, Is.GreaterThan(late + FirstSpreadDegrees * 0.1), $"first shots {early:F1} degrees off, late {late:F1}");
+            Assert.That(early, Is.GreaterThan(late + margin), $"widest first shot {early:F1} degrees off, widest late {late:F1}");
         else
-            Assert.That(early, Is.LessThan(late + FirstSpreadDegrees * 0.1), $"control: first shots {early:F1} degrees off, late {late:F1}");
+            Assert.That(early, Is.LessThan(late + margin), $"control: widest first shot {early:F1} degrees off, widest late {late:F1}");
     }
 
     private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUpOpenGrid()

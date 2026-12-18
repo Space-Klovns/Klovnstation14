@@ -118,6 +118,11 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             .InRangeUnobstructed(viewer, target, range: 40f, collisionMask: CollisionGroup.Opaque);
     }
 
+    /// <summary>
+    ///     Samples in a row out of sight that count as waiting in cover rather than stepping about in a fight.
+    /// </summary>
+    private const int PinnedHiddenStreak = 15;
+
     [Test]
     public async Task TestPinnedScavengerDucksOutOfSightAndStaysOut()
     {
@@ -158,9 +163,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         var peakMeter = 0f;
         var controlPeakMeter = 0f;
         var hiddenSamples = 0;
-        var controlHiddenSamples = 0;
         var hiddenStreak = 0;
         var longestHiddenStreak = 0;
+        var controlHiddenStreak = 0;
+        var controlLongestHiddenStreak = 0;
 
         // The hostile of row 0 fires at its scavenger, a round every few ticks, for about two seconds, then stops; sampled
         //      after that too, to see whether it stays out of sight.
@@ -192,8 +198,17 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                     hiddenStreak = 0;
                 }
 
+                // The control fights as ever, and may step out of a straight line for a moment as it does: what it must not do
+                //      is wait out of sight, as the pinned one does.
                 if (!InSight(scavengers[1], hostiles[1]))
-                    controlHiddenSamples++;
+                {
+                    controlHiddenStreak++;
+                    controlLongestHiddenStreak = System.Math.Max(controlLongestHiddenStreak, controlHiddenStreak);
+                }
+                else
+                {
+                    controlHiddenStreak = 0;
+                }
             });
         }
 
@@ -203,8 +218,9 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             Assert.That(controlPeakMeter, Is.Zero, "the control, not shot at, should not be");
             Assert.That(hiddenSamples, Is.GreaterThan(0), "the pinned scavenger should have got out of its shooter's sight");
             // A sample is four ticks: the scavenger waits in cover for seconds, not a flicker round a corner.
-            Assert.That(longestHiddenStreak, Is.GreaterThanOrEqualTo(15), "and stayed out of sight for a while");
-            Assert.That(controlHiddenSamples, Is.Zero, "the control scavenger should never have left its shooter's sight");
+            Assert.That(longestHiddenStreak, Is.GreaterThanOrEqualTo(PinnedHiddenStreak), "and stayed out of sight for a while");
+            Assert.That(controlLongestHiddenStreak, Is.LessThan(PinnedHiddenStreak),
+                "the control scavenger should never have stayed out of its shooter's sight");
         });
     }
 

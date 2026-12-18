@@ -1,0 +1,33 @@
+- type: entity
+  parent: BaseAction
+  id: KsClownCarActionExit
+  name: Exit clown car
+  description: Climb out of the clown car.
+  components:
+  - type: Action
+    icon: { sprite: Interface/Actions/actions_mecha.rsi, state: mech_cycle_equip_off }
+  - type: InstantAction
+    event: !type:KsClownCarExitActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsClownCarActionDropPeel
+  name: Drop banana peel
+  description: Drop a banana peel behind the clown car.
+  components:
+  - type: Action
+    icon: { sprite: Objects/Specific/Hydroponics/banana.rsi, state: peel }
+  - type: InstantAction
+    event: !type:KsClownCarDropPeelActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsClownCarActionHorn
+  name: Honk
+  description: Honk the clown car's horn.
+  components:
+  - type: Action
+    useDelay: 10
+    icon: { sprite: Objects/Fun/bikehorn.rsi, state: icon }
+  - type: InstantAction
+    event: !type:KsCrewVehicleHornActionEvent
