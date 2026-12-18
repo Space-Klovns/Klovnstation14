@@ -75,14 +75,19 @@ public static class KsCrewVehicleHullFrame
         Vector2 hullPosition,
         EntityUid otherUid)
     {
-        if (physicsSystem.TryGetNearestPoints(hullUid, otherUid, out var hullPoint, out var otherPoint) &&
-            (otherPoint - hullPoint).LengthSquared() > 0.000001f)
+        var centerDelta = transformSystem.GetWorldPosition(otherUid) - hullPosition;
+
+        // Overlapping shapes report crossed nearest points (each on the far side of the other), which would
+        //      turn the direction around; only trust the points when they point the same way as the centres.
+        if (centerDelta.LengthSquared() > 0.000001f &&
+            physicsSystem.TryGetNearestPoints(hullUid, otherUid, out var hullPoint, out var otherPoint) &&
+            (otherPoint - hullPoint).LengthSquared() > 0.000001f &&
+            Vector2.Dot(otherPoint - hullPoint, centerDelta) > 0f)
         {
             return Vector2.Normalize(otherPoint - hullPoint);
         }
 
-        var away = transformSystem.GetWorldPosition(otherUid) - hullPosition;
-        return away.LengthSquared() > 0.000001f ? Vector2.Normalize(away) : null;
+        return centerDelta.LengthSquared() > 0.000001f ? Vector2.Normalize(centerDelta) : null;
     }
 
     /// <summary>

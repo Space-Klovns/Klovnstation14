@@ -7,6 +7,7 @@ using Content.Shared.Standing;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Controllers;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.Shared._KS14.CrewVehicle.RunOver;
 
@@ -28,11 +29,13 @@ namespace Content.Shared._KS14.CrewVehicle.RunOver;
 /// </remarks>
 public sealed partial class KsCrewVehicleRunOverController : VirtualController
 {
+    [Dependency] private FixtureSystem _fixtureSystem = default!;
     [Dependency] private KsCrewVehiclePinSystem _pinSystem = default!;
     [Dependency] private KsCrewVehicleRunOverSystem _runOverSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StandingStateSystem _standingSystem = default!;
 
+    [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehiclePinComponent> _pinQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
@@ -78,8 +81,13 @@ public sealed partial class KsCrewVehicleRunOverController : VirtualController
                     continue;
                 }
 
-                if (KsCrewVehicleHullFrame.TryGetSeparation(PhysicsSystem, _transformSystem, uid, hullPosition, mobUid) is not { } away)
+                // A mob on or inside the hull's solid body (spawned on it, or pushed in) isn't standing in front of
+                //      it: carrying it would glue it to the hull forever.
+                if (IsInsideHardBody(uid, _transformSystem.GetWorldPosition(mobUid)) ||
+                    KsCrewVehicleHullFrame.TryGetSeparation(PhysicsSystem, _transformSystem, uid, hullPosition, mobUid) is not { } away)
+                {
                     continue;
+                }
 
                 // Predicted with the hull on its driver's client, so it is seen held at the leading edge, not where the
                 //      server had it a round trip ago, inside the hull.
@@ -104,6 +112,24 @@ public sealed partial class KsCrewVehicleRunOverController : VirtualController
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="worldPosition"/> is inside one of the hull's hard fixtures.
+    /// </summary>
+    private bool IsInsideHardBody(EntityUid hullUid, Vector2 worldPosition)
+    {
+        if (!_fixturesQuery.TryComp(hullUid, out var fixtures))
+            return false;
+
+        var transform = PhysicsSystem.GetPhysicsTransform(hullUid);
+        foreach (var fixture in fixtures.Fixtures.Values)
+        {
+            if (fixture.Hard && _fixtureSystem.TestPoint(fixture.Shape, transform, worldPosition))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

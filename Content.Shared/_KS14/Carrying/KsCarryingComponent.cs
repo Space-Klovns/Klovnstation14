@@ -1,4 +1,5 @@
 using Robust.Shared.GameStates;
+using Robust.Shared.ViewVariables;
 
 namespace Content.Shared._KS14.Carrying;
 
@@ -9,6 +10,9 @@ namespace Content.Shared._KS14.Carrying;
 [Access(typeof(KsFiremanCarrySystem))]
 public sealed partial class KsCarryingComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    /// <summary>
+    ///     The entity carried, kept in step with <see cref="KsBeingCarriedComponent.Carrier"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
     public EntityUid Carried;
 }

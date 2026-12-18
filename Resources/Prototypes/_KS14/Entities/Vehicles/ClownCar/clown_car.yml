@@ -1,0 +1,209 @@
+- type: entity
+  parent: BaseStructureDynamic
+  id: KsClownCar
+  name: clown car
+  description: A comically cramped little car that fits far more clowns than it has seats.
+  components:
+  - type: Sprite
+    sprite: _KS14/Vehicles/clowncar.rsi
+    drawdepth: OverMobs
+    noRot: true
+    state: clowncar_old
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Physics
+    bodyType: Dynamic
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.4
+        density: 360
+        restitution: 0.0
+        mask:
+        - MobMask
+        layer:
+        - TableLayer
+        - BulletImpassable
+        - Opaque
+      contact:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.4
+        hard: false
+        mask:
+        - MobMask
+        - MobLayer
+  - type: RequireProjectileTarget
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:EmptyContainersBehaviour
+        containers:
+        - clown_car
+        - peels
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: KsParticles
+    prototype: KsClownCarEngineSmoke
+    emitting: false
+  - type: KsDamagedParticles
+    threshold: 100
+  - type: InputMover
+  - type: MovementSpeedModifier
+    weightlessModifier: 0
+    acceleration: 2
+    friction: 2
+    frictionNoInput: 6
+    baseWalkSpeed: 4.5
+    baseSprintSpeed: 6
+  - type: Vehicle
+    requiresHands: false
+    transferDamage: false
+  - type: KsVehicleOperatorFactions
+  - type: GravityAffected
+  - type: KsCrewVehiclePush
+    shoveSound:
+      collection: MetalThud
+  - type: KsCrewVehicleSmash
+    minSpeed: 4.5
+    smashDamage:
+      types:
+        Blunt: 150
+  - type: KsCrewVehicleCrashLockout
+    minImpactSpeed: 5.5
+    duration: 3
+  - type: KsCrewVehicleRunOver
+    fixture: contact
+    minSpeed: 3
+    throwSpeed: null
+    knockdown: 3
+    damage:
+      types: {}
+    hitSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_hit_heavy.ogg
+      params:
+        volume: -10
+  - type: KsClownCar
+    capacity: 256
+    entryDelay: 1
+    crashStun: 8
+    crashKnockdown: 5
+    requiredClownAttire: 2
+    ejectRadius: 1
+    ejectDriverChance: 0.4
+    ejectKnockdown: 2
+    kidnapOnlyStanding: true
+    kidnapStun: 4
+    smushStun: 2
+    smushDuration: 5
+    smushMaxLevel: 3
+    dropPeelAction: KsClownCarActionDropPeel
+    engineSound: KsClownCarEngine
+    revEngineSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/rev_engine.ogg
+      params:
+        volume: -6
+        variation: 0.1
+    revEngineCooldown: 1
+    clickSound:
+      path: /Audio/_KS14/Effects/click.ogg
+      params:
+        volume: -16
+    shoveSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_shove.ogg
+      params:
+        volume: -6
+    crashSound:
+      collection: KsClownCarCrash
+      params:
+        volume: -2
+    crashPinsSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/crashpins.ogg
+      params:
+        volume: -2
+    ramSound:
+      collection: KsClownCarRam
+      params:
+        volume: -2
+    hitHeavySound:
+      path: /Audio/_KS14/Vehicles/ClownCar/generic_hit_heavy.ogg
+      params:
+        volume: -10
+    shatterSound:
+      collection: KsClownCarShatter
+      params:
+        volume: -10
+    squishSound:
+      path: /Audio/_KS14/Vehicles/ClownCar/cartoon_splat.ogg
+      params:
+        volume: -2
+    resistCooldown: 1
+    resistAmount: 2
+    resistThreshold: 60
+    resistDecayPerSecond: 1
+    resistSound:
+      collection: MetalThud
+  - type: KsCrewVehicleHorn
+    sound:
+      path: /Audio/_KS14/Vehicles/ClownCar/carhorn.ogg
+      params:
+        volume: -2
+    action: KsClownCarActionHorn
+  - type: KsContinuousSound
+  - type: StatusEffects
+    allowed:
+    - Jitter
+  - type: ActionsContainer
+  - type: ContainerContainer
+    containers:
+      actions: !type:Container
+      clown_car: !type:Container
+      peels: !type:Container
+  - type: EntityTableContainerFill
+    containers:
+      peels: !type:AllSelector
+        children:
+        - id: TrashBananaPeel
+          amount: 5
+  - type: Tag
+    tags: [ DoorBumpOpener ]
+
+- type: ksContinuousSound
+  id: KsClownCarEngine
+  loop:
+    path: /Audio/Effects/Vehicle/vehicleengineidle.ogg
+  params:
+    volume: -4
+    maxDistance: 8
+
+- type: soundCollection
+  id: KsClownCarShatter
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_2.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/glass_shatter_3.ogg
+
+- type: soundCollection
+  id: KsClownCarCrash
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/crash1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/crash2.ogg
+
+- type: soundCollection
+  id: KsClownCarRam
+  files:
+  - /Audio/_KS14/Vehicles/ClownCar/ram1.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/ram2.ogg
+  - /Audio/_KS14/Vehicles/ClownCar/ram3.ogg
