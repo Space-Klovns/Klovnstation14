@@ -33,29 +33,20 @@ public static class KsMinigameModifierRules
         IReadOnlyDictionary<ProtoId<KsMinigameModifierPrototype>, float> selected,
         IPrototypeManager prototypes)
     {
+        // A selected id whose prototype is gone (a hot reload removed it) conflicts with nothing.
         foreach (var (id, _) in selected)
         {
-            var other = prototypes.Index(id);
+            if (!prototypes.TryIndex(id, out var other))
+                continue;
+
             if (candidate.Conflicts.Contains(id) || other.Conflicts.Contains(candidate.ID))
                 return id;
-        }
 
-        if (!candidate.RandomExempt)
-        {
-            foreach (var (id, _) in selected)
-            {
-                if (prototypes.Index(id).PicksRandom)
-                    return id;
-            }
-        }
+            if (!candidate.RandomExempt && other.PicksRandom)
+                return id;
 
-        if (candidate.PicksRandom)
-        {
-            foreach (var (id, _) in selected)
-            {
-                if (!prototypes.Index(id).RandomExempt)
-                    return id;
-            }
+            if (candidate.PicksRandom && !other.RandomExempt)
+                return id;
         }
 
         return null;

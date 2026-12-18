@@ -128,7 +128,9 @@ public sealed class KsMinigameModifiersSection : BoxContainer
 
             if (_modifier.Slider is { } slider)
             {
-                _slider.Disabled = !rowEnabled;
+                // Disabled while unchecked, as the checkbox's own toggle leaves it: a value set there would be lost on
+                //      the next state anyway.
+                _slider.Disabled = !rowEnabled || !_checked;
                 if (!_slider.IsPressed && !_slider.IsEditing)
                     _slider.Value = _checked ? value : slider.Default;
             }

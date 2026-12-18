@@ -53,9 +53,13 @@ public sealed partial class KsModifierAimSystem : EntitySystem
         args.AngleIncrease = Angle.FromDegrees(args.AngleIncrease.Degrees * value);
     }
 
+    // A gun being deleted has nothing left to refresh.
     [SubscribeLocalEvent]
     private void OnGunShutdown(Entity<KsModifierAimedGunComponent> gun, ref ComponentShutdown args)
-        => _gun.RefreshModifiers(gun.Owner);
+    {
+        if (!TerminatingOrDeleted(gun.Owner))
+            _gun.RefreshModifiers(gun.Owner);
+    }
 
     private void MarkGun(EntityUid gun, float value)
     {

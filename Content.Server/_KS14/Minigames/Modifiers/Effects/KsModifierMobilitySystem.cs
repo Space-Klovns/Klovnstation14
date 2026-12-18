@@ -5,7 +5,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Traits.Assorted;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
-using Robust.Shared.Map;
+using Robust.Shared.Containers;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -26,6 +26,7 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedBuckleSystem _buckle = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private KsModifierArenaTilesSystem _arenaTiles = default!;
 
@@ -39,24 +40,36 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
     private void OnTeleportStartup(Entity<KsModifierTeleportsComponent> ent, ref ComponentStartup args)
         => ent.Comp.NextTeleport = _gameTiming.CurTime + Interval(ent.Comp.Value);
 
-    private void TickTeleport(EntityUid uid, KsModifierTeleportsComponent teleport, TimeSpan now)
+    private void TickTeleport(Entity<KsModifierTeleportsComponent> ent, TimeSpan now)
     {
-        if (now < teleport.NextTeleport || _mobState.IsDead(uid))
+        if (now < ent.Comp.NextTeleport)
             return;
 
-        // A buckled body (Paraplegic's wheelchair) stays put rather than abandoning its strap.
-        if (TryComp<BuckleComponent>(uid, out var buckle) && buckle.Buckled)
+        // Rescheduled whether or not this one goes ahead, so a blocked attempt waits an interval rather than every tick.
+        ent.Comp.NextTeleport = now + Interval(ent.Comp.Value);
+
+        // Moving something inside a container would pull it out from under the container without removing it.
+        if (_mobState.IsDead(ent.Owner) || _container.IsEntityOrParentInContainer(ent.Owner))
             return;
 
-        var transform = Transform(uid);
+        // A buckled body (Paraplegic's wheelchair) is moved with what it is strapped to; one strapped to something
+        //      anchored stays put.
+        var moved = ent.Owner;
+        if (TryComp<BuckleComponent>(ent.Owner, out var buckle) && buckle.BuckledTo is { } strap)
+        {
+            if (Transform(strap).Anchored)
+                return;
+
+            moved = strap;
+        }
+
+        var transform = Transform(moved);
         if (!_arenaTiles.TryPickFreeTile(transform.MapUid, out var destination))
             return;
 
         _audio.PlayPvs(TeleportDeparture, transform.Coordinates);
-        _transform.SetCoordinates(uid, destination);
+        _transform.SetCoordinates(moved, destination);
         _audio.PlayPvs(TeleportArrival, destination);
-
-        teleport.NextTeleport = now + Interval(teleport.Value);
     }
 
     private TimeSpan Interval(float value)
@@ -66,32 +79,35 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
 
     #region Forcefield trail
 
-    private void TickTrail(EntityUid uid, KsModifierForcefieldTrailComponent trail)
+    private void TickTrail(Entity<KsModifierForcefieldTrailComponent> ent)
     {
-        var transform = Transform(uid);
+        // A corpse thrown about by a blast leaves no trail.
+        if (_mobState.IsDead(ent.Owner))
+            return;
+
+        var transform = Transform(ent.Owner);
         if (transform.GridUid is not { } gridUid || !TryComp<MapGridComponent>(gridUid, out var gridComp))
             return;
 
         var tile = _map.LocalToTile(gridUid, gridComp, transform.Coordinates);
-        if (trail.LastGrid == gridUid && trail.LastTile == tile)
+        if (ent.Comp.LastGrid == gridUid && ent.Comp.LastTile == tile)
             return;
 
         // Only the tile just left gets a field, so nobody is trapped in their own.
-        if (trail.LastGrid is { } lastGrid && trail.LastTile is { } lastTile)
-            SpawnTrail(lastGrid, lastTile, trail);
+        if (ent.Comp.LastGrid is { } lastGrid && ent.Comp.LastTile is { } lastTile)
+            SpawnTrail(ent, lastGrid, lastTile);
 
-        trail.LastGrid = gridUid;
-        trail.LastTile = tile;
+        ent.Comp.LastGrid = gridUid;
+        ent.Comp.LastTile = tile;
     }
 
-    private void SpawnTrail(EntityUid grid, Vector2i tile, KsModifierForcefieldTrailComponent trail)
+    private void SpawnTrail(Entity<KsModifierForcefieldTrailComponent> ent, EntityUid grid, Vector2i tile)
     {
-        if (HasForcefield(grid, tile, trail.Forcefield))
+        if (HasForcefield(grid, tile, ent.Comp.Forcefield))
             return;
 
-        var coordinates = _map.ToCoordinates(grid, tile);
-        var forcefield = Spawn(trail.Forcefield, coordinates);
-        EnsureComp<TimedDespawnComponent>(forcefield).Lifetime = trail.Value;
+        var forcefield = Spawn(ent.Comp.Forcefield, _map.ToCenterCoordinates(grid, tile));
+        EnsureComp<TimedDespawnComponent>(forcefield).Lifetime = ent.Comp.Value;
     }
 
     private bool HasForcefield(EntityUid grid, Vector2i tile, EntProtoId prototype)
@@ -116,7 +132,16 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
     {
         EnsureComp<LegsParalyzedComponent>(ent.Owner);
         var chair = Spawn(Wheelchair, Transform(ent.Owner).Coordinates);
+        ent.Comp.Wheelchair = chair;
         _buckle.TryBuckle(ent.Owner, ent.Owner, chair, popup: false);
+    }
+
+    // A body deleted with its chair still about (one that never made it into the match) takes the chair with it.
+    [SubscribeLocalEvent]
+    private void OnParaplegicShutdown(Entity<KsModifierParaplegicComponent> ent, ref ComponentShutdown args)
+    {
+        if (TerminatingOrDeleted(ent.Owner) && ent.Comp.Wheelchair is { } chair)
+            QueueDel(chair);
     }
 
     #endregion
@@ -127,16 +152,16 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
 
         var teleportQuery = EntityQueryEnumerator<KsModifierTeleportsComponent>();
         while (teleportQuery.MoveNext(out var uid, out var teleport))
-            TickTeleport(uid, teleport, now);
+            TickTeleport((uid, teleport), now);
 
         var trailQuery = EntityQueryEnumerator<KsModifierForcefieldTrailComponent>();
         while (trailQuery.MoveNext(out var uid, out var trail))
-            TickTrail(uid, trail);
+            TickTrail((uid, trail));
     }
 }
 
-[RegisterComponent, AutoGenerateComponentPause]
-public sealed partial class KsModifierTeleportsComponent : Component, IKsMinigameModifierScaled
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsModifierMobilitySystem))]
+public sealed partial class KsModifierTeleportsComponent : Component, IKsMinigameModifierScaled, IKsMinigameModifierHazard
 {
     [DataField]
     public float Value = 18f;
@@ -147,8 +172,8 @@ public sealed partial class KsModifierTeleportsComponent : Component, IKsMinigam
     float IKsMinigameModifierScaled.ModifierValue { get => Value; set => Value = value; }
 }
 
-[RegisterComponent]
-public sealed partial class KsModifierForcefieldTrailComponent : Component, IKsMinigameModifierScaled
+[RegisterComponent, Access(typeof(KsModifierMobilitySystem))]
+public sealed partial class KsModifierForcefieldTrailComponent : Component, IKsMinigameModifierScaled, IKsMinigameModifierHazard
 {
     [DataField]
     public float Value = 3f;
@@ -165,5 +190,10 @@ public sealed partial class KsModifierForcefieldTrailComponent : Component, IKsM
     float IKsMinigameModifierScaled.ModifierValue { get => Value; set => Value = value; }
 }
 
-[RegisterComponent]
-public sealed partial class KsModifierParaplegicComponent : Component;
+[RegisterComponent, Access(typeof(KsModifierMobilitySystem))]
+public sealed partial class KsModifierParaplegicComponent : Component
+{
+    /// <summary>The wheelchair spawned for the body at startup.</summary>
+    [ViewVariables]
+    public EntityUid? Wheelchair;
+}

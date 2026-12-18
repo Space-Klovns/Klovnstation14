@@ -140,6 +140,8 @@
   description: ks-minigame-modifier-paraplegic-desc
   minigames: [ KsDeathmatch ]
   order: 10
+  # The wheelchair is what moves, so the body's speed and inverted input would not reach it.
+  conflicts: [ KsModifierSpeed, KsModifierInvertedMovement ]
   playerComponents:
   - type: KsModifierParaplegic
 
@@ -188,6 +190,11 @@
     pod: KsMortarShell
     minPerVolley: 1
     maxPerVolley: 3
+    incomingSound:
+      collection: KsMortarIncoming
+      params:
+        volume: 4
+        maxDistance: 20
 
 - type: ksMinigameModifier
   id: KsModifierExplosiveDeath

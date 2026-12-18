@@ -17,6 +17,7 @@ public sealed partial class KsMinigameModifierSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
+    [Dependency] private KsModifierArenaTilesSystem _arenaTiles = default!;
 
     public IEnumerable<KsMinigameModifierPrototype> GetOffered(ProtoId<KsMinigamePrototype> type)
         => KsMinigameModifierRules.GetOffered(ProtoMan, type);
@@ -67,9 +68,12 @@ public sealed partial class KsMinigameModifierSystem : EntitySystem
             .Where(pair => ProtoMan.TryIndex(pair.Key, out var modifier) && modifier.PicksRandom)
             .ToList();
 
-        foreach (var (randomId, countValue) in randoms)
-        {
+        // Every Random goes before any is resolved: a second one still selected would conflict with every candidate.
+        foreach (var (randomId, _) in randoms)
             lobby.Comp.Modifiers.Remove(randomId);
+
+        foreach (var (_, countValue) in randoms)
+        {
             var count = (int) countValue;
             for (var i = 0; i < count; i++)
             {
@@ -102,10 +106,45 @@ public sealed partial class KsMinigameModifierSystem : EntitySystem
     /// <summary>Copies every selected modifier's arena components onto the arena map entity.</summary>
     public void ApplyToArena(Entity<KsMinigameLobbyComponent> lobby, EntityUid arena)
     {
+        // Mapped out before any modifier spawns something that could cut a room off.
+        _arenaTiles.GetReachableTiles(arena);
+
         foreach (var (id, value) in lobby.Comp.Modifiers)
         {
             if (ProtoMan.TryIndex(id, out var modifier))
                 AddScaled(arena, modifier.ArenaComponents, value);
+        }
+    }
+
+    /// <summary>
+    ///     Stops every selected modifier that acts on its own (<see cref="IKsMinigameModifierHazard"/>): removes those
+    ///         components from the arena and the given bodies. Called when the match ends, before its end delay.
+    /// </summary>
+    public void StopHazards(Entity<KsMinigameLobbyComponent> lobby, EntityUid? arena, IEnumerable<EntityUid> bodies)
+    {
+        var bodyList = bodies.ToList();
+        foreach (var (id, _) in lobby.Comp.Modifiers)
+        {
+            if (!ProtoMan.TryIndex(id, out var modifier))
+                continue;
+
+            if (arena is { } arenaUid)
+                RemoveHazards(arenaUid, modifier.ArenaComponents);
+
+            foreach (var body in bodyList)
+                RemoveHazards(body, modifier.PlayerComponents);
+        }
+    }
+
+    private void RemoveHazards(EntityUid target, ComponentRegistry registry)
+    {
+        if (TerminatingOrDeleted(target))
+            return;
+
+        foreach (var (_, entry) in registry)
+        {
+            if (entry.Component is IKsMinigameModifierHazard)
+                RemComp(target, entry.Component.GetType());
         }
     }
 

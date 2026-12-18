@@ -88,18 +88,18 @@ public sealed partial class KsModifierVitalsSystem : EntitySystem
             component.LastDamagedAt = _gameTiming.CurTime;
     }
 
-    private void TickRegen(EntityUid uid, KsModifierRegenComponent regen, TimeSpan now)
+    private void TickRegen(Entity<KsModifierRegenComponent> ent, TimeSpan now)
     {
-        if (_mobState.IsDead(uid) || now - regen.LastDamagedAt < regen.Delay || now < regen.NextHeal)
+        if (_mobState.IsDead(ent.Owner) || now - ent.Comp.LastDamagedAt < ent.Comp.Delay || now < ent.Comp.NextHeal)
             return;
 
-        regen.NextHeal = now + RegenStep;
+        ent.Comp.NextHeal = now + RegenStep;
 
-        var heal = new DamageSpecifier();
+        // HealEvenly puts the whole amount on the types actually damaged; a group-wide DamageSpecifier would split it
+        //      over every type in the group, healing a gunshot wound a third of the rate.
+        var amount = FixedPoint2.New(-ent.Comp.Value);
         foreach (var group in HealedGroups)
-            heal.ExclusiveAdd(new DamageSpecifier(ProtoMan.Index(group), FixedPoint2.New(-regen.Value)));
-
-        _damageable.TryChangeDamage(uid, heal, interruptsDoAfters: false);
+            _damageable.HealEvenly(ent.Owner, amount, group);
     }
 
     #endregion
@@ -133,13 +133,14 @@ public sealed partial class KsModifierVitalsSystem : EntitySystem
         ent.Comp.NextTopUp = _gameTiming.CurTime + WastedTopUpInterval;
     }
 
-    private void TickWasted(EntityUid uid, KsModifierWastedComponent wasted, TimeSpan now)
+    private void TickWasted(Entity<KsModifierWastedComponent> ent, TimeSpan now)
     {
-        if (now < wasted.NextTopUp)
+        if (now < ent.Comp.NextTopUp)
             return;
 
-        _drunk.TryApplyDrunkenness(uid, WastedTopUpInterval);
-        wasted.NextTopUp = now + WastedTopUpInterval;
+        ent.Comp.NextTopUp = now + WastedTopUpInterval;
+        if (!_mobState.IsDead(ent.Owner))
+            _drunk.TryApplyDrunkenness(ent.Owner, WastedTopUpInterval);
     }
 
     #endregion
@@ -162,15 +163,15 @@ public sealed partial class KsModifierVitalsSystem : EntitySystem
 
         var regenQuery = EntityQueryEnumerator<KsModifierRegenComponent>();
         while (regenQuery.MoveNext(out var uid, out var regen))
-            TickRegen(uid, regen, now);
+            TickRegen((uid, regen), now);
 
         var wastedQuery = EntityQueryEnumerator<KsModifierWastedComponent>();
         while (wastedQuery.MoveNext(out var uid, out var wasted))
-            TickWasted(uid, wasted, now);
+            TickWasted((uid, wasted), now);
     }
 }
 
-[RegisterComponent]
+[RegisterComponent, Access(typeof(KsModifierVitalsSystem))]
 public sealed partial class KsModifierHealthComponent : Component, IKsMinigameModifierScaled
 {
     [DataField]
@@ -182,7 +183,7 @@ public sealed partial class KsModifierHealthComponent : Component, IKsMinigameMo
 [RegisterComponent]
 public sealed partial class KsModifierTenacityComponent : Component;
 
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsModifierVitalsSystem))]
 public sealed partial class KsModifierRegenComponent : Component, IKsMinigameModifierScaled
 {
     [DataField]
@@ -200,7 +201,7 @@ public sealed partial class KsModifierRegenComponent : Component, IKsMinigameMod
     float IKsMinigameModifierScaled.ModifierValue { get => Value; set => Value = value; }
 }
 
-[RegisterComponent]
+[RegisterComponent, Access(typeof(KsModifierVitalsSystem))]
 public sealed partial class KsModifierExplosiveDeathComponent : Component, IKsMinigameModifierScaled
 {
     [DataField]
@@ -224,7 +225,7 @@ public sealed partial class KsModifierExplosiveDeathComponent : Component, IKsMi
     float IKsMinigameModifierScaled.ModifierValue { get => Value; set => Value = value; }
 }
 
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsModifierVitalsSystem))]
 public sealed partial class KsModifierWastedComponent : Component, IKsMinigameModifierScaled
 {
     [DataField]

@@ -1,10 +1,13 @@
 using Content.Server._KS14.SupplyPod;
-using Content.Shared._KS14.Minigames.Deathmatch;
+using Content.Server.Ghost.Roles.Components;
+using Content.Server.Storage.EntitySystems;
 using Content.Shared._KS14.Minigames.Modifiers;
+using Content.Shared._KS14.SupplyPod;
 using Content.Shared.Random;
 using Content.Shared.Random.Helpers;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -19,48 +22,96 @@ public sealed partial class KsModifierArenaHazardsSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private EntityStorageSystem _entityStorage = default!;
     [Dependency] private SupplyPodSystem _supplyPod = default!;
     [Dependency] private KsModifierArenaTilesSystem _arenaTiles = default!;
+    [Dependency] private EntityQuery<SupplyPodComponent> _supplyPodQuery = default!;
 
-    // The first volley is one interval after the match starts, not at once.
+    #region Volleys
+
+    // The first volley is one interval after the match starts, not at once. Component events go by the concrete type,
+    //      so each volley component subscribes for itself; a handler on the abstract base would never run.
     [SubscribeLocalEvent]
-    private void OnVolleyStartup(Entity<KsModifierVolleyComponent> ent, ref ComponentStartup args)
-        => ent.Comp.NextVolley = _gameTiming.CurTime + TimeSpan.FromSeconds(ent.Comp.Value);
+    private void OnMonsterPodsStartup(Entity<KsModifierMonsterPodsComponent> ent, ref ComponentStartup args)
+        => ScheduleFirstVolley(ent.Comp);
+
+    [SubscribeLocalEvent]
+    private void OnShellingStartup(Entity<KsModifierShellingComponent> ent, ref ComponentStartup args)
+        => ScheduleFirstVolley(ent.Comp);
+
+    [SubscribeLocalEvent]
+    private void OnMonsterPodsUnpaused(Entity<KsModifierMonsterPodsComponent> ent, ref EntityUnpausedEvent args)
+        => ent.Comp.NextVolley += args.PausedTime;
+
+    [SubscribeLocalEvent]
+    private void OnShellingUnpaused(Entity<KsModifierShellingComponent> ent, ref EntityUnpausedEvent args)
+        => ent.Comp.NextVolley += args.PausedTime;
+
+    private void ScheduleFirstVolley(KsModifierVolleyComponent volley)
+        => volley.NextVolley = _gameTiming.CurTime + TimeSpan.FromSeconds(volley.Value);
 
     public override void Update(float frameTime)
     {
         var now = _gameTiming.CurTime;
-        TickVolleys<KsModifierMonsterPodsComponent>(now);
-        TickVolleys<KsModifierShellingComponent>(now);
-    }
 
-    /// <summary>Drops the next volley of pods when it is due; the first is one interval after the match starts.</summary>
-    private void TickVolleys<T>(TimeSpan now) where T : KsModifierVolleyComponent
-    {
-        var query = EntityQueryEnumerator<T, TransformComponent>();
-        while (query.MoveNext(out var uid, out var volley, out var transform))
+        var podsQuery = EntityQueryEnumerator<KsModifierMonsterPodsComponent, TransformComponent>();
+        while (podsQuery.MoveNext(out var pods, out var transform))
         {
-            if (now < volley.NextVolley)
-                continue;
+            var count = TakeVolley(pods, now);
+            for (var i = 0; i < count && _arenaTiles.TryPickFreeTile(transform.MapUid, out var coordinates); i++)
+                DropMonster(pods, coordinates);
+        }
 
-            volley.NextVolley = now + TimeSpan.FromSeconds(volley.Value);
-            var count = _random.Next(volley.MinPerVolley, volley.MaxPerVolley + 1);
-            for (var i = 0; i < count; i++)
-            {
-                if (!_arenaTiles.TryPickFreeTile(transform.MapUid, out var coordinates))
-                    break;
-
-                _supplyPod.SpawnPodWithContents(volley.Pod, coordinates, ContentsFor(volley));
-            }
+        var shellingQuery = EntityQueryEnumerator<KsModifierShellingComponent, TransformComponent>();
+        while (shellingQuery.MoveNext(out var shelling, out var transform))
+        {
+            var count = TakeVolley(shelling, now);
+            for (var i = 0; i < count && _arenaTiles.TryPickFreeTile(transform.MapUid, out var coordinates); i++)
+                DropShell(shelling, coordinates);
         }
     }
 
-    private IEnumerable<EntProtoId> ContentsFor(KsModifierVolleyComponent volley)
+    /// <summary>How many pods fall now: none until the volley is due, then a random count, and the next one is scheduled.</summary>
+    private int TakeVolley(KsModifierVolleyComponent volley, TimeSpan now)
     {
-        if (volley is KsModifierMonsterPodsComponent monsters)
-            yield return new EntProtoId(ProtoMan.Index(monsters.Mobs).Pick(_random).Id);
+        if (now < volley.NextVolley)
+            return 0;
+
+        volley.NextVolley = now + TimeSpan.FromSeconds(volley.Value);
+        return _random.Next(volley.MinPerVolley, volley.MaxPerVolley + 1);
     }
+
+    private void DropMonster(KsModifierMonsterPodsComponent pods, EntityCoordinates coordinates)
+    {
+        var pod = _supplyPod.SpawnPodWithContents(pods.Pod, coordinates, []);
+        var mob = Spawn(ProtoMan.Index(pods.Mobs).Pick(_random).Id, coordinates);
+
+        // A mob that is a ghost role would let any ghost on the server walk into the match as a fighter it is not.
+        RemComp<GhostTakeoverAvailableComponent>(mob);
+        RemComp<GhostRoleComponent>(mob);
+
+        if (!_entityStorage.Insert(mob, pod))
+            QueueDel(mob);
+    }
+
+    private void DropShell(KsModifierShellingComponent shelling, EntityCoordinates coordinates)
+    {
+        var shell = _supplyPod.SpawnPodWithContents(shelling.Pod, coordinates, []);
+        if (shelling.IncomingSound is not { } incomingSound)
+            return;
+
+        // The incoming whistle ends as the shell lands: a clip longer than the fall starts part way in.
+        var sound = _audio.ResolveSound(incomingSound);
+        var fall = _supplyPodQuery.TryComp(shell, out var supplyPod) ? supplyPod.FallDuration : TimeSpan.Zero;
+        var skip = _audio.GetAudioLength(sound) - fall;
+        var audioParams = skip > TimeSpan.Zero
+            ? incomingSound.Params.WithPlayOffset((float) skip.TotalSeconds)
+            : incomingSound.Params;
+        _audio.PlayPvs(sound, coordinates, audioParams);
+    }
+
+    #endregion
 
     #region Minefield
 
@@ -68,41 +119,27 @@ public sealed partial class KsModifierArenaHazardsSystem : EntitySystem
     private void OnMinefieldStartup(Entity<KsModifierMinefieldComponent> ent, ref ComponentStartup args)
     {
         var arena = ent.Owner;
-        var spawnTiles = GetSpawnTiles(arena);
-        var freeTiles = _arenaTiles.GetFreeTiles(arena);
-        var count = (int) MathF.Round(freeTiles.Count * ent.Comp.Value / 100f);
+        var spawnTiles = _arenaTiles.GetSpawnTiles(arena);
+        var candidates = _arenaTiles.GetFreeTiles(arena);
+        candidates.RemoveAll(tile => IsNearSpawn(tile, spawnTiles));
 
-        for (var i = 0; i < count && freeTiles.Count > 0; i++)
+        // The slider is the share of the tiles a mine may go on, so the ones next to a spawn are not counted.
+        var count = (int) MathF.Round(candidates.Count * ent.Comp.Value / 100f);
+        _random.Shuffle(candidates);
+        for (var i = 0; i < count && i < candidates.Count; i++)
         {
-            var tile = _random.Pick(freeTiles);
-            freeTiles.Remove(tile);
-
-            if (IsNearSpawn(tile, spawnTiles))
-                continue;
-
-            Spawn(ent.Comp.Mine, _map.ToCoordinates(tile));
+            Spawn(ent.Comp.Mine, _arenaTiles.CenterOf(candidates[i]));
         }
     }
 
-    private HashSet<Vector2i> GetSpawnTiles(EntityUid arena)
-    {
-        var tiles = new HashSet<Vector2i>();
-        var query = EntityQueryEnumerator<KsDeathmatchSpawnPointComponent, TransformComponent>();
-        while (query.MoveNext(out _, out var transform))
-        {
-            if (transform.MapUid == arena && transform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var gridComp))
-                tiles.Add(_map.LocalToTile(grid, gridComp, transform.Coordinates));
-        }
-
-        return tiles;
-    }
-
-    /// <summary>Whether the tile is within one tile (Chebyshev) of a spawn point.</summary>
-    private static bool IsNearSpawn(TileRef tile, HashSet<Vector2i> spawnTiles)
+    /// <summary>Whether the tile is within one tile (Chebyshev) of a spawn point on the same grid.</summary>
+    private static bool IsNearSpawn(KsArenaTile tile, HashSet<KsArenaTile> spawnTiles)
     {
         foreach (var spawn in spawnTiles)
         {
-            if (Math.Abs(tile.GridIndices.X - spawn.X) <= 1 && Math.Abs(tile.GridIndices.Y - spawn.Y) <= 1)
+            if (spawn.Grid == tile.Grid
+                && Math.Abs(tile.Indices.X - spawn.Indices.X) <= 1
+                && Math.Abs(tile.Indices.Y - spawn.Indices.Y) <= 1)
                 return true;
         }
 
@@ -112,9 +149,13 @@ public sealed partial class KsModifierArenaHazardsSystem : EntitySystem
     #endregion
 }
 
-/// <summary>The shared shape of a modifier that drops pods on the arena on a timer.</summary>
-[RegisterComponent, AutoGenerateComponentPause]
-public abstract partial class KsModifierVolleyComponent : Component, IKsMinigameModifierScaled
+/// <summary>
+///     The shared shape of a modifier that drops pods on the arena on a timer. Component events are raised by the concrete
+///         type, so each subclass is subscribed to on its own, and its pause shift is handled by hand
+///         (an <c>AutoGenerateComponentPause</c> here would subscribe the abstract base and never run).
+/// </summary>
+[Access(typeof(KsModifierArenaHazardsSystem))]
+public abstract partial class KsModifierVolleyComponent : Component, IKsMinigameModifierScaled, IKsMinigameModifierHazard
 {
     [DataField]
     public float Value = 10f;
@@ -128,23 +169,28 @@ public abstract partial class KsModifierVolleyComponent : Component, IKsMinigame
     [DataField]
     public EntProtoId Pod = "SupplyPodCargoBase";
 
-    [DataField, AutoPausedField]
+    [DataField]
     public TimeSpan NextVolley;
 
     float IKsMinigameModifierScaled.ModifierValue { get => Value; set => Value = value; }
 }
 
-[RegisterComponent]
+[RegisterComponent, Access(typeof(KsModifierArenaHazardsSystem))]
 public sealed partial class KsModifierMonsterPodsComponent : KsModifierVolleyComponent
 {
     [DataField]
     public ProtoId<WeightedRandomEntityPrototype> Mobs = "KsModifierMonsterPodMobs";
 }
 
-[RegisterComponent]
-public sealed partial class KsModifierShellingComponent : KsModifierVolleyComponent;
+[RegisterComponent, Access(typeof(KsModifierArenaHazardsSystem))]
+public sealed partial class KsModifierShellingComponent : KsModifierVolleyComponent
+{
+    /// <summary>Played where each shell will land, ending as it lands.</summary>
+    [DataField]
+    public SoundSpecifier? IncomingSound;
+}
 
-[RegisterComponent]
+[RegisterComponent, Access(typeof(KsModifierArenaHazardsSystem))]
 public sealed partial class KsModifierMinefieldComponent : Component, IKsMinigameModifierScaled
 {
     [DataField]
