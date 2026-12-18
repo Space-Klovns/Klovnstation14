@@ -43,7 +43,9 @@
     qualities:
       - Prying
   - type: ToolTileCompatible
+    delay: 0 # KS14: prying a floor is instant
   - type: Prying
+    ksInstantUnpowered: true # KS14
   - type: UseDelay
     delay: 1
   - type: StealTarget

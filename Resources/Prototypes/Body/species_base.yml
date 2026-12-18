@@ -252,5 +252,6 @@
       types:
         Asphyxiation: -2.75 # KS14: -1 -> -2.75
   - type: FireVisuals
-    alternateState: Standing
+    normalState: human_small_fire # KS14: tg's fire
+    alternateState: human_big_fire # KS14: was Standing
   # KS14: Removed StunVisuals

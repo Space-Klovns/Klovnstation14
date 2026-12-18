@@ -14,6 +14,9 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Decals;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids;
+using Robust.Shared.Configuration;
+using Robust.Shared.Timing;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -256,6 +259,56 @@ public sealed class ChemicalFireTest : GameTest
                     "Ten-second chemfire expired early.");
             }
         });
+    }
+
+    /// <summary>
+    ///     The client runs ahead of the last server state, so it can reach a fire's EndTime before the server's refresh of
+    ///         it arrives. It leaves ending a networked fire to the server rather than hiding it until the next state, which
+    ///         made burning puddles blink.
+    /// </summary>
+    [Test]
+    public async Task TestClientLeavesEndingAServerFireToTheServer()
+    {
+        const int predictedAheadTicks = 6;
+        const int refreshMarginTicks = 2;
+
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var testMap = await Pair.CreateTestMap();
+        var gridUid = testMap.Grid.Owner;
+        var serverTiming = server.ResolveDependency<IGameTiming>();
+        EntityUid serverFire = default;
+
+        // The client well ahead of the server, past the margin the server refreshes the fire by.
+        await client.WaitPost(() => client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.NetPredictTickBias, predictedAheadTicks));
+
+        await server.WaitPost(() =>
+        {
+            serverFire = server.EntMan.System<SharedChemicalFireSystem>().SpawnChemicalFire(FireProto, (gridUid, null), FireTile)!.Value.Owner;
+        });
+        await Pair.RunTicksSync(5);
+        var clientFire = ToClientUid(serverFire);
+
+        // Kept alive the way a burning puddle keeps its fire: pushed a little past now every tick.
+        var hiddenTicks = 0;
+        for (var i = 0; i < 40; i++)
+        {
+            await server.WaitPost(() =>
+            {
+                var fire = server.EntMan.GetComponent<ChemicalFireComponent>(serverFire);
+                fire.EndTime = serverTiming.CurTime + serverTiming.TickPeriod * refreshMarginTicks;
+                server.EntMan.Dirty(serverFire, fire);
+            });
+            await Pair.RunTicksSync(1);
+            await client.WaitPost(() =>
+            {
+                if (client.EntMan.GetComponent<TransformComponent>(clientFire).MapID == MapId.Nullspace)
+                    hiddenTicks++;
+            });
+        }
+
+        Assert.That(hiddenTicks, Is.Zero, "The client hid a fire the server kept burning.");
+        await server.WaitAssertion(() => Assert.That(server.EntMan.EntityExists(serverFire), "The server let the fire go out."));
     }
 
     [Test]

@@ -84,10 +84,23 @@ namespace Content.Server.Atmos.EntitySystems
 
         private void OnExtinguishEvent(Entity<FlammableComponent> ent, ref ExtinguishEvent args)
         {
+            // KS14 start: an extinguishing reagent takes off fire stacks by how much of it landed, and puts out only a fire
+            //     it covers; smothering still puts any fire out
+            /*
             // You know I'm really not sure if having AdjustFireStacks *after* Extinguish,
             // but I'm just moving this code, not questioning it.
             Extinguish(ent, ent.Comp);
             AdjustFireStacks(ent, args.FireStacksAdjustment, ent.Comp);
+            */
+            if (args.KsSmother)
+                Extinguish(ent, ent.Comp);
+
+            // Going out zeroes the stacks, so what is left over is set again afterwards as wetness.
+            var remaining = ent.Comp.FireStacks + args.FireStacksAdjustment;
+            AdjustFireStacks(ent, args.FireStacksAdjustment, ent.Comp);
+            if (remaining < 0f)
+                SetFireStacks(ent, remaining, ent.Comp);
+            // KS14 end
         }
 
         private void OnMeleeHit(EntityUid uid, IgniteOnMeleeHitComponent component, MeleeHitEvent args)

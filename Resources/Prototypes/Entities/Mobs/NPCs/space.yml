@@ -519,8 +519,8 @@
   - type: BadFood
   - type: NonSpreaderZombie
   - type: FireVisuals
-    sprite: Mobs/Effects/onfire.rsi
-    normalState: Mouse_burning
+    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
+    normalState: generic_fire # KS14: was Mouse_burning
   - type: Temperature
   - type: TemperatureDamage
     heatDamageThreshold: 500

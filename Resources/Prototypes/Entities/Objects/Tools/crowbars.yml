@@ -24,6 +24,7 @@
     useSound:
       path: /Audio/Items/crowbar.ogg
   - type: ToolTileCompatible
+    delay: 0 # KS14: prying a floor is instant
   - type: PhysicalComposition
     materialComposition:
       Steel: 100

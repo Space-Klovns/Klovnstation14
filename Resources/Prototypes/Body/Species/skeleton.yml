@@ -176,7 +176,8 @@
           messages: [ "skeleton-sprayed-by-oat-milk-popup" ]
           probability: 0.5
   - type: FireVisuals
-    alternateState: Standing
+    normalState: human_small_fire # KS14: tg's fire
+    alternateState: human_big_fire # KS14: was Standing
   - type: FlashImmunity
     showInExamine: false
   - type: Instrument

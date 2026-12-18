@@ -44,8 +44,8 @@
       types:
         Heat: 9
   - type: FireVisuals
-    sprite: Mobs/Effects/onfire.rsi
-    normalState: Generic_mob_burning
+    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
+    normalState: generic_fire # KS14: was Generic_mob_burning
   - type: Climbing
   - type: NameIdentifier
     group: GenericNumber

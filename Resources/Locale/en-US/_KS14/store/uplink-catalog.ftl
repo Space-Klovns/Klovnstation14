@@ -18,3 +18,6 @@ uplink-ks-pistol-deagle-desc = A huge .50 AE handgun with a loaded 7-round magaz
 
 uplink-ks-magazine-50ae-name = Desert Eagle magazine (.50 AE)
 uplink-ks-magazine-50ae-desc = A loaded 7-round .50 AE magazine for the Desert Eagle. The only way to get more .50 AE.
+
+uplink-ks-surplus-frag-grenade-name = Surplus frag grenade
+uplink-ks-surplus-frag-grenade-desc = Old stock frag grenade. Its blast only reaches the tiles around it and it throws a handful of weak fragments, but it costs next to nothing.

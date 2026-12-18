@@ -16,4 +16,24 @@ public sealed partial class ExplosionPrototype
     /// </summary>
     [DataField]
     public EntityWhitelist? KsNotSpared;
+
+    /// <summary>
+    ///     Joules put at once into the temperature of each thing it sets alight, per fire stack it gives. Most explosions
+    ///         heat nothing themselves and leave it to the fire they start.
+    /// </summary>
+    [DataField]
+    public float KsBodyHeatPerFireStack;
+
+    /// <summary>
+    ///     Joules put at once into each solution of each thing it sets alight, per fire stack it gives, puddles included.
+    /// </summary>
+    [DataField]
+    public float KsSolutionHeatPerFireStack;
+
+    /// <summary>
+    ///     A body within this many tiles of where it went off is gibbed outright, whatever its health and armour. Zero gibs
+    ///         nothing.
+    /// </summary>
+    [DataField]
+    public float KsGibRadius;
 }

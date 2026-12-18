@@ -18,3 +18,6 @@ uplink-ks-pistol-deagle-desc = Огромный пистолет под .50 AE �
 
 uplink-ks-magazine-50ae-name = Магазин Desert Eagle (.50 AE)
 uplink-ks-magazine-50ae-desc = Заряженный магазин на 7 патронов .50 AE для Desert Eagle. Единственный способ получить ещё .50 AE.
+
+uplink-ks-surplus-frag-grenade-name = Списанная осколочная граната
+uplink-ks-surplus-frag-grenade-desc = Осколочная граната со старого склада. Взрыв достаёт только до соседних клеток, а осколков горстка и те слабые, зато стоит почти даром.

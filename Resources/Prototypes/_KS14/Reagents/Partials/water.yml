@@ -6,10 +6,15 @@
   - !type:BoilTileEffect
     evaporate: true
 
-# Water, space cleaner and bleach wash stains off. See KsStainCleaning.
+# Water, space cleaner and bleach wash stains off. See KsStainCleaning. Giving Water reactiveEffects of its own hides the
+#     ones it inherits from BaseDrink, so the Extinguish entry is restated here or water would no longer put out a fire.
 - type: !PartialOnly reagent
   id: Water
   reactiveEffects:
+    Extinguish:
+      methods: [ Touch ]
+      effects:
+      - !type:Extinguish
     KsStainCleaning:
       methods: [ Touch ]
       effects:

@@ -484,6 +484,9 @@ public sealed partial class ExplosionSystem
             }
         }
 
+        if (KsTryGibAtCentre(uid, epicenter, id)) // KS14: some explosions gib whoever is where they went off
+            return;
+
         // ignite entities with the flammable component
         if (fireStacksOnIgnite != null)
         {
@@ -494,7 +497,7 @@ public sealed partial class ExplosionSystem
             }
 
             // KS14 start
-            ExposeToHeat(uid, fireStacksOnIgnite.Value);
+            ExposeToHeat(uid, fireStacksOnIgnite.Value, id); // only explosion types that say so heat anything
             // KS14 end
         }
 
@@ -515,7 +518,7 @@ public sealed partial class ExplosionSystem
                 dir,
                 physics,
                 xform,
-                throwForce,
+                KsItemThrowSpeed(throwForce) /* KS14: was throwForce, far too fast for an item */,
                 predicted: false /* KS14: Unpredicted */);
         }
 

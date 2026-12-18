@@ -17,7 +17,7 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._KS14.Doors;
 
 /// <summary>
-///     Instant tools: a power drill screws and wrenches at once, so does a screwdriver, a crowbar pries at once and can hold a door open
+///     Instant tools: a power drill screws and wrenches at once, so does a screwdriver, a crowbar, jaws and fire axe pry doors and floors at once, and a crowbar can hold a door open
 ///         while its holder stays beside it.
 /// </summary>
 [TestOf(typeof(KsDoorHoldOpenSystem))]
@@ -25,6 +25,7 @@ public sealed class KsInstantToolsTest : InteractionTest
 {
     private const string Drill = "PowerDrill";
     private const string Jaws = "JawsOfLife";
+    private const string FireAxe = "FireAxe";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -87,16 +88,29 @@ public sealed class KsInstantToolsTest : InteractionTest
         AssertAnchored(false);
     }
 
-    [Test]
-    public async Task CrowbarPriesUnpoweredAirlockAtOnce()
+    [TestCase(Pry)]
+    [TestCase(FireAxe)]
+    public async Task PriesUnpoweredAirlockAtOnce(string tool)
     {
         await SpawnTarget(Airlock);
         Assert.That(Comp<AirlockComponent>().Powered, Is.False);
 
-        await InteractUsing(Pry, awaitDoAfters: false);
+        await InteractUsing(tool, awaitDoAfters: false);
 
-        Assert.That(ActiveDoAfters, Is.Empty, "The crowbar started a do-after.");
+        Assert.That(ActiveDoAfters, Is.Empty, $"The {tool} started a do-after.");
         Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Opening));
+    }
+
+    [TestCase(Pry)]
+    [TestCase(Jaws)]
+    [TestCase(FireAxe)]
+    public async Task PriesFloorAtOnce(string tool)
+    {
+        await SetTile(Floor);
+        await InteractUsing(tool, awaitDoAfters: false);
+
+        Assert.That(ActiveDoAfters, Is.Empty, $"The {tool} started a do-after.");
+        await AssertTile(Plating);
     }
 
     [Test]

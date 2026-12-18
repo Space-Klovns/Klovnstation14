@@ -6,6 +6,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
@@ -20,6 +21,7 @@ namespace Content.Shared._KS14.Atmos.ChemicalFire;
 public abstract partial class SharedChemicalFireSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private INetManager _netManager = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -220,7 +222,10 @@ public abstract partial class SharedChemicalFireSystem : EntitySystem
         var enumerator = EntityQueryEnumerator<ChemicalFireComponent>();
         while (enumerator.MoveNext(out var uid, out var fireComponent))
         {
-            if (fireComponent.BurnsOut && curTime >= fireComponent.EndTime)
+            // Only the server ends a networked fire: the client runs ahead of the last state, so it would reach an
+            //     EndTime the server has since pushed back, and hiding the fire until the next state makes it blink.
+            //     A fire the client predicted itself still burns out here, in case the server never confirms it.
+            if (fireComponent.BurnsOut && curTime >= fireComponent.EndTime && (_netManager.IsServer || IsClientSide(uid)))
             {
                 PredictedQueueDel(uid);
                 continue;

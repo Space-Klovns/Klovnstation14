@@ -18,7 +18,7 @@
     slots:
       - Belt
   - type: ToolTileCompatible
-    delay: 0.5
+    delay: 0 # KS14: 0.5 -> 0, prying a floor is instant
   - type: Tool
     qualities:
       - Prying
