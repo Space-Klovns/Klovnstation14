@@ -241,6 +241,9 @@ public sealed partial class NPCCombatSystem
                 KsIsHesitating(uid) /* KS14: raid NPCs freeze a moment when a comrade drops (NPCCombatSystem.Klovn.Hesitate.cs) */) // KS14: raid NPCs shout and raise the weapon first (NPCCombatSystem.Klovn.Draw.cs)
                 continue;
 
+            if (KsIsPausingBurst(uid, distance)) // KS14: raid NPCs fire in bursts at range (NPCCombatSystem.Klovn.Burst.cs); still aiming
+                continue;
+
             // KS14: barely seen in the dark, the aim goes astray. Before the clear-shot check below, so it judges the shot
             //      as it will really go (NPCCombatSystem.Klovn.DarkAim.cs)
             KsApplyDarkAim(uid, comp.Target, worldPos, ref targetSpot);
@@ -293,7 +296,12 @@ public sealed partial class NPCCombatSystem
             if (!KsTryTakeFireTurn(uid, comp.Target)) // KS14: raid NPCs take turns to shoot one target (NPCCombatSystem.Klovn.FireTurn.cs)
                 continue;
 
+            // KS14 start: a round that went counts into the burst
+            var ksNextFireBefore = gun.Comp.NextFire;
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
+            if (gun.Comp.NextFire > ksNextFireBefore)
+                KsNoteBurstShot(uid, distance);
+            // KS14 end
             //comp.ShootAccumulator = 0f; // KS14: Repurpose ShootAccumulator to be used for the LOS delay, instead of artificially capping mob firerate
         }
     }

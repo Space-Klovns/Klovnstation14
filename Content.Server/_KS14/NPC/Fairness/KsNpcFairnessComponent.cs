@@ -9,7 +9,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(KsNpcDrawSystem), typeof(KsNpcAimSystem), typeof(KsNpcFireTurnSystem), typeof(KsNpcSurviveSystem), typeof(KsNpcLoneSurvivorSystem), typeof(KsNpcSoloSystem),
-    typeof(KsNpcHesitationSystem), typeof(KsNpcCompanySystem), typeof(KsNpcOpenReloadSystem))]
+    typeof(KsNpcHesitationSystem), typeof(KsNpcCompanySystem), typeof(KsNpcOpenReloadSystem), typeof(KsNpcBurstSystem))]
 public sealed partial class KsNpcFairnessComponent : Component
 {
     /// <summary>
@@ -24,6 +24,13 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [DataField, AlwaysPushInheritance]
     public KsNpcAimSettings? Aim;
+
+    /// <summary>
+    ///     Fires a few rounds at range, then pauses, rather than emptying the magazine. Null for none: it fires at the gun's
+    ///         full rate. See <see cref="KsNpcBurstSystem"/>.
+    /// </summary>
+    [DataField, AlwaysPushInheritance]
+    public KsNpcBurstSettings? Burst;
 
     /// <summary>
     ///     How many such NPCs may shoot one target at once. Null for no limit: it fires whenever it can. See
@@ -232,4 +239,17 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public bool HasCompanyAlone;
+
+    /// <summary>
+    ///     How many rounds are left in the burst it is firing. Zero: the next round starts a new burst
+    ///         (<see cref="KsNpcBurstSystem"/>).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public int BurstRoundsLeft;
+
+    /// <summary>
+    ///     Until when it holds fire between bursts.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BurstPausedUntil;
 }
