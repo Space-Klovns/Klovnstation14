@@ -64,9 +64,11 @@ public sealed class KsAvariaRoomCalibrationTest : GameTest
         });
         var timing = Server.ResolveDependency<IGameTiming>();
         var firstUnsafeSecond = 0;
-        for (var second = 5; second <= 75; second += 5)
+        // A suffocation cycle can begin and end between five-second samples as the lungs inhale and exhale.
+        // Sample more often than the two-second respirator update so no cycle can be missed.
+        for (var second = 1; second <= 75; second++)
         {
-            await Server.WaitRunTicks((int)(5 * timing.TickRate));
+            await Server.WaitRunTicks((int) timing.TickRate);
             await Server.WaitPost(() =>
             {
                 var room = SEntMan.GetComponent<GridAtmosphereComponent>(grid.Owner);
@@ -83,7 +85,7 @@ public sealed class KsAvariaRoomCalibrationTest : GameTest
                 var saturation = respirator.Saturation;
                 var state = SEntMan.GetComponent<MobStateComponent>(human).CurrentState;
                 TestContext.Progress.WriteLine($"CAL {second}: O2={oxygen} CO2={carbon} saturation={saturation} state={state}");
-                if (firstUnsafeSecond == 0 && saturation < respirator.SuffocationThreshold)
+                if (firstUnsafeSecond == 0 && respirator.SuffocationCycles > 0)
                     firstUnsafeSecond = second;
             });
         }

@@ -101,13 +101,13 @@ public sealed class KsAvariaLifeSupportTest : GameTest
                 (Atmospherics.R * tank.Air.Temperature);
             Assert.That(drawn, Is.EqualTo(expected).Within(expected * 0.02),
                 "Internals should use the same physical breathing volume as the room.");
-            breathing.Exhale(human);
+            breathing.Exhale((human, respirator));
 
             var breaths = 1;
             while (tank.Air.Pressure > tank.ReleasePressure && breaths < 1000)
             {
                 breathing.Inhale(human);
-                breathing.Exhale(human);
+                breathing.Exhale((human, respirator));
                 breaths++;
             }
             var seconds = breaths * 2 * respirator.AdjustedUpdateInterval.TotalSeconds;
