@@ -1,7 +1,8 @@
-# The server-side KsDeathmatch component is added to this entity with the match systems.
 - type: entity
   parent: KsMinigameLobbyBase
   id: KsDeathmatchLobby
+  components:
+  - type: KsDeathmatch
 
 - type: ksMinigame
   id: KsDeathmatch

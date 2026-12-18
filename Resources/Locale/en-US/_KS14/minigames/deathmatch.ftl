@@ -12,3 +12,21 @@ ks-deathmatch-loadout-operative-name = Operative
 ks-deathmatch-loadout-operative-description = A submachine gun and a knife.
 ks-deathmatch-loadout-medic-name = Medic
 ks-deathmatch-loadout-medic-description = A medkit and a kitchen knife.
+
+ks-deathmatch-option-map = Arena
+ks-deathmatch-option-loadout = Loadout
+
+ks-deathmatch-refused-no-maps = There are no arenas to play in.
+ks-deathmatch-refused-not-ghost = { $name } is no longer a ghost.
+
+ks-deathmatch-eliminated = { $name } is out! { $remaining ->
+    [one] { $remaining } fighter remains.
+   *[other] { $remaining } fighters remain.
+}
+ks-deathmatch-status-alive = { $remaining ->
+    [one] { $remaining } fighter alive
+   *[other] { $remaining } fighters alive
+}
+ks-deathmatch-result-winner = { $name } wins the deathmatch!
+ks-deathmatch-result-draw = Nobody wins: everyone is out.
+ks-deathmatch-result-time-up = Time is up. Nobody wins.

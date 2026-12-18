@@ -12,3 +12,23 @@ ks-deathmatch-loadout-operative-name = Оперативник
 ks-deathmatch-loadout-operative-description = Пистолет-пулемёт и нож.
 ks-deathmatch-loadout-medic-name = Медик
 ks-deathmatch-loadout-medic-description = Аптечка и кухонный нож.
+
+ks-deathmatch-option-map = Арена
+ks-deathmatch-option-loadout = Снаряжение
+
+ks-deathmatch-refused-no-maps = Нет арен для игры.
+ks-deathmatch-refused-not-ghost = { $name } больше не призрак.
+
+ks-deathmatch-eliminated = { $name } выбывает! { $remaining ->
+    [one] Остался { $remaining } боец.
+    [few] Осталось { $remaining } бойца.
+   *[other] Осталось { $remaining } бойцов.
+}
+ks-deathmatch-status-alive = { $remaining ->
+    [one] Жив { $remaining } боец
+    [few] Живы { $remaining } бойца
+   *[other] Живы { $remaining } бойцов
+}
+ks-deathmatch-result-winner = { $name } побеждает в смертельной битве!
+ks-deathmatch-result-draw = Победителя нет: выбыли все.
+ks-deathmatch-result-time-up = Время вышло. Победителя нет.
