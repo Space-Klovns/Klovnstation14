@@ -1,0 +1,13 @@
+- type: listing
+  id: UplinkKsClownCar
+  name: uplink-ks-clown-car-name
+  description: uplink-ks-clown-car-desc
+  productEntity: CrateKsClownCar
+  cost:
+    Telecrystal: 30
+  categories:
+  - UplinkJob
+  conditions:
+  - !type:BuyerJobCondition
+    whitelist:
+    - Clown

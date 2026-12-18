@@ -81,9 +81,7 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
             _stunSystem.TryKnockdown(mobUid, hull.Comp.Knockdown, refresh: true);
         }
 
-        var underHullComponent = EnsureComp<KsCrewVehicleUnderHullComponent>(mobUid);
-        underHullComponent.Hulls.Add(hull.Owner);
-        Dirty(mobUid, underHullComponent);
+        AddUnderHull(mobUid, hull.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -138,6 +136,47 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
         return _underHullQuery.TryComp(mobUid, out var underHullComponent) &&
                underHullComponent.LifeStage <= ComponentLifeStage.Running &&
                underHullComponent.Hulls.Contains(hullUid);
+    }
+
+    /// <summary>
+    ///     Marks <paramref name="mobUid"/> as under <paramref name="hullUid"/>, adding the under-hull marker if needed.
+    /// </summary>
+    public bool AddUnderHull(EntityUid mobUid, EntityUid hullUid)
+    {
+        if (TerminatingOrDeleted(mobUid) ||
+            EntityManager.IsQueuedForDeletion(mobUid) ||
+            TerminatingOrDeleted(hullUid) ||
+            EntityManager.IsQueuedForDeletion(hullUid))
+        {
+            return false;
+        }
+
+        var underHullComponent = EnsureComp<KsCrewVehicleUnderHullComponent>(mobUid);
+        if (!underHullComponent.Hulls.Add(hullUid))
+            return false;
+
+        Dirty(mobUid, underHullComponent);
+        return true;
+    }
+
+    /// <summary>
+    ///     Releases <paramref name="mobUid"/> from <paramref name="hullUid"/>, removing the under-hull marker when no
+    ///         hull remains over it.
+    /// </summary>
+    public bool ReleaseHull(EntityUid mobUid, EntityUid hullUid)
+    {
+        if (!_underHullQuery.TryComp(mobUid, out var underHullComponent) ||
+            underHullComponent.LifeStage > ComponentLifeStage.Running ||
+            !underHullComponent.Hulls.Remove(hullUid))
+        {
+            return false;
+        }
+
+        if (underHullComponent.Hulls.Count == 0)
+            RemCompDeferred(mobUid, underHullComponent);
+        else
+            Dirty(mobUid, underHullComponent);
+        return true;
     }
 
     /// <summary>
@@ -209,6 +248,11 @@ public sealed partial class KsCrewVehicleRunOverSystem : EntitySystem
         {
             return true;
         }
+
+        // A sleeping dead mob has its collision taken away by CollisionWake, so it has no contact to say it is under
+        //      the hull while it is still within reach.
+        if (!TryComp<PhysicsComponent>(mobUid, out var mobBody) || !mobBody.CanCollide)
+            return false;
 
         var contacts = _physicsSystem.GetContacts(hullUid);
         while (contacts.MoveNext(out var contact))
