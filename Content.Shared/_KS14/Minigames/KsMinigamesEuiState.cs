@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Eui;
 using Robust.Shared.Network;
@@ -29,6 +30,7 @@ public sealed class KsMinigamesEuiState(
 
 /// <summary>One row of the lobby list.</summary>
 /// <param name="Summary">Locale ids of the chosen values of options shown in the browser.</param>
+/// <param name="ModifierCount">The number of selected modifiers, for the "N modifiers" tag.</param>
 [Serializable, NetSerializable]
 public sealed record KsMinigameLobbyEntry(
     int Id,
@@ -38,7 +40,8 @@ public sealed record KsMinigameLobbyEntry(
     int MaxPlayers,
     KsMinigamePhase Phase,
     bool Locked,
-    List<string> Summary);
+    List<string> Summary,
+    int ModifierCount);
 
 /// <summary>An option and its current value; null means random.</summary>
 [Serializable, NetSerializable]
@@ -71,4 +74,5 @@ public sealed record KsMinigameLobbyDetail(
     KsPopupPayload? Result,
     KsPopupPayload? CannotStart,
     TimeSpan? StartAt,
-    bool StartForced);
+    bool StartForced,
+    Dictionary<ProtoId<KsMinigameModifierPrototype>, float> Modifiers);

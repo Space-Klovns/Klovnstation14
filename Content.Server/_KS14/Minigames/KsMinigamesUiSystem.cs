@@ -49,6 +49,7 @@ public sealed partial class KsMinigamesUiSystem : EntitySystem
             KsMinigamesSetReadyMessage ready => _lobbies.SetReady(session, ready.Ready),
             KsMinigamesSetSettingMessage setting => _lobbies.SetSetting(session, setting.OptionId, setting.Value),
             KsMinigamesSetChoiceMessage choice => _lobbies.SetChoice(session, choice.OptionId, choice.Value),
+            KsMinigamesSetModifierMessage modifier => _lobbies.SetModifier(session, modifier.Modifier, modifier.Selected, modifier.Value),
             KsMinigamesAdminCloseMessage close => _lobbies.AdminClose(session, close.LobbyId),
             _ => null,
         };

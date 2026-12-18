@@ -29,6 +29,8 @@ ks-minigames-refused-too-many-players = At most { $max } { $max ->
     [one] player
    *[other] players
 } can play.
+ks-minigames-refused-unknown-modifier = There is no such modifier.
+ks-minigames-refused-modifier-conflict = Can't be combined with { $name }.
 
 ks-minigames-closed-idle = The lobby closed because the game never started.
 ks-minigames-closed-start-failed = The game could not be started, and the lobby was closed.

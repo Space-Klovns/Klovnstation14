@@ -1,4 +1,6 @@
+using Content.Server._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
@@ -10,7 +12,7 @@ namespace Content.Server._KS14.Minigames;
 ///         components of its own, spawned from <see cref="KsMinigamePrototype.LobbyEntity"/>.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsMinigameLobbySystem), typeof(KsMinigameOptionsSystem))]
+[Access(typeof(KsMinigameLobbySystem), typeof(KsMinigameOptionsSystem), typeof(KsMinigameModifierSystem))]
 public sealed partial class KsMinigameLobbyComponent : Component
 {
     /// <summary>The id players see and name in messages.</summary>
@@ -53,6 +55,10 @@ public sealed partial class KsMinigameLobbyComponent : Component
     /// <summary>Members who are ready. Only meaningful while gathering.</summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public HashSet<NetUserId> Ready = new();
+
+    /// <summary>Selected modifiers and their slider values (1 for a toggle). Host-chosen while gathering.</summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Dictionary<ProtoId<KsMinigameModifierPrototype>, float> Modifiers = new();
 
     /// <summary>When the game starts by itself; null while no countdown runs.</summary>
     [DataField, AutoPausedField]

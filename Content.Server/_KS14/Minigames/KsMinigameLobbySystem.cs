@@ -1,8 +1,10 @@
 using System.Linq;
 using Content.Server.Administration.Managers;
 using Content.Server.GameTicking;
+using Content.Server._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Administration;
 using Content.Shared.Ghost;
@@ -31,6 +33,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
+    [Dependency] private KsMinigameModifierSystem _modifiers = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     private int _nextId = 1;
@@ -287,6 +290,17 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         return null;
     }
 
+    public KsPopupMessage? SetModifier(ICommonSession session, ProtoId<KsMinigameModifierPrototype> id, bool selected, float value)
+    {
+        if (CheckHost(session, out var lobby) is { } refusal)
+            return refusal;
+        if (_modifiers.SetModifier(lobby, id, selected, value) is { } modifierRefusal)
+            return modifierRefusal;
+
+        Changed();
+        return null;
+    }
+
     public KsPopupMessage? AdminClose(ICommonSession session, int lobbyId)
     {
         if (!_adminManager.HasAdminFlag(session, AdminFlags.Admin))
@@ -358,6 +372,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         _matchesStarted[lobby.Comp.Minigame] = started + 1;
 
         _options.ResolveRandoms(lobby);
+        _modifiers.ResolveRandom(lobby);
         lobby.Comp.Phase = KsMinigamePhase.InGame;
         var ev = new KsMinigameStartedEvent();
         RaiseLocalEvent(lobby, ref ev);

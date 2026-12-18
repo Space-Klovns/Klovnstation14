@@ -139,7 +139,7 @@ public sealed partial class KsMinigameOptionsSystem : EntitySystem
     }
 
     /// <summary>Drops every pick the current options no longer allow, so it becomes random again.</summary>
-    private void Revalidate(Entity<KsMinigameLobbyComponent> lobby)
+    public void Revalidate(Entity<KsMinigameLobbyComponent> lobby)
     {
         // Dropping one host pick can remove options that other picks depend on, so repeat until nothing changes.
         bool changed;

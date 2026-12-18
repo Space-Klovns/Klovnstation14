@@ -58,6 +58,13 @@ ks-tgui-minigames-phase-in-game = Игра идёт
 ks-tgui-minigames-phase-ending = Завершение
 
 ks-tgui-minigames-settings-heading = Настройки
+ks-tgui-minigames-modifiers-heading = Модификаторы
+ks-tgui-minigames-modifier-conflict = Нельзя сочетать с модификатором «{ $name }»
+ks-tgui-minigames-modifiers-tag = { $count } { $count ->
+    [one] модификатор
+    [few] модификатора
+   *[other] модификаторов
+}
 ks-tgui-minigames-players-heading = Игроки
 ks-tgui-minigames-host-tooltip = Хост
 ks-tgui-minigames-transfer-host = Сделать хостом

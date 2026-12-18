@@ -22,6 +22,12 @@
       visible: false
       map: [ enum.KsMysteryBoxLayers.Rays ]
   - type: InteractionOutline
+  - type: PointLight
+    enabled: false
+    radius: 3.5
+    energy: 1.6
+    softness: 1
+    color: "#ffcf5c"
   - type: Fixtures
     fixtures:
       fix1:
@@ -37,23 +43,27 @@
     jingleSound:
       path: /Audio/_KS14/MysteryBox/mbox_full.ogg
       params:
-        volume: -15.7
-        rolloffFactor: 0.72
+        volume: -5
+        rolloffFactor: 0.5
+        maxDistance: 20
     grantSound:
       path: /Audio/_KS14/MysteryBox/mbox_end.ogg
       params:
-        volume: -15.7
-        rolloffFactor: 0.72
+        volume: -5
+        rolloffFactor: 0.5
+        maxDistance: 20
     openSound:
       path: /Audio/_KS14/MysteryBox/crate_open.ogg
       params:
-        volume: -6.8
-        rolloffFactor: 0.9
+        volume: -1
+        rolloffFactor: 0.7
+        maxDistance: 15
     closeSound:
       path: /Audio/_KS14/MysteryBox/crate_close.ogg
       params:
-        volume: -5.2
-        rolloffFactor: 0.91
+        volume: 0
+        rolloffFactor: 0.7
+        maxDistance: 15
     excludedPrizes:
     - WeaponTaserSuper
     - WeaponTetherGunAdmin

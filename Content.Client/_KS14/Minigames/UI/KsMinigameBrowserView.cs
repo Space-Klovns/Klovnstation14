@@ -117,6 +117,11 @@ public sealed class KsMinigameBrowserView : BoxContainer
     {
         var typeName = _prototypes.TryIndex(lobby.Type, out var type) ? Loc.GetString(type.Name) : lobby.Type.Id;
         var summary = string.Join(", ", lobby.Summary.ConvertAll(id => Loc.GetString(id)));
+        if (lobby.ModifierCount > 0)
+        {
+            var tag = Loc.GetString("ks-tgui-minigames-modifiers-tag", ("count", lobby.ModifierCount));
+            summary = summary.Length == 0 ? tag : summary + ", " + tag;
+        }
 
         var row = new KsTguiTableRow { Candystripe = true };
         row.AddChild(new Label { Text = typeName });

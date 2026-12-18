@@ -29,6 +29,8 @@ ks-minigames-refused-too-many-players = Играть могут не более 
     [one] игрока
    *[other] игроков
 }.
+ks-minigames-refused-unknown-modifier = Такого модификатора нет.
+ks-minigames-refused-modifier-conflict = Нельзя сочетать с модификатором «{ $name }».
 
 ks-minigames-closed-idle = Лобби закрылось, потому что игра так и не началась.
 ks-minigames-closed-start-failed = Игру не удалось начать, и лобби закрыто.

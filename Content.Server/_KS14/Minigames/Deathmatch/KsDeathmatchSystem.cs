@@ -4,6 +4,7 @@ using Robust.Shared.Map;
 using System.Linq;
 using Content.Server._KS14.Minigames.Celebration;
 using Content.Server._KS14.Minigames.CharacterCopy;
+using Content.Server._KS14.Minigames.Modifiers;
 using Content.Server._KS14.Minigames.Notice;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Server.Mind;
@@ -12,8 +13,10 @@ using Content.Shared._KS14.Minigames.Deathmatch;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Tiles;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -31,6 +34,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
 {
     [Dependency] private KsMinigameLobbySystem _lobbies = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
+    [Dependency] private KsMinigameModifierSystem _modifiers = default!;
     [Dependency] private KsMinigameLobbyNoticeSystem _notices = default!;
     [Dependency] private KsMinigameCelebrationSystem _celebration = default!;
     [Dependency] private KsDeathmatchArenaSystem _arenas = default!;
@@ -39,6 +43,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private ProtectedGridSystem _protectedGrid = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -72,6 +77,11 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
             _lobbies.Close(lobby, KsMinigameCloseReason.StartFailed);
             return;
         }
+
+        // Modifiers' arena effects go on before the players, so the minefield avoids spawn points, not players.
+        _modifiers.ApplyToArena(lobby, arena);
+        if (_options.GetSetting(lobby, ProtectedArenaOption) != ProtectedArenaOff)
+            LockArenaGrids(arena);
 
         // A player that cannot be sent in (a ghost that stopped being one) is left out, with the others dealt on.
         for (var index = 0; index < sessions.Count; index++)
@@ -126,6 +136,8 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         player.Lobby = entity;
         player.User = session.UserId;
 
+        _modifiers.ApplyToPlayer(lobby, clone);
+
         if (!_bodies.Enter(session, clone))
         {
             QueueDel(clone);
@@ -150,7 +162,9 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         KsDeathmatchMapPrototype map)
     {
         var chosen = _options.GetChoice(lobby, user, LoadoutOption);
-        if (chosen != null && ProtoMan.TryIndex<KsDeathmatchLoadoutPrototype>(chosen, out var loadout) && map.Loadouts.Contains(loadout.ID))
+        if (chosen != null
+            && ProtoMan.TryIndex<KsDeathmatchLoadoutPrototype>(chosen, out var loadout)
+            && (_modifiers.IsSelected(lobby, AnyLoadoutModifier) || map.Loadouts.Contains(loadout.ID)))
             return loadout;
 
         return ProtoMan.Index(_random.Pick(map.Loadouts));
@@ -208,6 +222,17 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         component.Arena = null;
         component.Map = null;
         component.Players.Clear();
+    }
+
+    /// <summary>The host's "Protected arena" toggle: locks every grid of the arena so no explosion tears a tile.</summary>
+    private void LockArenaGrids(EntityUid arena)
+    {
+        var query = EntityQueryEnumerator<MapGridComponent, TransformComponent>();
+        while (query.MoveNext(out var gridUid, out _, out var transform))
+        {
+            if (transform.MapUid == arena)
+                _protectedGrid.SetTilesLocked(gridUid, true);
+        }
     }
 
     // Every elimination in a tick is judged together, after all of them.

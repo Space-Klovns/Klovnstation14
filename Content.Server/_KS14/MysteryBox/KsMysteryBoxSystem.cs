@@ -25,6 +25,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private SharedPointLightSystem _pointLightSystem = default!;
 
     [SubscribeLocalEvent]
     private void OnInteractHand(Entity<KsMysteryBoxComponent> entity, ref InteractHandEvent args)
@@ -58,8 +59,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
             entity.Comp.Rolls.Add(_random.Pick(pool));
 
         entity.Comp.ActivatedAt = _gameTiming.CurTime;
-        entity.Comp.State = KsMysteryBoxState.Choosing;
-        Dirty(entity);
+        SetState(entity, KsMysteryBoxState.Choosing);
 
         entity.Comp.JingleAudio = _audioSystem.PlayPvs(entity.Comp.JingleSound, entity.Owner)?.Entity;
         _audioSystem.PlayPvs(entity.Comp.OpenSound, entity.Owner);
@@ -84,8 +84,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
                     if (now < component.ActivatedAt + component.ChooseDuration)
                         break;
 
-                    component.State = KsMysteryBoxState.Presenting;
-                    Dirty(entity);
+                    SetState(entity, KsMysteryBoxState.Presenting);
 
                     var presentFilter = Filter.Empty()
                         .AddInRange(_transformSystem.GetMapCoordinates(uid), component.MessageRange);
@@ -100,8 +99,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
                     if (now < component.ActivatedAt + component.ChooseDuration + component.PresentDuration)
                         break;
 
-                    component.State = KsMysteryBoxState.Expiring;
-                    Dirty(entity);
+                    SetState(entity, KsMysteryBoxState.Expiring);
                     break;
 
                 case KsMysteryBoxState.Expiring:
@@ -115,8 +113,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
                     if (now < component.ReadyAt)
                         break;
 
-                    component.State = KsMysteryBoxState.Standby;
-                    Dirty(entity);
+                    SetState(entity, KsMysteryBoxState.Standby);
                     break;
             }
         }
@@ -158,10 +155,20 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
 
     private void Close(Entity<KsMysteryBoxComponent> entity)
     {
-        entity.Comp.State = KsMysteryBoxState.CoolingDown;
         entity.Comp.ReadyAt = _gameTiming.CurTime + entity.Comp.CooldownDuration;
-        Dirty(entity);
+        SetState(entity, KsMysteryBoxState.CoolingDown);
 
         _audioSystem.PlayPvs(entity.Comp.CloseSound, entity.Owner);
+    }
+
+    /// <summary>
+    ///     Moves the box to a new phase, and lights it while it is open. The server owns the state machine, and
+    ///         <see cref="SharedPointLightSystem"/> is networked, so the light follows with no client code.
+    /// </summary>
+    private void SetState(Entity<KsMysteryBoxComponent> entity, KsMysteryBoxState state)
+    {
+        entity.Comp.State = state;
+        _pointLightSystem.SetEnabled(entity.Owner, KsSharedMysteryBoxSystem.IsOpen(state));
+        Dirty(entity);
     }
 }

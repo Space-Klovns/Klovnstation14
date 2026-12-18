@@ -79,4 +79,15 @@ public static class KsMinigameRefusals
 
     public static KsPopupMessage TooManyPlayers(int max)
         => KsPopupMessage.Create(TooManyPlayersId, ("max", max));
+
+    private static readonly LocId UnknownModifierId = "ks-minigames-refused-unknown-modifier";
+
+
+    public static KsPopupMessage UnknownModifier => KsPopupMessage.Create(UnknownModifierId);
+
+    private static readonly LocId ModifierConflictId = "ks-minigames-refused-modifier-conflict";
+
+
+    public static KsPopupMessage ModifierConflict(LocId conflictName)
+        => KsPopupMessage.Create(ModifierConflictId, ("name", KsPopupMessage.Create(conflictName)));
 }

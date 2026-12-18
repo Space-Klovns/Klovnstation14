@@ -15,6 +15,9 @@ ks-deathmatch-loadout-medic-description = A medkit and a kitchen knife.
 
 ks-deathmatch-option-map = Arena
 ks-deathmatch-option-loadout = Loadout
+ks-deathmatch-option-protected-arena = Protected arena
+ks-deathmatch-protected-arena-on = On
+ks-deathmatch-protected-arena-off = Off
 
 ks-deathmatch-refused-no-maps = There are no arenas to play in.
 ks-deathmatch-refused-not-ghost = { $name } is no longer a ghost.

@@ -15,6 +15,9 @@ ks-deathmatch-loadout-medic-description = Аптечка и кухонный н�
 
 ks-deathmatch-option-map = Арена
 ks-deathmatch-option-loadout = Снаряжение
+ks-deathmatch-option-protected-arena = Защищённая арена
+ks-deathmatch-protected-arena-on = Вкл
+ks-deathmatch-protected-arena-off = Выкл
 
 ks-deathmatch-refused-no-maps = Нет арен для игры.
 ks-deathmatch-refused-not-ghost = { $name } больше не призрак.

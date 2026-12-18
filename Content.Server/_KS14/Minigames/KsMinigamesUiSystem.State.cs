@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Shared._KS14.Minigames;
+using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared.Administration;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -46,7 +47,8 @@ public sealed partial class KsMinigamesUiSystem
             _options.GetLimits(lobby).Max,
             lobby.Comp.Phase,
             lobby.Comp.Locked,
-            summary);
+            summary,
+            lobby.Comp.Modifiers.Count);
     }
 
     private KsMinigameLobbyDetail BuildDetail(Entity<KsMinigameLobbyComponent> lobby, NetUserId viewer)
@@ -78,7 +80,8 @@ public sealed partial class KsMinigamesUiSystem
             lobby.Comp.Result?.ToPayload(EntityManager),
             cannotStart?.ToPayload(EntityManager),
             lobby.Comp.StartAt,
-            lobby.Comp.StartForced);
+            lobby.Comp.StartForced,
+            new Dictionary<ProtoId<KsMinigameModifierPrototype>, float>(lobby.Comp.Modifiers));
     }
 
     /// <summary>Usernames are shown as they are, like tg's ckeys; they are not translated.</summary>

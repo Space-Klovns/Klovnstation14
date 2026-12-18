@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Eui;
 using Robust.Shared.GameObjects;
@@ -75,6 +76,18 @@ public sealed class KsMinigamesSetChoiceMessage(string optionId, string? value) 
 {
     public string OptionId = optionId;
     public string? Value = value;
+}
+
+/// <summary>Selects, updates or clears a modifier; Value is the slider position (ignored for a toggle).</summary>
+[Serializable, NetSerializable]
+public sealed class KsMinigamesSetModifierMessage(
+    ProtoId<KsMinigameModifierPrototype> modifier,
+    bool selected,
+    float value) : EuiMessageBase
+{
+    public ProtoId<KsMinigameModifierPrototype> Modifier = modifier;
+    public bool Selected = selected;
+    public float Value = value;
 }
 
 [Serializable, NetSerializable]

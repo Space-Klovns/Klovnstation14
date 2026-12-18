@@ -36,6 +36,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly KsTguiSection _settings = new() { Title = Loc.GetString("ks-tgui-minigames-settings-heading") };
     private readonly BoxContainer _settingsBody = new() { Orientation = LayoutOrientation.Vertical };
     private readonly Dictionary<string, KsMinigameOptionPicker> _settingPickers = new();
+    private readonly KsMinigameModifiersSection _modifiers;
     private readonly KsMinigamePlayersSection _players;
     private readonly KsMinigameCharacterPreview _preview = new() { Visible = false };
 
@@ -56,10 +57,12 @@ public sealed class KsMinigameLobbyView : BoxContainer
         VerticalExpand = true;
 
         _players = new KsMinigamePlayersSection(send);
+        _modifiers = new KsMinigameModifiersSection(prototypes, send);
         BuildHeader();
         _settings.AddChild(_settingsBody);
         AddChild(_header);
         AddChild(_settings);
+        AddChild(_modifiers);
         AddChild(new BoxContainer
         {
             Orientation = LayoutOrientation.Horizontal,
@@ -79,6 +82,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
         UpdateButtons(lobby, isHost, gathering);
         FillHeader(lobby);
         FillSettings(lobby, isHost && gathering);
+        _modifiers.SetState(lobby.Type, lobby.Modifiers, isHost && gathering);
         _players.SetState(lobby, state.IsAdmin);
         _preview.SetState(lobby, _prototypes.TryIndex(lobby.Type, out var type) ? type.CharacterCopy : new());
     }
