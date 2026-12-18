@@ -1,0 +1,46 @@
+ks-tgui-minigames-title = Minigames
+
+ks-tgui-minigames-types-heading = Minigames
+ks-tgui-minigames-lobbies-heading = Lobbies
+ks-tgui-minigames-no-lobbies = No lobbies. Start one!
+
+ks-tgui-minigames-column-type = Type
+ks-tgui-minigames-column-host = Host
+ks-tgui-minigames-column-settings = Settings
+ks-tgui-minigames-column-players = Players
+ks-tgui-minigames-column-player = Player
+
+ks-tgui-minigames-player-count = { $count }/{ $max }
+ks-tgui-minigames-player-range = { $count } ({ $min }-{ $max })
+
+ks-tgui-minigames-state-in-game = The game is running.
+ks-tgui-minigames-state-locked = This lobby is locked.
+ks-tgui-minigames-state-full = This lobby is full.
+
+ks-tgui-minigames-join = Join
+ks-tgui-minigames-confirm = Confirm?
+ks-tgui-minigames-admin-close = Close this lobby
+
+ks-tgui-minigames-lobby-title = { $type } #{ $id }
+ks-tgui-minigames-leave = Leave
+ks-tgui-minigames-start = Start
+ks-tgui-minigames-lock = Lock
+ks-tgui-minigames-unlock = Unlock
+
+ks-tgui-minigames-notice-in-game = The game is running.
+ks-tgui-minigames-notice-locked = This lobby is locked. Nobody new can join.
+
+ks-tgui-minigames-label-host = Host
+ks-tgui-minigames-label-players = Players
+ks-tgui-minigames-label-state = State
+ks-tgui-minigames-label-status = Status
+
+ks-tgui-minigames-phase-gathering = Gathering
+ks-tgui-minigames-phase-in-game = In game
+ks-tgui-minigames-phase-ending = Ending
+
+ks-tgui-minigames-settings-heading = Settings
+ks-tgui-minigames-players-heading = Players
+ks-tgui-minigames-host-tooltip = Host
+ks-tgui-minigames-transfer-host = Make host
+ks-tgui-minigames-kick = Kick

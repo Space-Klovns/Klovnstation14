@@ -112,5 +112,9 @@ public static class KsTguiIcons
     public const string LocationArrow = "";
     public const string FileLines = "";
     public const string NoteSticky = "";
+    /// <summary>
+    ///     tgui's <c>crown</c>.
+    /// </summary>
+    public const string Crown = "\uf521";
     public const string Link = "";
 }
