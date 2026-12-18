@@ -2,6 +2,8 @@ using Content.Server._KS14.GhostRespawn;
 using Content.Server.GameTicking;
 using Content.Server.Ghost;
 using Content.Server.Mind;
+using Content.Shared.Follower;
+using Content.Shared.Follower.Components;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
@@ -27,6 +29,7 @@ public sealed partial class KsTemporaryBodySystem : EntitySystem
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private GhostRespawnSystem _ghostRespawnSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private FollowerSystem _followerSystem = default!;
     [Dependency] private EntityQuery<MindComponent> _mindQuery = default!;
     [Dependency] private EntityQuery<KsTemporaryBodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<KsTemporaryBodyVisitorComponent> _visitorQuery = default!;
@@ -55,6 +58,8 @@ public sealed partial class KsTemporaryBodySystem : EntitySystem
             || !IsFreeBody(body))
             return false;
 
+        ReleaseFollowing(ghost);
+
         var ghostTransform = Transform(ghost);
         EnsureComp<KsParkedGhostComponent>(ghost).SavedCoordinates = ghostTransform.Coordinates;
 
@@ -72,6 +77,19 @@ public sealed partial class KsTemporaryBodySystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    ///     Frees <paramref name="ghost"/> from whoever follows it and whoever it follows: nullspace takes children with
+    ///         it, and a follower moving there is deleted.
+    /// </summary>
+    private void ReleaseFollowing(EntityUid ghost)
+    {
+        if (HasComp<FollowedComponent>(ghost))
+            _followerSystem.StopAllFollowers(ghost);
+
+        if (TryComp<FollowerComponent>(ghost, out var follower))
+            _followerSystem.StopFollowingEntity(ghost, follower.Following);
+    }
+
     private bool IsFreeBody(EntityUid body)
     {
         return !TerminatingOrDeleted(body)
@@ -86,6 +104,14 @@ public sealed partial class KsTemporaryBodySystem : EntitySystem
     public EntityUid? GetVisitor(Entity<KsTemporaryBodyComponent?> body)
     {
         return _bodyQuery.Resolve(body, ref body.Comp, logMissing: false) ? body.Comp.Mind : null;
+    }
+
+    /// <summary>
+    ///     Releases <paramref name="mind"/> from its temporary body, if it has one. See <see cref="Release"/>.
+    /// </summary>
+    public bool ReleaseMind(EntityUid mind, KsTemporaryBodyReleaseReason reason, bool deleteBody = false)
+    {
+        return _visitorQuery.TryComp(mind, out var visitor) && Release(visitor.Body, reason, deleteBody);
     }
 
     /// <summary>
@@ -107,9 +133,10 @@ public sealed partial class KsTemporaryBodySystem : EntitySystem
         body.Comp.Mind = null;
         var ghost = visitor.Ghost;
         var ghostWasVisiting = visitor.GhostWasVisiting;
-        RemComp(mindUid, visitor);
 
+        // Unparked before the visitor goes, whose shutdown deletes a ghost still parked.
         var ghostUsable = TryUnpark(ghost);
+        RemComp(mindUid, visitor);
         _mindQuery.TryComp(mindUid, out var mindComponent);
         if (mindComponent != null && !TerminatingOrDeleted(mindUid))
         {

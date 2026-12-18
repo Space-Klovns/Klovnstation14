@@ -9,11 +9,14 @@ using Content.Server.Ghost;
 using Content.Server.Mind;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GhostRespawn;
+using Content.Shared.Follower;
+using Content.Shared.Follower.Components;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using NUnit.Framework;
+using Robust.Server.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
@@ -216,6 +219,7 @@ public sealed class KsTemporaryBodyTest : GameTest
         var setup = await OwnedGhostAsync(map);
         var cloneUid = await EnterCloneAsync(setup, map);
 
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsSessionPendingRespawn(ServerSession!), Is.False, "precondition: nothing is pending before the clone dies"));
         await SetMobStateAsync(cloneUid, MobState.Dead);
         await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsSessionPendingRespawn(ServerSession!), Is.False, "the clone's death is no death of the player's"));
 
@@ -379,5 +383,164 @@ public sealed class KsTemporaryBodyTest : GameTest
         });
 
         // The pair reconnects the client when it is recycled.
+    }
+
+    private FollowerSystem Followers => SEntMan.System<FollowerSystem>();
+
+    private async Task<EntityUid> SpawnObserverAsync(TestMapData map, float x)
+    {
+        EntityUid uid = default;
+        await Server.WaitPost(() => uid = SEntMan.SpawnAtPosition(_observer, map.GridCoords.Offset(new System.Numerics.Vector2(x, 0.5f))));
+        return uid;
+    }
+
+    [Test]
+    public async Task EnteringWithAFollowedGhostKeepsTheFollowers()
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = await OwnedGhostAsync(map);
+        var follower = await SpawnObserverAsync(map, 5.5f);
+        await Server.WaitPost(() => Followers.StartFollowingEntity(follower, setup.Ghost));
+        await Pair.RunTicksSync(3);
+
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(follower), Is.False, "the follower is alive");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(follower).MapID, Is.Not.EqualTo(MapId.Nullspace), "the follower was not carried into nullspace");
+            Assert.That(SEntMan.HasComponent<FollowerComponent>(follower), Is.False, "the follower stopped following the parked ghost");
+        });
+
+        await ReleaseAsync(cloneUid, deleteBody: true);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(follower), Is.False, "the follower survives the release");
+            AssertGhostRestored(setup, "followed ghost");
+        });
+    }
+
+    [Test]
+    public async Task EnteringWithAFollowingGhostKeepsItAliveWhenTheFollowedGoes()
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = await OwnedGhostAsync(map);
+        var followed = await SpawnObserverAsync(map, 6.5f);
+        await Server.WaitPost(() => Followers.StartFollowingEntity(setup.Ghost, followed));
+        await Pair.RunTicksSync(3);
+
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<FollowerComponent>(setup.Ghost), Is.False, "the parked ghost follows nothing"));
+
+        // Deleting what it followed would otherwise stop it following from nullspace, and delete it.
+        await Server.WaitPost(() => SEntMan.DeleteEntity(followed));
+        await ReleaseAsync(cloneUid, deleteBody: true);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(setup.Ghost), Is.False, "the ghost was kept");
+            Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(setup.Ghost), "the player is back in the ghost");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(setup.Ghost).MapID, Is.Not.EqualTo(MapId.Nullspace), "the ghost is on the map");
+        });
+    }
+
+    [Test]
+    public async Task AGhostFromACloneLeavesItCleanly()
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = await OwnedGhostAsync(map);
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        await Server.WaitPost(() => Server.ResolveDependency<IServerConsoleHost>().ExecuteCommand(ServerSession!, "aghost"));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var attached = ServerSession!.AttachedEntity;
+            Assert.That(attached, Is.Not.Null.And.Not.EqualTo(cloneUid), "the admin left the clone");
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(attached!.Value).EntityPrototype?.ID, Is.EqualTo(GameTicker.AdminObserverPrototypeName), "as an admin ghost");
+            Assert.That(Bodies.GetVisitor(cloneUid), Is.Null, "the clone is released");
+            Assert.That(SEntMan.HasComponent<KsTemporaryBodyVisitorComponent>(setup.Mind), Is.False, "the mind has no temporary body");
+
+            var strays = 0;
+            var query = SEntMan.EntityQueryEnumerator<GhostComponent, MetaDataComponent>();
+            while (query.MoveNext(out var uid, out _, out var meta))
+            {
+                if (meta.EntityPrototype?.ID is { } id && id == GameTicker.AdminObserverPrototypeName && uid != attached)
+                    strays++;
+            }
+
+            Assert.That(strays, Is.Zero, "no admin ghost was left without a player");
+        });
+    }
+
+    [Test]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SuicideInACloneLeavesItAndTouchesNoRealBody(bool visiting)
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = visiting ? await VisitingGhostAsync(map, canReturn: true) : await OwnedGhostAsync(map);
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        await Server.WaitPost(() => Server.ResolveDependency<IServerConsoleHost>().ExecuteCommand(ServerSession!, "suicide"));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            AssertGhostRestored(setup, "suicide");
+            Assert.That(Bodies.GetVisitor(cloneUid), Is.Null, "the clone is released");
+            Assert.That(SEntMan.System<MobStateSystem>().IsAlive(cloneUid), Is.True, "the clone itself is left alone");
+            if (setup.Body is { } body)
+            {
+                Assert.That(SEntMan.Deleted(body), Is.False, "the real body stays");
+                Assert.That(SEntMan.System<MobStateSystem>().IsDead(body), Is.True, "and as it was");
+                Assert.That(SEntMan.GetComponent<GhostComponent>(setup.Ghost).CanReturnToBody, Is.True, "and the ghost may still return to it");
+            }
+        });
+    }
+
+    [Test]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AWipedMindLeavesNoParkedGhost(bool visiting)
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = visiting ? await VisitingGhostAsync(map, canReturn: true) : await OwnedGhostAsync(map);
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(setup.Mind));
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(setup.Ghost), Is.True, "nobody is left to unpark the ghost, so it goes");
+            Assert.That(Bodies.GetVisitor(cloneUid), Is.Null, "the clone forgets the mind");
+        });
+    }
+
+    [Test]
+    public async Task RevivingTheOriginalBodyMidVisitReturnsThePlayerToIt()
+    {
+        var map = await Pair.CreateTestMap();
+        var setup = await VisitingGhostAsync(map, canReturn: true);
+        var cloneUid = await EnterCloneAsync(setup, map);
+
+        // What a defibrillator's return-to-body prompt does once the body lives.
+        await SetMobStateAsync(setup.Body!.Value, MobState.Alive);
+        await Server.WaitPost(() => Minds.UnVisit(ServerSession));
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mind = SEntMan.GetComponent<MindComponent>(setup.Mind);
+            Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(setup.Body), "the player is back in the revived body");
+            Assert.That(mind.OwnedEntity, Is.EqualTo(setup.Body), "the mind owns it");
+            Assert.That(mind.VisitingEntity, Is.Null, "and visits nothing");
+            Assert.That(SEntMan.Deleted(setup.Ghost), Is.True, "the parked ghost is gone");
+            Assert.That(SEntMan.HasComponent<KsTemporaryBodyVisitorComponent>(setup.Mind), Is.False, "the mind has no temporary body");
+            Assert.That(Bodies.GetVisitor(cloneUid), Is.Null, "the clone is released");
+        });
     }
 }

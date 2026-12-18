@@ -43,23 +43,35 @@ public sealed partial class KsTemporaryBodySystem
         if (args.Handled)
             return;
 
-        EntityUid? body = null;
+        EntityUid? mindUid = null;
         var query = EntityQueryEnumerator<KsTemporaryBodyVisitorComponent, MindComponent>();
-        while (query.MoveNext(out var visitor, out var mindComponent))
+        while (query.MoveNext(out var uid, out _, out var mindComponent))
         {
             if (mindComponent != args.Mind)
                 continue;
 
-            body = visitor.Body;
+            mindUid = uid;
             break;
         }
 
         // Released outside the loop: it removes the visitor component being enumerated.
-        if (body == null || !Release(body.Value, KsTemporaryBodyReleaseReason.GhostAttempt, deleteBody: false))
+        if (mindUid == null || !ReleaseMind(mindUid.Value, KsTemporaryBodyReleaseReason.GhostAttempt))
             return;
 
         args.Handled = true;
         args.Result = true;
+    }
+
+    // The mind is gone (an admin erase) with its visit: nobody is left to unpark the ghost, so it goes, and the body
+    // forgets the mind. A release removes the component after unparking, so it finds nothing parked.
+    [SubscribeLocalEvent]
+    private void OnVisitorShutdown(Entity<KsTemporaryBodyVisitorComponent> entity, ref ComponentShutdown args)
+    {
+        if (_parkedQuery.HasComp(entity.Comp.Ghost) && !TerminatingOrDeleted(entity.Comp.Ghost))
+            QueueDel(entity.Comp.Ghost);
+
+        if (_bodyQuery.TryComp(entity.Comp.Body, out var body) && body.Mind == entity.Owner)
+            body.Mind = null;
     }
 
     // A respawn would take the player out of the body mid-game (the act message is the client's word alone).

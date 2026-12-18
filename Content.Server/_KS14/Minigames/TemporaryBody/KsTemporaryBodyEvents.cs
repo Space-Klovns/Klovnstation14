@@ -11,7 +11,7 @@ public enum KsTemporaryBodyReleaseReason : byte
     Requested,
 
     /// <summary>
-    ///     The player tried to ghost (the ghost button or command, or suicide).
+    ///     The player tried to ghost (the ghost button or command; the suicide and aghost commands release it too).
     /// </summary>
     GhostAttempt,
 
