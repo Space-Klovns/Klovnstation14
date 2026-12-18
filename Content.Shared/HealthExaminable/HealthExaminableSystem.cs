@@ -17,9 +17,9 @@ public sealed partial class HealthExaminableSystem : EntitySystem
     {
         base.Initialize();
 
-        // KS14: instead of its own verb this is added to ExaminedEvent
+        // KS14: damage shows in plain examine too; the verb adds how each limb that can be seen is
         SubscribeLocalEvent<HealthExaminableComponent, ExaminedEvent>(OnExamined);
-        //SubscribeLocalEvent<HealthExaminableComponent, GetVerbsEvent<ExamineVerb>>(OnGetExamineVerbs);
+        SubscribeLocalEvent<HealthExaminableComponent, GetVerbsEvent<ExamineVerb>>(OnGetExamineVerbs);
     }
 
     // KS14
@@ -43,7 +43,7 @@ public sealed partial class HealthExaminableSystem : EntitySystem
         {
             Act = () =>
             {
-                var markup = CreateMarkup(uid, component, damage);
+                var markup = CreateMarkup(uid, component, damage, ksDetailed: true); // KS14: and the limbs
                 _examineSystem.SendExamineTooltip(args.User, uid, markup, false, false);
             },
             Text = Loc.GetString("health-examinable-verb-text"),
@@ -56,7 +56,7 @@ public sealed partial class HealthExaminableSystem : EntitySystem
         args.Verbs.Add(verb);
     }
 
-    public FormattedMessage CreateMarkup(EntityUid uid, HealthExaminableComponent component, DamageableComponent damage)
+    public FormattedMessage CreateMarkup(EntityUid uid, HealthExaminableComponent component, DamageableComponent damage, bool ksDetailed = false /* KS14 */)
     {
         var msg = new FormattedMessage();
         var anythingHappened = false; // KS14
@@ -107,7 +107,7 @@ public sealed partial class HealthExaminableSystem : EntitySystem
         }
 
         // Anything else want to add on to this?
-        RaiseLocalEvent(uid, new HealthBeingExaminedEvent(msg), true);
+        RaiseLocalEvent(uid, new HealthBeingExaminedEvent(msg) { KsDetailed = ksDetailed /* KS14 */ }, true);
 
         return msg;
     }
@@ -118,7 +118,7 @@ public sealed partial class HealthExaminableSystem : EntitySystem
 ///     in order to add special text that is not handled by the
 ///     damage thresholds.
 /// </summary>
-public sealed class HealthBeingExaminedEvent
+public sealed partial /* KS14: made partial, see HealthBeingExaminedEvent.Klovn.Limbs.cs */ class HealthBeingExaminedEvent
 {
     public FormattedMessage Message;
 

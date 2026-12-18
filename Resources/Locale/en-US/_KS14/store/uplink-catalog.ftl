@@ -21,3 +21,6 @@ uplink-ks-magazine-50ae-desc = A loaded 7-round .50 AE magazine for the Desert E
 
 uplink-ks-clown-car-name = Clown Car Crate
 uplink-ks-clown-car-desc = A crate containing a clown car and a full clown costume duffel bag. Honk responsibly.
+
+uplink-ks-chainsaw-name = Chainsaw
+uplink-ks-chainsaw-desc = A very large chainsaw that cuts through half of any armour. Hold it out to saw through whatever is in front of you, or hold its wide swing and drag across to sweep everything in between for double damage.

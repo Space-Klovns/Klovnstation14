@@ -1,0 +1,9 @@
+- type: listing
+  id: UplinkKsChainsaw
+  name: uplink-ks-chainsaw-name
+  description: uplink-ks-chainsaw-desc
+  productEntity: Chainsaw
+  cost:
+    Telecrystal: 20
+  categories:
+  - UplinkWeaponry

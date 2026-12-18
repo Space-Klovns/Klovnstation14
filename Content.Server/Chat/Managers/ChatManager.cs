@@ -284,6 +284,11 @@ internal sealed partial class ChatManager : IChatManager
             return;
         }
 
+        // KS14 start: word filters
+        if (!_entityManager.System<Content.Server._KS14.ChatFilter.KsChatFilterSystem>().TryFilterOoc(player, message))
+            return;
+        // KS14 end
+
         Color? colorOverride = null;
         var wrappedMessage = Loc.GetString("chat-manager-send-ooc-wrap-message", ("playerName", player.Name), ("message", FormattedMessage.EscapeText(message)));
         if (_adminManager.HasAdminFlag(player, AdminFlags.NameColor))

@@ -127,7 +127,7 @@ public abstract partial class SharedVisualBodySystem : EntitySystem
 
         if (ent.Comp.Layer.Equals(HumanoidVisualLayers.Eyes))
             SetOrganColor(ent, ent.Comp.Profile.EyeColor);
-        else
+        else if (ent.Comp.KsMatchSkin) // KS14: an organ that isn't flesh keeps its colours
             SetOrganColor(ent, ent.Comp.Profile.SkinColor);
 
         if (ent.Comp.SexStateOverrides is { } overrides && overrides.TryGetValue(data.Sex, out var state))
