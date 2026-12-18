@@ -81,6 +81,13 @@
   components:
   - type: AtmosPipeLayers
     pipeLayersLocked: true
+  # Same mechanism as gas pipes: the server sends the connected directions per layer, the client shows an open
+  # stub over the end cap of each connected side, so connected ducts read as one continuous line.
+  - type: PipeAppearance
+    sprite:
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi, state: ductConnector }
 
 # ============================================================================
 # DUCT VARIANTS
