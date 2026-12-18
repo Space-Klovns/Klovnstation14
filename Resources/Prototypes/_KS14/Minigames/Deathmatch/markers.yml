@@ -4,7 +4,8 @@
   name: deathmatch spawn point
   components:
   - type: Sprite
-    state: green
+    sprite: Markers/cross.rsi
+    state: red
   - type: KsDeathmatchSpawnPoint
 
 - type: entity

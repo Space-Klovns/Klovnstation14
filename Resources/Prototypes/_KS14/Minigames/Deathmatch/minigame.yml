@@ -1,6 +1,7 @@
 - type: entity
   parent: KsMinigameLobbyBase
   id: KsDeathmatchLobby
+  categories: [ HideSpawnMenu ]
   components:
   - type: KsDeathmatch
 
