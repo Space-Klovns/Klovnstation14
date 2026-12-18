@@ -18,13 +18,13 @@ ks_gunbalance guns [ids|all] [filter=text]          what each gun fires, as it c
 ks_gunbalance ttk [ids|all] [ranges=2,5,10]         seconds to bring a target down, per armour and range
 ks_gunbalance ammo [cartridge ids]                  damage one trigger pull does through each armour
 ks_gunbalance mags <ids>                            magazines and boxes: damage carried, and a price
-ks_gunbalance price [ids|all] [exp=1.25]            a price per gun
+ks_gunbalance price [ids|all] [exp=2]            a price per gun
 ```
 
 Options (all optional, `key=value`): `ranges=` tiles; `armor=name:Clothing+Clothing` adds a loadout or replaces one of the same
 name (the defaults are `none`, `vest` = the shop's helmet and vest, `bulletproof`); `width=` target width in tiles (0.6);
 `semicap=` shots a second a semi-automatic gun is fired at, at most (4); `reload=` seconds (2); `dead=true` to death instead of
-critical; `anchor=Id:price` (the gun `WeaponPistolMk58` = 700, the magazine `MagazinePistol` = 120); `exp=` price exponent;
+critical; `anchor=Id:price` (the gun `WeaponPistolMk58` = 700, the magazine `MagazinePistol` = 120); `exp=` price exponent (2);
 `endurance=` weight of the magazine term (0.5); `save=file.txt` also writes the output under the server's user data,
 `ks_gunbalance/`.
 
@@ -54,9 +54,9 @@ other; it does not predict a fight.
 `price` scores a gun as `rate * magazineKills^0.5`, where `rate` is the kills a second over a mix of ranges (3, 7, 12, 18 tiles,
 weighted .2 .35 .3 .15) and armours (none .4, vest .35, bulletproof .25), and `magazineKills` is the kills a magazine holds over
 the same mix. The price is `anchorPrice * (score / anchorScore) ^ exp`, rounded to 10 (50 above 1000). The weights, the
-square root and the exponent 1.25 are judgement: they decide how steep the ladder is, not which gun is ahead of which.
+square root and the exponent 2 (which reproduces the Mk58 = 700 and WT550 = 2200 the shop already had) are judgement: they decide how steep the ladder is, not which gun is ahead of which.
 `mags` prices a magazine by the damage it carries (a shell's pellets counted as they land), through `MagazinePistol`.
 
-Armour-piercing boxes are deliberately not priced by it: the extraction mode keeps them steep by decision.
+The shop's older prices are the baseline and were kept; the tool prices what was added around them. Armour-piercing boxes are deliberately not priced by it: the extraction mode keeps them steep by decision.
 The scrip prices in use are in the private module (`Extraction/fence.yml`); re-run `price` and `mags` after changing a gun, a
 round or armour, and update them there.

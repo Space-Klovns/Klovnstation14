@@ -38,11 +38,18 @@ public sealed partial class KsNpcBurstSystem : EntitySystem
             fairnessComponent.Burst is not { MaxRounds: > 0 } settings)
             return;
 
+        var now = _gameTiming.CurTime;
+        var stale = now - fairnessComponent.BurstLastShotAt > settings.MaxPause * 3;
+        fairnessComponent.BurstLastShotAt = now;
         if (distance < settings.MinRange)
         {
             fairnessComponent.BurstRoundsLeft = 0;
             return;
         }
+
+        // Well after its last round it is in a new fight, not the rest of the old burst.
+        if (stale)
+            fairnessComponent.BurstRoundsLeft = 0;
 
         if (fairnessComponent.BurstRoundsLeft <= 0)
             {
@@ -55,6 +62,6 @@ public sealed partial class KsNpcBurstSystem : EntitySystem
             return;
 
         var pause = _random.NextFloat((float) settings.MinPause.TotalSeconds, (float) Math.Max(settings.MinPause.TotalSeconds, settings.MaxPause.TotalSeconds));
-        fairnessComponent.BurstPausedUntil = _gameTiming.CurTime + TimeSpan.FromSeconds(pause);
+        fairnessComponent.BurstPausedUntil = now + TimeSpan.FromSeconds(pause);
     }
 }

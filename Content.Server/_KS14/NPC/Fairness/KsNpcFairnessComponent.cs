@@ -252,4 +252,10 @@ public sealed partial class KsNpcFairnessComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan BurstPausedUntil;
+
+    /// <summary>
+    ///     When it last fired a round in a burst: a long gap since ends the burst it was in (a new fight starts a new one).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    public TimeSpan BurstLastShotAt;
 }

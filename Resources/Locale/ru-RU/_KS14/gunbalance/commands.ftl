@@ -1,24 +1,24 @@
-cmd-ks-gunbalance-desc = Tables of gun time-to-kill against armour at range, round damage, and the scrip prices they work out to.
+cmd-ks-gunbalance-desc = Таблицы времени убийства из оружия при разной броне и дальности, урон патронов и цены в талонах, которые из них следуют.
 cmd-ks-gunbalance-help =
-    Usage: ks_gunbalance <guns|ttk|ammo|mags|price> [Id,Id...|all] [option=value...]
-      guns   what each gun fires, as it comes loaded
-      ttk    seconds to bring a target down, per armour and range
-      ammo   damage a round does through each armour
-      mags   magazines and boxes: damage carried, and a price through an anchor magazine
-      price  a scrip price for each gun, on a power law through an anchor gun
-    Options: filter=text (gun ids containing it), ranges=2,5,10, armor=name:Clothing+Clothing (adds or replaces a loadout),
-      width= (target width, tiles), semicap= (semi-automatic shots a second), reload= (seconds), dead=true (to death, not critical),
-      anchor=Id:price, exp= (price exponent), endurance= (weight of kills per magazine against kill rate), save=file.txt (also written under the server's data folder, ks_gunbalance).
-    Run it from the console of a headless server, or as an admin.
-cmd-ks-gunbalance-saved = Saved to { $path } in the server's user data.
-cmd-ks-gunbalance-bad-number = '{ $value }' is not a valid { $option }.
-cmd-ks-gunbalance-unknown-prototype = There is no prototype '{ $id }'.
-cmd-ks-gunbalance-bad-anchor = The anchor '{ $id }' cannot be worked out: it has to be a gun (or a magazine) that fires a projectile.
-cmd-ks-gunbalance-ttk-header = Seconds to bring a target with { $health } health down to { $state } (target { $width } tiles wide). Rate of fire, spread, falloff and reloads included; "-" is never.
-cmd-ks-gunbalance-ammo-header = Damage one trigger pull does through each armour, before any falloff, all pellets landing.
-cmd-ks-gunbalance-mags-header = Magazine prices, in proportion to the damage carried, through { $anchor } = { $price }.
-cmd-ks-gunbalance-price-header = Prices from kills a second over the model's ranges and armours, through { $anchor } = { $price }, exponent { $exponent }.
-cmd-ks-gunbalance-hint-subcommand = Subcommand
-cmd-ks-gunbalance-hint-options = Ids, and option=value pairs
-cmd-ks-gunbalance-bad-file = '{ $file }' is not a plain file name.
-cmd-ks-gunbalance-skipped = Left out: { $list }
+    Использование: ks_gunbalance <guns|ttk|ammo|mags|price> [Id,Id...|all] [параметр=значение...]
+      guns   что стреляет каждое оружие в заводской заправке
+      ttk    секунды до выведения цели из строя по броне и дальности
+      ammo   урон патрона сквозь каждую броню
+      mags   магазины и коробки: переносимый урон и цена относительно опорного магазина
+      price  цена каждого оружия в талонах по степенной зависимости через опорное оружие
+    Параметры: filter=текст (id оружия содержит текст), ranges=2,5,10, armor=имя:Одежда+Одежда (добавляет или заменяет набор),
+      width= (ширина цели, клетки), semicap= (выстрелов в секунду из полуавтомата), reload= (секунды), dead=true (до смерти, а не до критического состояния),
+      anchor=Id:цена, exp= (показатель степени), endurance= (вес числа убийств за магазин), save=файл.txt (также пишет в папку ks_gunbalance данных сервера).
+    Запускайте в консоли выделенного сервера или от имени администратора.
+cmd-ks-gunbalance-saved = Сохранено в { $path } в пользовательских данных сервера.
+cmd-ks-gunbalance-bad-number = «{ $value }» не подходит для параметра { $option }.
+cmd-ks-gunbalance-unknown-prototype = Нет прототипа «{ $id }».
+cmd-ks-gunbalance-bad-anchor = Опорный «{ $id }» посчитать нельзя: это должно быть оружие (или магазин), стреляющее снарядами.
+cmd-ks-gunbalance-ttk-header = Секунды до выведения из строя цели с { $health } здоровья до состояния «{ $state }» (ширина цели { $width } клетки). Скорострельность, разброс, спад урона и перезарядки учтены; «-» значит никогда.
+cmd-ks-gunbalance-ammo-header = Урон одного нажатия на спуск сквозь каждую броню, без спада урона, все дробинки попадают.
+cmd-ks-gunbalance-mags-header = Цены магазинов пропорциональны переносимому урону, через { $anchor } = { $price }.
+cmd-ks-gunbalance-price-header = Цены по числу убийств в секунду на дальностях и бронях модели, через { $anchor } = { $price }, показатель { $exponent }.
+cmd-ks-gunbalance-hint-subcommand = Подкоманда
+cmd-ks-gunbalance-hint-options = Id и пары параметр=значение
+cmd-ks-gunbalance-bad-file = «{ $file }» — не простое имя файла.
+cmd-ks-gunbalance-skipped = Пропущено: { $list }

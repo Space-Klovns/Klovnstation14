@@ -377,7 +377,7 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         if (!TryReadAnchor(shell, options, DefaultGunAnchor, 700, out var anchorId, out var anchorPrice))
             return false;
 
-        var exponent = 1f;
+        var exponent = 2f;
         if (options.TryGetValue("exp", out var expText) && !TryParseFloat(shell, "exp", expText, out exponent))
             return false;
 
