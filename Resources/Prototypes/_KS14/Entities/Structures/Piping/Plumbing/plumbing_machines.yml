@@ -60,8 +60,6 @@
   description: A tank that stores reagents from the plumbing network and supplies them to outlets.
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: tank
@@ -132,8 +130,6 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pipe_input
@@ -185,8 +181,6 @@
   description: A sink connected to the plumbing network that can draw or dump reagents.
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: Structures/Furniture/sink.rsi
     drawdepth: FloorObjects
     layers:
@@ -273,8 +267,6 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pipe_output
@@ -345,8 +337,6 @@
   description: A plumbing reactor that triggers reactions from targeted reagents in the network.
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: reaction_chamber
@@ -429,8 +419,6 @@
   - type: Transform
     noRot: true
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: Structures/Machines/smartfridge.rsi
     noRot: true
     layers:
@@ -519,8 +507,6 @@
   description: A plumbing machine that presses reagents from the network into pills or patches.
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: pill_press_off
@@ -615,8 +601,6 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: filter
@@ -697,8 +681,6 @@
   - type: Fixtures
     fixtures: {}
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
     - state: filterF
@@ -735,8 +717,6 @@
   description: A powered synthesizer that produces chosen reagents for the plumbing network.
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     noRot: false
     layers:
@@ -848,8 +828,6 @@
     mode: SnapgridCenter
   components:
   - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
     drawdepth: FloorObjects
     sprite: Objects/Specific/Janitorial/drain.rsi
     layers:
@@ -918,9 +896,6 @@
   suffix: Water
   description: A synthesizer that produces water for the plumbing network.
   components:
-  - type: Sprite
-    offset: !type:CreateVariants
-      values: [ "0,0", "-0.0625,-0.0625", "0.0625,0.0625" ]
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
       values: [ 0, 1, 2 ]

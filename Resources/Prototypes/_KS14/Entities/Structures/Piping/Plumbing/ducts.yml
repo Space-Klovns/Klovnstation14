@@ -240,11 +240,12 @@
   description: Allows fluid ducts of different layers to be connected together.
   components:
   - type: Sprite
-    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
+    sprite: _KS14/Structures/Piping/Plumbing/duct_manifold.rsi
     drawdepth: FloorObjects
     layers:
-    - state: manifold
+    - state: ductManifold
       map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
   - type: NodeContainer
     nodes:
       south0:

@@ -59,8 +59,8 @@
   id: PlumbingRpldDuctManifold
   category: PlumbingDucts
   sprite:
-    sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
-    state: manifold
+    sprite: _KS14/Structures/Piping/Plumbing/duct_manifold.rsi # KS14: plumbers.rsi -> duct_manifold.rsi
+    state: ductManifold # KS14: manifold -> ductManifold
   mode: ConstructObject
   prototype: PlumbingDuctManifold
   cost: 1
