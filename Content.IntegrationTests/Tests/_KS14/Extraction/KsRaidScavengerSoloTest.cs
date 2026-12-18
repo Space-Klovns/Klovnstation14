@@ -205,21 +205,24 @@ public sealed class KsRaidScavengerSoloTest : KsRaidSoloTestBase
     /// <summary>
     ///     A far hostile lost while the watch is still re-arming (it has just watched, and may not again): the scavenger does not
     ///         go to look either, which is the search branch's gate on a far lost contact. Without the gate it would walk up to
-    ///         the spot it is not meant to chase, the watch being unavailable.
+    ///         the spot it is not meant to chase, the watch being unavailable. With <paramref name="movedNear"/>, it is then put
+    ///         inside its check range of the spot, as an idle wander can take it: far or near is judged from where it lost sight.
     /// </summary>
-    [Test]
-    public async Task TestSoloScavengerDoesNotChaseAFarContactWhileTheWatchRearms()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestSoloScavengerDoesNotChaseAFarContactWhileTheWatchRearms(bool movedNear)
     {
         IgnoreWithoutModule();
 
         var gridUid = await MakeOpenGrid(new Vector2i(-8, -10), new Vector2i(40, 10));
         EntityUid hostileUid = default, soloUid = default;
         var wallX = 0f;
+        var checkRange = 0f;
         var transformSystem = Server.EntMan.System<SharedTransformSystem>();
         await Server.WaitPost(() =>
         {
             soloUid = SpawnMob(gridUid, 2.5f, 0.5f);
-            var checkRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid).Solo!.CheckRange;
+            checkRange = Server.EntMan.GetComponent<KsNpcFairnessComponent>(soloUid).Solo!.CheckRange;
             var hostileX = 2.5f + checkRange + 3f;
             wallX = hostileX + 1f;
             for (var y = -8; y <= 8; y++)
@@ -238,6 +241,21 @@ public sealed class KsRaidScavengerSoloTest : KsRaidSoloTestBase
                 .SetValue(fairnessComponent, Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime + TimeSpan.FromMinutes(5));
             transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, new Vector2(wallX + 4f, -3.5f)));
         });
+
+        if (movedNear)
+        {
+            // Once it has lost sight (the next perception update), within its check range of the spot it was lost at.
+            await Pair.RunTicksSync(15);
+            await Server.WaitPost(() =>
+            {
+                var lostAt = Server.EntMan.System<Content.Server._KS14.NPC.Perception.NpcPerceptionSystem>()
+                    .TryGetContact(soloUid, hostileUid, out var contact) && contact.State == Content.Shared._KS14.NPC.NpcContactState.Lost
+                    ? transformSystem.ToMapCoordinates(contact.LastKnownCoordinates).Position
+                    : Vector2.NaN;
+                Assert.That(float.IsNaN(lostAt.X), Is.False, "setup: the scavenger should have lost sight of the hostile");
+                transformSystem.SetWorldPosition(soloUid, lostAt - new Vector2(checkRange - 2f, 0f));
+            });
+        }
 
         var log = new PlanLog();
         await Sample(300, (soloUid, log));
