@@ -82,18 +82,28 @@ namespace Content.Client.Viewport
             var previousClearColor = _viewport.ClearColor;
             var keptPicture = EnsureGhostKeptPicture();
 
+            // Copying into a render target sets the screen handle's transform to the target's own origin, and nothing
+            //      sets it back: kept here, so each level and whatever this control draws next land on the control again.
+            var screenTransform = handle.DrawingHandleScreen.GetTransform();
+
             CopyWholeTexture(handle, _viewport.RenderTarget.Texture, keptPicture);
 
             foreach (var levelUid in _ghostLevels)
-                DrawGhostLevel(handle, drawBox, levelUid, opacity);
+                DrawGhostLevel(handle, drawBox, levelUid, opacity, screenTransform);
 
             CopyWholeTexture(handle, keptPicture.Texture, _viewport.RenderTarget);
+            handle.DrawingHandleScreen.SetTransform(screenTransform);
 
             _viewport.ClearColor = previousClearColor;
             _viewport.Eye = _eye;
         }
 
-        private void DrawGhostLevel(IRenderHandle handle, UIBox2i drawBox, EntityUid levelUid, float opacity)
+        private void DrawGhostLevel(
+            IRenderHandle handle,
+            UIBox2i drawBox,
+            EntityUid levelUid,
+            float opacity,
+            Matrix3x2 screenTransform)
         {
             if (!_entityManager.TryGetComponent<MapComponent>(levelUid, out var mapComponent))
                 return;
@@ -119,6 +129,7 @@ namespace Content.Client.Viewport
                 KsZLevelRenderPass.Capture = false;
             }
 
+            handle.DrawingHandleScreen.SetTransform(screenTransform);
             handle.DrawingHandleScreen.DrawTextureRect(_viewport!.RenderTarget.Texture, drawBox, Color.White.WithAlpha(opacity));
         }
 
