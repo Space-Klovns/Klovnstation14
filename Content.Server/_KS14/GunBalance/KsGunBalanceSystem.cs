@@ -425,15 +425,33 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     }
 
     /// <summary>
-    ///     A price from a score, on a power law through the anchor: <c>anchorPrice * (score / anchorScore) ^ exponent</c>,
-    ///         rounded to the nearest 10 scrip under a thousand and 50 above.
+    ///     A price from a score, on a power law through the anchor: <c>anchorPrice * (score / anchorScore) ^ exponent</c>, rounded to
+    ///         the nearest 10 scrip under a thousand and 50 above. With a <paramref name="kneeScore"/> the curve bends there: a
+    ///         score above it continues from the knee's price on <paramref name="upperExponent"/>, so the dearer guns get steadily
+    ///         dearer than a single exponent would make them.
     /// </summary>
-    public static int GetPrice(float score, float anchorScore, int anchorPrice, float exponent)
+    public static int GetPrice(
+        float score,
+        float anchorScore,
+        int anchorPrice,
+        float exponent,
+        float? kneeScore = null,
+        float? upperExponent = null)
     {
         if (score <= 0f || anchorScore <= 0f)
             return 0;
 
-        var raw = anchorPrice * MathF.Pow(score / anchorScore, exponent);
+        float raw;
+        if (kneeScore is { } knee && knee > anchorScore && score > knee)
+        {
+            var kneePrice = anchorPrice * MathF.Pow(knee / anchorScore, exponent);
+            raw = kneePrice * MathF.Pow(score / knee, upperExponent ?? exponent);
+        }
+        else
+        {
+            raw = anchorPrice * MathF.Pow(score / anchorScore, exponent);
+        }
+
         var step = raw < 1000f ? 10f : 50f;
         return (int) (MathF.Round(raw / step) * step);
     }

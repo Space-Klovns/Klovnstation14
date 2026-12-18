@@ -30,6 +30,7 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
     public override string Help => Loc.GetString("cmd-ks-gunbalance-help");
 
     private static readonly EntProtoId DefaultMagazineAnchor = "MagazinePistol";
+    private static readonly EntProtoId DefaultKneeGun = "WeaponSubMachineGunC20r";
     private static readonly EntProtoId DefaultGunAnchor = "WeaponPistolMk58";
 
     private static readonly string[] SubCommands = [ "guns", "ttk", "ammo", "mags", "price" ];
@@ -381,6 +382,19 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         if (options.TryGetValue("exp", out var expText) && !TryParseFloat(shell, "exp", expText, out exponent))
             return false;
 
+        // The knee: from this gun's score up, the exponent is exp2.
+        var upperExponent = 2.2f;
+        if (options.TryGetValue("exp2", out var upperText) && !TryParseFloat(shell, "exp2", upperText, out upperExponent))
+            return false;
+
+        var kneeId = DefaultKneeGun;
+        var useKnee = true;
+        if (options.TryGetValue("knee", out var kneeText))
+        {
+            useKnee = kneeText != "none";
+            kneeId = kneeText;
+        }
+
         var weights = new KsGunScenarioWeights();
         if (options.TryGetValue("endurance", out var enduranceText))
         {
@@ -399,6 +413,19 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         }
 
         var skipped = new List<string>();
+        float? kneeScore = null;
+        if (useKnee)
+        {
+            var kneeProfile = _gunBalanceSystem.GetProfile(kneeId, settings);
+            if (kneeProfile.Unsupported != null)
+            {
+                shell.WriteError(Loc.GetString("cmd-ks-gunbalance-bad-anchor", ("id", kneeId.Id)));
+                return false;
+            }
+
+            kneeScore = _gunBalanceSystem.GetPowerScore(kneeProfile, armors, weights, settings).Combined;
+        }
+
         var rows = new List<(float Score, string[] Row)>();
         foreach (var gunId in GetGuns(positional, options))
         {
@@ -416,7 +443,7 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
                 continue;
             }
 
-            var price = KsGunBalanceSystem.GetPrice(score.Combined, anchorScore, anchorPrice, exponent);
+            var price = KsGunBalanceSystem.GetPrice(score.Combined, anchorScore, anchorPrice, exponent, kneeScore: kneeScore, upperExponent: upperExponent);
             rows.Add((score.Combined,
             [
                 gunId.Id,
@@ -430,7 +457,9 @@ public sealed partial class KsGunBalanceCommand : LocalizedEntityCommands
         output.AppendLine(Loc.GetString("cmd-ks-gunbalance-price-header",
             ("anchor", anchorId.Id),
             ("price", anchorPrice),
-            ("exponent", Format(exponent, "0.##"))));
+            ("exponent", Format(exponent, "0.##")),
+            ("knee", useKnee ? kneeId.Id : "-"),
+            ("upper", Format(upperExponent, "0.##"))));
         WriteTable(output, [ "gun", "kills/s", "kills/mag", "vs anchor", "price" ], rows.OrderBy(entry => entry.Score).Select(entry => entry.Row).ToList());
         WriteSkipped(output, skipped);
         return true;
