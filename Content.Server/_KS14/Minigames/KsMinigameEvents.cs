@@ -39,3 +39,7 @@ public record struct KsMinigameClosingEvent(KsMinigameCloseReason Reason);
 /// <summary>Broadcast after any change a lobby window may show.</summary>
 [ByRefEvent]
 public record struct KsMinigameLobbiesChangedEvent;
+
+/// <summary>Broadcast once when a player opens a lobby, before it is shown to anyone.</summary>
+[ByRefEvent]
+public record struct KsMinigameLobbyCreatedEvent(Entity<KsMinigameLobbyComponent> Lobby);

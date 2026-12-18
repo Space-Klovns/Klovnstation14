@@ -149,6 +149,8 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         component.Choices[session.UserId] = new Dictionary<string, string>();
         component.IdleCloseAt = _gameTiming.CurTime + prototype.IdleTimeout;
         lobby = (uid, component);
+        var created = new KsMinigameLobbyCreatedEvent(lobby);
+        RaiseLocalEvent(ref created);
         Changed();
         return null;
     }
