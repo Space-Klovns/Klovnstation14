@@ -47,6 +47,12 @@ public sealed partial class KsZLevelSystem : EntitySystem
     public const float MinimumDepth = 0.01f;
 
     /// <summary>
+    ///     The parallax of a level built above another: one with no layers, so only the bottom of a stack draws a
+    ///         backdrop. The id of a parallax prototype, which is a client-only type, so it can't be a typed id here.
+    /// </summary>
+    public const string NoParallax = "Blank";
+
+    /// <summary>
     ///     The z-level directly above this one, if it has one.
     /// </summary>
     /// <remarks>

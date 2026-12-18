@@ -1,20 +1,26 @@
 <BoxContainer
     xmlns="https://spacestation14.io"
     xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
-    Orientation="Vertical"
-    SeparationOverride="2"
-    Margin="0 0 0 6">
-    <BoxContainer Orientation="Horizontal" SeparationOverride="6">
-        <Label Name="TitleLabel" Access="Public" HorizontalExpand="True" ClipText="False"/>
-        <Label Name="HereLabel" Text="{Loc 'ks-zlevel-mapping-here'}" Visible="False"/>
-        <Label Name="DepthLabel" Text="{Loc 'ks-zlevel-mapping-depth'}"/>
-        <FloatSpinBox Name="DepthSpinBox" Access="Public" MinWidth="110"/>
-    </BoxContainer>
-    <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-        <ksTgui:KsTguiButton Name="GoButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-go'}" Compact="True"/>
-        <ksTgui:KsTguiButton Name="UpButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-move-up'}" Compact="True"/>
-        <ksTgui:KsTguiButton Name="DownButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-move-down'}" Compact="True"/>
-        <ksTgui:KsTguiButton Name="DetachButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-detach'}" Compact="True"/>
-        <ksTgui:KsTguiConfirmButton Name="DeleteButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-delete'}" ConfirmText="{Loc 'ks-zlevel-mapping-delete-confirm'}" Compact="True"/>
+    xmlns:mapping="clr-namespace:Content.Client._KS14.ZLevel.Mapping"
+    Orientation="Horizontal"
+    SeparationOverride="4">
+    <mapping:KsZLevelMappingRail Name="Rail" Access="Public"/>
+    <BoxContainer Name="Body" Orientation="Horizontal" SeparationOverride="4" HorizontalExpand="True">
+        <ksTgui:KsTguiIcon Name="HereIcon" Access="Public" VerticalAlignment="Center" Visible="False"/>
+        <Label Name="NameLabel" Access="Public" HorizontalExpand="True" ClipText="True" VerticalAlignment="Center"/>
+        <ksTgui:KsTguiIcon Name="BackdropIcon" Access="Public" VerticalAlignment="Center" Visible="False"
+                           MouseFilter="Pass" ToolTip="{Loc 'ks-zlevel-mapping-backdrop-tooltip'}"/>
+        <Label Name="MapIdLabel" Access="Public" VerticalAlignment="Center" MinWidth="28" Align="Right"/>
+        <ksTgui:KsTguiIcon Name="DepthIcon" VerticalAlignment="Center" MouseFilter="Pass"
+                           ToolTip="{Loc 'ks-zlevel-mapping-depth-tooltip'}"/>
+        <ksTgui:KsTguiNumberInput Name="DepthInput" Access="Public" VerticalAlignment="Center" MinWidth="52"
+                                  ToolTip="{Loc 'ks-zlevel-mapping-depth-tooltip'}"/>
+        <BoxContainer Orientation="Horizontal" VerticalAlignment="Center">
+            <ksTgui:KsTguiButton Name="GoButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-go'}"/>
+            <ksTgui:KsTguiButton Name="UpButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-move-up'}"/>
+            <ksTgui:KsTguiButton Name="DownButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-move-down'}"/>
+            <ksTgui:KsTguiButton Name="DetachButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-detach'}"/>
+            <ksTgui:KsTguiConfirmButton Name="DeleteButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-delete'}"/>
+        </BoxContainer>
     </BoxContainer>
 </BoxContainer>

@@ -32,6 +32,8 @@ namespace Content.Client.Input
             common.AddFunction(ContentKeyFunctions.TakeScreenshotNoUI);
             common.AddFunction(ContentKeyFunctions.ToggleFullscreen);
             common.AddFunction(ContentKeyFunctions.MoveStoredItem);
+            common.AddFunction(KsKeyFunctions.MappingLevelUp); // KS14: z-level mapping, in the editor and in a round
+            common.AddFunction(KsKeyFunctions.MappingLevelDown); // KS14
             common.AddFunction(ContentKeyFunctions.RotateStoredItem);
             common.AddFunction(ContentKeyFunctions.SaveItemLocation);
             common.AddFunction(ContentKeyFunctions.Point);

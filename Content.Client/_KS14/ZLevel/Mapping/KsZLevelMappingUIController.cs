@@ -1,4 +1,8 @@
+using Content.Client.Administration.Managers;
 using Content.Client.Mapping;
+using Content.Shared._KS14.Input;
+using Content.Shared.Administration;
+using Content.Shared.Parallax;
 using Content.Shared._KS14.ZLevel;
 using Content.Shared._KS14.ZLevel.Mapping;
 using Robust.Client.Console;
@@ -6,6 +10,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controllers;
+using Robust.Shared.Input.Binding;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -16,10 +21,12 @@ namespace Content.Client._KS14.ZLevel.Mapping;
 /// <summary>
 ///     Drives <see cref="KsZLevelMappingWindow"/>: lists the stack the mapper is on, sends what they ask for, and runs
 ///         the save choice and the level up and down keys. Refreshes when a z-level's state arrives or the mapper changes
-///         map, never on a timer.
+///         map, never on a timer. Works in the mapping editor and in an ordinary round alike: the window opens from the
+///         editor's button or the <c>zlevel_mappingwindow</c> command, and the keys work in both.
 /// </summary>
-public sealed partial class KsZLevelMappingUIController : UIController, IOnSystemLoaded<KsZLevelSystem>
+public sealed partial class KsZLevelMappingUIController : UIController, IOnSystemChanged<KsZLevelSystem>
 {
+    [Dependency] private IClientAdminManager _adminManager = default!;
     [Dependency] private IClientConsoleHost _consoleHost = default!;
     [Dependency] private IEntityNetworkManager _entityNetwork = default!;
     [Dependency] private MappingManager _mappingManager = default!;
@@ -38,6 +45,7 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
     private bool _dirty;
     private EntityUid? _shownMap;
 
+
     /// <summary>
     ///     Subscribes each time the entity systems start, not once: the client clears the event bus whenever its entity
     ///         world shuts down, as on a reconnect, and a subscription made at startup is gone after the first.
@@ -46,6 +54,18 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
     {
         SubscribeLocalEvent<KsZLevelStackChangedEvent>(OnStackChanged);
         _dirty = true;
+
+        // In every state with a game, not only the mapping editor: a mapper can build a stack in a running round too.
+        //      A player with no level there, or without the permission, gets nothing from them.
+        CommandBinds.Builder
+            .Bind(KsKeyFunctions.MappingLevelUp, InputCmdHandler.FromDelegate(_ => StepLevel(up: true)))
+            .Bind(KsKeyFunctions.MappingLevelDown, InputCmdHandler.FromDelegate(_ => StepLevel(up: false)))
+            .Register<KsZLevelMappingUIController>();
+    }
+
+    public void OnSystemUnloaded(KsZLevelSystem system)
+    {
+        CommandBinds.Unregister<KsZLevelMappingUIController>();
     }
 
     private void OnStackChanged(ref KsZLevelStackChangedEvent args)
@@ -70,7 +90,23 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
             return;
         }
 
-        _window.Open();
+        OpenWindow();
+    }
+
+    /// <summary>
+    ///     Opens the window, or brings it to the front if it is open.
+    /// </summary>
+    public void OpenWindow()
+    {
+        EnsureWindow();
+
+        if (_window!.IsOpen)
+        {
+            _window.MoveToFront();
+            return;
+        }
+
+        _window.OpenCentered();
         ShowGhostPreview();
         Refresh();
     }
@@ -120,6 +156,9 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
         if (_window is not { IsOpen: true })
             return;
 
+        // The server refuses a request from anyone without these, so the window shows them what they can't do.
+        _window.SetPermissions(_adminManager.HasFlag(AdminFlags.Mapping), _adminManager.HasFlag(AdminFlags.Host));
+
         // Moving to another level is the mapper's own entity changing map, which no state of a z-level announces.
         if (GetLocalMap() != _shownMap)
             _dirty = true;
@@ -151,19 +190,30 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
                 for (var i = _stackScratch.Count - 1; i >= 0; i--)
                 {
                     var level = _stackScratch[i];
-                    _levelScratch.Add(MakeLevel(level.Owner, level.Comp.Depth, current: level.Owner == mapUid, inStack, isZLevel: true));
+                    _levelScratch.Add(MakeLevel(level.Owner, level.Comp.Depth, current: level.Owner == mapUid, inStack, isZLevel: true,
+                        hasBackdrop: HasBackdrop(level.Owner)));
                 }
             }
             else
             {
-                _levelScratch.Add(MakeLevel(mapUid, depth: 0f, current: true, inStack: false, isZLevel: false));
+                _levelScratch.Add(MakeLevel(mapUid, depth: 0f, current: true, inStack: false, isZLevel: false,
+                    hasBackdrop: HasBackdrop(mapUid)));
             }
         }
 
         _window?.SetLevels(_levelScratch);
     }
 
-    private KsZLevelMappingLevel MakeLevel(EntityUid mapUid, float depth, bool current, bool inStack, bool isZLevel)
+    /// <summary>
+    ///     Whether the map draws a space backdrop: a map with no parallax of its own draws the default one.
+    /// </summary>
+    private bool HasBackdrop(EntityUid mapUid)
+    {
+        return !EntityManager.TryGetComponent<ParallaxComponent>(mapUid, out var parallaxComponent) ||
+               parallaxComponent.Parallax != KsZLevelSystem.NoParallax;
+    }
+
+    private KsZLevelMappingLevel MakeLevel(EntityUid mapUid, float depth, bool current, bool inStack, bool isZLevel, bool hasBackdrop)
     {
         var mapId = EntityManager.GetComponent<MapComponent>(mapUid).MapId;
         return new KsZLevelMappingLevel(
@@ -173,7 +223,8 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
             depth,
             current,
             inStack,
-            isZLevel);
+            isZLevel,
+            hasBackdrop);
     }
 
     /// <summary>

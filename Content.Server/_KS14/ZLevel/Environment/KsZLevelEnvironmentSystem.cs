@@ -34,11 +34,8 @@ public sealed partial class KsZLevelEnvironmentSystem : EntitySystem
     private readonly List<EntityUid> _followerUids = [];
     private readonly List<Entity<KsZLevelComponent>> _stackEntities = [];
 
-    /// <summary>
-    ///     The parallax of a level built above another: one with no layers. The id of a parallax prototype, which is
-    ///         a client-only type, so it can't be a typed id here.
-    /// </summary>
-    public const string NoParallax = "Blank";
+    /// <inheritdoc cref="KsZLevelSystem.NoParallax"/>
+    public const string NoParallax = KsZLevelSystem.NoParallax;
 
     /// <summary>
     ///     Creates a new map directly above or below <paramref name="zLevelEntity"/> in its stack, with that map's

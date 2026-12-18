@@ -4,19 +4,25 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._KS14.ZLevel.Mapping;
+using Content.Server.Administration.Managers;
+using Content.Shared._KS14.Input;
 using Content.Client.Viewport;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.ZLevel;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Server.GameObjects;
+using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Graphics;
+using Robust.Shared.Input;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.ZLevel;
@@ -165,7 +171,7 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
             "a change to another stack leaves the rows as they are"));
 
         // The mapper is typing in a depth box when their own stack changes.
-        await Client.WaitPost(() => shownRows[1].DepthSpinBox.Children.OfType<LineEdit>().First().GrabKeyboardFocus());
+        await Client.WaitPost(() => shownRows[1].DepthInput.Edit.GrabKeyboardFocus());
         await Server.WaitPost(() => ZLevels.SetDepth(bottomUid, 2.5f));
         await Pair.RunTicksSync(10);
         await Client.WaitAssertion(() => Assert.That(Rows(), Is.EqualTo(shownRows),
@@ -262,5 +268,131 @@ public sealed class KsZLevelMappingWindowTest : KsZLevelTestBase
             Assert.That(loc.HasString("ui-options-function-ks-mapping-level-up"), Is.True);
             Assert.That(loc.HasString("ui-options-function-ks-mapping-level-down"), Is.True);
         });
+    }
+
+    [Test]
+    public async Task TheCommandOpensTheWindowAndTheLevelKeysWorkInARound()
+    {
+        var bottomUid = await StandOnNewMap();
+
+        // An ordinary round, not the mapping editor: the command is the way in.
+        await Client.WaitPost(() => Client.ResolveDependency<IConsoleHost>().ExecuteCommand("zlevel_mappingwindow"));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(Controller.IsWindowOpen, Is.True, "the command opened the window"));
+
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+        var stack = ServerStack(bottomUid);
+        Assert.That(stack, Has.Count.EqualTo(2), "precondition: a level was added");
+        Assert.That(ServerPlayerMap(), Is.EqualTo(stack[1]), "precondition: the mapper is on the new top level");
+
+        // The level down key, as the player's own binding would send it.
+        await Client.WaitPost(() =>
+        {
+            var inputManager = Client.ResolveDependency<IInputManager>();
+            var timing = Client.ResolveDependency<IGameTiming>();
+            var function = KsKeyFunctions.MappingLevelDown;
+            Assert.That(inputManager.Contexts.GetContext("common").FunctionExistsHierarchy(function), Is.True,
+                "the key can be bound in a round");
+
+            var message = new ClientFullInputCmdMessage(timing.CurTick, timing.TickFraction,
+                inputManager.NetworkBindMap.KeyFunctionID(function))
+            {
+                State = BoundKeyState.Down,
+            };
+            Client.EntMan.System<Robust.Client.GameObjects.InputSystem>().HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
+                function, message);
+        });
+        await Pair.RunTicksSync(10);
+        Assert.That(ServerPlayerMap(), Is.EqualTo(bottomUid), "the key took the mapper down a level");
+
+        await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
+    public async Task RowsDrawTheStackFromTheSideSpacedByDepth()
+    {
+        var bottomUid = await StandOnNewMap();
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+        await Client.WaitPost(() => Press(Controller.Window!.AddAboveButton));
+        await Pair.RunTicksSync(10);
+
+        var stack = ServerStack(bottomUid);
+        Assert.That(stack, Has.Count.EqualTo(3), "precondition: three levels");
+        await Server.WaitPost(() =>
+        {
+            ZLevels.SetDepth(stack[0], 3f);
+            ZLevels.SetDepth(stack[1], 1f);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var window = Controller.Window!;
+            var rows = Rows();
+            Assert.That(rows, Has.Count.EqualTo(3));
+            var (top, middle, bottom) = (rows[0], rows[1], rows[2]);
+
+            Assert.That(bottom.Rail.Gap, Is.GreaterThan(middle.Rail.Gap),
+                "a deeper level hangs further below the one above it");
+            Assert.That(bottom.Rail.Gap, Is.EqualTo(middle.Rail.Gap * 3f).Within(0.01f),
+                "in proportion to its depth");
+            Assert.That(top.DepthInput.Visible, Is.False, "the top level has nothing above to measure from");
+            Assert.That(bottom.DepthInput.Visible, Is.True);
+
+            Assert.That(top.Rail.Node, Is.EqualTo(KsZLevelMappingRailNode.Current), "the mapper is on the top level");
+            Assert.That(middle.Rail.Node, Is.EqualTo(KsZLevelMappingRailNode.Level));
+            Assert.That(top.HereIcon.Visible, Is.True);
+            Assert.That(middle.HereIcon.Visible, Is.False);
+
+            Assert.That(bottom.BackdropIcon.Visible, Is.True, "only the bottom draws the backdrop");
+            Assert.That(top.BackdropIcon.Visible || middle.BackdropIcon.Visible, Is.False);
+
+            Assert.That(window.AboveSlot.Visible && window.BelowSlot.Visible, Is.True, "a slot to add at each end");
+            Assert.That(window.LevelUpButton.Disabled, Is.True, "nothing above the top to travel to");
+            Assert.That(window.LevelDownButton.Disabled, Is.False);
+        });
+
+        await Client.WaitPost(() => Controller.Window!.Close());
+    }
+
+    [Test]
+    public async Task WithoutMappingPermissionTheWindowSaysSoAndLocks()
+    {
+        await StandOnNewMap();
+        await Client.WaitPost(() => Controller.ToggleWindow());
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Controller.Window!.PermissionNotice.Visible, Is.False, "precondition: the test player maps");
+            Assert.That(Controller.Window!.AddAboveButton.Disabled, Is.False);
+        });
+
+        var adminManager = Server.ResolveDependency<IAdminManager>();
+        await Server.WaitPost(() => adminManager.DeAdmin(ServerSession!));
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var window = Controller.Window!;
+            Assert.That(window.PermissionNotice.Visible, Is.True, "the window says why nothing can be pressed");
+            Assert.That(window.AddAboveButton.Disabled, Is.True);
+            Assert.That(window.LinkBelowButton.Disabled, Is.True);
+            Assert.That(window.SaveStackButton.Disabled, Is.True);
+            Assert.That(Rows()[0].DepthInput.Disabled, Is.True);
+        });
+
+        await Server.WaitPost(() => adminManager.ReAdmin(ServerSession!));
+        await Pair.RunTicksSync(10);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Controller.Window!.PermissionNotice.Visible, Is.False, "and unlocks with the permission back");
+            Assert.That(Controller.Window!.AddAboveButton.Disabled, Is.False);
+        });
+        await Client.WaitPost(() => Controller.Window!.Close());
     }
 }

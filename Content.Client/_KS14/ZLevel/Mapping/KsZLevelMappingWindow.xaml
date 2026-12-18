@@ -2,59 +2,45 @@
     xmlns="https://spacestation14.io"
     xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
     Title="{Loc 'ks-zlevel-mapping-window-title'}"
-    SetSize="470 600"
-    MinSize="440 520">
+    SetSize="500 480"
+    MinSize="460 400">
     <BoxContainer Orientation="Vertical" SeparationOverride="6" Margin="6">
-        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-levels'}" StretchContents="True">
-            <BoxContainer Orientation="Vertical" VerticalExpand="True">
-                <Label Name="NoMapLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-no-map'}" Visible="False"/>
-                <Label Name="NotZLevelLabel" Access="Public" Text="{Loc 'ks-zlevel-mapping-not-zlevel'}" Visible="False"/>
-                <ScrollContainer VerticalExpand="True" HScrollEnabled="False">
-                    <BoxContainer Name="LevelRows" Access="Public" Orientation="Vertical"/>
-                </ScrollContainer>
+        <ksTgui:KsTguiNoticeBox Name="PermissionNotice" Access="Public" NoticeColor="Danger"
+                                Text="{Loc 'ks-zlevel-mapping-no-permission'}" Visible="False"/>
+        <ksTgui:KsTguiSection Name="LevelsSection" Title="{Loc 'ks-zlevel-mapping-levels'}" StretchContents="True" VerticalExpand="True">
+            <BoxContainer Orientation="Vertical" SeparationOverride="6" VerticalExpand="True">
+                <ksTgui:KsTguiNoticeBox Name="NoMapNotice" Access="Public" NoticeColor="Info"
+                                        Text="{Loc 'ks-zlevel-mapping-no-map'}" Visible="False"/>
+                <ksTgui:KsTguiNoticeBox Name="NotZLevelNotice" Access="Public" NoticeColor="Info"
+                                        Text="{Loc 'ks-zlevel-mapping-not-zlevel'}" Visible="False"/>
+                <ksTgui:KsTguiScrollContainer VerticalExpand="True" HScrollEnabled="False">
+                    <BoxContainer Name="StackBox" Orientation="Vertical">
+                        <BoxContainer Name="LevelRows" Access="Public" Orientation="Vertical"/>
+                    </BoxContainer>
+                </ksTgui:KsTguiScrollContainer>
             </BoxContainer>
         </ksTgui:KsTguiSection>
-        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-add'}">
-            <BoxContainer Orientation="Vertical" SeparationOverride="4">
-                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                    <ksTgui:KsTguiButton Name="AddAboveButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-add-above'}" HorizontalExpand="True"/>
-                    <ksTgui:KsTguiButton Name="AddBelowButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-add-below'}" HorizontalExpand="True"/>
-                </BoxContainer>
-                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                    <LineEdit Name="LinkMapIdEdit" Access="Public" PlaceHolder="{Loc 'ks-zlevel-mapping-link-map-id'}" HorizontalExpand="True"/>
-                    <ksTgui:KsTguiButton Name="LinkAboveButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-link-above'}"/>
-                    <ksTgui:KsTguiButton Name="LinkBelowButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-link-below'}"/>
-                </BoxContainer>
-            </BoxContainer>
-        </ksTgui:KsTguiSection>
-        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-travel'}">
+        <ksTgui:KsTguiSection Name="FileSection" Title="{Loc 'ks-zlevel-mapping-file'}">
             <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                <ksTgui:KsTguiButton Name="LevelUpButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-level-up'}" HorizontalExpand="True"/>
-                <ksTgui:KsTguiButton Name="LevelDownButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-level-down'}" HorizontalExpand="True"/>
+                <LineEdit Name="LoadPathEdit" Access="Public" PlaceHolder="{Loc 'ks-zlevel-mapping-load-path'}" HorizontalExpand="True"/>
+                <ksTgui:KsTguiButton Name="LoadStackButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-load-stack'}"/>
             </BoxContainer>
         </ksTgui:KsTguiSection>
-        <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-file'}">
-            <BoxContainer Orientation="Vertical" SeparationOverride="4">
-                <ksTgui:KsTguiButton Name="SaveStackButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-save-stack'}"/>
-                <BoxContainer Orientation="Horizontal" SeparationOverride="4">
-                    <LineEdit Name="LoadPathEdit" Access="Public" PlaceHolder="{Loc 'ks-zlevel-mapping-load-path'}" HorizontalExpand="True"/>
-                    <ksTgui:KsTguiButton Name="LoadStackButton" Access="Public" Text="{Loc 'ks-zlevel-mapping-load-stack'}"/>
-                </BoxContainer>
-            </BoxContainer>
-        </ksTgui:KsTguiSection>
-        <!-- Options: toggles that change how the mapping view looks, one section each. Add controls to OptionsBox. -->
+        <!-- Options: toggles that change how the mapping view looks. Add controls to OptionsBox. -->
         <ksTgui:KsTguiSection Title="{Loc 'ks-zlevel-mapping-options'}">
             <BoxContainer Name="OptionsBox" Access="Public" Orientation="Vertical" SeparationOverride="4">
                 <BoxContainer Orientation="Horizontal" SeparationOverride="6">
                     <ksTgui:KsTguiCheckboxButton Name="GhostLevelsCheckbox" Access="Public"
                                                  Text="{Loc 'ks-zlevel-mapping-ghost-levels'}"
                                                  ToolTip="{Loc 'ks-zlevel-mapping-ghost-levels-tooltip'}"/>
-                    <Label Text="{Loc 'ks-zlevel-mapping-ghost-opacity'}" VerticalAlignment="Center"/>
+                    <ksTgui:KsTguiIcon Name="GhostOpacityIcon" VerticalAlignment="Center" MouseFilter="Pass"
+                                       ToolTip="{Loc 'ks-zlevel-mapping-ghost-opacity'}"/>
                     <ksTgui:KsTguiSlider Name="GhostOpacitySlider" Access="Public" Unit="%" MinValue="5" MaxValue="100"
-                                         Step="5" TickWhileDragging="True" HorizontalExpand="True"/>
+                                         Step="5" TickWhileDragging="True" HorizontalExpand="True"
+                                         ToolTip="{Loc 'ks-zlevel-mapping-ghost-opacity'}"/>
                 </BoxContainer>
             </BoxContainer>
         </ksTgui:KsTguiSection>
-        <Label Name="StatusLabel" Access="Public" Visible="False" StyleClasses="LabelWeak"/>
+        <ksTgui:KsTguiNoticeBox Name="StatusNotice" Access="Public" NoticeColor="Danger" Visible="False"/>
     </BoxContainer>
 </DefaultWindow>
