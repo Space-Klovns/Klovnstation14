@@ -12,6 +12,24 @@
     sprite: Structures/dispensers.rsi
     noRot: true
     layers:
+      # KS14 start: duct stubs as layers, so placement ghosts show them
+      - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+        state: ductConnectorNorth
+        offset: 0,0.09375
+        map: [ "NorthConnection" ]
+      - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+        state: ductConnectorSouth
+        offset: 0,-0.09375
+        map: [ "SouthConnection" ]
+      - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+        state: ductConnectorEast
+        offset: 0.09375,0
+        map: [ "EastConnection" ]
+      - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+        state: ductConnectorWest
+        offset: -0.09375,0
+        map: [ "WestConnection" ]
+      # KS14 end
       - state: industrial-off
         map: [ "base" ]
       - state: industrial-screen

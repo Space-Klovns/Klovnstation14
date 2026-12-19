@@ -11,7 +11,7 @@ public sealed partial class PlumbingConnectorAppearanceComponent : Component
 {
     // KS14 start: one RSI per pipe layer, like PipeAppearanceComponent, instead of one RSI moved by sprite offsets
     /// <summary>
-    /// Sprites for disconnected (jagged) connectors, indexed by pipe layer.
+    /// Sprites for disconnected (jagged) connectors, indexed by pipe layer. The state is a prefix: each side adds its name (ductConnectorNorth).
     /// </summary>
     [DataField]
     public SpriteSpecifier.Rsi[] Disconnected =
@@ -22,14 +22,14 @@ public sealed partial class PlumbingConnectorAppearanceComponent : Component
     ];
 
     /// <summary>
-    /// Sprites for connected (smooth) connectors, indexed by pipe layer.
+    /// Sprites for connected (smooth) connectors, indexed by pipe layer. The state is a prefix, as for <see cref="Disconnected"/>.
     /// </summary>
     [DataField]
     public SpriteSpecifier.Rsi[] Connected =
     [
-        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors.rsi"), "ductConnector_connected"),
-        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi"), "ductConnector_connected"),
-        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi"), "ductConnector_connected"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors.rsi"), "ductConnectorConnected"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi"), "ductConnectorConnected"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi"), "ductConnectorConnected"),
     ];
     // KS14 end
 

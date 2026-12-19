@@ -487,6 +487,23 @@
     snapCardinals: false # KS14: true->false, plumbing
     granularLayersRendering: true
     layers:
+    # KS14 start: plumbing, duct stubs as layers so placement ghosts show them
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorNorth
+      offset: 0,0.09375
+      map: [ "NorthConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorEast
+      offset: 0.09375,0
+      map: [ "EastConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorWest
+      offset: -0.09375,0
+      map: [ "WestConnection" ]
+    # KS14 end
     - state: off
       map: [ "enum.PowerDeviceVisualLayers.Powered" ]
       renderingStrategy: SnapToCardinals # KS14: plumbing

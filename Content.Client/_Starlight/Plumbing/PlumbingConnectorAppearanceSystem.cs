@@ -49,22 +49,29 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
         // Insert at layer 0 so connectors render UNDER the plumbing machine sprite
         foreach (var layerKey in ConnectionLayers)
         {
+            var layerName = layerKey.ToString();
+
+            // KS14: prototypes declare their stubs as ordinary sprite layers (so placement ghosts draw them too); only create missing ones
+            if (_sprite.LayerMapTryGet((uid, sprite), layerName, out _, false))
+                continue;
+
             var offset = GetDirectionOffset(layerKey, component.Offset);
 
             // Each insertion at 0 pushes previous layers up, so we use index 0 for all operations
-            var layerName = layerKey.ToString();
             _sprite.AddBlankLayer((uid, sprite), 0);
             _sprite.LayerMapSet((uid, sprite), layerName, 0);
 
             // Disconnected connectors are offset from center to show under big machine sprites.
             _sprite.LayerSetRsi((uid, sprite), 0, component.Disconnected[pipeLayerIndex].RsiPath); // KS14: per pipe layer
-            _sprite.LayerSetRsiState((uid, sprite), 0, component.Disconnected[pipeLayerIndex].RsiState);
-            _sprite.LayerSetDirOffset((uid, sprite), 0, ToOffset(layerKey));
+            _sprite.LayerSetRsiState((uid, sprite), 0, GetStateName(component.Disconnected[pipeLayerIndex].RsiState, layerKey)); // KS14: one state per side
             _sprite.LayerSetVisible((uid, sprite), 0, false);
             if (offset != Vector2.Zero)
                 _sprite.LayerSetOffset((uid, sprite), 0, offset);
         }
     }
+
+    // KS14: each side has its own state in the connector RSIs, so a layer needs no direction offset
+    private static string GetStateName(string statePrefix, PlumbingConnectionLayer layer) => statePrefix + layer.ToString().Replace("Connection", string.Empty);
 
     // KS14 start: pick the connector art of the entity's pipe layer
     private int GetPipeLayerIndex(EntityUid uid, PlumbingConnectorAppearanceComponent component)
@@ -89,12 +96,10 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
             return;
         }
 
-        // Hide if no nodes exists somehow
+        // KS14 start: without node data (a placement ghost, or before the first state) keep the prototype's stubs as they are
         if (!_appearance.TryGetData<int>(uid, PlumbingVisuals.NodeDirections, out var nodeDirectionsInt, args.Component))
-        {
-            HideAllLayers(uid, args.Sprite);
             return;
-        }
+        // KS14 end
 
         if (!_appearance.TryGetData<int>(uid, PlumbingVisuals.ConnectedDirections, out var connectedDirectionsInt, args.Component))
             connectedDirectionsInt = 0;
@@ -151,12 +156,12 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
                     // Swap sprite based on connection state
                     if (isConnected)
                     {
-                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Connected[pipeLayerIndex].RsiState);
+                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, GetStateName(component.Connected[pipeLayerIndex].RsiState, layerKey)); // KS14: one state per side
                         _sprite.LayerSetOffset((uid, args.Sprite), layerKey2, Vector2.Zero);
                     }
                     else
                     {
-                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Disconnected[pipeLayerIndex].RsiState);
+                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, GetStateName(component.Disconnected[pipeLayerIndex].RsiState, layerKey)); // KS14: one state per side
                         _sprite.LayerSetOffset((uid, args.Sprite), layerKey2, GetDirectionOffset(layerKey, component.Offset));
                     }
                     layer.Color = color;
@@ -165,27 +170,7 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
         }
     }
 
-    private void HideAllLayers(EntityUid uid, SpriteComponent sprite)
-    {
-        foreach (var layerKey in ConnectionLayers)
-        {
-            var layerName = layerKey.ToString();
-            if (_sprite.LayerMapTryGet((uid, sprite), layerName, out var key, false))
-                sprite[key].Visible = false;
-        }
-    }
-
-
-    private SpriteComponent.DirectionOffset ToOffset(PlumbingConnectionLayer layer)
-    {
-        return layer switch
-        {
-            PlumbingConnectionLayer.NorthConnection => SpriteComponent.DirectionOffset.Flip,
-            PlumbingConnectionLayer.EastConnection => SpriteComponent.DirectionOffset.CounterClockwise,
-            PlumbingConnectionLayer.WestConnection => SpriteComponent.DirectionOffset.Clockwise,
-            _ => SpriteComponent.DirectionOffset.None, // SouthConnection
-        };
-    }
+    // KS14: removed HideAllLayers (stubs stay as the prototype draws them until node data arrives) and ToOffset (each side has its own state, no direction offset)
 
     private enum PlumbingConnectionLayer : byte
     {

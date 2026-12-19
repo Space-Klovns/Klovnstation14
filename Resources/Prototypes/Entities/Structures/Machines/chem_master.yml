@@ -17,6 +17,24 @@
     snapCardinals: false # Starlight-edit: allow non-cardinal rotation for ChemMaster to avoid conflict with 4 direction plumbing connector sprites
     granularLayersRendering: true # KS14: no rotation
     layers:
+    # KS14 start: duct stubs as layers, so placement ghosts show them
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorNorth
+      offset: 0,0.09375
+      map: [ "NorthConnection" ]
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorSouth
+      offset: 0,-0.09375
+      map: [ "SouthConnection" ]
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorEast
+      offset: 0.09375,0
+      map: [ "EastConnection" ]
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorWest
+      offset: -0.09375,0
+      map: [ "WestConnection" ]
+    # KS14 end
     - state: mixer_empty
       renderingStrategy: SnapToCardinals # KS14: no rotation
     - state: mixer_screens

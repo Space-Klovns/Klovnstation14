@@ -17,6 +17,21 @@
     sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
     layers:
     - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorNorth
+      offset: 0,0.09375
+      map: [ "NorthConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorEast
+      offset: 0.09375,0
+      map: [ "EastConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorWest
+      offset: -0.09375,0
+      map: [ "WestConnection" ]
+    - sprite: !type:CreateVariants
         values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeUnaryConnectors
       map: [ "enum.PipeVisualLayers.Pipe" ]
@@ -95,6 +110,21 @@
   - type: Sprite
     sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
     layers:
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorNorth
+      offset: 0,0.09375
+      map: [ "NorthConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorEast
+      offset: 0.09375,0
+      map: [ "EastConnection" ]
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
+      state: ductConnectorWest
+      offset: -0.09375,0
+      map: [ "WestConnection" ]
     - sprite: !type:CreateVariants
         values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeUnaryConnectors

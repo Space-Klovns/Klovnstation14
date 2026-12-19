@@ -11,6 +11,10 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/iv_pump.rsi
     layers:
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorSouth
+      offset: 0,-0.09375
+      map: [ "SouthConnection" ]
     - state: base
     - state: active_em
       shader: unshaded
@@ -90,6 +94,10 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/iv_pump.rsi
     layers:
+    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
+      state: ductConnectorSouth
+      offset: 0,-0.09375
+      map: [ "SouthConnection" ]
     - state: base_indust
     - state: active_em
       shader: unshaded
