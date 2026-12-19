@@ -4,6 +4,7 @@ using Content.Shared._KS14.Minigames;
 using Content.Shared.Eui;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -80,6 +81,8 @@ public sealed class KsMinigameBrowserView : BoxContainer
             _typeButtons.AddChild(button);
 
             var entry = new CreateEntry(button, type, cannotCreate, state.CreateBlocks.GetValueOrDefault(typeId));
+            // The engine builds a plain tooltip once, on hover; this one is kept so the countdown ticks while it is open.
+            button.TooltipSupplier = _ => entry.OpenTooltip = new Tooltip { Text = button.ToolTip };
             _createEntries.Add(entry);
             RefreshCreateButton(entry);
         }
@@ -119,11 +122,19 @@ public sealed class KsMinigameBrowserView : BoxContainer
 
         entry.Button.Disabled = reason != null;
         var tooltip = reason ?? Loc.GetString(entry.Type.Description);
-        if (entry.Button.ToolTip != tooltip)
-            entry.Button.ToolTip = tooltip;
+        if (entry.Button.ToolTip == tooltip)
+            return;
+
+        entry.Button.ToolTip = tooltip;
+        if (entry.OpenTooltip is { Parent: not null } openTooltip)
+            openTooltip.Text = tooltip;
     }
 
-    private sealed record CreateEntry(KsTguiButton Button, KsMinigamePrototype Type, string? CannotCreate, KsMinigameCreateBlock? Block);
+    private sealed record CreateEntry(KsTguiButton Button, KsMinigamePrototype Type, string? CannotCreate, KsMinigameCreateBlock? Block)
+    {
+        /// <summary>The tooltip last shown for <see cref="Button"/>; detached once it closes.</summary>
+        public Tooltip? OpenTooltip;
+    }
 
     private void FillLobbies(KsMinigamesEuiState state)
     {
