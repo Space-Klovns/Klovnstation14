@@ -46,16 +46,6 @@ public sealed partial class KsRaidPopulationSystem
     /// </summary>
     public EntityUid? SpawnMember(EntProtoId prototype, EntityCoordinates coordinates, out EntityUid spawnedUid)
     {
-        // Every raid NPC takes the raid's damage multiplier; one whose prototype sets its own keeps that.
-        var mobUid = SpawnMemberMob(prototype, coordinates, out spawnedUid);
-        if (mobUid != null)
-            EnsureComp<KsRaidNpcDamageComponent>(mobUid.Value);
-
-        return mobUid;
-    }
-
-    private EntityUid? SpawnMemberMob(EntProtoId prototype, EntityCoordinates coordinates, out EntityUid spawnedUid)
-    {
         // A mob prototype is its own mob: no need to look at what stood there before.
         if (ProtoMan.Index(prototype).TryComp<MobStateComponent>(out _, Factory))
         {
@@ -134,11 +124,15 @@ public sealed partial class KsRaidPopulationSystem
     /// <summary>
     ///     Ghost roles are never offered on a raid map (what the dungeon and the spawners make is not ours to hold
     ///         back), and every NPC on it is awake, so it acts the moment the raid opens, or at once if it came later.
+    ///         Every mob among them takes the raid's damage multiplier, whoever put it there.
     /// </summary>
     public void PrepareNpc(EntityUid uid)
     {
         RemComp<GhostRoleComponent>(uid);
         RemComp<GhostTakeoverAvailableComponent>(uid);
+
+        if (HasComp<MobStateComponent>(uid))
+            EnsureComp<KsRaidNpcDamageComponent>(uid);
 
         if (TryComp<HTNComponent>(uid, out var htnComponent))
             _npcSystem.WakeNPC(uid, component: htnComponent);

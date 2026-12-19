@@ -234,4 +234,28 @@ public sealed class KsRaidExfilIntelTest : GameTest
             Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out _), Is.False, "and the panel has nothing to show");
         });
     }
+
+    /// <summary>
+    ///     A player who leaves their body (a disconnect, a ghost) and comes back finds what they had found still found.
+    /// </summary>
+    [Test]
+    public async Task LeavingTheBodyKeepsWhatWasFound()
+    {
+        await SetUp();
+
+        var firstPrototype = SEntMan.GetComponent<MetaDataComponent>(_points[0]).EntityPrototype!.ID;
+        Assert.That(RowOf(ServerEntries(_watcherUid), _points[0]).Point?.Id, Is.EqualTo(firstPrototype),
+            "precondition: the player has found the point they stand on");
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, null));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(SEntMan.HasComponent<KsRaidExfilIntelComponent>(_watcherUid), Is.True, "a body its player left keeps its rows");
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, _watcherUid));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(RowOf(ServerEntries(_watcherUid), _points[0]).Point?.Id, Is.EqualTo(firstPrototype),
+            "back in the body, the point is still found");
+    }
 }

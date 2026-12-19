@@ -13,7 +13,7 @@ namespace Content.Server._KS14.Extraction.ExfilHud;
 ///     Keeps what each player in a raid knows of its extraction points (<see cref="KsRaidExfilIntelComponent"/>), for
 ///         their exfil panel: every point on the map gets a numbered row, but a player is told what a point is, and
 ///         whether it works, only once they have come within <see cref="KsCCVars.ExtractionExfilDiscoveryRange"/> of
-///         it. Players on the hub, and bodies no one controls, have none. The work is done a couple of times a second
+///         it. Players on the hub have none, and a body its player left keeps what it had, unrefreshed. The work is done a couple of times a second
 ///         rather than as points change, as discovery follows where players walk.
 /// </summary>
 public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSystem
@@ -23,7 +23,6 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsRaidExfilIntelComponent> _intelQuery = default!;
-    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -52,11 +51,12 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
 
         _nextUpdate = now + UpdateInterval;
 
-        // Whoever left the raid map, or the player, loses it.
+        // Whoever left the raid map loses it. A body its player left (a disconnect, a ghost) keeps it, unrefreshed and
+        //      sent to no one, so they find what they had found when they come back.
         var intelQuery = EntityQueryEnumerator<KsRaidExfilIntelComponent, TransformComponent>();
         while (intelQuery.MoveNext(out var bodyUid, out var intelComponent, out var bodyTransform))
         {
-            if (!_actorQuery.HasComp(bodyUid) || bodyTransform.MapUid is not { } mapUid || !_raidMapQuery.HasComp(mapUid))
+            if (bodyTransform.MapUid is not { } mapUid || !_raidMapQuery.HasComp(mapUid))
                 RemCompDeferred(bodyUid, intelComponent);
         }
 
