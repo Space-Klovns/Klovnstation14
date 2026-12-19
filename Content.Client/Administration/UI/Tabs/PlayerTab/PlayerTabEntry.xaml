@@ -28,5 +28,12 @@
                SizeFlagsStretchRatio="1"
                HorizontalExpand="True"
                ClipText="True"/>
+        <!-- KS14 start: integrity checks -->
+        <customControls:VSeparator/>
+        <Label Name="KsIntegrityLabel"
+               SizeFlagsStretchRatio="1"
+               HorizontalExpand="True"
+               ClipText="True"/>
+        <!-- KS14 end -->
     </BoxContainer>
 </PanelContainer>
