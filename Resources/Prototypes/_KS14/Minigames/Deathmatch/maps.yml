@@ -1,0 +1,52 @@
+- type: ksDeathmatchMap
+  id: KsDeathmatchTestArena
+  name: ks-deathmatch-map-test-arena-name
+  description: ks-deathmatch-map-test-arena-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/test_arena.yml
+  minPlayers: 2
+  maxPlayers: 6
+  loadouts:
+  - KsDeathmatchBrawler
+  - KsDeathmatchOfficer
+  - KsDeathmatchOperative
+  - KsDeathmatchMedic
+
+# Arena maps below are by FrauzJ.
+- type: ksDeathmatchMap
+  id: KsDeathmatchArena
+  name: ks-deathmatch-map-arena-name
+  description: ks-deathmatch-map-arena-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/arena.yml
+  minPlayers: 2
+  maxPlayers: 7
+  loadouts:
+  - KsDeathmatchBrawler
+  - KsDeathmatchOfficer
+  - KsDeathmatchOperative
+  - KsDeathmatchMedic
+
+- type: ksDeathmatchMap
+  id: KsDeathmatchBrig
+  name: ks-deathmatch-map-brig-name
+  description: ks-deathmatch-map-brig-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/brig.yml
+  minPlayers: 2
+  maxPlayers: 10
+  loadouts:
+  - KsDeathmatchBrawler
+  - KsDeathmatchOfficer
+  - KsDeathmatchOperative
+  - KsDeathmatchMedic
+
+- type: ksDeathmatchMap
+  id: KsDeathmatchThunderdome
+  name: ks-deathmatch-map-thunderdome-name
+  description: ks-deathmatch-map-thunderdome-description
+  mapPath: /Maps/_KS14/Minigames/Deathmatch/thunderdome.yml
+  minPlayers: 2
+  maxPlayers: 8
+  loadouts:
+  - KsDeathmatchBrawler
+  - KsDeathmatchOfficer
+  - KsDeathmatchOperative
+  - KsDeathmatchMedic

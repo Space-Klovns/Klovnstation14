@@ -261,6 +261,15 @@ public sealed partial class KsBaronUiSheetlet
 
         });
 
+        // A table's header cells: Baron's own bold, not the tgui font a header label otherwise keeps.
+        rules.Add(E<Label>().Class(KsTguiSheetlet.StyleClassTableHeaderLabel).Class(Minigames.UI.KsMinigamePlayersSection.StyleClassHeaderLabel)
+            .Font(boldFont));
+
+        // The minigame dropdowns: Baron's button label has no margin and ran into the arrow beside it.
+        rules.Add(E<OptionButton>().Class(Minigames.UI.KsMinigameOptionPicker.StyleClassPickerButton)
+            .ParentOf(E<BoxContainer>()).ParentOf(E<Label>().Class(OptionButton.StyleClassOptionButton))
+            .Margin(new Thickness(6f, 0f, 14f, 0f)));
+
         // Striped rows: lighter, as the section body under Baron is already near black. Only the control library's own
         //      striped controls: the admin lists read the same property as "tgui is on" and keep their stock rows under Baron.
         foreach (var striped in new[] { typeof(KsTguiCandystripe), typeof(KsTguiLabeledList), typeof(KsTguiTable), typeof(KsTguiTabs) })
