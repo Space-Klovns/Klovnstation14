@@ -21,7 +21,7 @@ namespace Content.Server._KS14.Atmos.FoamBlanket;
 ///     Drains and boils foam blankets off. Laying and smothering is in the shared system; this supplies the atmos and
 ///         flammable state only the server has, and runs the fight between foam and a chemfire that resists it.
 /// </summary>
-public sealed partial class KsFoamBlanketSystem : SharedKsFoamBlanketSystem
+public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;

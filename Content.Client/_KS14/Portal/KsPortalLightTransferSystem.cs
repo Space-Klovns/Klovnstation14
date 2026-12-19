@@ -207,6 +207,7 @@ public sealed partial class KsPortalLightTransferSystem : EntitySystem
         destinationMapId = MapId.Nullspace;
 
         if (!portal.Comp.Enabled ||
+            !portal.Comp.Rendered ||
             !TryGetDestination(portal.Owner, out var destinationUid) ||
             !_transformQuery.TryGetComponent(portal.Owner, out var portalTransform) ||
             !_transformQuery.TryGetComponent(destinationUid, out var destinationTransform) ||

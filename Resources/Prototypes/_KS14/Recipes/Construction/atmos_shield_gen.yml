@@ -1,0 +1,11 @@
+- type: construction
+  id: KsAtmosShieldGenFrame
+  graph: KsAtmosShieldGen
+  startNode: start
+  targetNode: machineFrame
+  category: construction-category-machines
+  placementMode: SnapgridCenter
+  canBuildInImpassable: false
+  icon:
+    sprite: _KS14/Structures/Machines/shield_gen_frame.rsi
+    state: frame

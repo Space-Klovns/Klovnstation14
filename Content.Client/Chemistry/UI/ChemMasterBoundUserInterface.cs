@@ -27,7 +27,9 @@ namespace Content.Client.Chemistry.UI
         {
             base.Open();
 
-            if (TryOpenKsTgui()) // KS14
+            KsOpenRemember(); // KS14
+
+            if (KsTryOpenTgui()) // KS14
                 return;
 
             // Setup window layout/elements
@@ -35,9 +37,10 @@ namespace Content.Client.Chemistry.UI
             _window.Title = EntMan.GetComponent<MetaDataComponent>(Owner).EntityName;
 
             // Setup static button actions.
-            _window.InputEjectButton.OnPressed += _ => SendMessage(
+            // KS14: SendMessage -> SendPredictedMessage, or the user hears no slot sound
+            _window.InputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.InputSlotName));
-            _window.OutputEjectButton.OnPressed += _ => SendMessage(
+            _window.OutputEjectButton.OnPressed += _ => SendPredictedMessage(
                 new ItemSlotButtonPressedEvent(SharedChemMaster.OutputSlotName));
             _window.BufferTransferButton.OnPressed += _ => SendMessage(
                 new ChemMasterSetModeMessage(ChemMasterMode.Transfer));
@@ -64,6 +67,7 @@ namespace Content.Client.Chemistry.UI
 
             _window.OnReagentButtonPressed += (args, button) => SendMessage(new ChemMasterReagentAmountButtonMessage(button.Id, button.Amount, button.IsBuffer));
             _window.OnToggleValveButtonPressed += () => SendMessage(new ChemMasterToggleValveMessage()); // Starlight-edit: Plumbing valve
+            KsWireWindow(_window); // KS14
         }
 
         /// <summary>
@@ -78,6 +82,7 @@ namespace Content.Client.Chemistry.UI
             base.UpdateState(state);
 
             var castState = (ChemMasterBoundUserInterfaceState)state;
+            KsReplayRemembered(castState); // KS14
 
             _window?.UpdateState(castState); // Update window state
             _ksTguiWindow?.UpdateState(castState); // KS14

@@ -3,6 +3,7 @@ using Content.Server.Explosion.EntitySystems;
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
 using Content.Shared.Explosion.Components;
+using Content.Shared._KS14.Planet;
 using Content.Shared.Flash;
 using Content.Shared.Trigger.Components.Effects;
 using Robust.Server.GameObjects;
@@ -19,6 +20,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 public sealed partial class TargetDangerRangeCon : UtilityConsideration
 {
     [Dependency] private ExplosionSystem _explosionSystem = default!;
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcGrenadeSystem _npcGrenadeSystem = default!;
     [Dependency] private SharedFlashSystem _flashSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
@@ -45,11 +47,7 @@ public sealed partial class TargetDangerRangeCon : UtilityConsideration
             ? _transformSystem.ToMapCoordinates(landing)
             : _transformSystem.GetMapCoordinates(targetUid);
 
-        if (ownerCoordinates.MapId != targetCoordinates.MapId)
-            return 0f;
-
-        var range = GetRange(targetUid) + Margin;
-        if ((ownerCoordinates.Position - targetCoordinates.Position).LengthSquared() > range * range)
+        if (!_planetWrapSystem.InRange(ownerCoordinates, targetCoordinates, GetRange(targetUid) + Margin))
             return 0f;
 
         return IsFlashProof(ownerUid, targetUid) ? 0f : 1f;

@@ -1,0 +1,4 @@
+- files: ["ftl_depart_distant.ogg", "ftl_arrive_distant.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "\"hyperspace_begin_distance.ogg\" and \"hyperspace_end_distance.ogg\" taken from tgstation at commit f25e27e2a4256012d50834f9c3acd19d5218fa50, renamed, otherwise unchanged (already mono)"
+  source: "https://github.com/tgstation/tgstation/tree/f25e27e2a4256012d50834f9c3acd19d5218fa50/sound/runtime/hyperspace"

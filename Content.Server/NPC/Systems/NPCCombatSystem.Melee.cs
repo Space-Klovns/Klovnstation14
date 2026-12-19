@@ -17,7 +17,7 @@ public sealed partial class NPCCombatSystem
         SubscribeLocalEvent<NPCMeleeCombatComponent, ComponentShutdown>(OnMeleeShutdown);
     }
 
-    private void OnMeleeShutdown(EntityUid uid, NPCMeleeCombatComponent component, ComponentShutdown args)
+    private void OnMeleeShutdown(EntityUid uid, NPCMeleeCombatComponent component, ref ComponentShutdown args)
     {
         if (TryComp<CombatModeComponent>(uid, out var combatMode))
         {
@@ -69,7 +69,7 @@ public sealed partial class NPCCombatSystem
             return;
         }
 
-        if (!xform.Coordinates.TryDistance(EntityManager, targetXform.Coordinates, out var distance))
+        if (!_ksPlanetWrap.TryDistance(xform.Coordinates, targetXform.Coordinates, out var distance)) // KS14: the short way round a wrapping planet
         {
             component.Status = CombatStatus.TargetUnreachable;
             return;
@@ -89,9 +89,9 @@ public sealed partial class NPCCombatSystem
         }
 
         // TODO: When I get parallel operators move this as NPC combat shouldn't be handling this.
-        _steering.Register(uid, new EntityCoordinates(component.Target, Vector2.Zero), steering);
+        _steering.Register(uid, KsGetMeleeSteerCoordinates(uid, component) /* KS14: new EntityCoordinates(component.Target, Vector2.Zero) -> beside a vehicle's hull, not under it */, steering);
 
-        if (distance > weapon.Range)
+        if (KsGetMeleeDistance(uid, component.Target, distance) /* KS14: distance -> to a vehicle's nearest part */ > weapon.Range)
         {
             component.Status = CombatStatus.TargetOutOfRange;
             return;

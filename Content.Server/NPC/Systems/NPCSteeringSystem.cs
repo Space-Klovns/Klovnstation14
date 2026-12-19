@@ -5,7 +5,6 @@ using Content.Server._KS14.NPC.Components; // KS14
 using Content.Server.Administration.Managers;
 using Content.Server.Destructible;
 using Content.Server.DoAfter;
-using Content.Server._KS14.NPC.Dangers; // KS14
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Events;
 using Content.Server.NPC.Pathfinding;
@@ -74,6 +73,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     [Dependency] private SharedMoverController _mover = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
     [Dependency] private SharedCombatModeSystem _combat = default!;
     /* [Dependency] private AccessReaderSystem _accessReaderSystem = default!; */ // KS14: ANK; removed again, steering goes by what the NPC believes about a door now, see NpcDoorSystem
 
@@ -161,7 +161,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             _subscribedSessions.Remove(args.SenderSession);
     }
 
-    private void OnSteeringShutdown(EntityUid uid, NPCSteeringComponent component, ComponentShutdown args)
+    private void OnSteeringShutdown(EntityUid uid, NPCSteeringComponent component, ref ComponentShutdown args)
     {
         // Cancel any active pathfinding jobs as they're irrelevant.
         component.PathfindToken?.Cancel();
@@ -229,6 +229,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         component.PathfindToken = null;
         RemComp<NPCSteeringComponent>(uid);
         RemComp<NpcBackgroundMoveComponent>(uid); // KS14
+        _ksNpcPassageSystem.Clear(uid); // KS14
         _npcDoorSystem.StopSteeringBreach(uid); // KS14: a door it was forcing on the way: the tool goes back now, not after whatever comes next has run with it in hand
     }
 
@@ -263,7 +264,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         Parallel.For(0, index, options, i =>
         {
             var (uid, steering, mover, xform) = npcs[i];
-            Steer(uid, steering, mover, xform, frameTime, curTime);
+            KsSteerByPassage/* KS14: Steer -> KsSteerByPassage, which is Steer unless its destination is on another map */(uid, steering, mover, xform, frameTime, curTime);
         });
 
         ActiveSteeringGauge.Set(_activeSteeringCount);
@@ -461,14 +462,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         if (now < steering.KsBeelineClearUntil)
             return true;
 
-        _ksBeelineGoalUid = steering.Coordinates.EntityId;
-
-        if (!TryComp<PhysicsComponent>(uid, out var physics) ||
-            !_interaction.InRangeUnobstructed(uid,
-                steering.Coordinates,
-                targetDistance + 0.1f,
-                (CollisionGroup) physics.CollisionMask,
-                _ksIsLoose))
+        if (!KsIsStraightWalkClear(uid, steering.Coordinates, targetDistance))
             return false;
 
         steering.KsBeelineClearUntil = now + KsBeelineCheckInterval;
@@ -476,13 +470,13 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     }
 
     /// <summary>
-    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsBeelineClear"/>.
+    /// Ignores anything not anchored in place, and <see cref="_ksBeelineGoalUid"/>, for <see cref="KsIsStraightWalkClear"/>.
     /// Made once, not per call.
     /// </summary>
     private SharedInteractionSystem.Ignored _ksIsLoose = default!;
 
     /// <summary>
-    /// What the coordinates being checked by <see cref="KsIsBeelineClear"/> are on, for <see cref="_ksIsLoose"/>: set
+    /// What the coordinates being checked by <see cref="KsIsStraightWalkClear"/> are on, for <see cref="_ksIsLoose"/>: set
     /// before each check, in place of a closure made for each. Steering runs one NPC at a time.
     /// </summary>
     private EntityUid _ksBeelineGoalUid;
@@ -507,7 +501,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         // Thanks past sloth I already realised.
         if (targetPoly != null &&
             steering.Coordinates.Position.Equals(Vector2.Zero) &&
-            _pathfindingSystem.GetAvoidedDangers(uid) == NpcTileDangerKind.None && // KS14: a straight line goes through whatever is in the way
+            !_pathfindingSystem.CrossesAvoidedDanger(uid, xform.Coordinates, steering.Coordinates) && // KS14: a straight line goes through whatever is in the way
             TryComp<PhysicsComponent>(uid, out var physics) &&
             _interaction.InRangeUnobstructed(uid, steering.Coordinates.EntityId, range: 30f, (CollisionGroup)physics.CollisionMask))
         {
@@ -517,6 +511,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         }
 
         steering.PathfindToken = new CancellationTokenSource();
+        var ksDestination = steering.Coordinates; // KS14: what this path is to, which is not its destination for good when it is going by ladder or portal; see KsSteerByPassage
 
         var flags = _pathfindingSystem.GetFlags(uid);
         var dangerVersion = _pathfindingSystem.TileDangerVersion; // KS14: see NoteDangerOnPath
@@ -524,7 +519,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var result = await _pathfindingSystem.GetPathSafe(
             uid,
             xform.Coordinates,
-            steering.Coordinates,
+            ksDestination, // KS14: steering.Coordinates -> ksDestination
             steering.Range,
             steering.PathfindToken.Token,
             flags);
@@ -551,7 +546,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             return;
         }
 
-        var targetPos = _transform.ToMapCoordinates(steering.Coordinates);
+        var targetPos = _transform.ToMapCoordinates(ksDestination); // KS14: steering.Coordinates -> ksDestination
         var ourPos = _transform.GetMapCoordinates(uid, xform: xform);
 
         // KS14 start: going round doors it could force, a way round that needs another door forced, or is far longer,
@@ -564,7 +559,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         }
         // KS14 end
 
-        PrunePath(uid, ourPos, targetPos.Position - ourPos.Position, result.Path);
+        PrunePath(uid, ourPos, _ksPlanetWrap.Delta(ourPos, targetPos) /* KS14: targetPos.Position - ourPos.Position */, result.Path);
         steering.CurrentPath = new Queue<PathPoly>(result.Path);
         steering.KsNode = EntityCoordinates.Invalid; // KS14: a new path, so no progress towards a node yet - see IsCirclingNode
         NoteDangerOnPath(uid, steering, result.KsIgnoredDangers ? null : dangerVersion); // KS14

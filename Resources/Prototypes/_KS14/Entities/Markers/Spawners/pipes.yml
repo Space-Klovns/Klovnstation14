@@ -1,0 +1,165 @@
+# Self-shaping pipe spawners, replaced on map init by the pipe piece that connects them to their neighbours.
+# Spawners connect when they would form one network: same node group and pipe layer, and compatible colours (equal, or either neutral).
+# A spawner can spawn several pieces at once, one per layer, with additionalSets. See KsPipeShapeSpawnerComponent.
+
+- type: entity
+  abstract: true
+  parent: MarkerBase
+  id: KsPipeShapeSpawnerBase
+  name: self-shaping pipe spawner
+  description: On map init, becomes the pipe piece that connects it to neighbouring spawners of its network and to pipes and devices pointing at it.
+  components:
+  - type: Transform
+    noRot: true
+  - type: Tag
+    tags:
+    - ForceFixRotations # from MarkerBase, which this list replaces
+    - KsPipeShapeSpawner
+  - type: Sprite
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+      state: pipeFourway
+  # Hidden under floor tiles like the pipes they become. SubFloorHide adds these two at spawn; declared so map saves don't change.
+  - type: SubFloorHide
+  - type: Visibility
+  - type: CollideOnAnchor
+
+- type: entity
+  abstract: true
+  parent: KsPipeShapeSpawnerBase
+  id: KsPipeShapeSpawnerGasPipeBase
+  components:
+  - type: Sprite
+    drawdepth: ThinPipe
+  - type: KsPipeShapeSpawner
+    prototypes:
+      Half: GasPipeHalf
+      Straight: GasPipeStraight
+      Bend: GasPipeBend
+      TJunction: GasPipeTJunction
+      Fourway: GasPipeFourway
+
+- type: entity
+  parent: KsPipeShapeSpawnerGasPipeBase
+  id: KsPipeShapeSpawnerWaste
+  suffix: Waste
+  components:
+  - type: Sprite
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
+      state: pipeFourway
+      color: '#990000'
+  - type: KsPipeShapeSpawner
+    layer: Tertiary
+    color: '#990000'
+
+- type: entity
+  parent: KsPipeShapeSpawnerGasPipeBase
+  id: KsPipeShapeSpawnerDistro
+  suffix: Distro
+  components:
+  - type: Sprite
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
+      state: pipeFourway
+      color: '#0055cc'
+  - type: KsPipeShapeSpawner
+    layer: Secondary
+    color: '#0055cc'
+
+# Both networks at once, on their own layers, each joining only its own kind.
+- type: entity
+  parent: KsPipeShapeSpawnerGasPipeBase
+  id: KsPipeShapeSpawnerDistroWaste
+  suffix: Distro, Waste
+  description: On map init, becomes a distro pipe piece and a waste pipe piece, each connecting it to neighbouring spawners of its network and to pipes and devices pointing at it.
+  components:
+  - type: Sprite
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
+      state: pipeFourway
+      color: '#0055cc'
+    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
+      state: pipeFourway
+      color: '#990000'
+  - type: KsPipeShapeSpawner
+    layer: Secondary
+    color: '#0055cc'
+    additionalSets:
+    - layer: Tertiary
+      color: '#990000'
+
+# Unary devices: each connects to one neighbouring pipe spawner of its network.
+# Each can be put on device lists (an air alarm's, say) as the device it becomes can; that device takes its place on them.
+# Its DeviceNetwork mirrors the device's, which KsPipeShapeSpawnerPrototypeTest checks.
+
+- type: entity
+  abstract: true
+  parent: KsPipeShapeSpawnerBase
+  id: KsPipeShapeSpawnerAtmosDeviceBase
+  components:
+  - type: DeviceNetwork
+    deviceNetId: AtmosDevices
+    receiveFrequencyId: AtmosMonitor
+    transmitFrequencyId: AtmosMonitor
+    examinableAddress: true
+
+- type: entity
+  parent: KsPipeShapeSpawnerAtmosDeviceBase
+  id: KsPipeShapeSpawnerVent
+  name: self-shaping vent spawner
+  suffix: Distro
+  description: 'On map init, becomes an air vent facing one neighbouring distro pipe spawner. Put it on an air alarm''s device list and the vent takes its place there.'
+  components:
+  - type: Sprite
+    drawdepth: FloorObjects
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/vent.rsi
+      state: vent_off
+  - type: DeviceNetwork
+    prefix: device-address-prefix-vent
+  - type: KsPipeShapeSpawner
+    terminal: true
+    prototypes:
+      Half: GasVentPump
+    layer: Secondary
+    color: '#0055cc'
+
+- type: entity
+  parent: KsPipeShapeSpawnerAtmosDeviceBase
+  id: KsPipeShapeSpawnerScrubber
+  name: self-shaping scrubber spawner
+  suffix: Waste
+  description: 'On map init, becomes an air scrubber facing one neighbouring waste pipe spawner. Put it on an air alarm''s device list and the scrubber takes its place there.'
+  components:
+  - type: Sprite
+    drawdepth: FloorObjects
+    layers:
+    - sprite: _KS14/Markers/cross.rsi
+      state: grayscale
+      color: '#e8880b'
+    - sprite: Structures/Piping/Atmospherics/scrubber.rsi
+      state: scrub_off
+  - type: DeviceNetwork
+    prefix: device-address-prefix-scrubber
+  - type: KsPipeShapeSpawner
+    terminal: true
+    prototypes:
+      Half: GasVentScrubber
+    layer: Tertiary
+    color: '#990000'

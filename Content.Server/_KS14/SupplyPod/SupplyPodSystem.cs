@@ -81,9 +81,20 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
                 continue;
 
             // A pod that finished rising is at the top of its arc, not on the ground. It turns
-            // around up there and comes straight back down onto its dropoff.
+            // around up there and comes straight back down onto its dropoff - unless it was sent
+            // away for good, when it is simply gone.
             if (activeSupplyPodComponent.Ascending)
             {
+                if (activeSupplyPodComponent.Departing)
+                {
+                    activeSupplyPodComponent.LaunchFinishTime = TimeSpan.MaxValue;
+
+                    var departedEv = new KsSupplyPodDepartedEvent();
+                    RaiseLocalEvent(uid, ref departedEv);
+                    QueueDel(uid);
+                    continue;
+                }
+
                 BeginDescent((uid, supplyPodComponent), activeSupplyPodComponent, curTime);
                 continue;
             }
@@ -180,9 +191,11 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
     /// <summary>
     ///     Sends a grounded pod back up. It rises to <see cref="SupplyPodComponent.Height"/>, turns
     ///         around, and drops onto <paramref name="dropoffCoordinates"/> - or back onto the tile
-    ///         it left from, when none is given.
+    ///         it left from, when none is given. A pod that <paramref name="departs"/> never comes
+    ///         back: it is deleted at the top of its climb, after
+    ///         <see cref="KsSupplyPodDepartedEvent"/>.
     /// </summary>
-    public bool TryLaunchPod(Entity<SupplyPodComponent?> entity, EntityCoordinates? dropoffCoordinates = null)
+    public bool TryLaunchPod(Entity<SupplyPodComponent?> entity, EntityCoordinates? dropoffCoordinates = null, bool departs = false)
     {
         if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false)
             || !HasComp<UnlaunchedSupplyPodComponent>(entity.Owner))
@@ -197,7 +210,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
 
         // Whatever is standing in the pod rides along, and nothing gets at the cargo mid-flight.
         if (TryComp<EntityStorageComponent>(entity.Owner, out var entityStorageComponent))
-            _entityStorageSystem.CloseStorage(entity.Owner, entityStorageComponent);
+            _entityStorageSystem.CloseStorage((entity.Owner, entityStorageComponent));
 
         if (TryComp<LockComponent>(entity.Owner, out var lockComponent))
             _lockSystem.Lock(entity.Owner, null, lockComponent);
@@ -210,6 +223,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         // listens for the launch has to be told this leg goes up rather than down.
         var activeComponent = EntityManager.ComponentFactory.GetComponent<ActiveSupplyPodComponent>();
         activeComponent.Ascending = true;
+        activeComponent.Departing = departs;
         activeComponent.DropoffCoordinates = dropoffCoordinates ?? launchCoordinates;
         activeComponent.DestinationCoordinates = launchCoordinates;
         activeComponent.LaunchFinishTime = curTime + supplyPodComponent.LaunchDuration;
@@ -275,7 +289,9 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         if (wasAscending)
             RaiseLaunched(entity.Owner, ascending: false);
 
-        SpawnTrail(entity, activeComponent, transformComponent, curTime, entity.Comp.FallDuration);
+        // A pod seen only for the end of its fall leaves its trail only over that end.
+        var visibleDescent = GetVisibleDescent(entity.Comp);
+        SpawnTrail(entity, activeComponent, transformComponent, curTime + entity.Comp.FallDuration - visibleDescent, visibleDescent);
     }
 
     /// <summary>
@@ -286,7 +302,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         Entity<SupplyPodComponent> entity,
         ActiveSupplyPodComponent activeComponent,
         TransformComponent transformComponent,
-        TimeSpan curTime,
+        TimeSpan revealStartTime,
         TimeSpan revealDuration)
     {
         if (entity.Comp.TrailProto is not { } trailProto)
@@ -305,7 +321,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         }
 
         trailComponent.Length = (int)MathF.Ceiling(entity.Comp.Height / trailComponent.Spacing);
-        trailComponent.RevealStartTime = curTime;
+        trailComponent.RevealStartTime = revealStartTime;
         trailComponent.RevealDuration = revealDuration;
 
         // Pointing the trail at the pod itself makes the reveal track the pod's animated position

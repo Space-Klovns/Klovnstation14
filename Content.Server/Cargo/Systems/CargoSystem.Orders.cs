@@ -23,6 +23,7 @@ namespace Content.Server.Cargo.Systems
 {
     public sealed partial class CargoSystem
     {
+        [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
         [Dependency] private SharedTransformSystem _transformSystem = default!;
         [Dependency] private EmagSystem _emag = default!;
         [Dependency] private IGameTiming _timing = default!;
@@ -355,6 +356,11 @@ namespace Content.Server.Cargo.Systems
         {
             if (args.Actor is not { Valid: true } player)
                 return;
+
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(player, args.Requester, args.Reason))
+                return;
+            // KS14 end
 
             if (args.Amount <= 0)
                 return;
@@ -694,9 +700,14 @@ namespace Content.Server.Cargo.Systems
 
             // Note that a market must be both on the station and on the console to be available.
             var markets = ent.Comp.AllowedGroups.Intersect(db.Markets).ToList();
+            var ksEmagged = _emag.CheckFlag(ent, EmagType.Interaction); // KS14
             foreach (var product in ProtoMan.EnumeratePrototypes<CargoProductPrototype>())
             {
                 if (!markets.Contains(product.Group))
+                    continue;
+
+                // KS14: emag-only products
+                if (product.KsEmagOnly && !ksEmagged)
                     continue;
 
                 products.Add(product.ID);

@@ -2,7 +2,7 @@
   categories: [ HideSpawnMenu ]
   parent: BaseBullet
   id: BulletAntiMateriel
-  name: bullet (.60 anti-materiel)
+  name: bullet (12.7x99mm) # KS14: .60 anti-materiel -> real calibre
   components:
   - type: Projectile
     damage:
@@ -31,7 +31,7 @@
   categories: [ HideSpawnMenu ]
   parent: BaseBullet
   id: BulletAntiMaterielAP
-  name: bullet (.60 anti-materiel)
+  name: bullet (12.7x99mm) # KS14: .60 anti-materiel -> real calibre
   components:
   - type: Projectile
     damage:

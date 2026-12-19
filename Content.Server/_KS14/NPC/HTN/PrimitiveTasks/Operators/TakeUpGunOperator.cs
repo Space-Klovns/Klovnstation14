@@ -16,7 +16,9 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 /// <remarks>
 ///     Not while forcing a door (<see cref="NpcDoorSystem.IsBreaching(EntityUid)"/>): the tool in the active hand and the
 ///         gun in the other look just like a swap cut short, and dropping the tool for the gun ends the breach, which a
-///         move straight after starts again - over and over.
+///         move straight after starts again - over and over. Unless the breach is under threat
+///         (<see cref="NpcDoorSystem.IsBreachUnderThreat"/>: hurt just now, or a hostile close): then the fight comes first,
+///         the breach is cut short (<see cref="NpcDoorSystem.InterruptBreach"/>), and it waits a while before starting again.
 /// </remarks>
 public sealed partial class TakeUpGunOperator : HTNOperator
 {
@@ -27,7 +29,7 @@ public sealed partial class TakeUpGunOperator : HTNOperator
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
     {
         if (!blackboard.TryGetOwner(_entityManager, out var ownerUid) ||
-            _npcDoorSystem.IsBreaching(ownerUid) ||
+            _npcDoorSystem.IsBreaching(ownerUid) && !_npcDoorSystem.IsBreachUnderThreat(ownerUid) ||
             !_npcHandsSystem.TryFindGunInOtherHand(ownerUid, out var hand))
             return (false, null);
 
@@ -41,7 +43,18 @@ public sealed partial class TakeUpGunOperator : HTNOperator
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
         var ownerUid = blackboard.GetOwner();
-        return !_npcDoorSystem.IsBreaching(ownerUid) && _npcHandsSystem.TryTakeUpGunInOtherHand(ownerUid)
+
+        if (_npcDoorSystem.IsBreaching(ownerUid))
+        {
+            if (!_npcDoorSystem.IsBreachUnderThreat(ownerUid))
+                return HTNOperatorStatus.Failed;
+
+            // Puts the tool back and the gun in hand itself.
+            _npcDoorSystem.InterruptBreach(ownerUid);
+            return HTNOperatorStatus.Finished;
+        }
+
+        return _npcHandsSystem.TryTakeUpGunInOtherHand(ownerUid)
             ? HTNOperatorStatus.Finished
             : HTNOperatorStatus.Failed;
     }

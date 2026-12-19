@@ -4,11 +4,11 @@ ent-KsBaseWireSegment =
 
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireEnd = wire end
-    .desc = Needs to be connected with a wire to work, obviously.
+    .desc = Obviously only works with a wire attached.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireEndBreachingCharge = wired composition X-4 breaching charge
-    .desc = Needs to be connected with a wire to work, obviously. This one breaches the door. It has glue on the back.
+    .desc = A wired breaching charge with glue on the back. Obviously it only works with a wire attached.
 
 # Resources\Prototypes\_KS14\Entities\Objects\Misc\chain.yml
 ent-KsWireSegment = wire segment

@@ -9,56 +9,78 @@ using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.ChatFilter;
 
+/// <summary>
+///     Applies the server-side word filters: <see cref="WordFilterCategory.Prohibited"/> blocks a message,
+///         <see cref="WordFilterCategory.Normal"/> rewrites it (IC only). Slurs are filtered on each client instead.
+/// </summary>
 public sealed partial class KsChatFilterSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private WordFilterSystem _wordFilterSystem = default!;
 
+    private bool _enabled;
+
     public override void Initialize()
     {
         base.Initialize();
 
-        if (_configurationManager.GetCVar(KsCCVars.WordFilterEnabled))
-        {
-            SubscribeLocalEvent<KsBeforeMessageSentEvent>(OnBeforeMessageSent);
-            SubscribeLocalEvent<KsSanitiseMessageEvent>(OnSanitiseMessage);
-        }
+        Subs.CVar(_configurationManager, KsCCVars.WordFilterEnabled, value => _enabled = value, true);
     }
 
-    // OOC and IC; prohibit words
+    // IC; prohibit words
+    [SubscribeLocalEvent]
     private void OnBeforeMessageSent(ref KsBeforeMessageSentEvent args)
     {
         if (args.Cancelled)
             return;
 
-        var message = WordFilterSystem.SkeletoniseString(WordFilterSystem.ParseToLatin(args.Message));
-        if (!_wordFilterSystem.AnyFilterMatches(message, WordFilterCategory.Prohibited))
-            return;
-
-        SendMessage(args.Session, "ks-word-filter-prohibited");
-        args.Cancelled = true;
+        if (IsProhibited(args.Session, args.Message))
+            args.Cancelled = true;
     }
 
-    // IC only; modify words
+    // IC; modify words
+    [SubscribeLocalEvent]
     private void OnSanitiseMessage(ref KsSanitiseMessageEvent args)
     {
-        var message = WordFilterSystem.SkeletoniseString(WordFilterSystem.ParseToLatin(args.Message));
-
-        var originalMessage = message;
-        _wordFilterSystem.FilterAndReplaceString(ref message, WordFilterCategory.Normal);
-
-        if (originalMessage == message)
+        var message = args.Message;
+        if (!TryRewrite(args.Session, ref message))
             return;
 
-        SendMessage(args.Session, "ks-word-filter-warn");
         args.Message = message;
+    }
+
+    /// <summary>
+    ///     Checks an OOC message against the prohibited filters. The IC word rewrites don't apply to OOC.
+    /// </summary>
+    /// <returns>False if the message must not be sent.</returns>
+    public bool TryFilterOoc(ICommonSession session, string message)
+    {
+        return !IsProhibited(session, message);
+    }
+
+    private bool IsProhibited(ICommonSession session, string message)
+    {
+        if (!_enabled || !_wordFilterSystem.AnyFilterMatches(message, WordFilterCategory.Prohibited))
+            return false;
+
+        SendMessage(session, "ks-word-filter-prohibited");
+        return true;
+    }
+
+    private bool TryRewrite(ICommonSession session, ref string message)
+    {
+        if (!_enabled || !_wordFilterSystem.FilterAndReplaceString(ref message, WordFilterCategory.Normal))
+            return false;
+
+        SendMessage(session, "ks-word-filter-warn");
+        return true;
     }
 
     private void SendMessage(ICommonSession session, LocId locId)
     {
         var message = Loc.GetString(locId);
         var wrappedMessage = Loc.GetString("chat-manager-server-wrap-message", ("message", FormattedMessage.EscapeText(message)));
-        _chatManager.ChatMessageToOne(ChatChannel.Server, message, wrappedMessage, default, false, session!.Channel, colorOverride: Color.Purple);
+        _chatManager.ChatMessageToOne(ChatChannel.Server, message, wrappedMessage, default, false, session.Channel, colorOverride: Color.Purple);
     }
 }

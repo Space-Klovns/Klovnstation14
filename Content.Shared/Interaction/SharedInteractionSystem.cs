@@ -19,6 +19,7 @@ using Content.Shared.Inventory;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Item;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Pulling.Components; // KS14
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Physics;
@@ -89,6 +90,11 @@ namespace Content.Shared.Interaction
         // ES START
         [Dependency] private EntityQuery<ESInteractionIgnoreAnchoredInTileComponent> _esInteractQuery = default!; // EphemeralSpace change
         // ES END
+        // KS14 Start
+        [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!;
+        [Dependency] private EntityQuery<Content.Shared._KS14.Planet.KsPlanetSeamProxyComponent> _ksProxyQuery = default!;
+        private readonly List<(System.Numerics.Vector2 Start, System.Numerics.Vector2 End)> _ksWrapPieces = new();
+        // KS14 End
 
         /// <summary>
         /// The collision mask used by default for
@@ -270,6 +276,21 @@ namespace Content.Shared.Interaction
             //is this user trying to pull themself?
             if (userEntity.Value == uid)
                 return false;
+
+            // KS14 start: ctrl-clicking the floor outside combat mode lets go of whatever you pull
+            if (!uid.IsValid() ||
+                (!HasComp<PullableComponent>(uid) && TryComp(uid, out TransformComponent? ksClickedTransform) && ksClickedTransform.Anchored))
+            {
+                if (TryComp<PullerComponent>(userEntity, out var ksPuller) &&
+                    TryComp<PullableComponent>(ksPuller.Pulling, out var ksPulled) &&
+                    !(_combatQuery.TryComp(userEntity, out var ksCombatMode) && ksCombatMode.IsInCombatMode))
+                {
+                    _pullSystem.TryStopPull(ksPuller.Pulling.Value, ksPulled, userEntity);
+                }
+
+                return false;
+            }
+            // KS14 end
 
             if (Deleted(uid))
                 return false;
@@ -594,6 +615,65 @@ namespace Content.Shared.Interaction
             return true;
         }
 
+        // KS14 Start: on a wrapping planet, what stands just across an edge is near, not a planet's width away
+        /// <summary>
+        ///     The copy of <paramref name="other"/> nearest <paramref name="origin"/>, if both are on a planet that wraps;
+        ///         otherwise <paramref name="other"/> as it is.
+        /// </summary>
+        public MapCoordinates KsNearestImage(MapCoordinates origin, MapCoordinates other)
+        {
+            return _ksPlanetWrap.NearestImage(origin, other);
+        }
+
+        /// <summary>
+        ///     Whether a ray from <paramref name="from"/> along <paramref name="translation"/> hits anything
+        ///         <paramref name="predicate"/> does not ignore, and how far along it the nearest hit is. On a wrapping
+        ///         planet it goes on from the opposite edge where it leaves by one, each stretch cast where it really lies:
+        ///         past an edge stand only stand-ins for what is solid just across it, which are left out.
+        /// </summary>
+        private bool KsTryGetFirstHit(MapId mapId,
+            System.Numerics.Vector2 from,
+            System.Numerics.Vector2 translation,
+            int collisionMask,
+            Ignored predicate,
+            out float distance)
+        {
+            distance = 0f;
+            _ksPlanetWrap.SplitAcross(mapId, from, from + translation, _ksWrapPieces);
+            Func<EntityUid, bool> ignored = _ksWrapPieces.Count > 1
+                ? e => _ksProxyQuery.HasComp(e) || predicate(e)
+                : predicate.Invoke;
+            var travelled = 0f;
+
+            for (var i = 0; i < _ksWrapPieces.Count; i++)
+            {
+                var (start, end) = _ksWrapPieces[i];
+                var length = (end - start).Length();
+
+                if (length <= 0f)
+                    continue;
+
+                var ray = new CollisionRay(start, (end - start) / length, collisionMask);
+                var nearest = float.MaxValue;
+
+                foreach (var hit in _broadphase.IntersectRayWithPredicate(mapId, ray, length, ignored, false))
+                {
+                    nearest = MathF.Min(nearest, hit.Distance);
+                }
+
+                if (nearest < float.MaxValue)
+                {
+                    distance = travelled + nearest;
+                    return true;
+                }
+
+                travelled += length;
+            }
+
+            return false;
+        }
+        // KS14 End
+
         /// <summary>
         ///     Traces a ray from coords to otherCoords and returns the length
         ///     of the vector between coords and the ray's first hit.
@@ -612,12 +692,15 @@ namespace Content.Shared.Interaction
             int collisionMask = (int)InRangeUnobstructedMask,
             Ignored? predicate = null)
         {
+            other = KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
             var dir = other.Position - origin.Position;
 
             if (dir.LengthSquared().Equals(0f))
                 return 0f;
 
             predicate ??= _ => false;
+            // KS14 Start: on through the edge of a wrapping planet, to the nearest hit
+            /*
             var ray = new CollisionRay(origin.Position, dir.Normalized(), collisionMask);
             var rayResults = _broadphase.IntersectRayWithPredicate(origin.MapId, ray, dir.Length(), predicate.Invoke, false).ToList();
 
@@ -625,6 +708,9 @@ namespace Content.Shared.Interaction
                 return dir.Length();
 
             return (rayResults[0].HitPos - origin.Position).Length();
+            */
+            return KsTryGetFirstHit(origin.MapId, origin.Position, dir, collisionMask, predicate, out var ksDistance) ? ksDistance : dir.Length();
+            // KS14 End
         }
 
         /// <summary>
@@ -663,6 +749,8 @@ namespace Content.Shared.Interaction
             if (!checkAccess)
                 return true;
 
+            other = KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
+
             var dir = other.Position - origin.Position;
             var length = dir.Length();
 
@@ -681,10 +769,15 @@ namespace Content.Shared.Interaction
                 length = MaxRaycastRange;
             }
 
+            // KS14 Start: on through the edge of a wrapping planet
+            /*
             var ray = new CollisionRay(origin.Position, dir.Normalized(), (int)collisionMask);
             var rayResults = _broadphase.IntersectRayWithPredicate(origin.MapId, ray, length, predicate.Invoke, false).ToList();
 
             return rayResults.Count == 0;
+            */
+            return !KsTryGetFirstHit(origin.MapId, origin.Position, dir.Normalized() * length, (int) collisionMask, predicate, out _);
+            // KS14 End
         }
 
         public bool InRangeUnobstructed(
@@ -761,6 +854,7 @@ namespace Content.Shared.Interaction
             var inRange = true;
             MapCoordinates originPos = default;
             var targetPos = _transform.ToMapCoordinates(otherCoordinates);
+            targetPos = KsNearestImage(_transform.GetMapCoordinates(origin.Owner), targetPos); // KS14: across the edge of a wrapping planet
             Angle targetRot = _transform.GetWorldRotation(otherCoordinates.EntityId) + otherAngle;
 
             // So essentially:
@@ -849,7 +943,7 @@ namespace Content.Shared.Interaction
         {
             var transform = Transform(target);
             var (position, rotation) = _transform.GetWorldPositionRotation(transform);
-            var mapPos = new MapCoordinates(position, transform.MapID);
+            var mapPos = KsNearestImage(origin, new MapCoordinates(position, transform.MapID)); // KS14: across the edge of a wrapping planet
             var combinedPredicate = GetPredicate(origin, target, mapPos, rotation, collisionMask, predicate);
 
             return InRangeUnobstructed(origin, mapPos, range, collisionMask, combinedPredicate);
@@ -870,6 +964,10 @@ namespace Content.Shared.Interaction
             Ignored? predicate = null)
         {
             HashSet<EntityUid> ignored = new();
+            // KS14 Start: what the target is mounted on is looked for where it really stands, which across the edge of a
+            //      wrapping planet is not where it is reached at: the copy of it on the planet, nearest its middle
+            var ksAnchorCoords = _ksPlanetWrap.NearestImage(new MapCoordinates(System.Numerics.Vector2.Zero, targetCoords.MapId), targetCoords);
+            // KS14 End
 
             if (_itemQuery.HasComp(target) && _physicsQuery.TryComp(target, out var physics) && physics.CanCollide)
             {
@@ -904,14 +1002,14 @@ namespace Content.Shared.Interaction
                     ignoreAnchored = angleDelta < wallMount.Arc / 2 || Math.Tau - angleDelta < wallMount.Arc / 2;
                 }
 
-                if (ignoreAnchored && _map.TryFindGridAt(targetCoords, out var gridUid, out var grid))
-                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), targetCoords));
+                if (ignoreAnchored && _map.TryFindGridAt(ksAnchorCoords /* KS14: targetCoords */, out var gridUid, out var grid))
+                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
             }
             // ES START
             else if (_esInteractQuery.HasComp(target))
             {
-                if (_map.TryFindGridAt(targetCoords, out var gridUid, out var grid))
-                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), targetCoords));
+                if (_map.TryFindGridAt(ksAnchorCoords /* KS14: targetCoords */, out var gridUid, out var grid))
+                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
             }
             // ES END
 
@@ -1354,7 +1452,8 @@ namespace Content.Shared.Interaction
         /// <inheritdoc cref="CanAccessViaStorage(Robust.Shared.GameObjects.EntityUid,Robust.Shared.GameObjects.EntityUid)"/>
         public bool CanAccessViaStorage(EntityUid user, EntityUid target, BaseContainer container)
         {
-            if (StorageComponent.ContainerId != container.ID)
+            if (StorageComponent.ContainerId != container.ID
+                && !Content.Shared._KS14.Storage.KsStorageSlotsSystem.IsShownSlot(EntityManager, container) /* KS14: a storage's shown slots are reached through its window too */)
                 return false;
 
             // we don't check if the user can access the storage entity itself. This should be handed by the UI system.

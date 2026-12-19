@@ -1,4 +1,5 @@
 using Content.Server.Construction.Components;
+using Content.Shared._KS14.Construction;
 using Content.Shared.Construction;
 
 namespace Content.Server.Construction;
@@ -17,17 +18,21 @@ public sealed partial class ConstructionSystem
 
     public static void SetEdgeIndex(ConstructionComponent component, int? value) => component.EdgeIndex = value;
 
+    /// <summary>
+    ///     Makes the next interaction go down edge <paramref name="index"/>: from its first step, unless it is the edge
+    ///         already under way.
+    /// </summary>
+    public static void KsSelectEdge(ConstructionComponent component, int index)
+    {
+        if (component.EdgeIndex != index)
+            component.StepIndex = 0;
+
+        component.EdgeIndex = index;
+    }
+
     private void RaiseNodeChangeEvent(EntityUid uid, ConstructionGraphNode? node)
     {
-        var ev = new ConstructionNodeChangedEvent(node);
+        var ev = new KsConstructionNodeChangedEvent(node);
         RaiseLocalEvent(uid, ref ev);
     }
 }
-
-/// <summary>
-///     KS14: Raised on something when its current construction node
-///         is changed.
-/// </summary>
-/// <param name="NewNode">The new node. May be null for various reasons.</param>
-[ByRefEvent]
-public record struct ConstructionNodeChangedEvent(ConstructionGraphNode? NewNode);

@@ -24,6 +24,7 @@ namespace Content.Client.Administration.UI.Tabs.AdminbusTab
 
         protected override void EnteredTree()
         {
+            base.EnteredTree(); // KS14: Required by the engine's control lifecycle.
             var mapSystem = _entityManager.System<SharedMapSystem>();
 
             foreach (var mapId in mapSystem.GetAllMapIds())

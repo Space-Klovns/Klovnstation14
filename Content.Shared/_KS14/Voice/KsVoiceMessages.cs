@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._KS14.Network;
 using Lidgren.Network;
 using Robust.Shared.Network;
@@ -32,6 +33,40 @@ public sealed class KsVoiceFrameMessage : NetMessage
 
     public byte[] Payload = [];
 
+    /// <summary>
+    ///     Whether <see cref="Position"/> is set: the talker is heard through a crew vehicle's hull, from the other
+    ///         side of it than the listener is on, so there is no place on the listener's map that their entity stands.
+    /// </summary>
+    public bool HasPosition;
+
+    /// <summary>
+    ///     Where the talker is heard from, on the map the listener's eye is on: over the vehicle's interior for a
+    ///         listener inside it, or on the world outside, where the talker sits over it, for one outside or one
+    ///         whose view seat has the eye out there. Only with <see cref="HasPosition"/>.
+    /// </summary>
+    public Vector2 Position;
+
+    /// <summary>
+    ///     How far, in tiles, this talker can be heard from <see cref="Position"/>, when that is more than the voice range
+    ///         setting (<c>klovn.voice.range</c>) the client holds: a crew vehicle's intercom carries voice from the hull
+    ///         as far as its own range. Zero is the setting's range. Only with <see cref="HasPosition"/>; clamped on read
+    ///         to <see cref="MaxHullRange"/>.
+    /// </summary>
+    public float HullRange;
+
+    /// <summary>
+    ///     The most a <see cref="HullRange"/> can ask of a client, in tiles. A larger or non-finite value is read as this
+    ///         or as zero.
+    /// </summary>
+    public const float MaxHullRange = 100f;
+
+    /// <summary>
+    ///     A <see cref="HullRange"/> as sent: finite and within <c>0</c> to <see cref="MaxHullRange"/>, since anything
+    ///         else is no range a client should play at.
+    /// </summary>
+    public static float SanitizeHullRange(float range)
+        => float.IsFinite(range) ? Math.Clamp(range, 0f, MaxHullRange) : 0f;
+
     public override void ReadFromBuffer(NetIncomingMessage buffer, IRobustSerializer serializer)
     {
         KsNetMessageLimits.AssertNotReceivedByServer(this);
@@ -40,6 +75,12 @@ public sealed class KsVoiceFrameMessage : NetMessage
         Sequence = buffer.ReadUInt16();
         Codec = (KsVoiceCodec)buffer.ReadByte();
         StreamStart = buffer.ReadBoolean();
+        HasPosition = buffer.ReadBoolean();
+        if (HasPosition)
+        {
+            Position = new Vector2(buffer.ReadFloat(), buffer.ReadFloat());
+            HullRange = SanitizeHullRange(buffer.ReadFloat());
+        }
 
         var length = (int)buffer.ReadUInt16();
         KsNetMessageLimits.AssertAtMost(length, MaxPayloadBytes);
@@ -55,12 +96,20 @@ public sealed class KsVoiceFrameMessage : NetMessage
         buffer.Write(Sequence);
         buffer.Write((byte)Codec);
         buffer.Write(StreamStart);
+        buffer.Write(HasPosition);
+        if (HasPosition)
+        {
+            buffer.Write(Position.X);
+            buffer.Write(Position.Y);
+            buffer.Write(SanitizeHullRange(HullRange));
+        }
+
         buffer.Write((ushort)Payload.Length);
         buffer.Write(Payload);
     }
 
     public override int EstimateBufferSize()
-        => 10 + Payload.Length;
+        => 22 + Payload.Length;
 }
 
 /// <summary>

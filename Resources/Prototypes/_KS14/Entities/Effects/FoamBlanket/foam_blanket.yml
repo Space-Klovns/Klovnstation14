@@ -55,7 +55,7 @@
   parent: KsFoamBlanket
   id: KsFoamBlanketPowder
   name: dry powder
-  description: A
+  description: A heap of dry firefighting powder.
   components:
   - type: Sprite
     sprite: Fluids/powder.rsi

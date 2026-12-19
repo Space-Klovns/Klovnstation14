@@ -10,7 +10,7 @@ namespace Content.Server.NPC.Systems;
 // Turret tracking, lock-on and laser sight hooks for ranged NPCs. Partial so the upstream file stays minimal.
 public sealed partial class NPCCombatSystem
 {
-    [Dependency] private SharedKsTargetLockOnSystem _lockOnSystem = default!;
+    [Dependency] private KsSharedTargetLockOnSystem _lockOnSystem = default!;
     [Dependency] private KsLaserSightSystem _laserSightSystem = default!;
 
     [Dependency] private EntityQuery<KsNpcAimTrackingComponent> _aimTrackingQuery = default!;
@@ -23,10 +23,13 @@ public sealed partial class NPCCombatSystem
     private const double MaxTrackedAngularVelocity = 4d * Math.PI;
 
     /// <summary>
-    ///     Updates the lock-on and the laser sight from the current line-of-sight state.
+    ///     Updates the lock-on, the laser sight and the draw from the current line-of-sight state.
     /// </summary>
     private void KsUpdateSight(EntityUid shooterUid, EntityUid targetUid, bool targetVisible)
     {
+        if (targetVisible)
+            KsNoteDrawSight(shooterUid, targetUid);
+
         if (_targetLockOnQuery.TryComp(shooterUid, out var lockOnComponent))
             _lockOnSystem.UpdateLock((shooterUid, lockOnComponent), targetUid, targetVisible);
 
@@ -55,6 +58,8 @@ public sealed partial class NPCCombatSystem
 
     private void KsOnRangedShutdown(EntityUid shooterUid)
     {
+        KsReleaseFireTurn(shooterUid); // deleted too: its turn is free at once (NPCCombatSystem.Klovn.FireTurn.cs)
+
         if (TerminatingOrDeleted(shooterUid))
             return;
 

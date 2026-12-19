@@ -1,7 +1,7 @@
 
 - type: entity
   name: rubble
-  description: ACKK
+  description: ACKK!
   id: SupplyPodRubble
   components:
   - type: Transform

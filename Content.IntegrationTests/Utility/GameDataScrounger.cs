@@ -172,12 +172,22 @@ public static partial class GameDataScrounger
             if (ignoreList.Contains(dir))
                 continue; // It's all abstract anyway.
 
+            // KS14 start: a Partials folder or .partial.yml file only changes prototypes defined elsewhere. Indexing a fragment would
+            //     overwrite its original's metadata by id, and "- !Remove type: X" puts the tag on the key, so x["type"] throws.
+            if (Path.GetFileName(dir) == Content.Shared._KS14.Prototypes.KsPartialPrototypes.FolderName)
+                continue;
+            // KS14 end
+
             explorationStack.AddRange(Directory.EnumerateDirectories(dir));
 
             foreach (var file in Directory.EnumerateFiles(dir, "*.yml"))
             {
                 if (ignoreList.Contains(file))
                     continue; // It's all abstract anyway.
+
+                // KS14: a partial by file name, skipped like the Partials folders above.
+                if (file.EndsWith(Content.Shared._KS14.Prototypes.KsPartialPrototypes.FileSuffix, StringComparison.Ordinal))
+                    continue;
 
                 foreach (var (kind, id) in IndexPrototypesIn(file))
                 {
@@ -222,6 +232,13 @@ public static partial class GameDataScrounger
                 var entryMapping = (YamlMappingNode)entry;
 
                 var id = entryMapping[IdNode];
+
+                // KS14 start: prototype variants have a mapping for an id, which has no single id to scrounge
+                // TODO: Add handling for prototype variants
+                if (id is YamlMappingNode)
+                    continue;
+                // KS14 end
+
                 var type = entryMapping[TypeNode];
                 var @abstract = false;
                 if (entryMapping.TryGetNode("abstract", out YamlScalarNode? abstractNode))

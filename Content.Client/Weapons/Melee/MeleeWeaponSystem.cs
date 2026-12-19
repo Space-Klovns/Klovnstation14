@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Client.Gameplay;
 using Content.Shared.CCVar;
+using Content.Shared._KS14.Weapons.Melee; // KS14
 using Content.Shared.CombatMode;
 using Content.Shared.Effects;
 using Content.Shared.Hands.Components;
@@ -71,6 +72,7 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         if (!CombatMode.IsInCombatMode(entity) || !Blocker.CanAttack(entity, weapon: (weaponUid, weapon), pure: true /* KS14: added arg, runs every frame */))
         {
             weapon.Attacking = false;
+            _ksSweepHeld = null; // KS14: a held sweep is dropped, not swung later
             return;
         }
 
@@ -135,6 +137,29 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
             return;
         }
 
+        // KS14 start: a sweep-combo weapon's wide swing is held, and swings from where it was pressed when let go
+        if (HasComp<KsSweepComboComponent>(weaponUid))
+        {
+            if (altDown == BoundKeyState.Down)
+            {
+                if (_ksSweepHeld != weaponUid)
+                {
+                    _ksSweepHeld = weaponUid;
+                    RaisePredictiveEvent(new KsSweepStartEvent(GetNetEntity(weaponUid), GetNetCoordinates(coordinates)));
+                }
+
+                return;
+            }
+
+            if (_ksSweepHeld == weaponUid)
+            {
+                _ksSweepHeld = null;
+                ClientHeavyAttack(entity, coordinates, weaponUid, weapon);
+                return;
+            }
+        }
+        // KS14 end
+
         // Heavy attack.
         if (altDown == BoundKeyState.Down)
         {
@@ -148,6 +173,14 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
             ClientHeavyAttack(entity, coordinates, weaponUid, weapon);
             return;
         }
+
+        // KS14 start: weapons held out hit whatever is along them
+        if (useDown == BoundKeyState.Down && HasComp<KsHoldOutMeleeComponent>(weaponUid))
+        {
+            ClientHoldOutAttack(entity, mousePos, coordinates, weaponUid, weapon);
+            return;
+        }
+        // KS14 end
 
         // Light attack
         if (useDown == BoundKeyState.Down)
@@ -193,7 +226,22 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
 
         // This should really be improved. GetEntitiesInArc uses pos instead of bounding boxes.
         // Server will validate it with InRangeUnobstructed.
+        // KS14 start: a held sweep hits everything between where it started and where it is let go
+        /*
         var entities = GetNetEntityList(ArcRayCast(userPos, direction.ToWorldAngle(), component.Angle, distance, userXform.MapID, user).ToList());
+        */
+        var arcAngle = direction.ToWorldAngle();
+        var arcWidth = component.Angle;
+
+        if (_ksSweepCombo.TryGetSweep(meleeUid, arcAngle, out var sweepCentre, out var sweepArc))
+        {
+            arcAngle = sweepCentre;
+            arcWidth = new Angle(Math.Abs(sweepArc.Theta));
+            distance = component.Range;
+        }
+
+        var entities = GetNetEntityList(ArcRayCast(userPos, arcAngle, arcWidth, distance, userXform.MapID, user).ToList());
+        // KS14 end
         RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities.GetRange(0, Math.Min(MaxTargets, entities.Count)), GetNetCoordinates(coordinates)));
     }
 

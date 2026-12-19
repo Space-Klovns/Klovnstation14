@@ -57,12 +57,10 @@
       - id: ClothingUniformJumpskirtMedicalDoctor #KS14 end
     - id: ChemistryBottleLaughter # Widely recognized as the best medicine :o)
       prob: 0.01
-    - id: PlushieLizardJobMedicaldoctor
-      prob: 0.02
-    - id: PlushieLizardJobMedicalintern
-      prob: 0.02
-    - id: PlushieLizardJobPsychologist
-      prob: 0.02
+    # KS14: Removed slop plushies
+    - id: KsClothingNeckArmbandMedical # KS14
+      prob: 0.3
+    - id: KsSurgeryTrayFilled # KS14: every doctor gets a surgery tray
 
 - type: entity
   parent: LockerMedical
@@ -139,8 +137,8 @@
       - id: RollerBedSpawnFolded
       - id: CheapRollerBedSpawnFolded
       - id: EmergencyRollerBedSpawnFolded
-    - id: PlushieLizardJobParamedic
-      prob: 0.02
+    # KS14: Removed slop plushies
+    - id: KsClothingNeckArmbandEmt # KS14
 
 - type: entity
   parent: LockerParamedic

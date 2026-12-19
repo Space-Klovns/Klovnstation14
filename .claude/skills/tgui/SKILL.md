@@ -58,9 +58,11 @@ Window contents sit 6px in from the window edge: `Margin = new Thickness(6f)` on
 | `StyleableSection` | `KsTguiStyleableSection` | Section title + padded content with no background; `TitleColor`, `LineColor` |
 | `Collapsible` | `KsTguiCollapsible` | `Title`, `Open`, `Color`, `Icon`, `Buttons`, `ChildMarginTop`. Fluid header button with a chevron; XAML children are the content |
 | `LabeledList` | `KsTguiLabeledList`, `KsTguiLabeledListItem`, `KsTguiLabeledListDivider` | `AddItem(label, text, color)`; `Buttons` slot (right-aligned in its column). The label gets tgui's `:` automatically (not doubled if written; `Colon = false` for a label tg would pass as a component). Cells share a text baseline like `td`s (`VerticalAlign`: Baseline/Top/Middle/Bottom), value starts at `max(label + 12, 60)`. `AddDivider(size)`, `LabelWrap`, `TextAlign`, `Tooltip` (dotted underline + engine tooltip). Put it inside a Section |
+| text wider than the column it hangs under (a knob's number under its dial) | `KsTguiSpillBox`, `KsTguiSpill.Span` | The box is only as wide as `Core`; the `Spill` row under it (`Gap` between) is centred on the core and spills at both sides under the neighbours, not widening the column. A control that arranges the row itself (`KsTguiKnob`) takes the left and width from `KsTguiSpill.Span(coreWidth, childWidth)`. Nothing clips the spill, so keep that row free beside the box |
 | `NoticeBox` | `KsTguiNoticeBox` | `NoticeColor` (every tg colour name; Info/Success/Warning/Danger are blue/green/orange/red; black text on Yellow/White, white stripes on Black). `Spaced = true` adds tg's 6px margin-bottom (off by default, because boxes in a separated BoxContainer already have that gap) |
 | `Button` | `KsTguiButton` | `: Button`. `Icon`, `IconPosition`, `IconRotation`, `IconSpin`, `IconSize`, `IconColor`, `IconRegular`, `Color`, `Compact`, `Fluid`, `Circular`, `EllipsisText`, `VerticalAlignContent`, `Strikethrough`, `Selected`. Text is left aligned like tg (`LeftAligned = false` for `textAlign="center"`). The 2px right margin is dropped for fluid and last-child buttons, and the 2px bottom one in a horizontal box (tg's inline buttons share a baseline, so margin-bottom never shortens one); plain `Button`/`OptionButton` get only the right margin from the sheet. Transparent + selected is a clear button with green text (Button.Checkbox), not a green slab |
 | `Button.Checkbox` / `.Confirm` / `.Input` | `KsTguiCheckboxButton`, `KsTguiConfirmButton`, `KsTguiInputButton` | Subclasses of `KsTguiButton`; `Toggled`, `Confirmed` (blur = keyboard focus lost disarms), `Committed` |
+| 3x3 arrow pad (`LaunchpadConsole.tsx`'s `LaunchpadButtonPad`) | `KsTguiDirectionPad` | A `GridContainer` of `KsTguiButton`s, north up: `arrow-up`/`-down`/`-left`/`-right`, diagonals the straight ones at `IconRotation` 45 as tg, 6px apart under both themes (4px gap plus each button's 2px tgui margin; a hidden last child keeps all eight one size). `OnDirectionPressed` gives a `Vector2i` (X east, Y north; the middle is (0, 0)). `CentreText`/`CentreIcon` (empty: no middle button, its cell kept), `SetDirectionDisabled`, `SetAllDisabled`, `GetButton` for tests. Baron styles it through its button rules. Copied from tgstation e6c9da8511c11d6bb696a306685885e972a079ca. `KsTguiDirectionPadTest` |
 | `Button` on an item slot | `KsTguiItemSlotButton` | `: KsTguiButton`. `Filled`, `SlotId`. Eject while filled, Insert while empty, never disabled |
 | `Icon` | `KsTguiIcon`, `KsTguiIcons`, `KsTguiIconStack` | FA6 Solid glyphs, `Regular = true` for tg's `-o` names (`SquareO`, `CheckSquareO`), `Rotation`, `Spin` (2s/turn). Add a `const string` when one is missing |
 | `Tabs` | `KsTguiTabs`, `KsTguiTabItem` | Vertical too. `Count` is the badge. The Section-coloured strip, 6px bottom gap and in-Section -6px margins are as tg; the indicator grows from the middle over 200ms. Use this, not the engine `TabContainer`, in a ported window. `KsTguiTabItem.Attention` is tg's `textColor='yellow'` for a tab with something waiting (requests to answer, goods to collect): yellow text while unselected, yellow text and indicator while selected. Set it from the same count as the badge (`tab.Attention = pending > 0`), never a hardcoded `SelectedColor`; it wins over `SelectedColor`. Leave it off tabs whose badge is only a total or an unread counter (chat pages) |
@@ -121,7 +123,7 @@ dark overlays on near-base content only. A light colour over varied content, or 
 ## Porting a tgui interface 1:1
 
 **Both themes open the port**: the BUI's choice reads `KsTguiTheme.UsePortedWindows()` (always true), and Baron skins
-the control library through `KsBaronUiSheetlet.Tgui.cs` (tinted button_3 per colour, green selected, flat notice colours, a
+the control library through `KsBaronUiSheetlet.Tgui.cs` (button_3 tinted so its face is the tgui colour of each state, `KsBaronUiSheetlet.FaceTintOf`, with tg's dimmed text when disabled; green selected, flat notice colours, a
 section title line, Baron colours for the self-drawing controls). A port must therefore work under Baron too: no class that only
 the tgui sheet styles may carry meaning on its own, and `KsBaronPortedWindowUIController` adds Baron's taller header to a stated
 height when the window opens (a window that restates its height later adds `KsBaronPortedWindowUIController.ExtraHeight(this)`).
@@ -273,12 +275,12 @@ sendButton.ToolTip = canSend ? null : Loc.GetString("ks-tgui-example-shuttle-awa
 ### Colour, text, tooltips
 
 - Colour carries **state**: label for captions and prompts, good/average/bad for a state word, never decoration. Raw colours are for
-  data that has a colour (a reagent, damage type, department, wire): 72 of 651 files contain any hex. Functional panels set no
-  background (99 `backgroundColor` in 63 files: swatches, previews, splash pages).
+  data that has a colour (a reagent, damage type, department, wire): only about a tenth of tg's interfaces contain any hex. Functional panels set no
+  background (the few that do are swatches, previews and splash pages).
 - Text is left aligned. Centre only modal buttons, a `KsTguiNoticeBox` and an empty-state message.
-- Units follow the value with a space (`101 kPa`). A figure that changes while open is a `KsTguiAnimatedNumber` (38 uses in tg), or
+- Units follow the value with a space (`101 kPa`). A figure that changes while open is a `KsTguiAnimatedNumber` (common in tg), or
   `KsTguiButton.ShowNumber` on a button. SI scaling is `formatPower`/`formatSiUnit` (`reference/tgui-core/dist/common/format.js`).
-- Type over 24px is one emphasised readout, not a heading (43 of 651 files, a quarter of them antagonist greetings).
+- Type over 24px is one emphasised readout, not a heading (rare in tg, often an antagonist greeting).
 - Tooltips explain (why disabled, what an icon does, a limit); they never repeat the label. They are automatic here.
 
 ### The hazard stripe effect
@@ -388,6 +390,17 @@ ejectButton.Filled = state.OutputContainer is not null;
 
 // not this - an Eject nobody can press, so the player must go and use the item on the machine
 ejectButton.Disabled = state.OutputContainer is null;
+```
+
+**An eight-way pad** (tg's launchpad console). Each press gives the direction, X east and Y north:
+
+```xml
+<tg:KsTguiDirectionPad Name="NudgePad" VerticalAlignment="Bottom" ToolTip="{Loc 'ks-mortar-window-nudge-tooltip'}"/>
+```
+```csharp
+NudgePad.OnDirectionPressed += direction => Move(new Vector2(direction.X, direction.Y));
+NudgePad.CentreText = "R"; // optional middle button, raising (0, 0)
+NudgePad.SetDirectionDisabled(new Vector2i(0, 1), true);
 ```
 
 **Spacing comes from tgui's units.**
@@ -502,7 +515,7 @@ Nanotrasen, Syndicate or Wizard.
 ```csharp
 // do this: FancyWindow has the property; any other window (a DefaultWindow, as StoreMenu is) uses the extension
 window.KsTheme = KsTguiWindowTheme.Syndicate;
-storeMenu.SetKsTheme(KsTguiWindowTheme.Wizard);   // KsTguiWindowThemes, in Content.Client._KS14.Tgui
+storeMenu.KsSetTheme(KsTguiWindowTheme.Wizard);   // KsTguiWindowThemes, in Content.Client._KS14.Tgui
 
 // not this: the sheet is replaced and nothing remembers why, so the toggle, a rebuild and a reopened window all lose it
 window.Stylesheet = stylesheetManager.KsGetThemedSheet(KsTguiWindowTheme.Syndicate);
@@ -512,7 +525,7 @@ window.Stylesheet = stylesheetManager.KsGetThemedSheet(KsTguiWindowTheme.Syndica
   `KsTguiAdminWindows.WindowTypes` (by exact type, so upstream's and the engine's windows need no edit; a private nested
   window goes in `NestedWindowTypeNames`). `KsTguiChromeUIController.SyncWindow` applies it as a window opens. Put a window
   there only if no regular player is shown it. A plain `DefaultWindow` that has to be admin-themed (the player's ahelp) is
-  given `SetKsTheme` where it is made. admin.scss sets `--candystripe-even` too, which no other theme does, so
+  given `KsSetTheme` where it is made. admin.scss sets `--candystripe-even` too, which no other theme does, so
   `KsTguiThemePalette.CandystripeEven` is clear by default and the stripe controls draw it when it is not.
 - **Data-driven for stores**: `StoreComponent.KsUiTheme` (`ksUiTheme:`, default Syndicate), read by `StoreBoundUserInterface`.
   Say it in a `Partials/` prototype (`Prototypes/_KS14/Store/Partials/ui_theme.yml`), not by editing the upstream file.

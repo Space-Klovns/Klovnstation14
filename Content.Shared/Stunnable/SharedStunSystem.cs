@@ -38,6 +38,7 @@ public abstract partial class SharedStunSystem : EntitySystem
     [Dependency] protected SharedDoAfterSystem DoAfter = default!;
     [Dependency] protected SharedStaminaSystem Stamina = default!;
     [Dependency] private StatusEffectsSystem _status = default!;
+    [Dependency] private Content.Shared._KS14.Sleep.KsSleepFallSystem _ksSleepFall = default!; // KS14
 
     public override void Initialize()
     {
@@ -74,6 +75,13 @@ public abstract partial class SharedStunSystem : EntitySystem
 
     private void OnAttemptInteract(Entity<StunnedComponent> ent, ref InteractionAttemptEvent args)
     {
+        // KS14 start: a Stopping StunnedComponent (mid-un-stun) must not cancel the attempt; the
+        // cancellation cascades through VehicleOperatorComponent -> CanOperate -> UpdateCanMove and
+        // re-locks CanMove=false for a pilot inside a vehicle, so the mech can't move until re-boarding.
+        if (ent.Comp.LifeStage > ComponentLifeStage.Running)
+            return;
+        // KS14 end
+
         args.Cancelled = true;
     }
 
@@ -105,7 +113,7 @@ public abstract partial class SharedStunSystem : EntitySystem
     private void OnStunShutdown(Entity<StunnedComponent> ent, ref ComponentShutdown args)
     {
         // This exists so the client can end their funny animation if they're playing one.
-        UpdateCanMove(ent, ent.Comp, args);
+        Blocker.UpdateCanMove(ent.Owner);
         Appearance.RemoveData(ent, StunVisuals.SeeingStars);
     }
 
@@ -361,6 +369,11 @@ public abstract partial class SharedStunSystem : EntitySystem
         if (GameTiming.ApplyingState)
             return;
 
+        // KS14 start: falling asleep, they fall with a thud everyone hears, themselves included
+        if (HasComp<Content.Shared.Bed.Sleep.ForcedSleepingStatusEffectComponent>(entity))
+            _ksSleepFall.FallAsleep(args.Target);
+        // KS14 end
+
         // If you make something that shouldn't crawl, crawl, that's your own fault.
         if (entity.Comp.Crawl)
             Crawl(args.Target, null, true, true, drop: entity.Comp.Drop);
@@ -390,11 +403,17 @@ public abstract partial class SharedStunSystem : EntitySystem
 
     private void OnAttempt(EntityUid uid, StunnedComponent stunned, CancellableEntityEventArgs args)
     {
+        if (stunned.LifeStage > ComponentLifeStage.Running) // KS14: guard, see OnAttemptInteract
+            return;
+
         args.Cancel();
     }
 
     private void OnEquipAttempt(EntityUid uid, StunnedComponent stunned, IsEquippingAttemptEvent args)
     {
+        if (stunned.LifeStage > ComponentLifeStage.Running) // KS14: guard, see OnAttemptInteract
+            return;
+
         // is this a self-equip, or are they being stripped?
         if (args.User == uid)
             args.Cancel();
@@ -402,6 +421,9 @@ public abstract partial class SharedStunSystem : EntitySystem
 
     private void OnUnequipAttempt(EntityUid uid, StunnedComponent stunned, IsUnequippingAttemptEvent args)
     {
+        if (stunned.LifeStage > ComponentLifeStage.Running) // KS14: guard, see OnAttemptInteract
+            return;
+
         // is this a self-equip, or are they being stripped?
         if (args.User == uid)
             args.Cancel();

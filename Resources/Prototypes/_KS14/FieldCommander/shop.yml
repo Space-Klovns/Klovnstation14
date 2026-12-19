@@ -30,11 +30,11 @@
   - type: CMAutomatedVendor
     pointsType: KsFieldCommander
     sections:
-    - name: Equipment
+    - name: ks-cm-vendor-section-equipment
       entries:
       - id: KsDistressBeacon # a replacement for a lost one
         points: 0
-    - name: Fire Support
+    - name: ks-cm-vendor-section-fire-support
       entries:
       - id: KsFlatpackBallisticTurretNanotrasenRequisition
         points: 200
@@ -44,7 +44,7 @@
         points: 450
       - id: KsFlatpackBallisticTurretNanotrasenHeavy
         points: 500
-    - name: Explosives
+    - name: ks-cm-vendor-section-explosives
       entries:
       - id: GrenadeStinger
         points: 40

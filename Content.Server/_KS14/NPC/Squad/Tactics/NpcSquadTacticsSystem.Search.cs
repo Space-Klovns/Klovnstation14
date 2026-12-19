@@ -28,6 +28,12 @@ public sealed partial class NpcSquadTacticsSystem
     private const float SearchPointSpacing = 1.5f;
 
     /// <summary>
+    ///     How much further than <see cref="NpcSquadTacticsSystem.OrderRange"/> from a spot that has to be got to (a disturbance's,
+    ///         <see cref="IsDisturbanceSpot"/>) still counts as there: a member sent to it stops at the edge of the order's range.
+    /// </summary>
+    private const float SearchReachSlack = 0.5f;
+
+    /// <summary>
     ///     How far apart, in tiles, members sweeping the room try to keep the tiles they head for, so they spread out
     ///         rather than all walking to the same corner.
     /// </summary>
@@ -91,7 +97,7 @@ public sealed partial class NpcSquadTacticsSystem
             return;
         }
 
-        if (settings.CanStackUp && _members.Count >= 2 && hunt.Entrances.Count > 0 && !anyoneInside)
+        if (settings.CanStackUp && _members.Count >= settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
         {
             SetPhase(hunt, NpcHuntPhase.Stage, now);
             AssignEntrances(hunt, settings);
@@ -203,28 +209,14 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     The spots worth checking one at a time, most likely first: lockers anyone believes it is in, then every other
-    ///         closed locker it could have got into, then where it should be by now and where it was last seen. The rest
-    ///         of the room is swept.
+    ///     Where to look for lockers: the middle of the hunt's room and the radius that takes it in, or around
+    ///         <paramref name="predictedMapCoordinates"/> if it was not lost in a room.
     /// </summary>
-    private void BuildSearchPoints(EntityUid walkerUid, NpcHunt hunt, Entity<MapGridComponent>? grid, NpcSquadTacticsSettings settings)
+    private void GetSearchArea(NpcHunt hunt, Entity<MapGridComponent>? grid, NpcSquadTacticsSettings settings, MapCoordinates predictedMapCoordinates, out MapCoordinates searchCenter, out float searchRadius)
     {
-        var lastKnownMapCoordinates = _transformSystem.ToMapCoordinates(hunt.LastKnownCoordinates);
-        var predictedMapCoordinates = _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates);
-
-        // Lockers a member saw it get into, or vanish beside.
-        foreach (var memberUid in _members)
-        {
-            if (hunt.TargetUid is { } targetUid &&
-                _npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) &&
-                contact.State is NpcContactState.Concealed or NpcContactState.Suspected &&
-                contact.ContainerUid is { } believedStorageUid)
-                AddLockerPoint(hunt, believedStorageUid);
-        }
-
         // Every closed locker in the room, or near where it was lost if it was not lost in a room.
-        var searchCenter = predictedMapCoordinates;
-        var searchRadius = settings.SearchRadius;
+        searchCenter = predictedMapCoordinates;
+        searchRadius = settings.SearchRadius;
 
         if (grid is { } gridEntity && hunt.RoomTiles.Count > 0)
         {
@@ -245,37 +237,78 @@ public sealed partial class NpcSquadTacticsSystem
                 searchRadius = MathF.Max(searchRadius, (_mapSystem.TileCenterToVector(gridEntity, tile) - center).Length() + 1f);
             }
         }
+    }
 
-        _nearbyStorages.Clear();
-        _entityLookupSystem.GetEntitiesInRange(searchCenter, searchRadius, _nearbyStorages, LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained);
+    /// <summary>
+    ///     Adds to <see cref="_lockers"/> every <typeparamref name="T"/> in the search area that <paramref name="isWorth"/>
+    ///         says is worth a look and is by the room, with its distance from where the hostile was last seen.
+    /// </summary>
+    private void AddHidingPlaces<T>(HashSet<Entity<T>> nearby,
+        NpcSearchPointKind kind,
+        NpcHunt hunt,
+        Entity<MapGridComponent>? grid,
+        MapCoordinates searchCenter,
+        float searchRadius,
+        MapCoordinates lastKnownMapCoordinates,
+        Func<Entity<T>, bool> isWorth) where T : IComponent
+    {
+        nearby.Clear();
+        _entityLookupSystem.GetEntitiesInRange(searchCenter, searchRadius, nearby, LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained);
 
-        _lockers.Clear();
-        foreach (var storage in _nearbyStorages)
+        foreach (var place in nearby)
         {
-            if (storage.Comp.Open ||
-                !_entityStorageSystem.CanOpen(walkerUid, storage.Owner, silent: true) ||
-                grid is { } roomGrid && hunt.RoomTiles.Count > 0 && !IsByRoom(hunt, roomGrid, storage.Owner))
+            if (!isWorth(place) ||
+                grid is { } roomGrid && hunt.RoomTiles.Count > 0 && !IsByRoom(hunt, roomGrid, place.Owner))
                 continue;
 
-            var storageMapPosition = _transformSystem.GetMapCoordinates(storage.Owner).Position;
-            _lockers.Add((storage.Owner, NpcSearchPointKind.Locker, (storageMapPosition - lastKnownMapCoordinates.Position).LengthSquared()));
+            var placeMapPosition = _transformSystem.GetMapCoordinates(place.Owner).Position;
+            _lockers.Add((place.Owner, kind, (placeMapPosition - lastKnownMapCoordinates.Position).LengthSquared()));
         }
+    }
+
+    /// <summary>
+    ///     The spots worth checking one at a time, most likely first: lockers anyone believes it is in, then every other
+    ///         closed locker it could have got into, then where it should be by now and where it was last seen. The rest
+    ///         of the room is swept.
+    /// </summary>
+    private void BuildSearchPoints(EntityUid walkerUid, NpcHunt hunt, Entity<MapGridComponent>? grid, NpcSquadTacticsSettings settings)
+    {
+        var lastKnownMapCoordinates = _transformSystem.ToMapCoordinates(hunt.LastKnownCoordinates);
+        var predictedMapCoordinates = _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates);
+
+        // Lockers a member saw it get into, or vanish beside.
+        foreach (var memberUid in _members)
+        {
+            if (hunt.TargetUid is { } targetUid &&
+                _npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) &&
+                contact.State is NpcContactState.Concealed or NpcContactState.Suspected &&
+                contact.ContainerUid is { } believedStorageUid)
+                AddLockerPoint(hunt, believedStorageUid);
+        }
+
+        GetSearchArea(hunt, grid, settings, predictedMapCoordinates, out var searchCenter, out var searchRadius);
+
+        _lockers.Clear();
+        AddHidingPlaces(_nearbyStorages,
+            NpcSearchPointKind.Locker,
+            hunt,
+            grid,
+            searchCenter,
+            searchRadius,
+            lastKnownMapCoordinates,
+            storage => !storage.Comp.Open && _entityStorageSystem.CanOpen(walkerUid, storage.Owner, silent: true));
 
         // Disposal units anyone could tell something might be in: lit up full, or with no power to light up at all.
         if (settings.SearchOccupiedDisposals || settings.SearchUnpoweredDisposals)
         {
-            _nearbyDisposals.Clear();
-            _entityLookupSystem.GetEntitiesInRange(searchCenter, searchRadius, _nearbyDisposals, LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained);
-
-            foreach (var disposal in _nearbyDisposals)
-            {
-                if (!IsDisposalWorthSearching(disposal, settings) ||
-                    grid is { } roomGrid && hunt.RoomTiles.Count > 0 && !IsByRoom(hunt, roomGrid, disposal.Owner))
-                    continue;
-
-                var disposalMapPosition = _transformSystem.GetMapCoordinates(disposal.Owner).Position;
-                _lockers.Add((disposal.Owner, NpcSearchPointKind.Disposal, (disposalMapPosition - lastKnownMapCoordinates.Position).LengthSquared()));
-            }
+            AddHidingPlaces(_nearbyDisposals,
+                NpcSearchPointKind.Disposal,
+                hunt,
+                grid,
+                searchCenter,
+                searchRadius,
+                lastKnownMapCoordinates,
+                disposal => IsDisposalWorthSearching(disposal, settings));
         }
 
         _lockers.Sort((a, b) => a.DistanceSquared.CompareTo(b.DistanceSquared));
@@ -490,7 +523,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             if (!point.Cleared)
-                point.Cleared = IsSearched(point, settings);
+                point.Cleared = IsSearched(point, settings, mustReach: IsDisturbanceSpot(hunt, point));
 
             if (point.Cleared)
             {
@@ -538,7 +571,7 @@ public sealed partial class NpcSquadTacticsSystem
         //      Watching from back there watched nothing, and left one member to search alone with the rest stood about.
         if (!CanWatchSearch(hunt, memberUid, settings))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, HoldAreaRange, null, now);
+            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, settings.HoldAreaRange, null, now);
             return;
         }
 
@@ -578,9 +611,20 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     Whether any member has had a good look at <paramref name="point"/>.
+    ///     Whether <paramref name="point"/> is the spot of a disturbance: where something was heard, or where the squad was sent
+    ///         (a Field Commander's orders come as disturbances), with no hostile to be seen there. Seeing it from the doorway says
+    ///         nothing about what is there, and a squad that only looked at it ended its hunt at the door, or at a hole it had just
+    ///         blown, and was held there.
     /// </summary>
-    private bool IsSearched(NpcHuntSearchPoint point, NpcSquadTacticsSettings settings)
+    private static bool IsDisturbanceSpot(NpcHunt hunt, NpcHuntSearchPoint point)
+    {
+        return hunt.TargetUid == null && point.Kind is NpcSearchPointKind.Predicted or NpcSearchPointKind.LastKnown;
+    }
+
+    /// <summary>
+    ///     Whether any member has had a good look at <paramref name="point"/>, or with <paramref name="mustReach"/>, has got to it.
+    /// </summary>
+    private bool IsSearched(NpcHuntSearchPoint point, NpcSquadTacticsSettings settings, bool mustReach = false)
     {
         // No seeing into one: searched once a member has emptied it, or it is gone.
         if (point.Kind == NpcSearchPointKind.Disposal)
@@ -604,7 +648,12 @@ public sealed partial class NpcSquadTacticsSystem
 
         foreach (var memberUid in _members)
         {
-            if (SeesClearly(_transformSystem.GetMapCoordinates(memberUid), pointMapCoordinates, settings))
+            var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
+
+            if (mustReach
+                    ? memberMapCoordinates.MapId == pointMapCoordinates.MapId &&
+                      (pointMapCoordinates.Position - memberMapCoordinates.Position).Length() <= OrderRange + SearchReachSlack
+                    : SeesClearly(memberMapCoordinates, pointMapCoordinates, settings))
                 return true;
         }
 

@@ -1,6 +1,6 @@
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\objects.yml
 ent-ClothingBeltQuiverTiderfall = quiver
-    .desc = Can hold up to 16 arrows, and fits snug around your waist.
+    .desc = A quiver for arrows, snug around your waist.
     .suffix = filled
 
 # Resources\Prototypes\_KS14\Scenarios\Tiderfall\objects.yml

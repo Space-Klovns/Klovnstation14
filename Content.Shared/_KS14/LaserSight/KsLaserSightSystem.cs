@@ -21,4 +21,16 @@ public sealed partial class KsLaserSightSystem : EntitySystem
         entity.Comp.Enabled = enabled;
         Dirty(entity.Owner, entity.Comp);
     }
+
+    public void SetColor(Entity<KsLaserSightComponent?> entity, Color color)
+    {
+        if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
+            return;
+
+        if (entity.Comp.Color == color)
+            return;
+
+        entity.Comp.Color = color;
+        Dirty(entity.Owner, entity.Comp);
+    }
 }

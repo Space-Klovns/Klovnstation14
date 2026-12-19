@@ -4,23 +4,28 @@ uplink-ammo-bundle-name = Набор боеприпасов
 
 uplink-estoc-ammo-desc = Винтовочный магазин на 25 патронов. Совместим с марксманской винтовкой Эсток.
 
-uplink-estoc-ammo-name = Винтовочный магазин (.20 винтовочный)
+# KS14: .20 винтовочный -> real calibre
+uplink-estoc-ammo-name = Винтовочный магазин (5,56x45 мм)
 
 uplink-magazine-bulldog-pellet-desc = Магазин для дробовика, наполненный восемью дробовыми патронами. Совместим с Бульдогом.
 
-uplink-magazine-bulldog-pellet-name = Барабанный магазин (.50 дробь)
+# KS14: .50 дробь -> real calibre
+uplink-magazine-bulldog-pellet-name = Барабанный магазин (12 калибр, дробь)
 
 uplink-magazine-bulldog-slug-desc = Магазин для дробовика, наполненный восемью пулевыми патронами. Совместим с Бульдогом.
 
-uplink-magazine-bulldog-slug-name = Барабанный магазин (.50 пуля)
+# KS14: .50 пуля -> real calibre
+uplink-magazine-bulldog-slug-name = Барабанный магазин (12 калибр, пуля)
 
 uplink-mosin-ammo-desc = Коробка с 60 патронами для резервной винтовки.
 
-uplink-mosin-ammo-name = Коробка патронов (.30 винтовочные)
+# KS14: .30 винтовочные -> real calibre
+uplink-mosin-ammo-name = Коробка патронов (7,62x39 мм)
 
 uplink-pistol-magazine-c20r-desc = Магазин ПП на 30 патронов. Совместим с C-20r.
 
-uplink-pistol-magazine-c20r-name = Магазин ПП (.35 авто)
+# KS14: .35 авто -> real calibre
+uplink-pistol-magazine-c20r-name = Магазин ПП (9x19 мм)
 
 uplink-pistol-magazine-caseless-desc = Пистолетный магазин на 10 патронов. Совместим с "Коброй".
 
@@ -28,8 +33,10 @@ uplink-pistol-magazine-caseless-name = Пистолетный магазин (.2
 
 uplink-pistol-magazine-desc = Пистолетный магазин на 10 патронов. Совместим с "Гадюкой".
 
-uplink-pistol-magazine-name = Пистолетный магазин (.35 авто)
+# KS14: .35 авто -> real calibre
+uplink-pistol-magazine-name = Пистолетный магазин (9x19 мм)
 
 uplink-sniper-ammo-desc = Коробка с 10 патронами для снайперской винтовки Христов.
 
-uplink-sniper-ammo-name = Коробка патронов (.60 крупнокалиберные)
+# KS14: .60 крупнокалиберные -> real calibre
+uplink-sniper-ammo-name = Коробка патронов (12,7x99 мм)

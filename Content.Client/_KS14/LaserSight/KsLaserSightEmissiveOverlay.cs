@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.OverlayZIndex;
 using Content.Client.Light;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -8,15 +9,18 @@ namespace Content.Client._KS14.LaserSight;
 
 /// <summary>
 ///     Draws every laser sight into the light target with the <c>Emissive</c> shader, so it glows in darkness.
-///         Follows <see cref="Content.Client._KS14.Emissive.EmissiveOverlay"/>.
+///         Follows <see cref="Content.Client._KS14.Emissive.EmissiveOverlay"/>. Infrared beams are among them only
+///         while this client's night vision effect is working (<see cref="KsLaserSightOverlaySystem.ViewerSeesInfrared"/>
+///         filters <see cref="KsLaserSightOverlaySystem.Segments"/> for every pass), so their glow is only ever lit
+///         for a viewer who sees the beam; the beam itself is drawn unshaded by <see cref="KsLaserSightInfraredOverlay"/>.
 /// </summary>
 public sealed partial class KsLaserSightEmissiveOverlay : Overlay
 {
     private static readonly ProtoId<ShaderPrototype> Shader = "Emissive";
 
-    // Shares EmissiveOverlay's slot (+2): +3 tied with LightBlurOverlay (-8), and the overlay sort is unstable on
-    //      ties, so the glow could be drawn after the blur. Strictly between Roof (-10) and LightBlur (-8).
-    public const int ContentZIndex = BeforeLightTargetOverlay.ContentZIndex + 2;
+    // Has to be before LightBlurOverlay in BeforeLightingZIndex: a tie with it was unstable, so the glow could be drawn
+    //      after the blur.
+    public static readonly int ContentZIndex = BeforeLightingZIndex.LaserSightEmissive.ToZIndex();
 
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private KsLaserSightOverlaySystem _laserSightOverlaySystem = default!;

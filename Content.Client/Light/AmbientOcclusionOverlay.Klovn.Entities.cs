@@ -1,11 +1,11 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Client._KS14.Light;
 using Content.Client.Graphics;
 using Content.Shared.Placeable;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Utility;
-using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -29,9 +29,6 @@ public sealed partial class AmbientOcclusionOverlay
 
     // A pile of items blurs into one blob: past the first few on a tile, another silhouette changes nothing visible.
     private const int MaxItemsPerTile = 10;
-
-    // Barely visible sprites (faded wallmounts, cloaked things) cast nothing visible either.
-    private const float MinCasterAlpha = 0.1f;
 
     // Items drawn so far this frame per world tile, for MaxItemsPerTile.
     private readonly Dictionary<Vector2i, int> _itemsPerTile = new();
@@ -82,17 +79,18 @@ public sealed partial class AmbientOcclusionOverlay
             return;
 
         var spriteSystem = _entManager.System<SpriteSystem>();
+        var casterSystem = _entManager.System<KsAmbientOcclusionCasterSystem>();
         worldHandle.UseShader(_proto.Index(SilhouetteShader).Instance());
 
         foreach (var (uid, casterComponent, transformComponent) in _cachedCasters)
         {
-            if (!_spriteQuery.TryComp(uid, out var spriteComponent)
-                || !spriteComponent.Visible
-                || spriteComponent.DrawDepth >= KsAmbientOcclusionCasterSystem.MinEffectDrawDepth
-                || spriteComponent.Color.A < MinCasterAlpha)
+            if (!_spriteQuery.TryComp(uid, out var spriteComponent))
                 continue;
 
             var spriteEntity = new Entity<SpriteComponent>(uid, spriteComponent);
+            if (!casterSystem.CastsOcclusion(spriteEntity))
+                continue;
+
             var (worldPosition, worldRotation) = transformSystem.GetWorldPositionRotation(transformComponent);
 
             if (casterComponent.IsItem)
@@ -139,9 +137,8 @@ public sealed partial class AmbientOcclusionOverlay
     /// </summary>
     /// <returns>Whether any layer was drawn; a sprite whose every layer is unshaded draws none.</returns>
     /// <remarks>
-    ///     Not <see cref="SpriteSystem.RenderSprite"/>: that sets the handle's transform per layer, discarding the
-    ///     world-to-target matrix, so everything lands outside the target. This is its layer loop minus layer
-    ///     shaders and colours, which the silhouette doesn't want anyway.
+    ///     The layer loop of <see cref="SpriteSystem.RenderSprite"/> (<see cref="KsSpriteLayerDraw"/>) minus layer shaders
+    ///     and colours, which the silhouette doesn't want anyway.
     /// </remarks>
     private static bool DrawSilhouette(
         DrawingHandleWorld worldHandle,
@@ -153,12 +150,9 @@ public sealed partial class AmbientOcclusionOverlay
         Matrix3x2 worldToTargetMatrix)
     {
         var spriteComponent = spriteEntity.Comp;
-        var angle = (worldRotation + eyeRotation).Reduced().FlipPositive();
-        var cardinal = spriteComponent is { NoRotation: false, SnapCardinals: true } ? angle.RoundToCardinalAngle() : Angle.Zero;
-        var entityMatrix = Matrix3Helpers.CreateTransform(worldPosition, spriteComponent.NoRotation ? -eyeRotation : worldRotation - cardinal);
-        var spriteToTargetMatrix = spriteComponent.LocalMatrix * entityMatrix * worldToTargetMatrix;
+        var spriteToTargetMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent, worldPosition, worldRotation, eyeRotation, out var angle)
+            * worldToTargetMatrix;
 
-        Direction? overrideDirection = spriteComponent.EnableDirectionOverride ? spriteComponent.DirectionOverride : null;
         var drewAny = false;
 
         // AllLayers is the sprite's own List<Layer>; indexing it avoids boxing an enumerator for every entity, every frame.
@@ -168,21 +162,11 @@ public sealed partial class AmbientOcclusionOverlay
         for (var i = 0; i < spriteLayers.Count; i++)
         {
             if (spriteLayers[i] is not SpriteComponent.Layer layer
-                || !layer.Visible
-                || layer.Blank
-                || layer.CopyToShaderParameters != null
+                || !KsSpriteLayerDraw.IsDrawn(layer)
                 || layer.ShaderPrototype == SpriteSystem.UnshadedId) // light, not a body: a screen or lamp casts nothing
                 continue;
 
-            var state = layer.ActualState;
-            var direction = state == null ? RsiDirection.South : SpriteComponent.Layer.GetDirection(state.RsiDirections, angle);
-            layer.GetLayerDrawMatrix(direction, out var layerMatrix);
-
-            if (overrideDirection != null && state != null)
-                direction = overrideDirection.Value.Convert(state.RsiDirections);
-            direction = direction.OffsetRsiDir(layer.DirOffset);
-
-            var texture = state?.GetFrame(direction, layer.AnimationFrame) ?? layer.Texture ?? spriteSystem.GetFallbackTexture();
+            var texture = KsSpriteLayerDraw.GetLayerTexture(spriteSystem, spriteComponent, layer, angle, out var layerMatrix);
             var textureSize = texture.Size / (float)EyeManager.PixelsPerMeter;
 
             worldHandle.SetTransform(layerMatrix * spriteToTargetMatrix);

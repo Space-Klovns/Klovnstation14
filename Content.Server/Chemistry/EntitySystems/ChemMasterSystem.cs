@@ -32,6 +32,7 @@ namespace Content.Server.Chemistry.EntitySystems
     [UsedImplicitly]
     public sealed partial class ChemMasterSystem : EntitySystem
     {
+        [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
         [Dependency] private PopupSystem _popupSystem = default!;
         [Dependency] private AudioSystem _audioSystem = default!;
         [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
@@ -64,6 +65,7 @@ namespace Content.Server.Chemistry.EntitySystems
             SubscribeLocalEvent<ChemMasterComponent, ChemMasterOutputToBottleMessage>(OnOutputToBottleMessage);
             SubscribeLocalEvent<ChemMasterComponent, ChemMasterOutputDrawSourceMessage>(OnSetDrawSourceMessage);
             SubscribeLocalEvent<ChemMasterComponent, ChemMasterToggleValveMessage>(OnToggleValveMessage); // Starlight-edit: Plumbing valve
+            KsInitializeRemember(); // KS14
         }
 
         private void SubscribeUpdateUiState<T>(Entity<ChemMasterComponent> ent, ref T ev)
@@ -86,6 +88,7 @@ namespace Content.Server.Chemistry.EntitySystems
             var state = new ChemMasterBoundUserInterfaceState(
                 chemMaster.Mode, chemMaster.SortingType, BuildInputContainerInfo(inputContainer), BuildOutputContainerInfo(outputContainer),
                 bufferReagents, bufferCurrentVolume, chemMaster.PillType, chemMaster.PillDosageLimit, updateLabel, chemMaster.DrawSource, valveOpen); // Starlight-edit - add valveOpen
+            KsFillRemembered(ent, state); // KS14
 
             _userInterfaceSystem.SetUiState(owner, ChemMasterUiKey.Key, state);
         }
@@ -217,6 +220,11 @@ namespace Content.Server.Chemistry.EntitySystems
         private void OnCreatePillsMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterCreatePillsMessage message)
         {
             var user = message.Actor;
+
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(user, message.Label))
+                return;
+            // KS14 end
             var maybeContainer = _itemSlotsSystem.GetItemOrNull(chemMaster, SharedChemMaster.OutputSlotName);
             if (maybeContainer is not { Valid: true } container
                 || !TryComp(container, out StorageComponent? storage))
@@ -275,6 +283,11 @@ namespace Content.Server.Chemistry.EntitySystems
         private void OnOutputToBottleMessage(Entity<ChemMasterComponent> chemMaster, ref ChemMasterOutputToBottleMessage message)
         {
             var user = message.Actor;
+
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(user, message.Label))
+                return;
+            // KS14 end
             var maybeContainer = _itemSlotsSystem.GetItemOrNull(chemMaster, SharedChemMaster.OutputSlotName);
             if (maybeContainer is not { Valid: true } container
                 || !_solutionContainerSystem.TryGetSolution(container, SharedChemMaster.BottleSolutionName, out var soln, out var solution))

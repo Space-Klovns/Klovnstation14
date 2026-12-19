@@ -14,6 +14,9 @@
         - id: Cautery
         - id: Retractor
         - id: Scalpel
+        # KS14 start: dressings to close up with
+        - id: Gauze
+        # KS14 end
 
 - type: entity
   parent: ClothingBackpackDuffelSyndicateMedicalBundle
@@ -25,14 +28,17 @@
     containers:
       storagebase: !type:AllSelector
         children:
-        - id: Hemostat
+        - id: KsHemostatAdvanced # KS14: Hemostat -> KsHemostatAdvanced, syndicate tools are tier 2
         - id: SawAdvanced
         - id: Drill
-        - id: Cautery
-        - id: Retractor
+        - id: KsCauteryAdvanced # KS14: Cautery -> KsCauteryAdvanced, syndicate tools are tier 2
+        # - id: Retractor # KS14: the mechanical pinches switch to a retractor
         - id: ScalpelAdvanced
         - id: ClothingHandsGlovesNitrile
         - id: EmergencyRollerBedSpawnFolded
+        # KS14 start: dressings to close up with
+        - id: MedicatedSuture
+        # KS14 end
 
 - type: entity
   parent: ClothingBackpackDuffelSyndicateMedicalBundle

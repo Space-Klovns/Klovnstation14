@@ -49,6 +49,7 @@
   - OffsetCane
   - OffsetCaneWood
   - JetInjector
+  - VehicleWheelchairFolded
 
 - type: latheRecipePack
   id: RollerBedsStatic
@@ -105,6 +106,7 @@
 - type: latheRecipePack
   id: MedicalBoards
   recipes:
+  - KsSmokeMachineMachineCircuitboard # KS14
   - StasisBedMachineCircuitboard
   - CryoPodMachineCircuitboard
   - BiomassReclaimerMachineCircuitboard

@@ -212,15 +212,26 @@ public sealed class KsTguiKnob : Control
     /// </summary>
     public KsTguiAnimatedNumber Readout => _readout;
 
+    private UIBox2 _arrangedReadoutBox;
+
     /// <summary>
     ///     The knob's side, in virtual pixels. The readout is under this square.
     /// </summary>
     public float KnobSide => KsTguiKnobMath.BaseSize * _knobSize;
 
     /// <summary>
-    ///     Where the readout sits, and where the typing box opens with <see cref="ShowValue"/>, in this control's own pixels.
+    ///     Where the readout sits, in this control's own pixels. The typing box opens in the same row but anchored to the dial's
+    ///         right edge, and grows to the left as the number needs room.
     /// </summary>
-    public UIBox2 ReadoutBox => UIBox2.FromDimensions(0f, KnobSide + ReadoutGap, MathF.Max(Size.X, MeasuredWidth()), ReadoutHeight);
+    public UIBox2 ReadoutBox
+    {
+        get
+        {
+            // Centred under the dial, and wider than it when the number is: the text spills to both sides.
+            var (left, width) = KsTguiSpill.Span(KnobSide, WidestTextWidth());
+            return UIBox2.FromDimensions(left, KnobSide + ReadoutGap, width, ReadoutHeight);
+        }
+    }
 
     private float ReadoutHeight
     {
@@ -821,35 +832,44 @@ public sealed class KsTguiKnob : Control
         if (!_showValue)
             return new Vector2(side, side);
 
-        return new Vector2(MeasuredWidth(), side + ReadoutGap + ReadoutHeight);
+        return new Vector2(side, side + ReadoutGap + ReadoutHeight);
     }
 
     /// <summary>
-    ///     With a readout the control is as wide as the widest number it can show, so the text changing never moves what
-    ///         is beside it.
+    ///     The width of the widest number the readout can show, plus a pixel each side, so the text changing never moves
+    ///         what is beside it. The control itself stays as wide as the dial.
     /// </summary>
-    private float MeasuredWidth()
+    private float WidestTextWidth()
     {
-        var side = KsTguiKnobMath.BaseSize * _knobSize;
-        if (!_showValue)
-            return side;
-
         var font = TryGetStyleProperty<Font>("font", out var styled) ? styled : UserInterfaceManager.ThemeDefaults.DefaultFont;
-        var widest = 0f;
-        foreach (var value in new[] { _minValue, _maxValue, _value, _liveValue })
-            widest = MathF.Max(widest, KsTguiFitText.StringWidth(font, FormatValue(value), UIScale) / UIScale);
+        var widest = MathF.Max(MathF.Max(TextWidth(font, _minValue), TextWidth(font, _maxValue)), MathF.Max(TextWidth(font, _value), TextWidth(font, _liveValue)));
+        return widest + 2f;
+    }
 
-        return MathF.Max(side, widest + 2f);
+    private float TextWidth(Font font, float value)
+    {
+        return KsTguiFitText.StringWidth(font, FormatValue(value), UIScale) / UIScale;
+    }
+
+    /// <summary>
+    ///     The readout's spill past the dial's column takes clicks too, as it is where the number is read. It reads the box from
+    ///         the last arrange, as measuring four strings on every mouse move would be dear.
+    /// </summary>
+    protected override bool HasPoint(Vector2 point)
+    {
+        return base.HasPoint(point) || _showValue && _arrangedReadoutBox.Contains(point);
     }
 
     protected override Vector2 ArrangeOverride(Vector2 finalSize)
     {
         if (_showValue)
         {
-            // The box opens where the number is read.
-            var readoutBox = UIBox2.FromDimensions(0f, KnobSide + ReadoutGap, finalSize.X, ReadoutHeight);
+            // The control is only as wide as the dial; the readout spills past it at both sides.
+            var readoutBox = ReadoutBox;
+            _arrangedReadoutBox = readoutBox;
             _readout.Arrange(readoutBox);
-            _edit.Arrange(EditBox(readoutBox));
+            // The typing box keeps the right edge of the dial's column and grows to the left.
+            _edit.Arrange(EditBox(new UIBox2(finalSize.X - readoutBox.Width, readoutBox.Top, finalSize.X, readoutBox.Bottom)));
             return finalSize;
         }
 

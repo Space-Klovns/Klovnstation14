@@ -48,6 +48,7 @@ public sealed partial class DungeonJob
         if (!ValidateResume())
             return;
 
+        var wallDistances = gen.KsCentreCorridors ? GetKsWallDistances(allTiles) : null; // KS14: opt-in, cable keeps to the middle of wide corridors
         var startNodes = new List<Vector2i>(cableTiles);
         random.Shuffle(startNodes);
         var start = startNodes[0];
@@ -66,6 +67,10 @@ public sealed partial class DungeonJob
             {
                 var newStart = remaining.First();
                 frontier.Enqueue(newStart, 0f);
+                // KS14 start: port of upstream #44511, a second cable island had no cost and threw
+                if (!costSoFar.ContainsKey(newStart))
+                    costSoFar[newStart] = 0f;
+                // KS14 end
                 lastDirection[newStart] = Direction.Invalid;
             }
 
@@ -95,7 +100,7 @@ public sealed partial class DungeonJob
                 var dir = (Direction) (i * 2);
 
                 var neighbor = node + dir.ToIntVec();
-                var tileCost = 1f;
+                var tileCost = 1f + GetKsCentringCost(wallDistances, neighbor) /* KS14: off-centre cost, 0 unless opted in */;
 
                 // Prefer straight lines.
                 if (lastDirection[node] != dir)

@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using System.Numerics;
 using Content.Client.Light;
 using Content.Shared._KS14.CCVar;
@@ -98,7 +99,7 @@ public sealed partial class KsZLevelLightBufferSystem : EntitySystem
         base.Shutdown();
 
         _activeCaptures = null;
-        _overlayManager.RemoveOverlay<KsZLevelLightBufferOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsZLevelLightBufferOverlay>(); // disposed too, or its cvar subscriptions keep it and this system alive
     }
 
     private void OnModeChanged(string value)
@@ -138,7 +139,7 @@ public sealed partial class KsZLevelLightBufferSystem : EntitySystem
     {
         if (!WantsCaptures)
         {
-            _overlayManager.RemoveOverlay<KsZLevelLightBufferOverlay>();
+            _overlayManager.KsRemoveAndDisposeOverlay<KsZLevelLightBufferOverlay>(); // disposed too, or its cvar subscriptions keep it and this system alive
             return;
         }
 

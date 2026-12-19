@@ -18,11 +18,10 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     The longest softening can take before they go in anyway: the throw, and the longest wait after it.
     /// </summary>
-    /// <remarks>
-    ///     A property, not a field: it is made of fields in another file of this class, and the order fields across files are
-    ///         set in is not to be relied on.
-    /// </remarks>
-    public static TimeSpan SoftenTimeLimit => ThrowTimeout + FragWaitLimit + TimeSpan.FromSeconds(2);
+    public static TimeSpan GetSoftenTimeLimit(NpcSquadTacticsSettings settings)
+    {
+        return settings.ThrowTimeout + settings.FragWaitLimit + TimeSpan.FromSeconds(2);
+    }
 
     /// <summary>
     ///     The squad's freshest belief about <paramref name="targetUid"/>: where whichever member saw it last now believes it
@@ -155,8 +154,8 @@ public sealed partial class NpcSquadTacticsSystem
         NpcSquadAction? best = null;
         var bestCost = settings.PlanRushRisk;
 
-        if (plan.FlashThrow != null && FlashbangCost < bestCost)
-            (best, bestCost) = (NpcSquadAction.Flashbang, FlashbangCost);
+        if (plan.FlashThrow != null && settings.PlanFlashbangCost < bestCost)
+            (best, bestCost) = (NpcSquadAction.Flashbang, settings.PlanFlashbangCost);
 
         if (plan.FragThrow != null && fragCost < bestCost)
             (best, bestCost) = (NpcSquadAction.FragRoom, fragCost);
@@ -192,7 +191,7 @@ public sealed partial class NpcSquadTacticsSystem
             done = RunThrow(issuerUid, plan, hunt.SoftenAction, settings, now);
         }
 
-        if (!done && !hunt.SoftenGaveUp && now - hunt.PhaseStartedAt < SoftenTimeLimit)
+        if (!done && !hunt.SoftenGaveUp && now - hunt.PhaseStartedAt < GetSoftenTimeLimit(settings))
             return false;
 
         hunt.Softened |= plan.ThrownAt != null;

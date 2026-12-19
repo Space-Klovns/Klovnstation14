@@ -1,0 +1,14 @@
+# 12.7x99mm, the Hristov
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: KsMagazineAntiMateriel
+  result: KsMagazineAntiMateriel
+  materials:
+    Steel: 250
+
+- type: latheRecipe
+  parent: BaseEmptyAmmoRecipe
+  id: KsMagazineAntiMaterielEmpty
+  result: KsMagazineAntiMaterielEmpty
+  materials:
+    Steel: 50

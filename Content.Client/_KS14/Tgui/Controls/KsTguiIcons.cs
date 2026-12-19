@@ -82,6 +82,7 @@ public static class KsTguiIcons
     public const string FastForward = "\uf050";
     public const string FastBackward = "\uf049";
     public const string Undo = "\uf2ea";
+    public const string Redo = "\uf2f9";
     public const string ToggleOn = "";
     public const string ToggleOff = "";
     public const string Backward = "";
@@ -100,4 +101,27 @@ public static class KsTguiIcons
     ///     tgui's <c>check-square-o</c>, Regular as <see cref="SquareO"/>.
     /// </summary>
     public const string CheckSquareO = "";
+
+    public const string UserShield = "";
+    public const string Bus = "";
+    public const string Server = "";
+    public const string ShieldHalved = "";
+    public const string Users = "";
+    public const string Gavel = "";
+    public const string Cubes = "";
+    public const string Ghost = "";
+    public const string LocationArrow = "";
+    public const string FileLines = "";
+    public const string NoteSticky = "";
+    /// <summary>
+    ///     tgui's <c>crown</c>.
+    /// </summary>
+    public const string Crown = "\uf521";
+    public const string Link = "";
+    public const string Unlink = "\uf127";
+    public const string FolderOpen = "\uf07c";
+    public const string CircleHalfStroke = "\uf042";
+    public const string ArrowsUpDown = "\uf07d";
+    public const string MountainSun = "\ue52f";
+    public const string LocationDot = "\uf3c5";
 }

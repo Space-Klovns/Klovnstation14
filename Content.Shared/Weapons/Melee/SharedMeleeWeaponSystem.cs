@@ -71,6 +71,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private SharedStaminaSystem _stamina = default!;
     [Dependency] private DamageExamineSystem _damageExamine = default!;
     [Dependency] private SharedColorFlashEffectSystem _colorFlashEffectSystem = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Klovnmed.OrganHeldItem.KsOrganHeldItemSystem _ksOrganHeldItem = default!; // KS14
     [Dependency] private EntityQuery<DamageableComponent> _damageQuery = default!;
 
     private const int AttackMask = (int)(CollisionGroup.MobMask | CollisionGroup.Opaque);
@@ -322,8 +323,17 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                 return true;
             }
 
+            // KS14 start: the hand of an organ that is a weapon, as a chainsaw for an arm, holds it as a virtual item
+            /*
             if (!HasComp<VirtualItemComponent>(held))
                 return false;
+            */
+            if (!TryComp<VirtualItemComponent>(held, out var virtualItem))
+                return false;
+
+            if (_ksOrganHeldItem.TryGetWeapon((held.Value, virtualItem), out weaponUid, out melee))
+                return true;
+            // KS14 end
         }
 
         // Use hands clothing if applicable.
@@ -455,6 +465,15 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         {
             string animation;
 
+            // KS14 start: asked before the attack lands, while anything it depends on, as a held sweep, is still there
+            var ksLungeArcEv = new Content.Shared._KS14.Weapons.Melee.KsGetMeleeLungeArcEvent(
+                user,
+                attack is HeavyAttackEvent,
+                weapon.Angle,
+                TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)));
+            RaiseLocalEvent(weaponUid, ref ksLungeArcEv);
+            // KS14 end
+
             switch (attack)
             {
                 case LightAttackEvent light:
@@ -465,7 +484,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     if (!DoDisarm(user, disarm, weaponUid, weapon, session))
                         return false;
 
-                    animation = weapon.Animation;
+                    animation = KsDisarmAnimation; // KS14: weapon.Animation; a shove shows as one, whatever is in hand
                     break;
                 case HeavyAttackEvent heavy:
                     if (!DoHeavyAttack(user, heavy, weaponUid, weapon, session))
@@ -477,7 +496,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
                     throw new NotImplementedException();
             }
 
+            // KS14 start: the lunge's arc can be the weapon's own, as a sweep combo's
+            /*
             DoLungeAnimation(user, weaponUid, weapon.Angle, TransformSystem.ToMapCoordinates(GetCoordinates(attack.Coordinates)), weapon.Range, animation);
+            */
+            DoLungeAnimation(user, weaponUid, ksLungeArcEv.Angle, ksLungeArcEv.Coordinates, weapon.Range, animation);
+            // KS14 end
         }
 
         var attackEv = new MeleeAttackEvent(weaponUid);
@@ -942,8 +966,9 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         );
 
         var prob = predictedRandom.Prob(chance);
-        if (!Timing.IsFirstTimePredicted)
-            return !prob;
+        // Not skipped on later prediction passes: each one starts again from the server's state, so what the shove
+        // does (a knockdown, a closet shutting on someone) has to be done again, or it flickers back until the server
+        // answers. Sounds and popups keep to the first pass by themselves.
         // KS14 End
 
         // KS14: don't diverge
@@ -976,9 +1001,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         Interaction.DoContactInteraction(user, target);
         AdminLogger.Add(LogType.DisarmedAction, $"{ToPrettyString(user):user} used disarm on {ToPrettyString(target):target}");
 
-        AdminLogger.Add(LogType.DisarmedAction, $"{ToPrettyString(user):user} used disarm on {ToPrettyString(target):target}");
-
-        _audio.PlayPredicted/* KS14: use predicted variant */(ksWeaponAttempt.SuccessSound /* KS14: was combatMode.DisarmSuccessSound */, target.Value, target /* KS14: added user */, AudioParams.Default.WithVariation(0.025f).WithVolume(5f));
+        _audio.PlayPredicted/* KS14: use predicted variant */(ksWeaponAttempt.SuccessSound /* KS14: was combatMode.DisarmSuccessSound */, target.Value, user /* KS14: added user */, AudioParams.Default.WithVariation(0.025f).WithVolume(5f));
         // KS14 end
 
         // Nothing handled it so abort.
@@ -993,13 +1016,19 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
             var flashFilter = _netMan.IsClient ? Filter.Local() : Filter.PvsExcept(user, entityManager: EntityManager);
             // nice you can't use [] initialiser because of sandboxing gg
-            _colorFlashEffectSystem.RaiseEffect(Color.Azure, new() { target.Value }, flashFilter);
+            // Once, now that the rest runs on every prediction pass.
+            if (Timing.IsFirstTimePredicted)
+                _colorFlashEffectSystem.RaiseEffect(Color.Azure, new() { target.Value }, flashFilter);
             // KS14 End
 
             return false;
         }
 
         // KS14: Moved interaction, admin logs, and sound up
+
+        // KS14: the handler already told everyone what happened
+        if (eventArgs.KsPopupHandled)
+            return true;
 
         var targetEnt = Identity.Entity(target.Value, EntityManager);
         var userEnt = Identity.Entity(user, EntityManager);
@@ -1027,6 +1056,13 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
 
         return true;
     }
+
+    // KS14 start
+    /// <summary>
+    ///     The arc a shove plays, instead of the weapon's own.
+    /// </summary>
+    private static readonly EntProtoId KsDisarmAnimation = "WeaponArcDisarm";
+    // KS14 end
 
     private void DoLungeAnimation(EntityUid user, EntityUid weapon, Angle angle, MapCoordinates coordinates, float length, string? animation)
     {

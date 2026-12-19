@@ -69,6 +69,11 @@ public sealed class PoolSettings : PairSettings
         if (nextSettings is not PoolSettings next)
             return false;
 
+        // KS14 start: a test that marks the pair dirty must not inherit an unflushed pair from a non-dirty test.
+        if (next.Dirty)
+            return false;
+        // KS14 end
+
         // Check that certain settings match.
         return DummyTicker == next.DummyTicker
                && Map == next.Map

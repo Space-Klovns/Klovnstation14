@@ -6,3 +6,6 @@ ks-tgui-chem-contents = Contents
 ks-tgui-chem-nothing = Nothing
 ks-tgui-chem-input-container = Input container
 ks-tgui-chem-output-container = Output container
+
+ks-tgui-chem-container-label-placeholder = Label
+ks-tgui-chem-container-relabel = Relabel

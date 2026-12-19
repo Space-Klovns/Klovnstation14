@@ -36,7 +36,7 @@ public sealed partial class KsLockOnIndicatorOverlay : Overlay
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-    [Dependency] private SharedKsTargetLockOnSystem _lockOnSystem = default!;
+    [Dependency] private KsSharedTargetLockOnSystem _lockOnSystem = default!;
     [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
 
     // WorldSpaceBelowFOV is rendered after the lights have been applied (Clyde.HLR.cs: "Overlays WS" follows

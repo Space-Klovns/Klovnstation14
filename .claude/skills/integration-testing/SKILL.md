@@ -103,7 +103,7 @@ await server.WaitPost(() => consoleHost.ExecuteCommand($"vvwrite /entity/{uid.Id
 ```
 
 Commands take `NetEntity` or local-uid numbers according to their own parsing, so check which. `vvwrite` paths take the
-local uid number, as in CONTRIBUTING §4 ("ViewVariables").
+local uid number, as in the `component-state` skill (*`[Access]` and ViewVariables*).
 
 ### CVars
 
@@ -111,6 +111,12 @@ local uid number, as in CONTRIBUTING §4 ("ViewVariables").
   client after a tick.
 - A `CLIENT` cvar can only be set with `Side.Client`. Setting it on the server is silently ignored (CONTRIBUTING §6).
 - Toggle the feature within the test and assert both ways. "Nothing happens while it's off" is half of the proof.
+- **A recycled pair turns changed defaults into explicit values.** Before reuse, the pool resets every cvar a test
+  changed by calling `SetCVar` with the old value (the log reads `Resetting cvar <name> to <value>`). An explicit
+  value outranks any default, so after a test that changes a *default* (`OverrideDefault`, loading a config preset),
+  that cvar ignores every later default on the pair: a later preset loads cleanly and the cvar still keeps the old
+  value. Whether two tests share a pair depends on batch order, so the failure shows up in CI and not alone.
+  Give such a fixture `Fresh = true, Destructive = true` (`KsConfigPresetTest`).
 
 ### Mechanics that cost a lookup
 
@@ -125,6 +131,9 @@ local uid number, as in CONTRIBUTING §4 ("ViewVariables").
   headless client's `FrameUpdate` runs, but not on your tick boundaries.
 - **Spawn a real prototype** (a `SupplyPodCargoBase`, say) with `SpawnEntity(proto, new EntityCoordinates(testMap.Grid,
   0.5f, 0.5f))` instead of writing a `[TestPrototypes]` copy, when the real wiring is what you're testing.
+- **Test YAML interpolates the test's constants.** A `[TestPrototypes]` or inline YAML string written as a literal
+  `@"..."` repeats paths, ids or timings that also live in C# constants, and the two drift. Use `@$"..."` and
+  `{Constant}` in the YAML (escape literal braces as `{{` / `}}`), including YAML read through `StringReader`.
 - **Proving red.** Comment out the one client or server line that produces the behaviour and rerun that test alone.
   Restore it from a copy, not by retyping.
 
@@ -150,8 +159,43 @@ dotnet test ... -c Debug --filter "FullyQualifiedName~KsPortalTravelTest.TestWal
   still found at `../../`: `-p:OutputPath="<repo>/bin/kstest/"`. Delete it afterwards.
 - **"NotExecuted: Test was dirty-disposed"** in a batch can hide a real assertion failure. Rerun that test alone
   (the `npc-htn` skill has the details).
+- **A filter selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
+  adapter runs every test and only reports the ones that match the filter. The run reports its own tests as passed,
+  then keeps running unreported ones until a timeout kills it, and the kill shows as "Test host process crashed".
+  Per-prototype tests reach that limit alone (`ConstructionComponentValid`, `TestDamageableComponents`). Append
+  `-- NUnit.AssemblySelectLimit=100000` to the `dotnet test` command.
 - **Parametrise** with `[TestCase(2.5f)]`, `[TestCase(6f)]` when a geometric rule could hold at one size and fail at
   another. The hallway test runs at two lengths for this reason.
+
+## Leaks between tests
+
+Pooled pairs are reused, so state a test leaves on the pair outlives it. The symptom is a test that passes alone and
+fails in a batch, or only after certain others. CLAUDE.md §6 says to fix a leak rather than rerun it away; this is how.
+
+Leaks found here:
+
+- **An input the server hasn't acknowledged.** Recycling the pair clears the client's processed inputs but not its
+  pending ones (`ClientGameStateManager.Reset`), so a key-up still in flight replays into the next test. End such a
+  test with `RunTicks(tickBias + 2)` (`KsPredictedSpawnTest`).
+- **A held movement key.** The next test's player may have no mover to take it. `KsReleaseMovementKeys` in
+  `KsCrewVehicleDriveTestBase` is a `[TearDown]` that lets go of all four, waits out the acknowledgement, then puts
+  the latency back.
+- **Static mutable state on a system**, which every pooled server in the process shares (CLAUDE.md §6).
+
+**Not a leak: a cvar.** The pair records every cvar a test changes, `SetCVar` included, and puts it back when the
+test returns the pair cleanly (`RevertModifiedCvars`, on recycle). It is still set during the test's own
+`[TearDown]`, though: a teardown that waits for inputs to be acknowledged runs under whatever tick bias the test
+left (`KsCrewVehicleDriveTestBase`'s `SimulateLatencyAsync` and `KsReleaseMovementKeys` handle it).
+
+Finding the leaker:
+
+1. Run the failing test after one suspect: `--filter "FullyQualifiedName~Suspect|FullyQualifiedName~Victim"`.
+2. Bisect the batch by halves until the smallest set that still fails is found.
+3. While hunting, assert the suspected state at the start of the victim (the key state, the pending inputs, a
+   system's field): the run then names the leak instead of failing strangely two tests later.
+
+The rule: a test that changes pair-wide state restores it on teardown, preferably through a helper that does it
+(`KsReleaseMovementKeys`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
 
 ## A test that never fails is worse than no test
 
@@ -192,6 +236,10 @@ more often never *sent* than drawn wrong. Two traps make a PVS test pass with th
 
 Include a control entity that must *not* arrive: without one, "everything arrived" and "PVS isn't filtering" are the
 same green test.
+
+## Debug-only failures in test prototypes
+
+Debug assertions (CLAUDE.md §5) bite hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a debug assert objects: `SharedMoverController.HandleMobMovement` asserts that anything with an `InputMover` is a `KinematicController`, so a test mob with `bodyType: Dynamic` passes every Release run and fails every Debug one. The same goes for stack invariants, `Resolve` with `logMissing`, and the engine's transform and physics checks.
 
 ## Mechanism tests and content tests
 

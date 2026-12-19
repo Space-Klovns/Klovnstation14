@@ -13,6 +13,7 @@
     - id: GasLeak
     - id: GreytideVirus
     - id: IonStorm # its calm like 90% of the time smh
+    - id: KsAlligatorMigration # KS14: hostile alligators emerge in maintenance
     - id: KudzuGrowth
     - id: MassHallucinations
     - id: MimicVendorRule
@@ -504,6 +505,13 @@
   - type: RuleGrids
   - type: LoadMapRule
     gridPath: /Maps/Shuttles/ShuttleEvent/striker.yml
+  # KS14 Start: with the station on a planet, no shuttle: on foot near the station, with what the shuttle would have held
+  - type: KsPlanetRuleOverride
+    extraItems:
+    - MedkitCombatFilled
+    - ToolboxSyndicateFilled
+    - NukeCodePaperStation
+  # KS14 End
   - type: NukeopsRule
     roundEndBehavior: Nothing
   - type: AntagSelection

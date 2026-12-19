@@ -1,0 +1,6 @@
+# Each is a separate quota on every ID card, shared only by the wall healers that draw on it.
+- type: ksWallHealerAllowance
+  id: KsWallHealerStandard
+  name: ks-wall-healer-allowance-standard
+  limit: 100
+  recoveryTime: 600

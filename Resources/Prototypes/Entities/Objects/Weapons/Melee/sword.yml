@@ -82,7 +82,7 @@
       types:
         Slash: 20.3 #cmon, it has to be at least BETTER than the rest.
     soundHit:
-        path: /Audio/Weapons/bladeslice.ogg
+        path: /Audio/_KS14/Weapons/rapierhit.ogg #KS14 edit: new sound
   - type: Reflect
     reflectProb: .1
     spread: 90

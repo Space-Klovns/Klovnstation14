@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Input; // KS14
 using Content.Shared.Input;
 using Robust.Shared.Input;
 
@@ -31,6 +32,8 @@ namespace Content.Client.Input
             common.AddFunction(ContentKeyFunctions.TakeScreenshotNoUI);
             common.AddFunction(ContentKeyFunctions.ToggleFullscreen);
             common.AddFunction(ContentKeyFunctions.MoveStoredItem);
+            common.AddFunction(KsKeyFunctions.MappingLevelUp); // KS14: z-level mapping, in the editor and in a round
+            common.AddFunction(KsKeyFunctions.MappingLevelDown); // KS14
             common.AddFunction(ContentKeyFunctions.RotateStoredItem);
             common.AddFunction(ContentKeyFunctions.SaveItemLocation);
             common.AddFunction(ContentKeyFunctions.Point);
@@ -65,10 +68,11 @@ namespace Content.Client.Input
             human.AddFunction(ContentKeyFunctions.AltUseItemInHand);
             human.AddFunction(ContentKeyFunctions.OpenCharacterMenu);
             human.AddFunction(ContentKeyFunctions.OpenEmotesMenu);
-            human.AddFunction(ContentKeyFunctions.KsOpenLanguageMenu); // KS14
-            human.AddFunction(ContentKeyFunctions.KsVoicePushToTalk); // KS14
+            human.AddFunction(KsKeyFunctions.OpenLanguageMenu); // KS14
+            human.AddFunction(KsKeyFunctions.VoicePushToTalk); // KS14
             human.AddFunction(ContentKeyFunctions.ActivateItemInWorld);
             human.AddFunction(ContentKeyFunctions.ThrowItemInHand);
+            human.AddFunction(KsKeyFunctions.ToggleThrowMode); // KS14
             human.AddFunction(ContentKeyFunctions.AltActivateItemInWorld);
             human.AddFunction(ContentKeyFunctions.TryPullObject);
             human.AddFunction(ContentKeyFunctions.MovePulledObject);

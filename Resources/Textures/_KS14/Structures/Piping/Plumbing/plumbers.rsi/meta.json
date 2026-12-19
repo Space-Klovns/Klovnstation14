@@ -1,0 +1,352 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/0797cd8b58f862b195b5843c502d5bfcae3742df/icons/obj/pipes_n_cables/hydrochem/plumbers.dmi. Derived states filterF and pill_press_off are Klovnstation 14 additions derived from the TG states in this file; not upstream TG.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "pump"
+    },
+    {
+      "name": "pump-on",
+      "delays": [
+        [
+          0.2,
+          0.1,
+          0.05,
+          0.1,
+          0.2,
+          0.1,
+          0.05,
+          0.1,
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "pump_open"
+    },
+    {
+      "name": "synthesizer_inactive"
+    },
+    {
+      "name": "synthesizer"
+    },
+    {
+      "name": "pipe_output"
+    },
+    {
+      "name": "pipe_input"
+    },
+    {
+      "name": "synthesizer_overlay"
+    },
+    {
+      "name": "reaction_chamber"
+    },
+    {
+      "name": "reaction_chamber_on",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "pill_press",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "filter",
+      "directions": 4
+    },
+    {
+      "name": "splitter",
+      "directions": 4
+    },
+    {
+      "name": "disposal"
+    },
+    {
+      "name": "disposal_working",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "acclimator"
+    },
+    {
+      "name": "acclimator_fill"
+    },
+    {
+      "name": "acclimator_hot",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.08,
+          0.07,
+          0.06,
+          0.04,
+          0.06,
+          0.07,
+          0.08,
+          0.1,
+          0.1,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "acclimator_cold",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.08,
+          0.07,
+          0.06,
+          0.04,
+          0.06,
+          0.07,
+          0.08,
+          0.1,
+          0.1,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "acclimator_empty"
+    },
+    {
+      "name": "tank"
+    },
+    {
+      "name": "grinder_chemical",
+      "directions": 4,
+      "delays": [
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "bottler",
+      "directions": 4,
+      "delays": [
+        [
+          0.1,
+          0.075,
+          0.075,
+          0.05,
+          0.1
+        ],
+        [
+          0.1,
+          0.075,
+          0.075,
+          0.05,
+          0.1
+        ],
+        [
+          0.1,
+          0.075,
+          0.075,
+          0.05,
+          0.1
+        ],
+        [
+          0.1,
+          0.075,
+          0.075,
+          0.05,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "fermenter",
+      "directions": 4,
+      "delays": [
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "beacon",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "beacon_idle",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "beacon_flash",
+      "delays": [
+        [
+          0.125,
+          0.075,
+          0.05,
+          0.05,
+          0.025,
+          0.05,
+          0.05,
+          0.05,
+          0.075,
+          0.125
+        ]
+      ]
+    },
+    {
+      "name": "recipient",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "recipient_open"
+    },
+    {
+      "name": "recipient_flash",
+      "delays": [
+        [
+          0.2,
+          0.025,
+          0.05,
+          0.075,
+          0.1,
+          0.2,
+          0.075,
+          0.025,
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "buffer"
+    },
+    {
+      "name": "buffer_red",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "buffer_green",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "buffer_alert",
+      "delays": [
+        [
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "buffer_yellow",
+      "delays": [
+        [
+          0.5,
+          0.5
+        ]
+      ]
+    },
+    {
+      "name": "synthesizer_booze"
+    },
+    {
+      "name": "synthesizer_soda"
+    },
+    {
+      "name": "synthesizer_booze_overlay"
+    },
+    {
+      "name": "synthesizer_soda_overlay"
+    },
+    {
+      "name": "tap_output"
+    },
+    {
+      "name": "pill_press_off",
+      "copyright": "Derived by Klovnstation 14 from frame 0 of TG 'pill_press'; not upstream TG."
+    },
+    {
+      "name": "filterF",
+      "directions": 4,
+      "copyright": "Derived by Klovnstation 14 by vertically mirroring all four frames of TG 'filter'; not upstream TG."
+    }
+  ]
+}

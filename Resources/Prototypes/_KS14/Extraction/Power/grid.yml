@@ -1,0 +1,115 @@
+# The raid facility's power chain (stages of the power hierarchy): a high voltage generator, a substation, an area
+# power receiver and a bus relay, each following its input through a battery small enough to follow it within a few
+# ticks. Every one of them, and the cable between, is fitted against arc flashes: the arc flash components stay (so
+# the machines are the stock ones) with no bolts and no fire, and the descriptions say so.
+
+- type: entity
+  parent: CableHV
+  id: KsRaidCableHv
+  name: arc-sleeved HV power cable
+  description: A high voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  - type: ArcFlashCable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+- type: entity
+  parent: CableMV
+  id: KsRaidCableMv
+  name: arc-sleeved MV power cable
+  description: A medium voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  - type: ArcFlashCable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+- type: entity
+  parent: KsRaidPlantGenerator
+  id: KsRaidPlantGeneratorHv
+  name: containment trunk generator
+  description: A sealed containment generator on the high voltage trunk, with its switch on the side.
+  components:
+  - type: NodeContainer
+    nodes:
+      output:
+        !type:CableDeviceNode
+        nodeGroupID: HVPower
+  - type: PowerSupplier
+    voltage: High
+
+# The last tile of a sector's trunk before its substation: on plating inside the strip's room, where it can be cut.
+- type: entity
+  parent: KsRaidCableHv
+  id: KsRaidCableHvLead
+  name: arc-sleeved HV power cable
+  suffix: Lead
+  description: A high voltage power cable. Arc-suppression sleeves are fitted along its length.
+  components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
+
+- type: entity
+  parent: BaseSubstation
+  id: KsRaidSubstation
+  name: sector substation
+  description: Steps the trunk voltage down for its sector. An arc-suppression collar is bolted around the terminals.
+  components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
+  # A ramp as fast as its supply, and a buffer sized for the ceiling it sets rather than for time: a battery gives no
+  # more than its charge a tick (maxCharge x 30 a second). 500 J was a 15 kW ceiling and a sector's low-voltage draw
+  # reaches 35 kW (the belt 53 kW), so a relay browned out; 5000 J is 150 kW, about three times the largest.
+  - type: Battery
+    maxCharge: 5000
+    startingCharge: 5000
+  - type: PowerNetworkBattery
+    maxSupply: 300000
+    maxChargeRate: 300000
+    supplyRampTolerance: 300000
+    supplyRampRate: 300000
+  - type: ArcFlashAnchorable
+    lightningAmount: 0
+    electricalFirePrototype: null
+  - type: ArcFlashDeconstructable
+    lightningAmount: 0
+    electricalFirePrototype: null
+  - type: StaticPrice
+    price: 250
+
+# Wall-mounted like any other: its front is the way it faces, away from the wall.
+- type: entity
+  parent: APCBasic
+  id: KsRaidApc
+  name: sector area power receiver
+  suffix: Raid
+  description: The control terminal of a sector's wiring. An arc-suppression collar is bolted around the terminals.
+  components:
+  # Bare plating under it, so the cable and the machine's wiring are in reach.
+  - type: KsFloorFootprint
+    tile: Plating
+  # Sized as the substation (a live raid's low-voltage draw: 2 to 53 kW a district): with the substation's, the doors
+  # and lights run on it for 0.2 to 4 s after the lead is cut, the time depending on what the district draws.
+  - type: Battery
+    maxCharge: 5000
+    startingCharge: 5000
+  - type: PowerNetworkBattery
+    maxSupply: 300000
+    maxChargeRate: 300000
+    supplyRampTolerance: 300000
+    supplyRampRate: 300000
+  - type: ArcFlashDeconstructable
+    lightningAmount: 0
+    electricalFirePrototype: null
+
+# One per district: it is the containment bus injector of that district (its channel is set when it is placed).
+- type: entity
+  parent: KsRaidPlantInjector
+  id: KsRaidBusRelay
+  name: sector bus relay
+  description: Feeds its sector's containment bus from the sector's power, with a switch on its front.
+  components:
+  # Bare plating under it, so the strip's wiring is in reach.
+  - type: KsFloorFootprint
+    tile: Plating

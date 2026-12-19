@@ -3,9 +3,11 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Reactions;
+using Content.Server.Chemistry.TileReactions;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._KS14.Atmos;
 using Content.Shared._KS14.Fluidmos;
+using Content.Shared._KS14.TileEffects.Effects;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Prototypes;
@@ -15,6 +17,7 @@ using Content.Shared.Fluids.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using System.Linq;
 
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
@@ -26,6 +29,7 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 public sealed class KsCondensationTests : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
+    private static readonly ProtoId<ReagentPrototype> PlasmaReagent = "Plasma";
 
     private const float ColdTemperature = 283.15f;
 
@@ -114,6 +118,26 @@ public sealed class KsCondensationTests : GameTest
                     Is.Zero, "Vapor within the supersaturation margin condensed.");
                 Assert.That(KsCondensationReaction.GetCondensingMoles(water, Humid(1f + KsFluidmos.SupersaturationMargin * 2f), Gas.WaterVapor, seconds),
                     Is.GreaterThan(0f), "Vapor past the supersaturation margin did not condense.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Plasma's partials give its puddles the boiling and freezing of a linked reagent, keeping upstream's data.
+    /// </summary>
+    [Test]
+    public async Task PlasmaPuddlesBoilAndFreeze()
+    {
+        var server = Pair.Server;
+
+        await server.WaitAssertion(() =>
+        {
+            var reagent = server.ProtoMan.Index(PlasmaReagent);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(reagent.KsTileEffects.OfType<BoilTileEffect>().Count(), Is.EqualTo(1), "Plasma puddles don't boil.");
+                Assert.That(reagent.KsTileEffects.OfType<FreezeTileEffect>().Count(), Is.EqualTo(1), "Plasma puddles don't freeze.");
+                Assert.That(reagent.TileReactions?.OfType<FlammableTileReaction>().Any(), Is.True, "Plasma lost upstream's data.");
             }
         });
     }

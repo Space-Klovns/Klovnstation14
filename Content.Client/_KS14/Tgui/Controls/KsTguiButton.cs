@@ -67,8 +67,6 @@ public class KsTguiButton : Button
     /// </summary>
     private const float StrikeEm = 0.26f;
 
-    private const string Ellipsis = "…";
-
     private readonly KsTguiIcon _icon;
     private readonly StrikeLine _strike;
 
@@ -530,6 +528,16 @@ public class KsTguiButton : Button
 
     private float IconWidth => MathF.Max(IconMinWidth, _icon.DesiredSize.X);
 
+    /// <summary>
+    ///     The width the label and icon of a button showing this text take, for a subclass that swaps its content and
+    ///         wants to hold the room of the widest.
+    /// </summary>
+    protected float ContentWidth(string? text, bool hasIcon)
+    {
+        var textWidth = string.IsNullOrEmpty(text) ? 0f : TextWidth(text);
+        return textWidth + (hasIcon ? 2f * IconMargin + IconMinWidth : 0f);
+    }
+
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
         // First, so the label measures the text it will show.
@@ -663,23 +671,7 @@ public class KsTguiButton : Button
             _fullText = text;
 
         var full = _fullText ?? string.Empty;
-        var shown = full;
-        if (TextWidth(full) > room)
-        {
-            var ellipsisWidth = TextWidth(Ellipsis);
-            var low = 0;
-            var high = full.Length;
-            while (low < high)
-            {
-                var middle = (low + high + 1) / 2;
-                if (TextWidth(full[..middle]) + ellipsisWidth <= room)
-                    low = middle;
-                else
-                    high = middle - 1;
-            }
-
-            shown = full[..low].TrimEnd() + Ellipsis;
-        }
+        var shown = KsTguiEllipsis.Cut(LabelFont(), UIScale, full, room);
 
         _cutText = shown == full ? null : shown;
         if (Label.Text != shown)
@@ -691,16 +683,7 @@ public class KsTguiButton : Button
     /// </summary>
     public float TextWidth(string text)
     {
-        var font = LabelFont();
-        var scale = UIScale;
-        var width = 0f;
-        foreach (var rune in text.EnumerateRunes())
-        {
-            if (font.TryGetCharMetrics(rune, scale, out var metrics))
-                width += metrics.Advance;
-        }
-
-        return width / scale;
+        return KsTguiEllipsis.TextWidth(LabelFont(), UIScale, text);
     }
 
     public Font LabelFont()

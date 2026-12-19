@@ -1,0 +1,67 @@
+# Tight room packs: rooms one tile apart, so neighbours share a wall and KsRoomLinkDunGen can join them with a single
+# door and no hallway (a few pairs are two apart and get a door in each wall). ksOptIn keeps them out of every config
+# that does not list them in PrefabDunGen's ksPacks, so upstream's configs never see them.
+# Room sizes are ones every raid atlas has: 3x5, 3x7, 3x13, 5x5, 5x7, 5x11, 5x17, 7x7 (either way round).
+
+- type: dungeonRoomPack
+  id: KsTightArea0
+  ksOptIn: true
+  size: 17,17
+  rooms:
+  - 0,0,5,17
+  - 6,0,11,11
+  - 12,0,17,11
+  - 6,12,17,17
+
+- type: dungeonRoomPack
+  id: KsTightArea1
+  ksOptIn: true
+  size: 17,17
+  rooms:
+  - 0,0,7,7
+  - 8,0,13,5
+  - 14,0,17,5
+  - 8,6,13,13
+  - 14,6,17,13
+  - 0,8,7,13
+  - 0,14,13,17
+
+- type: dungeonRoomPack
+  id: KsTightArea2
+  ksOptIn: true
+  size: 17,17
+  rooms:
+  - 0,0,3,13
+  - 5,0,10,5
+  - 11,0,16,7
+  - 5,6,10,17
+  - 11,8,16,15
+
+# Belt packs for sectored presets' 17x7 belt slots (KsRaidSectorRing20), tight as the rest.
+
+- type: dungeonRoomPack
+  id: KsBeltArea0
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,7,7
+  - 8,0,13,7
+  - 14,0,17,7
+
+- type: dungeonRoomPack
+  id: KsBeltArea1
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,5,7
+  - 6,0,11,7
+  - 12,0,17,7
+
+- type: dungeonRoomPack
+  id: KsBeltArea2
+  ksOptIn: true
+  size: 17,7
+  rooms:
+  - 0,0,3,7
+  - 4,0,11,7
+  - 12,0,17,5

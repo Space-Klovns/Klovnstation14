@@ -643,7 +643,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var ring = new Vector2[KsDotSegments + 1];
         for (var i = 0; i <= KsDotSegments; i++)
         {
-            var angle = i / (float) KsDotSegments * MathHelper.TwoPi;
+            var angle = i / (float) KsDotSegments * MathF.Tau;
             ring[i] = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
         }
 

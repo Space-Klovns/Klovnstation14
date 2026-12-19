@@ -15,6 +15,30 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedAmbientSoundSystem _audioSystem = default!;
 
+    private readonly HashSet<EntityUid> _targets = new();
+
+    // Cached: a lambda written at the call site captures this and allocates a delegate for every active driver.
+    private Predicate<EntityUid> _isAnchored = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        _isAnchored = target => Transform(target).Anchored;
+    }
+
+    /// <summary>
+    /// Sets whether the driver is hacked, and sends it to clients: nothing else syncs it.
+    /// </summary>
+    public void SetHacked(Entity<MassDriverComponent> entity, bool hacked)
+    {
+        if (entity.Comp.Hacked == hacked)
+            return;
+
+        entity.Comp.Hacked = hacked;
+        Dirty(entity);
+    }
+
     #region Logic
 
     /// <summary>
@@ -44,7 +68,6 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
         base.Update(frameTime);
 
         var query = EntityQueryEnumerator<ActiveMassDriverComponent, MassDriverComponent>();
-        var entities = new HashSet<EntityUid>(); // Reuse this hashset for all drivers
 
         while (query.MoveNext(out var uid, out var activeMassDriver, out var massDriver))
         {
@@ -53,16 +76,13 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
                 continue;
 
             activeMassDriver.NextUpdateTime = _timing.CurTime + activeMassDriver.UpdateDelay;
-            Dirty(uid, massDriver);
 
-            entities.Clear();
-            _lookup.GetEntitiesIntersecting(uid, entities);
+            _targets.Clear();
+            _lookup.GetEntitiesIntersecting(uid, _targets);
 
             // Remove anchored entities since we can't throw them
-            entities.RemoveWhere(e => Transform(e).Anchored);
-            int entitiesCount = entities.Count;
-
-            if (entitiesCount == 0)
+            _targets.RemoveWhere(_isAnchored);
+            if (_targets.Count == 0)
             {
                 // Disable mass driver if we throw all entities
                 if (activeMassDriver.NextThrowTime != TimeSpan.Zero)
@@ -72,7 +92,6 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
                     activeMassDriver.NextThrowTime = TimeSpan.Zero;
                     _appearance.SetData(uid, MassDriverVisuals.Launching, false);
                     ChangePowerLoad(uid, massDriver, massDriver.MassDriverPowerLoad);
-                    Dirty(uid, massDriver);
                 }
                 if (massDriver.Mode == MassDriverMode.Manual)
                     RemComp<ActiveMassDriverComponent>(uid);
@@ -83,7 +102,6 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             if (activeMassDriver.NextThrowTime == TimeSpan.Zero)
             {
                 activeMassDriver.NextThrowTime = _timing.CurTime + massDriver.ThrowDelay;
-                Dirty(uid, massDriver);
                 continue;
             }
 
@@ -91,7 +109,7 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             ChangePowerLoad(uid, massDriver, massDriver.LaunchPowerLoad);
             _appearance.SetData(uid, MassDriverVisuals.Launching, true);
 
-            ThrowEntities(uid, massDriver, entities, entitiesCount);
+            ThrowEntities(uid, massDriver, _targets);
 
             if (TryComp<AmbientSoundComponent>(uid, out var ambientSound))
                 _audioSystem.SetAmbience(uid, true, ambientSound);
@@ -104,13 +122,12 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
     /// <param name="massDriver">Mass Driver</param>
     /// <param name="massDriverComponent">Mass Driver Component</param>
     /// <param name="targets">Targets List</param>
-    /// <param name="targetCount">Count of target(added, because we can ignore some targets like anchored, etc.)</param>
-    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets, int targetCount)
+    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets)
     {
         var xform = Transform(massDriver);
         var throwing = xform.LocalRotation.ToWorldVec() * (massDriverComponent.CurrentThrowDistance - (massDriverComponent.ThrowCountDelta * (targets.Count - 1)));
         var direction = xform.Coordinates.Offset(throwing);
-        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targetCount - 1));
+        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targets.Count - 1));
 
         foreach (var entity in targets)
             _throwing.TryThrow(entity, direction, speed);

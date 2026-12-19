@@ -1,8 +1,12 @@
 // KS14: added in this fork
 using System.Numerics;
 using Content.Server._KS14.NPC.Pushing;
+using Content.Shared._KS14.NPC.Pathfinding;
 using Content.Shared.Doors.Components;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Movement.Components;
 using Content.Shared.NPC;
+using Content.Shared.Vehicle.Components;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -12,6 +16,7 @@ namespace Content.Server.NPC.Pathfinding;
 public sealed partial class PathfindingSystem
 {
     [Dependency] private NpcPushSystem _npcPushSystem = default!;
+    [Dependency] private EntityQuery<VehicleComponent> _vehicleQuery = default!;
 
     /// <summary>
     /// What crossing a tile blocked only by things that can be pushed out of the way costs, on top of walking it, for a
@@ -131,7 +136,8 @@ public sealed partial class PathfindingSystem
     /// to link to the next tile anyway.) A tile is left as it is if any <see cref="MobWidthInPoints"/> square of its
     /// points is free, as a thin window along one edge leaves it; and if what blocks it is a door, which steering opens
     /// or forces on its own terms. Only within the tile: a gap made by things on two tiles next to each other is not seen,
-    /// nor the part of something that reaches into the next tile, as only the tile its centre is on counts it.
+    /// nor the part of something that reaches into the next tile, as only the tile its centre is on counts it (a loose
+    /// vehicle counts on every tile it covers: see <see cref="KsReachesOtherTiles"/>).
     /// </summary>
     private static void BlockNarrowGaps(PathfindingBreadcrumb[,] points, int tileX, int tileY)
     {
@@ -210,6 +216,87 @@ public sealed partial class PathfindingSystem
         return true;
     }
 
+    /// <summary>
+    /// How far, in tiles, a hard fixture reaches past the tile its entity's centre is on before the entity counts on the
+    /// tiles it reaches into too: a quarter of a tile, so a door's frame or a table's lip never does, and a wreck three
+    /// tiles long does.
+    /// </summary>
+    public const float FootprintReachThreshold = 0.25f;
+
+    [Dependency] private EntityQuery<KsNavmeshOwnTileOnlyComponent> _ownTileOnlyQuery = default!;
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<InputMoverComponent> _inputMoverQuery = default!;
+    [Dependency] private EntityQuery<ActiveNPCComponent> _activeNpcQuery = default!;
+
+    /// <summary>
+    /// Whether an entity counts on the tiles it reaches into besides the one its centre is on: a loose vehicle does, so a
+    /// parked crew vehicle, three tiles long, blocks all three, where it used to block only the middle one and paths ran
+    /// through both ends. So does any other body, anchored or loose, whose hard fixtures reach more than
+    /// <see cref="FootprintReachThreshold"/> past the edge of a tile centred on it (a vehicle wreck): worked out from its fixtures, so a new
+    /// big thing needs nothing marking. The point test decides which of a tile's points it covers. Not a mob, since a big
+    /// NPC (a tank, its turret welded on) would wall itself in, its own body blocking every tile its path starts on, and
+    /// not something marked <see cref="KsNavmeshOwnTileOnlyComponent"/>.
+    /// </summary>
+    private bool KsReachesOtherTiles(EntityUid uid, TransformComponent transformComponent)
+    {
+        if (!transformComponent.Anchored && _vehicleQuery.HasComponent(uid))
+            return true;
+
+        if (_ownTileOnlyQuery.HasComponent(uid) ||
+            _mobStateQuery.HasComponent(uid) ||
+            _inputMoverQuery.HasComponent(uid) ||
+            _activeNpcQuery.HasComponent(uid) ||
+            !_fixturesQuery.TryGetComponent(uid, out var fixturesComponent) ||
+            !_mapGridQuery.TryGetComponent(transformComponent.ParentUid, out var mapGridComponent))
+        {
+            return false;
+        }
+
+        // How far the fixtures reach from the entity's own position, not past the tile it is on, so a closet that stands
+        //      off-centre on its tile does not count for reaching over the edge: only a body bigger than a tile does.
+        var reach = mapGridComponent.TileSize * (0.5f + FootprintReachThreshold);
+        var localTransform = new Transform(transformComponent.LocalPosition, transformComponent.LocalRotation);
+        var position = transformComponent.LocalPosition;
+
+        foreach (var fixture in fixturesComponent.Fixtures.Values)
+        {
+            if (!fixture.Hard)
+                continue;
+
+            for (var childIndex = 0; childIndex < fixture.Shape.ChildCount; childIndex++)
+            {
+                var box = fixture.Shape.ComputeAABB(localTransform, childIndex);
+
+                if (position.X - box.Left > reach ||
+                    box.Right - position.X > reach ||
+                    position.Y - box.Bottom > reach ||
+                    box.Top - position.Y > reach)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the navmesh counts an entity on tiles besides its own, and did not before the footprint rule (that is, it
+    /// is no loose vehicle): the entities the rule changed. For the test that guards the station maps.
+    /// </summary>
+    public bool KsNewlyReachesOtherTiles(EntityUid uid)
+    {
+        if (!_fixturesQuery.TryGetComponent(uid, out var fixturesComponent) ||
+            !IsBodyRelevant(fixturesComponent) ||
+            !TryComp(uid, out TransformComponent? transformComponent))
+        {
+            return false;
+        }
+
+        return !(!transformComponent.Anchored && _vehicleQuery.HasComponent(uid)) &&
+            KsReachesOtherTiles(uid, transformComponent);
+    }
+
     private TileEntity GetTileEntity(EntityUid uid, FixturesComponent fixturesComponent, TransformComponent transformComponent, Vector2i tilePos)
     {
         var flags = PathfindingBreadcrumbFlag.None;
@@ -252,7 +339,8 @@ public sealed partial class PathfindingSystem
                 flags |= doorComponent.CanPry ? PathfindingBreadcrumbFlag.PryOnly : PathfindingBreadcrumbFlag.Sealed;
         }
 
-        if (_climbableQuery.HasComponent(uid))
+        // Not a crew vehicle's hull, climbable to ride on: climber NPCs go round it, as everyone else does.
+        if (_climbableQuery.HasComponent(uid) && !_vehicleQuery.HasComponent(uid))
             flags |= PathfindingBreadcrumbFlag.Climb;
 
         // Shatters under one of a person's weight that climbs onto it: a plain glass table, not a reinforced or plasma one,
@@ -261,7 +349,10 @@ public sealed partial class PathfindingSystem
         if (_glassTableQuery.TryGetComponent(uid, out var glassTableComponent) && glassTableComponent.MassLimit < ClimberMass)
             flags |= PathfindingBreadcrumbFlag.ClimbBreaks;
 
-        var damage = _destructibleQuery.TryGetComponent(uid, out var destructibleComponent)
+        // Nothing to smash through for a vehicle, whatever it would take to wreck it: smashing NPCs leave vehicles alone and
+        //      go round, as any other NPC does.
+        var damage = !_vehicleQuery.HasComponent(uid) &&
+            _destructibleQuery.TryGetComponent(uid, out var destructibleComponent)
             ? _destructible.DestroyedAt(uid, destructibleComponent).Float()
             : 0f;
 
@@ -269,12 +360,16 @@ public sealed partial class PathfindingSystem
         //      on the main thread: see CollectPushableBodies.
         var pushable = !transformComponent.Anchored && _pushableBodies.Contains(uid);
 
+        // Only on its own tile is something thin tested against the points' cells: on a tile it only reaches into, it
+        //      covers the points it covers, and missing them all is covering none.
+        var ownTile = _maps.LocalToTile(transformComponent.ParentUid, _mapGridQuery.GetComponent(transformComponent.ParentUid), transformComponent.Coordinates) == tilePos;
+
         return new TileEntity(fixturesComponent,
             new Transform(transformComponent.LocalPosition, transformComponent.LocalRotation),
             flags,
             blockedBesidesDoors,
             damage,
             pushable,
-            FitsBetweenPoints(fixturesComponent, tilePos));
+            ownTile && FitsBetweenPoints(fixturesComponent, tilePos));
     }
 }

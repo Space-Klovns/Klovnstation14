@@ -29,6 +29,8 @@ public sealed class KsNpcLineOfFireTest : GameTest
     private const string Rifle = "KsLineOfFireTestRifle";
     private const string Laser = "KsLineOfFireTestLaser";
     private const string Bolter = "KsLineOfFireTestBolter";
+    private const string PassingBolter = "KsLineOfFireTestPassingBolter";
+    private const string SolidBolter = "KsLineOfFireTestSolidBolter";
     private const string Glass = "KsLineOfFireTestGlass";
     private const string Wall = "KsLineOfFireTestWall";
 
@@ -114,6 +116,26 @@ public sealed class KsNpcLineOfFireTest : GameTest
         mask:
         - Opaque
 
+# Stopped by glass, as a bullet is, unless it passes what isn't opaque, as a laser bolt does.
+- type: entity
+  id: KsLineOfFireTestSolidBolt
+  components:
+  - type: Physics
+  - type: Fixtures
+    fixtures:
+      projectile:
+        shape: !type:PhysShapeCircle
+          radius: 0.1
+        mask:
+        - Opaque
+        - Impassable
+
+- type: entity
+  parent: KsLineOfFireTestSolidBolt
+  id: KsLineOfFireTestPassingBolt
+  components:
+  - type: KsPassesTransparent
+
 - type: entity
   id: KsLineOfFireTestBeam
   components:
@@ -149,6 +171,28 @@ public sealed class KsNpcLineOfFireTest : GameTest
     startingCharge: 1000
   - type: BatteryAmmoProvider
     proto: KsLineOfFireTestEnergyBolt
+
+- type: entity
+  id: KsLineOfFireTestPassingBolter
+  components:
+  - type: Item
+  - type: Gun
+  - type: Battery
+    maxCharge: 1000
+    startingCharge: 1000
+  - type: BatteryAmmoProvider
+    proto: KsLineOfFireTestPassingBolt
+
+- type: entity
+  id: KsLineOfFireTestSolidBolter
+  components:
+  - type: Item
+  - type: Gun
+  - type: Battery
+    maxCharge: 1000
+    startingCharge: 1000
+  - type: BatteryAmmoProvider
+    proto: KsLineOfFireTestSolidBolt
 
 - type: entity
   parent: KsSquadTestMobSyndicate
@@ -202,6 +246,8 @@ public sealed class KsNpcLineOfFireTest : GameTest
     [TestCase(Rifle, CollisionGroup.Impassable | CollisionGroup.BulletImpassable)]
     [TestCase(Laser, CollisionGroup.Opaque)]
     [TestCase(Bolter, CollisionGroup.Opaque)]
+    [TestCase(SolidBolter, CollisionGroup.Opaque | CollisionGroup.Impassable)]
+    [TestCase(PassingBolter, CollisionGroup.Opaque)]
     public async Task TestShotMaskIsWhatTheShotCollidesWith(string gun, CollisionGroup shotMask)
     {
         var (entManager, shooterUid, _) = await SetUp(gun);
@@ -219,6 +265,9 @@ public sealed class KsNpcLineOfFireTest : GameTest
     [TestCase(Rifle, Wall, false)]
     [TestCase(Laser, Wall, false)]
     [TestCase(Bolter, Wall, false)]
+    [TestCase(SolidBolter, Glass, false)]
+    [TestCase(PassingBolter, Glass, true)]
+    [TestCase(PassingBolter, Wall, false)]
     [TestCase(Rifle, null, true)]
     public async Task TestWhatStopsAShot(string gun, string? barrier, bool clear)
     {

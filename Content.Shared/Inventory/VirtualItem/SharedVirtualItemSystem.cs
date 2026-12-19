@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Hands;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Interaction.Components;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Item;
@@ -30,6 +31,7 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private Content.Shared._KS14.Klovnmed.OrganHeldItem.KsOrganHeldItemSystem _ksOrganHeldItem = default!; // KS14
 
     private static readonly EntProtoId VirtualItem = "VirtualItem";
 
@@ -75,6 +77,11 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
 
     private void OnGettingInteractedWithAttemptEvent(Entity<VirtualItemComponent> ent, ref GettingInteractedWithAttemptEvent args)
     {
+        // KS14 start: but food for a hand is eaten by using the hand
+        if (_ksOrganHeldItem.IsUsedInPlace(ent.Comp.BlockingEntity))
+            return;
+        // KS14 end
+
         // No interactions with a virtual item, please.
         args.Cancelled = true;
     }
@@ -83,6 +90,14 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
     {
         if (args.Handled)
             return;
+
+        // KS14 start: food for a hand is used from the hand, to feed someone with
+        if (_ksOrganHeldItem.IsUsedInPlace(ent.Comp.BlockingEntity))
+        {
+            args.Used = ent.Comp.BlockingEntity;
+            return;
+        }
+        // KS14 end
 
         // if the user is holding the real item the virtual item points to,
         // we allow them to use it in the interaction
@@ -145,6 +160,53 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
             return false;
 
         _handsSystem.DoPickup(user, empty, virtualItem.Value);
+        return true;
+    }
+
+    /// <summary>
+    /// Spawns unremoveable virtual items in empty hands.
+    /// </summary>
+    /// <param name="blockingEnt">The entity that the virtual items will copy.</param>
+    /// <param name="user">The entity whose hands will hold the virtual items.</param>
+    /// <param name="count">The number of virtual items to spawn.</param>
+    /// <param name="dropOthers">Whether to try dropping other items to make space.</param>
+    /// <param name="silent">Whether to suppress popups when dropping other items.</param>
+    public bool TrySpawnUnremoveableVirtualItemInHand(
+        EntityUid blockingEnt,
+        EntityUid user,
+        int count = 1,
+        bool dropOthers = false,
+        bool silent = false)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            if (!TrySpawnUnremoveableVirtualItemInHand(blockingEnt, user, out _, dropOthers, silent: silent))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Spawns an unremoveable virtual item in an empty hand.
+    /// </summary>
+    /// <param name="blockingEnt">The entity that the virtual item will copy.</param>
+    /// <param name="user">The entity whose hand will hold the virtual item.</param>
+    /// <param name="virtualItem">The spawned virtual item, if successful.</param>
+    /// <param name="dropOthers">Whether to try dropping another item to make space.</param>
+    /// <param name="empty">The hand to insert the virtual item into, if known.</param>
+    /// <param name="silent">Whether to suppress the popup when dropping another item.</param>
+    public bool TrySpawnUnremoveableVirtualItemInHand(
+        EntityUid blockingEnt,
+        EntityUid user,
+        [NotNullWhen(true)] out EntityUid? virtualItem,
+        bool dropOthers = false,
+        string? empty = null,
+        bool silent = false)
+    {
+        if (!TrySpawnVirtualItemInHand(blockingEnt, user, out virtualItem, dropOthers, empty, silent))
+            return false;
+
+        EnsureComp<UnremoveableComponent>(virtualItem.Value);
         return true;
     }
 

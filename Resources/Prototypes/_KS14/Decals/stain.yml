@@ -1,27 +1,27 @@
 
 - type: decal
-  id: BaseKsSplatter
+  id: KsBaseSplatter
   defaultCleanable: true
   defaultCustomColor: true
   defaultSnap: false
   abstract: true
 
 - type: decal
-  parent: BaseKsSplatter
+  parent: KsBaseSplatter
   id: KsSplatter1
   sprite:
     sprite: Fluids/splatter.rsi
     state: splatter-0
 
 - type: decal
-  parent: BaseKsSplatter
+  parent: KsBaseSplatter
   id: KsSplatter2
   sprite:
     sprite: Fluids/splatter.rsi
     state: splatter-1
 
 - type: decal
-  parent: BaseKsSplatter
+  parent: KsBaseSplatter
   id: KsSplatter3
   sprite:
     sprite: Fluids/splatter.rsi

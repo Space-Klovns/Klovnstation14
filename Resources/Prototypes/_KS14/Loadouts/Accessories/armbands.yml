@@ -1,0 +1,53 @@
+- type: loadout
+  id: ClothingNeckArmbandRed
+  dummyEntity: KsClothingNeckArmbandRed
+  ksAccessories:
+  - KsClothingNeckArmbandRed
+
+- type: loadout
+  id: ClothingNeckArmbandSecurity
+  dummyEntity: KsClothingNeckArmbandSecurity
+  ksAccessories:
+  - KsClothingNeckArmbandSecurity
+
+- type: loadout
+  id: ClothingNeckArmbandHydro
+  dummyEntity: KsClothingNeckArmbandHydro
+  ksAccessories:
+  - KsClothingNeckArmbandHydro
+
+- type: loadout
+  id: ClothingNeckArmbandWhite
+  dummyEntity: KsClothingNeckArmbandWhite
+  ksAccessories:
+  - KsClothingNeckArmbandWhite
+
+- type: loadout
+  id: ClothingNeckArmbandEmt
+  dummyEntity: KsClothingNeckArmbandEmt
+  ksAccessories:
+  - KsClothingNeckArmbandEmt
+
+- type: loadout
+  id: ClothingNeckArmbandMedical
+  dummyEntity: KsClothingNeckArmbandMedical
+  ksAccessories:
+  - KsClothingNeckArmbandMedical
+
+- type: loadout
+  id: ClothingNeckArmbandPurple
+  dummyEntity: KsClothingNeckArmbandPurple
+  ksAccessories:
+  - KsClothingNeckArmbandPurple
+
+- type: loadout
+  id: ClothingNeckArmbandEngineering
+  dummyEntity: KsClothingNeckArmbandEngineering
+  ksAccessories:
+  - KsClothingNeckArmbandEngineering
+
+- type: loadout
+  id: ClothingNeckArmbandYellow
+  dummyEntity: KsClothingNeckArmbandYellow
+  ksAccessories:
+  - KsClothingNeckArmbandYellow

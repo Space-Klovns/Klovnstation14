@@ -22,7 +22,7 @@ public sealed partial class NPCCombatSystem
     [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
     // TODO: Don't predict for hitscan
-    private const float ShootSpeed = 20f;
+    internal /* KS14: private -> internal, KsNpcAimSystem leads by it */ const float ShootSpeed = 20f;
 
     /// <summary>
     /// Cooldown on raycasting to check LOS.
@@ -47,7 +47,7 @@ public sealed partial class NPCCombatSystem
         }
     }
 
-    private void OnRangedShutdown(EntityUid uid, NPCRangedCombatComponent component, ComponentShutdown args)
+    private void OnRangedShutdown(EntityUid uid, NPCRangedCombatComponent component, ref ComponentShutdown args)
     {
         if (TryComp<CombatModeComponent>(uid, out var combat))
         {
@@ -131,6 +131,7 @@ public sealed partial class NPCCombatSystem
 
             var worldPos = _transform.GetWorldPosition(xform);
             var targetPos = KsGetTargetPosition(comp.Target, _transform.GetWorldPosition(targetXform)); // KS14: a light is hit at its fixture, not its tile's middle
+            targetPos = _ksPlanetWrap.NearestImage(new MapCoordinates(worldPos, xform.MapID), new MapCoordinates(targetPos, xform.MapID)).Position; // KS14: across a wrapping planet's seam if nearer
 
             // We'll work out the projected spot of the target and shoot there instead of where they are.
             var distance = (targetPos - worldPos).Length();
@@ -147,8 +148,8 @@ public sealed partial class NPCCombatSystem
                 if (comp.KsHoldFireWhenBlocked)
                 {
                     // Sight, then shot: what hides the target, then whether a round would get to it
-                    comp.TargetInLOS = _interaction.InRangeUnobstructed(uid, comp.Target, distance + 0.1f, CollisionGroup.Opaque,
-                        predicate: comp.KsStandingMobsBlockSight ? _npcLineOfFireSystem.IsLyingMob : _npcLineOfFireSystem.IsMob);
+                    comp.TargetInLOS = _npcLineOfFireSystem.InSight /* KS14: _interaction.InRangeUnobstructed with CollisionGroup.Opaque -> a vehicle by any part of its hull */(uid, comp.Target, distance + 0.1f,
+                        comp.KsStandingMobsBlockSight ? _npcLineOfFireSystem.IsLyingMob : _npcLineOfFireSystem.IsMob);
                     comp.KsTargetInLineOfFire = comp.TargetInLOS &&
                         _npcLineOfFireSystem.CanRoundReach(uid, comp.Target); // the same check that picks its target: KsTargetInLineOfFireCon
                 }
@@ -236,9 +237,17 @@ public sealed partial class NPCCombatSystem
             if (!_lockOnSystem.IsLocked(uid, comp.Target)) // KS14: must finish locking on before firing
                 continue;
 
+            if (!KsIsDrawn(uid, comp.Target) ||
+                KsIsHesitating(uid) /* KS14: raid NPCs freeze a moment when a comrade drops (NPCCombatSystem.Klovn.Hesitate.cs) */) // KS14: raid NPCs shout and raise the weapon first (NPCCombatSystem.Klovn.Draw.cs)
+                continue;
+
+            if (_ksNpcBurstSystem.IsPausing(uid, distance)) // KS14: raid NPCs fire in bursts at range (NPCCombatSystem.Klovn.Burst.cs); still aiming
+                continue;
+
             // KS14: barely seen in the dark, the aim goes astray. Before the clear-shot check below, so it judges the shot
             //      as it will really go (NPCCombatSystem.Klovn.DarkAim.cs)
             KsApplyDarkAim(uid, comp.Target, worldPos, ref targetSpot);
+            KsApplyAimError(uid, comp.Target, targetBody, distance, worldPos, gun.Comp.NextFire, ref targetSpot); // KS14: raid NPCs miss like people (Klovn.AimError.cs)
 
             // KS14 start: never where a round could hit a friend, nor from on top of one: at whatever side of the target's body
             //      is clear, if any, or not at all. Held long enough, the gun gives way for a new spot. Only once the gun can
@@ -284,7 +293,15 @@ public sealed partial class NPCCombatSystem
                 continue; // KS14: was return, which skipped every NPC after this one for the tick
             }
 
+            if (!KsTryTakeFireTurn(uid, comp.Target)) // KS14: raid NPCs take turns to shoot one target (NPCCombatSystem.Klovn.FireTurn.cs)
+                continue;
+
+            // KS14 start: a round that went counts into the burst
+            var ksNextFireBefore = gun.Comp.NextFire;
             _gun.AttemptShoot(uid, gun, targetCordinates, comp.Target);
+            if (gun.Comp.NextFire > ksNextFireBefore && !gun.Comp.LastShotWasEmpty) // a dry click is not a round
+                _ksNpcBurstSystem.NoteShot(uid, distance);
+            // KS14 end
             //comp.ShootAccumulator = 0f; // KS14: Repurpose ShootAccumulator to be used for the LOS delay, instead of artificially capping mob firerate
         }
     }

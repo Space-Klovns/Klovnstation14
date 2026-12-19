@@ -61,7 +61,7 @@ public sealed partial class PathfindingSystem
     }
 
 
-    private void OnGridPathShutdown(EntityUid uid, GridPathfindingComponent component, ComponentShutdown args)
+    private void OnGridPathShutdown(EntityUid uid, GridPathfindingComponent component, ref ComponentShutdown args)
     {
         foreach (var chunk in component.Chunks)
         {
@@ -101,6 +101,18 @@ public sealed partial class PathfindingSystem
             {
                 continue;
             }
+
+            // KS14 Start: nothing is built past the edges of a wrapping planet, which lead across the seam instead
+            var ksWrapSize = KsGetWrapSize(uid);
+
+            if (ksWrapSize != Vector2.Zero)
+            {
+                comp.DirtyChunks.RemoveWhere(origin => !KsIsOnPlanet(origin, ksWrapSize));
+
+                if (comp.DirtyChunks.Count == 0)
+                    continue;
+            }
+            // KS14 End
 
             var dirtyPortals = comp.DirtyPortals;
             dirtyPortals.Clear();
@@ -462,7 +474,8 @@ public sealed partial class PathfindingSystem
                     var xform = Transform(ent);
 
                     if (xform.ParentUid != grid.Owner ||
-                        _maps.LocalToTile(grid.Owner, grid.Comp, xform.Coordinates) != tilePos)
+                        _maps.LocalToTile(grid.Owner, grid.Comp, xform.Coordinates) != tilePos &&
+                        !KsReachesOtherTiles(ent, xform) /* KS14: unless a multi-tile body (a loose vehicle, a wreck), counted on every tile it covers */)
                     {
                         continue;
                     }
@@ -865,10 +878,20 @@ public sealed partial class PathfindingSystem
 
         var chunkPolys = chunk.Polygons;
         var component = pathfinding.Comp;
+        // KS14 Start: on a wrapping planet the chunks along an edge neighbour those along the opposite one, their boxes
+        //      shifted by the planet's size to meet
+        /*
         component.Chunks.TryGetValue(chunk.Origin + new Vector2i(-1, 0), out var leftChunk);
         component.Chunks.TryGetValue(chunk.Origin + new Vector2i(0, -1), out var bottomChunk);
         component.Chunks.TryGetValue(chunk.Origin + new Vector2i(1, 0), out var rightChunk);
         component.Chunks.TryGetValue(chunk.Origin + new Vector2i(0, 1), out var topChunk);
+        */
+        var ksWrapSize = KsGetWrapSize(pathfinding.Owner);
+        var leftChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(-1, 0), ksWrapSize, out var ksLeftShift);
+        var bottomChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(0, -1), ksWrapSize, out var ksBottomShift);
+        var rightChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(1, 0), ksWrapSize, out var ksRightShift);
+        var topChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(0, 1), ksWrapSize, out var ksTopShift);
+        // KS14 End
 
         // Now we can get the neighbors for our tile polys
         for (var x = 0; x < ChunkSize; x++)
@@ -909,6 +932,7 @@ public sealed partial class PathfindingSystem
                             var neighborY = y + iy;
                             var neighborIndex = GetIndex(neighborX, neighborY);
                             List<PathPoly> neighborTile;
+                            var ksShift = Vector2.Zero; // KS14
 
                             if (neighborX < 0)
                             {
@@ -918,6 +942,7 @@ public sealed partial class PathfindingSystem
                                 neighborX = ChunkSize - 1;
                                 neighborIndex = GetIndex(neighborX, neighborY);
                                 neighborTile = leftChunk.Polygons[neighborIndex];
+                                ksShift = ksLeftShift; // KS14
                             }
                             else if (neighborY < 0)
                             {
@@ -927,6 +952,7 @@ public sealed partial class PathfindingSystem
                                 neighborY = ChunkSize - 1;
                                 neighborIndex = GetIndex(neighborX, neighborY);
                                 neighborTile = bottomChunk.Polygons[neighborIndex];
+                                ksShift = ksBottomShift; // KS14
                             }
                             else if (neighborX >= ChunkSize)
                             {
@@ -936,6 +962,7 @@ public sealed partial class PathfindingSystem
                                 neighborX = 0;
                                 neighborIndex = GetIndex(neighborX, neighborY);
                                 neighborTile = rightChunk.Polygons[neighborIndex];
+                                ksShift = ksRightShift; // KS14
                             }
                             else if (neighborY >= ChunkSize)
                             {
@@ -945,6 +972,7 @@ public sealed partial class PathfindingSystem
                                 neighborY = 0;
                                 neighborIndex = GetIndex(neighborX, neighborY);
                                 neighborTile = topChunk.Polygons[neighborIndex];
+                                ksShift = ksTopShift; // KS14
                             }
                             else
                             {
@@ -954,7 +982,7 @@ public sealed partial class PathfindingSystem
                             for (byte j = 0; j < neighborTile.Count; j++)
                             {
                                 var neighbor = neighborTile[j];
-                                var enlargedNeighbor = neighbor.Box.Enlarged(StepOffset);
+                                var enlargedNeighbor = neighbor.Box.Translated(ksShift).Enlarged(StepOffset); // KS14: neighbor.Box.Enlarged(StepOffset)
                                 var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
 
                                 // Need to ensure they intersect by at least 2 tiles.

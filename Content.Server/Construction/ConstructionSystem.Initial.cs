@@ -33,6 +33,7 @@ namespace Content.Server.Construction
         [Dependency] private EntityLookupSystem _lookupSystem = default!;
         [Dependency] private SharedTransformSystem _transformSystem = default!;
         [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
+        [Dependency] private Content.Shared._KS14.LearnedRecipes.KsLearnedRecipesSystem _learnedRecipesSystem = default!; // KS14
 
         // --- WARNING! LEGACY CODE AHEAD! ---
         // This entire file contains the legacy code for initial construction.
@@ -49,7 +50,7 @@ namespace Content.Server.Construction
         }
 
         // LEGACY CODE. See warning at the top of the file!
-        private IEnumerable<EntityUid> EnumerateNearby(EntityUid user)
+        public /* KS14: was private, for KsNearbyEntitiesCondition */ IEnumerable<EntityUid> EnumerateNearby(EntityUid user)
         {
             foreach (var item in _handsSystem.EnumerateHeld(user))
             {
@@ -89,6 +90,10 @@ namespace Content.Server.Construction
             {
                 if (near == user)
                     continue;
+                // KS14 start: part of a body, as an item made into a limb
+                if (CompOrNull<Content.Shared.Body.OrganComponent>(near)?.Body != null)
+                    continue;
+                // KS14 end
                 if (_interactionSystem.InRangeUnobstructed(pos, near, 2f) && _container.IsInSameOrParentContainer(user, near))
                     yield return near;
             }
@@ -372,7 +377,8 @@ namespace Content.Server.Construction
                 return false;
             }
 
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
+            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user)
+                || !_learnedRecipesSystem.CanUse(user, constructionPrototype)) // KS14
             {
                 _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-cannot-start"), user, user);
                 return false;
@@ -391,7 +397,10 @@ namespace Content.Server.Construction
             foreach (var condition in constructionPrototype.Conditions)
             {
                 if (!condition.Condition(user, user.ToCoordinates(0, 0), Direction.South))
+                {
+                    _popup.PopupEntity(KsPopupMessage.Create("construction-system-cannot-start"), user, user); // KS14: upstream fails silently
                     return false;
+                }
             }
 
             if (pathFind == null)
@@ -457,7 +466,8 @@ namespace Content.Server.Construction
                 return;
             }
 
-            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user))
+            if (_whitelistSystem.IsWhitelistFail(constructionPrototype.EntityWhitelist, user)
+                || !_learnedRecipesSystem.CanUse(user, constructionPrototype)) // KS14
             {
                 _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-cannot-start"), user, user);
                 return;
@@ -468,6 +478,11 @@ namespace Content.Server.Construction
                 _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("construction-system-inside-container"), user, user);
                 return;
             }
+
+            // KS14 start: KsCanStartConstructionEvent, e.g. no building inside crew vehicles
+            if (!KsCanStartConstruction(user, GetCoordinates(ev.Location), constructionPrototype, ev.Ack, args.SenderSession))
+                return;
+            // KS14 end
 
             var startNode = constructionGraph.Nodes[constructionPrototype.StartNode];
             var targetNode = constructionGraph.Nodes[constructionPrototype.TargetNode];

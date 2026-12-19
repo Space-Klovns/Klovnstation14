@@ -1,0 +1,3 @@
+# On every self-shaping pipe spawner, so the mapping visibility window can tell them apart from other markers.
+- type: Tag
+  id: KsPipeShapeSpawner

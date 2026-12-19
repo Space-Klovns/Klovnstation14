@@ -41,6 +41,12 @@ namespace Content.Server.Chat.Commands
                 return;
             }
 
+            // KS14 start: in a temporary body (minigame clone), suicide leaves it instead of killing what the mind owns
+            if (_e.System<Content.Server._KS14.Minigames.TemporaryBody.KsTemporaryBodySystem>()
+                .ReleaseMind(mindId, Content.Server._KS14.Minigames.TemporaryBody.KsTemporaryBodyReleaseReason.GhostAttempt))
+                return;
+            // KS14 end
+
             var suicideSystem = _e.System<SuicideSystem>();
 
             if (_e.HasComponent<AdminFrozenComponent>(victim))

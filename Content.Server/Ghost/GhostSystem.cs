@@ -203,7 +203,7 @@ namespace Content.Server.Ghost
             Dirty(uid, component);
         }
 
-        private void OnGhostShutdown(EntityUid uid, GhostComponent component, ComponentShutdown args)
+        private void OnGhostShutdown(EntityUid uid, GhostComponent component, ref ComponentShutdown args)
         {
             // Perf: If the entity is deleting itself, no reason to change these back.
             if (Terminating(uid))
@@ -245,6 +245,11 @@ namespace Content.Server.Ghost
 
         private void OnPlayerDetached(EntityUid uid, GhostComponent component, PlayerDetachedEvent args)
         {
+            // KS14 start: kept while its player is in a temporary body
+            if (HasComp<Content.Server._KS14.Minigames.TemporaryBody.KsParkedGhostComponent>(uid))
+                return;
+            // KS14 end
+
             DeleteEntity(uid);
         }
 

@@ -17,7 +17,7 @@ namespace Content.Shared._KS14.Atmos.FoamBlanket;
 /// </remarks>
 public sealed partial class KsDeployFoamBlanketTileReaction : KsTileReaction
 {
-    [Dependency] private SharedKsFoamBlanketSystem _foamBlanketSystem = default!;
+    [Dependency] private KsSharedFoamBlanketSystem _foamBlanketSystem = default!;
     [Dependency] private KsPredictedTileReactionSystem _predictedTileReactionSystem = default!;
     [Dependency] private SharedPuddleSystem _puddleSystem = default!;
 

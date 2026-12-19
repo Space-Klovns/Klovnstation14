@@ -1,0 +1,7 @@
+# .308
+- type: latheRecipe
+  parent: BaseAmmoBoxRecipe
+  id: KsMagazineBoxHeavyRifle
+  result: KsMagazineBoxHeavyRifle
+  materials:
+    Steel: 800

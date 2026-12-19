@@ -45,8 +45,10 @@ public sealed partial class TacticalPositionOperator
         var maxRange = GetKeyedValue(blackboard, MaxRangeKey, MaxRange);
         var maxCandidates = (int) GetKeyedValue(blackboard, MaxCandidatesKey, MaxCandidates);
 
+        var byWalk = ReferenceCoordinatesKey == OwnerReferenceKey && (MaxDetourFactor is not null || DistanceByWalk);
+        var walks = byWalk ? new List<float>() : null;
         var candidates = await _pathfindingSystem.GetTacticalCandidates(
-            owner, reference, maxRange, maxCandidates, cancelToken, _pathfindingSystem.GetFlags(blackboard));
+            owner, reference, maxRange, maxCandidates, cancelToken, _pathfindingSystem.GetFlags(blackboard), walks);
 
         if (candidates.Count == 0)
             return NoSpot();
@@ -60,6 +62,7 @@ public sealed partial class TacticalPositionOperator
 
         // Everything from here on runs without awaiting anything, so the per-plan state is safe to write.
         _plan.ExposureProbes.Clear();
+        _plan.FunnelAnalysis = null;
         if (ExposureReferenceCoordinatesKey is not null &&
             blackboard.TryGetValue<EntityCoordinates>(ExposureReferenceCoordinatesKey, out var exposureReference, _entityManager))
             _npcExposureSystem.GetApproachProbes(owner, exposureReference, ExposureReach, ExposureProbes, _plan.ExposureProbes);
@@ -82,9 +85,10 @@ public sealed partial class TacticalPositionOperator
         //      even unexposed - or this tick's budget runs out, when the best so far stands. Usually only the top few
         //      candidates are weighed at all.
         _plan.ScoredCandidates.Clear();
-        foreach (var candidate in candidates)
+        for (var candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
         {
-            var score = ScoreCandidate(blackboard, owner, candidate, reference, considerationCount);
+            var candidate = candidates[candidateIndex];
+            var score = ScoreCandidate(blackboard, owner, candidate, reference, considerationCount, walks?[candidateIndex]);
             if (score > 0f)
                 _plan.ScoredCandidates.Add((candidate, score));
             else
@@ -140,7 +144,35 @@ public sealed partial class TacticalPositionOperator
         if (LineOfFire)
             _plan.ShotMask = _npcLineOfFireSystem.GetShotMask(owner);
 
+        SetUpRangeBand(blackboard, owner);
         GatherCrossfire(blackboard, owner);
+    }
+
+    /// <summary>
+    ///     Turns <see cref="RangeBandReferenceCoordinatesKey"/>'s band on for this plan if the owner keeps one, and the
+    ///         hostile it keeps it from can be noticed from the band's far edge.
+    /// </summary>
+    private void SetUpRangeBand(NPCBlackboard blackboard, EntityUid owner)
+    {
+        _plan.ScoreRangeBand = false;
+
+        if (RangeBandReferenceCoordinatesKey is null ||
+            !blackboard.TryGetValue<EntityCoordinates>(RangeBandReferenceCoordinatesKey, out var rangeBandReference, _entityManager) ||
+            !blackboard.TryGetValue<float>(RangeBandMinKey, out var rangeBandMin, _entityManager) ||
+            !blackboard.TryGetValue<float>(RangeBandMaxKey, out var rangeBandMax, _entityManager) ||
+            rangeBandMin > rangeBandMax)
+            return;
+
+        // Seen only up close (unlit, in the dark): a spot in the band loses it, and the hunt for it starts over.
+        if (blackboard.TryGetEntity(RangeBandTargetKey, _entityManager, out var rangeBandTargetUid) &&
+            _npcPerceptionSystem.GetNoticeRange(owner, rangeBandTargetUid) < rangeBandMax + NoticeMargin)
+            return;
+
+        _plan.ScoreRangeBand = true;
+        _plan.RangeBandReference = _transformSystem.ToMapCoordinates(rangeBandReference);
+        _plan.RangeBandMin = rangeBandMin;
+        _plan.RangeBandMax = rangeBandMax;
+        _plan.RangeBandHardMin = MathF.Min(blackboard.GetValueOrDefault<float>(RangeBandHardMinKey, _entityManager), rangeBandMin);
     }
 
     /// <summary>

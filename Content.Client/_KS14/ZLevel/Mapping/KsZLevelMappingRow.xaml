@@ -1,0 +1,26 @@
+<BoxContainer
+    xmlns="https://spacestation14.io"
+    xmlns:ksTgui="clr-namespace:Content.Client._KS14.Tgui.Controls"
+    xmlns:mapping="clr-namespace:Content.Client._KS14.ZLevel.Mapping"
+    Orientation="Horizontal"
+    SeparationOverride="4">
+    <mapping:KsZLevelMappingRail Name="Rail" Access="Public"/>
+    <BoxContainer Name="Body" Orientation="Horizontal" SeparationOverride="4" HorizontalExpand="True">
+        <ksTgui:KsTguiIcon Name="HereIcon" Access="Public" VerticalAlignment="Center" Visible="False"/>
+        <Label Name="NameLabel" Access="Public" HorizontalExpand="True" ClipText="True" VerticalAlignment="Center"/>
+        <ksTgui:KsTguiIcon Name="BackdropIcon" Access="Public" VerticalAlignment="Center" Visible="False"
+                           MouseFilter="Pass" ToolTip="{Loc 'ks-zlevel-mapping-backdrop-tooltip'}"/>
+        <Label Name="MapIdLabel" Access="Public" VerticalAlignment="Center" MinWidth="28" Align="Right"/>
+        <ksTgui:KsTguiIcon Name="DepthIcon" VerticalAlignment="Center" MouseFilter="Pass"
+                           ToolTip="{Loc 'ks-zlevel-mapping-depth-tooltip'}"/>
+        <ksTgui:KsTguiNumberInput Name="DepthInput" Access="Public" VerticalAlignment="Center" MinWidth="52"
+                                  ToolTip="{Loc 'ks-zlevel-mapping-depth-tooltip'}"/>
+        <BoxContainer Orientation="Horizontal" VerticalAlignment="Center">
+            <ksTgui:KsTguiButton Name="GoButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-go'}"/>
+            <ksTgui:KsTguiButton Name="UpButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-move-up'}"/>
+            <ksTgui:KsTguiButton Name="DownButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-move-down'}"/>
+            <ksTgui:KsTguiButton Name="DetachButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-detach'}"/>
+            <ksTgui:KsTguiConfirmButton Name="DeleteButton" Access="Public" ToolTip="{Loc 'ks-zlevel-mapping-delete'}"/>
+        </BoxContainer>
+    </BoxContainer>
+</BoxContainer>

@@ -83,7 +83,7 @@
   name: AKMS
   parent: [BaseWeaponRifle, BaseSecurityContraband]
   id: WeaponRifleAk
-  description: A somewhat battered combat rifle of a design originating from old Earth. Favored by criminals, militias, and terrorists due to its famed reliability and easy-to-manufacture design. Feeds from .30 rifle magazines.
+  description: A somewhat battered combat rifle of a design originating from old Earth. Favored by criminals, militias, and terrorists due to its famed reliability and easy-to-manufacture design. Feeds from 7.62x39mm magazines. # KS14: .30 rifle -> real calibre
   components:
   - type: GunExecutionWhitelist # Goob->KS14 port: gun execution
   - type: UnrestrictedExecution
@@ -138,12 +138,12 @@
   name: M90 GL
   parent: [BaseWeaponRifle, BaseSyndicateContraband]
   id: WeaponRifleM90GrenadeLauncher
-  description: "An older bullpup carbine model, with an attached underbarrel grenade launcher.\nFeeds from .20 rifle magazines."
+  description: "An older bullpup carbine model, with an attached underbarrel grenade launcher.\nFeeds from 5.56x45mm magazines." # KS14: .20 rifle -> real calibre
   components:
   - type: Gun # KS14 modified
     angleIncrease: 0 # KS14 modified
   - type: Sprite
-    sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi # KS14: use KS14 sprite
     layers:
       - state: base
         map: ["enum.GunVisualLayers.Base"]
@@ -151,6 +151,18 @@
         map: ["enum.GunVisualLayers.Mag"]
   - type: Clothing
     sprite: Objects/Weapons/Guns/Rifles/carbine.rsi
+  # KS14 start
+  - type: ItemMapper
+    sprite: _KS14/Objects/Weapons/Guns/Rifles/m90gl.rsi
+    mapLayers:
+      launcher:
+        whitelist: null
+    containerWhitelist:
+    - launcher
+  - type: GunSwitching
+    slots:
+    - launcher
+  # KS14 end
   - type: ItemSlots
     slots:
       gun_magazine:
@@ -169,10 +181,23 @@
         whitelist:
           tags:
             - CartridgeRifle
+      # KS14 start: gun switching
+      launcher:
+        name: Launcher
+        priority: 3
+        startingItem: KsWeaponAttachmentGrenadeLauncher
+        locked: false
+        whitelist:
+          tags:
+          - KsAttachmentGrenadeLauncher
+      # KS14 end
   - type: ContainerContainer
     containers:
       gun_magazine: !type:ContainerSlot
       gun_chamber: !type:ContainerSlot
+      # KS14 start: gun switching
+      launcher: !type:ContainerSlot
+      # KS14 end
   - type: MagazineVisuals
     magState: mag
     steps: 1
@@ -183,7 +208,7 @@
   name: Lecter
   parent: [BaseWeaponRifle, BaseSecurityContraband]
   id: WeaponRifleLecter
-  description: "Popular gas-operated combat rifle used heavily by Nanotrasen and SolGov. Operating in semi or fully automatic, its accuracy, stopping power, and reliability make it excel in all manner of environments.\nFeeds from .20 rifle magazines."
+  description: "Popular gas-operated combat rifle used heavily by Nanotrasen and SolGov. Operating in semi or fully automatic, its accuracy, stopping power, and reliability make it excel in all manner of environments.\nFeeds from 5.56x45mm magazines." # KS14: .20 rifle -> real calibre
   components:
   - type: GunExecutionWhitelist # Goob->KS14 port: gun execution
   - type: UnrestrictedExecution
@@ -238,10 +263,11 @@
   parent: WeaponRifleLecter
   id: WeaponRifleLecterXL8
   name: XL8
+  # KS14: .20 rifle -> real calibre
   description: |-
     The Experimental Lecter 8
     An unreasonably expensive military grade assault rifle with integrated optic.
-    Uses .20 rifle ammo.
+    Uses 5.56x45mm ammo.
   components:
   - type: GunExecutionWhitelist # Goob->KS14 port: gun execution
   - type: Sprite
@@ -266,7 +292,7 @@
   name: Estoc DMR
   parent: [BaseWeaponRifle, BaseSyndicateContraband]
   id: WeaponRifleEstoc
-  description: "A designated marksman rifle firing in 3-round bursts. The Estoc was designed as the Lecter’s long-range counterpart, equipped with an extended 20-inch barrel and telescopic sight.\nFeeds from .20 rifle magazines."
+  description: "A designated marksman rifle firing in 3-round bursts. The Estoc was designed as the Lecter’s long-range counterpart, equipped with an extended 20-inch barrel and telescopic sight.\nFeeds from 5.56x45mm magazines." # KS14: .20 rifle -> real calibre
   components:
   - type: GunExecutionWhitelist # Goob->KS14 port: gun execution
   - type: UnrestrictedExecution

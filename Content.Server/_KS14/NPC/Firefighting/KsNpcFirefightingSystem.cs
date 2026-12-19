@@ -29,7 +29,7 @@ public sealed partial class KsNpcFirefightingSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedChemicalFireSystem _chemicalFireSystem = default!;
-    [Dependency] private SharedKsFoamBlanketSystem _foamBlanketSystem = default!;
+    [Dependency] private KsSharedFoamBlanketSystem _foamBlanketSystem = default!;
     [Dependency] private PuddleSystem _puddleSystem = default!;
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private SharedSpraySystem _spraySystem = default!;

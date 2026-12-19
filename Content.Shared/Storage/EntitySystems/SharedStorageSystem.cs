@@ -22,6 +22,7 @@ using Content.Shared.Lock;
 using Content.Shared.Materials;
 using Content.Shared.Placeable;
 using Content.Shared.Popups;
+using Content.Shared.Sound.Components; // KS14
 using Content.Shared.Stacks;
 using Content.Shared.Storage.Components;
 using Content.Shared.Tag;
@@ -241,6 +242,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
     public override void Shutdown()
     {
+        base.Shutdown(); // KS14: runs the Subs.CVar unsubscriptions, which otherwise kept every shut-down instance alive
         ProtoMan.PrototypesReloaded -= OnPrototypesReloaded;
     }
 
@@ -756,6 +758,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
 
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && storage.Comp.StorageRemoveSound != null
+                && !HasComp<EmitSoundOnPickupComponent>(item) // KS14: item pickup sound takes over when available
                 && !_tag.HasTag(player, storage.Comp.SilentStorageUserTag))
             {
                 Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);

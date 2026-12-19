@@ -1,0 +1,110 @@
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: KsClothingNeckArmbandBase
+  components:
+  - type: Item
+    size: Small
+  - type: Sprite
+    sprite: _KS14/Clothing/Accessories/armbands.rsi
+  - type: KsAccessory
+    category: Armband
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandRed
+  name: red armband
+  description: A red armband, typically denoting the security department.
+  components:
+  - type: Sprite
+    state: red
+  - type: KsAccessory
+    wornPrefix: red
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandSecurity
+  name: security armband
+  description: A red armband with a white stripe, denoting the security department.
+  components:
+  - type: Sprite
+    state: redwhite
+  - type: KsAccessory
+    wornPrefix: redwhite
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandHydro
+  name: hydroponics armband
+  description: A green armband with a blue stripe, denoting the hydroponics area.
+  components:
+  - type: Sprite
+    state: hydro
+  - type: KsAccessory
+    wornPrefix: hydro
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandWhite
+  name: white armband
+  description: A white armband, typically denoting the medical department.
+  components:
+  - type: Sprite
+    state: med
+  - type: KsAccessory
+    wornPrefix: med
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandEmt
+  name: EMT armband
+  description: A green armband, denoting emergency medical technicians.
+  components:
+  - type: Sprite
+    state: medgreen
+  - type: KsAccessory
+    wornPrefix: medgreen
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandMedical
+  name: medical armband
+  description: A white armband with a blue stripe, denoting the medical department.
+  components:
+  - type: Sprite
+    state: medblue
+  - type: KsAccessory
+    wornPrefix: medblue
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandPurple
+  name: purple armband
+  description: A purple armband, typically denoting the science department.
+  components:
+  - type: Sprite
+    state: rnd
+  - type: KsAccessory
+    wornPrefix: rnd
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandEngineering
+  name: engineering armband
+  description: An orange armband with a yellow stripe, denoting the engineering department.
+  components:
+  - type: Sprite
+    state: engie
+  - type: KsAccessory
+    wornPrefix: engie
+
+- type: entity
+  parent: KsClothingNeckArmbandBase
+  id: KsClothingNeckArmbandYellow
+  name: yellow armband
+  description: A yellow armband, typically denoting the cargo department.
+  components:
+  - type: Sprite
+    state: cargo
+  - type: KsAccessory
+    wornPrefix: cargo

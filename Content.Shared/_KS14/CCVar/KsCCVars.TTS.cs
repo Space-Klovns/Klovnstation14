@@ -51,4 +51,13 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Server)]
     public static readonly CVarDef<int> TtsOpusComplexity =
         CVarDef.Create("klovn.tts.opus_complexity", 10, CVar.ARCHIVE | CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Which letters a spoken line keeps before it goes to the endpoint: <c>latin</c> (A-Z), <c>cyrillic</c>
+    ///         (U+0400-U+04FF) or <c>both</c>. Digits, punctuation and spaces are always kept; everything else (emoji,
+    ///         symbols, combining marks, other scripts) is dropped.
+    /// </summary>
+    [CVarControl(AdminFlags.Server)]
+    public static readonly CVarDef<string> TtsAlphabet =
+        CVarDef.Create("klovn.tts.alphabet", "latin", CVar.ARCHIVE | CVar.SERVERONLY);
 }

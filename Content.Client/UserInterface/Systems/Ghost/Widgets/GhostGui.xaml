@@ -15,5 +15,10 @@
                 Name="GhostRespawnButton"
                 SetWidth="160"
                 Text="{Loc ghost-gui-ghost-respawn-button}"/>
+
+        <!-- KS14: opens the minigames window; shown only while the server has minigames on. -->
+        <Button Visible="False"
+                Name="KsMinigamesButton"
+                Text="{Loc ghost-gui-minigames-button}"/>
     </BoxContainer>
 </widgets:GhostGui>

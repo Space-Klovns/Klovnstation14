@@ -41,6 +41,15 @@ public sealed partial class SupplyPodComponent : Component
     public TimeSpan FallDuration = TimeSpan.Zero;
 
     /// <summary>
+    ///     How much of the end of <see cref="FallDuration"/> the pod is seen falling, its sprite and trail hidden until
+    ///         then; null for the whole of it. The fall is the same, played over this length. Lets something land long
+    ///         after it was sent, its landing zone marked all the while, without hanging in the air the whole time. Set
+    ///         through <see cref="SharedSupplyPodSystem.SetDescentDuration"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public TimeSpan? DescentDuration;
+
+    /// <summary>
     ///     Time from fall start that
     ///         the fall sound will be played.
     /// </summary>
@@ -152,6 +161,13 @@ public sealed partial class ActiveSupplyPodComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public EntityCoordinates? DropoffCoordinates;
+
+    /// <summary>
+    ///     Whether an ascending pod leaves for good: deleted at the top of its climb instead of
+    ///         coming back down. Server-side bookkeeping only.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool Departing;
 
     /// <summary>
     ///     <see cref="LaunchFinishTime"/> that the client is currently animating towards. Client-side

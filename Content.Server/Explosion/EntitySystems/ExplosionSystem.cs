@@ -239,7 +239,8 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
         var posFound = _transformSystem.TryGetMapOrGridCoordinates(uid, out var gridPos, pos);
 
-        QueueExplosion(mapPos, typeId, totalIntensity, slope, maxTileIntensity, uid, tileBreakScale, maxTileBreak, canCreateVacuum, addLog: false, ksUser: KsResolveUser(uid, user, out var ksRecipient) /* KS14: remember who set it off */, ksRecipient: ksRecipient /* KS14: and who is paid for it */);
+        user = KsResolveUser(uid, user, out var ksRecipient); // KS14: who really set it off, for the log too: a shell's shooter, not what it hit
+        QueueExplosion(mapPos, typeId, totalIntensity, slope, maxTileIntensity, uid, tileBreakScale, maxTileBreak, canCreateVacuum, addLog: false, ksUser: user /* KS14: remember who set it off */, ksRecipient: ksRecipient /* KS14: and who is paid for it */);
 
         if (!addLog)
             return;
@@ -290,6 +291,11 @@ public sealed partial class ExplosionSystem : SharedExplosionSystem
 
         if (addLog) // dont log if already created a separate, more detailed, log.
             _adminLogger.Add(LogType.Explosion, LogImpact.High, $"Explosion ({typeId}) spawned at {epicenter:coordinates} with intensity {totalIntensity} slope {slope}");
+
+        // KS14 start: NPCs hear it
+        var ksQueuedEvent = new Content.Server._KS14.NPC.Hearing.NpcExplosionQueuedEvent(epicenter, totalIntensity, cause);
+        RaiseLocalEvent(ref ksQueuedEvent);
+        // KS14 end
 
         // try to combine explosions on the same tile if they are the same type
         foreach (var queued in _queuedExplosions)

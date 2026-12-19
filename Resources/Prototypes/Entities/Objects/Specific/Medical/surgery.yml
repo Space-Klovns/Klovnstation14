@@ -27,16 +27,17 @@
   description: A surgical tool used to cauterize open wounds.
   components:
   - type: Sprite
-    sprite: Objects/Specific/Medical/Surgery/cautery.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/cautery.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/cautery.rsi
     state: cautery
   - type: Item
-    sprite: Objects/Specific/Medical/Surgery/cautery.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/cautery.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/cautery.rsi
     storedRotation: 90
-  - type: Tool # KS14
-    qualities:
-    - Cauterisation
-    useSound:
-      collection: KsSurgeryCautery # KS14
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayCautery
+  # KS14 end
   - type: MeleeWeapon
     damage:
        types:
@@ -53,10 +54,10 @@
   description: A surgical drill for making holes into hard material.
   components:
   - type: Sprite
-    sprite: Objects/Specific/Medical/Surgery/drill.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/drill.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/drill.rsi
     state: drill
   - type: Item
-    sprite: Objects/Specific/Medical/Surgery/drill.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/drill.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/drill.rsi
     shape:
     - 0,0,1,0
     - 1,1,1,1
@@ -66,6 +67,17 @@
         Piercing: 10
     soundHit:
       path: /Audio/Items/drill_hit.ogg
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayDrill
+  # KS14 end
+  # KS14 start: a tool, not only a weapon
+  - type: Tool
+    qualities:
+    - Drilling
+  # KS14 end
   - type: StaticPrice
     price: 40
 
@@ -84,14 +96,20 @@
     # KS14: Removed speed modifier
     useSound: # KS14
       path: /Audio/_KS14/Handling/surgery/scalpel2.ogg
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayScalpel
+  # KS14 end
   - type: Utensil
     types:
       - Knife
   - type: Sprite
-    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/scalpel.rsi
     state: scalpel
   - type: Item
-    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/scalpel.rsi
     storedRotation: 90
   - type: MeleeWeapon
     wideAnimationRotation: 90
@@ -110,10 +128,12 @@
   description: A pointy piece of glass, abraded to an edge and wrapped in tape for a handle. # Could become a decent tool or weapon with right tool mods.
   components:
   - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     state: shiv
   - type: Tool # KS14
     speedModifier: 0.45
   - type: Item
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     heldPrefix: shiv
   - type: Fixtures
     fixtures:
@@ -134,11 +154,11 @@
   description: Made of more expensive materials, sharper and generally more reliable.
   components:
   - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     state: advanced
   - type: Item
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     heldPrefix: advanced
-  - type: Tool # KS14
-    speedModifier: 1.5
   - type: MeleeWeapon
     damage:
       types:
@@ -151,10 +171,12 @@
   description: A scalpel which uses a directed laser to slice instead of a blade, for more precise surgery while also cauterizing as it cuts.
   components:
   - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     state: laser
   - type: Tool # KS14
     speedModifier: 2
   - type: Item
+    sprite: Objects/Specific/Medical/Surgery/scalpel.rsi # KS14: keeps its own sprite, as the base has tg's
     heldPrefix: laser
 
 # Scissors
@@ -166,11 +188,25 @@
   description: A surgical tool used to hold open incisions.
   components:
   - type: Sprite
-    sprite: Objects/Specific/Medical/Surgery/scissors.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/scissors.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/scissors.rsi
     state: retractor
   - type: Item
-    sprite: Objects/Specific/Medical/Surgery/scissors.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/scissors.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/scissors.rsi
     storedRotation: 90
+  # KS14 start: holds an incision open for the steps after it
+  - type: Tool
+    qualities:
+    - Retracting
+    useSound:
+      collection: KsSurgeryRetractor
+    ksSoundOnStart: true
+  # KS14 end
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayRetractor
+  # KS14 end
 
 - type: entity
   name: hemostat
@@ -183,6 +219,12 @@
   - type: Item
     heldPrefix: hemostat
     storedRotation: 90
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTrayHemostat
+  # KS14 end
 
   # - type: entity
   #   name: bone setter
@@ -203,16 +245,30 @@
     types:
       - Knife
   - type: Sprite
-    sprite: Objects/Specific/Medical/Surgery/saw.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/saw.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/saw.rsi
     state: saw
   - type: Item
     size: Normal
-    sprite: Objects/Specific/Medical/Surgery/saw.rsi
+    sprite: _KS14/Objects/Specific/Medical/Surgery/saw.rsi # KS14: tg sprite, was Objects/Specific/Medical/Surgery/saw.rsi
     storedRotation: 90
   - type: Tool
     qualities:
       - Sawing
+  # KS14 start: the surgery tray shows it
+  - type: Tag
+    tags:
+    - SurgeryTool
+    - KsSurgeryTraySaw
+  # KS14 end
 # No melee for regular saw because have you ever seen someone use a band saw as a weapon? It's dumb.
+  # KS14 start: it has tg's circular saw sprite, so it hits like one
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 15
+    soundHit:
+      path: /Audio/Items/drill_hit.ogg
+  # KS14 end
 
 - type: entity
   name: choppa
@@ -221,9 +277,11 @@
   description: A wicked serrated blade made of whatever nasty sharp things you could find. # It would make a pretty decent weapon, given there are more space for some tool mods too.
   components:
   - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/saw.rsi # KS14: keeps its own sprite, as the base has tg's
     state: improv
   - type: Item
     size: Small
+    sprite: Objects/Specific/Medical/Surgery/saw.rsi # KS14: keeps its own sprite, as the base has tg's
     heldPrefix: improv
   - type: MeleeWeapon
     damage:
@@ -241,8 +299,10 @@
   description: For heavy duty cutting.
   components:
   - type: Sprite
+    sprite: Objects/Specific/Medical/Surgery/saw.rsi # KS14: keeps its own sprite, as the base has tg's
     state: electric
   - type: Item
+    sprite: Objects/Specific/Medical/Surgery/saw.rsi # KS14: keeps its own sprite, as the base has tg's
     heldPrefix: electric
   - type: MeleeWeapon
     damage:

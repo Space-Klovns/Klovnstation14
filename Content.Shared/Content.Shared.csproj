@@ -8,6 +8,7 @@
     <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="SpaceWizards.Sodium" /> <!-- KS14: keyed hash for integrity reports; the engine ships it and the sandbox allows it -->
+    <PackageReference Include="Nett" /> <!-- KS14: config presets, KsConfigPresets -->
   </ItemGroup>
 
   <!-- MNET14 -->

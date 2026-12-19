@@ -1,6 +1,8 @@
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Maths;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Tgui.Controls;
 
@@ -30,6 +32,24 @@ public class KsTguiDimmer : PanelContainer
 
         // The window theme's, from the sheet.
         _background.BackgroundColor = TryGetStyleProperty<Color>(KsTguiSheetlet.StylePropertyDimmer, out var dimmer) ? dimmer : Background;
+    }
+
+    /// <summary>
+    ///     When set, the dimmer leaves everything above this control uncovered (a section's title row, say), so what sits
+    ///         there stays bright and clickable. Unset, it covers its whole parent.
+    /// </summary>
+    public Control? StartAt { get; set; }
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+
+        if (StartAt == null || Parent == null)
+            return;
+
+        var inset = MathF.Max(0f, StartAt.GlobalPosition.Y - Parent.GlobalPosition.Y) / UIScale;
+        if (!MathHelper.CloseTo(Margin.Top, inset))
+            Margin = new Thickness(0f, inset, 0f, 0f);
     }
 
     /// <summary>

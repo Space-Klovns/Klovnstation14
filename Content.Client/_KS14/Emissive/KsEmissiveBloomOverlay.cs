@@ -27,25 +27,34 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
     private bool _enabled;
     private float _strength;
     private float _radius;
+    private bool _occlusion;
 
     private Action<bool>? _enabledHandler;
     private Action<float>? _strengthHandler;
     private Action<float>? _radiusHandler;
+    private Action<bool>? _occlusionHandler;
 
     public void SubscribeCVars()
     {
         _enabledHandler = value => _enabled = value;
         _strengthHandler = value => _strength = value;
         _radiusHandler = value => _radius = value;
+        _occlusionHandler = value => _occlusion = value;
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloom, _enabledHandler, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomStrength, _strengthHandler, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomRadius, _radiusHandler, invokeImmediately: true);
+        _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomOcclusion, _occlusionHandler, invokeImmediately: true);
     }
 
     /// <summary>
     ///     Whether bloom is drawn, so <see cref="EmissiveOverlay"/> fills the bloom target only when it is.
     /// </summary>
     public bool Active => _enabled && _strength > 0f;
+
+    /// <summary>
+    ///     Whether sprites drawn over an emitter cover its bloom too (<see cref="KsCCVars.EmissiveBloomOcclusion"/>).
+    /// </summary>
+    public bool Occlusion => _occlusion;
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
@@ -82,6 +91,8 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
             _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomStrength, _strengthHandler);
         if (_radiusHandler != null)
             _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomRadius, _radiusHandler);
+        if (_occlusionHandler != null)
+            _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomOcclusion, _occlusionHandler);
 
         _shader?.Dispose();
         base.DisposeBehavior();

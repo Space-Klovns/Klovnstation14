@@ -21,7 +21,6 @@ public sealed partial class KsTguiSheetlet
     ///     The 2px between rows, a fluid Button's <c>margin-bottom</c> (<c>--space-xs</c>).
     /// </summary>
     private const int ListRowGap = 2;
-
     private KsTguiListColors ListColors()
     {
         var bad = KsTguiColors.Shade(KsTguiColor.Bad, 0f);
@@ -47,9 +46,10 @@ public sealed partial class KsTguiSheetlet
     private void AddItemListRules(List<StyleRule> rules, PalettedStylesheet sheet)
     {
         var font = sheet.BaseFont.GetFont(12);
-        var rowBox = new KsTguiItemListRowStyleBox(ListColors(), font.GetHeight(1f));
+        var rows = new KsTguiItemListRows();
+        var rowBox = new KsTguiItemListRowStyleBox(ListColors(), font.GetHeight(1f), rows);
 
-        rules.Add(new StyleRule(new KsTguiItemListSelector(),
+        rules.Add(new StyleRule(new KsTguiItemListSelector(rows),
         new StyleProperty[]
         {
             new StyleProperty(ItemList.StylePropertyBackground, SectionBox()),

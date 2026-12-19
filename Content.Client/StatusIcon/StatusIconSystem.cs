@@ -31,6 +31,15 @@ public sealed partial class StatusIconSystem : SharedStatusIconSystem
         Subs.CVar(_configuration, CCVars.GlobalStatusIconsEnabled, OnGlobalStatusIconChanged, true);
     }
 
+    // KS14 start: the overlay manager outlives this system, and the overlay holds its systems
+    public override void Shutdown()
+    {
+        base.Shutdown();
+
+        _overlay.RemoveOverlay<StatusIconOverlay>();
+    }
+    // KS14 end
+
     private void OnLocalStatusIconChanged(bool obj)
     {
         _localEnabled = obj;

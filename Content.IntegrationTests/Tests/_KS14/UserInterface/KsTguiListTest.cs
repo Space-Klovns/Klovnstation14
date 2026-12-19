@@ -208,10 +208,11 @@ public sealed class KsTguiListTest : GameTest
             first[0].Region = Region(0);
             second[0].Region = Region(0);
 
-            Assert.That(KsTguiItemListRows.TryFindRow(Region(0), new Vector2(first.GlobalPixelPosition.X, first.GlobalPixelPosition.Y), out var found, out _), Is.True);
+            var rows = ((KsTguiItemListRowStyleBox)first.ActualItemBackground).Rows;
+            Assert.That(rows.TryFindRow(Region(0), new Vector2(first.GlobalPixelPosition.X, first.GlobalPixelPosition.Y), out var found, out _), Is.True);
             Assert.That(found, Is.SameAs(first), "two lists with a row of the same rectangle are told apart by where they are drawn");
 
-            Assert.That(KsTguiItemListRows.TryFindRow(Region(0), new Vector2(second.GlobalPixelPosition.X, second.GlobalPixelPosition.Y), out found, out _), Is.True);
+            Assert.That(rows.TryFindRow(Region(0), new Vector2(second.GlobalPixelPosition.X, second.GlobalPixelPosition.Y), out found, out _), Is.True);
             Assert.That(found, Is.SameAs(second));
         });
     }

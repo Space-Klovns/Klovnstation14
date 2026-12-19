@@ -128,13 +128,23 @@ public sealed class KsNpcSteeringCirclingTest : GameTest
     ///         going a long way north and then turning: it gets there. It accelerates so slowly that it went on north well
     ///         past the turn, and steering only at its next node, it then went round and round that node for good. Every new
     ///         path it asked for started with the same node. So did one of a squad shut out of the room, sent to hold that
-    ///         corner.
+    ///         corner. On a grid turned <paramref name="gridDegrees"/> too: steering works in world terms, as the body's
+    ///         velocity is. Taking the velocity as if it were in the grid's frame, it counted walking straight on as drift
+    ///         and steered against it, and got nowhere on a turned grid.
     /// </summary>
-    [TestCase(-1)]
-    [TestCase(0)]
-    [TestCase(1)]
-    [TestCase(2)]
-    public async Task TestWeightlessWalkerGetsRoundATurn(int startY)
+    [TestCase(-1, 0)]
+    [TestCase(0, 0)]
+    [TestCase(1, 0)]
+    [TestCase(2, 0)]
+    [TestCase(-1, 45)]
+    [TestCase(0, 45)]
+    [TestCase(1, 45)]
+    [TestCase(2, 45)]
+    [TestCase(-1, 180)]
+    [TestCase(0, 180)]
+    [TestCase(1, 180)]
+    [TestCase(2, 180)]
+    public async Task TestWeightlessWalkerGetsRoundATurn(int startY, int gridDegrees)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -147,6 +157,7 @@ public sealed class KsNpcSteeringCirclingTest : GameTest
         await server.WaitPost(() =>
         {
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner;
+            entManager.System<SharedTransformSystem>().SetLocalRotation(gridUid, Angle.FromDegrees(gridDegrees));
 
             var moles = new float[Atmospherics.AdjustedNumberOfGases];
             moles[(int) Gas.Oxygen] = 21.824779f;
@@ -192,7 +203,9 @@ public sealed class KsNpcSteeringCirclingTest : GameTest
                 if (entManager.GetComponent<TransformComponent>(walkerUid).LocalPosition.Y < 2.5f)
                     return;
 
-                entManager.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>().SetLinearVelocity(walkerUid, new Vector2(0f, 3.5f));
+                // North on the grid, in world terms, as a velocity is.
+                var gridRotation = entManager.System<SharedTransformSystem>().GetWorldRotation(gridUid);
+                entManager.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>().SetLinearVelocity(walkerUid, gridRotation.RotateVec(new Vector2(0f, 3.5f)));
                 shoved = true;
             });
         }

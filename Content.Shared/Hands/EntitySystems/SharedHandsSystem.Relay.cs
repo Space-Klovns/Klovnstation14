@@ -1,3 +1,4 @@
+using Content.Shared._KS14.ComplexShove; // KS14
 using Content.Shared._KS14.Language; // KS14
 using Content.Shared.Atmos;
 using Content.Shared.Camera;
@@ -25,6 +26,7 @@ public abstract partial class SharedHandsSystem
         SubscribeLocalEvent<HandsComponent, WieldAttemptEvent>(RefRelayEvent);
         SubscribeLocalEvent<HandsComponent, KsRefreshLanguagesEvent>(RefRelayEvent); // KS14
         SubscribeLocalEvent<HandsComponent, UnwieldAttemptEvent>(RefRelayEvent);
+        SubscribeLocalEvent<HandsComponent, KsGetShoveImmunityEvent>(RefRelayEvent); // KS14
         SubscribeLocalEvent<HandsComponent, TargetHandcuffedEvent>(RefRelayEvent);
     }
 

@@ -40,6 +40,7 @@ namespace Content.Server.RoundEnd
         [Dependency] private EmergencyShuttleSystem _shuttle = default!;
         [Dependency] private SharedAudioSystem _audio = default!;
         [Dependency] private StationSystem _stationSystem = default!;
+        [Dependency] private Content.Server.Voting.Managers.IVoteManager _voteManager = default!; // KS14: round-end gamemode vote
 
         public TimeSpan DefaultCooldownDuration { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -315,6 +316,7 @@ namespace Content.Server.RoundEnd
                     ("time", time),
                     ("units", Loc.GetString(unitsLocString, ("amount", time)))));
             Timer.Spawn(countdownTime.Value, AfterEndRoundRestart, _countdownTokenSource.Token);
+            _voteManager.KsTryStartRoundEndPresetVote(countdownTime.Value); // KS14: next-gamemode vote before the lobby
         }
 
         /// <summary>

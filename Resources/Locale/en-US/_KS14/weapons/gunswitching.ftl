@@ -1,0 +1,1 @@
+ks-gunswitching-message-default = Use {$gun} instead

@@ -1,0 +1,4 @@
+- type: !PartialOnly borgType
+  id: medical
+  defaultModules:
+  - KsBorgModuleSurgery

@@ -1,0 +1,14 @@
+// The edges of the screen glowing in borderColor, borderSize pixels deep, pulsing pulseRate times a second, as strongly
+//     as intensity (0 to 1) says.
+uniform highp float intensity;
+uniform highp vec4 borderColor;
+uniform highp float borderSize;
+uniform highp float pulseRate;
+
+void fragment() {
+    highp vec2 size = vec2(1.0 / SCREEN_PIXEL_SIZE.x, 1.0 / SCREEN_PIXEL_SIZE.y);
+    highp float edge = min(min(FRAGCOORD.x, FRAGCOORD.y), min(size.x - FRAGCOORD.x, size.y - FRAGCOORD.y));
+    highp float depth = clamp(1.0 - edge / max(borderSize, 1.0), 0.0, 1.0);
+    highp float pulse = 0.6 + 0.4 * sin(TIME * pulseRate * 6.2831853);
+    COLOR = vec4(borderColor.rgb, borderColor.a * depth * depth * pulse * clamp(intensity, 0.0, 1.0));
+}

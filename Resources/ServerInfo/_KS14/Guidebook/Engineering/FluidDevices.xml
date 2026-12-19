@@ -42,13 +42,15 @@
   - Beds wear out as poisons reach them. Examine the reactor to see how much activity its bed has left.
   - Unlike the others it is a full machine: it fills its tile, and nothing can walk through it.
 
-  ## Temperature gate
+  ## Threshold gate
   <Box>
-    <GuideEntityEmbed Entity="KsTemperatureGate"/>
+    <GuideEntityEmbed Entity="KsThresholdGate"/>
   </Box>
-  A one-way gate that opens by temperature. While it is on, gas and liquid cross from its input to its output, as through a passive gate, for as long as the input's temperature is inside the limits you set. It needs power.
+  A one-way gate that opens by temperature, by pressure, or by both. While it is on, gas and liquid cross from its input to its output, as through a passive gate, for as long as the input passes what you set. It needs power.
+  - Pick what it gates on in its window: [bold]temperature[/bold], [bold]pressure[/bold], or [bold]both[/bold], in which case it is open only while both pass.
   - In [bold]tolerance[/bold] mode, set a target and a tolerance: it is open while the input is no more than that many kelvin from the target.
   - In [bold]min-max[/bold] mode, set the two limits yourself. To pass anything colder than a temperature, set the minimum as low as it will go.
-  - Use a [color=yellow]multitool[/color] on it to swap to the opposite, so that it is open only outside its limits.
+  - The pressure condition is open while the input is at or above the pressure you set.
+  - Each condition has its own dropdown in the window to flip it, so that it passes only outside its temperature limits, or only below its pressure.
   - Turn it off before you unwrench it.
 </Document>

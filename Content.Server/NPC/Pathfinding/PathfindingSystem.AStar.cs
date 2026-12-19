@@ -1,4 +1,3 @@
-using Content.Server._KS14.NPC.Dangers; // KS14
 using System.Runtime.InteropServices; // KS14
 using Content.Server._KS14.NPC.Pathfinding; // KS14
 using Content.Shared.NPC;
@@ -87,6 +86,7 @@ public sealed partial class PathfindingSystem
             ? request.End.Position
             : _transform.WithEntityId(request.End, endNode.GraphUid).Position;
         var arrivalDistanceSquared = request.Distance * request.Distance;
+        request.KsWrapSize = KsGetWrapSize(endNode.GraphUid);
 
         // The coarse maps' estimate, worked out before searching, over as many slices as it takes. A goal they show
         //      cannot be reached is given up on now, rather than after searching to the node limit. See
@@ -120,7 +120,7 @@ public sealed partial class PathfindingSystem
             //      only for one on another, past a portal
             if ((request.Distance > 0f &&
                 (currentNode.GraphUid == endNode.GraphUid
-                    ? (currentNode.Box.Center - endLocalPosition).LengthSquared() <= arrivalDistanceSquared
+                    ? KsWrapDiff(currentNode.Box.Center - endLocalPosition, request.KsWrapSize).LengthSquared() <= arrivalDistanceSquared
                     : currentNode.Coordinates.TryDistance(EntityManager, request.End, out var distance) && distance <= request.Distance)) ||
                 ReferenceEquals(currentNode, endNode))
             // KS14 end
@@ -192,8 +192,9 @@ public sealed partial class PathfindingSystem
 
         // KS14 start: a danger must never be what leaves it with no path: three of those and steering gives up on it. The
         //      coarse maps know nothing of dangers, so a fire across open floor has the search flood everything in front of
-        //      it. Out of nodes, it goes again without them. Steering looks again as it gets nearer, where a search fits
-        if (!arrived && request.KsSearchedNodes >= nodeLimit && request.AvoidedDangers != NpcTileDangerKind.None)
+        //      it. Out of nodes, it goes again without them. Steering looks again as it gets nearer, where a search fits.
+        //      Not without impassable ones: a tesla gate in the only way is no way
+        if (!arrived && request.KsSearchedNodes >= nodeLimit && CanRestartIgnoringDangers(request))
         {
             RestartIgnoringDangers(request, startNode);
             return PathResult.Continuing;

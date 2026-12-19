@@ -923,8 +923,8 @@ public sealed class KsZLevelGapTest : GameTest
             Assert.That(lowerGapEntity, Is.Not.Null);
             Assert.That(upperGapEntity, Is.Not.Null);
 
-            var lowerAltitude = SharedKsZLevelGapSystem.GetPlaneAltitude(lowerGapEntity!.Value);
-            var upperAltitude = SharedKsZLevelGapSystem.GetPlaneAltitude(upperGapEntity!.Value);
+            var lowerAltitude = KsSharedZLevelGapSystem.GetPlaneAltitude(lowerGapEntity!.Value);
+            var upperAltitude = KsSharedZLevelGapSystem.GetPlaneAltitude(upperGapEntity!.Value);
 
             Assert.That(lowerAltitude, Is.LessThan(upperAltitude),
                 "the setup only means anything while the two orderings disagree - progress says the opposite of altitude here");

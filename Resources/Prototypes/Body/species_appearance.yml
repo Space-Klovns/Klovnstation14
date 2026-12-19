@@ -11,12 +11,20 @@
     - map: [ "enum.HumanoidVisualLayers.Head" ]
     - map: [ "enum.HumanoidVisualLayers.Snout" ]
     - map: [ "enum.HumanoidVisualLayers.Eyes" ]
+    - map: [ "enum.HumanoidVisualLayers.Eyelids" ]
+    - map: [ "enum.HumanoidVisualLayers.OverEyes" ]
 
     # Limbs
     - map: [ "enum.HumanoidVisualLayers.RArm" ]
     - map: [ "enum.HumanoidVisualLayers.LArm" ]
     - map: [ "enum.HumanoidVisualLayers.RLeg" ]
     - map: [ "enum.HumanoidVisualLayers.LLeg" ]
+    # KS14 start: an open ribcage, under anything worn
+    - map: [ "ks-surgery-ribcage" ]
+      sprite: _KS14/Mobs/Surgery/open_body.rsi
+      state: ribcage_open
+      visible: false
+    # KS14 end
 
     # Underwear & clothing
     - map: [ "enum.HumanoidVisualLayers.UndergarmentBottom" ]
@@ -44,6 +52,16 @@
     - map: [ "back" ]
     - map: [ "neck" ]
     - map: [ "suitstorage" ]
+    # KS14 start: limbs that aren't flesh, which no sleeve covers, one layer each
+    - map: [ "enum.KsOrganVisualLayers.OverClothingLegLeft" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingLegRight" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingFootLeft" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingFootRight" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingArmLeft" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingArmRight" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingHandLeft" ]
+    - map: [ "enum.KsOrganVisualLayers.OverClothingHandRight" ]
+    # KS14 end
 
     # Stuff that goes in front of equipment
     - map: [ "enum.HumanoidVisualLayers.SnoutCover" ]

@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.LockOn;
 ///     Put on a shooter. It must hold a lock on its target for <see cref="LockOnTime"/> before it may fire.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
-[Access(typeof(SharedKsTargetLockOnSystem))]
+[Access(typeof(KsSharedTargetLockOnSystem))]
 public sealed partial class KsTargetLockOnComponent : Component
 {
     /// <summary>

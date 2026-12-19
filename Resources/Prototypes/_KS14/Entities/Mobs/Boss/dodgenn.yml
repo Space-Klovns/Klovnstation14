@@ -73,14 +73,11 @@
   - type: Inventory
     templateId: human
   - type: Hands
-    hands:
+    startingHands:
       right:
         location: Right
       left:
         location: Left
-    sortedHands:
-    - right
-    - left
 
   - type: Speech
     speechSounds: Alto
@@ -269,7 +266,7 @@
   components:
   - type: KsAudioStatusEffect
     sound:
-      path: /Audio/Lobby/ddosking.ogg
+      path: /Audio/Lobby/chollima.ogg # KS14-TEMPDISABLE: ddosking.ogg -> chollima.ogg
       params:
         loop: true
         pitch: 1.25

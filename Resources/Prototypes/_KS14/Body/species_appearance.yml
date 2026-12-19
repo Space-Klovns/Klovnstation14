@@ -9,17 +9,240 @@
     graph: SurgeryGraph
     node: start
     deconstructionTarget: null
-  - type: ConstructionEdgeDialogue
+  - type: KsSurgicalMovementRisk # walking about mid-surgery
+    risks:
+      OpenIncision:
+        chance: 0.25
+        bleed: 1
+        popup: ks-surgical-movement-incision-tears
+      Saw open ribcage:
+        chance: 0.25
+        bleed: 1
+        unconscious: 10
+        popup: ks-surgical-movement-ribcage-faint
+  - type: KsConstructionNodeLayers # what surgery shows on the body
+    layers:
+      Saw open ribcage:
+      - ks-surgery-ribcage
+  - type: ConstructionEdgeDialogue # the surgery menu, on alt-click
     loc: ks-mcqdialogue-surgery
+    labelPrefix: ks-surgery-option-
+    nodeIcons: # the part an amputation takes, on tg's zone selector; organ removals show the organ
+      AmputateHead:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_head
+      AmputateArmLeft:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_arm_left
+      AmputateArmRight:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_arm_right
+      AmputateHandLeft:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_hand_left
+      AmputateHandRight:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_hand_right
+      AmputateLegLeft:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_leg_left
+      AmputateLegRight:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_leg_right
+      AmputateFootLeft:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_foot_left
+      AmputateFootRight:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_foot_right
+      Saw open ribcage:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: saw_bones
+      ExposeBrain:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: saw_bones
+      CloseRibcage:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: mend_incision
+      CloseHead:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: mend_incision
+    groups: # body parts, with what can be done to each under it
+    - id: head
+      label: ks-surgery-group-head
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_head
+    - id: torso
+      label: ks-surgery-group-torso
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_chest
+    - id: arm-left
+      label: ks-surgery-group-arm-left
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_arm_left
+    - id: arm-right
+      label: ks-surgery-group-arm-right
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_arm_right
+    - id: leg-left
+      label: ks-surgery-group-leg-left
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_leg_left
+    - id: leg-right
+      label: ks-surgery-group-leg-right
+      icon:
+        sprite: _KS14/Interface/Surgery/radial.rsi
+        state: zone_leg_right
+    nodeGroups:
+      AmputateHead: head
+      RemoveEars: head
+      RemoveEyes: head
+      ExposeBrain: head
+      RemoveBrain: head
+      CloseHead: head
+      Saw open ribcage: torso
+      RemoveHeart: torso
+      RemoveLungs: torso
+      CloseRibcage: torso
+      AmputateArmLeft: arm-left
+      AmputateHandLeft: arm-left
+      AmputateArmRight: arm-right
+      AmputateHandRight: arm-right
+      AmputateLegLeft: leg-left
+      AmputateFootLeft: leg-left
+      AmputateLegRight: leg-right
+      AmputateFootRight: leg-right
     nodeNames:
     - OpenIncision
     - Saw open ribcage
     blacklistedTargets:
     - start
+  - type: KsItemLimbSlots # items attached in place of limbs (ksItemLimbRule), tried in this order
+    slots:
+    - category: HandRight
+      kind: Hand
+      hand: right
+      location: Right
+      layer: enum.KsOrganVisualLayers.OverClothingHandRight
+    - category: HandLeft
+      kind: Hand
+      hand: left
+      location: Left
+      layer: enum.KsOrganVisualLayers.OverClothingHandLeft
+    - category: ArmRight
+      kind: Arm
+      hand: right
+      location: Right
+      standsInFor:
+      - HandRight
+      layer: enum.KsOrganVisualLayers.OverClothingArmRight
+    - category: ArmLeft
+      kind: Arm
+      hand: left
+      location: Left
+      standsInFor:
+      - HandLeft
+      layer: enum.KsOrganVisualLayers.OverClothingArmLeft
+    - category: FootRight
+      kind: Foot
+      speedModifier: 0.7
+      layer: enum.KsOrganVisualLayers.OverClothingFootRight
+      sprite:
+        sprite: _KS14/Mobs/Species/peg_limbs.rsi
+        state: peg_r_leg
+    - category: FootLeft
+      kind: Foot
+      speedModifier: 0.7
+      layer: enum.KsOrganVisualLayers.OverClothingFootLeft
+      sprite:
+        sprite: _KS14/Mobs/Species/peg_limbs.rsi
+        state: peg_l_leg
+    - category: LegRight
+      kind: Leg
+      standsInFor:
+      - FootRight
+      speedModifier: 0.7
+      tramples: true
+      layer: enum.KsOrganVisualLayers.OverClothingLegRight
+      sprite:
+        sprite: _KS14/Mobs/Species/peg_limbs.rsi
+        state: peg_r_leg
+    - category: LegLeft
+      kind: Leg
+      standsInFor:
+      - FootLeft
+      speedModifier: 0.7
+      tramples: true
+      layer: enum.KsOrganVisualLayers.OverClothingLegLeft
+      sprite:
+        sprite: _KS14/Mobs/Species/peg_limbs.rsi
+        state: peg_l_leg
+  - type: KsWoundTending
+    nodes: # the incision is open, whether or not the ribcage is
+    - OpenIncision
+    - Saw open ribcage
+    entries:
+    - group: Brute
+      quality: Clamping
+      substitutes:
+        Cutting: 1.5 # wirecutters, through the verb
+      menuLabel: ks-wound-tending-option-brute
+      menuIcon: # the health analyzer's
+        sprite: Objects/Devices/health_analyzer.rsi
+        state: brute
+    - group: Burn
+      quality: Clamping
+      substitutes:
+        Cutting: 1.5
+      menuLabel: ks-wound-tending-option-burn
+      menuIcon: # the health analyzer's
+        sprite: Objects/Devices/health_analyzer.rsi
+        state: burn
+    - group: Toxin
+      types: # not Radiation
+      - Poison
+      quality: Detoxification
+      menuLabel: ks-wound-tending-option-toxin
+      menuIcon: # the health analyzer's
+        sprite: Objects/Devices/health_analyzer.rsi
+        state: toxin
   - type: WormWithoutOrgans
     categories:
     - FootLeft
     - FootRight
+  - type: KsLimbVisibility # what the health examine tells about, and the clothing that hides each
+    coveredBy:
+      Head:
+      - head
+      Eyes:
+      - eyes
+      Ears:
+      - ears
+      ArmLeft:
+      - jumpsuit
+      - outerClothing
+      ArmRight:
+      - jumpsuit
+      - outerClothing
+      HandLeft:
+      - gloves
+      HandRight:
+      - gloves
+      LegLeft:
+      - jumpsuit
+      - outerClothing
+      LegRight:
+      - jumpsuit
+      - outerClothing
+      FootLeft:
+      - shoes
+      FootRight:
+      - shoes
   - type: InventoryRequiresOrgan
     categories:
       gloves:
@@ -52,6 +275,27 @@
     - FootLeft
     - FootRight
   - type: OrganAttachmentOperation
+    ksRequireLyingDown: true # surgery, as the graph's every edge
+    ksBlockingSlots:
+    - outerClothing
+    ksInsertIcon: # the surgery menu's insert option, under each part
+      sprite: _KS14/Interface/Surgery/radial.rsi
+      state: insert
+    ksCategoryGroups: # the surgery menu group inserting each is under, as a hand under its arm
+      Head: head
+      Brain: head
+      Ears: head
+      Eyes: head
+      Heart: torso
+      Lungs: torso
+      ArmLeft: arm-left
+      HandLeft: arm-left
+      ArmRight: arm-right
+      HandRight: arm-right
+      LegLeft: leg-left
+      FootLeft: leg-left
+      LegRight: leg-right
+      FootRight: leg-right
     baseOrganCategories:
     - ArmLeft
     - ArmRight

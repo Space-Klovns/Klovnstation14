@@ -171,6 +171,11 @@ public sealed partial class ThrowingSystem : EntitySystem
         if ((physics.BodyType & (BodyType.Dynamic | BodyType.KinematicController)) == 0x0)
             return;
 
+        // KS14 start: let things refuse being thrown, such as a parked crew vehicle
+        if (!KsCanBeThrown(uid, user))
+            return;
+        // KS14 end
+
         // Allow throwing if this projectile only acts as a projectile when shot, otherwise disallow
         if (_projectileQuery.TryComp(uid, out var proj) && !proj.OnlyCollideWhenShot)
             return;

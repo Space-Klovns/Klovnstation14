@@ -39,7 +39,7 @@
     - KsPhaseSeparator # KS14: Fluidmos devices
     - KsExpansionValve # KS14: Fluidmos devices
     - KsCatalyticReactor # KS14: Fluidmos devices
-    - KsTemperatureGate # KS14
+    - KsThresholdGate # KS14
   - type: LimitedCharges
     maxCharges: 90
   - type: Sprite
@@ -97,10 +97,12 @@
     availablePrototypes:
     - KsPlumbingTeleporterBeacon # KS14: plumbing teleporters
     - KsPlumbingIvPump # KS14
+    - KsPlumbingLiquidPump # KS14: liquid pump on geysers
     - PlumbingRpldDuctStraight
     - PlumbingRpldDuctBend
     - PlumbingRpldDuctTJunction
     - PlumbingRpldDuctFourway
+    - PlumbingRpldDuctManifold # KS14: fluid duct manifold
     - PlumbingRpldTank
     - PlumbingRpldInput
     - PlumbingRpldOutput

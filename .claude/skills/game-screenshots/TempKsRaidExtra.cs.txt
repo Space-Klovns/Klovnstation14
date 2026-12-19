@@ -1,0 +1,107 @@
+using System.Numerics;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Shared.Administration;
+using Content.Shared.Roles;
+using Content.Shared.Station;
+using Robust.Server.GameObjects;
+using Robust.Shared.Console;
+using Robust.Shared.Prototypes;
+
+namespace Content.Server._KS14.TempKs;
+
+// TEMPORARY: tempksput <proto> <dx> <dy> [gear]  spawn beside the player (optionally dress it with a startingGear)
+[AnyCommand]
+public sealed class TempKsPutCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksput";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (shell.Player?.AttachedEntity is not { } player)
+            return;
+        var transformSystem = _entityManager.System<TransformSystem>();
+        var dx = float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+        var dy = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
+        var uid = _entityManager.SpawnEntity(args[0], transformSystem.GetMoverCoordinates(player).Offset(new Vector2(dx, dy)));
+        TempKsOpenCommand.Spawned.Add(uid);
+        if (args.Length > 3)
+            _entityManager.System<SharedStationSpawningSystem>().EquipStartingGear(uid, new ProtoId<StartingGearPrototype>(args[3]));
+        shell.WriteLine($"put {uid}");
+    }
+}
+
+// TEMPORARY: tempksinfo  logs sector zones and the theme's zone kinds
+[AnyCommand]
+public sealed class TempKsInfoCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksinfo";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        var query = _entityManager.AllEntityQueryEnumerator<KsRaidMapComponent>();
+        while (query.MoveNext(out _, out var raidMap))
+        {
+            var line = $"TEMPKSINFO theme={raidMap.Theme} seed={raidMap.Seed} sectors={string.Join("/", raidMap.Sectors.ConvertAll(s => s.Zone))} belt={raidMap.BeltBounds}";
+            Logger.GetSawmill("tempks").Info(line);
+            shell.WriteLine(line);
+        }
+    }
+}
+
+// TEMPORARY: tempksfind <substring> [max]  logs raid-grid tiles of entities whose prototype id contains it
+[AnyCommand]
+public sealed class TempKsFindCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksfind";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        var raids = _entityManager.AllEntityQueryEnumerator<KsRaidMapComponent>();
+        if (!raids.MoveNext(out var mapUid, out var raidMap))
+            return;
+        var max = args.Length > 1 ? int.Parse(args[1]) : 8;
+        var transformSystem = _entityManager.System<TransformSystem>();
+        var mapSystem = _entityManager.System<MapSystem>();
+        var grid = _entityManager.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(raidMap.GridUid);
+        var query = _entityManager.AllEntityQueryEnumerator<MetaDataComponent, TransformComponent>();
+        var n = 0;
+        while (query.MoveNext(out var uid, out var meta, out var xform))
+        {
+            if (xform.MapUid != mapUid || meta.EntityPrototype is not { } proto || !proto.ID.Contains(args[0]))
+                continue;
+            var tile = mapSystem.TileIndicesFor(raidMap.GridUid, grid, transformSystem.GetMoverCoordinates(uid));
+            var room = raidMap.Rooms.FindIndex(r => r.Bounds.Contains(tile));
+            Logger.GetSawmill("tempks").Info($"TEMPKSFIND {args[0]} {n} {tile.X} {tile.Y} id={proto.ID} rot={xform.LocalRotation.Degrees:0} room={room} zone={(room >= 0 ? raidMap.Rooms[room].Zone : -1)}");
+            if (++n >= max)
+                break;
+        }
+    }
+}
+
+// TEMPORARY: tempksnvset on|off  toggles the worn night vision on the server
+[AnyCommand]
+public sealed class TempKsNvSetCommand : IConsoleCommand
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    public string Command => "tempksnvset";
+    public string Description => "t";
+    public string Help => "t";
+
+    public void Execute(IConsoleShell shell, string argStr, string[] args)
+    {
+        if (shell.Player?.AttachedEntity is not { } player)
+            return;
+        if (!_entityManager.System<Content.Shared.Inventory.InventorySystem>().TryGetSlotEntity(player, "eyes", out var goggles))
+            return;
+        _entityManager.System<Content.Shared._KS14.NightVision.SharedPhosphorNightVisionSystem>().SetEnabled(goggles.Value, args[0] == "on", player);
+    }
+}

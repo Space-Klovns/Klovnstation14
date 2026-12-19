@@ -215,9 +215,14 @@ namespace Content.Server.Voting.Managers
                 Loc.GetString("ui-vote-restart-fail-not-enough-ghost-players", ("ghostPlayerRequirement", ghostPercentageRequirement)));
         }
 
-        private void CreatePresetVote(ICommonSession? initiator)
+        private void CreatePresetVote(ICommonSession? initiator, TimeSpan? durationOverride = null /* KS14: added, round-end vote length */, bool keepPresetWithoutVotes = false /* KS14: added, round-end vote */, IReadOnlyList<KeyValuePair<string, string>>? presetsOverride = null /* KS14: forced next round-end presets */)
         {
-            var presets = GetGamePresets();
+            // KS14 start: forced list replaces the default set for that vote and keeps its order
+            var presets = presetsOverride is { } forced
+                ? forced.ToDictionary(pair => pair.Key, pair => pair.Value)
+                : GetGamePresets();
+            var orderedPresets = presetsOverride ?? presets.ToList();
+            // KS14 end
 
             var alone = _playerManager.PlayerCount == 1 && initiator != null;
             var options = new VoteOptions
@@ -228,10 +233,13 @@ namespace Content.Server.Voting.Managers
                     : TimeSpan.FromSeconds(_cfg.GetCVar(CCVars.VoteTimerPreset))
             };
 
+            if (durationOverride != null) // KS14: round-end vote length
+                options.Duration = durationOverride.Value;
+
             if (alone)
                 options.InitiatorTimeout = TimeSpan.FromSeconds(10);
 
-            foreach (var (k, v) in presets)
+            foreach (var (k, v) in orderedPresets) // KS14: keep forced option order
             {
                 options.Options.Add((Loc.GetString(v), k));
             }
@@ -239,9 +247,15 @@ namespace Content.Server.Voting.Managers
             WirePresetVoteInitiator(options, initiator);
 
             var vote = CreateVote(options);
+            _ksPresetVote = vote; // KS14: lets the round-end vote see a preset vote that is already running
 
             vote.OnFinished += (_, args) =>
             {
+                // KS14 start: nobody voted, so the configured preset stays and nothing is announced
+                if (keepPresetWithoutVotes && args.Votes.Sum() == 0)
+                    return;
+                // KS14 end
+
                 string picked;
                 if (args.Winner == null)
                 {

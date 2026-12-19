@@ -101,3 +101,7 @@ ks-operative-nt-line-regrouping-2 = Returning to squad.
 ks-operative-nt-line-target-down-1 = Target neutralized.
 ks-operative-nt-line-target-down-2 = Hostile down.
 ks-operative-nt-line-target-down-3 = Threat eliminated.
+
+ks-operative-nt-line-shaken-1 = Man down! ...Damn it.
+ks-operative-nt-line-shaken-2 = We lost one!
+ks-operative-nt-line-shaken-3 = No, no, no...

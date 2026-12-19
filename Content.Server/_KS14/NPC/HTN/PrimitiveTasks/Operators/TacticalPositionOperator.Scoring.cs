@@ -18,11 +18,13 @@ public sealed partial class TacticalPositionOperator
     private int GetConsiderationCount()
     {
         return 1 // distance, always applied
+            + (_plan.ScoreRangeBand ? 1 : 0)
             + (_plan.AvoidFireLanes ? 1 : 0)
             + (LosReferenceCoordinatesKey is not null ? 1 : 0)
             + (CoverStepCurve is not null && LosReferenceCoordinatesKey is not null ? 1 : 0)
             + (WallCurve is not null ? 1 : 0)
             + (FovReferenceCoordinatesKey is not null ? 1 : 0)
+            + (FunnelCurve is not null && FunnelReferenceCoordinatesKey is not null ? 1 : 0)
             + (RandomProbability > 0f ? 1 : 0)
             + (KillZoneAvoidance > 0f ? 1 : 0)
             + (_plan.CrossfireDirections.Count > 0 ? 1 : 0)
@@ -49,6 +51,25 @@ public sealed partial class TacticalPositionOperator
     }
 
     /// <summary>
+    ///     A spot's factor for being <paramref name="distance"/> from the band's reference: 0 nearer than the hard minimum,
+    ///         rising from <see cref="RangeBandFloor"/> to 1 between it and the band, 1 in the band, and falling to the floor
+    ///         over <see cref="RangeBandFalloff"/> past it.
+    /// </summary>
+    private float GetRangeBandFactor(float distance)
+    {
+        if (distance < _plan.RangeBandHardMin)
+            return 0f;
+
+        if (distance < _plan.RangeBandMin)
+            return MathHelper.Lerp(RangeBandFloor, 1f, (distance - _plan.RangeBandHardMin) / MathF.Max(_plan.RangeBandMin - _plan.RangeBandHardMin, 0.01f));
+
+        if (distance <= _plan.RangeBandMax)
+            return 1f;
+
+        return MathF.Max(RangeBandFloor, 1f - (distance - _plan.RangeBandMax) / MathF.Max(RangeBandFalloff, 0.01f));
+    }
+
+    /// <summary>
     ///     What exposure multiplies <paramref name="candidate"/>'s score by, at most 1. Spends a check per probe from this
     ///         tick's budget.
     /// </summary>
@@ -63,18 +84,32 @@ public sealed partial class TacticalPositionOperator
     ///         Considerations are applied cheapest first, and scoring stops at the first that leaves nothing: the order
     ///         matters, as the random jitter only draws from the RNG if it is reached.
     /// </summary>
-    private float ScoreCandidate(NPCBlackboard blackboard, EntityUid owner, PathPoly candidate, EntityCoordinates reference, int considerationCount)
+    private float ScoreCandidate(NPCBlackboard blackboard, EntityUid owner, PathPoly candidate, EntityCoordinates reference, int considerationCount, float? walk = null)
     {
         var score = 1f;
 
         if (!candidate.Coordinates.TryDistance(_entityManager, _transformSystem, reference, out var distance))
             return 0f;
 
+        if (walk is { } walked)
+        {
+            if (MaxDetourFactor is { } detourFactor && walked > distance * detourFactor + DetourSlack)
+                return 0f;
+
+            if (DistanceByWalk)
+                distance = walked;
+        }
+
         var distanceRaw = Math.Clamp(distance / MathF.Max(_plan.VisionRadius, 0.01f), 0f, 1f);
         if (!TryApplyCurve(ref score, DistanceCurve, distanceRaw, considerationCount))
             return 0f;
 
         var candidateMapCoordinates = _transformSystem.ToMapCoordinates(candidate.Coordinates);
+
+        // Cheap, and it rules spots out before line of sight and exposure are paid for.
+        if (_plan.ScoreRangeBand &&
+            !TryApply(ref score, GetRangeBandFactor((candidateMapCoordinates.Position - _plan.RangeBandReference.Position).Length()), considerationCount))
+            return 0f;
 
         if (_plan.LosReference is { } losMapCoordinates &&
             !TryApplyCurve(ref score, LosCurve, GetLineOfSightRaw(candidateMapCoordinates, losMapCoordinates), considerationCount))
@@ -96,6 +131,12 @@ public sealed partial class TacticalPositionOperator
         if (FovReferenceCoordinatesKey is not null &&
             blackboard.TryGetValue<EntityCoordinates>(FovReferenceCoordinatesKey, out var fovReference, _entityManager) &&
             !TryApplyCurve(ref score, FovCurve, EvaluateFov(owner, candidate.Coordinates, fovReference, FovAngle), considerationCount))
+            return 0f;
+
+        if (FunnelCurve is not null &&
+            FunnelReferenceCoordinatesKey is not null &&
+            blackboard.TryGetValue<EntityCoordinates>(FunnelReferenceCoordinatesKey, out var funnelReference, _entityManager) &&
+            !TryApplyCurve(ref score, FunnelCurve, _npcFunnelSystem.IsInLane(owner, candidate.Coordinates, funnelReference, ref _plan.FunnelAnalysis) ? 1f : 0f, considerationCount))
             return 0f;
 
         if (RandomProbability > 0f &&

@@ -146,7 +146,7 @@ public sealed partial class NPCSteeringSystem
         }
 
         // We've arrived, nothing else matters.
-        if (xform.Coordinates.TryDistance(EntityManager, destinationCoordinates, out var targetDistance) &&
+        if (_ksPlanetWrap.TryDistance(xform.Coordinates, destinationCoordinates, out var targetDistance) /* KS14: the short way round a wrapping planet */ &&
             inLos &&
             targetDistance <= steering.Range)
         {
@@ -219,7 +219,7 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        var direction = targetMap.Position - ourMap.Position;
+        var direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position; across a wrapping planet's seam if shorter
 
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
@@ -309,7 +309,7 @@ public sealed partial class NPCSteeringSystem
                 }
 
                 // Gonna resume now business as usual
-                direction = targetMap.Position - ourMap.Position;
+                direction = _ksPlanetWrap.Delta(ourMap, targetMap); // KS14: targetMap.Position - ourMap.Position
                 ResetStuck(steering, ourCoordinates);
             }
             else
@@ -382,11 +382,11 @@ public sealed partial class NPCSteeringSystem
         }
 
         var input = direction.Normalized();
+        input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var tickMovement = moveSpeed * frameTime;
 
         // We have the input in world terms but need to convert it back to what movercontroller is doing.
         input = offsetRot.RotateVec(input);
-        input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var norm = input.Normalized();
         var weight = MapValue(direction.Length(), tickMovement * 0.5f, tickMovement * 0.75f);
 
@@ -427,7 +427,7 @@ public sealed partial class NPCSteeringSystem
             // If the target has sufficiently moved.
             var lastNode = GetCoordinates(steering.CurrentPath.Last());
 
-            if (lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance) &&
+            if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)
             {
                 needsPath = true;
@@ -451,7 +451,9 @@ public sealed partial class NPCSteeringSystem
     /// the target turns the velocity slowly when the mob can only accelerate slowly, weightless above all: drifting
     /// sideways past a path node, shoved by a squadmate say, it goes round and round the node, never inside the tile it
     /// has to reach, and a new path starts with the same node. On its feet it accelerates ten times as fast, and this
-    /// changes little but cutting corners a little tighter.
+    /// changes little but cutting corners a little tighter. Both are in world terms: the body's velocity is, as the mover
+    /// turns its input by the grid's rotation before accelerating, so this goes before <c>input</c> is turned the other
+    /// way. After it, on a turned grid, the whole velocity counted as drift, and the NPC steered against its own walking.
     /// </summary>
     private static Vector2 KsCancelDrift(Vector2 toTarget, Vector2 velocity, float moveSpeed)
     {
@@ -696,7 +698,7 @@ public sealed partial class NPCSteeringSystem
             // If any nodes are 'behind us' relative to the target we'll prune them.
             // This isn't perfect but should fix most cases of stutter stepping.
             if (nodeMap.MapId == mapCoordinates.MapId &&
-                Vector2.Dot(direction, nodeMap.Position - mapCoordinates.Position) < 0f)
+                Vector2.Dot(direction, _ksPlanetWrap.Delta(mapCoordinates, nodeMap) /* KS14: nodeMap.Position - mapCoordinates.Position */) < 0f)
             {
                 nodes.RemoveAt(i);
                 continue;
@@ -857,7 +859,7 @@ public sealed partial class NPCSteeringSystem
             if (!_physicsQuery.TryGetComponent(nearbyEnt, out var otherBody) ||
                 !otherBody.Hard ||
                 !otherBody.CanCollide ||
-                otherBody.BodyType == BodyType.KinematicController ||
+                KsIsIgnoredController(nearbyEnt, otherBody) /* KS14: otherBody.BodyType == BodyType.KinematicController -> not a vehicle */ ||
                 (mask & otherBody.CollisionLayer) == 0x0 &&
                 (layer & otherBody.CollisionMask) == 0x0)
             {
@@ -889,7 +891,8 @@ public sealed partial class NPCSteeringSystem
             // KS14 end
             // Check if we can smash. Should also check if we can even damage the entity at some point.
             else if (checkSmash &&
-                     _destructibleQuery.HasComponent(nearbyEnt))
+                     _destructibleQuery.HasComponent(nearbyEnt) &&
+                     !_vehicleQuery.HasComp(nearbyEnt) /* KS14: added, a hull is gone round, not smashed through */)
                 nearbyEntities.Remove(nearbyEnt);
         }
     }

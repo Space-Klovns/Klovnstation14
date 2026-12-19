@@ -47,8 +47,26 @@ Client/server builds automatically generate
 `Resources/Localization/_KS14/prototype-names.bin`. Both runtimes load these frozen
 name and description tables without scanning Fluent resources or walking prototype inheritance.
 The input fingerprint includes translations, prototype files, and the compiler;
-unchanged inputs skip regeneration. The artifact and its fingerprint are ignored
-by Git. `SkipKsLocalizationCache=true` disables the build hook when needed.
+unchanged inputs skip regeneration. The artifact, its fingerprint and its lock file
+are ignored by Git. `SkipKsLocalizationCache=true` disables the build hook when needed.
+
+The cache is an optimisation, so generating it never fails a build. Problems in the
+content (a parent prototype that doesn't exist, an inheritance cycle, a duplicate id,
+a YAML file that doesn't parse, a Fluent message that can't be formatted) are printed
+as `KsLocalizationCache: content problem: ...` lines, skipped, and everything else is
+still compiled. If nothing can be compiled at all (no English resources), the stale
+cache is deleted and the game compiles names at startup instead. The prototype manager
+and the YAML linter are what reject bad content; the cache only points it out. CI can
+make it a failure with `-p:KsLocalizationCacheStrict=true` (always recompiles, and a
+failure or any content problem fails the build). The client and server builds run the
+generator concurrently; a lock file makes the second find the first's output current.
+
+Code map: `Content.Shared/_KS14/Localization/` has the format
+(`KsPrototypeNameCache`), the shared inheritance and fallback policy
+(`KsPrototypeLocalizationResolver`), the Fluent key index, and the diagnostics sink.
+`Content.Packaging/_KS14/Localization/` has the source selection
+(`KsPrototypeNameCacheSources`), the YAML reader, the compiler, the build-time
+generator and the packaging pass.
 
 Client/server packaging (including automatic ACZ client packaging on the server)
 recompiles the artifact from the package's exact inputs and includes it in the

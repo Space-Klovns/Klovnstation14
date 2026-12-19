@@ -26,6 +26,11 @@ namespace Content.Shared.Examine
         [Dependency] private EntityQuery<TransformComponent> _xformQuery = default!;
 
         private readonly List<RayCastResults> _occluderRaycastResults = new();
+        // KS14 Start
+        [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!;
+        [Dependency] private EntityQuery<Content.Shared._KS14.Planet.KsPlanetWrapCopyComponent> _ksWrapCopyQuery = default!;
+        private readonly List<(System.Numerics.Vector2 Start, System.Numerics.Vector2 End)> _ksWrapPieces = new();
+        // KS14 End
 
         public const float MaxRaycastRange = 100;
 
@@ -203,6 +208,9 @@ namespace Content.Shared.Examine
             if (other.MapId != origin.MapId ||
                 other.MapId == MapId.Nullspace) return false;
 
+            var ksOther = other; // KS14: where it really stands, on a wrapping planet
+            other = _interactionSystem.KsNearestImage(origin, other); // KS14: across the edge of a wrapping planet
+
             var dir = other.Position - origin.Position;
             var length = dir.Length();
 
@@ -218,36 +226,54 @@ namespace Content.Shared.Examine
                 length = MaxRaycastRange;
             }
 
-            var ray = new Ray(origin.Position, dir.Normalized());
-            var rayResults = _occluderRaycastResults;
-            _occluder.IntersectRay(rayResults, origin.MapId, ray, length);
+            // KS14 Start: across the edge of a wrapping planet, each stretch of the line where it really lies, since past
+            //      the edge there is nothing to block it. Copies of occluders past the edge are left to the stretch that
+            //      meets the occluder itself.
+            _ksPlanetWrap.SplitAcross(origin.MapId, origin.Position, origin.Position + dir.Normalized() * length, _ksWrapPieces);
+            var ksAcross = _ksWrapPieces.Count > 1;
 
-            if (rayResults.Count == 0) return true;
-
-            foreach (var result in rayResults)
+            foreach (var (ksStart, ksEnd) in _ksWrapPieces)
             {
-                if (predicate(result.HitEntity, state))
+                var ksLength = (ksEnd - ksStart).Length();
+                if (ksLength <= 0f)
                     continue;
+                // KS14 End
 
-                if (!_occluderQuery.TryComp(result.HitEntity, out var occluder) ||
-                    !_xformQuery.TryComp(result.HitEntity, out var xform))
+                var ray = new Ray(ksStart, (ksEnd - ksStart) / ksLength); // KS14: new Ray(origin.Position, dir.Normalized())
+                var rayResults = _occluderRaycastResults;
+                _occluder.IntersectRay(rayResults, origin.MapId, ray, ksLength); // KS14: length
+
+                /* if (rayResults.Count == 0) return true; */ // KS14: a later stretch may still be blocked
+
+                foreach (var result in rayResults)
                 {
+                    if (predicate(result.HitEntity, state))
+                        continue;
+
+                    if (ksAcross && _ksWrapCopyQuery.HasComp(result.HitEntity)) // KS14
+                        continue;
+
+                    if (!_occluderQuery.TryComp(result.HitEntity, out var occluder) ||
+                        !_xformQuery.TryComp(result.HitEntity, out var xform))
+                    {
+                        return false;
+                    }
+
+                    // KS14 start: along a tile edge, the tree reports every occluder on the line, even ones the ray never reaches
+                    if (KsIsUnreachableOccluderHit(occluder, xform, ksStart, ksEnd))
+                        continue;
+                    // KS14 end
+
+                    if (_occluder.ContainsPoint(occluder, xform, origin.Position) ||
+                        _occluder.ContainsPoint(occluder, xform, other.Position) ||
+                        _occluder.ContainsPoint(occluder, xform, ksOther.Position)) // KS14
+                    {
+                        continue;
+                    }
+
                     return false;
                 }
-
-                // KS14 start: along a tile edge, the tree reports every occluder on the line, even ones the ray never reaches
-                if (KsIsUnreachableOccluderHit(occluder, xform, origin.Position, origin.Position + ray.Direction * length))
-                    continue;
-                // KS14 end
-
-                if (_occluder.ContainsPoint(occluder, xform, origin.Position) ||
-                    _occluder.ContainsPoint(occluder, xform, other.Position))
-                {
-                    continue;
-                }
-
-                return false;
-            }
+            } // KS14
 
             return true;
         }

@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server.Weapons.Ranged.Systems;
@@ -23,6 +24,7 @@ public sealed partial class NpcSuppressiveFireSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private GunSystem _gunSystem = default!;
+    [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
     [Dependency] private RotateToFaceSystem _rotateToFaceSystem = default!;
@@ -52,6 +54,11 @@ public sealed partial class NpcSuppressiveFireSystem : EntitySystem
     ///     How long it is taken to keep going the way it was going, out of sight, before it would have stopped.
     /// </summary>
     private const float SpotGrowthTime = 1.5f;
+
+    /// <summary>
+    ///     How far short of the spot a barrier has to stop a round to hold fire, at the least, in tiles.
+    /// </summary>
+    private const float BlockedTolerance = 0.5f;
 
     public override void Initialize()
     {
@@ -106,6 +113,14 @@ public sealed partial class NpcSuppressiveFireSystem : EntitySystem
 
             var spotRadius = GetSpotRadius(uid, suppressiveFireComponent.TargetUid, now);
 
+            // A hostile that moved, or a window put up, since it began: a round that stops well short of the spot only
+            //      fills a barrier that is not the one it means to break.
+            if (IsBlockedShort(uid, worldPosition, targetPosition, spotRadius, suppressiveFireComponent.BarrierUid))
+            {
+                Stop(uid);
+                continue;
+            }
+
             if (!_npcSquadFireLaneSystem.TryGetClearShot(uid, worldPosition, targetPosition, spotRadius, out var shot))
                 continue;
 
@@ -119,6 +134,20 @@ public sealed partial class NpcSuppressiveFireSystem : EntitySystem
                 EnsureComp<NpcRoundsTakenComponent>(barrierUid).Rounds += Math.Max(before - GetAmmoCount(gunEntity.Owner), 1);
             }
         }
+    }
+
+    /// <summary>
+    ///     Whether what the next round from <paramref name="uid"/> collides with stops it more than
+    ///         <paramref name="spotRadius"/> (and at least <see cref="BlockedTolerance"/>) short of the spot, by anything but
+    ///         <paramref name="barrierUid"/>.
+    /// </summary>
+    private bool IsBlockedShort(EntityUid uid, MapCoordinates from, MapCoordinates spot, float spotRadius, EntityUid? barrierUid)
+    {
+        if (!_npcLineOfFireSystem.TryGetFirstHit(from, spot, _npcLineOfFireSystem.GetShotMask(uid), out var hit))
+            return false;
+
+        return hit.HitEntity != barrierUid &&
+               hit.Distance < (spot.Position - from.Position).Length() - MathF.Max(spotRadius, BlockedTolerance);
     }
 
     private int GetAmmoCount(EntityUid gunUid)

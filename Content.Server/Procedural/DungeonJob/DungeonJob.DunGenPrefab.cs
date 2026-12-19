@@ -25,6 +25,11 @@ public sealed partial class DungeonJob
 
         foreach (var pack in _prototype.EnumeratePrototypes<DungeonRoomPackPrototype>())
         {
+            // KS14 start: pack filter (DungeonJob.Klovn.Layers.cs); stock configs keep every pack that is not opt-in
+            if (!KsPackAllowed(prefab, pack))
+                continue;
+            // KS14 end
+
             var size = pack.Size;
             var sizePacks = roomPackProtos.GetOrNew(size);
             sizePacks.Add(pack);
@@ -71,6 +76,8 @@ public sealed partial class DungeonJob
 
         var tiles = new List<(Vector2i, Tile)>();
         var dungeon = new Dungeon();
+        dungeon.KsPreset = preset; // KS14: recorded for fork layers and tests
+        var ksPlan = KsPlanSpecialRooms(prefab, gen, roomPackProtos, dungeon, random); // KS14: special rooms (DungeonJob.Klovn.SpecialRooms.cs); null and no draw without
         var availablePacks = new List<DungeonRoomPackPrototype>();
         var chosenPacks = new DungeonRoomPackPrototype?[gen.RoomPacks.Count];
         var packTransforms = new Matrix3x2[gen.RoomPacks.Count];
@@ -98,6 +105,8 @@ public sealed partial class DungeonJob
                     availablePacks.AddRange(roomPacks);
                 }
             }
+
+            KsFilterPlannedPacks(ksPlan, i, availablePacks); // KS14: a special room's slot keeps the packs it fits
 
             // Iterate every pack
             random.Shuffle(availablePacks);
@@ -152,6 +161,8 @@ public sealed partial class DungeonJob
 
             // If we're not the first pack then connect to our edges.
             chosenPacks[i] = pack;
+            dungeon.KsPacks.Add(pack.ID); // KS14: recorded for fork layers and tests
+            KsPickPlannedRect(ksPlan, i, pack, random); // KS14: which rect of it a special room takes
             packTransforms[i] = packTransform;
         }
 
@@ -171,6 +182,11 @@ public sealed partial class DungeonJob
 
             foreach (var roomSize in pack.Rooms)
             {
+                // KS14 start: a planned special room takes its rect in place of an ordinary one
+                if (KsTrySpawnSpecialRoom(ksPlan, i, roomSize, pack, packTransform, dungeonTransform, dungeon, reservedTiles, random))
+                    continue;
+                // KS14 end
+
                 var roomDimensions = new Vector2i(roomSize.Width, roomSize.Height);
                 Angle roomRotation = Angle.Zero;
                 Matrix3x2 matty;
@@ -224,6 +240,11 @@ public sealed partial class DungeonJob
                     roomRotation += Math.PI;
                 }
 
+                // KS14 start: a room with rules is turned, or swapped for the next of its size, to keep them; no draws
+                if (Content.Shared._KS14.Procedural.KsRoomRules.HasRules(room))
+                    (room, roomRotation) = KsKeepRoomRules(room, roomRotation, roomProto, roomSize, pack.Size);
+                // KS14 end
+
                 var roomTransform = Matrix3Helpers.CreateTransform(roomSize.Center - packCenter, roomRotation);
 
                 matty = Matrix3x2.Multiply(roomTransform, packTransform);
@@ -275,6 +296,7 @@ public sealed partial class DungeonJob
                 center /= roomTiles.Count;
 
                 dungeon.AddRoom(new DungeonRoom(roomTiles, center, mapBounds!.Value, exterior));
+                KsRegisterRoom(dungeon, dungeon.Rooms.Count - 1, room, dungeonMatty); // KS14: prototype and door rules recorded
 
                 await SuspendDungeon();
 
@@ -291,6 +313,8 @@ public sealed partial class DungeonJob
             dungeonCenter += room.Center;
             SetDungeonEntrance(dungeon, room, reservedTiles, random);
         }
+
+        KsKeepEntranceRules(dungeon, reservedTiles); // KS14: entrances of rooms with door rules moved to keep them; no draws
 
         dungeon.Rebuild();
 

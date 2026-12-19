@@ -2,7 +2,9 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Temperature;
 using Content.Shared.Atmos;
+using Content.Shared.Storage.Components;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 
 namespace Content.Server._KS14.Atmos;
 
@@ -25,6 +27,8 @@ public sealed partial class KsAirHeatExchangeSystem : EntitySystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private EntityQuery<InsideEntityStorageComponent> _insideEntityStorageQuery = default!;
 
     /// <summary>
     ///     Temperature differences below this, in kelvin, are left alone.
@@ -79,8 +83,28 @@ public sealed partial class KsAirHeatExchangeSystem : EntitySystem
         float? emissivity = null,
         float maxHeat = float.PositiveInfinity)
     {
+        return ExchangeWithTile(gridUid, indices, capacity, temperature, conductance, radiatingArea, seconds, out _, emissivity: emissivity, maxHeat: maxHeat);
+    }
+
+    /// <inheritdoc cref="ExchangeWithTile(EntityUid, Vector2i, float, float, float, float, float, float?, float)"/>
+    /// <param name="mixture">
+    ///     The tile's air as this read it, for a caller that also needs it, such as to see whether the body lies in
+    ///         vacuum or under a map's air (<c>KsFluidDissipationSystem</c>): null on a sealed tile.
+    /// </param>
+    public float ExchangeWithTile(
+        EntityUid gridUid,
+        Vector2i indices,
+        float capacity,
+        float temperature,
+        float conductance,
+        float radiatingArea,
+        float seconds,
+        out GasMixture? mixture,
+        float? emissivity = null,
+        float maxHeat = float.PositiveInfinity)
+    {
         var mapUid = Transform(gridUid).MapUid;
-        var mixture = _atmosphereSystem.GetTileMixture((gridUid, null, null), mapUid, indices, excite: false);
+        mixture = _atmosphereSystem.GetTileMixture((gridUid, null, null), mapUid, indices, excite: false);
         var heat = Exchange(mixture, capacity, temperature, conductance, radiatingArea, seconds, emissivity ?? _emissivity, maxHeat, out var airTemperatureChange);
 
         if (MathF.Abs(airTemperatureChange) >= ExciteDelta)
@@ -90,8 +114,9 @@ public sealed partial class KsAirHeatExchangeSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Exchanges heat between an entity and the air around it: a locker's, if it is shut in one, or else its tile's, which
-    ///         is also the air around whatever carries it.
+    ///     Exchanges heat between an entity and the air around it: its tile's when it lies loose, or a locker's when it is
+    ///         shut directly in one (the locker's own <see cref="EntityStorageComponent.Air"/> when airtight). Held, worn or
+    ///         packed in any other container, it is insulated by its holder and exchanges nothing.
     /// </summary>
     /// <inheritdoc cref="ExchangeWithTile"/>
     public float ExchangeWithSurroundings(
@@ -104,6 +129,10 @@ public sealed partial class KsAirHeatExchangeSystem : EntitySystem
     {
         // In nullspace there is no air, and asking for some would answer with space's.
         if (Transform(uid).MapUid == null)
+            return 0f;
+
+        // In a hand, a bag or a machine the holder stands between it and the air; only a locker's inside is air of its own.
+        if (_containerSystem.IsEntityInContainer(uid) && !_insideEntityStorageQuery.HasComp(uid))
             return 0f;
 
         var mixture = _atmosphereSystem.GetContainingMixture(uid, excite: false);

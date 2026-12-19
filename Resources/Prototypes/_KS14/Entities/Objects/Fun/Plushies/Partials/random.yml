@@ -1,0 +1,7 @@
+- type: !PartialOnly entityTable
+  id: AllPlushiesTable
+  table: !type:GroupSelector
+    children:
+    # KS14-TEMPDISABLE: Melstroy plushie temporarily out of the random plushie table, restore by uncommenting
+    # - id: KsPlushieMelstroy
+    - id: KsPlushieMusorDrop

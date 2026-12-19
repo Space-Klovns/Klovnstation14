@@ -1,0 +1,23 @@
+- type: ksDeathmatchLoadout
+  id: KsDeathmatchBrawler
+  name: ks-deathmatch-loadout-brawler-name
+  description: ks-deathmatch-loadout-brawler-description
+  gear: KsDeathmatchBrawlerGear
+
+- type: ksDeathmatchLoadout
+  id: KsDeathmatchOfficer
+  name: ks-deathmatch-loadout-officer-name
+  description: ks-deathmatch-loadout-officer-description
+  gear: KsDeathmatchOfficerGear
+
+- type: ksDeathmatchLoadout
+  id: KsDeathmatchOperative
+  name: ks-deathmatch-loadout-operative-name
+  description: ks-deathmatch-loadout-operative-description
+  gear: KsDeathmatchOperativeGear
+
+- type: ksDeathmatchLoadout
+  id: KsDeathmatchMedic
+  name: ks-deathmatch-loadout-medic-name
+  description: ks-deathmatch-loadout-medic-description
+  gear: KsDeathmatchMedicGear

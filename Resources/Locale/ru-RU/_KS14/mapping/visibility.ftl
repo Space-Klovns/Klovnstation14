@@ -1,0 +1,19 @@
+﻿ks-mapping-visibility-tooltip = Видимость
+ks-mapping-visibility-window-title = Видимость
+ks-mapping-visibility-light = Освещение
+ks-mapping-visibility-fov = Поле зрения
+ks-mapping-visibility-shadows = Тени
+ks-mapping-visibility-entities = Объекты
+ks-mapping-visibility-markers = Маркеры
+ks-mapping-visibility-walls = Стены
+ks-mapping-visibility-airlocks = Шлюзы
+ks-mapping-visibility-decals = Декали
+ks-mapping-visibility-subfloor = Показать под плиткой
+ks-mapping-visibility-cables = Кабели
+ks-mapping-visibility-disposal = Трубы утилизации
+ks-mapping-visibility-atmos = Атмосферные трубы
+ks-mapping-visibility-pipe-spawners = Спавнеры труб
+ks-mapping-visibility-underfloor = Под полом
+ks-mapping-visibility-sandbox-button = Окно видимости
+
+ks-mapping-visibility-disabled-tooltip = Недоступно, пока выключено: { $group }

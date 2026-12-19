@@ -11,7 +11,7 @@ public sealed partial class ConstructionSystem
     ///         again whenever a recipe, a graph or the entity a recipe builds changes.
     /// </summary>
     [SubscribeLocalEvent]
-    private void OnKsPrototypesReloaded(PrototypesReloadedEventArgs args)
+    private void KsOnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         if (!args.WasModified<ConstructionPrototype>()
             && !args.WasModified<ConstructionGraphPrototype>()

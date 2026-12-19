@@ -55,6 +55,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcFireLaneComponent> _fireLaneQuery = default!;
@@ -194,6 +195,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     private readonly List<NpcFireLane> _scratchLanes = new();
     private readonly HashSet<Entity<MobStateComponent>> _scratchMobs = new();
     private readonly List<Vector2> _scratchPositions = new();
+    private readonly List<Vector2> _scratchCentres = new();
 
     public override void Initialize()
     {
@@ -323,6 +325,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     ///         <paramref name="aim"/> if that is clear; else the nearest clear direction to it whose round still lands, or
     ///         passes, within <paramref name="tolerance"/> tiles of it: a target's body, or where a hostile out of sight
     ///         could be. A round into the wall beside the aim counts, if that is within it. False if there is none: hold fire.
+    ///         Unless the shooter fires through its friend anyway (<see cref="FiresThroughFriend"/>): then true, at the aim.
     ///     <para>
     ///         Friends that are down do not count: a round goes over them. Nor do those it passes through
     ///             (<see cref="PassesThrough"/>), or those behind a wall. Always clear when disabled. A lookup round the
@@ -332,6 +335,8 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
     /// </summary>
     public bool TryGetClearShot(EntityUid shooterUid, MapCoordinates from, MapCoordinates aim, float tolerance, out MapCoordinates shot)
     {
+        // Across a wrapping planet's seam, if that is the short way.
+        aim = _planetWrapSystem.NearestImage(from, aim);
         shot = aim;
 
         if (!Enabled || from.MapId != aim.MapId || GetFireLaneMode(shooterUid) == NpcFireLaneMode.FireThrough)
@@ -340,7 +345,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         GatherFriends(shooterUid, from);
 
         if (_friendAtMuzzle)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
         var direction = aim.Position - from.Position;
         var distance = direction.Length();
@@ -355,7 +360,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             return true;
 
         if (tolerance <= 0f)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
         // Just clear of each friend in the way, within as far off the aim as still does the job, nearest the aim first.
         var window = MathF.Asin(MathF.Min(1f, tolerance / distance));
@@ -386,7 +391,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             return true;
         }
 
-        return false;
+        return FiresThroughFriend(shooterUid);
     }
 
     /// <summary>
@@ -402,10 +407,23 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         GatherFriends(shooterUid, from);
 
         if (_friendAtMuzzle)
-            return false;
+            return FiresThroughFriend(shooterUid);
 
-        var direction = aim.Position - from.Position;
-        return direction.LengthSquared() < 0.0001f || !IsBlocked(MathF.Atan2(direction.Y, direction.X));
+        var direction = _planetWrapSystem.Delta(from, aim);
+        return direction.LengthSquared() < 0.0001f ||
+            !IsBlocked(MathF.Atan2(direction.Y, direction.X)) ||
+            FiresThroughFriend(shooterUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="shooterUid"/>, with a friend in the way, fires anyway, straight at its aim
+    ///         (<see cref="KsCanFireThroughFriendEvent"/>). Never, unless something says so: an untrained raid NPC, some of the time.
+    /// </summary>
+    private bool FiresThroughFriend(EntityUid shooterUid)
+    {
+        var ev = new KsCanFireThroughFriendEvent();
+        RaiseLocalEvent(shooterUid, ref ev);
+        return ev.CanFire;
     }
 
     /// <summary>
@@ -562,8 +580,14 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
         var spareNeutrals = GetFireLaneMode(shooterUid) == NpcFireLaneMode.HoldForFriendliesAndNeutrals;
         EntityUid? targetUid = _rangedCombatQuery.TryComp(shooterUid, out var rangedCombatComponent) ? rangedCombatComponent.Target : null;
 
+        // On a wrapping planet, those just across the seam as well, each where it stands as the shooter sees it.
         _scratchMobs.Clear();
-        _entityLookupSystem.GetEntitiesInRange(from, MissReach, _scratchMobs);
+        _planetWrapSystem.SearchCentres(from.MapId, from.Position, MissReach, _scratchCentres);
+
+        foreach (var centre in _scratchCentres)
+        {
+            _entityLookupSystem.GetEntitiesInRange(new MapCoordinates(centre, from.MapId), MissReach, _scratchMobs);
+        }
 
         foreach (var mob in _scratchMobs)
         {
@@ -573,7 +597,7 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
                 PassesThrough(shooterUid, mob.Owner, hitscan))
                 continue;
 
-            var position = _transformSystem.GetWorldPosition(mob.Owner);
+            var position = _planetWrapSystem.NearestImage(from, new MapCoordinates(_transformSystem.GetWorldPosition(mob.Owner), from.MapId)).Position;
             var offset = position - from.Position;
             var distance = offset.Length();
             var reach = GetBodyRadius(mob.Owner) + cone.HalfWidth + ShotClearance;

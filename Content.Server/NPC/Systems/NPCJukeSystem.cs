@@ -18,6 +18,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [Dependency] private EntityQuery<NPCMeleeCombatComponent> _npcMeleeQuery = default!;
     [Dependency] private EntityQuery<NPCRangedCombatComponent> _npcRangedQuery = default!;
@@ -148,7 +149,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
 
                 // If we get whacky boss mobs might need nearestpos that's more of a PITA
                 // so will just use this for now.
-                var obstacleDirection = _transform.GetWorldPosition(melee.Target) - args.WorldPosition;
+                var obstacleDirection = _ksPlanetWrap.Delta(new Robust.Shared.Map.MapCoordinates(args.WorldPosition, args.Transform.MapID), _transform.GetMapCoordinates(melee.Target)); // KS14: _transform.GetWorldPosition(melee.Target) - args.WorldPosition; across a wrapping planet's seam if nearer
 
                 if (obstacleDirection == Vector2.Zero)
                 {
@@ -205,7 +206,8 @@ public sealed partial class NPCJukeSystem : EntitySystem
 
                 // If we get whacky boss mobs might need nearestpos that's more of a PITA
                 // so will just use this for now.
-                var targetOffset = targetWorldPosition - args.WorldPosition;
+                // Across a wrapping planet's seam if nearer.
+                var targetOffset = _ksPlanetWrap.Delta(new Robust.Shared.Map.MapCoordinates(args.WorldPosition, args.Transform.MapID), new Robust.Shared.Map.MapCoordinates(targetWorldPosition, args.Transform.MapID));
                 if (targetOffset == Vector2.Zero)
                     targetOffset = _random.NextVector2();
 
@@ -236,6 +238,7 @@ public sealed partial class NPCJukeSystem : EntitySystem
                 var weight = targetDistance <= args.Steering.Radius
                     ? 1f
                     : (idealDistance - targetDistance) / idealDistance;
+                weight = KsGetBandedJukeWeight(component, weight, targetDistance, idealDistance, args.Steering.Radius); // KS14: holds anywhere in a band it keeps
 
                 var anythingDone = false;
                 var shotMask = _npcLineOfFireSystem.GetShotMask(uid); // KS14

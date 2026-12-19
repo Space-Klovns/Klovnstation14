@@ -122,9 +122,9 @@ public abstract partial class SharedTurnstileSystem : EntitySystem
         var rotateAngle = rot.ToWorldVec().ToAngle();
 
         var diff = Math.Abs(approachAngle - rotateAngle);
-        diff %= MathHelper.TwoPi;
+        diff %= MathF.Tau /* KS14: replaces MathHelper.TwoPi */;
         if (diff > Math.PI)
-            diff = MathHelper.TwoPi - diff;
+            diff = MathF.Tau /* KS14: replaces MathHelper.TwoPi */ - diff;
 
         return diff < Math.PI / 4;
     }

@@ -3,9 +3,12 @@
 
 - type: entity
   parent: GasUnaryBase
-  id: KsFluidPort
+  id: !type:CreateVariants
+    values: [ KsFluidPort, KsFluidPortAlt1, KsFluidPortAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: fluid port
-  description: A pipe fitting with a small tank. Pour reagents in, or plumb them in, to feed them into the pipe as liquid; or switch it to draw the pipe's liquid out, for plumbing to take.
+  description: A pipe fitting with a small tank that feeds reagents into a pipe as liquid or draws the pipe's liquid out for plumbing.
   placement:
     mode: AlignAtmosPipeLayers
   components:
@@ -13,7 +16,8 @@
     drawdepth: FloorObjects
     sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeUnaryConnectors
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: gasCanisterPort
@@ -26,7 +30,7 @@
   - type: PipeColorVisuals
   - type: SolutionManager
     solutions:
-    - SolutionKsFluidPort
+    - KsSolutionFluidPort
   - type: RefillableSolution
     solution: fluidport
   - type: DrainableSolution
@@ -61,50 +65,16 @@
     offset: 0.09375
   # Its pipe node moves between layers; its plumbing node is a plumbing one, and stays on plumbing's only layer.
   - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsFluidPort
-      Secondary: KsFluidPortAlt1
-      Tertiary: KsFluidPortAlt2
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: KsFluidPort
   - type: GuideHelp
     guides:
     - KsFluidDevices
 
 - type: entity
-  parent: [ GasPipeLayerAlt1, KsFluidPort ]
-  id: KsFluidPortAlt1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    drawdepth: FloorObjects
-    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
-      state: pipeUnaryConnectors
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: gasCanisterPort
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
-- type: entity
-  parent: [ GasPipeLayerAlt2, KsFluidPort ]
-  id: KsFluidPortAlt2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    drawdepth: FloorObjects
-    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
-      state: pipeUnaryConnectors
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: gasCanisterPort
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
-- type: entity
   parent: Solution
-  id: SolutionKsFluidPort
+  id: KsSolutionFluidPort
   categories: [ HideSpawnMenu ]
   components:
   - type: Solution
@@ -113,8 +83,38 @@
       maxVol: 300
 
 - type: entity
+  parent: !type:CreateVariants
+    values: [ KsFluidPort, KsFluidPortAlt1, KsFluidPortAlt2 ]
+  id: !type:CreateVariants
+    values: [ KsFluidPortAdvanced, KsFluidPortAdvancedAlt1, KsFluidPortAdvancedAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: high-rate fluid port
+  description: A fluid port with a wide throat and an oversized tank, built to move liquid by the barrel rather than the beaker.
+  components:
+  - type: Sprite
+    sprite: Structures/Piping/Atmospherics/gascanisterport.rsi
+    layers:
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
+      state: pipeUnaryConnectors
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+    - state: gasCanisterPort
+      map: [ "enum.SubfloorLayers.FirstLayer" ]
+      color: "#e5228a"
+  - type: KsFluidPort
+    rate: 1000
+  - type: PlumbingInlet
+    transferAmount: 1000
+  - type: PlumbingDevice
+    updateInterval: 1s
+
+- type: entity
   parent: GasTrinaryBase
-  id: KsPhaseSeparator
+  id: !type:CreateVariants
+    values: [ KsPhaseSeparator, KsPhaseSeparatorAlt1, KsPhaseSeparatorAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: phase separator
   description: Pumps gas and vapor out straight through and pushes liquid out from the side. Put a heater ahead of it and it is a still.
   placement:
@@ -129,7 +129,8 @@
   - type: Sprite
     sprite: Structures/Piping/Atmospherics/gasfilter.rsi
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeTrinaryConnectors
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: gasFilterOn
@@ -139,10 +140,8 @@
   - type: PipeColorVisuals
   # There is no offset art for a filter's body, so only its connectors move with its layer, as a thermomachine's do.
   - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsPhaseSeparator
-      Secondary: KsPhaseSeparatorAlt1
-      Tertiary: KsPhaseSeparatorAlt2
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: KsPhaseSeparator
     targetPressure: 4500
   - type: GuideHelp
@@ -150,38 +149,11 @@
     - KsFluidDevices
 
 - type: entity
-  parent: [ GasPipeLayerAlt1, KsPhaseSeparator ]
-  id: KsPhaseSeparatorAlt1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: Structures/Piping/Atmospherics/gasfilter.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
-      state: pipeTrinaryConnectors
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: gasFilterOn
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
-- type: entity
-  parent: [ GasPipeLayerAlt2, KsPhaseSeparator ]
-  id: KsPhaseSeparatorAlt2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: Structures/Piping/Atmospherics/gasfilter.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
-      state: pipeTrinaryConnectors
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: gasFilterOn
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
-- type: entity
   parent: GasBinaryBase
-  id: KsExpansionValve
+  id: !type:CreateVariants
+    values: [ KsExpansionValve, KsExpansionValveAlt1, KsExpansionValveAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: expansion valve
   description: Lets liquid refrigerant through to the low side, where it flashes and chills. Can hold its outlet at a set pressure by itself.
   placement:
@@ -191,19 +163,19 @@
     visibleLayers:
     - enum.SubfloorLayers.FirstLayer
   - type: Sprite
-    sprite: Structures/Piping/Atmospherics/pump.rsi
+    sprite: !type:CreateVariants
+      values: [ Structures/Piping/Atmospherics/pump.rsi, Structures/Piping/Atmospherics/pump_alt1.rsi, Structures/Piping/Atmospherics/pump_alt2.rsi ]
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeStraight
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: pumpPassiveGate
       map: [ "enum.SubfloorLayers.FirstLayer" ]
       color: "#6fb8ff"
   - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsExpansionValve
-      Secondary: KsExpansionValveAlt1
-      Tertiary: KsExpansionValveAlt2
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
   - type: Appearance
   - type: PipeColorVisuals
   - type: ActivatableUI
@@ -219,42 +191,15 @@
     guides:
     - KsFluidDevices
 
-- type: entity
-  parent: [ GasPipeLayerAlt1, KsExpansionValve ]
-  id: KsExpansionValveAlt1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: Structures/Piping/Atmospherics/pump_alt1.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: pumpPassiveGate
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
-- type: entity
-  parent: [ GasPipeLayerAlt2, KsExpansionValve ]
-  id: KsExpansionValveAlt2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: Structures/Piping/Atmospherics/pump_alt2.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: pumpPassiveGate
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-      color: "#6fb8ff"
-
 # An inline vessel: one straight-through node, so it joins whatever pipe net it sits in, and pumps either side set how
 #     long the feed spends in it. The catalyst bed goes in its slot. A machine rather than a pipe fitting: it fills its
 #     tile, blocks the way, and stays in sight above a floor, as a thermomachine does.
 - type: entity
   parent: BaseMachine
-  id: KsCatalyticReactor
+  id: !type:CreateVariants
+    values: [ KsCatalyticReactor, KsCatalyticReactorAlt1, KsCatalyticReactorAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: catalytic reactor
   description: A pressure vessel packed with a catalyst bed. The reactions the bed catalyses run in the pipe net it sits in, faster the less pipe there is around it.
   placement:
@@ -266,7 +211,8 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Atmospherics/catalytic_reactor.rsi
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeStraight
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: reactor
@@ -331,6 +277,8 @@
       catalyst: !type:ContainerSlot
   # One RSI for every layer: only the pipe under the body moves, as on a filter.
   - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
     spriteRsiPaths:
       Primary: _KS14/Structures/Piping/Atmospherics/catalytic_reactor.rsi
       Secondary: _KS14/Structures/Piping/Atmospherics/catalytic_reactor.rsi
@@ -340,40 +288,8 @@
         Primary: Structures/Piping/Atmospherics/pipe.rsi
         Secondary: Structures/Piping/Atmospherics/pipe_alt1.rsi
         Tertiary: Structures/Piping/Atmospherics/pipe_alt2.rsi
-    alternativePrototypes:
-      Primary: KsCatalyticReactor
-      Secondary: KsCatalyticReactorAlt1
-      Tertiary: KsCatalyticReactorAlt2
   - type: KsCatalyticReactor
   - type: GuideHelp
     guides:
     - KsFluidDevices
     - KsRefining
-
-- type: entity
-  parent: [ GasPipeLayerAlt1, KsCatalyticReactor ]
-  id: KsCatalyticReactorAlt1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _KS14/Structures/Piping/Atmospherics/catalytic_reactor.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: reactor
-      map: [ "base" ]
-
-- type: entity
-  parent: [ GasPipeLayerAlt2, KsCatalyticReactor ]
-  id: KsCatalyticReactorAlt2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _KS14/Structures/Piping/Atmospherics/catalytic_reactor.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: reactor
-      map: [ "base" ]

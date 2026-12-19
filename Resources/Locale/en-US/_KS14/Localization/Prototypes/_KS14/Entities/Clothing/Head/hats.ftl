@@ -4,4 +4,8 @@ ent-ClothingHeadHatCapotain = pilgrim hat
 
 # Resources\Prototypes\_KS14\Entities\Clothing\Head\hats.yml
 ent-ClothingHeadHatDunce = dunce Cap
-    .desc = for the finest of personnel
+    .desc = For the finest of personnel.
+
+# Resources\Prototypes\_KS14\Entities\Clothing\Head\hats.yml
+ent-KsClothingHeadHatGatorCloak = gator cloak
+    .desc = A scaly green cloak. The eyes stare at you...

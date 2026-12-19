@@ -51,7 +51,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ActorSystem _actor = default!;
-    [Dependency] private BiomeSystem _biomes = default!;
+    [Dependency] private Content.Server._KS14.Planet.KsPlanetSystem _ksPlanet = default!; // KS14: BiomeSystem _biomes
     [Dependency] private DeviceNetworkSystem _deviceNetworkSystem = default!;
     [Dependency] private GameTicker _ticker = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
@@ -82,12 +82,20 @@ public sealed partial class ArrivalsSystem : EntitySystem
     /// </summary>
     private const float RoundStartFTLDuration = 10f;
 
-    private readonly List<ProtoId<BiomeTemplatePrototype>> _arrivalsBiomeOptions = new()
+    // KS14 Start: planets instead of biomes
+    // private readonly List<ProtoId<BiomeTemplatePrototype>> _arrivalsBiomeOptions = new()
+    // {
+    //     "Grasslands",
+    //     "LowDesert",
+    //     "Snow",
+    // };
+    private readonly List<ProtoId<Content.Shared._KS14.Planet.KsPlanetPrototype>> _arrivalsPlanetOptions = new()
     {
-        "Grasslands",
-        "LowDesert",
-        "Snow",
+        "PlainsPlanet",
+        "DesertPlanet",
+        "SnowPlanet",
     };
+    // KS14 End
 
     public override void Initialize()
     {
@@ -548,8 +556,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
         // Setup planet arrivals if relevant
         if (_cfgManager.GetCVar(CCVars.ArrivalsPlanet))
         {
-            var template = _random.Pick(_arrivalsBiomeOptions);
-            _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template));
+            var planet = _random.Pick(_arrivalsPlanetOptions); // KS14: _random.Pick(_arrivalsBiomeOptions)
+            _ksPlanet.MakePlanet(mapUid, planet); // KS14: _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template))
             var restricted = new RestrictedRangeComponent
             {
                 Range = 32f

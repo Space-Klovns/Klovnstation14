@@ -1,0 +1,106 @@
+# Desert world, -512 to 512: hot sand broken by sandstone ridges and scattered boulders.
+- type: ksPlanet
+  id: DesertPlanet
+  size: 1024,1024
+  wrap: true
+  baseTile: FloorAsteroidSand
+  entities:
+  # Sandstone ridges
+  - barrier: true
+    entities:
+    - WallRockSand
+    allowedTiles:
+    - FloorAsteroidSand
+    threshold: -0.20
+    noise:
+      seed: 0
+      noiseType: Cellular
+      frequency: 0.04
+      lacunarity: 2
+      fractalType: FBm
+      octaves: 5
+      cellularDistanceFunction: Euclidean
+      cellularReturnType: Distance2
+  # Boulders
+  - entities:
+    - FloraRockSolid
+    allowedTiles:
+    - FloorAsteroidSand
+    threshold: -1
+    density: 0.01
+    minBarrierDistance: 2
+    noise:
+      seed: 1
+      noiseType: OpenSimplex2
+      frequency: 2
+  markers:
+  - layer: OreArtifactFragmentLow
+  - layer: OreSaltLow
+  - layer: OreIronLow
+  - layer: OreQuartzLow
+  - layer: OrePlasmaLow
+  - layer: OreSilverLow
+  - layer: OreGoldLow
+  - layer: OreDiamondLow
+  - layer: OreUraniumLow
+  - layer: OreArtifactFragment
+  - layer: OreSalt
+  - layer: OreIron
+  - layer: OreQuartz
+  - layer: OrePlasma
+  - layer: OreSilver
+  - layer: OreGold
+  - layer: OreDiamond
+  - layer: OreUranium
+  - layer: Lizards
+    minBarrierDistance: 3
+  - layer: Goliath
+    minBarrierDistance: 3
+    minStationDistance: 64
+  - layer: Basilisk
+    minBarrierDistance: 3
+    minStationDistance: 64
+  - layer: RandomGeysers
+  mapComponents:
+  - type: Gravity
+    gravityShakeSound: !type:SoundPathSpecifier
+      path: /Audio/Effects/alert.ogg
+    inherent: True
+    enabled: True
+  - type: MapLight
+    ambientLightColor: '#FFFFFF00'
+  - type: Roof
+  - type: LightCycle
+    maxLightLevel: 1
+    minLightLevel: 0.12
+    offset: 2600
+    duration: 2700
+    originalColor: '#FFE7B0FF'
+  - type: AutomaticNightshift
+    startTimeFraction: 0.7
+    proto: NightshiftSaltern
+  - type: SunShadow
+  - type: SunShadowCycle
+    directions:
+    - direction: 0,3
+    - alpha: 0.5
+      direction: -3,-0.1
+      ratio: 0.25
+    - alpha: 0.8
+      direction: 0,-3
+      ratio: 0.5
+    - alpha: 0.5
+      direction: 3,-0.1
+      ratio: 0.75
+    duration: 7200
+  - type: MapAtmosphere
+    space: False
+    mixture:
+      volume: 2500
+      immutable: True
+      temperature: 315
+      moles:
+        Oxygen: 21.824779
+        Nitrogen: 82.10312
+  - type: ExplosionAirtightGrid
+  - type: RadiationGridResistance

@@ -48,7 +48,7 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
         component.NextSound = Timing.CurTime;
     }
 
-    private void OnShutdown(EntityUid uid, MaterialReclaimerComponent component, ComponentShutdown args)
+    private void OnShutdown(EntityUid uid, MaterialReclaimerComponent component, ref ComponentShutdown args)
     {
         _audio.Stop(component.Stream);
     }
@@ -113,7 +113,8 @@ public abstract partial class SharedMaterialReclaimerSystem : EntitySystem
 
         if (Timing.CurTime > component.NextSound)
         {
-            component.Stream = _audio.PlayPredicted(component.Sound, uid, user)?.Entity;
+            component.Stream = _audio.Stop(component.Stream); // KS14: stop the old clip, so they don't overlap and it isn't left tracked
+            component.Stream = _audio.PlayPredicted((HasComp<MobStateComponent>(item) ? component.MobSound : null) ?? component.Sound /* KS14: a mob has its own sound */, uid, user)?.Entity;
             component.NextSound = Timing.CurTime + component.SoundCooldown;
         }
 

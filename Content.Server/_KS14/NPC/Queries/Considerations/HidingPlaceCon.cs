@@ -1,7 +1,7 @@
 using Content.Server._KS14.NPC.Hiding;
-using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
+using Content.Shared._KS14.Planet;
 
 namespace Content.Server._KS14.NPC.Queries.Considerations;
 
@@ -12,6 +12,7 @@ namespace Content.Server._KS14.NPC.Queries.Considerations;
 /// </summary>
 public sealed partial class HidingPlaceCon : UtilityConsideration
 {
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcHidingSystem _npcHidingSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -25,7 +26,7 @@ public sealed partial class HidingPlaceCon : UtilityConsideration
         var ownerCoordinates = _transformSystem.GetMapCoordinates(ownerUid);
         var targetCoordinates = _transformSystem.GetMapCoordinates(targetUid);
 
-        return NpcCoordinates.IsWithin(ownerCoordinates, targetCoordinates, closetHealerComponent.SearchRange) &&
+        return _planetWrapSystem.InRange(ownerCoordinates, targetCoordinates, closetHealerComponent.SearchRange) &&
             _npcHidingSystem.IsHidingPlace(targetUid)
                 ? 1f
                 : 0f;

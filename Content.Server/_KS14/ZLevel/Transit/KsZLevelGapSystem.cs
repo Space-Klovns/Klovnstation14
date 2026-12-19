@@ -24,7 +24,7 @@ namespace Content.Server._KS14.ZLevel.Transit;
 ///         grid are none of them things a client may guess at. What the client does run is the progress
 ///         through the gap, which lives on the shared half.
 /// </remarks>
-public sealed partial class KsZLevelGapSystem : SharedKsZLevelGapSystem
+public sealed partial class KsZLevelGapSystem : KsSharedZLevelGapSystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private ServerChunkEntitySystem _chunkEntitySystem = default!;
@@ -307,7 +307,7 @@ public sealed partial class KsZLevelGapSystem : SharedKsZLevelGapSystem
     /// </summary>
     /// <remarks>
     ///     None of this is optional. Without an atmosphere the grid's edge tiles vent to space on every
-    ///         crossing and <see cref="Content.Server.Chat.Systems.FarSoundSystem"/> stops treating the map as
+    ///         crossing and <see cref="Content.Shared._KS14.FarSound.FarSoundSystem"/> stops treating the map as
     ///         real; without gravity everyone aboard floats for the length of the ride. The upper z-level is
     ///         preferred because a gap is a hole in its floor, and so shares its air before anything else's.
     /// </remarks>

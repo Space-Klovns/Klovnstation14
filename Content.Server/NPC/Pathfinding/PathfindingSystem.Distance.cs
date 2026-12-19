@@ -41,6 +41,7 @@ public sealed partial class PathfindingSystem
 
         // TODO: Numerics when we changeover.
         var diff = startPos - endPos;
+        diff = KsWrapDiff(diff, KsGetWrapSize(start.GraphUid)); // KS14: the short way round a wrapping planet
         var ab = Vector2.Abs(diff);
         return ab;
     }

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Chat;
+using Content.Shared._KS14.ComplexShove; // KS14
 using Content.Shared._KS14.EmoteAudioEffect; // KS14
 using Content.Shared._KS14.Flash; // KS14
 using Content.Shared._KS14.Language; // KS14
@@ -20,7 +21,7 @@ using Content.Shared.IdentityManagement.Components;
 using Content.Shared.Implants;
 using Content.Shared.Inventory.Events;
 using Content.Shared.Mobs; // KS14: MOBSTATERELAY
-using Content.Shared._Mono.PhosphorNightVision; // KS14 - better night vision
+using Content.Shared._KS14.NightVision; // KS14 - better night vision
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Content.Shared.NameModifier.EntitySystems;
@@ -89,6 +90,7 @@ public partial class InventorySystem
         SubscribeLocalEvent<InventoryComponent, KsRefreshLanguagesEvent>(RefRelayInventoryEvent); // KS14
         SubscribeLocalEvent<InventoryComponent, FlashAttemptEvent>(RefRelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, KsCanFlashEvent>(RefRelayInventoryEvent); // KS14
+        SubscribeLocalEvent<InventoryComponent, KsGetShoveImmunityEvent>(RefRelayInventoryEvent); // KS14
         SubscribeLocalEvent<InventoryComponent, WieldAttemptEvent>(RefRelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, UnwieldAttemptEvent>(RefRelayInventoryEvent);
         SubscribeLocalEvent<InventoryComponent, IngestionAttemptEvent>(RefRelayInventoryEvent);

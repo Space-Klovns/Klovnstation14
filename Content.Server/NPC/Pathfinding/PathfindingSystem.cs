@@ -285,6 +285,7 @@ namespace Content.Server.NPC.Pathfinding
             }
 
             var request = new BFSPathRequest(maxRange, limit, start.Coordinates, flags, layer, mask, cancelToken);
+            request.AvoidedDangers = GetAvoidedDangers(entity) & ImpassableDangers; // KS14: a wander never steps through an armed tesla gate
             var path = await GetPath(request);
 
             if (path.Result != PathResult.Path)

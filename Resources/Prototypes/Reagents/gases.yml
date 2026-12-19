@@ -82,8 +82,8 @@
   flavor: bitter
   color: "#7e009e"
   recognizable: true
-  boilingPoint: 352 # KS14: -127.3 -> 352, Kelvin; tritiated ethanol
-  meltingPoint: 159 # KS14: -186.4 -> 159, Kelvin; tritiated ethanol
+  boilingPoint: 112 # KS14: -127.3 -> 112, Kelvin; methane-like
+  meltingPoint: 91 # KS14: -186.4 -> 91, Kelvin; methane-like
   tileReactions:
   - !type:FlammableTileReaction
     temperatureMultiplier: 1.5
