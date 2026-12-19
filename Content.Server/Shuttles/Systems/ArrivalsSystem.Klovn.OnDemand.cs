@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._KS14.Arrivals;
+using Content.Server.Screens.Components;
 using Content.Server.Shuttles.Components;
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Arrivals;
@@ -7,6 +8,8 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Components;
+using Content.Shared.DeviceNetwork;
+using Content.Shared.DeviceNetwork.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
 using Content.Shared.Shuttles.Components;
@@ -35,9 +38,10 @@ public sealed partial class ArrivalsSystem
     private const float KsHoldingSpacing = 200f;
 
     /// <summary>
-    ///     A docked shuttle this close to leaving takes no more passengers. They would be thrown off it again.
+    ///     A docked shuttle that can't be kept at the station for longer than this takes no more passengers. They would
+    ///         be thrown off it again.
     /// </summary>
-    private static readonly TimeSpan KsBoardingCutoff = TimeSpan.FromSeconds(6);
+    public static readonly TimeSpan KsBoardingCutoff = TimeSpan.FromSeconds(6);
 
     /// <summary>
     ///     Within this many tiles of a seat marker counts as the marker being taken.
@@ -59,9 +63,14 @@ public sealed partial class ArrivalsSystem
         Idle,
 
         /// <summary>
-        ///     On its way to the station or docked there, with time to spare.
+        ///     On its way to the station.
         /// </summary>
         Open,
+
+        /// <summary>
+        ///     Docked at the station, and can still be kept there long enough to get off.
+        /// </summary>
+        Docked,
     }
 
     private bool KsOnDemandConfigured => _cfgManager.GetCVar(KsCCVars.ArrivalsOnDemand);
@@ -174,7 +183,7 @@ public sealed partial class ArrivalsSystem
             if (isOnHoldingMap)
                 return KsBoardingState.Idle;
 
-            return KsIsDockTimeLeft(shuttle.Comp1) ? KsBoardingState.Open : KsBoardingState.Closed;
+            return KsGetDockedBoardingState(shuttle);
         }
 
         // The shuttle is bound for the holding map: it is either on its way, or has just got there.
@@ -187,14 +196,57 @@ public sealed partial class ArrivalsSystem
 
         // Bound for the station. Once it has arrived the FTL component lingers for its (short) cooldown.
         if (ftlComponent.State == FTLState.Cooldown)
-            return KsIsDockTimeLeft(shuttle.Comp1) ? KsBoardingState.Open : KsBoardingState.Closed;
+            return KsGetDockedBoardingState(shuttle);
 
         return KsBoardingState.Open;
     }
 
-    private bool KsIsDockTimeLeft(ArrivalsShuttleComponent arrivalsShuttleComponent)
+    private KsBoardingState KsGetDockedBoardingState(
+        Entity<ArrivalsShuttleComponent, KsArrivalsOnDemandComponent, ShuttleComponent> shuttle)
     {
-        return arrivalsShuttleComponent.NextTransfer - _timing.CurTime > KsBoardingCutoff;
+        return KsGetDockDeadline(shuttle.Comp2) - _timing.CurTime > KsBoardingCutoff
+            ? KsBoardingState.Docked
+            : KsBoardingState.Closed;
+    }
+
+    /// <summary>
+    ///     The latest the shuttle can be kept at the station until, however many people board.
+    /// </summary>
+    private TimeSpan KsGetDockDeadline(KsArrivalsOnDemandComponent onDemandComponent)
+    {
+        return onDemandComponent.DockedAt + TimeSpan.FromSeconds(MathF.Max(KsMaxDockTime, KsDockTime));
+    }
+
+    /// <summary>
+    ///     Keeps a docked shuttle at the station for at least the boarding time more, within its deadline.
+    /// </summary>
+    private void KsExtendDockTime(
+        Entity<ArrivalsShuttleComponent, KsArrivalsOnDemandComponent, ShuttleComponent> shuttle)
+    {
+        var extendedTo = _timing.CurTime + TimeSpan.FromSeconds(KsBoardingTime);
+        var deadline = KsGetDockDeadline(shuttle.Comp2);
+
+        if (extendedTo > deadline)
+            extendedTo = deadline;
+
+        if (extendedTo <= shuttle.Comp1.NextTransfer)
+            return;
+
+        shuttle.Comp1.NextTransfer = extendedTo;
+
+        // The departure timers aboard were set when it landed.
+        if (TryComp<DeviceNetworkComponent>(shuttle, out var deviceNetworkComponent))
+        {
+            var payload = new NetworkPayload
+            {
+                [ShuttleTimerMasks.ShuttleMap] = shuttle.Owner,
+                [ShuttleTimerMasks.ShuttleTime] = extendedTo - _timing.CurTime,
+                [ShuttleTimerMasks.SourceMap] = Transform(shuttle).MapUid,
+                [ShuttleTimerMasks.SourceTime] = extendedTo - _timing.CurTime,
+                [ShuttleTimerMasks.Docked] = true
+            };
+            _deviceNetworkSystem.QueuePacket(shuttle, null, payload, deviceNetworkComponent.TransmitFrequency);
+        }
     }
 
     /// <summary>
@@ -237,6 +289,8 @@ public sealed partial class ArrivalsSystem
 
         if (boardingState == KsBoardingState.Idle)
             KsDepartForStation(shuttle);
+        else if (boardingState == KsBoardingState.Docked)
+            KsExtendDockTime(shuttle);
 
         return true;
     }
@@ -369,6 +423,10 @@ public sealed partial class ArrivalsSystem
 
     private float KsDockTime => _cfgManager.GetCVar(KsCCVars.ArrivalsOnDemandDockTime);
 
+    private float KsBoardingTime => _cfgManager.GetCVar(KsCCVars.ArrivalsOnDemandBoardingTime);
+
+    private float KsMaxDockTime => _cfgManager.GetCVar(KsCCVars.ArrivalsOnDemandMaxDockTime);
+
     /// <summary>
     ///     Starts the dock timer when an on-demand shuttle lands at the station.
     /// </summary>
@@ -380,7 +438,8 @@ public sealed partial class ArrivalsSystem
         if (arrivedMapUid == shuttle.Comp2.HoldingMap)
             return false;
 
-        shuttle.Comp1.NextTransfer = _timing.CurTime + TimeSpan.FromSeconds(KsDockTime);
+        shuttle.Comp2.DockedAt = _timing.CurTime;
+        shuttle.Comp1.NextTransfer = shuttle.Comp2.DockedAt + TimeSpan.FromSeconds(KsDockTime);
         return true;
     }
 

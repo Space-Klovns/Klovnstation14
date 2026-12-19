@@ -21,4 +21,10 @@ public sealed partial class KsArrivalsOnDemandComponent : Component
     /// </summary>
     [ViewVariables]
     public Vector2 HoldingPosition;
+
+    /// <summary>
+    ///     When the shuttle last landed at the station. Boarding can only push its departure back so far from here.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan DockedAt;
 }

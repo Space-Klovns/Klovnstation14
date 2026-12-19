@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -7,6 +8,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Arrivals;
 using Content.Server.GameTicking;
 using Content.Server.Shuttles.Components;
+using Content.Server.Shuttles.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Arrivals;
 using Content.Shared._KS14.CCVar;
@@ -17,6 +19,7 @@ using Content.Shared.Shuttles.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Arrivals;
 
@@ -35,6 +38,8 @@ public sealed class KsArrivalsOnDemandTest : GameTest
     private const float TravelTime = 1f;
     private const float ArrivalTime = 0.5f;
     private const float DockTime = 8f;
+    private const float BoardingTime = 12f;
+    private const float MaxDockTime = 16f;
 
     // A real round, as arrivals only take latejoiners while one is running. No player: nobody should spawn at round start.
     public override PoolSettings PoolSettings => new() { Dirty = true, InLobby = true, Connected = false };
@@ -70,6 +75,8 @@ public sealed class KsArrivalsOnDemandTest : GameTest
         await OverrideCVar(Side.Server, CCVars.FTLArrivalTime, ArrivalTime);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemand, true);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandDockTime, DockTime);
+        await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandBoardingTime, BoardingTime);
+        await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandMaxDockTime, MaxDockTime);
 
         await Server.WaitPost(() =>
         {
@@ -320,6 +327,85 @@ public sealed class KsArrivalsOnDemandTest : GameTest
         {
             Assert.That(joinerUid is null || SEntMan.GetComponent<TransformComponent>(joinerUid.Value).GridUid != _shuttle,
                 "they aren't put aboard a shuttle that is leaving");
+        });
+    }
+
+    private TimeSpan CurTime() => Server.ResolveDependency<IGameTiming>().CurTime;
+
+    private ArrivalsShuttleComponent ArrivalsShuttle() => SEntMan.GetComponent<ArrivalsShuttleComponent>(_shuttle);
+
+    private TimeSpan DockedAt() => SEntMan.GetComponent<KsArrivalsOnDemandComponent>(_shuttle).DockedAt;
+
+    [Test]
+    public async Task BoardingADockedShuttleKeepsItDockedLongEnoughToGetOff()
+    {
+        await SetUpArrivals();
+
+        await SpawnAsync();
+        await RunUntil(IsAtStation, "the shuttle to arrive");
+
+        TimeSpan before = default;
+        await Server.WaitPost(() => before = ArrivalsShuttle().NextTransfer);
+
+        var mobUid = await SpawnAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<TransformComponent>(mobUid!.Value).GridUid, Is.EqualTo(_shuttle));
+
+            var remaining = ArrivalsShuttle().NextTransfer - CurTime();
+            Assert.That(ArrivalsShuttle().NextTransfer, Is.GreaterThan(before), "the wait was pushed back");
+            Assert.That(remaining.TotalSeconds, Is.GreaterThanOrEqualTo(BoardingTime - 0.5),
+                "they have the boarding time to get off");
+        });
+    }
+
+    [Test]
+    public async Task BoardingNeverShortensAnAlreadyLongerDockTime()
+    {
+        // Boarding must only ever extend the wait; one that is already longer is left alone.
+        await SetUpArrivals();
+        await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandBoardingTime, 1f);
+
+        await SpawnAsync();
+        await RunUntil(IsAtStation, "the shuttle to arrive");
+
+        TimeSpan before = default;
+        await Server.WaitPost(() => before = ArrivalsShuttle().NextTransfer);
+
+        await SpawnAsync();
+        await Server.WaitAssertion(() => Assert.That(ArrivalsShuttle().NextTransfer, Is.EqualTo(before)));
+    }
+
+    [Test]
+    public async Task LatejoinersCantKeepTheShuttleDockedPastItsCap()
+    {
+        await SetUpArrivals();
+
+        await SpawnAsync();
+        await RunUntil(IsAtStation, "the shuttle to arrive");
+
+        // Late enough that the boarding time reaches past the cap, early enough that the cap still leaves time to get off.
+        var boardingCutoff = ArrivalsSystem.KsBoardingCutoff;
+        var lateEnough = TimeSpan.FromSeconds(MaxDockTime - BoardingTime) + TimeSpan.FromSeconds(1);
+        Assert.That(TimeSpan.FromSeconds(MaxDockTime) - lateEnough, Is.GreaterThan(boardingCutoff), "the test's own timings");
+        await RunUntil(() => CurTime() >= DockedAt() + lateEnough, "a while to pass at the dock");
+        await SpawnAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ArrivalsShuttle().NextTransfer, Is.EqualTo(DockedAt() + TimeSpan.FromSeconds(MaxDockTime)),
+                "the extension stops at the cap");
+        });
+
+        // Too close to the cap to be worth boarding.
+        await RunUntil(() => CurTime() > DockedAt() + TimeSpan.FromSeconds(MaxDockTime) - boardingCutoff,
+            "the cap to get close");
+        var lateUid = await SpawnAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(lateUid is null || SEntMan.GetComponent<TransformComponent>(lateUid.Value).GridUid != _shuttle,
+                "nobody boards a shuttle that can't be kept for them");
+            Assert.That(ArrivalsShuttle().NextTransfer, Is.LessThanOrEqualTo(DockedAt() + TimeSpan.FromSeconds(MaxDockTime)));
         });
     }
 }
