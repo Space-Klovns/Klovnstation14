@@ -72,7 +72,8 @@ namespace Content.IntegrationTests.Tests
             {"/Maps/Shuttles/ShuttleEvent/cruiser.yml", ["ShuttleGunPerforator"]},
             {"/Maps/Shuttles/ShuttleEvent/instigator.yml", ["ShuttleGunFriendship"]},
             {"/Maps/_KS14/Grids/Scenarios/tiderfall/listeningpost.yml", ["RubberStampSyndicate"]}, //KS14
-            {"/Maps/_KS14/Scenarios/Nanoplant/raidbase.yml", ["RubberStampSyndicate"]} //KS14
+            {"/Maps/_KS14/Scenarios/Nanoplant/raidbase.yml", ["RubberStampSyndicate"]}, //KS14
+            {"/Maps/_KS14/Minigames/Deathmatch/brig.yml", ["WeaponMeleeToolboxRobust"]} //KS14
         };
 
         /// <summary>
