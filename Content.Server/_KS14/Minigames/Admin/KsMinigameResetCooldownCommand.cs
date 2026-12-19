@@ -17,15 +17,16 @@ public sealed class KsMinigameResetCooldownCommand : KsMinigameAdminCommand
             return;
         }
 
-        if (!PlayerManager.TryGetSessionByUsername(args[0], out var target))
+        if (!PlayerManager.TryGetUserId(args[0], out var target))
         {
             shell.WriteError(Loc.GetString("cmd-ks-minigame-admin-no-player", ("name", args[0])));
             return;
         }
 
-        var cleared = Lobbies.ResetCreateCooldowns(target.UserId);
-        Finish(shell, null, $"cleared {cleared} creation cooldowns of {target.Name}");
-        shell.WriteLine(Loc.GetString("cmd-ks_minigame_resetcooldown-done", ("name", target.Name), ("count", cleared)));
+        var cleared = Lobbies.ResetCreateCooldowns(target);
+        var name = NameOf(target);
+        Finish(shell, null, $"cleared {cleared} creation cooldowns of {name}");
+        shell.WriteLine(Loc.GetString("cmd-ks_minigame_resetcooldown-done", ("name", name), ("count", cleared)));
     }
 
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)

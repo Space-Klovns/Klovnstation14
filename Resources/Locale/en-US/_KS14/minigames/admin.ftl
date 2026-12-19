@@ -3,6 +3,9 @@ cmd-ks_minigames_list-help = Usage: { $command }
 cmd-ks_minigames_list-none = There are no minigame lobbies.
 cmd-ks_minigames_list-line = #{ $id } { $minigame } | host { $host } | { $phase } | members ({ $ready }/{ $total } ready): { $members } | { $settings }
 cmd-ks_minigames_list-no-settings = default settings
+cmd-ks_minigames_list-phase-gathering = Gathering
+cmd-ks_minigames_list-phase-ingame = In game
+cmd-ks_minigames_list-phase-ending = Ending
 
 cmd-ks_minigame_close-desc = Closes a minigame lobby. A running match ends and everyone is returned.
 cmd-ks_minigame_close-help = Usage: { $command } <lobby id>

@@ -12,6 +12,7 @@ using Robust.Server.Console;
 using Robust.Shared.Console;
 using Robust.Shared.Player;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Network;
 
 namespace Content.IntegrationTests.Tests._KS14.Minigames;
 
@@ -53,6 +54,30 @@ public sealed class KsMinigameAdminTest : KsMinigameTestBase
             Assert.That(lobby.Comp.Members, Does.Not.Contain(sessions[0].UserId), "the player was removed");
             Assert.That(lobby.Comp.Members, Has.Count.EqualTo(2));
             Assert.That(lobby.Comp.Host, Is.EqualTo(sessions[1].UserId), "the host passed on as for a leaving host");
+        });
+    }
+
+    [Test]
+    public async Task KickFindsAMemberWithoutASession()
+    {
+        var sessions = await GhostSessions(1);
+        var gone = new NetUserId(Guid.NewGuid());
+        var lobby = await OnServer(() =>
+        {
+            var created = CreateLobby(sessions[0]);
+            var members = created.Comp.Members;
+            members.Add(gone); // as if the lobby had kept a member whose session is gone
+            Assert.That(Server.PlayerMan.TryGetSessionById(gone, out _), Is.False, "they are not connected");
+            return created;
+        });
+
+        // The list names such a member by id; so does the kick.
+        await Console($"ks_minigame_kick {lobby.Comp.Id} {gone}");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(lobby.Comp.Members, Does.Not.Contain(gone), "the member without a session was removed");
+            Assert.That(lobby.Comp.Members, Does.Contain(sessions[0].UserId));
         });
     }
 

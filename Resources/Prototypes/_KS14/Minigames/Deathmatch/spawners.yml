@@ -1,0 +1,53 @@
+# The nuke ops tables, without the grenades that could breach the arena or eat it (explosive, singularity, whitehole).
+- type: entityTable
+  id: KsDeathmatchGrenadeTable
+  table: !type:GroupSelector
+    children:
+    - id: SmokeGrenade
+      weight: 1.25
+    - id: GrenadeFlashBang
+      weight: 1.25
+    - id: GrenadeShrapnel
+      weight: 1.25
+    - id: GrenadeIncendiary
+    - id: EmpGrenade
+
+- type: entityTable
+  id: KsDeathmatchLootTable
+  table: !type:GroupSelector
+    children:
+    - !type:NestedSelector
+      tableId: NukeOpsUplinkLootTable
+      weight: 6.25
+    - !type:NestedSelector
+      tableId: NukeOpsWeaponsTable
+      weight: 0.25
+    - !type:NestedSelector
+      tableId: KsDeathmatchGrenadeTable
+      weight: 0.75
+    - !type:NestedSelector
+      tableId: NukeOpsAmmoTable
+      weight: 0.75
+    - !type:NestedSelector
+      tableId: NukeOpsMedKitGeneral
+      weight: 0.75
+
+- type: entity
+  parent: NukeOpsGrenadeSpawner
+  id: KsDeathmatchGrenadeSpawner
+  name: deathmatch grenade spawner
+  components:
+  - type: EntityTableSpawner
+    table: !type:NestedSelector
+      tableId: KsDeathmatchGrenadeTable
+      rolls: !type:RangeNumberSelector
+        range: 1, 2
+
+- type: entity
+  parent: NukeOpsLootSpawner
+  id: KsDeathmatchLootSpawner
+  name: deathmatch loot spawner
+  components:
+  - type: EntityTableSpawner
+    table: !type:NestedSelector
+      tableId: KsDeathmatchLootTable

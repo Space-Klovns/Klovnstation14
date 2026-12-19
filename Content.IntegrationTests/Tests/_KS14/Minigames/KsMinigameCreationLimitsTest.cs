@@ -59,6 +59,23 @@ public sealed class KsMinigameCreationLimitsTest : KsMinigameTestBase
     }
 
     [Test]
+    public async Task ExpiredCooldownsAreForgotten()
+    {
+        var sessions = await GhostSessions(1);
+        var cooldown = Prototype(CooldownMinigame).CreateCooldown.TotalSeconds;
+        await Server.WaitPost(() =>
+        {
+            CreateLobbyOf(sessions[0], CooldownMinigame);
+            Lobbies.Leave(sessions[0]);
+            Assert.That(Lobbies.CreateCooldownCount, Is.EqualTo(1), "the running cooldown is kept");
+        });
+
+        await RunSeconds(cooldown + 3);
+
+        await Server.WaitPost(() => Assert.That(Lobbies.CreateCooldownCount, Is.Zero, "the expired cooldown was swept"));
+    }
+
+    [Test]
     public async Task CooldownDoesNotStartOnARefusedCreate()
     {
         var sessions = await GhostSessions(2);

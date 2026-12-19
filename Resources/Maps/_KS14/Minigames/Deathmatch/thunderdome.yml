@@ -6444,7 +6444,7 @@ entities:
         requireAll: True
         prob: 1
         conditions: []
-- proto: NukeOpsGrenadeSpawner
+- proto: KsDeathmatchGrenadeSpawner
   entities:
   - uid: 873
     components:
@@ -6453,7 +6453,7 @@ entities:
       pos: 5.5,-12.5
     - type: EntityTableSpawner
       table: !type:NestedSelector
-        tableId: NukeOpsGrenadeTable
+        tableId: KsDeathmatchGrenadeTable
         conditionsForChildren: []
         weight: 1
         rolls: !type:RangeNumberSelector
@@ -6468,7 +6468,7 @@ entities:
       pos: 21.5,-7.5
     - type: EntityTableSpawner
       table: !type:NestedSelector
-        tableId: NukeOpsGrenadeTable
+        tableId: KsDeathmatchGrenadeTable
         conditionsForChildren: []
         weight: 1
         rolls: !type:RangeNumberSelector
@@ -6476,7 +6476,7 @@ entities:
         requireAll: True
         prob: 1
         conditions: []
-- proto: NukeOpsLootSpawner
+- proto: KsDeathmatchLootSpawner
   entities:
   - uid: 875
     components:

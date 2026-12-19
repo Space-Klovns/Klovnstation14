@@ -42,6 +42,9 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     /// <summary>When each player may next create a lobby of each type, for the cooldowns still running.</summary>
     private readonly Dictionary<(NetUserId User, ProtoId<KsMinigamePrototype> Type), TimeSpan> _createAllowedAt = new();
 
+    /// <summary>How many creation cooldowns the system is still keeping, running or not yet swept.</summary>
+    public int CreateCooldownCount => _createAllowedAt.Count;
+
     #region Queries
 
     public List<Entity<KsMinigameLobbyComponent>> GetLobbies()
@@ -129,8 +132,13 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     {
         var full = prototype.MaxLobbies > 0 && GetLobbies().Count(lobby => lobby.Comp.Minigame == prototype.ID) >= prototype.MaxLobbies;
         TimeSpan? availableAt = null;
-        if (_createAllowedAt.TryGetValue((user, prototype.ID), out var allowedAt) && allowedAt > _gameTiming.CurTime)
-            availableAt = allowedAt;
+        if (_createAllowedAt.TryGetValue((user, prototype.ID), out var allowedAt))
+        {
+            if (allowedAt > _gameTiming.CurTime)
+                availableAt = allowedAt;
+            else
+                _createAllowedAt.Remove((user, prototype.ID));
+        }
 
         return full || availableAt != null ? new KsMinigameCreateBlock(full, availableAt) : null;
     }

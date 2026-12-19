@@ -3,6 +3,9 @@ cmd-ks_minigames_list-help = Использование: { $command }
 cmd-ks_minigames_list-none = Лобби мини-игр нет.
 cmd-ks_minigames_list-line = №{ $id } { $minigame } | хост { $host } | { $phase } | участники (готовы { $ready }/{ $total }): { $members } | { $settings }
 cmd-ks_minigames_list-no-settings = настройки по умолчанию
+cmd-ks_minigames_list-phase-gathering = Сбор игроков
+cmd-ks_minigames_list-phase-ingame = Идёт игра
+cmd-ks_minigames_list-phase-ending = Завершается
 
 cmd-ks_minigame_close-desc = Закрывает лобби мини-игры. Идущий матч завершается, всех возвращают.
 cmd-ks_minigame_close-help = Использование: { $command } <id лобби>
@@ -27,7 +30,11 @@ cmd-ks_minigame_create-done = Создано лобби №{ $id }.
 
 cmd-ks_minigame_resetcooldown-desc = Сбрасывает перезарядки создания лобби у игрока.
 cmd-ks_minigame_resetcooldown-help = Использование: { $command } <игрок>
-cmd-ks_minigame_resetcooldown-done = Сброшено перезарядок у { $name }: { $count }.
+cmd-ks_minigame_resetcooldown-done = Сброшено { $count } { $count ->
+    [one] действующая перезарядка
+    [few] действующие перезарядки
+   *[other] действующих перезарядок
+} у { $name }.
 
 cmd-ks-minigame-admin-wrong-args = Неверное число аргументов. { $help }
 cmd-ks-minigame-admin-bad-lobby = «{ $value }» не является id лобби.

@@ -72,7 +72,14 @@ public sealed partial class KsMinigameLobbySystem
         var now = _gameTiming.CurTime;
         var recheck = now >= _nextRearm;
         if (recheck)
+        {
             _nextRearm = now + RearmInterval;
+            foreach (var (key, allowedAt) in _createAllowedAt)
+            {
+                if (allowedAt <= now)
+                    _createAllowedAt.Remove(key);
+            }
+        }
 
         var query = EntityQueryEnumerator<KsMinigameLobbyComponent>();
         while (query.MoveNext(out var uid, out var lobby))

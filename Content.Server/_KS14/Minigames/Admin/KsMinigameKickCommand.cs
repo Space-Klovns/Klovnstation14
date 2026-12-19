@@ -14,14 +14,15 @@ public sealed class KsMinigameKickCommand : KsMinigameAdminCommand
         if (!TryGetLobbyId(shell, args, 2, out var lobbyId))
             return;
 
-        if (!PlayerManager.TryGetSessionByUsername(args[1], out var target))
+        if (!TryGetMember(lobbyId, args[1], out var target))
         {
             shell.WriteError(Loc.GetString("cmd-ks-minigame-admin-no-player", ("name", args[1])));
             return;
         }
 
-        if (Finish(shell, Lobbies.ForceKick(lobbyId, target.UserId), $"removed {target.Name} from lobby {lobbyId}"))
-            shell.WriteLine(Loc.GetString("cmd-ks_minigame_kick-done", ("name", target.Name), ("id", lobbyId)));
+        var name = NameOf(target);
+        if (Finish(shell, Lobbies.ForceKick(lobbyId, target), $"removed {name} from lobby {lobbyId}"))
+            shell.WriteLine(Loc.GetString("cmd-ks_minigame_kick-done", ("name", name), ("id", lobbyId)));
     }
 
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
@@ -29,7 +30,7 @@ public sealed class KsMinigameKickCommand : KsMinigameAdminCommand
         return args.Length switch
         {
             1 => LobbyCompletion(Loc.GetString("cmd-ks-minigame-admin-lobby-hint")),
-            2 => CompletionResult.FromHintOptions(CompletionHelper.SessionNames(players: PlayerManager), Loc.GetString("cmd-ks-minigame-admin-player-hint")),
+            2 => CompletionResult.FromHintOptions(MemberNames(args[0]), Loc.GetString("cmd-ks-minigame-admin-player-hint")),
             _ => CompletionResult.Empty,
         };
     }

@@ -3,13 +3,15 @@ using Content.Server.Administration;
 using Content.Shared._KS14.Minigames;
 using Content.Shared.Administration;
 using Robust.Shared.Console;
-using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Minigames.Admin;
 
 [AdminCommand(AdminFlags.Moderator)]
-public sealed class KsMinigamesListCommand : KsMinigameAdminCommand
+public sealed partial class KsMinigamesListCommand : KsMinigameAdminCommand
 {
+    [Dependency] private IPrototypeManager _prototypeManager = default!;
+
     public override string Command => "ks_minigames_list";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
@@ -25,9 +27,9 @@ public sealed class KsMinigamesListCommand : KsMinigameAdminCommand
         {
             shell.WriteLine(Loc.GetString("cmd-ks_minigames_list-line",
                 ("id", lobby.Comp.Id),
-                ("minigame", lobby.Comp.Minigame.Id),
+                ("minigame", Loc.GetString(_prototypeManager.Index(lobby.Comp.Minigame).Name)),
                 ("host", NameOf(lobby.Comp.Host)),
-                ("phase", $"{lobby.Comp.Phase}"),
+                ("phase", PhaseName(lobby.Comp.Phase)),
                 ("members", string.Join(", ", lobby.Comp.Members.Select(NameOf))),
                 ("ready", lobby.Comp.Ready.Count),
                 ("total", lobby.Comp.Members.Count),
@@ -35,8 +37,15 @@ public sealed class KsMinigamesListCommand : KsMinigameAdminCommand
         }
     }
 
-    private string NameOf(NetUserId user)
-        => PlayerManager.TryGetSessionById(user, out var session) ? session.Name : user.ToString();
+    private string PhaseName(KsMinigamePhase phase)
+    {
+        return Loc.GetString(phase switch
+        {
+            KsMinigamePhase.Gathering => "cmd-ks_minigames_list-phase-gathering",
+            KsMinigamePhase.InGame => "cmd-ks_minigames_list-phase-ingame",
+            _ => "cmd-ks_minigames_list-phase-ending",
+        });
+    }
 
     private string Summarise(Dictionary<string, string> settings)
     {
