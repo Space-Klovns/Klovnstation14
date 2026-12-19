@@ -51,13 +51,19 @@ namespace Content.Client.Viewport
                 return false;
 
             ResolveZLevelSystems();
+            try
+            {
+                if (!_mapSystem.TryGetMap(_eye.Position.MapId, out var mapUid))
+                    return false;
 
-            if (!_mapSystem.TryGetMap(_eye.Position.MapId, out var mapUid))
-                return false;
-
-            AddGhostLevel(mapUid.Value, rising: false, levels);
-            AddGhostLevel(mapUid.Value, rising: true, levels);
-            return levels.Count > 0;
+                AddGhostLevel(mapUid.Value, rising: false, levels);
+                AddGhostLevel(mapUid.Value, rising: true, levels);
+                return levels.Count > 0;
+            }
+            finally
+            {
+                ReleaseZLevelSystems();
+            }
         }
 
         private void AddGhostLevel(EntityUid mapUid, bool rising, List<EntityUid> levels)

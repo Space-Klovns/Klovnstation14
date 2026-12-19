@@ -36,10 +36,6 @@ namespace Content.Client.Viewport
     /// </remarks>
     public sealed partial class ScalingViewport
     {
-        private KsCrewVehicleInteriorSystem? _crewVehicleInteriorSystem;
-        private KsCrewVehicleInteriorLightSystem? _crewVehicleLightSystem;
-        private KsCrewVehicleAboveHullSystem? _crewVehicleAboveHullSystem;
-
         /// <summary>
         ///     The outside's light map as the backdrop left it, at the light target's resolution.
         /// </summary>
@@ -59,11 +55,9 @@ namespace Content.Client.Viewport
             // Last frame's backdrop left this null; every other path starts from the default.
             _viewport!.ClearColor = Color.Black;
 
-            _crewVehicleLightSystem = _entityManager.System<KsCrewVehicleInteriorLightSystem>();
-            _crewVehicleLightSystem.ClearOutsideLight(_viewport);
-
-            _crewVehicleAboveHullSystem = _entityManager.System<KsCrewVehicleAboveHullSystem>();
-            _crewVehicleAboveHullSystem.ClearCapture(_viewport);
+            // Systems are looked up on each use, never kept: this viewport outlives a connection's systems.
+            _entityManager.System<KsCrewVehicleInteriorLightSystem>().ClearOutsideLight(_viewport);
+            _entityManager.System<KsCrewVehicleAboveHullSystem>().ClearCapture(_viewport);
         }
 
         /// <summary>
@@ -113,8 +107,8 @@ namespace Content.Client.Viewport
 
             // What draws above the hull is captured and hidden in the backdrop, to be drawn over the cabin in pass two
             //      (KsCrewVehicleAboveHullOverlay); whatever happens, it is all shown again before anything else draws.
-            _crewVehicleAboveHullSystem = _entityManager.System<KsCrewVehicleAboveHullSystem>();
-            _crewVehicleAboveHullSystem.BeginBackdrop(_viewport!, interiorMap, backdropMapId);
+            var aboveHullSystem = _entityManager.System<KsCrewVehicleAboveHullSystem>();
+            aboveHullSystem.BeginBackdrop(_viewport!, interiorMap, backdropMapId);
             try
             {
                 if (!TryDrawZLevelStack(handle, drawBox, drawBoxGlobal, in view, firstPassClear: Color.Black))
@@ -132,7 +126,7 @@ namespace Content.Client.Viewport
             }
             finally
             {
-                _crewVehicleAboveHullSystem.EndBackdrop();
+                aboveHullSystem.EndBackdrop();
             }
 
             // Either way the last pass was the vehicle's own level, through the stand-in eye: the stack draws its top
@@ -192,7 +186,7 @@ namespace Content.Client.Viewport
                 GetCrewVehicleMapAmbient(outsideMapUid),
                 interiorAmbient);
 
-            _crewVehicleLightSystem!.SetOutsideLight(new KsCrewVehicleOutsideLight(
+            _entityManager.System<KsCrewVehicleInteriorLightSystem>().SetOutsideLight(new KsCrewVehicleOutsideLight(
                 _viewport,
                 interiorMap.Owner,
                 _crewVehicleOutsideLight.Texture,
@@ -213,8 +207,9 @@ namespace Content.Client.Viewport
         /// </summary>
         private void ReleaseCrewVehicleOutsideLight()
         {
-            if (_viewport != null)
-                _crewVehicleLightSystem?.ClearOutsideLight(_viewport);
+            // Also reached while the viewport is torn down, when there may be no systems.
+            if (_viewport != null && _entityManager.TrySystem<KsCrewVehicleInteriorLightSystem>(out var lightSystem))
+                lightSystem.ClearOutsideLight(_viewport);
 
             _crewVehicleOutsideLight?.Dispose();
             _crewVehicleOutsideLight = null;
@@ -234,9 +229,7 @@ namespace Content.Client.Viewport
             out Vector2 hullPosition,
             out Angle hullRotation)
         {
-            // Looked up again each use: this viewport outlives a connection's systems.
-            _crewVehicleInteriorSystem = _entityManager.System<KsCrewVehicleInteriorSystem>();
-            return _crewVehicleInteriorSystem.TryGetBackdropFrame(eye.Position.MapId,
+            return _entityManager.System<KsCrewVehicleInteriorSystem>().TryGetBackdropFrame(eye.Position.MapId,
                 out interiorMap,
                 out backdropMapUid,
                 out backdropMapId,

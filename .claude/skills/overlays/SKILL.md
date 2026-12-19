@@ -220,7 +220,7 @@ World rotation zero faces **south** (0, -1). Two parallel families, easy to mix 
 
 Two patterns, do not mix them in one overlay:
 
-1. **`IoCManager.InjectDependencies(this)` in the ctor.** Global IoC collection: only registered services (`IPrototypeManager`, `IClyde`, `IConfigurationManager`, `IEntityManager`, `IGameTiming`, `IEyeManager`, `IPlayerManager`, ...). Systems and `EntityQuery<T>` are **not** available; fetch with `entManager.System<T>()` / `GetEntityQuery<T>()` (`RoofOverlay`, `TileEmissionOverlay`). Used by the upstream light overlays.
+1. **`IoCManager.InjectDependencies(this)` in the ctor.** Global IoC collection: only registered services (`IPrototypeManager`, `IClyde`, `IConfigurationManager`, `IEntityManager`, `IGameTiming`, `IEyeManager`, `IPlayerManager`, ...). Systems and `EntityQuery<T>` are **not** available; fetch with `entManager.System<T>()` / `GetEntityQuery<T>()` (`RoofOverlay`, `TileEmissionOverlay`). Keeping a system so fetched in a field is safe only if the overlay's own system removes it at shutdown: skill `engine-traps`, *Never leak the old entity world past a reconnect*. Used by the upstream light overlays.
 2. **KS14 `SystemCollectionHookManager`** (preferred for new overlays). Gives the entity-system dependency collection, which also resolves `EntitySystem`s and `EntityQuery<T>`. The overlay declares `[Dependency]` fields (and is `partial`); its ctor does **not** call `IoCManager.InjectDependencies`.
 
 ```csharp
