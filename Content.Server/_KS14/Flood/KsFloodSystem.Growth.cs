@@ -145,6 +145,8 @@ public sealed partial class KsFloodSystem
 
             if (form.Form == FloodForm.Infector)
                 UpdateInfector((uid, form), now);
+            else if (form.Form == FloodForm.Combat)
+                UpdateCombat(uid, form, now);
 
             if (form.Form == FloodForm.Carrier && ShouldRupture(uid))
             {

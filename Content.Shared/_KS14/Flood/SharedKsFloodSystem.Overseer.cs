@@ -86,7 +86,11 @@ public abstract partial class SharedKsFloodSystem
             return;
 
         var origin = form.View ?? uid;
-        if (!TryComp<TransformComponent>(origin, out var xform) || xform.GridUid is not { } grid ||
+        if (TerminatingOrDeleted(origin))
+            return;
+
+        var xform = Transform(origin);
+        if (xform.GridUid is not { } grid ||
             !TryComp<MapGridComponent>(grid, out var map) || !Transforms.InRange(xform.Coordinates, args.Target, 15f) ||
             !MapSystem.TryGetTileRef(grid, map, args.Target, out var tile) || tile.Tile.IsEmpty)
             return;

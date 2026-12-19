@@ -46,6 +46,9 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextBuild;
 
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextCombatCheck;
+
     [DataField]
     public bool ProductionStarted;
 }

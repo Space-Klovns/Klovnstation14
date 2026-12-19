@@ -9,6 +9,8 @@ using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Doors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Weapons.Melee;
@@ -28,6 +30,129 @@ public sealed class KsFloodTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
+
+    private static readonly EntProtoId Carrier = "KsFloodCarrier";
+    private static readonly EntProtoId Combat = "KsFloodCombat";
+    private static readonly EntProtoId Spores = "KsFloodSpores";
+    private static readonly EntProtoId Door = "KsFloodDoor";
+
+    private int CountInfectors()
+    {
+        var total = 0;
+        var query = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out var form))
+        {
+            if (form.Form == FloodForm.Infector && !SEntMan.IsQueuedForDeletion(uid))
+                total += form.Members;
+        }
+
+        return total;
+    }
+
+    [Test]
+    public async Task CarrierCannotReleaseTwiceOrOverfillTheHive()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            for (var i = 0; i < 29; i++)
+                SSpawnAtPosition(Infector, center);
+
+            var carrier = SSpawnAtPosition(Carrier, center);
+            var release = new KsFloodActionEvent { Performer = carrier, Ability = FloodAbility.Rupture };
+            SEntMan.EventBus.RaiseLocalEvent(carrier, release);
+            Assert.That(release.Handled, Is.True);
+            Assert.That(CountInfectors(), Is.EqualTo(30));
+
+            var repeat = new KsFloodActionEvent { Performer = carrier, Ability = FloodAbility.Rupture };
+            SEntMan.EventBus.RaiseLocalEvent(carrier, repeat);
+            Assert.That(repeat.Handled, Is.False);
+            Assert.That(CountInfectors(), Is.EqualTo(30));
+        });
+    }
+
+    [Test]
+    public async Task SporesWarnBeforeReleasingFourInfectors()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid trap = default;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            trap = SSpawnAtPosition(Spores, center);
+            var human = SSpawnAtPosition(Human, center);
+            var attempt = new StepTriggerAttemptEvent { Source = trap, Tripper = human };
+            SEntMan.EventBus.RaiseLocalEvent(trap, ref attempt);
+            Assert.That(attempt.Continue, Is.True);
+            var step = new StepTriggeredOnEvent(trap, human);
+            SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
+            Assert.That(SComp<KsBiomassComponent>(trap).BurstAt, Is.Not.Null);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() => Assert.That(CountInfectors(), Is.Zero));
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(trap), Is.False);
+            Assert.That(CountInfectors(), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task OnlyFloodCanOpenLivingDoors()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var door = SSpawnAtPosition(Door, center);
+            var denied = new BeforeDoorOpenedEvent { User = SSpawnAtPosition(Human, center) };
+            SEntMan.EventBus.RaiseLocalEvent(door, denied);
+            Assert.That(denied.Cancelled, Is.True);
+            var allowed = new BeforeDoorOpenedEvent { User = SSpawnAtPosition(Combat, center) };
+            SEntMan.EventBus.RaiseLocalEvent(door, allowed);
+            Assert.That(allowed.Cancelled, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task FallenCombatCanOnlyBeReanimatedOnce()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var corpse = SSpawnAtPosition(Combat, center);
+            var states = SEntMan.System<MobStateSystem>();
+            states.ChangeMobState(corpse, MobState.Dead);
+            var first = SSpawnAtPosition(Infector, center);
+            var revive = new KsFloodActionEvent { Performer = first, Ability = FloodAbility.Reanimate };
+            SEntMan.EventBus.RaiseLocalEvent(first, revive);
+            Assert.That(revive.Handled, Is.True);
+            Assert.That(SEntMan.IsQueuedForDeletion(first), Is.True);
+
+            var found = false;
+            var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+            while (forms.MoveNext(out var uid, out var form))
+            {
+                if (!form.Reanimated)
+                    continue;
+                found = true;
+                Assert.That(states.IsAlive(uid), Is.True);
+                states.ChangeMobState(uid, MobState.Dead);
+                break;
+            }
+
+            Assert.That(found, Is.True);
+            var second = SSpawnAtPosition(Infector, center);
+            var again = new KsFloodActionEvent { Performer = second, Ability = FloodAbility.Reanimate };
+            SEntMan.EventBus.RaiseLocalEvent(second, again);
+            Assert.That(again.Handled, Is.False);
+            Assert.That(SEntMan.IsQueuedForDeletion(second), Is.False);
+        });
+    }
 
     [Test]
     public async Task CrowdingInterruptsTheCarrierWarning()

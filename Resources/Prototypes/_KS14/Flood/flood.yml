@@ -112,8 +112,10 @@
   parent: SimpleSpaceMobBase
   id: KsFloodBase
   components:
-  - type: Tag
-    tags: [DoorBumpOpener]
+  - type: Damageable
+    damageModifierSet: KsFloodFlesh
+  - type: FireVisuals
+    normalState: Standing
   - type: MobState
     allowedStates: [Alive, Dead]
   - type: NpcFactionMember
@@ -969,3 +971,10 @@
     checkCanAccess: false
   - type: WorldTargetAction
     event: !type:KsFloodOrderEvent
+
+
+- type: damageModifierSet
+  id: KsFloodFlesh
+  coefficients:
+    Heat: 2.0
+    Asphyxiation: 0

@@ -20,3 +20,4 @@ ks-flood-hold-population = Carrier release paused. The hive has reached its popu
 ks-flood-hold-crowded = Carrier release paused. Move nearby Flood away to make room.
 ks-flood-hold-floor = Carrier release paused. The growth needs a solid floor.
 ks-flood-spores-swelling = The spore cluster swells underfoot!
+ks-flood-vent = Crawl to vent ({ $x }, { $y })
