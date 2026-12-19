@@ -21,3 +21,9 @@ uplink-ks-magazine-50ae-desc = A loaded 7-round .50 AE magazine for the Desert E
 
 uplink-ks-surplus-frag-grenade-name = Surplus frag grenade
 uplink-ks-surplus-frag-grenade-desc = Old stock frag grenade. Its blast only reaches the tiles around it and it throws a handful of weak fragments, but it costs next to nothing.
+
+uplink-ks-rifle-ar2-name = AR2
+uplink-ks-rifle-ar2-desc = A fully automatic pulse rifle with a loaded pulse mag. Mags hold 30 shots and recharge in any cell charger.
+
+uplink-ks-pulse-mag-name = Pulse mag
+uplink-ks-pulse-mag-desc = A charged 30-shot energy magazine for the AR2. Recharges in any cell charger.
