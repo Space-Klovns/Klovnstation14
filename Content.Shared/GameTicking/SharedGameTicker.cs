@@ -120,10 +120,15 @@ namespace Content.Shared.GameTicking
     {
         public string TextBlob { get; }
 
-        public TickerLobbyInfoEvent(string textBlob)
+        // KS14 start: the info unformatted, so each client formats it in its own language
+        public Content.Shared._KS14.Lobby.KsLobbyInfo? KsInfo { get; }
+
+        public TickerLobbyInfoEvent(string textBlob, Content.Shared._KS14.Lobby.KsLobbyInfo? ksInfo = null)
         {
             TextBlob = textBlob;
+            KsInfo = ksInfo;
         }
+        // KS14 end
     }
 
     [Serializable, NetSerializable]
