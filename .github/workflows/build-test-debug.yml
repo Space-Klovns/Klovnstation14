@@ -21,11 +21,11 @@ jobs:
         os: [ubuntu-latest]
         # KS14: integration test shards, sliced with NUnit.Where because VSTest --filter burns ~19 min
         # per job on this suite before any test runs. Shards are balanced by measured execution time,
-        # not case count. `rest` is the exact negation of the positive slices (ks14, ks14-npc
+        # not case count. `rest` is the exact negation of the positive slices (ks14, ks14-2, ks14-npc
         # and ks14-speech split one slice, all of _KS14, between them), so the union always covers the whole suite;
         # edit a positive slice and its negation twin together.
         # TSL gotcha: no backslash escapes in the regexes, a `\.` silently matches zero tests.
-        shard: [prototypes, maps, rounds, ks14, ks14-ui, ks14-extraction, ks14-extraction-2, ks14-extraction-live, ks14-npc, ks14-speech, rest] # KS14: ks14-npc split off, the whole _KS14 slice outran the 30 min test watchdog
+        shard: [prototypes, maps, rounds, ks14, ks14-2, ks14-ui, ks14-extraction, ks14-extraction-2, ks14-extraction-live, ks14-npc, ks14-speech, rest] # KS14: ks14-npc split off, the whole _KS14 slice outran the 30 min test watchdog
         include:
           - shard: prototypes
             where: "test =~ 'Tests.Damageable.DamageAllPrototypesTest' or test =~ 'IntegrationTests.Tests.Construction'"
@@ -33,8 +33,12 @@ jobs:
             where: "class == 'Content.IntegrationTests.Tests.PostMapInitTest'"
           - shard: rounds
             where: "test =~ 'IntegrationTests.Tests.GameRules.' or test =~ 'IntegrationTests.Tests.EntityTest.'"
+          # KS14: split in two at folder M; the whole slice ran past the suite's 20-minute cap (PoolManagerTestEventHandler)
+          #     once Minigames came in. The two are each other's negation, so between them they still cover the slice.
           - shard: ks14
-            where: "test =~ 'IntegrationTests.Tests._KS14.' and test !~ 'IntegrationTests.Tests._KS14.UserInterface.' and test !~ 'IntegrationTests.Tests._KS14.Extraction.' and test !~ 'IntegrationTests.Tests._KS14.NPC.' and test !~ 'IntegrationTests.Tests._KS14.Translation.' and test !~ 'IntegrationTests.Tests._KS14.TTS.'" # KS14: UI, Extraction and NPC split into their own shards, as are Translation and TTS
+            where: "test =~ 'IntegrationTests.Tests._KS14.' and test !~ 'IntegrationTests.Tests._KS14.UserInterface.' and test !~ 'IntegrationTests.Tests._KS14.Extraction.' and test !~ 'IntegrationTests.Tests._KS14.NPC.' and test !~ 'IntegrationTests.Tests._KS14.Translation.' and test !~ 'IntegrationTests.Tests._KS14.TTS.' and test !~ 'IntegrationTests.Tests._KS14.[M-Z]'" # KS14: UI, Extraction and NPC split into their own shards, as are Translation and TTS
+          - shard: ks14-2
+            where: "test =~ 'IntegrationTests.Tests._KS14.' and test !~ 'IntegrationTests.Tests._KS14.UserInterface.' and test !~ 'IntegrationTests.Tests._KS14.Extraction.' and test !~ 'IntegrationTests.Tests._KS14.NPC.' and test !~ 'IntegrationTests.Tests._KS14.Translation.' and test !~ 'IntegrationTests.Tests._KS14.TTS.' and test =~ 'IntegrationTests.Tests._KS14.[M-Z]'"
           - shard: ks14-ui
             where: "test =~ 'IntegrationTests.Tests._KS14.UserInterface.'"
           - shard: ks14-extraction

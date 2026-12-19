@@ -65,12 +65,13 @@ public sealed partial class KsModifierVitalsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTenacityStartup(Entity<KsModifierTenacityComponent> ent, ref ComponentStartup args)
     {
-        if (_mobThreshold.TryGetThresholdForState(ent.Owner, MobState.Dead, out var dead, null))
+        if (TryComp<MobThresholdsComponent>(ent.Owner, out var thresholds)
+            && _mobThreshold.TryGetThresholdForState(ent.Owner, MobState.Dead, out var dead, thresholds))
         {
             // No crit: the mob goes straight from alive to dead. Setting Critical to the Dead threshold would
             // overwrite the Dead entry at that value, so write Dead back on top of it.
-            _mobThreshold.SetMobStateThreshold(ent.Owner, dead.Value, MobState.Critical, null);
-            _mobThreshold.SetMobStateThreshold(ent.Owner, dead.Value, MobState.Dead, null);
+            _mobThreshold.SetMobStateThreshold(ent.Owner, dead.Value, MobState.Critical, thresholds);
+            _mobThreshold.SetMobStateThreshold(ent.Owner, dead.Value, MobState.Dead, thresholds);
         }
 
         RemComp<SlowOnDamageComponent>(ent.Owner);
@@ -147,13 +148,20 @@ public sealed partial class KsModifierVitalsSystem : EntitySystem
 
     #region X-ray
 
+    // Only a mob with an eye has a field of view to turn off; the modifier may be put on anything.
     [SubscribeLocalEvent]
     private void OnXrayStartup(Entity<KsModifierXrayComponent> ent, ref ComponentStartup args)
-        => _eye.SetDrawFov(ent.Owner, false);
+    {
+        if (TryComp<EyeComponent>(ent, out var eye))
+            _eye.SetDrawFov(ent.Owner, false, eye);
+    }
 
     [SubscribeLocalEvent]
     private void OnXrayShutdown(Entity<KsModifierXrayComponent> ent, ref ComponentShutdown args)
-        => _eye.SetDrawFov(ent.Owner, true);
+    {
+        if (!TerminatingOrDeleted(ent) && TryComp<EyeComponent>(ent, out var eye))
+            _eye.SetDrawFov(ent.Owner, true, eye);
+    }
 
     #endregion
 
