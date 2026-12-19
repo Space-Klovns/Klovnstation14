@@ -61,8 +61,11 @@ public sealed partial class KsFloodGrowthOverlay : Overlay
         if (_entities.HasComponent<KsFloodFormComponent>(viewer))
         {
             var eyes = _entities.EntityQueryEnumerator<KsFloodViewComponent>();
-            while (eyes.MoveNext(out var eye, out _))
-                AddMarker(args, eye, matrix, "◇", Color.LightGreen);
+            while (eyes.MoveNext(out var eye, out var view))
+            {
+                if (!view.Scouting)
+                    AddMarker(args, eye, matrix, "◇", Color.LightGreen);
+            }
 
             var orders = _entities.EntityQueryEnumerator<KsFloodOrderMarkerComponent>();
             while (orders.MoveNext(out var marker, out var order))

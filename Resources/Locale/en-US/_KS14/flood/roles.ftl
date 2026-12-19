@@ -33,3 +33,7 @@ ks-flood-progress = Hosts infected by the hive — { $infected }
 ks-flood-census = Living units { $living } · Growths { $growing } · AI forms { $units }/{ $cap } · AI infectors { $infectors }/{ $cap }
 ks-flood-swarm-count = This swarm contains { $count } infectors.
 ks-flood-spent = This combat form has already been reanimated.
+ks-flood-scout-description = Scout the station through walls. Use Spawn overseer on a clear floor out of sight of the crew to begin the outbreak.
+ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
+ks-flood-blocked = Choose an unobstructed station floor.
+ks-flood-exposed = Someone is too close or can see this tile. Find a secluded spot.

@@ -43,3 +43,7 @@ ent-KsFloodActionOrder = Отдать приказ улью
 ent-KsFloodActionHive = Состояние улья
 ent-KsFloodRocket = Ракетчик Потопа
 ent-KsFloodLauncher = Ракетная установка Потопа
+ent-KsFloodScout = разведчик Потопа
+    .desc = Выберите место для появления улья.
+ent-KsFloodActionPlace = Создать надзирателя
+    .desc = Начните заражение здесь. Отойдите от экипажа дальше чем на семь клеток и скройтесь от всех в радиусе тринадцати клеток.

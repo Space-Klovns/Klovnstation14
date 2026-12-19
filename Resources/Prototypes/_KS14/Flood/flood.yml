@@ -94,7 +94,7 @@
   components:
   - type: GhostRole
     name: ks-flood-name
-    description: ks-flood-goal
+    description: ks-flood-scout-description
     rules: ks-flood-rules
     mindRoles:
     - MindRoleKsFlood
@@ -102,7 +102,7 @@
       settings: default
   - type: KsFloodOutbreak
   - type: GhostRoleMobSpawner
-    prototype: KsFloodOverseer
+    prototype: KsFloodScout
   - type: Sprite
     sprite: _KS14/Flood/flood_constructor_builder.rsi
     state: designator
@@ -1042,3 +1042,36 @@
   - type: RechargeBasicEntityAmmo
     rechargeCooldown: 12
   - type: AmmoCounter
+
+- type: entity
+  id: KsFloodScout
+  parent: KsFloodView
+  name: Flood outbreak scout
+  categories: [HideSpawnMenu, DoNotMap]
+  components:
+  - type: KsFloodView
+    scouting: true
+  - type: Eye
+    drawFov: false
+  - type: Input
+    context: human
+  - type: Actions
+  - type: Alerts
+  - type: MindContainer
+  - type: ContentEye
+  - type: ActionGrant
+    actions: [KsFloodActionPlace]
+
+- type: entity
+  id: KsFloodActionPlace
+  name: Spawn overseer
+  parent: BaseAction
+  components:
+  - type: Action
+    checkCanInteract: false
+    checkConsciousness: false
+    icon:
+      sprite: _KS14/Flood/flood_constructor_builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodPlaceEvent

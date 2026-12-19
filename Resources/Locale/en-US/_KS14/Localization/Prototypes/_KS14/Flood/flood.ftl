@@ -43,3 +43,7 @@ ent-KsFloodActionOrder = Direct the hive
 ent-KsFloodActionHive = Hive status
 ent-KsFloodRocket = Flood rocketeer
 ent-KsFloodLauncher = Flood rocket launcher
+ent-KsFloodScout = Flood outbreak scout
+    .desc = Choose the starting location of the hive.
+ent-KsFloodActionPlace = Spawn overseer
+    .desc = Begin the outbreak here. Stay more than seven tiles from crew and out of sight within thirteen tiles.

@@ -3,7 +3,7 @@ using Robust.Client.UserInterface;
 
 namespace Content.Client._KS14.Flood;
 
-public sealed class KsFloodHiveBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
+public sealed partial class KsFloodHiveBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
 {
     [Dependency] private IEntityManager _entities = default!;
     private KsFloodHiveWindow? _window;

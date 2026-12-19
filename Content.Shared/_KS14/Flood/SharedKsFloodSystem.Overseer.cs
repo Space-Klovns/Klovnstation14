@@ -1,3 +1,5 @@
+using Content.Shared.Actions;
+using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Robust.Shared.GameStates;
@@ -8,11 +10,19 @@ using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood;
 
+public sealed partial class KsFloodPlaceEvent : InstantActionEvent;
+
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class KsFloodViewComponent : Component
 {
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextStep;
+
+    [DataField]
+    public bool Scouting;
+
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? AbandonAt;
 }
 
 [RegisterComponent, NetworkedComponent]
@@ -47,6 +57,23 @@ public abstract partial class SharedKsFloodSystem
         return false;
     }
 
+    [SubscribeLocalEvent]
+    private void OnViewInteract(Entity<KsFloodViewComponent> ent, ref InteractionAttemptEvent args)
+    {
+        if (ent.Comp.Scouting)
+            args.Cancelled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPlace(EntityUid uid, KsFloodViewComponent view, KsFloodPlaceEvent args)
+    {
+        if (view.Scouting && !args.Handled && args.Performer == uid && !EntityManager.IsQueuedForDeletion(uid))
+            args.Handled = PlaceOverseer(uid);
+    }
+
+    // Crew outside the client's PVS still count. Only the server can approve a site.
+    protected virtual bool PlaceOverseer(EntityUid uid) => false;
+
     private bool CanToggleView(EntityUid uid, KsFloodFormComponent form)
         => form.View != null || !HasComp<RelayInputMoverComponent>(uid) && !Buckle.IsBuckled(uid) && OnCarpet(uid);
 
@@ -69,7 +96,15 @@ public abstract partial class SharedKsFloodSystem
 
             var tile = MapSystem.TileIndicesFor(grid, map, xform.Coordinates);
             var step = new Vector2i((int)MathF.Round(direction.X), (int)MathF.Round(direction.Y));
-            if (step == default || !HasCarpet(grid, map, tile + step))
+            if (step == default)
+                continue;
+
+            if (view.Scouting)
+            {
+                if (!MapSystem.TryGetTileRef(grid, map, tile + step, out var next) || next.Tile.IsEmpty)
+                    continue;
+            }
+            else if (!HasCarpet(grid, map, tile + step))
                 continue;
 
             Transforms.SetCoordinates(uid, MapSystem.GridTileToLocal(grid, map, tile + step));

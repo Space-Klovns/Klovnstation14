@@ -29,6 +29,7 @@ public sealed class KsFloodTest : GameTest
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Scout = "KsFloodScout";
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
 
@@ -240,6 +241,29 @@ public sealed class KsFloodTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
             Assert.That(SComp<KsFloodFormComponent>(infector).Host, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ScoutReservesLeadershipUntilRemoved()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var scout = SSpawnAtPosition(Scout, map.GridCoords);
+            var candidate = SSpawnAtPosition(Constructor, map.GridCoords);
+            var promote = new KsFloodActionEvent { Performer = candidate, Ability = FloodAbility.Overseer };
+            SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
+            Assert.That(promote.Handled, Is.False);
+
+            var place = new KsFloodPlaceEvent { Performer = scout };
+            SEntMan.EventBus.RaiseLocalEvent(scout, place);
+            Assert.That(place.Handled, Is.False, "An unoccupied scout cannot place an overseer.");
+
+            SEntMan.QueueDeleteEntity(scout);
+            SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
+            Assert.That(promote.Handled, Is.True);
+            Assert.That(SEntMan.IsQueuedForDeletion(candidate), Is.True);
         });
     }
 

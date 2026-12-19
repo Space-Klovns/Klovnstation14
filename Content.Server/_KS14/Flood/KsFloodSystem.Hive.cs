@@ -1,3 +1,8 @@
+using Content.Shared.Mobs.Components;
+using Content.Shared.Physics;
+using Content.Shared.Station.Components;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Ghost.Roles;
 using Content.Shared.GameTicking;
@@ -28,10 +33,19 @@ public sealed partial class KsFloodSystem
     private static readonly ProtoId<RadioChannelPrototype> Chorus = "KsFlood";
     private TimeSpan _recoverAt;
 
-    private bool CanLead()
+    private static readonly EntProtoId Scout = "KsFloodScout";
+
+    private bool CanLead(EntityUid? claimant = null)
     {
         if (_time.CurTime < _recoverAt)
             return false;
+
+        var views = EntityQueryEnumerator<KsFloodViewComponent>();
+        while (views.MoveNext(out var uid, out var view))
+        {
+            if (view.Scouting && uid != claimant && !EntityManager.IsQueuedForDeletion(uid))
+                return false;
+        }
 
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var other, out var form))
@@ -49,7 +63,69 @@ public sealed partial class KsFloodSystem
     private void OnOutbreak(Entity<KsFloodOutbreakComponent> ent, ref TakeGhostRoleEvent args)
     {
         if (TryComp<GhostRoleMobSpawnerComponent>(ent.Owner, out var spawner))
-            spawner.Prototype = CanLead() ? Overseer : Combat;
+            spawner.Prototype = CanLead() ? Scout : Combat;
+    }
+
+    private void UpdateScouts(TimeSpan now)
+    {
+        var views = EntityQueryEnumerator<KsFloodViewComponent>();
+        while (views.MoveNext(out var uid, out var view))
+        {
+            if (!view.Scouting)
+                continue;
+
+            if (HasComp<ActorComponent>(uid))
+                view.AbandonAt = null;
+            else if ((view.AbandonAt ??= now + TimeSpan.FromMinutes(1)) <= now)
+                QueueDel(uid);
+        }
+    }
+
+    protected override bool PlaceOverseer(EntityUid uid)
+    {
+        if (!HasComp<ActorComponent>(uid) || !_mind.TryGetMind(uid, out var id, out var mind))
+            return false;
+
+        if (!CanLead(uid))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-reserved"), uid, uid);
+            return false;
+        }
+
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !HasComp<StationMemberComponent>(grid) ||
+            !TryComp<MapGridComponent>(grid, out var map) ||
+            !MapSystem.TryGetTileRef(grid, map, xform.Coordinates, out var tile) ||
+            tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.MobMask))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
+            return false;
+        }
+
+        foreach (var other in _lookup.GetEntitiesInRange(xform.Coordinates, 13f))
+        {
+            if (!HasComp<ActorComponent>(other) || !HasComp<MobStateComponent>(other) ||
+                HasComp<KsFloodFormComponent>(other) || State.IsDead(other))
+                continue;
+
+            if (Transforms.InRange(xform.Coordinates, Transform(other).Coordinates, 7f) ||
+                _interaction.InRangeUnobstructed(uid, other, 13f))
+            {
+                _popup.PopupEntity(KsPopupMessage.Create("ks-flood-exposed"), uid, uid);
+                return false;
+            }
+        }
+
+        if (!OnCarpet(uid) && !Build(uid, Floor))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
+            return false;
+        }
+
+        var body = SpawnAtPosition(Overseer, MapSystem.GridTileToLocal(grid, map, tile.GridIndices));
+        _mind.TransferTo(id, body, mind: mind);
+        QueueDel(uid);
+        return true;
     }
 
     [SubscribeLocalEvent]

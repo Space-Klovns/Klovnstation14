@@ -187,6 +187,7 @@ public sealed partial class KsFloodSystem
             return;
 
         _nextUpdate = now + TimeSpan.FromSeconds(0.5);
+        UpdateScouts(now);
         UpdateReports(now);
         var forms = EntityQueryEnumerator<KsFloodFormComponent>();
         while (forms.MoveNext(out var uid, out var form))
