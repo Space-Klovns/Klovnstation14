@@ -26,11 +26,16 @@ internal sealed class KsIntegrityLatencyProbe : KsIntegrityProbe
     /// </summary>
     private const int Samples = 9;
 
+    /// <summary>
+    ///     Samples taken however slow they are. The fewest whose median one garbage collection cannot decide.
+    /// </summary>
+    private const int MinimumSamples = 3;
+
     private const int ShallowDepth = 8;
     private const int DeepDepth = 256;
 
     /// <summary>
-    ///     A measurement stops sampling once one sample has taken this long: it has its answer, and a hooked
+    ///     Past <see cref="MinimumSamples"/>, a measurement stops once one sample has taken this long: it has its answer, and a hooked
     ///         client should not be made to stutter for a more precise one.
     /// </summary>
     private const double SampleCutoffNanoseconds = 2_000_000d;
@@ -145,7 +150,7 @@ internal sealed class KsIntegrityLatencyProbe : KsIntegrityProbe
             var perCall = (double)elapsedTicks * 1_000_000_000d / (double)frequency / (double)types.Length;
             _sampleBuffer[taken++] = perCall;
 
-            if (perCall * (double)types.Length > SampleCutoffNanoseconds)
+            if (taken >= MinimumSamples && perCall * (double)types.Length > SampleCutoffNanoseconds)
                 break;
         }
 

@@ -51,6 +51,8 @@ public sealed class KsIntegrityExchangeTest : GameTest
     private async Task Enable()
     {
         await OverrideCVar(Side.Server, KsCCVars.IntegrityEnabled, true);
+        // A pooled client may be a local one, and so a host.
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityExemptAdmins, false);
         await Pair.RunTicksSync(5);
     }
 

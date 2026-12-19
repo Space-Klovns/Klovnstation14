@@ -22,7 +22,7 @@ internal static class KsServerContentIoC
         dependencyCollection.Register<KsVoiceUplinkManager>();
         dependencyCollection.Register<KsTtsPreviewManager>();
         dependencyCollection.Register<KsIntegrityServerManager>();
-        dependencyCollection.Register<IKsIntegrityPolicy, KsIntegrityNoPolicy>();
+        dependencyCollection.Register<IKsIntegrityPolicy, KsIntegrityAdminPolicy>();
         dependencyCollection.Register<IKsIntegrityTokenStore, KsIntegrityMemoryTokenStore>();
     }
 }

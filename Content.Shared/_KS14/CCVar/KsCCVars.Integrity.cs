@@ -44,4 +44,46 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Host)]
     public static readonly CVarDef<float> IntegrityLatencyFloorNs =
         CVarDef.Create("klovn.integrity.latency_floor_ns", 0f, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     Whether admins, de-adminned ones included, are left alone: not challenged, and nothing they send read.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<bool> IntegrityExemptAdmins =
+        CVarDef.Create("klovn.integrity.exempt_admins", true, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Hex colour of the admin alert for something an unmodified client cannot do.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<string> IntegrityAlertFlaggedColor =
+        CVarDef.Create("klovn.integrity.alert_flagged_color", "#FF2D55", CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Hex colour of the admin alert for something merely suspicious, or for a client that stopped answering.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<string> IntegrityAlertSuspiciousColor =
+        CVarDef.Create("klovn.integrity.alert_suspicious_color", "#FFB020", CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Sound file played to admins with the alert for something an unmodified client cannot do. Empty for none.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<string> IntegrityAlertFlaggedSound =
+        CVarDef.Create("klovn.integrity.alert_flagged_sound", "/Audio/Misc/adminlarm.ogg", CVar.SERVERONLY);
+
+    /// <summary>
+    ///     As <see cref="IntegrityAlertFlaggedSound"/>, for the other alerts.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<string> IntegrityAlertSuspiciousSound =
+        CVarDef.Create("klovn.integrity.alert_suspicious_sound", "/Audio/Effects/alert.ogg", CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Volume of both alert sounds, in decibels.
+    /// </summary>
+    [CVarControl(AdminFlags.Host)]
+    public static readonly CVarDef<float> IntegrityAlertVolume =
+        CVarDef.Create("klovn.integrity.alert_volume", -4f, CVar.SERVERONLY);
 }

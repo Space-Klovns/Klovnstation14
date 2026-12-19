@@ -25,6 +25,9 @@ public enum KsIntegrityReportVerdict : byte
     /// <summary>The feature is off, or the sender has no state here. Dropped.</summary>
     NotExpected,
 
+    /// <summary>The policy leaves the sender alone: an admin. Dropped unread.</summary>
+    Exempt,
+
     /// <summary>The client speaks another protocol version. Logged, and its challenge is dropped unjudged.</summary>
     VersionMismatch,
 
@@ -57,9 +60,8 @@ public enum KsIntegrityChallengeOutcome : byte
 }
 
 /// <summary>
-///     Receives clients' integrity reports: challenges them, checks what comes back, and logs. A stub of a
-///         receiver, in that it makes no judgement and takes no action; those are <see cref="IKsIntegrityPolicy"/>'s
-///         to add.
+///     Receives clients' integrity reports: challenges them, checks what comes back, and logs. It makes no
+///         judgement and takes no action; those are <see cref="IKsIntegrityPolicy"/>'s.
 /// </summary>
 /// <remarks>
 ///     Everything in a report is client input. Counts are bounded by the message's reader, enum values are
@@ -150,6 +152,7 @@ public sealed partial class KsIntegrityServerManager
     public void Initialize()
     {
         _sawmill = _logManager.GetSawmill("ks.integrity");
+        _policy.Initialize();
 
         _netManager.RegisterNetMessage<KsIntegrityChallengeMessage>();
         _netManager.RegisterNetMessage<KsIntegrityReportMessage>(OnReportMessage);
@@ -194,6 +197,8 @@ public sealed partial class KsIntegrityServerManager
 
     public void Update()
     {
+        _policy.Update();
+
         if (_sessions.Count == 0)
             return;
 
@@ -216,7 +221,7 @@ public sealed partial class KsIntegrityServerManager
                 continue;
             }
 
-            if (_enabled && now >= state.NextChallengeAt)
+            if (_enabled && now >= state.NextChallengeAt && _policy.IsReady(session) && !_policy.IsExempt(session))
                 SendChallenge(session, state);
         }
     }
@@ -224,10 +229,12 @@ public sealed partial class KsIntegrityServerManager
     /// <summary>
     ///     Sends <paramref name="session"/> a challenge now, whatever the schedule says, unless one is open.
     /// </summary>
-    /// <returns>False if the session is unknown here or already has a challenge open.</returns>
+    /// <returns>
+    ///     False if the feature is off, or the session is unknown here, exempt, or already has a challenge open.
+    /// </returns>
     public bool ChallengeNow(ICommonSession session, uint probeMask = KsIntegrityProbes.AllMask)
     {
-        if (!_sessions.TryGetValue(session, out var state) || state.Challenge != null)
+        if (!_enabled || !_sessions.TryGetValue(session, out var state) || state.Challenge != null || _policy.IsExempt(session))
             return false;
 
         SendChallenge(session, state, probeMask);
@@ -255,8 +262,11 @@ public sealed partial class KsIntegrityServerManager
     /// </summary>
     internal void ForgetSession(ICommonSession session)
     {
-        if (_sessions.ContainsKey(session))
-            _sessions[session] = NewState(session, _challengeInterval);
+        if (!_sessions.ContainsKey(session))
+            return;
+
+        _sessions[session] = NewState(session, _challengeInterval);
+        _policy.Forget(session);
     }
 
     private void SendChallenge(ICommonSession session, SessionState state, uint probeMask = KsIntegrityProbes.AllMask)
@@ -295,6 +305,10 @@ public sealed partial class KsIntegrityServerManager
     private void CloseChallenge(ICommonSession session, SessionState state, OpenChallenge challenge)
     {
         state.Challenge = null;
+
+        // Promoted, or the feature turned off, while the challenge was open: a client told it is off never answers.
+        if (!_enabled || _policy.IsExempt(session))
+            return;
 
         KsIntegrityChallengeOutcome outcome;
         if (!challenge.ReportReceived)
@@ -353,6 +367,9 @@ public sealed partial class KsIntegrityServerManager
         if (!_enabled || !_sessions.TryGetValue(session, out var state))
             return KsIntegrityReportVerdict.NotExpected;
 
+        if (_policy.IsExempt(session))
+            return KsIntegrityReportVerdict.Exempt;
+
         var challenge = state.Challenge;
         var answersChallenge = challenge != null && SameBytes(report.Nonce, challenge.Nonce);
 
@@ -368,12 +385,14 @@ public sealed partial class KsIntegrityServerManager
             if (answersChallenge)
                 state.Challenge = null;
 
+            _policy.ReportRefused(session, KsIntegrityReportVerdict.VersionMismatch);
             return KsIntegrityReportVerdict.VersionMismatch;
         }
 
         if (!SameBytes(report.Digest, report.ComputeDigest()))
         {
             _sawmill.Warning("{User} ({UserId}) sent a report whose digest does not match it. Dropped.", session.Name, session.UserId);
+            _policy.ReportRefused(session, KsIntegrityReportVerdict.BadDigest);
             return KsIntegrityReportVerdict.BadDigest;
         }
 
