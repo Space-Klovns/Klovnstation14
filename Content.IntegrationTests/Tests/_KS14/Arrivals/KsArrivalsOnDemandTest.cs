@@ -3,14 +3,16 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
-using Content.IntegrationTests.Pair;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Arrivals;
+using Content.Server.GameTicking;
 using Content.Server.Shuttles.Components;
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Arrivals;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Buckle.Components;
 using Content.Shared.CCVar;
+using Content.Shared.Maps;
 using Content.Shared.Shuttles.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -34,7 +36,8 @@ public sealed class KsArrivalsOnDemandTest : GameTest
     private const float ArrivalTime = 0.5f;
     private const float DockTime = 8f;
 
-    public override PoolSettings PoolSettings => new() { Dirty = true };
+    // A real round, as arrivals only take latejoiners while one is running. No player: nobody should spawn at round start.
+    public override PoolSettings PoolSettings => new() { Dirty = true, InLobby = true, Connected = false };
 
     [TestPrototypes]
     private const string Prototypes = $@"
@@ -49,13 +52,13 @@ public sealed class KsArrivalsOnDemandTest : GameTest
   mapName: {StationMapId}
   mapPath: /Maps/Test/empty.yml
   stations:
-    Station:
+    Empty:
       mapNameTemplate: {StationMapId}
       stationProto: KsArrivalsTestStation
       components: []
 ";
 
-    private TestMapData _stationMap = default!;
+    private EntityUid _stationMapUid;
     private EntityUid _station;
     private EntityUid _shuttle;
     private EntityUid _holdingMap;
@@ -68,16 +71,22 @@ public sealed class KsArrivalsOnDemandTest : GameTest
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemand, true);
         await OverrideCVar(Side.Server, KsCCVars.ArrivalsOnDemandDockTime, DockTime);
 
-        _stationMap = await Pair.CreateTestMap();
-
         await Server.WaitPost(() =>
         {
             Server.CfgMan.SetCVar(CCVars.ArrivalsShuttles, true);
+            Server.CfgMan.SetCVar(CCVars.GameMap, StationMapId);
+            Server.System<GameTicker>().StartRound();
+        });
+        await Pair.RunTicksSync(10);
 
-            var stationConfig = SProtoMan.Index<Content.Shared.GameTicking.GameMapPrototype>(StationMapId).Stations["Station"];
-            _station = Server.System<StationSystem>().InitializeNewStation(stationConfig, [_stationMap.Grid.Owner], "Test Station");
+        await Server.WaitPost(() =>
+        {
+            _station = SEntMan.AllEntities<StationArrivalsComponent>().Single().Owner;
             _shuttle = SEntMan.GetComponent<StationArrivalsComponent>(_station).Shuttle;
             _holdingMap = SEntMan.GetComponent<KsArrivalsOnDemandComponent>(_shuttle).HoldingMap;
+
+            var stationGrid = Server.System<StationSystem>().GetLargestGrid(_station)!.Value;
+            _stationMapUid = SEntMan.GetComponent<TransformComponent>(stationGrid).MapUid!.Value;
         });
     }
 
@@ -97,7 +106,7 @@ public sealed class KsArrivalsOnDemandTest : GameTest
 
     private bool IsOnHoldingMap() => SEntMan.GetComponent<TransformComponent>(_shuttle).MapUid == _holdingMap;
 
-    private bool IsAtStation() => SEntMan.GetComponent<TransformComponent>(_shuttle).MapUid == _stationMap.MapUid
+    private bool IsAtStation() => SEntMan.GetComponent<TransformComponent>(_shuttle).MapUid == _stationMapUid
                                   && !SEntMan.HasComponent<FTLComponent>(_shuttle);
 
     /// <summary>
@@ -195,7 +204,7 @@ public sealed class KsArrivalsOnDemandTest : GameTest
         {
             foreach (var passenger in new[] { firstUid, latecomerUid!.Value })
             {
-                Assert.That(SEntMan.GetComponent<TransformComponent>(passenger).MapUid, Is.EqualTo(_stationMap.MapUid),
+                Assert.That(SEntMan.GetComponent<TransformComponent>(passenger).MapUid, Is.EqualTo(_stationMapUid),
                     "left on the station side");
                 Assert.That(SEntMan.HasComponent<PendingClockInComponent>(passenger), Is.False);
             }
@@ -248,16 +257,20 @@ public sealed class KsArrivalsOnDemandTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var taken = spawned.Select(uid => SEntMan.GetComponent<TransformComponent>(uid).Coordinates).ToList();
-            foreach (var coordinates in taken)
+            // A seat nudges whoever is buckled to it a little, so match each person to the nearest marker.
+            var nearest = new List<int>();
+            foreach (var spawnedUid in spawned)
             {
-                Assert.That(markers.Any(marker => marker.EntityId == coordinates.EntityId
-                                                  && Vector2.Distance(marker.Position, coordinates.Position) < 0.1f),
-                    "spawned on a marker");
+                // Buckling parents someone to their seat, so compare in the world rather than on the grid.
+                var transformSystem = SEntMan.System<SharedTransformSystem>();
+                var position = transformSystem.GetWorldPosition(spawnedUid);
+                var index = markers.FindIndex(marker =>
+                    Vector2.Distance(transformSystem.ToMapCoordinates(marker).Position, position) < 0.5f);
+                Assert.That(index, Is.GreaterThanOrEqualTo(0), "spawned on a marker");
+                nearest.Add(index);
             }
 
-            Assert.That(taken.Select(coordinates => (coordinates.Position.X, coordinates.Position.Y)).Distinct().Count(),
-                Is.EqualTo(markers.Count), "one person to a marker");
+            Assert.That(nearest.Distinct().Count(), Is.EqualTo(markers.Count), "one person to a marker");
         });
     }
 
