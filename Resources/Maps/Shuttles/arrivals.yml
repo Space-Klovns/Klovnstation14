@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 12/18/2025 20:05:32
-  entityCount: 252
+  entityCount: 270
 maps: []
 grids:
 - 292
@@ -2769,4 +2769,96 @@ entities:
     - Construction
     - RCDDeconstructable
     - Destructible
+- proto: KsArrivalsSeatMarker
+  entities:
+  - uid: 296
+    components:
+    - type: Transform
+      pos: 2.5,-0.5
+      parent: 292
+  - uid: 297
+    components:
+    - type: Transform
+      pos: 2.5,0.5
+      parent: 292
+  - uid: 298
+    components:
+    - type: Transform
+      pos: 2.5,1.5
+      parent: 292
+  - uid: 299
+    components:
+    - type: Transform
+      pos: 2.5,2.5
+      parent: 292
+  - uid: 300
+    components:
+    - type: Transform
+      pos: -1.5,-0.5
+      parent: 292
+  - uid: 301
+    components:
+    - type: Transform
+      pos: -1.5,0.5
+      parent: 292
+  - uid: 302
+    components:
+    - type: Transform
+      pos: -1.5,1.5
+      parent: 292
+  - uid: 303
+    components:
+    - type: Transform
+      pos: -1.5,2.5
+      parent: 292
+  - uid: 304
+    components:
+    - type: Transform
+      pos: 0.5,-0.5
+      parent: 292
+  - uid: 305
+    components:
+    - type: Transform
+      pos: 0.5,0.5
+      parent: 292
+  - uid: 306
+    components:
+    - type: Transform
+      pos: 0.5,1.5
+      parent: 292
+  - uid: 307
+    components:
+    - type: Transform
+      pos: 0.5,2.5
+      parent: 292
+  - uid: 308
+    components:
+    - type: Transform
+      pos: -3.5,-0.5
+      parent: 292
+  - uid: 309
+    components:
+    - type: Transform
+      pos: -3.5,0.5
+      parent: 292
+  - uid: 310
+    components:
+    - type: Transform
+      pos: -3.5,1.5
+      parent: 292
+  - uid: 311
+    components:
+    - type: Transform
+      pos: -3.5,2.5
+      parent: 292
+  - uid: 312
+    components:
+    - type: Transform
+      pos: 1.5,5.5
+      parent: 292
+  - uid: 313
+    components:
+    - type: Transform
+      pos: -2.5,5.5
+      parent: 292
 ...
