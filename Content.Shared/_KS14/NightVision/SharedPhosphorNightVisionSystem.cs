@@ -45,20 +45,29 @@ public abstract partial class SharedPhosphorNightVisionSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGotEquipped(Entity<PhosphorNightVisionComponent> entity, ref GotEquippedEvent args)
     {
-        if (!entity.Comp.RelayOverlay || !_gameTiming.IsFirstTimePredicted)
+        if (!entity.Comp.RelayOverlay)
             return;
 
         RefreshOverlay(args.EquipTarget, activeNightVision: entity);
-        _actionsSystem.AddAction(args.EquipTarget, ref entity.Comp.ActionEntity, entity.Comp.Action, entity);
+
+        if (_gameTiming.IsFirstTimePredicted)
+            _actionsSystem.AddAction(args.EquipTarget, ref entity.Comp.ActionEntity, entity.Comp.Action, entity);
     }
 
     [SubscribeLocalEvent]
     private void OnGotUnequipped(Entity<PhosphorNightVisionComponent> entity, ref GotUnequippedEvent args)
     {
-        if (!entity.Comp.RelayOverlay || !_gameTiming.IsFirstTimePredicted)
+        if (!entity.Comp.RelayOverlay)
             return;
 
-        entity.Comp.Enabled = false;
+        // Taken off, they switch off; on every predicted pass, so that a re-predicted tick agrees with the first. Not
+        //      while a state is applied: the server's state already says so.
+        if (entity.Comp.Enabled && !_gameTiming.ApplyingState)
+        {
+            entity.Comp.Enabled = false;
+            Dirty(entity);
+        }
+
         RefreshOverlay(args.EquipTarget, activeNightVision: entity);
     }
 
@@ -80,12 +89,14 @@ public abstract partial class SharedPhosphorNightVisionSystem : EntitySystem
             args.Entities.Add(entity);
     }
 
+    /// <remarks>
+    ///     Toggles on every predicted pass, not just the first: a state reset puts the server's value back until the
+    ///         server has the toggle too, and the re-predicted ticks have to switch it again or the client's night vision
+    ///         goes off and back on.
+    /// </remarks>
     [SubscribeLocalEvent]
     private void OnToggleAction(TogglePhosphorNightVisionEvent args)
     {
-        if (!_gameTiming.IsFirstTimePredicted)
-            return;
-
         var nightVisionUid = args.Action.Comp.Container;
         if (!_nightVisionQuery.TryComp(nightVisionUid, out var nightVisionComponent))
             return;
@@ -116,12 +127,10 @@ public abstract partial class SharedPhosphorNightVisionSystem : EntitySystem
 
     /// <summary>
     ///     Brings the night vision <paramref name="viewerUid"/> sees through up to date with its sources. Does
-    ///         anything only on the client, for its own viewer.
+    ///         anything only on the client, for its own viewer, and only once the frame's prediction has run.
     /// </summary>
     /// <param name="viewerUid">Who sees through the night vision.</param>
-    /// <param name="activeNightVision">
-    ///     The source that just changed, counted even if no longer worn; its sounds are played.
-    /// </param>
+    /// <param name="activeNightVision">The source that just changed, if one did.</param>
     public virtual void RefreshOverlay(EntityUid viewerUid, Entity<PhosphorNightVisionComponent>? activeNightVision = null) { }
 }
 
