@@ -24,6 +24,12 @@ public static class KsIntegrityProtocol
     public const int DigestBytes = 32;
 
     /// <summary>
+    ///     Seconds the probes a challenge asks for may take on the client before it sends the report without the
+    ///         rest. The server's <c>klovn.integrity.response_timeout</c> should not be shorter.
+    /// </summary>
+    public const float ChallengeDeadlineSeconds = 20f;
+
+    /// <summary>
     ///     Probe runs in one report. There is one per probe, so a real report holds
     ///         <see cref="KsIntegrityProbes.Count"/>.
     /// </summary>
