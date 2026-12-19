@@ -31,7 +31,7 @@ public sealed class KsNightVisionToggleTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
-    private static readonly EntProtoId GogglesPrototype = "KsTestToggleNightVisionGoggles";
+    private readonly EntProtoId _gogglesPrototype = "KsTestToggleNightVisionGoggles";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -58,7 +58,7 @@ public sealed class KsNightVisionToggleTest : GameTest
         {
             viewerUid = SEntMan.SpawnAtPosition(HumanPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
-            gogglesUid = SEntMan.SpawnAtPosition(GogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            gogglesUid = SEntMan.SpawnAtPosition(_gogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(viewerUid, gogglesUid, "eyes", silent: true, force: true), Is.True,
                 "precondition: the viewer wears the goggles");
         });
@@ -108,7 +108,7 @@ public sealed class KsNightVisionToggleTest : GameTest
         {
             viewerUid = SEntMan.SpawnAtPosition(HumanPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
-            gogglesUid = SEntMan.SpawnAtPosition(GogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            gogglesUid = SEntMan.SpawnAtPosition(_gogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             Assert.That(SEntMan.System<InventorySystem>().TryEquip(viewerUid, gogglesUid, "eyes", silent: true, force: true), Is.True,
                 "precondition: the viewer wears the goggles");
         });
