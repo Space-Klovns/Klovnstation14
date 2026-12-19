@@ -19,6 +19,11 @@ public struct ExtinguishEvent : IInventoryRelayEvent
     /// </summary>
     public float FireStacksAdjustment;
 
+    /// <summary>
+    /// KS14: puts the fire out whatever its stacks, as smothering does, rather than only taking the adjustment off.
+    /// </summary>
+    public bool KsSmother;
+
     SlotFlags IInventoryRelayEvent.TargetSlots => SlotFlags.WITHOUT_POCKET;
 }
 

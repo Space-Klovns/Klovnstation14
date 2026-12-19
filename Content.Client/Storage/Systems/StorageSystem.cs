@@ -171,7 +171,7 @@ public sealed partial class StorageSystem : SharedStorageSystem
         if (!_timing.IsFirstTimePredicted)
             return;
 
-        if (TransformSystem.InRange(finalCoords, initialCoords, 0.1f) ||
+        if (/* BF14 - same-tile pickups hop upward in EntityPickupAnimationSystem instead: TransformSystem.InRange(finalCoords, initialCoords, 0.1f) || */
             !Exists(initialCoords.EntityId) || !Exists(finalCoords.EntityId))
         {
             return;

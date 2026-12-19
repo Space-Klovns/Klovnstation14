@@ -240,8 +240,8 @@
       types:
         Heat: 1.5
   - type: FireVisuals
-    sprite: Mobs/Effects/onfire.rsi
-    normalState: Generic_mob_burning
+    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
+    normalState: generic_fire # KS14: was Generic_mob_burning
 
 # Used for mobs that need to breathe
 - type: entity

@@ -45,6 +45,10 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         if (IsPaused(uid, metadata))
             return;
 
+        // <BF14> - shrink, tilt, ease and fade instead of a straight 125ms slide, see EntityPickupAnimationSystem.BF14.cs
+        AnimateFancyPickup(uid, metadata, initial, final, initialAngle);
+        // </BF14>
+        /* BF14 - replaced by AnimateFancyPickup
         var animatableClone = Spawn("clientsideclone", initial);
         EnsureComp<EntityPickupAnimationComponent>(animatableClone);
         var val = metadata.EntityName;
@@ -84,5 +88,6 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
                 },
             }
         }, "fancy_pickup_anim");
+        */
     }
 }

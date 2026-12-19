@@ -1,0 +1,66 @@
+# Pulse mags and their bolts, for the AR2. Ported from Battlefield14 PR #509.
+
+- type: entity
+  parent: BaseBullet
+  id: KsBulletPulse
+  categories: [ HideSpawnMenu ]
+  name: pulse
+  components:
+  - type: Sprite
+    sprite: _Battlefield14/Objects/Weapons/Guns/Projectiles/ballistic.rsi
+    layers:
+    - state: pulse
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 25
+        Structural: 3
+  - type: StaminaDamageOnCollide
+    damage: 8
+
+# A rechargeable battery magazine: the AR2 draws each shot from its charge.
+- type: entity
+  parent: [ BaseItem, BaseSyndicateContraband ]
+  id: KsPulseMag
+  name: pulse mag
+  description: A rechargeable energy magazine for the AR2.
+  components:
+  - type: Item
+    size: Small
+    shape:
+    - 0,0,1,0
+  - type: PowerCell
+  - type: Sprite
+    sprite: _Battlefield14/Objects/Weapons/Guns/Ammunition/BeltBoxes/ar2.rsi
+    layers:
+    - map: [ "enum.PowerCellVisualLayers.Base" ]
+      state: base
+    - map: [ "enum.PowerCellVisualLayers.Unshaded" ]
+      state: mag-1
+  - type: Appearance
+  - type: BatteryVisuals
+  - type: GenericVisualizer
+    visuals:
+      enum.BatteryVisuals.State:
+        enum.PowerCellVisualLayers.Unshaded:
+          Full: {visible: true}
+          Neither: {visible: true}
+          Empty: {visible: false}
+  - type: Battery
+    maxCharge: 1500
+    startingCharge: 1500
+    pricePerJoule: 0.15
+  - type: BatteryAmmoProvider
+    proto: KsBulletPulse
+    fireCost: 50
+  - type: PhysicalComposition
+    materialComposition:
+      Steel: 80
+      Gold: 40
+      Glass: 40
+      Plasma: 40
+    chemicalComposition:
+      Zinc: 7.5
+  - type: Tag
+    tags:
+    - KsPulseMag

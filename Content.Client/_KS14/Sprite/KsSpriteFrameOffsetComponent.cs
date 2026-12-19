@@ -48,4 +48,9 @@ public enum KsSpriteFrameOffset : byte
     ///         (<c>KsZLevelTransitSpriteSystem</c>).
     /// </summary>
     ZLevelTransit,
+
+    /// <summary>
+    ///     Someone carried across their carrier's shoulders, drawn raised (<c>KsFiremanCarryVisualsSystem</c>).
+    /// </summary>
+    Carried,
 }

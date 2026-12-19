@@ -82,6 +82,7 @@
   - type: Tool
     qualities:
       - Screwing
+    ksInstant: true # KS14
     useSound:
       collection: Screwdriver
   - type: RandomSprite
@@ -293,6 +294,7 @@
     qualities:
       - Screwing
     speedModifier: 1.5
+    ksInstant: true # KS14
     useSound: /Audio/Items/drill_use.ogg
   - type: MultipleTool
     statusShowBehavior: true

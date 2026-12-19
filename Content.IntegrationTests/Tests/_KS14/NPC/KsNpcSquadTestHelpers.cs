@@ -487,6 +487,7 @@ public static class KsNpcSquadTestHelpers
   components:
   - type: Prying
     pryPowered: false
+    ksInstantUnpowered: false
 
 - type: entity
   parent: JawsOfLife
@@ -494,6 +495,7 @@ public static class KsNpcSquadTestHelpers
   components:
   - type: Prying
     pryPowered: true
+    ksInstantUnpowered: false
 
 - type: entity
   parent: AccessBreaker

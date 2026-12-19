@@ -458,6 +458,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (!silent && !_tag.HasTag(entity, storageComp.SilentStorageUserTag))
         {
             Audio.PlayPredicted(storageComp.StorageOpenSound, uid, entity);
+            AnimateStorage((uid, storageComp), entity); // BF14 - rustle animation
 
             if (useDelay != null)
                 UseDelay.TryResetDelay((uid, useDelay), id: OpenUiUseDelayID);
@@ -714,7 +715,10 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (successfullyInserted.Count > 0)
         {
             if (!_tag.HasTag(args.User, component.SilentStorageUserTag))
+            {
                 Audio.PlayPredicted(component.StorageInsertSound, uid, args.User, _audioParams);
+                AnimateStorage((uid, component), args.User); // BF14 - rustle animation
+            }
             EntityManager.RaiseSharedEvent(new AnimateInsertingEntitiesEvent(
                 GetNetEntity(uid),
                 GetNetEntityList(successfullyInserted),
@@ -756,6 +760,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 LogImpact.Low,
                 $"{ToPrettyString(player):player} is attempting to take {ToPrettyString(item):item} out of {ToPrettyString(storage):storage}");
 
+            /* BF14 - split so the storage rustles even when no remove sound plays
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && storage.Comp.StorageRemoveSound != null
                 && !HasComp<EmitSoundOnPickupComponent>(item) // KS14: item pickup sound takes over when available
@@ -763,6 +768,20 @@ public abstract partial class SharedStorageSystem : EntitySystem
             {
                 Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
             }
+            */
+            // <BF14>
+            if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
+                && !_tag.HasTag(player, storage.Comp.SilentStorageUserTag))
+            {
+                if (storage.Comp.StorageRemoveSound != null
+                    && !HasComp<EmitSoundOnPickupComponent>(item)) // KS14: item pickup sound takes over when available
+                {
+                    Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
+                }
+
+                AnimateStorage(storage, player);
+            }
+            // </BF14>
 
             return;
         }
@@ -1019,7 +1038,10 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (user != null
             && (!_tag.HasTag(user.Value, sourceComp.SilentStorageUserTag)
                 || !_tag.HasTag(user.Value, targetComp.SilentStorageUserTag)))
+        {
             Audio.PlayPredicted(sourceComp.StorageInsertSound, target, user, _audioParams);
+            AnimateStorage((target, targetComp), user); // BF14 - rustle animation
+        }
     }
 
     /// <summary>
@@ -1204,7 +1226,10 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 return false;
 
             if (canPlaySound)
+            {
                 Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
+                AnimateStorage((uid, storageComp), user); // BF14 - rustle animation
+            }
 
             return true;
         }
@@ -1234,7 +1259,10 @@ public abstract partial class SharedStorageSystem : EntitySystem
         }
 
         if (canPlaySound)
+        {
             Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
+            AnimateStorage((uid, storageComp), user); // BF14 - rustle animation
+        }
 
         return true;
     }

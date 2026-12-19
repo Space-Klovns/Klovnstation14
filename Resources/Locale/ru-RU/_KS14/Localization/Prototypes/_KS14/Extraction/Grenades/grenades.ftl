@@ -5,3 +5,7 @@ ent-KsGrenadeFrag = осколочная граната
 ent-KsGrenadeStun = светошумовая граната
     .desc = Такая громкая и яркая, что уложит всех вокруг.
     .gender = female
+ent-KsGrenadeFragSurplus = списанная осколочная граната
+    .desc = Старая осколочная граната со дна чьего-то ящика. Начинка почти вся рассыпалась в пыль.
+    .gender = female
+ent-KsPelletClusterSurplus = шрапнель (осколок, ржавый)

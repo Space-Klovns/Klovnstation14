@@ -23,13 +23,18 @@
       - Prying
     useSound:
       path: /Audio/Items/crowbar.ogg
+    ksOperatingSound: # KS14: plays through a long pry
+      path: /Audio/_KS14/Items/Tools/crowbar_prying.ogg
   - type: ToolTileCompatible
+    delay: 0 # KS14: prying a floor is instant
   - type: PhysicalComposition
     materialComposition:
       Steel: 100
   - type: StaticPrice
     price: 22
   - type: Prying
+    ksInstantUnpowered: true # KS14
+    ksCanHoldDoors: true # KS14
   - type: Sprite
     sprite: Objects/Tools/crowbar.rsi
   - type: Clothing
