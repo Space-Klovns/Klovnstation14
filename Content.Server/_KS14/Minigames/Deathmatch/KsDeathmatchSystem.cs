@@ -264,6 +264,13 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         }
     }
 
+    [SubscribeLocalEvent]
+    private void OnEndRequested(Entity<KsDeathmatchComponent> entity, ref KsMinigameEndRequestedEvent args)
+    {
+        if (entity.Comp.Phase == KsDeathmatchPhase.Running)
+            EndMatch(entity, KsPopupMessage.Create(ResultDraw));
+    }
+
     private void CheckWinner(Entity<KsDeathmatchComponent> entity)
     {
         var alive = entity.Comp.Players.FindAll(entry => !entry.Eliminated);

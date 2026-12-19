@@ -43,3 +43,6 @@ ks-minigames-closed-admin = An admin closed the lobby.
 ks-minigames-refused-start-failed = The game could not be started, and the lobby was closed.
 
 ks-minigames-you-win = YOU WIN!
+
+ks-minigames-refused-not-running = That game is not running.
+ks-minigames-ended-admin = An admin ended the game.

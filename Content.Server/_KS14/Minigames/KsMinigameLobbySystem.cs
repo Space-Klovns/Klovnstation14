@@ -179,19 +179,25 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (prototype.CreateCooldown > TimeSpan.Zero)
             _createAllowedAt[(session.UserId, type)] = _gameTiming.CurTime + prototype.CreateCooldown;
 
+        lobby = SpawnLobby(session, prototype);
+        return null;
+    }
+
+    private Entity<KsMinigameLobbyComponent> SpawnLobby(ICommonSession session, KsMinigamePrototype prototype)
+    {
         var uid = Spawn(prototype.LobbyEntity, MapCoordinates.Nullspace);
         var component = EnsureComp<KsMinigameLobbyComponent>(uid);
         component.Id = _nextId++;
-        component.Minigame = type;
+        component.Minigame = prototype.ID;
         component.Host = session.UserId;
         component.Members.Add(session.UserId);
         component.Choices[session.UserId] = new Dictionary<string, string>();
         component.IdleCloseAt = _gameTiming.CurTime + prototype.IdleTimeout;
-        lobby = (uid, component);
+        var lobby = (uid, component);
         var created = new KsMinigameLobbyCreatedEvent(lobby);
         RaiseLocalEvent(ref created);
         Changed();
-        return null;
+        return lobby;
     }
 
     public KsPopupMessage? Join(ICommonSession session, int lobbyId)
@@ -290,13 +296,18 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
             return refusal;
         if (CanStart(lobby) is { } cannotStart)
             return cannotStart;
+        ForceCountdown(lobby);
+        return null;
+    }
+
+    private void ForceCountdown(Entity<KsMinigameLobbyComponent> lobby)
+    {
         if (lobby.Comp.StartForced)
-            return null;
+            return;
 
         lobby.Comp.StartForced = true;
         Hurry(lobby, ProtoMan.Index(lobby.Comp.Minigame));
         Changed();
-        return null;
     }
 
     public KsPopupMessage? SetSetting(ICommonSession session, string optionId, string? value)

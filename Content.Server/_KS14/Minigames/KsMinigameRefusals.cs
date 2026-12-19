@@ -100,4 +100,10 @@ public static class KsMinigameRefusals
 
     public static KsPopupMessage TypeFull(int max)
         => KsPopupMessage.Create(TypeFullId, ("max", max));
+
+    private static readonly LocId NotRunningId = "ks-minigames-refused-not-running";
+    public static KsPopupMessage NotRunning => KsPopupMessage.Create(NotRunningId);
+
+    private static readonly LocId EndedByAdminId = "ks-minigames-ended-admin";
+    public static KsPopupMessage EndedByAdmin => KsPopupMessage.Create(EndedByAdminId);
 }

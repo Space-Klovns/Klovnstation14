@@ -44,3 +44,6 @@ ks-minigames-closed-admin = Администратор закрыл лобби.
 ks-minigames-refused-start-failed = Игру не удалось начать, и лобби закрыто.
 
 ks-minigames-you-win = ТЫ ПОБЕДИЛ!
+
+ks-minigames-refused-not-running = Эта игра не идёт.
+ks-minigames-ended-admin = Администратор завершил игру.

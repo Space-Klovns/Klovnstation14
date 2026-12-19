@@ -50,3 +50,10 @@ public record struct KsMinigameLobbiesChangedEvent;
 /// <summary>Broadcast once when a player opens a lobby, before it is shown to anyone.</summary>
 [ByRefEvent]
 public record struct KsMinigameLobbyCreatedEvent(Entity<KsMinigameLobbyComponent> Lobby);
+
+/// <summary>
+///     An admin ends the running game now. The type ends it as it would on its own time limit, with no winner; a type
+///         that does not handle it is ended with a generic result.
+/// </summary>
+[ByRefEvent]
+public record struct KsMinigameEndRequestedEvent;
