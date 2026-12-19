@@ -398,6 +398,10 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 {
                     if (TryComp<MeleeWeaponComponent>(targetUid, out var melee))
                     {
+                        // KS14 start: optional minimum damage for NPCs with strong natural attacks.
+                        if (blackboard.TryGetValue<float>("KsMeleeThreshold", out var threshold, EntityManager))
+                            return KsMeleeScore(targetUid, melee, threshold);
+                        // KS14 end
                         return melee.Damage.GetTotal().Float() * melee.AttackRate / 100f;
                     }
 

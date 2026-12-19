@@ -95,6 +95,8 @@
   - type: GhostRole
     name: ks-flood-name
     description: ks-flood-scout-description
+    # The scout already has a tile mover. MakeSentient would add physics and speech.
+    makeSentient: false
     rules: ks-flood-rules
     mindRoles:
     - MindRoleKsFlood
@@ -158,6 +160,9 @@
   - type: HTN
     rootTask:
       task: KsFloodArmedAssault
+    blackboard:
+      KsMeleeThreshold: !type:Single
+        15
   - type: Sprite
     sprite: _KS14/Flood/flood_combat_human.rsi
     layers:

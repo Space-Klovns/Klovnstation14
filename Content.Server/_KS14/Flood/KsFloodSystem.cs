@@ -166,8 +166,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         else if (ent.Comp.Form == FloodForm.Infector)
         {
             Detach(ent);
-            UpdateSwarmLayers(uid, 0);
-            ReleaseSpores(Transform(ent.Owner).Coordinates);
+            var position = Transform(uid).Coordinates;
+            SpawnAtPosition(Remains, position);
+            ReleaseSpores(position);
+            QueueDel(uid);
         }
     }
 
@@ -292,14 +294,28 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         }
 
         ent.Comp.Host = target;
-        if (State.IsAlive(target))
+        StartLatchPhase(target, host, ent.Comp, State.IsDead(target));
+        return true;
+    }
+
+    // Reset immediately, even when revival and death occur within one AI update.
+    [SubscribeLocalEvent]
+    private void OnHostState(EntityUid uid, KsFloodHostComponent host, MobStateChangedEvent args)
+    {
+        if (TryComp<KsFloodFormComponent>(host.Infector, out var form) && form.Host == uid)
+            StartLatchPhase(uid, host, form, args.NewMobState == MobState.Dead);
+    }
+
+    private void StartLatchPhase(EntityUid target, KsFloodHostComponent host, KsFloodFormComponent form, bool dead)
+    {
+        if (!dead && host.ResistAction == null)
         {
             host.ResistAction = _actions.AddAction(target, Resist);
             _popup.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), target, target);
         }
-        ent.Comp.NextBite = _time.CurTime + TimeSpan.FromSeconds(2);
-        ent.Comp.ConvertAt = State.IsDead(target) ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
-        return true;
+
+        form.NextBite = _time.CurTime + TimeSpan.FromSeconds(2);
+        form.ConvertAt = dead ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
     }
 
     [SubscribeLocalEvent]
@@ -372,10 +388,8 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         }
 
         var dead = State.IsDead(host);
-        if (!dead)
-            ent.Comp.ConvertAt = null;
-        else
-            ent.Comp.ConvertAt ??= now + TimeSpan.FromSeconds(12);
+        if (dead)
+            _jitter.DoJitter(host, TimeSpan.FromSeconds(0.6), true, 4f, 6f);
 
         if (now >= ent.Comp.NextBite)
         {

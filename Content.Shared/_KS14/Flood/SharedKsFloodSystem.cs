@@ -104,6 +104,15 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             args.Cancelled = true;
     }
 
+    // The melee HTN's first task when buckled is to unbuckle itself. A
+    // latched infector must stay attached until resistance, death or cleanup.
+    [SubscribeLocalEvent]
+    private void OnUnstrap(Entity<KsFloodHostComponent> host, ref UnstrapAttemptEvent args)
+    {
+        if (args.Buckle.Owner == host.Comp.Infector)
+            args.Cancelled = true;
+    }
+
     [SubscribeLocalEvent]
     private void OnResist(EntityUid uid, KsFloodHostComponent host, KsFloodResistEvent args)
     {

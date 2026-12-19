@@ -3,6 +3,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Flood;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood;
 using Content.Shared.Buckle;
 using Content.Shared.CombatMode;
@@ -49,6 +50,23 @@ public sealed class KsFloodTest : GameTest
         }
 
         return total;
+    }
+
+    [Test]
+    public async Task CombatIgnoresWeakToolsAndSelectsFireAxe()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var combat = SSpawnAtPosition(Combat, center);
+            var board = SComp<HTNComponent>(combat).Blackboard;
+            var utility = SEntMan.System<NPCUtilitySystem>();
+            SSpawnAtPosition("Crowbar", center);
+            Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").Entities, Is.Empty);
+            var axe = SSpawnAtPosition("FireAxe", center);
+            Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").GetHighest(), Is.EqualTo(axe));
+        });
     }
 
     [Test]
@@ -307,8 +325,18 @@ public sealed class KsFloodTest : GameTest
         {
             var parasite = SComp<KsFloodFormComponent>(infector);
             Assert.That(parasite.Host, Is.EqualTo(human));
-            Assert.That(parasite.ConvertAt, Is.Not.Null);
-            SEntMan.System<SharedBuckleSystem>().Unbuckle(infector, null);
+            var firstDeadline = parasite.ConvertAt;
+            Assert.That(firstDeadline, Is.Not.Null);
+            var states = SEntMan.System<MobStateSystem>();
+            states.ChangeMobState(human, MobState.Alive);
+            Assert.That(parasite.ConvertAt, Is.Null);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
+            states.ChangeMobState(human, MobState.Dead);
+            Assert.That(parasite.ConvertAt, Is.GreaterThan(firstDeadline));
+            var buckle = SEntMan.System<SharedBuckleSystem>();
+            Assert.That(buckle.TryUnbuckle(infector, infector, popup: false), Is.False);
+            Assert.That(buckle.IsBuckled(infector), Is.True);
+            buckle.Unbuckle(infector, null);
             Assert.That(parasite.Host, Is.Null);
             Assert.That(parasite.ConvertAt, Is.Null);
         });
@@ -318,6 +346,39 @@ public sealed class KsFloodTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
             Assert.That(SEntMan.System<MobStateSystem>().IsDead(human), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task DeadHumanConvertsOnlyAfterTheFullLatch()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        await Server.WaitPost(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            human = SSpawnAtPosition(Human, center);
+            SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
+            infector = SSpawnAtPosition(Infector, center);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 11);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodFormComponent>(infector).Host, Is.EqualTo(human));
+            Assert.That(SEntMan.System<SharedBuckleSystem>().TryUnbuckle(infector, infector, popup: false), Is.False);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(human), Is.False);
+            Assert.That(SEntMan.EntityExists(infector), Is.False);
+            var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+            Assert.That(forms.MoveNext(out _, out var combat), Is.True);
+            Assert.That(combat!.Form, Is.EqualTo(FloodForm.Combat));
+            Assert.That(forms.MoveNext(out _, out _), Is.False);
         });
     }
 

@@ -1,3 +1,5 @@
+using Content.Client._KS14.SpriteDepth;
+using Content.Shared.Buckle.Components;
 using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.IoC;
@@ -19,6 +21,14 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             dependencies.InjectDependencies(overlay, oneOff: true);
             _overlays.AddOverlay(overlay);
         });
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDepth(Entity<KsFloodFormComponent> ent, ref KsGetDrawDepthEvent args)
+    {
+        if (ent.Comp.Form == FloodForm.Infector && TryComp<BuckleComponent>(ent.Owner, out var buckle) &&
+            buckle.BuckledTo is { } host && HasComp<KsFloodHostComponent>(host))
+            args.RaiseTo((int)Shared.DrawDepth.DrawDepth.OverMobs);
     }
 
     public override void Shutdown()
