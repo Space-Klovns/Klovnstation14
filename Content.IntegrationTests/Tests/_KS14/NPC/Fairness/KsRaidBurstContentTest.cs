@@ -28,31 +28,39 @@ public sealed class KsRaidBurstContentTest : GameTest
         var factory = Pair.Server.EntMan.ComponentFactory;
         var fairnessName = factory.GetComponentName<KsNpcFairnessComponent>();
 
+        // Read on the server thread, asserted (or ignored) on the test's: an ignore raised inside the callback kills the server.
+        var hasModule = false;
+        var regularRounds = 0;
+        var eliteRounds = 0;
+        var redactedResponseRules = 0;
+
         await Pair.Server.WaitPost(() =>
         {
             var hasRegular = protoMan.TryIndex(_regularTrooper, out var regular);
             var hasElite = protoMan.TryIndex(_eliteTrooper, out var elite);
             if (!hasRegular || !hasElite || regular == null || elite == null)
-            {
-                Assert.Ignore("The extraction module is not checked out.");
                 return;
-            }
 
-            Assert.That(GetBurst(regular.Components, fairnessName)?.MaxRounds ?? 0, Is.GreaterThan(0), "the regular NT trooper fires in bursts");
-            Assert.That(GetBurst(elite.Components, fairnessName)?.MaxRounds ?? 0, Is.EqualTo(0), "the NT elite is left as it was");
+            hasModule = true;
+            regularRounds = GetBurst(regular.Components, fairnessName)?.MaxRounds ?? 0;
+            eliteRounds = GetBurst(elite.Components, fairnessName)?.MaxRounds ?? 0;
 
-            var redactedBursts = 0;
             foreach (var prototype in protoMan.EnumeratePrototypes<EntityPrototype>())
             {
                 if (prototype.Abstract || !prototype.TryComp<KsRaidResponseComponent>(out var responseComponent, factory))
                     continue;
 
                 if (GetBurst(responseComponent.ArrivalComponents, fairnessName) is { MaxRounds: > 0 })
-                    redactedBursts++;
+                    redactedResponseRules++;
             }
-
-            Assert.That(redactedBursts, Is.GreaterThan(0), "a response rule's arrival components give the Redacted bursts");
         });
+
+        if (!hasModule)
+            Assert.Ignore("The extraction module is not checked out.");
+
+        Assert.That(regularRounds, Is.GreaterThan(0), "the regular NT trooper fires in bursts");
+        Assert.That(eliteRounds, Is.EqualTo(0), "the NT elite is left as it was");
+        Assert.That(redactedResponseRules, Is.GreaterThan(0), "a response rule's arrival components give the Redacted bursts");
     }
 
     private static KsNpcBurstSettings? GetBurst(ComponentRegistry? registry, string fairnessName)
