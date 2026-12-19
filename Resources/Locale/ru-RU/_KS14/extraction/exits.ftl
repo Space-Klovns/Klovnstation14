@@ -16,3 +16,6 @@ ks-extraction-crate-pad-examine = { $live ->
    *[false] Грузовая площадка закрыта.
 }
 ks-extraction-crate-pad-slot = люлька
+ks-extraction-condition-toll = Плата
+ks-extraction-condition-power = Нужно питание
+ks-extraction-condition-crate = Нужен ящик

@@ -7,7 +7,6 @@ using Content.Shared.Interaction;
 using Content.Shared.Pinpointer;
 using Robust.Shared.Containers;
 using Robust.Shared.GameStates;
-using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -16,7 +15,7 @@ namespace Content.Server._KS14.Extraction.Devices;
 /// <summary>
 ///     Aims the beacon locator at the nearest live extraction beacon on its own map, null where there is none: in the
 ///         hub, or after the raid has closed. Upstream's pinpointer keeps no target of its own for this (its component
-///         name is unset), so this picks it, on the moment a locator is switched on or a raid opens or closes, and
+///         name is unset), so this picks it, of the kind of beacon the locator's mode asks for, on the moment a locator is switched on or a raid opens or closes, and
 ///         every <see cref="KsRaidPinpointerComponent.RetargetInterval"/> besides, because the nearest beacon changes
 ///         as the holder walks. It also keeps every locator's list of live beacons, as they go live or dead, from which
 ///         a client turns the arrow itself (<c>Content.Client</c>'s <c>KsRaidPinpointerSystem</c>); the target and the
@@ -134,14 +133,14 @@ public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSyste
         }
     }
 
-    private List<MapCoordinates> GetLiveBeacons()
+    private List<KsRaidLiveBeacon> GetLiveBeacons()
     {
-        var liveBeacons = new List<MapCoordinates>();
+        var liveBeacons = new List<KsRaidLiveBeacon>();
         var query = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
         while (query.MoveNext(out var pointUid, out var pointComponent, out var pointTransform))
         {
             if (pointComponent.Live)
-                liveBeacons.Add(_transformSystem.GetMapCoordinates(pointUid, pointTransform));
+                liveBeacons.Add(new KsRaidLiveBeacon(_transformSystem.GetMapCoordinates(pointUid, pointTransform), pointComponent.Reliable));
         }
 
         return liveBeacons;
@@ -190,11 +189,11 @@ public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSyste
                 continue;
 
             locatorComponent.NextRetarget = now + locatorComponent.RetargetInterval;
-            _pinpointerSystem.SetTarget((uid, pinpointerComponent), FindNearestLiveBeacon(transformComponent));
+            _pinpointerSystem.SetTarget((uid, pinpointerComponent), FindNearestLiveBeacon(transformComponent, locatorComponent.Mode));
         }
     }
 
-    private EntityUid? FindNearestLiveBeacon(TransformComponent locatorTransform)
+    private EntityUid? FindNearestLiveBeacon(TransformComponent locatorTransform, KsRaidPinpointerMode mode)
     {
         var locatorPosition = _transformSystem.GetWorldPosition(locatorTransform);
         EntityUid? nearestUid = null;
@@ -203,7 +202,7 @@ public sealed partial class KsRaidPinpointerSystem : KsSharedRaidPinpointerSyste
         var query = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
         while (query.MoveNext(out var pointUid, out var pointComponent, out var pointTransform))
         {
-            if (!pointComponent.Live || pointTransform.MapID != locatorTransform.MapID)
+            if (!pointComponent.Live || pointTransform.MapID != locatorTransform.MapID || !Matches(mode, pointComponent.Reliable))
                 continue;
 
             var distance = Vector2.DistanceSquared(_transformSystem.GetWorldPosition(pointTransform), locatorPosition);
