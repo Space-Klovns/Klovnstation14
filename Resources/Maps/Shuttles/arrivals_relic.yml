@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 08/21/2025 00:31:06
-  entityCount: 318
+  entityCount: 340
 maps: []
 grids:
 - 2
@@ -1939,5 +1939,117 @@ entities:
     components:
     - type: Transform
       pos: 10.5,24.5
+      parent: 2
+- proto: KsArrivalsSeatMarker
+  entities:
+  - uid: 319
+    components:
+    - type: Transform
+      pos: 6.5,16.5
+      parent: 2
+  - uid: 320
+    components:
+    - type: Transform
+      pos: 6.5,17.5
+      parent: 2
+  - uid: 321
+    components:
+    - type: Transform
+      pos: 6.5,18.5
+      parent: 2
+  - uid: 322
+    components:
+    - type: Transform
+      pos: 6.5,19.5
+      parent: 2
+  - uid: 323
+    components:
+    - type: Transform
+      pos: 6.5,20.5
+      parent: 2
+  - uid: 324
+    components:
+    - type: Transform
+      pos: 6.5,21.5
+      parent: 2
+  - uid: 325
+    components:
+    - type: Transform
+      pos: 7.5,17.5
+      parent: 2
+  - uid: 326
+    components:
+    - type: Transform
+      pos: 7.5,18.5
+      parent: 2
+  - uid: 327
+    components:
+    - type: Transform
+      pos: 7.5,19.5
+      parent: 2
+  - uid: 328
+    components:
+    - type: Transform
+      pos: 7.5,20.5
+      parent: 2
+  - uid: 329
+    components:
+    - type: Transform
+      pos: 7.5,21.5
+      parent: 2
+  - uid: 330
+    components:
+    - type: Transform
+      pos: 9.5,17.5
+      parent: 2
+  - uid: 331
+    components:
+    - type: Transform
+      pos: 9.5,18.5
+      parent: 2
+  - uid: 332
+    components:
+    - type: Transform
+      pos: 9.5,19.5
+      parent: 2
+  - uid: 333
+    components:
+    - type: Transform
+      pos: 9.5,20.5
+      parent: 2
+  - uid: 334
+    components:
+    - type: Transform
+      pos: 9.5,21.5
+      parent: 2
+  - uid: 335
+    components:
+    - type: Transform
+      pos: 10.5,16.5
+      parent: 2
+  - uid: 336
+    components:
+    - type: Transform
+      pos: 10.5,17.5
+      parent: 2
+  - uid: 337
+    components:
+    - type: Transform
+      pos: 10.5,18.5
+      parent: 2
+  - uid: 338
+    components:
+    - type: Transform
+      pos: 10.5,19.5
+      parent: 2
+  - uid: 339
+    components:
+    - type: Transform
+      pos: 10.5,20.5
+      parent: 2
+  - uid: 340
+    components:
+    - type: Transform
+      pos: 10.5,21.5
       parent: 2
 ...
