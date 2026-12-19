@@ -27,6 +27,7 @@ public sealed class KsNpcBurstTest : GameTest
 
     private readonly string _burstShooter = "KsBurstTestShooter";
     private readonly string _plainShooter = "KsBurstTestPlainShooter";
+    private readonly string _drawShooter = "KsBurstTestDrawShooter";
     private readonly string _gun = "KsBurstTestGun";
 
     private const int BurstRounds = 3;
@@ -77,6 +78,19 @@ public sealed class KsNpcBurstTest : GameTest
       maxRounds: 3
       minPause: 1.5
       maxPause: 1.5
+
+# Draws its burst size and its pause from a range.
+- type: entity
+  parent: KsBurstTestPlainShooter
+  id: KsBurstTestDrawShooter
+  components:
+  - type: KsNpcFairness
+    burst:
+      minRange: 4
+      minRounds: 3
+      maxRounds: 5
+      minPause: 1
+      maxPause: 2
 ";
 
     /// <summary>
@@ -112,6 +126,82 @@ public sealed class KsNpcBurstTest : GameTest
         var shots = await Fire(_burstShooter, MinRange / 2);
         Assert.That(shots.Count, Is.GreaterThanOrEqualTo(8), "it should be firing");
         Assert.That(GroupBursts(shots), Has.Count.EqualTo(1), "no pause inside the minimum range");
+    }
+
+    /// <summary>
+    ///     Each burst has as many rounds as were drawn, between the least and the most, and not always the same number; each pause
+    ///         lasts as long as was drawn, between the least and the most.
+    /// </summary>
+    [Test]
+    public async Task TestBurstSizeAndPauseAreDrawnFromTheirRanges()
+    {
+        await Server.WaitPost(() =>
+        {
+            var system = Server.EntMan.System<KsNpcBurstSystem>();
+            var timing = Server.ResolveDependency<IGameTiming>();
+            var shooterUid = Server.EntMan.Spawn(_drawShooter);
+            var fairness = Server.EntMan.GetComponent<KsNpcFairnessComponent>(shooterUid);
+            var settings = fairness.Burst!;
+
+            var sizes = new HashSet<int>();
+            for (var burst = 0; burst < 40; burst++)
+            {
+                // The rounds of one burst: the round that leaves none left is its last, and the pause begins with it.
+                var rounds = 0;
+                do
+                {
+                    system.NoteShot(shooterUid, MinRange * 2);
+                    rounds++;
+                    Assert.That(rounds, Is.LessThanOrEqualTo(settings.MaxRounds), "the burst should end by its largest size");
+                }
+                while (fairness.BurstRoundsLeft > 0);
+
+                Assert.That(rounds, Is.GreaterThanOrEqualTo(settings.MinRounds));
+                sizes.Add(rounds);
+
+                Assert.That(system.IsPausing(shooterUid, MinRange * 2), Is.True);
+                Assert.That(fairness.BurstPausedUntil - timing.CurTime, Is.InRange(settings.MinPause, settings.MaxPause));
+            }
+
+            Assert.That(sizes, Has.Count.GreaterThan(1), "the burst size should vary");
+            Server.EntMan.DeleteEntity(shooterUid);
+        });
+    }
+
+    /// <summary>
+    ///     A round fired from inside the minimum range ends the burst, and a burst left alone for longer than a pause is over by
+    ///         itself: the next round starts a new one rather than finishing the old.
+    /// </summary>
+    [Test]
+    public async Task TestCloseRangeAndALongGapEndABurst()
+    {
+        var shooterUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            shooterUid = Server.EntMan.Spawn(_burstShooter);
+            var system = Server.EntMan.System<KsNpcBurstSystem>();
+            var fairness = Server.EntMan.GetComponent<KsNpcFairnessComponent>(shooterUid);
+
+            system.NoteShot(shooterUid, MinRange * 2);
+            Assert.That(fairness.BurstRoundsLeft, Is.EqualTo(BurstRounds - 1));
+            system.NoteShot(shooterUid, MinRange / 2);
+            Assert.That(fairness.BurstRoundsLeft, Is.EqualTo(0), "a round up close ends the burst");
+            Assert.That(system.IsPausing(shooterUid, MinRange / 2), Is.False);
+
+            system.NoteShot(shooterUid, MinRange * 2);
+            system.NoteShot(shooterUid, MinRange * 2);
+            Assert.That(fairness.BurstRoundsLeft, Is.EqualTo(BurstRounds - 2));
+        });
+
+        await Pair.RunTicksSync((int) Server.CfgMan.GetCVar(Robust.Shared.CVars.NetTickrate) * 5);
+
+        await Server.WaitPost(() =>
+        {
+            var system = Server.EntMan.System<KsNpcBurstSystem>();
+            var fairness = Server.EntMan.GetComponent<KsNpcFairnessComponent>(shooterUid);
+            system.NoteShot(shooterUid, MinRange * 2);
+            Assert.That(fairness.BurstRoundsLeft, Is.EqualTo(BurstRounds - 1), "after a long gap the round begins a new burst");
+        });
     }
 
     private static List<int> GroupBursts(List<TimeSpan> shots)

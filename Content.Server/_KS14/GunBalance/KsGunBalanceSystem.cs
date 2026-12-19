@@ -76,7 +76,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     {
         if (!ProtoMan.TryIndex(gunId, out var gunPrototype) ||
             !gunPrototype.TryComp<GunComponent>(out var gunComponent, Factory))
-            return new KsGunProfile { GunId = gunId, Unsupported = "not a gun" };
+            return new KsGunProfile { GunId = gunId, Unsupported = KsGunUnsupported.NotAGun };
 
         var coordinates = new EntityCoordinates(GetScratchMap(), 0f, 0f);
         var gunUid = SpawnAtPosition(gunId, coordinates);
@@ -107,10 +107,10 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             }
 
             if (ammoId == null)
-                return new KsGunProfile { GunId = gunId, Unsupported = "comes with no ammo, or fires a hitscan beam" };
+                return new KsGunProfile { GunId = gunId, Unsupported = KsGunUnsupported.NoAmmo };
 
             if (!TryGetAmmo(ammoId.Value, out var ammo))
-                return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = "does not fire a projectile" };
+                return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = KsGunUnsupported.NotAProjectile };
 
             var minAngle = gunComponent.MinAngle;
             var maxAngle = gunComponent.MaxAngle;
@@ -466,7 +466,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     }
 
     /// <summary>
-    ///     A human dressed in <paramref name="armor"/>, made on first use and kept until <see cref="Cleanup"/>.
+    ///     A human dressed in <paramref name="armor"/>, made on first use and kept until the session (<see cref="BeginSession"/>) ends.
     /// </summary>
     private EntityUid GetDummy(KsArmorLoadout armor)
     {
@@ -507,15 +507,29 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Deletes the scratch map and the dummies on it. Called when a command is done, so nothing is left in the world.
+    ///     Starts a piece of work on the scratch map: dispose it when done, and the scratch map and the dummies on it are
+    ///         deleted, so nothing is left in the world (also when what is done in between throws).
     /// </summary>
-    public void Cleanup()
+    public IDisposable BeginSession()
+    {
+        return new Session(this);
+    }
+
+    private void Cleanup()
     {
         _dummies.Clear();
         if (_scratchMapUid is { } mapUid && Exists(mapUid))
             Del(mapUid);
 
         _scratchMapUid = null;
+    }
+
+    private sealed class Session(KsGunBalanceSystem system) : IDisposable
+    {
+        public void Dispose()
+        {
+            system.Cleanup();
+        }
     }
 }
 

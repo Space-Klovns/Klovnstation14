@@ -20,7 +20,7 @@ public sealed record KsGunProfile
     public EntProtoId? ProjectileId { get; init; }
 
     /// <summary>Why this gun cannot be modelled. Null when it can.</summary>
-    public string? Unsupported { get; init; }
+    public KsGunUnsupported? Unsupported { get; init; }
 
     /// <summary>Shots a second, after the semi-automatic cap.</summary>
     public float FireRate { get; init; }
@@ -46,6 +46,21 @@ public sealed record KsGunProfile
     public Angle MaxAngle { get; init; }
     public Angle AngleIncrease { get; init; }
     public Angle AngleDecay { get; init; }
+}
+
+/// <summary>
+///     Why a gun cannot be modelled (<see cref="KsGunProfile.Unsupported"/>).
+/// </summary>
+public enum KsGunUnsupported : byte
+{
+    /// <summary>The prototype has no gun component.</summary>
+    NotAGun,
+
+    /// <summary>It comes with no ammo, or fires a hitscan beam, which gives no round to read.</summary>
+    NoAmmo,
+
+    /// <summary>Its round is not a projectile with damage.</summary>
+    NotAProjectile,
 }
 
 /// <summary>
@@ -105,4 +120,27 @@ public sealed record KsGunScenarioWeights
     ///         to before it multiplies the kill rate. Zero ignores the magazine.
     /// </summary>
     public float EnduranceExponent { get; init; } = 0.5f;
+}
+
+/// <summary>
+///     What a price is worked out from, and the points it is anchored on (<see cref="KsGunBalanceSystem.GetPrice"/>). The
+///         defaults are the shop's: the Mk58 and the pistol magazine are what the fence's older prices were set around.
+/// </summary>
+public sealed record KsGunPriceSettings
+{
+    public EntProtoId AnchorGun { get; init; } = "WeaponPistolMk58";
+    public int AnchorGunPrice { get; init; } = 700;
+    public EntProtoId AnchorMagazine { get; init; } = "MagazinePistol";
+    public int AnchorMagazinePrice { get; init; } = 120;
+
+    /// <summary>The gun whose score is where the curve bends, or null for a single exponent.</summary>
+    public EntProtoId? KneeGun { get; init; } = "WeaponSubMachineGunC20r";
+
+    /// <summary>The exponent up to the knee gun's score (2 reproduces the older Mk58 700 and WT550 2200).</summary>
+    public float Exponent { get; init; } = 2f;
+
+    /// <summary>The exponent above it, so the dearer guns climb faster.</summary>
+    public float UpperExponent { get; init; } = 2.2f;
+
+    public KsGunScenarioWeights Weights { get; init; } = new();
 }

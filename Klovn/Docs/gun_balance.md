@@ -2,7 +2,7 @@
 
 A server console command that works out how guns and rounds do against armour at range, and the scrip prices those
 numbers support. It exists so a price is a calculation anyone can re-run after a gun or round changes, rather than a guess
-nobody can check. Code: `Content.Server/_KS14/GunBalance/`. Locale: `Resources/Locale/<culture>/_KS14/gunbalance/`.
+nobody can check. Code: `Content.Server/_KS14/GunBalance/` (`KsGunBalanceSystem` the numbers, `KsGunBalanceReport` the tables, `KsGunBalanceOptions` the arguments, `KsGunBalanceCommand` the dispatch). Locale: `Resources/Locale/<culture>/_KS14/gunbalance/`.
 
 ## Running it
 

@@ -14,7 +14,13 @@ cmd-ks-gunbalance-saved = Сохранено в { $path } в пользоват�
 cmd-ks-gunbalance-bad-number = «{ $value }» не подходит для параметра { $option }.
 cmd-ks-gunbalance-unknown-prototype = Нет прототипа «{ $id }».
 cmd-ks-gunbalance-bad-anchor = Опорный «{ $id }» посчитать нельзя: это должно быть оружие (или магазин), стреляющее снарядами.
-cmd-ks-gunbalance-ttk-header = Секунды до выведения из строя цели с { $health } здоровья до состояния «{ $state }» (ширина цели { $width } клетки, { $wielded } оружие с бонусом хвата). Скорострельность, разброс, спад урона и перезарядки учтены; «-» значит никогда.
+cmd-ks-gunbalance-ttk-header = Секунды до выведения из строя цели с { $health } здоровья до { $state ->
+    [critical] критического состояния
+   *[dead] смерти
+    } (ширина цели { $width } клетки; оружие с бонусом хвата { $wielded ->
+    [yes] с хватом
+   *[no] без хвата
+    }). Скорострельность, разброс, спад урона и перезарядки учтены; «-» значит никогда.
 cmd-ks-gunbalance-ammo-header = Урон одного нажатия на спуск сквозь каждую броню, без спада урона, все дробинки попадают.
 cmd-ks-gunbalance-mags-header = Цены магазинов пропорциональны переносимому урону, через { $anchor } = { $price }.
 cmd-ks-gunbalance-price-header = Цены по числу убийств в секунду на дальностях и бронях модели, через { $anchor } = { $price }, показатель { $exponent }, выше { $knee } — { $upper }.
@@ -23,3 +29,27 @@ cmd-ks-gunbalance-hint-options = Id и пары параметр=значени�
 cmd-ks-gunbalance-bad-file = «{ $file }» — не простое имя файла.
 cmd-ks-gunbalance-skipped = Пропущено: { $list }
 cmd-ks-gunbalance-bad-knee = Оружие-перегиб «{ $knee }» должно оцениваться выше опорного «{ $anchor }»; knee=none — один показатель степени.
+cmd-ks-gunbalance-col-gun = оружие
+cmd-ks-gunbalance-col-rate = темп
+cmd-ks-gunbalance-col-mag = магазин
+cmd-ks-gunbalance-col-ammo = патрон
+cmd-ks-gunbalance-col-magazine = магазин (id)
+cmd-ks-gunbalance-col-dmg = урон/снаряд
+cmd-ks-gunbalance-col-spread = разброс, °
+cmd-ks-gunbalance-col-falloff = спад урона
+cmd-ks-gunbalance-col-ap = бронебойность %
+cmd-ks-gunbalance-col-note = примечание
+cmd-ks-gunbalance-col-armor = броня
+cmd-ks-gunbalance-col-dmg-hit = урон/попад.
+cmd-ks-gunbalance-col-round = патрон
+cmd-ks-gunbalance-col-pellets = дробинок
+cmd-ks-gunbalance-col-raw = без брони
+cmd-ks-gunbalance-col-carried = переносимый урон
+cmd-ks-gunbalance-col-price = цена
+cmd-ks-gunbalance-col-kills-s = убийств/с
+cmd-ks-gunbalance-col-kills-mag = убийств/маг.
+cmd-ks-gunbalance-col-vs-anchor = к опорному
+cmd-ks-gunbalance-unsupported-not-a-gun = не оружие
+cmd-ks-gunbalance-unsupported-no-ammo = без патронов или стреляет лучом
+cmd-ks-gunbalance-unsupported-not-a-projectile = не стреляет снарядом
+cmd-ks-gunbalance-never-kills = никогда не выводит цель из строя
