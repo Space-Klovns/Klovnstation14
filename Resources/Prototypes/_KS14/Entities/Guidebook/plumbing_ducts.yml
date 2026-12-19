@@ -1,0 +1,53 @@
+# ============================================================================
+# Guidebook Duct Entities
+# ============================================================================
+# Duct prototypes specifically for GuideEntityEmbed display.
+# ============================================================================
+
+- type: entity
+  id: GuidebookPlumbingDuctStraight
+  name: fluid duct
+  suffix: Straight, Guidebook
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+    drawdepth: ThinPipe
+    layers:
+    - state: ductStraight
+
+- type: entity
+  id: GuidebookPlumbingDuctBend
+  name: fluid duct
+  suffix: Bend, Guidebook
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+    drawdepth: ThinPipe
+    layers:
+    - state: ductBend
+
+- type: entity
+  id: GuidebookPlumbingDuctTJunction
+  name: fluid duct
+  suffix: T-Junction, Guidebook
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+    drawdepth: ThinPipe
+    layers:
+    - state: ductTJunction
+
+- type: entity
+  id: GuidebookPlumbingDuctFourway
+  name: fluid duct
+  suffix: Fourway, Guidebook
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+    drawdepth: ThinPipe
+    layers:
+    - state: ductFourway

@@ -12,6 +12,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/duct_straight.png
   mode: ConstructObject
   prototype: PlumbingDuctStraight
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   rotation: User
@@ -23,6 +24,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/duct_bend.png
   mode: ConstructObject
   prototype: PlumbingDuctBend
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   rotation: User
@@ -34,6 +36,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/duct_tjunction.png
   mode: ConstructObject
   prototype: PlumbingDuctTJunction
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   rotation: User
@@ -45,6 +48,21 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/duct_fourway.png
   mode: ConstructObject
   prototype: PlumbingDuctFourway
+  hasLayers: true # KS14: multi-layer plumbing
+  cost: 1
+  delay: 0
+  rotation: User
+  fx: EffectRCDConstruct0
+
+# KS14: fluid duct manifold
+- type: rcd
+  id: PlumbingRpldDuctManifold
+  category: PlumbingDucts
+  sprite:
+    sprite: _KS14/Structures/Piping/Plumbing/duct_manifold.rsi # KS14: plumbers.rsi -> duct_manifold.rsi
+    state: ductManifold # KS14: manifold -> ductManifold
+  mode: ConstructObject
+  prototype: PlumbingDuctManifold
   cost: 1
   delay: 0
   rotation: User
@@ -60,6 +78,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/tank.png
   mode: ConstructObject
   prototype: PlumbingTank
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 2
   delay: 0
   collisionMask: MachineMask
@@ -72,6 +91,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/pipe_input.png
   mode: ConstructObject
   prototype: PlumbingInput
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   collisionMask: MachineMask
@@ -84,6 +104,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/pipe_output.png
   mode: ConstructObject
   prototype: PlumbingOutput
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   collisionMask: MachineMask
@@ -96,6 +117,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/sink.png
   mode: ConstructObject
   prototype: PlumbingSink
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 2
   delay: 0
   collisionMask: MachineMask
@@ -108,6 +130,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/reaction_chamber.png
   mode: ConstructObject
   prototype: PlumbingReactor
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 3
   delay: 0
   collisionMask: MachineMask
@@ -120,6 +143,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/pill_press.png
   mode: ConstructObject
   prototype: PlumbingPillPress
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 3
   delay: 0
   collisionMask: MachineMask
@@ -132,6 +156,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/filter.png
   mode: ConstructObject
   prototype: PlumbingFilter
+  hasLayers: true # KS14: multi-layer plumbing
   mirrorPrototype: PlumbingFilterFlipped
   cost: 1
   delay: 0
@@ -145,6 +170,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/synthesizer.png
   mode: ConstructObject
   prototype: PlumbingSynthesizer
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 2
   delay: 0
   collisionMask: MachineMask
@@ -157,6 +183,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/smart_fridge.png
   mode: ConstructObject
   prototype: PlumbingSmartFridge
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 3
   delay: 0
   collisionMask: MachineMask
@@ -169,6 +196,7 @@
   sprite: /Textures/_Starlight/Interface/Radial/RPLD/drain.png
   mode: ConstructObject
   prototype: PlumbingDrain
+  hasLayers: true # KS14: multi-layer plumbing
   cost: 1
   delay: 0
   collisionMask: MachineMask

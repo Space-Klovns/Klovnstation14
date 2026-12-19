@@ -9,17 +9,29 @@ namespace Content.Shared._Starlight.Plumbing.Components;
 [RegisterComponent]
 public sealed partial class PlumbingConnectorAppearanceComponent : Component
 {
+    // KS14 start: one RSI per pipe layer, like PipeAppearanceComponent, instead of one RSI moved by sprite offsets
     /// <summary>
-    /// Sprite for disconnected (jagged) connectors.
+    /// Sprites for disconnected (jagged) connectors, indexed by pipe layer.
     /// </summary>
     [DataField]
-    public SpriteSpecifier.Rsi Disconnected = new(new("_Starlight/Structures/Piping/Plumbing/plumbers.rsi"), "ductConnector");
+    public SpriteSpecifier.Rsi[] Disconnected =
+    [
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors.rsi"), "ductConnector"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi"), "ductConnector"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi"), "ductConnector"),
+    ];
 
     /// <summary>
-    /// Sprite for connected (smooth) connectors - overlays disconnected state.
+    /// Sprites for connected (smooth) connectors, indexed by pipe layer.
     /// </summary>
     [DataField]
-    public SpriteSpecifier.Rsi Connected = new(new("_Starlight/Structures/Piping/Plumbing/plumbers.rsi"), "ductConnector_connected");
+    public SpriteSpecifier.Rsi[] Connected =
+    [
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors.rsi"), "ductConnector_connected"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi"), "ductConnector_connected"),
+        new(new("_KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi"), "ductConnector_connected"),
+    ];
+    // KS14 end
 
     /// <summary>
     /// Offset from center for connector sprites. Used so jagged ends stick out from under a machine to be visible under big sprites.

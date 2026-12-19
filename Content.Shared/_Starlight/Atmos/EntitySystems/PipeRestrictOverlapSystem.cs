@@ -20,6 +20,7 @@ public sealed partial class PipeRestrictOverlapSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedTransformSystem _xform = default!;
+    [Dependency] private Content.Shared._KS14.Atmos.Piping.KsPipeNodePrototypeSystem _pipeNodePrototype = default!; // KS14: client has no pipe nodes
 
     private readonly List<EntityUid> _anchoredEntities = new();
     private EntityQuery<NodeContainerComponent> _nodeContainerQuery;
@@ -181,9 +182,19 @@ public sealed partial class PipeRestrictOverlapSystem : EntitySystem
         return null;
     }
 
-    private static IEnumerable<(PipeDirection RotatedDirection, AtmosPipeLayer, PipeNodeKind)> GetPipeNodeData(
+    private /* KS14: was static, reads prototype nodes on the client */ IEnumerable<(PipeDirection RotatedDirection, AtmosPipeLayer, PipeNodeKind)> GetPipeNodeData(
         Entity<NodeContainerComponent, TransformComponent> pipe)
     {
+        // KS14 start: node containers are server-only, so the client reads the nodes from the prototype
+        if (pipe.Comp1.Nodes.Count == 0)
+        {
+            foreach (var node in _pipeNodePrototype.GetEntityNodes(pipe.Owner, pipe.Comp2))
+                yield return (node.Direction, node.Layer, node.Kind);
+
+            yield break;
+        }
+        // KS14 end
+
         var rotation = pipe.Comp2.LocalRotation;
 
         foreach (var node in pipe.Comp1.Nodes.Values)

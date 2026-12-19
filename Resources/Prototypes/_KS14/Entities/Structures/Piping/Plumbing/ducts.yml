@@ -1,0 +1,299 @@
+# ============================================================================
+# Plumbing Ducts
+# ============================================================================
+# Ducts allow transport of reagents through the plumbing network.
+# All ducts inherit from PlumbingDuctSansLayers for common components.
+# ============================================================================
+
+# ============================================================================
+# BASE ENTITIES
+# ============================================================================
+
+- type: entity
+  abstract: true
+  parent: BaseItem
+  id: PlumbingDuctSansLayers
+  name: fluid duct
+  description: A duct for transporting reagents through the plumbing network.
+  placement:
+    mode: SnapgridCenter
+  components:
+  - type: Item
+    size: Normal
+  - type: Transform
+    anchored: true
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+    drawdepth: ThinPipe
+  - type: Appearance
+  - type: PipeColorVisuals
+  # The colour is applied by PipeColorVisuals from this component, over whatever the sprite layer says: a default
+  # (white) here would turn the duct and its connection stubs grey.
+  - type: AtmosPipeColor
+    color: "#4169E1"
+  - type: Clickable
+  - type: InteractionOutline
+  - type: CollideOnAnchor
+  - type: Anchorable
+  - type: Pullable
+  - type: Rotatable
+  - type: NodeContainer
+  - type: Tag
+    tags:
+    - PlumbingDuct
+  - type: Physics
+    canCollide: false
+    bodyType: static
+  - type: Damageable
+    damageModifierSet: Metallic
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+          params:
+            volume: -8
+      - !type:DoActsBehavior
+        acts: [Breakage]
+  - type: PipeRestrictOverlap
+  - type: RCDDeconstructable
+    cost: 1
+    delay: 2
+    fx: EffectRCDDeconstruct2
+    rpld: true
+  - type: StaticPrice
+    price: 20
+  - type: KsRcdPlacementNoHint
+
+- type: entity
+  abstract: true
+  parent: PlumbingDuctSansLayers
+  id: PlumbingDuctBase
+  components:
+  - type: AtmosPipeLayers
+    pipeLayersLocked: true
+  # Same mechanism as gas pipes: the server sends the connected directions per layer, the client shows an open
+  # stub over the end cap of each connected side, so connected ducts read as one continuous line.
+  - type: PipeAppearance
+    sprite:
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi, state: ductConnector }
+
+# ============================================================================
+# DUCT VARIANTS
+# ============================================================================
+
+# --------------------------------
+# Straight Duct
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctBase
+  id: !type:CreateVariants
+    values: [ PlumbingDuctStraight, PlumbingDuctStraightAlt1, PlumbingDuctStraightAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: fluid duct
+  suffix: Straight
+  components:
+  - type: NodeContainer
+    nodes:
+      duct:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: Longitudinal
+  - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    layers:
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi ]
+      state: ductStraight
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: Item
+    storedSprite:
+      sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+      state: ductStraight
+    shape:
+    - 0,0,0,2
+
+# --------------------------------
+# Bend Duct
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctBase
+  id: !type:CreateVariants
+    values: [ PlumbingDuctBend, PlumbingDuctBendAlt1, PlumbingDuctBendAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: fluid duct
+  suffix: Bend
+  components:
+  - type: NodeContainer
+    nodes:
+      duct:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: SWBend
+  - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    layers:
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi ]
+      state: ductBend
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: Item
+    size: Small
+    storedSprite:
+      sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+      state: ductBend
+
+# --------------------------------
+# T-Junction Duct
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctBase
+  id: !type:CreateVariants
+    values: [ PlumbingDuctTJunction, PlumbingDuctTJunctionAlt1, PlumbingDuctTJunctionAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: fluid duct
+  suffix: T-Junction
+  components:
+  - type: NodeContainer
+    nodes:
+      duct:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: TSouth
+  - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    layers:
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi ]
+      state: ductTJunction
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: Item
+    storedSprite:
+      sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+      state: ductTJunction
+
+# --------------------------------
+# Fourway Duct
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctBase
+  id: !type:CreateVariants
+    values: [ PlumbingDuctFourway, PlumbingDuctFourwayAlt1, PlumbingDuctFourwayAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
+  name: fluid duct
+  suffix: Fourway
+  components:
+  - type: NodeContainer
+    nodes:
+      duct:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: Fourway
+  - type: Sprite
+    drawdepth: !type:CreateVariants
+      values: [ ThinPipe, ThinPipeAlt1, ThinPipeAlt2 ]
+    layers:
+    - sprite: !type:CreateVariants
+        values: [ _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi ]
+      state: ductFourway
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
+  - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
+  - type: Item
+    size: Small
+    storedSprite:
+      sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi
+      state: ductFourway
+
+# --------------------------------
+# Fluid Duct Manifold
+# --------------------------------
+- type: entity
+  parent: PlumbingDuctSansLayers
+  id: PlumbingDuctManifold
+  name: fluid duct manifold
+  description: Allows fluid ducts of different layers to be connected together.
+  components:
+  - type: Sprite
+    sprite: _KS14/Structures/Piping/Plumbing/duct_manifold.rsi
+    drawdepth: FloorObjects
+    layers:
+    - state: ductManifold
+      map: [ "enum.PipeVisualLayers.Pipe" ]
+      color: "#4169E1"
+  - type: NodeContainer
+    nodes:
+      south0:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 0
+      south1:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 1
+      south2:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: South
+        pipeLayer: 2
+      north0:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 0
+      north1:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 1
+      north2:
+        !type:PlumbingNode
+        nodeGroupID: Plumbing
+        pipeDirection: North
+        pipeLayer: 2
+  # Nodes sit on all three layers, so the connection stubs are shown per layer, same as GasPipeManifold. No
+  # AtmosPipeLayers here: it would move every plumbing node onto one layer.
+  - type: PipeAppearance
+    fixedPipeLayers: 3
+    sprite:
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi, state: ductConnector }
+  - type: KsFluidDuctManifold
