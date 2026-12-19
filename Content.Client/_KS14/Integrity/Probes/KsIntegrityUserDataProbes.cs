@@ -120,6 +120,10 @@ internal sealed class KsIntegrityUserDataOpenMissingProbe : KsIntegrityUserDataP
 
         try
         {
+            // A file left there by an earlier run that never tidied up opens on any client: it proves nothing.
+            if (context.Surface.UserDataExists(path))
+                return;
+
             string? streamTypeName;
             using (var stream = context.Surface.UserDataOpen(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

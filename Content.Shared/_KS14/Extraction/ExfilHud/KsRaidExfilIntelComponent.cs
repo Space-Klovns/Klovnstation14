@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.Extraction.ExfilHud;
 ///         (<see cref="SendOnlyToOwner"/>): what one contractor has found is no one else's to read. Added, kept up to
 ///         date and removed by the server as the player enters and leaves a raid map; nothing here is saved.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true)]
 [Access(typeof(KsSharedRaidExfilIntelSystem))]
 public sealed partial class KsRaidExfilIntelComponent : Component
 {
