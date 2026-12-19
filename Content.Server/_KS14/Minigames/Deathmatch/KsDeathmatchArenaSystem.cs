@@ -27,6 +27,7 @@ public sealed partial class KsDeathmatchArenaSystem : EntitySystem
         }
 
         EnsureComp<KsDeathmatchArenaComponent>(map.Value).Lobby = lobby;
+        EnsureComp<KsDeathmatchArenaMapComponent>(map.Value);
         return map.Value.Owner;
     }
 

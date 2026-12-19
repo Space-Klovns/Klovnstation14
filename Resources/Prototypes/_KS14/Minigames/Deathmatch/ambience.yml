@@ -1,0 +1,8 @@
+# The player is on the map of a running deathmatch arena. For ambient music prototypes to use.
+- type: rules
+  id: KsInDeathmatchArena
+  rules:
+  - !type:MapFitsWhitelistRule
+    whitelist:
+      components:
+      - KsDeathmatchArenaMap
