@@ -41,6 +41,7 @@ public sealed partial class MappingManager : IPostInjectInit
 
     private const string FavoritesPath = "/mapping_editor_favorites.yml";
     private partial void InitializeGridScreenshotExport();
+    private partial void InitializeStackSave(); // KS14
 
     public void PostInject()
     {
@@ -57,6 +58,7 @@ public sealed partial class MappingManager : IPostInjectInit
 
         _zstd = new ZStdCompressionContext();
 #endif
+        InitializeStackSave(); // KS14
     }
 
     private void OnMappingSaveMap(MappingSaveMapMessage message)
@@ -64,6 +66,8 @@ public sealed partial class MappingManager : IPostInjectInit
 #if !FULL_RELEASE
         try
         {
+            // KS14 start: the authorisation and the sending are shared with the stack save
+            /*
             if (!_players.TryGetSessionByChannel(message.MsgChannel, out var session) ||
                 !_admin.IsAdmin(session, true) ||
                 !_admin.HasAdminFlag(session, AdminFlags.Host) ||
@@ -86,6 +90,12 @@ public sealed partial class MappingManager : IPostInjectInit
                 Yml = writer.ToString()
             };
             _net.ServerSendMessage(msg, message.MsgChannel);
+            */
+            if (!TryGetSavingMap(message.MsgChannel, out var mapUid))
+                return;
+
+            SendMapData(message.MsgChannel, [mapUid]);
+            // KS14 end
         }
         catch (Exception e)
         {

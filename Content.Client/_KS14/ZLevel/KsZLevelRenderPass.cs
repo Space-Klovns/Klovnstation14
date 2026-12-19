@@ -16,8 +16,9 @@ public static class KsZLevelRenderPass
     public static bool LowerLevel { get; internal set; }
 
     /// <summary>
-    ///     Whether a z-level is being rendered only to capture its light and floor for the z-level below. The floor is
-    ///         read from the colour image's alpha, so anything that writes alpha where there's no floor must skip it.
+    ///     Whether a z-level is being rendered to be composited by its alpha: to capture its light and floor for the
+    ///         z-level below, or as a mapper's translucent preview of another level. Either reads the colour image's alpha
+    ///         as where the level has something, so anything that writes alpha where there's nothing must skip it.
     /// </summary>
     public static bool Capture { get; internal set; }
 }

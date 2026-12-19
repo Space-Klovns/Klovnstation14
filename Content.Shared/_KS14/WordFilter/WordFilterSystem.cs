@@ -10,13 +10,15 @@ namespace Content.Shared._KS14.WordFilter;
 ///     Matches <see cref="WordFilterPrototype"/>s against chat text and replaces what they find.
 /// </summary>
 /// <remarks>
-///     Each filter is run against three forms of the message:
+///     Each filter is run against five forms of the message:
 ///     <list type="bullet">
 ///         <item>the raw text, so a pattern may still rely on punctuation;</item>
 ///         <item>a Latin skeleton: lowercased, accents and zero-width characters dropped, Cyrillic and Greek
 ///             look-alikes and leetspeak turned into Latin letters, punctuation inside a word dropped
 ///             (<c>n.i-g</c>) and runs of single spaced-out letters joined (<c>n i g</c>);</item>
-///         <item>a Cyrillic skeleton built the same way, with Latin look-alikes turned into Cyrillic.</item>
+///         <item>a Cyrillic skeleton built the same way, with Latin look-alikes turned into Cyrillic;</item>
+///         <item>both skeletons again with words of one or two letters joined to their neighbours (<c>ra pe</c>,
+///             <c>rap e</c>).</item>
 ///     </list>
 ///     Every skeleton character remembers the span of the original text it came from, so a match is replaced
 ///     in the original message: the player's own spelling, punctuation and script survive everywhere else.
@@ -56,6 +58,16 @@ public sealed partial class WordFilterSystem : EntitySystem
     {
         { '!', 'i' }, { '|', 'l' }, { '+', 't' },
     };
+
+    /// <summary>
+    ///     The longest word the fragment-joined skeleton glues to its neighbours.
+    /// </summary>
+    private const int MaxFragmentLength = 2;
+
+    /// <summary>
+    ///     The most tokens the fragment-joined skeleton glues into one word.
+    /// </summary>
+    private const int MaxFragmentRun = 3;
 
     private readonly Dictionary<WordFilterCategory, List<WordFilterCacheDatum>> _cache = [];
 
@@ -97,14 +109,17 @@ public sealed partial class WordFilterSystem : EntitySystem
         if (string.IsNullOrEmpty(message) || !_cache.TryGetValue(category, out var cacheData))
             return false;
 
-        var latin = BuildSkeleton(message, latin: true);
-        var cyrillic = BuildSkeleton(message, latin: false);
+        var skeletons = BuildSkeletons(message);
         foreach (var cacheDatum in cacheData)
         {
-            if (cacheDatum.Matcher.IsMatch(message) ||
-                cacheDatum.Matcher.IsMatch(latin.Text) ||
-                cacheDatum.Matcher.IsMatch(cyrillic.Text))
+            if (cacheDatum.Matcher.IsMatch(message))
                 return true;
+
+            foreach (var skeleton in skeletons)
+            {
+                if (cacheDatum.Matcher.IsMatch(skeleton.Text))
+                    return true;
+            }
         }
 
         return false;
@@ -120,14 +135,12 @@ public sealed partial class WordFilterSystem : EntitySystem
             return false;
 
         var oldMessage = message;
-        Skeleton? latin = null;
-        Skeleton? cyrillic = null;
+        Skeleton[]? skeletons = null;
         var spans = new List<(int Start, int End)>();
 
         foreach (var cacheDatum in cacheData)
         {
-            latin ??= BuildSkeleton(message, latin: true);
-            cyrillic ??= BuildSkeleton(message, latin: false);
+            skeletons ??= BuildSkeletons(message);
 
             spans.Clear();
             foreach (Match match in cacheDatum.Matcher.Matches(message))
@@ -136,8 +149,8 @@ public sealed partial class WordFilterSystem : EntitySystem
                     spans.Add((match.Index, match.Index + match.Length));
             }
 
-            CollectSkeletonMatches(cacheDatum.Matcher, latin, spans);
-            CollectSkeletonMatches(cacheDatum.Matcher, cyrillic, spans);
+            foreach (var skeleton in skeletons)
+                CollectSkeletonMatches(cacheDatum.Matcher, skeleton, spans);
 
             if (spans.Count == 0)
                 continue;
@@ -145,8 +158,7 @@ public sealed partial class WordFilterSystem : EntitySystem
             message = ReplaceSpans(message, spans, cacheDatum);
 
             // The text changed, so the skeletons are rebuilt for the next filter.
-            latin = null;
-            cyrillic = null;
+            skeletons = null;
         }
 
         return oldMessage != message;
@@ -222,7 +234,26 @@ public sealed partial class WordFilterSystem : EntitySystem
     /// <summary>
     ///     Builds a normalised form of the message for matching. See the class remarks.
     /// </summary>
-    private static Skeleton BuildSkeleton(string message, bool latin)
+    /// <summary>
+    ///     Latin and Cyrillic skeletons, each once as written and once with short fragments joined to their
+    ///         neighbours (<c>ra pe</c>, <c>rap e</c>).
+    /// </summary>
+    private static Skeleton[] BuildSkeletons(string message)
+    {
+        return
+        [
+            BuildSkeleton(message, latin: true, joinFragments: false),
+            BuildSkeleton(message, latin: false, joinFragments: false),
+            BuildSkeleton(message, latin: true, joinFragments: true),
+            BuildSkeleton(message, latin: false, joinFragments: true),
+        ];
+    }
+
+    /// <param name="joinFragments">
+    ///     Instead of the words as written, write every run of up to <see cref="MaxFragmentRun"/> words where each
+    ///         join touches a word of at most <see cref="MaxFragmentLength"/> letters, as a word of its own.
+    /// </param>
+    private static Skeleton BuildSkeleton(string message, bool latin, bool joinFragments)
     {
         // 1. Map each original character to zero or one normalised characters, remembering where it came from.
         var units = new List<(char Character, bool IsLetter, bool IsSpace, int Start, int End)>(message.Length);
@@ -301,35 +332,62 @@ public sealed partial class WordFilterSystem : EntitySystem
                 current = null;
         }
 
-        // 3. Join runs of single-letter words (n i g g e r), then write the skeleton out.
+        // 3. Join runs of single-letter words (n i g g e r) into tokens.
+        var tokens = new List<List<int>>(words.Count);
+        for (var w = 0; w < words.Count; w++)
+        {
+            var joined = w > 0 && words[w].Count == 1 && words[w - 1].Count == 1 &&
+                (IsSingleRun(words, w - 1) || IsSingleRun(words, w));
+
+            if (joined)
+                tokens[^1].AddRange(words[w]);
+            else
+                tokens.Add(new List<int>(words[w]));
+        }
+
+        // 4. Write the skeleton out: the tokens themselves, or every short run of tokens glued at fragments.
         var text = new StringBuilder(message.Length);
         var starts = new List<int>(message.Length);
         var ends = new List<int>(message.Length);
 
-        void AppendSpace(int originalIndex)
+        void AppendToken(int first, int last)
         {
-            text.Append(' ');
-            starts.Add(originalIndex);
-            ends.Add(originalIndex);
-        }
-
-        for (var w = 0; w < words.Count; w++)
-        {
-            if (w > 0)
+            if (text.Length > 0)
             {
-                var joined = words[w].Count == 1 && words[w - 1].Count == 1 &&
-                    (IsSingleRun(words, w - 1) || IsSingleRun(words, w));
-
-                if (!joined)
-                    AppendSpace(units[words[w][0]].Start);
+                var originalIndex = units[tokens[first][0]].Start;
+                text.Append(' ');
+                starts.Add(originalIndex);
+                ends.Add(originalIndex);
             }
 
-            foreach (var unitIndex in words[w])
+            for (var t = first; t <= last; t++)
             {
-                var unit = units[unitIndex];
-                text.Append(unit.Character);
-                starts.Add(unit.Start);
-                ends.Add(unit.End);
+                foreach (var unitIndex in tokens[t])
+                {
+                    var unit = units[unitIndex];
+                    text.Append(unit.Character);
+                    starts.Add(unit.Start);
+                    ends.Add(unit.End);
+                }
+            }
+        }
+
+        for (var t = 0; t < tokens.Count; t++)
+        {
+            if (!joinFragments)
+            {
+                AppendToken(t, t);
+                continue;
+            }
+
+            // Each glued run is its own word, so filters bounded by \b still see where it starts and ends:
+            //      "will ra pe you" gives "willra willrape rape rapeyou peyou", not "willrapeyou".
+            for (var last = t + 1; last < tokens.Count && last - t < MaxFragmentRun; last++)
+            {
+                if (tokens[last].Count > MaxFragmentLength && tokens[last - 1].Count > MaxFragmentLength)
+                    break;
+
+                AppendToken(t, last);
             }
         }
 

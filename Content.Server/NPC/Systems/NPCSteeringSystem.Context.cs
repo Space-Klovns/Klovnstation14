@@ -382,11 +382,11 @@ public sealed partial class NPCSteeringSystem
         }
 
         var input = direction.Normalized();
+        input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var tickMovement = moveSpeed * frameTime;
 
         // We have the input in world terms but need to convert it back to what movercontroller is doing.
         input = offsetRot.RotateVec(input);
-        input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var norm = input.Normalized();
         var weight = MapValue(direction.Length(), tickMovement * 0.5f, tickMovement * 0.75f);
 
@@ -451,7 +451,9 @@ public sealed partial class NPCSteeringSystem
     /// the target turns the velocity slowly when the mob can only accelerate slowly, weightless above all: drifting
     /// sideways past a path node, shoved by a squadmate say, it goes round and round the node, never inside the tile it
     /// has to reach, and a new path starts with the same node. On its feet it accelerates ten times as fast, and this
-    /// changes little but cutting corners a little tighter.
+    /// changes little but cutting corners a little tighter. Both are in world terms: the body's velocity is, as the mover
+    /// turns its input by the grid's rotation before accelerating, so this goes before <c>input</c> is turned the other
+    /// way. After it, on a turned grid, the whole velocity counted as drift, and the NPC steered against its own walking.
     /// </summary>
     private static Vector2 KsCancelDrift(Vector2 toTarget, Vector2 velocity, float moveSpeed)
     {

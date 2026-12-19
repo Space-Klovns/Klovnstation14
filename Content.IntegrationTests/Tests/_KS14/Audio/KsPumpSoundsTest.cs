@@ -1,5 +1,7 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Atmos;
 using Content.Server.NodeContainer.EntitySystems;
@@ -35,6 +37,24 @@ public sealed class KsPumpSoundsTest : GameTest
     private static readonly ProtoId<KsContinuousSoundPrototype> PumpActive = "KsPumpActive";
     private static readonly EntProtoId PressurePump = "GasPressurePump";
     private static readonly EntProtoId VolumePump = "GasVolumePump";
+
+    private int SecondsToTicks(TimeSpan time) => (int)Math.Ceiling(time.TotalSeconds * SGameTiming.TickRate);
+
+    private async Task WaitForPumpClips(EntityUid uid, string[] expected, string why)
+    {
+        // Let a stopped loop finish fading out; derive the bound from the prototype rather than its tuning.
+        var timeoutTicks = SecondsToTicks(SProtoMan.Index(PumpActive).FadeOut * 2) + 30;
+        List<string> clips = new();
+        for (var elapsed = 0; elapsed < timeoutTicks; elapsed += 3)
+        {
+            await Pair.RunTicksSync(3);
+            await Client.WaitPost(() => clips = ClientPumpClips(uid));
+            if (clips.Count == expected.Length && clips.All(expected.Contains))
+                return;
+        }
+
+        Assert.Fail($"{why}: expected [{string.Join(", ", expected)}], got [{string.Join(", ", clips)}] after {timeoutTicks} ticks");
+    }
 
     private static void FillNitrogen(GasMixture mixture, float pressure)
     {
@@ -192,11 +212,7 @@ public sealed class KsPumpSoundsTest : GameTest
             Check(uid, idle: true, active: false, "volume pump blocked");
         });
 
-        await Pair.RunTicksSync(3);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(ClientPumpClips(uid), Is.EquivalentTo(new[] { IdleFile }), "client hears the idle loop after blocking");
-        });
+        await WaitForPumpClips(uid, new[] { IdleFile }, "client hears the idle loop after blocking");
 
         await Server.WaitAssertion(() =>
         {
@@ -218,10 +234,6 @@ public sealed class KsPumpSoundsTest : GameTest
             Check(uid, idle: false, active: false, "volume pump leaving atmosphere");
         });
 
-        await Pair.RunTicksSync(3);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(ClientPumpClips(uid), Is.Empty, "the client stops the pump loop when the pump stops");
-        });
+        await WaitForPumpClips(uid, Array.Empty<string>(), "the client stops the pump loop when the pump stops");
     }
 }
