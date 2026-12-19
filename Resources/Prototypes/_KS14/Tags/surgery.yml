@@ -3,3 +3,44 @@
 
 - type: Tag
   id: KsSurgeryMainBrainExposed
+
+# Which tool a surgery tray shows on itself
+
+- type: Tag
+  id: KsSurgeryTrayScalpel
+
+- type: Tag
+  id: KsSurgeryTrayHemostat
+
+- type: Tag
+  id: KsSurgeryTrayRetractor
+
+- type: Tag
+  id: KsSurgeryTrayCautery
+
+- type: Tag
+  id: KsSurgeryTraySaw
+
+- type: Tag
+  id: KsSurgeryTrayDrill
+
+- type: Tag
+  id: KsSurgeryTrayScalpelAdvanced
+
+- type: Tag
+  id: KsSurgeryTrayRetractorAdvanced
+
+- type: Tag
+  id: KsSurgeryTrayCauteryAdvanced
+
+- type: Tag
+  id: KsSurgeryTrayScalpelAlien
+
+- type: Tag
+  id: KsSurgeryTrayHemostatAlien
+
+- type: Tag
+  id: KsSurgeryTrayCauteryAlien
+
+- type: Tag
+  id: KsSurgeryTraySawAlien

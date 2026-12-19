@@ -14,6 +14,7 @@ namespace Content.Shared.Labels.EntitySystems;
 
 public abstract partial class SharedHandLabelerSystem : EntitySystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] protected SharedUserInterfaceSystem UserInterfaceSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private LabelSystem _labelSystem = default!;
@@ -135,6 +136,11 @@ public abstract partial class SharedHandLabelerSystem : EntitySystem
 
     private void OnHandLabelerLabelChanged(EntityUid uid, HandLabelerComponent handLabeler, HandLabelerLabelChangedMessage args)
     {
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Label))
+            return;
+        // KS14 end
+
         var label = args.Label.Trim();
         handLabeler.AssignedLabel = label[..Math.Min(handLabeler.MaxLabelChars, label.Length)];
         UpdateUI((uid, handLabeler));

@@ -30,6 +30,9 @@ namespace Content.Server._KS14.NPC.Perception;
 /// <param name="SeenLight">How lit it looked when last seen, after the NPC's dark vision: 1 within
 ///     <see cref="NpcPerceptionComponent.ProximityRange"/>, NaN if seeing it did not need the light (it was moving fast).
 ///     Read it through <see cref="NpcPerceptionSystem.GetSeenLight"/>, which works it out when it is missing.</param>
+/// <param name="LostDistance">How far the NPC stood from <paramref name="LastKnownCoordinates"/> as it lost sight of it, so
+///     that whether it was lost near or far does not change as the NPC wanders afterwards. NaN for one never lost from sight,
+///     only called out, or lost on another map.</param>
 public record struct NpcContact(
     NpcContactState State,
     TimeSpan FirstSeen,
@@ -43,4 +46,5 @@ public record struct NpcContact(
     bool ObserverWasMoving = false,
     TimeSpan RevealedUntil = default,
     NpcContactTraits Traits = NpcContactTraits.None,
-    float SeenLight = float.NaN);
+    float SeenLight = float.NaN,
+    float LostDistance = float.NaN);

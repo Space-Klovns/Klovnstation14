@@ -9,6 +9,7 @@ namespace Content.Shared._KS14.Carrying;
 ///     tgstation's fireman carry, without its need for an aggressive grab.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
+[Access(typeof(KsFiremanCarrySystem))]
 public sealed partial class KsFiremanCarrierComponent : Component
 {
     /// <summary>

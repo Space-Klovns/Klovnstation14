@@ -219,7 +219,8 @@ public sealed class KsNpcFunnelTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(fightingLeftAt, Is.Not.Null.And.LessThanOrEqualTo(300), "with a hostile down the corridor, it should be out of it within five seconds");
-            Assert.That(controlLeftAt is null || controlLeftAt > fightingLeftAt, "and before the one that does not know funnels");
+            // Not strictly before: the control may step out for cover too, and both can be first seen out on the same sample.
+            Assert.That(controlLeftAt is null || controlLeftAt >= fightingLeftAt, "and no later than the one that does not know funnels");
             Assert.That(controlInside, Is.GreaterThan(fightingInside), "spending less of the run in it");
         });
     }

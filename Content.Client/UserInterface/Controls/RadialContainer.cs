@@ -5,7 +5,7 @@ using System.Numerics;
 namespace Content.Client.UserInterface.Controls;
 
 [Virtual]
-public class RadialContainer : LayoutContainer
+public partial /* KS14: made partial, see .Klovn.Expand.cs */ class RadialContainer : LayoutContainer
 {
     /// <summary>
     /// Increment of radius per child element to be rendered.
@@ -102,7 +102,7 @@ public class RadialContainer : LayoutContainer
         var childCount = children.Count();
 
         // Add padding from the center at higher child counts so they don't overlap.
-        CalculatedRadius = InitialRadius + (childCount * RadiusIncrement);
+        CalculatedRadius = (InitialRadius + (childCount * RadiusIncrement)) * KsExpandFactor /* KS14: grows from the centre as it opens */;
 
         var isAntiClockwise = RadialAlignment == RAlignment.AntiClockwise;
 

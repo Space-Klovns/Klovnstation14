@@ -1,0 +1,14 @@
+- files: ["rev_engine.ogg", "generic_shove.ogg", "generic_hit_heavy.ogg", "glass_shatter_1.ogg", "glass_shatter_2.ogg", "glass_shatter_3.ogg", "carhorn.ogg"]
+  license: "CC-BY-NC-SA-3.0"
+  copyright: "Taken from https://github.com/goonstation/goonstation at commit 5dba6ce442f180916cab9e3dfe32bd97c91a52e1, converted to mono for Klovnstation 14"
+  source: "https://github.com/goonstation/goonstation/tree/5dba6ce442f180916cab9e3dfe32bd97c91a52e1/sound"
+
+- files: ["crash1.ogg", "crash2.ogg", "crashpins.ogg", "ram1.ogg", "ram2.ogg", "ram3.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from https://github.com/tgstation/tgstation at commit 0797cd8b58f862b195b5843c502d5bfcae3742df, converted to mono for Klovnstation 14"
+  source: "https://github.com/tgstation/tgstation/tree/0797cd8b58f862b195b5843c502d5bfcae3742df/sound/vehicles/clown_car"
+
+- files: ["cartoon_splat.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from https://github.com/tgstation/tgstation at commit 0797cd8b58f862b195b5843c502d5bfcae3742df, converted to mono for Klovnstation 14"
+  source: "https://github.com/tgstation/tgstation/blob/0797cd8b58f862b195b5843c502d5bfcae3742df/sound/effects/cartoon_sfx/cartoon_splat.ogg"

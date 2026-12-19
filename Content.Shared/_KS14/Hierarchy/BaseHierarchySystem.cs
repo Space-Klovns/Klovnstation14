@@ -80,11 +80,13 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
 
     private void OnElementRemovedFromHierarchy(Entity<THierarchyComp> parentHierarchyEntity, ref EntRemovedFromContainerMessage args)
     {
+        // An element whose component went first, as a client may apply it, left the hierarchy then (OnElementShutdown).
         if (args.Container.ID != ContainerId ||
-            TerminatingOrDeleted(parentHierarchyEntity.Owner))
+            TerminatingOrDeleted(parentHierarchyEntity.Owner) ||
+            !ElementQuery.TryGetComponent(args.Entity, out var elementComponent))
             return;
 
-        UpdateElementChildrenNewHierarchy((args.Entity, ElementQuery.GetComponent(args.Entity)), null);
+        UpdateElementChildrenNewHierarchy((args.Entity, elementComponent), null);
     }
 
     private void OnElementRemovedFromElement(Entity<TElementComp> parentElementEntity, ref EntRemovedFromContainerMessage args)
@@ -99,17 +101,27 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
 
         if (parentElementEntity.Comp.HierarchyUid is { } hierarchyUid &&
             HierarchyQuery.HasComponent(hierarchyUid) &&
-            !TerminatingOrDeleted(hierarchyUid))
-            UpdateElementChildrenNewHierarchy((args.Entity, ElementQuery.GetComponent(args.Entity)), null);
+            !TerminatingOrDeleted(hierarchyUid) &&
+            ElementQuery.TryGetComponent(args.Entity, out var elementComponent))
+            UpdateElementChildrenNewHierarchy((args.Entity, elementComponent), null);
     }
 
     private void OnElementGotInsertedIntoContainer(Entity<TElementComp> elementEntity, ref EntGotInsertedIntoContainerMessage args)
     {
-        if (args.Container.ID != ContainerId)
+        JoinContainer(elementEntity, args.Container);
+    }
+
+    /// <summary>
+    ///     Takes an element in <paramref name="container"/> into the hierarchy that container belongs to, if it is a
+    ///         hierarchy container.
+    /// </summary>
+    private void JoinContainer(Entity<TElementComp> elementEntity, BaseContainer container)
+    {
+        if (container.ID != ContainerId)
             return;
 
         elementEntity.Comp.Container = ContainerSystem.EnsureContainer<Container>(elementEntity.Owner, ContainerId);
-        var newParentUid = args.Container.Owner;
+        var newParentUid = container.Owner;
         if (HierarchyQuery.HasComponent(newParentUid)) // use new hierarchy parent as hierarchy
         {
             if (newParentUid == elementEntity.Comp.HierarchyUid)
@@ -119,7 +131,8 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
         }
         else if (ElementQuery.TryGetComponent(newParentUid, out var newElementParentComponent)) // use hierarchy of new element parent
         {
-            if (newParentUid == newElementParentComponent.HierarchyUid)
+            if (newParentUid == newElementParentComponent.HierarchyUid ||
+                newElementParentComponent.ChildUids.Contains(elementEntity.Owner)) // already taken in, when it was made an element
                 return;
 
             UpdateElementChildrenNewHierarchy(elementEntity, newElementParentComponent.HierarchyUid);
@@ -148,6 +161,11 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
     private void OnElementInit(Entity<TElementComp> elementEntity, ref ComponentInit args)
     {
         elementEntity.Comp.Container = ContainerSystem.EnsureContainer<Container>(elementEntity.Owner, ContainerId);
+
+        // Made an element while already inside a hierarchy, as an item turned into an organ in place: the client can
+        // get the container's state before the component's, so nothing else would add it.
+        if (ContainerSystem.TryGetContainingContainer(elementEntity.Owner, out var container))
+            JoinContainer(elementEntity, container);
     }
 
     private void OnElementShutdown(Entity<TElementComp> elementEntity, ref ComponentShutdown args)
@@ -155,10 +173,21 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
         if (elementEntity.Comp.HierarchyUid is not { } hierarchyUid)
             return;
 
-        if (TerminatingOrDeleted(hierarchyUid))
+        if (TerminatingOrDeleted(hierarchyUid) ||
+            !HierarchyQuery.TryGetComponent(hierarchyUid, out var hierarchyComponent))
             return;
 
-        HierarchyQuery.GetComponent(hierarchyUid).RecursiveChildUids.Remove(elementEntity);
+        // The component going while the element is still in the hierarchy, as a client may apply it in the same state
+        //      as the element leaving, takes the element out properly. One being deleted left on terminating.
+        if (!TerminatingOrDeleted(elementEntity.Owner) &&
+            hierarchyComponent.RecursiveChildUids.Contains(elementEntity))
+        {
+            RemoveElementFromHierarchy((hierarchyUid, hierarchyComponent), elementEntity);
+            elementEntity.Comp.HierarchyUid = null;
+            return;
+        }
+
+        hierarchyComponent.RecursiveChildUids.Remove(elementEntity);
         // Removal from any parent element (if present) is handled by containers and whatnot
     }
 

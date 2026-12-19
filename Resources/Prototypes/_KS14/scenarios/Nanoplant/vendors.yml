@@ -34,6 +34,8 @@
       entries:
       - id: DefibrillatorCompact
         amount: 2
+      - id: KsSurgicalOmnitool
+        amount: 2
       - id: ScenarioNightVisionGogglesBasic
         amount: 1
 
@@ -79,6 +81,8 @@
       - id: EmpGrenade
         amount: 2
       - id: DefibrillatorCompact
+        amount: 2
+      - id: KsSurgicalOmnitoolSyndicate
         amount: 2
       - id: ScenarioNightVisionGogglesBasic
         amount: 1

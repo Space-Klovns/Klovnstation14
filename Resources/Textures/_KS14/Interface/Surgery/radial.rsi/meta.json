@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation. saw_bones and mend_incision, and incise_organs under insert, at https://github.com/tgstation/tgstation/blob/11ed7844ebea648f021cb59f823df0d3bccaa921/icons/hud/surgery_radial.dmi; the zone overlays and insert's arrow (arrow_large_still) at https://github.com/tgstation/tgstation/blob/d08cd9dbee72c1e78d814232b9d53d5fb54d8cf8/icons/hud/screen_gen.dmi; the doll under the zones (zone_sel) at https://github.com/tgstation/tgstation/blob/038707f0b1dec77bce817a2ccb804419547b86b0/icons/hud/screen_midnight.dmi. Combined for KS14; zone_hand_* and zone_foot_* are the bottom of the arm and leg zones.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "saw_bones"
+    },
+    {
+      "name": "mend_incision"
+    },
+    {
+      "name": "insert"
+    },
+    {
+      "name": "zone_head"
+    },
+    {
+      "name": "zone_chest"
+    },
+    {
+      "name": "zone_arm_left"
+    },
+    {
+      "name": "zone_arm_right"
+    },
+    {
+      "name": "zone_hand_left"
+    },
+    {
+      "name": "zone_hand_right"
+    },
+    {
+      "name": "zone_leg_left"
+    },
+    {
+      "name": "zone_leg_right"
+    },
+    {
+      "name": "zone_foot_left"
+    },
+    {
+      "name": "zone_foot_right"
+    }
+  ]
+}

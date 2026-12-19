@@ -6,6 +6,7 @@ using Content.Client._KS14.Sprite;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Gravity;
 using Content.Shared._KS14.Carrying;
+using Content.Shared._KS14.Grab;
 using Content.Shared._Trauma.Hands;
 using Content.Shared.Alert;
 using Content.Shared.Buckle;
@@ -39,8 +40,8 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Grab;
 
 /// <summary>
-///     Fireman carry: dragging someone held in an aggressive grab, lying down, onto yourself lifts them after a
-///         do-after; dropping the hand or wriggling free puts them down.
+///     Fireman carry: dragging someone lying down onto yourself lifts them after a do-after, grabbed or not;
+///         dropping the hand or wriggling free puts them down.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsFiremanCarrySystem))]
@@ -67,8 +68,8 @@ public sealed class KsFiremanCarryTest : GameTest
             var gravityComponent = SEntMan.EnsureComponent<GravityComponent>(testMap.Grid.Owner);
             SEntMan.System<GravitySystem>().EnableGravity(testMap.Grid.Owner, gravityComponent);
 
-            carrierUid = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            victimUid = SEntMan.SpawnEntity("MobHuman", new EntityCoordinates(testMap.Grid, 1.5f, 0.5f));
+            carrierUid = SEntMan.SpawnAttachedTo("MobHuman", new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            victimUid = SEntMan.SpawnAttachedTo("MobHuman", new EntityCoordinates(testMap.Grid, 1.5f, 0.5f));
         });
 
         await Pair.RunTicksSync(5);
@@ -85,8 +86,8 @@ public sealed class KsFiremanCarryTest : GameTest
 
         if (grab)
         {
-            // A pull tightens only after a second.
-            await RunSeconds(1);
+            var upgradeCooldown = SEntMan.GetComponent<KsGrabberComponent>(carrierUid).UpgradeCooldown.TotalSeconds;
+            await RunSeconds(upgradeCooldown);
             await Server.WaitPost(() => SEntMan.System<PullingSystem>().TogglePull(victimUid, carrierUid));
         }
 
@@ -163,15 +164,13 @@ public sealed class KsFiremanCarryTest : GameTest
             Assert.That(SEntMan.GetComponent<PhysicsComponent>(victimUid).CanCollide, Is.False, "Someone carried must not collide.");
             Assert.That(SEntMan.GetComponent<PullableComponent>(victimUid).Puller, Is.Null, "The carry must replace the grab.");
             var hands = SEntMan.System<SharedHandsSystem>();
+            var handsNeeded = SEntMan.GetComponent<KsFiremanCarrierComponent>(carrierUid).HandsNeeded;
             Assert.That(hands.EnumerateHeld(carrierUid).Count(held =>
                 SEntMan.TryGetComponent<VirtualItemComponent>(held, out var virtualItem) && virtualItem.BlockingEntity == victimUid),
-                Is.EqualTo(2), "The carry must take both hands.");
+                Is.EqualTo(handsNeeded), "The carry must take the hands it needs.");
         });
     }
 
-    /// <summary>
-    ///     Alt-clicking someone held and lying down offers the carry as the default alternative action.
-    /// </summary>
     /// <summary>
     ///     A lift under way is called off as soon as it stops being possible, not left to run out and then fail.
     /// </summary>
@@ -283,7 +282,7 @@ public sealed class KsFiremanCarryTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
-            var bedUid = SEntMan.SpawnEntity(Bed, SEntMan.GetComponent<TransformComponent>(victimUid).Coordinates);
+            var bedUid = SEntMan.SpawnAttachedTo(Bed, SEntMan.GetComponent<TransformComponent>(victimUid).Coordinates);
             var buckleSystem = SEntMan.System<SharedBuckleSystem>();
             Assert.That(buckleSystem.TryBuckle(victimUid, victimUid, bedUid), "This test needs the victim buckled.");
             Assert.That(SEntMan.System<StandingStateSystem>().IsDown(victimUid),

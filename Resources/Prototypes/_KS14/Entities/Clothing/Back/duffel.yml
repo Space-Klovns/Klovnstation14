@@ -1,0 +1,29 @@
+# tg's duffel bags that have no counterpart here.
+
+- type: entity
+  parent: ClothingBackpackDuffel
+  id: KsClothingBackpackDuffelChiefMedical
+  name: chief medical officer's duffel bag
+  description: A large duffel bag for handling the duties of the entire medical department at once.
+  components:
+  - type: Sprite
+    sprite: _KS14/Clothing/Back/Duffels/chief_medical.rsi
+
+- type: entity
+  parent: ClothingBackpackDuffel
+  id: KsClothingBackpackDuffelDrone
+  name: drone duffel bag
+  description: A large duffel bag for holding tools and hats.
+  components:
+  - type: Sprite
+    sprite: _KS14/Clothing/Back/Duffels/drone.rsi
+
+# tg's living duffel bag eats food; this one only looks the part.
+- type: entity
+  parent: ClothingBackpackDuffel
+  id: KsClothingBackpackDuffelCursed
+  name: living duffel bag
+  description: A clown duffel bag with teeth. Whatever lived in it has long since gone quiet.
+  components:
+  - type: Sprite
+    sprite: _KS14/Clothing/Back/Duffels/cursed.rsi

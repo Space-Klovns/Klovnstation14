@@ -23,6 +23,11 @@ public sealed partial class MeleeWeaponSystem
         if (!Timing.IsFirstTimePredicted)
             return;
 
+        // KS14 start: a held-out weapon stays drawn instead of lunging every hit
+        if (_holdOutMelee.TryHandleLunge(user, weapon, angle, localPos, animation))
+            return;
+        // KS14 end
+
         var lunge = GetLungeAnimation(localPos);
 
         // Stop any existing lunges on the user.
@@ -47,9 +52,12 @@ public sealed partial class MeleeWeaponSystem
         var offset = 1f;
 
         var spriteRotation = Angle.Zero;
+        var ksSweep = false; // KS14
         if (arcComponent.Animation != WeaponArcAnimation.None
             && TryComp(weapon, out MeleeWeaponComponent? meleeWeaponComponent))
         {
+            ksSweep = _ksSweepCombo.IsSweepArc(weapon, angle, meleeWeaponComponent.Angle); // KS14: a held sweep lunges with its own arc, not the weapon's
+
             if (user != weapon
                 && TryComp(weapon, out SpriteComponent? weaponSpriteComponent))
                 _sprite.CopySprite((weapon, weaponSpriteComponent), (animationUid, sprite));
@@ -72,6 +80,15 @@ public sealed partial class MeleeWeaponSystem
             case WeaponArcAnimation.Slash:
                 track = EnsureComp<TrackUserComponent>(animationUid);
                 track.User = user;
+
+                // KS14 start: a held sweep swings across slowly enough to follow
+                if (ksSweep)
+                {
+                    _animation.Play(animationUid, Content.Client._KS14.Weapons.Melee.KsSweepComboVisuals.GetSweepAnimation(sprite.Rotation, angle, spriteRotation, offset, sprite.Color), SlashAnimationKey);
+                    break;
+                }
+                // KS14 end
+
                 _animation.Play(animationUid, GetSlashAnimation((animationUid, sprite), angle, spriteRotation, length, offset), SlashAnimationKey);
                 if (arcComponent.Fadeout)
                     _animation.Play(animationUid, GetFadeAnimation(sprite, length * 0.5f, length + 0.15f), FadeAnimationKey);
