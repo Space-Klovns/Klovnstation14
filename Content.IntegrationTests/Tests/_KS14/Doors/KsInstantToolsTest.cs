@@ -6,12 +6,14 @@ using Content.Shared._KS14.Doors;
 using Content.Shared._KS14.Doors.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
 using Content.Shared.Wires;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Doors;
@@ -26,6 +28,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     private const string Drill = "PowerDrill";
     private const string Jaws = "JawsOfLife";
     private const string FireAxe = "FireAxe";
+    private static readonly ProtoId<ToolQualityPrototype> AnchoringQuality = "Anchoring";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -73,7 +76,7 @@ public sealed class KsInstantToolsTest : InteractionTest
         {
             var toolSystem = SEntMan.System<SharedToolSystem>();
             var uid = ToServer(drill);
-            while (!toolSystem.HasQuality(uid, "Anchoring"))
+            while (!toolSystem.HasQuality(uid, AnchoringQuality))
             {
                 toolSystem.CycleMultipleTool(uid);
             }

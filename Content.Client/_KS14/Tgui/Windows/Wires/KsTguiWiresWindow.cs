@@ -11,7 +11,7 @@ namespace Content.Client._KS14.Tgui.Windows.Wires;
 ///     The wire panel in a tgui window: the stock panel's wires (click a wire to cut or mend it, its contacts to pulse it)
 ///         and its status lights, under tgui's title bar and in Sections.
 /// </summary>
-public sealed class KsTguiWiresWindow : FancyWindow
+public sealed partial class KsTguiWiresWindow : FancyWindow
 {
     [Dependency] private IResourceCache _resourceCache = default!;
 

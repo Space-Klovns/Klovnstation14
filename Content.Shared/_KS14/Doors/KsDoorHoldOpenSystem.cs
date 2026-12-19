@@ -19,7 +19,7 @@ namespace Content.Shared._KS14.Doors;
 ///     Lets a crowbar hold a door or firelock open: the door refuses to close while the holder stays next to
 ///         it with the crowbar in hand.
 /// </summary>
-public sealed class KsDoorHoldOpenSystem : EntitySystem
+public sealed partial class KsDoorHoldOpenSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actionBlocker = default!;
     [Dependency] private INetManager _net = default!;
@@ -59,7 +59,7 @@ public sealed class KsDoorHoldOpenSystem : EntitySystem
             args.Verbs.Add(new AlternativeVerb
             {
                 Text = Loc.GetString("ks-door-hold-open-verb-release"),
-                Act = () => Release(ent.Owner, predicted: true),
+                Act = () => Release(ent.Owner),
             });
             return;
         }
@@ -98,7 +98,7 @@ public sealed class KsDoorHoldOpenSystem : EntitySystem
         held.Tool = tool;
         Dirty(door, held);
 
-        _popup.PopupPredicted(KsPopupMessage.Create("ks-door-hold-open-start", ("door", door)),
+        _popup.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-start", ("door", door)),
             KsPopupMessage.Create("ks-door-hold-open-start-others", ("user", user), ("door", door)),
             door,
             user);
@@ -107,8 +107,7 @@ public sealed class KsDoorHoldOpenSystem : EntitySystem
     /// <summary>
     ///     Let go of a held door. A firelock holding back a hazard shuts again.
     /// </summary>
-    /// <param name="predicted">Whether the holder's client is predicting this, as when they use the verb.</param>
-    public void Release(Entity<KsDoorHeldOpenComponent?> ent, bool predicted = false)
+    public void Release(Entity<KsDoorHeldOpenComponent?> ent)
     {
         if (!Resolve(ent, ref ent.Comp, false))
             return;
@@ -117,13 +116,7 @@ public sealed class KsDoorHoldOpenSystem : EntitySystem
         RemComp<KsDoorHeldOpenComponent>(ent);
 
         if (Exists(holder))
-        {
-            var message = KsPopupMessage.Create("ks-door-hold-open-release", ("door", ent.Owner));
-            if (predicted)
-                _popup.PopupClient(message, ent, holder);
-            else
-                _popup.PopupEntity(message, ent, holder);
-        }
+            _popup.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-release", ("door", ent.Owner)), ent, holder);
 
         if (TryComp<FirelockComponent>(ent, out var firelock) && firelock.IsLocked)
             _door.TryClose(ent);

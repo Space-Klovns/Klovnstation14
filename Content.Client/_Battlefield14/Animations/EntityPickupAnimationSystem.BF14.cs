@@ -3,6 +3,7 @@ using Robust.Client.Animations;
 using Robust.Client.GameObjects;
 using Robust.Shared.Animations;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Spawners;
 using static Robust.Client.Animations.AnimationTrackProperty;
@@ -14,6 +15,8 @@ public sealed partial class EntityPickupAnimationSystem
     [Dependency] private IRobustRandom _random = default!;
 
     private const string AnimationKey = "fancy_pickup_anim";
+
+    private static readonly EntProtoId ClonePrototype = "clientsideclone"; // KS14: was a string literal at the spawn
 
     /// <summary>
     /// Scale the clone starts at.
@@ -98,7 +101,7 @@ public sealed partial class EntityPickupAnimationSystem
             end.Y += SameTileLiftY;
         }
 
-        var clone = SpawnAttachedTo("clientsideclone", initial.WithPosition(start)); // KS14: was Spawn, which is obsolete
+        var clone = SpawnAttachedTo(ClonePrototype, initial.WithPosition(start)); // KS14: was Spawn, which is obsolete
         EnsureComp<EntityPickupAnimationComponent>(clone);
         _metaData.SetEntityName(clone, metadata.EntityName);
 

@@ -44,7 +44,7 @@ public sealed class KsTguiWiresWindowTest : GameTest
         await Client.WaitPost(() =>
         {
             var entityManager = Client.EntMan;
-            var owner = entityManager.SpawnEntity(null, new Robust.Shared.Map.MapCoordinates(0f, 0f, Robust.Shared.Map.MapId.Nullspace));
+            var owner = entityManager.Spawn(null, new Robust.Shared.Map.MapCoordinates(0f, 0f, Robust.Shared.Map.MapId.Nullspace));
             bui = new WiresBoundUserInterface(owner, WiresUiKey.Key);
             typeof(BoundUserInterface).GetMethod("Open", Any)!.Invoke(bui, null);
             typeof(BoundUserInterface).GetMethod("UpdateState", Any)!.Invoke(bui, [State(firstCut: false)]);
