@@ -3710,3 +3710,13 @@ Entries:
       message: Level up / Level down mapping keybinds (unbound by default).
   id: 308
   time: '2026-12-19T11:33:31.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the ks_gunbalance admin/server command for gun time-to-kill and
+        price tables.
+    - type: Tweak
+      message: Extraction NT troopers and the Redacted now fire in bursts at range.
+  id: 309
+  time: '2026-12-19T11:35:07.0000000+00:00'
