@@ -130,6 +130,8 @@ public sealed class KsDescriptionStyleTest : GameTest
         ["KsPersonnelShieldGenEnabled"] = ModulePending,
         ["KsWeaponMinigunEliteOperative"] = ModulePending,
         ["KsWeaponRifleLecterXL8EliteOperative"] = ModulePending,
+        ["KsWeaponRifleLecterXL8EliteOperativeRaid"] = ModulePending, // inherits KsWeaponRifleLecterXL8EliteOperative's
+        ["KsWeaponRifleLecterXL8RedactedRaid"] = ModulePending, // inherits KsWeaponRifleLecterXL8Redacted's
         ["KsWeaponShotgunBulldogBreacher"] = ModulePending,
         ["KsWeaponShotgunBulldogFieldCommander"] = ModulePending,
         ["KsWeaponSniperHristovFieldCommander"] = ModulePending,

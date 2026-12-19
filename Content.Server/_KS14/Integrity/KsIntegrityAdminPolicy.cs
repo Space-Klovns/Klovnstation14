@@ -244,8 +244,10 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
             var changed = false;
             if (IsExempt(session))
             {
-                // Also drops what was found before the rank loaded, or before a promotion.
-                record = Forget(session);
+                // Also drops what was found before the rank loaded, or before a promotion. Only when there is
+                //      something to drop: this runs every second for every admin.
+                if (HoldsAnything(record))
+                    record = Forget(session);
             }
             else if (record.PendingEvidence.Count > 0 && IsReady(session))
             {
@@ -262,6 +264,16 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
             record.LastStatus = status;
             StatusChanged?.Invoke(session);
         }
+    }
+
+    private static bool HoldsAnything(PlayerRecord record)
+    {
+        return record.Worst != KsIntegrityStatus.Pending
+               || record.Answered
+               || record.Unanswered > 0
+               || record.Evidence.Count > 0
+               || record.Announced.Count > 0
+               || record.PendingEvidence.Count > 0;
     }
 
     void IKsIntegrityPolicy.Forget(ICommonSession session)

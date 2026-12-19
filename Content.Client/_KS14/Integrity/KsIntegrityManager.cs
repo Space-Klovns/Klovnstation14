@@ -27,7 +27,7 @@ internal sealed partial class KsIntegrityManager
     /// <summary>
     ///     How long the probes a challenge asks for may take before the report is sent without the rest.
     /// </summary>
-    private static readonly TimeSpan ChallengeDeadline = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan ChallengeDeadline = TimeSpan.FromSeconds(KsIntegrityProtocol.ChallengeDeadlineSeconds);
 
     /// <summary>
     ///     The shortest time between two reports nobody asked for.

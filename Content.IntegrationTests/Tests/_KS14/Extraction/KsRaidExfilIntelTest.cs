@@ -214,6 +214,38 @@ public sealed class KsRaidExfilIntelTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A point found after the panel first drew is shown on it: the client is told the rows changed, and makes them
+    ///         again.
+    /// </summary>
+    [Test]
+    public async Task PanelFollowsAPointFoundLater()
+    {
+        await SetUp();
+
+        var revisionBefore = 0;
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True, "precondition: the panel has something to show");
+            Assert.That(view.Rows.Count(row => row.State != KsRaidExfilStatus.Unknown), Is.EqualTo(1), "precondition: one point found");
+            revisionBefore = view.Revision;
+        });
+
+        await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[1]).Coordinates));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(RowOf(ServerEntries(_watcherUid), _points[1]).Status, Is.Not.EqualTo(KsRaidExfilStatus.Unknown), "precondition: the server has the second point found");
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.Revision, Is.GreaterThan(revisionBefore), "the panel is told the rows changed");
+                Assert.That(view.Rows.Count(row => row.State != KsRaidExfilStatus.Unknown), Is.EqualTo(2), "and shows both points as found");
+            });
+        });
+    }
+
     [Test]
     public async Task LeavingTheRaidMapTakesTheRowsAway()
     {
