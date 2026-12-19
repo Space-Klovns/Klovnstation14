@@ -61,6 +61,8 @@ public sealed class KsWordFilterTest : GameTest
     [TestCase("Привет, как дела.", "Привет, как дела.")]
     [TestCase("zorbles and a zorbleman", "zorbles and a zorbleman")]
     [TestCase("a zor ble", "a zor ble")]
+    [TestCase("zorbl e is here", "friend is here")]
+    [TestCase("hey zo rble!", "hey friend!")]
     public async Task FiltersAndKeepsTheRest(string input, string expected)
     {
         await Server.WaitAssertion(() =>
@@ -77,6 +79,12 @@ public sealed class KsWordFilterTest : GameTest
     [TestCase("say q w o p", true)]
     [TestCase("QW0P", true)]
     [TestCase("qwoppy", false)]
+    [TestCase("qw op", true)]
+    [TestCase("qwo p", true)]
+    [TestCase("q wop", true)]
+    [TestCase("i said qw op!", true)]
+    [TestCase("qw oppy", false)]
+    [TestCase("a qwoppy day", false)]
     public async Task Prohibited(string input, bool expected)
     {
         await Server.WaitAssertion(() =>

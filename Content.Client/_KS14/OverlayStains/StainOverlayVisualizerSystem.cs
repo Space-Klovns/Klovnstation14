@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.IoC;
 using Robust.Client.Graphics;
@@ -34,6 +35,6 @@ public sealed partial class StainOverlayVisualizerSystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<StainOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<StainOverlay>();
     }
 }

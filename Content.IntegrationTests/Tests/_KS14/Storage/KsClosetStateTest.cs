@@ -1,11 +1,8 @@
 #nullable enable
-using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using Content.Client._KS14.Storage.ClosetDoor;
 using Content.Client.Storage.Visualizers;
 using Content.IntegrationTests.Fixtures;
-using NUnit.Framework;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -20,6 +17,7 @@ namespace Content.IntegrationTests.Tests._KS14.Storage;
 ///         in tests unless asked, and asking costs a fresh pair.
 /// </remarks>
 [TestFixture]
+[TestOf(typeof(KsClosetDoorSystem))]
 public sealed class KsClosetStateTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, PreloadClientResources = true };

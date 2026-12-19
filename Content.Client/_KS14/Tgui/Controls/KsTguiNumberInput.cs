@@ -47,6 +47,11 @@ public sealed class KsTguiNumberInput : Control
     private const float DragHoldSeconds = 0.25f;
     private const float DragStartPixels = 4f;
 
+    /// <summary>
+    ///     How opaque the box is while disabled, as <see cref="KsTguiSlider"/> is.
+    /// </summary>
+    private const float DisabledOpacity = 0.5f;
+
     private static readonly XColor Background = XColor.FromHex("#0D0D0D");
     private static readonly XColor BorderIdle = XColor.FromHex("#6392C2");
 
@@ -291,6 +296,7 @@ public sealed class KsTguiNumberInput : Control
         set
         {
             _disabled = value;
+            Modulate = value ? XColor.White.WithAlpha(DisabledOpacity) : XColor.White;
             if (value && _editing)
                 Cancel();
         }

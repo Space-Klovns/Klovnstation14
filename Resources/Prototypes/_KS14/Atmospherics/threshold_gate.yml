@@ -1,7 +1,10 @@
 # Lets gas and liquid through one way while its inlet passes its temperature band, its pressure threshold, or both.
 - type: entity
   parent: GasBinaryBase
-  id: KsThresholdGate
+  id: !type:CreateVariants
+    values: [ KsThresholdGate, KsThresholdGateAlt1, KsThresholdGateAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   name: threshold gate
   description: A gate that lets gas and liquid through, one way, while its input is within the temperature limits and at or above the pressure you set, or either one of them.
   placement:
@@ -17,22 +20,22 @@
     visibleLayers:
     - enum.SubfloorLayers.FirstLayer
   - type: Sprite
-    sprite: _KS14/Structures/Piping/Atmospherics/temperature_gate.rsi
+    sprite: !type:CreateVariants
+      values: [ _KS14/Structures/Piping/Atmospherics/temperature_gate.rsi, _KS14/Structures/Piping/Atmospherics/temperature_gate_alt1.rsi, _KS14/Structures/Piping/Atmospherics/temperature_gate_alt2.rsi ]
     layers:
-    - sprite: Structures/Piping/Atmospherics/pipe.rsi
+    - sprite: !type:CreateVariants
+        values: [ Structures/Piping/Atmospherics/pipe.rsi, Structures/Piping/Atmospherics/pipe_alt1.rsi, Structures/Piping/Atmospherics/pipe_alt2.rsi ]
       state: pipeStraight
       map: [ "enum.PipeVisualLayers.Pipe" ]
     - state: off
       map: [ "enum.SubfloorLayers.FirstLayer" ]
   - type: AtmosPipeLayers
+    pipeLayer: !type:CreateVariants
+      values: [ 0, 1, 2 ]
     spriteRsiPaths:
       Primary: _KS14/Structures/Piping/Atmospherics/temperature_gate.rsi
       Secondary: _KS14/Structures/Piping/Atmospherics/temperature_gate_alt1.rsi
       Tertiary: _KS14/Structures/Piping/Atmospherics/temperature_gate_alt2.rsi
-    alternativePrototypes:
-      Primary: KsThresholdGate
-      Secondary: KsThresholdGateAlt1
-      Tertiary: KsThresholdGateAlt2
   - type: Appearance
   - type: GenericVisualizer
     visuals:
@@ -57,122 +60,30 @@
     - KsFluidDevices
 
 - type: entity
-  parent: [ GasPipeLayerAlt1, KsThresholdGate ]
-  id: KsThresholdGateAlt1
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _KS14/Structures/Piping/Atmospherics/temperature_gate_alt1.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt1.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: off
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-
-- type: entity
-  parent: [ GasPipeLayerAlt2, KsThresholdGate ]
-  id: KsThresholdGateAlt2
-  categories: [ HideSpawnMenu ]
-  components:
-  - type: Sprite
-    sprite: _KS14/Structures/Piping/Atmospherics/temperature_gate_alt2.rsi
-    layers:
-    - sprite: Structures/Piping/Atmospherics/pipe_alt2.rsi
-      state: pipeStraight
-      map: [ "enum.PipeVisualLayers.Pipe" ]
-    - state: off
-      map: [ "enum.SubfloorLayers.FirstLayer" ]
-
-- type: entity
-  parent: KsThresholdGate
-  id: KsThresholdGateTemperature
-  categories: [ HideSpawnMenu ]
+  parent: !type:CreateVariants
+    values: [ KsThresholdGate, KsThresholdGateAlt1, KsThresholdGateAlt2 ]
+  id: !type:CreateVariants
+    values: [ KsThresholdGateTemperature, KsThresholdGateTemperatureAlt1, KsThresholdGateTemperatureAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ HideSpawnMenu ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   suffix: Temperature only
   components:
   - type: KsThresholdGate
     allowedCriteria: Temperature
     criteria: Temperature
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGateTemperature
-      Secondary: KsThresholdGateTemperatureAlt1
-      Tertiary: KsThresholdGateTemperatureAlt2
 
 - type: entity
-  parent: KsThresholdGateAlt1
-  id: KsThresholdGateTemperatureAlt1
-  categories: [ HideSpawnMenu ]
-  suffix: Temperature only
-  components:
-  - type: KsThresholdGate
-    allowedCriteria: Temperature
-    criteria: Temperature
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGateTemperature
-      Secondary: KsThresholdGateTemperatureAlt1
-      Tertiary: KsThresholdGateTemperatureAlt2
-
-- type: entity
-  parent: KsThresholdGateAlt2
-  id: KsThresholdGateTemperatureAlt2
-  categories: [ HideSpawnMenu ]
-  suffix: Temperature only
-  components:
-  - type: KsThresholdGate
-    allowedCriteria: Temperature
-    criteria: Temperature
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGateTemperature
-      Secondary: KsThresholdGateTemperatureAlt1
-      Tertiary: KsThresholdGateTemperatureAlt2
-
-- type: entity
-  parent: KsThresholdGate
-  id: KsThresholdGatePressure
-  categories: [ HideSpawnMenu ]
+  parent: !type:CreateVariants
+    values: [ KsThresholdGate, KsThresholdGateAlt1, KsThresholdGateAlt2 ]
+  id: !type:CreateVariants
+    values: [ KsThresholdGatePressure, KsThresholdGatePressureAlt1, KsThresholdGatePressureAlt2 ]
+  categories: !type:CreateVariants
+    sequences: [ [ HideSpawnMenu ], [ HideSpawnMenu ], [ HideSpawnMenu ] ]
   suffix: Pressure only
   components:
   - type: KsThresholdGate
     allowedCriteria: Pressure
     criteria: Pressure
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGatePressure
-      Secondary: KsThresholdGatePressureAlt1
-      Tertiary: KsThresholdGatePressureAlt2
-
-- type: entity
-  parent: KsThresholdGateAlt1
-  id: KsThresholdGatePressureAlt1
-  categories: [ HideSpawnMenu ]
-  suffix: Pressure only
-  components:
-  - type: KsThresholdGate
-    allowedCriteria: Pressure
-    criteria: Pressure
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGatePressure
-      Secondary: KsThresholdGatePressureAlt1
-      Tertiary: KsThresholdGatePressureAlt2
-
-- type: entity
-  parent: KsThresholdGateAlt2
-  id: KsThresholdGatePressureAlt2
-  categories: [ HideSpawnMenu ]
-  suffix: Pressure only
-  components:
-  - type: KsThresholdGate
-    allowedCriteria: Pressure
-    criteria: Pressure
-  - type: AtmosPipeLayers
-    alternativePrototypes:
-      Primary: KsThresholdGatePressure
-      Secondary: KsThresholdGatePressureAlt1
-      Tertiary: KsThresholdGatePressureAlt2
 
 - type: rcd
   id: KsThresholdGate

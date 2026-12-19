@@ -37,6 +37,9 @@
                 <!-- KS14: tgstation's throw and resist buttons beside the hotbar -->
                 <CheckBox Name="CombatHudButtonsEnabled"
                           Text="{Loc 'ks-ui-options-combat-hud-buttons'}"/>
+                <!-- KS14: the pulse timer on the extraction raid's exfil panel -->
+                <CheckBox Name="ExtractionPulseTimerEnabled"
+                          Text="{Loc 'ks-ui-options-extraction-pulse-timer'}"/>
                 <CheckBox Name="ActionFoldersEnabled"
                           Text="{Loc 'ks-ui-options-action-folders'}"/>
                 <CheckBox Name="ActionLayoutPersistenceEnabled"

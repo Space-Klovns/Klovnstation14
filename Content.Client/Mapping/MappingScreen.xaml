@@ -65,6 +65,10 @@
                                                       ToolTip="{Loc 'mapping-flip-tooltip'}" />
                         <mapping:MappingActionsButton Name="Visibility" Access="Public" ToggleMode="False"
                                                       ToolTip="{Loc 'ks-mapping-visibility-tooltip'}" /> <!-- Eclipsion: mapping visibility -->
+                        <!-- KS14 start: z-level mapping window -->
+                        <mapping:MappingActionsButton Name="ZLevels" Access="Public" ToggleMode="False"
+                                                      ToolTip="{Loc 'ks-zlevel-mapping-tooltip'}" />
+                        <!-- KS14 end -->
                         <mapping:MappingActionsButton Name="FixGridAtmos" Access="Public"
                                                       ToolTip="{Loc 'mapping-fixgridatmos-tooltip'}" />
                         <mapping:MappingActionsButton Name="RemoveGrid" Access="Public"

@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.SupplyPod;
 using Robust.Client.Graphics;
@@ -56,6 +57,6 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<SupplyPodOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<SupplyPodOverlay>();
     }
 }

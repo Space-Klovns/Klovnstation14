@@ -1,6 +1,7 @@
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Shared._KS14.Extraction.Npcs;
 using Content.Shared._KS14.Extraction.Themes;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
@@ -123,11 +124,15 @@ public sealed partial class KsRaidPopulationSystem
     /// <summary>
     ///     Ghost roles are never offered on a raid map (what the dungeon and the spawners make is not ours to hold
     ///         back), and every NPC on it is awake, so it acts the moment the raid opens, or at once if it came later.
+    ///         Every mob among them takes the raid's damage multiplier, whoever put it there.
     /// </summary>
     public void PrepareNpc(EntityUid uid)
     {
         RemComp<GhostRoleComponent>(uid);
         RemComp<GhostTakeoverAvailableComponent>(uid);
+
+        if (HasComp<MobStateComponent>(uid))
+            EnsureComp<KsRaidNpcDamageComponent>(uid);
 
         if (TryComp<HTNComponent>(uid, out var htnComponent))
             _npcSystem.WakeNPC(uid, component: htnComponent);

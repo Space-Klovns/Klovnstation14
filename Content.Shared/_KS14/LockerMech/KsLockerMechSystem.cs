@@ -12,6 +12,7 @@ using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Stunnable;
 using Content.Shared.Vehicle.Systems;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -19,6 +20,7 @@ using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.LockerMech;
 
@@ -28,6 +30,8 @@ namespace Content.Shared._KS14.LockerMech;
 /// </summary>
 public sealed partial class KsLockerMechSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedMechSystem _mechSystem = default!;
     [Dependency] private SharedGravitySystem _gravitySystem = default!;
@@ -91,6 +95,11 @@ public sealed partial class KsLockerMechSystem : EntitySystem
             return;
 
         // ---- Predicted (client + server): the pilot's instant feel ----
+        var toppleVector = _transformSystem.ToMapCoordinates(landing).Position - _transformSystem.GetWorldPosition(entity.Owner);
+        entity.Comp.ToppledAt = _gameTiming.CurTime;
+        entity.Comp.ToppleDirection = toppleVector.ToAngle();
+        Dirty(entity);
+
         _transformSystem.SetCoordinates(entity.Owner, landing);
         // Snap the teleport: the client render-lerps any sub-2-tile move, so restart the lerp from the
         // landed position and reset the velocity, otherwise the mech slides part-way back toward the
@@ -100,6 +109,9 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         var transform = Transform(entity.Owner);
         transform.ActivelyLerping = false;
         _transformSystem.SetLocalPositionRotation(entity.Owner, transform.LocalPosition, transform.LocalRotation, transform);
+
+        // At the landing rather than on the mech, so a miss that destroys the mech doesn't cut the crash off.
+        _audioSystem.PlayPredicted(entity.Comp.ToppleSound, landing, ev.User);
 
         // ---- Server-authoritative: self-stun + victims ----
         if (!_net.IsServer)

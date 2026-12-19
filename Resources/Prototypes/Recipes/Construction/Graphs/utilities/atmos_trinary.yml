@@ -1,5 +1,10 @@
+# KS14 start: ported from upstream space-wizards/space-station-14 PR 44507 (pipe-layer variantization via
+# CreateVariants, AtmosPipeLayers.pipeLayer, AlignAtmosPipeLayers placement; the hand-written Alt1/Alt2 prototypes
+# and alt_layers.yml are gone). Prefer upstream's version of this file when merging; see Klovn/Docs/plumbing.md.
+# KS14 end
 - type: constructionGraph
-  id: GasTrinary
+  id: !type:CreateVariants
+    values: [ GasTrinary, GasTrinaryAlt1, GasTrinaryAlt2 ]
   start: start
   graph:
   - node: start
@@ -51,7 +56,8 @@
 
   # Filter
   - node: filter
-    entity: GasFilter
+    entity: !type:CreateVariants
+      values: [ GasFilter, GasFilterAlt1, GasFilterAlt2 ]
     edges:
     - to: start
       conditions:
@@ -67,7 +73,8 @@
         doAfter: 1
 
   - node: filterflipped
-    entity: GasFilterFlipped
+    entity: !type:CreateVariants
+      values: [ GasFilterFlipped, GasFilterFlippedAlt1, GasFilterFlippedAlt2 ]
     edges:
     - to: start
       conditions:
@@ -84,7 +91,8 @@
 
   # Mixer
   - node: mixer
-    entity: GasMixer
+    entity: !type:CreateVariants
+      values: [ GasMixer, GasMixerAlt1, GasMixerAlt2 ]
     edges:
     - to: start
       conditions:
@@ -100,7 +108,8 @@
         doAfter: 1
 
   - node: mixerflipped
-    entity: GasMixerFlipped
+    entity: !type:CreateVariants
+      values: [ GasMixerFlipped, GasMixerFlippedAlt1, GasMixerFlippedAlt2 ]
     edges:
     - to: start
       conditions:
@@ -116,7 +125,8 @@
         doAfter: 1
 
   - node: pneumaticvalve
-    entity: PressureControlledValve
+    entity: !type:CreateVariants
+      values: [ PressureControlledValve, PressureControlledValveAlt1, PressureControlledValveAlt2 ]
     edges:
     - to: start
       conditions:
@@ -133,7 +143,8 @@
 
   # Molar mixer - KS14
   - node: molarmixer
-    entity: MolarMixer
+    entity: !type:CreateVariants
+      values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
     edges:
     - to: start
       conditions:
@@ -149,7 +160,8 @@
         doAfter: 1
 
   - node: molarmixerflipped
-    entity: MolarMixerFlipped
+    entity: !type:CreateVariants
+      values: [ MolarMixerFlipped, MolarMixerFlippedAlt1, MolarMixerFlippedAlt2 ]
     edges:
     - to: start
       conditions:

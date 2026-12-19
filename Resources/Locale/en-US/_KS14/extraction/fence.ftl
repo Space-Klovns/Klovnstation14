@@ -20,3 +20,10 @@ ks-extraction-roundend-line = { $rank }. { ESCAPE($name) }: { $score } { $score 
 }, { $scrip } scrip left
 ks-extraction-roundend-none = Nobody brought anything back.
 ks-extraction-fence-sold-bounty = The fence pays a bounty. { $scrip } scrip, { $bonus } of it the bounty.
+
+# Content.Shared/_KS14/Extraction/Scoring/KsRaidTokenRedeemExamineSystem.cs
+ks-extraction-token-redeem-examine = Use it in hand to cash it in now for { $percent }% of its value, even in a raid. The fence pays in full.
+ks-extraction-token-redeem-verb = Cash in token
+ks-extraction-token-redeemed = { CAPITALIZE(THE($item)) } is cashed in on the spot. { $scrip } scrip.
+ks-extraction-token-redeem-nothing = Nobody would give anything for { THE($item) }.
+ks-extraction-token-redeem-closed = Nobody is buying right now.

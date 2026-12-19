@@ -10,27 +10,35 @@
   canRotate: true
 
 - type: construction
-  id: MolarMixer
-  graph: GasTrinary
+  id: !type:CreateVariants
+    values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
+  hide: !type:CreateVariants
+    values: [ false, true, true ]
+  graph: !type:CreateVariants
+    values: [ GasTrinary, GasTrinaryAlt1, GasTrinaryAlt2 ]
   startNode: start
   targetNode: molarmixer
   category: construction-category-utilities
-  placementMode: SnapgridCenter
+  placementMode: AlignAtmosPipeLayers
   canBuildInImpassable: false
-  mirror: MolarMixerFlipped
+  mirror: !type:CreateVariants
+    values: [ MolarMixerFlipped, MolarMixerFlippedAlt1, MolarMixerFlippedAlt2 ]
   conditions:
     - !type:NoUnstackableInTile
 
 - type: construction
-  id: MolarMixerFlipped
+  id: !type:CreateVariants
+    values: [ MolarMixerFlipped, MolarMixerFlippedAlt1, MolarMixerFlippedAlt2 ]
   hide: true
-  graph: GasTrinary
+  graph: !type:CreateVariants
+    values: [ GasTrinary, GasTrinaryAlt1, GasTrinaryAlt2 ]
   startNode: start
   targetNode: molarmixerflipped
   category: construction-category-utilities
-  placementMode: SnapgridCenter
+  placementMode: AlignAtmosPipeLayers
   canBuildInImpassable: false
-  mirror: MolarMixer
+  mirror: !type:CreateVariants
+    values: [ MolarMixer, MolarMixerAlt1, MolarMixerAlt2 ]
   conditions:
     - !type:NoUnstackableInTile
 

@@ -208,8 +208,15 @@ public sealed partial class ArrivalsSystem : EntitySystem
     /// </summary>
     private void OnArrivalsFTL(EntityUid shuttleUid, ArrivalsShuttleComponent component, ref FTLStartedEvent args)
     {
-        if (!TryGetArrivals(out EntityUid arrivals))
+        // KS14 start: an on-demand shuttle has no terminal, so its "arrivals map" is its holding map
+        EntityUid? arrivalsMapUid;
+        if (_onDemandQuery.TryComp(shuttleUid, out var onDemandComponent))
+            arrivalsMapUid = onDemandComponent.HoldingMap;
+        else if (TryGetArrivals(out var arrivals))
+            arrivalsMapUid = Transform(arrivals).MapUid;
+        else
             return;
+        // KS14 end
 
         if (TryComp<DeviceNetworkComponent>(shuttleUid, out var netComp))
         {
@@ -245,7 +252,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         }
 
         // Don't do anything here when leaving arrivals.
-        var arrivalsMapUid = Transform(arrivals).MapUid;
+        // var arrivalsMapUid = Transform(arrivals).MapUid; // KS14: moved to the top, an on-demand shuttle has no terminal
         if (args.FromMapUid == arrivalsMapUid)
             return;
 
@@ -286,6 +293,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     private void OnArrivalsDocked(EntityUid uid, ArrivalsShuttleComponent component, ref FTLCompletedEvent args)
     {
+        // KS14 start: an on-demand shuttle starts its dock timer on landing, and has no timers to show at the holding map
+        if (_onDemandQuery.TryComp(uid, out var onDemandComponent) &&
+            !KsOnDemandDocked((uid, component, onDemandComponent), args.MapUid))
+        {
+            return;
+        }
+        // KS14 end
+
         var dockTime = component.NextTransfer - _timing.CurTime + TimeSpan.FromSeconds(_shuttles.DefaultStartupTime);
 
         if (TryComp<DeviceNetworkComponent>(uid, out var netComp))
@@ -352,6 +367,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (!HasComp<StationArrivalsComponent>(ev.Station))
             return;
 
+        // KS14 start: arrivals without a terminal; if they can't board, they spawn the ordinary way
+        if (KsTryGetOnDemandShuttle(ev.Station, out _))
+        {
+            KsTrySpawnOnDemand(ev);
+            return;
+        }
+        // KS14 end
+
         TryGetArrivals(out var arrivals);
 
         if (!TryComp(arrivals, out TransformComponent? arrivalsXform))
@@ -391,6 +414,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         if (!Enabled || !ev.LateJoin || ev.Silent || !_pendingQuery.HasComp(ev.Mob))
             return;
+
+        // KS14 start: the shuttle is already under way
+        if (KsIsOnDemandPassenger(ev.Mob))
+        {
+            _chat.DispatchServerMessage(ev.Player, Loc.GetString("ks-arrivals-on-demand-direction"));
+            return;
+        }
+        // KS14 end
 
         var arrival = NextShuttleArrival();
 
@@ -461,6 +492,11 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (!Resolve(entity, ref entity.Comp))
             return false;
 
+        // KS14 start: the on-demand arrivals shuttle is where these players are
+        if (entity.Comp.GridUid is { } onDemandGridUid && _onDemandQuery.HasComp(onDemandGridUid))
+            return true;
+        // KS14 end
+
         if (!TryGetArrivals(out var arrivals))
             return false;
 
@@ -489,6 +525,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        KsUpdateOnDemand(); // KS14: arrivals without a terminal
+
         var query = EntityQueryEnumerator<ArrivalsShuttleComponent, ShuttleComponent, TransformComponent>();
         var curTime = _timing.CurTime;
         TryGetArrivals(out var arrivals);
@@ -497,7 +535,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         {
             while (query.MoveNext(out var uid, out var comp, out var shuttle, out var xform))
             {
-                if (comp.NextTransfer > curTime)
+                if (comp.NextTransfer > curTime || _onDemandQuery.HasComp(uid) /* KS14: handled by KsUpdateOnDemand */)
                     continue;
 
                 var tripTime = _shuttles.DefaultTravelTime + _shuttles.DefaultStartupTime;
@@ -540,6 +578,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
 
     private void SetupArrivalsStation()
     {
+        // KS14 start: no terminal in on-demand arrivals
+        if (KsOnDemandConfigured)
+        {
+            KsSetupOnDemandArrivals();
+            return;
+        }
+        // KS14 end
+
         var path = new ResPath(_cfgManager.GetCVar(CCVars.ArrivalsMap));
         _mapSystem.CreateMap(out var mapId, runMapInit: false);
         var mapUid = _mapSystem.GetMap(mapId);
@@ -605,6 +651,8 @@ public sealed partial class ArrivalsSystem : EntitySystem
             {
                 QueueDel(uid);
             }
+
+            KsDeleteOnDemandArrivals(); // KS14: the holding map
         }
     }
 
@@ -621,6 +669,14 @@ public sealed partial class ArrivalsSystem : EntitySystem
     {
         if (!Deleted(component.Shuttle))
             return;
+
+        // KS14 start: no terminal to dock to in on-demand arrivals
+        if (KsOnDemandConfigured)
+        {
+            KsSetupOnDemandShuttle(uid, component);
+            return;
+        }
+        // KS14 end
 
         // Spawn arrivals on a dummy map then dock it to the source.
         var dummpMapEntity = _mapSystem.CreateMap(out var dummyMapId);

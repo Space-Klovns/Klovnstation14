@@ -13,4 +13,8 @@ public static class KsKeyFunctions
     public static readonly BoundKeyFunction OpenLanguageMenu = "KsOpenLanguageMenu";
     public static readonly BoundKeyFunction VoicePushToTalk = "KsVoicePushToTalk";
     public static readonly BoundKeyFunction ToggleThrowMode = "KsToggleThrowMode";
+
+    // Mapping: jump one z-level up or down. Unbound until the mapper binds them.
+    public static readonly BoundKeyFunction MappingLevelUp = "KsMappingLevelUp";
+    public static readonly BoundKeyFunction MappingLevelDown = "KsMappingLevelDown";
 }

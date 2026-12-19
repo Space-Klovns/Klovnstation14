@@ -1,0 +1,261 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.Client._KS14.Extraction.ExfilHud;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Extraction.Generation;
+using Content.Server._KS14.Extraction.Rule;
+using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Extraction.ExfilHud;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.Extraction;
+
+/// <summary>
+///     What a player in a raid knows of its extraction points, for the exfil panel: every point has a row, but only a
+///         player who has come near one is told what it is; the rows are sent to the player in the body and no other; and
+///         a player who leaves the raid map has none. Two players in one raid, the second on a session of its own.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(KsSharedRaidExfilIntelSystem))]
+public sealed class KsRaidExfilIntelTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
+
+    // A rule with a purge presentation, so the raid map has the clock the panel's timer reads.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: ksRaidPurgeSequence
+  id: KsTestExfilHudPurgeSequence
+  stages:
+  - remaining: 8
+    lights:
+      pulse:
+        period: 1
+        minimum: 0.5
+  pulse:
+    speed: 4
+    waveColor: '#ff4020a0'
+    waveWidth: 3
+    waveDistortion: 0.4
+    flashColor: '#ffffffc0'
+    flashTime: 0.8
+    passKick: 1.5
+    passSound:
+      path: /Audio/Effects/radpulse1.ogg
+    passStaticIntensity: 1
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleExfilHud
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    collapseGrace: 1
+    purgeDamage:
+      types:
+        Blunt: 50
+    purgeDamageInterval: 0.25
+    roundEndCountdown: 600
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      themes:
+      - KsTestRaidTheme
+  - type: KsRaidPurgePresentation
+    sequence: KsTestExfilHudPurgeSequence
+";
+
+    private readonly EntProtoId _rule = "KsTestExtractionRuleExfilHud";
+
+    private const float GenerationCapSeconds = 120f;
+
+    /// <summary>
+    ///     Tiles within which a point is found: the body stands on the point, so this is only to keep the other point out
+    ///         of the first body's reach whatever the theme's layout.
+    /// </summary>
+    private const float DiscoveryRange = 2f;
+
+    private EntityUid _raidMapUid;
+    private List<EntityUid> _points = new();
+    private EntityUid _watcherUid;
+    private EntityUid _strangerUid;
+
+    /// <summary>
+    ///     An open raid; the connected player's body (the watcher) standing on one point, and another player's body (the
+    ///         stranger) on another.
+    /// </summary>
+    private async Task SetUp()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.ExtractionExfilDiscoveryRange, DiscoveryRange);
+
+        // The other player joins first and is given a moment to settle, as the game puts a joining player in a body of its
+        //      own, which would take theirs away.
+        var strangerSession = await Server.AddDummySession();
+        await Pair.RunTicksSync(30);
+
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _rule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+        await Server.WaitPost(() =>
+        {
+            _raidMapUid = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
+            _points = SEntMan.GetComponent<KsRaidMapComponent>(_raidMapUid).ExtractionPoints;
+            Assert.That(_points, Has.Count.GreaterThanOrEqualTo(2), "precondition: the raid has points to find");
+            KsRaidTestHelpers.SleepNpcs(Pair, _raidMapUid);
+
+            _watcherUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, SEntMan.GetComponent<TransformComponent>(_points[0]).Coordinates);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, _watcherUid);
+
+            _strangerUid = SEntMan.SpawnAtPosition(KsRaidTestPrototypes.Ids.HumanPrototype, SEntMan.GetComponent<TransformComponent>(_points[1]).Coordinates);
+            Assert.That(Server.PlayerMan.SetAttachedEntity(strangerSession, _strangerUid, out _), Is.True, "precondition: the other player is in a body");
+        });
+
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+    }
+
+    private List<KsRaidExfilEntry> ServerEntries(EntityUid bodyUid)
+    {
+        return SComp<KsRaidExfilIntelComponent>(bodyUid).Entries;
+    }
+
+    /// <summary>
+    ///     The row of a point: they are numbered in the order of the points' entity ids.
+    /// </summary>
+    private KsRaidExfilEntry RowOf(List<KsRaidExfilEntry> entries, EntityUid pointUid)
+    {
+        var index = _points.OrderBy(uid => uid.Id).ToList().IndexOf(pointUid);
+        return entries[index];
+    }
+
+    [Test]
+    public async Task EveryPointHasARowButOnlyThoseFoundAreNamed()
+    {
+        await SetUp();
+
+        var watcherEntries = ServerEntries(_watcherUid);
+        var strangerEntries = ServerEntries(_strangerUid);
+        var firstPrototype = SEntMan.GetComponent<MetaDataComponent>(_points[0]).EntityPrototype!.ID;
+        var secondPrototype = SEntMan.GetComponent<MetaDataComponent>(_points[1]).EntityPrototype!.ID;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(watcherEntries, Has.Count.EqualTo(_points.Count), "every point has a row");
+            Assert.That(strangerEntries, Has.Count.EqualTo(_points.Count));
+            Assert.That(watcherEntries.Select(entry => entry.Number), Is.EqualTo(Enumerable.Range(1, _points.Count)), "numbered from one, in order");
+
+            Assert.That(RowOf(watcherEntries, _points[0]).Point?.Id, Is.EqualTo(firstPrototype), "standing on a point, the player has found it");
+            Assert.That(RowOf(watcherEntries, _points[0]).Status, Is.Not.EqualTo(KsRaidExfilStatus.Unknown));
+            Assert.That(RowOf(watcherEntries, _points[1]).Status, Is.EqualTo(KsRaidExfilStatus.Unknown), "and has not found the other");
+            Assert.That(RowOf(watcherEntries, _points[1]).Point, Is.Null, "a point not found does not say what it is");
+
+            Assert.That(RowOf(strangerEntries, _points[1]).Point?.Id, Is.EqualTo(secondPrototype), "each player has found their own");
+            Assert.That(RowOf(strangerEntries, _points[0]).Status, Is.EqualTo(KsRaidExfilStatus.Unknown));
+        });
+    }
+
+    [Test]
+    public async Task RowsReachOnlyTheirOwnPlayer()
+    {
+        await SetUp();
+
+        var clientWatcherUid = ToClientUid(_watcherUid);
+        var clientStrangerUid = ToClientUid(_strangerUid);
+        var serverEntries = ServerEntries(_watcherUid).ToList();
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CEntMan.EntityExists(clientStrangerUid), Is.True, "precondition: the client sees the other player's body");
+                Assert.That(CEntMan.HasComponent<KsRaidExfilIntelComponent>(clientStrangerUid), Is.False,
+                    "what the other player has found is not sent to this client");
+                Assert.That(CEntMan.HasComponent<KsRaidExfilIntelComponent>(clientWatcherUid), Is.True, "the player's own is");
+            });
+
+            Assert.That(CComp<KsRaidExfilIntelComponent>(clientWatcherUid).Entries, Is.EqualTo(serverEntries), "as the server has it");
+        });
+
+        // What the other player finds later is still not this client's to see, and doesn't change what it has.
+        await Server.WaitPost(() => Server.System<SharedTransformSystem>().SetCoordinates(_strangerUid, SEntMan.GetComponent<TransformComponent>(_points[0]).Coordinates));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(RowOf(ServerEntries(_strangerUid), _points[0]).Status, Is.Not.EqualTo(KsRaidExfilStatus.Unknown), "precondition: the other player found another point");
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<KsRaidExfilIntelComponent>(clientStrangerUid), Is.False);
+            Assert.That(CComp<KsRaidExfilIntelComponent>(clientWatcherUid).Entries, Is.EqualTo(serverEntries));
+        });
+    }
+
+    [Test]
+    public async Task PanelRowsAreTheClientsOwnAndSayWhatIsUnknown()
+    {
+        await SetUp();
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True, "in a raid, the panel has something to show");
+            Assert.Multiple(() =>
+            {
+                Assert.That(view.Rows, Has.Count.EqualTo(_points.Count));
+                Assert.That(view.Rows.Count(row => row.State == KsRaidExfilStatus.Unknown), Is.EqualTo(_points.Count - 1), "one found, the rest not");
+                Assert.That(view.Rows.Where(row => row.State == KsRaidExfilStatus.Unknown).All(row => row.Status == "??:??:??"), Is.True,
+                    "a point not found reads ??:??:??");
+                Assert.That(view.Rows.Where(row => row.State != KsRaidExfilStatus.Unknown).All(row => row.Name.Length > 0 && row.Status.Length > 0), Is.True);
+                Assert.That(view.PulseRemaining, Is.Not.Null, "the time to the pulse is shown in the folded tab");
+            });
+        });
+    }
+
+    [Test]
+    public async Task LeavingTheRaidMapTakesTheRowsAway()
+    {
+        await SetUp();
+
+        Assert.That(SEntMan.HasComponent<KsRaidExfilIntelComponent>(_watcherUid), Is.True, "precondition: the player has rows in the raid");
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedMapSystem>().CreateMap(out var otherMapId);
+            Server.System<SharedTransformSystem>().SetMapCoordinates(_watcherUid, new MapCoordinates(Vector2.Zero, otherMapId));
+        });
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(SEntMan.HasComponent<KsRaidExfilIntelComponent>(_watcherUid), Is.False, "off the raid map, the server has none");
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out _), Is.False, "and the panel has nothing to show");
+        });
+    }
+
+    /// <summary>
+    ///     A player who leaves their body (a disconnect, a ghost) and comes back finds what they had found still found.
+    /// </summary>
+    [Test]
+    public async Task LeavingTheBodyKeepsWhatWasFound()
+    {
+        await SetUp();
+
+        var firstPrototype = SEntMan.GetComponent<MetaDataComponent>(_points[0]).EntityPrototype!.ID;
+        Assert.That(RowOf(ServerEntries(_watcherUid), _points[0]).Point?.Id, Is.EqualTo(firstPrototype),
+            "precondition: the player has found the point they stand on");
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, null));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(SEntMan.HasComponent<KsRaidExfilIntelComponent>(_watcherUid), Is.True, "a body its player left keeps its rows");
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(Pair.Player!, _watcherUid));
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+        Assert.That(RowOf(ServerEntries(_watcherUid), _points[0]).Point?.Id, Is.EqualTo(firstPrototype),
+            "back in the body, the point is still found");
+    }
+}

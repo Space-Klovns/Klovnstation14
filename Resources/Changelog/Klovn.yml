@@ -3699,3 +3699,65 @@ Entries:
       message: Clown cars can now squish mobs that are already dead.
   id: 307
   time: '2026-12-18T22:32:38.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Mappers get a Z-levels window to navigate, edit, save and load whole
+        z-level stacks, with a translucent preview of the levels above and
+        below.
+    - type: Add
+      message: Level up / Level down mapping keybinds (unbound by default).
+  id: 308
+  time: '2026-12-19T11:33:31.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the ks_gunbalance admin/server command for gun time-to-kill and
+        price tables.
+    - type: Tweak
+      message: Extraction NT troopers and the Redacted now fire in bursts at range.
+  id: 309
+  time: '2026-12-19T11:35:07.0000000+00:00'
+- author: Deepseek
+  changes:
+    - type: Add
+      message: >-
+        Added TG plumbing sprites, liquid pumps for geysers, multi-layer
+        plumbing ducts and machines, and a fluid duct manifold.
+    - type: Add
+      message: >-
+        Fluid ducts now visibly join up with each other like gas pipes, and show
+        open ends.
+    - type: Remove
+      message: Geysers no longer connect directly to plumbing pipes; use a liquid pump.
+    - type: Tweak
+      message: >-
+        RPLD can place plumbing ducts and machines on three pipe layers;
+        atmospheric devices now have layer variants.
+    - type: Tweak
+      message: >-
+        Beakers and other containers no longer heat up or cool down in the air
+        while held or carried, except inside a closed locker.
+    - type: Fix
+      message: >-
+        Fixed RPD/RPLD placement ghosts showing red on valid spots, layered
+        ducts not rotating with the ghost, and pipes placed on rotated station
+        grids unanchoring themselves.
+    - type: Fix
+      message: Fixed flippable layered devices losing their layer when flipped.
+  id: 310
+  time: '2026-12-19T12:12:12.0000000+00:00'
+- author: 305MISTERWORLDWIDE
+  changes:
+    - type: Add
+      message: Added fun!
+    - type: Remove
+      message: Removed fun!
+    - type: Tweak
+      message: Changed fun!
+    - type: Fix
+      message: Fixed fun!
+  id: 311
+  time: '2026-12-19T12:25:00.0000000+00:00'

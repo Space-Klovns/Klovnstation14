@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._KS14.CrewVehicle.Interior;
+using Content.Client._KS14.Eye;
 using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.Mounts;
 using Content.Shared._KS14.CrewVehicle.Turret;
@@ -18,7 +19,7 @@ namespace Content.Client._KS14.CrewVehicle.Turret;
 /// <remarks>
 ///     Which of the hull's four drawings is shown depends on the hull's rotation on screen, the eye's included, and the
 ///         eye can turn in any frame, so this is a frame update. From inside a vehicle the eye is the backdrop's, which
-///         turns with the hull (<see cref="GetDrawingEye"/>). It does the work only for a turret in view whose hull
+///         turns with the hull (<see cref="TryGetDrawingEye"/>). It does the work only for a turret in view whose hull
 ///         drawing, hull rotation or own rotation changed since its offset was last set
 ///         (<see cref="KsCrewVehicleTurretSpriteCacheComponent"/>): a hull standing still under a still eye costs a
 ///         comparison a frame.
@@ -40,7 +41,10 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
     {
         base.FrameUpdate(frameTime);
 
-        GetDrawingEye(out var mapId, out var eyeRotation, out var view);
+        // The sprites update a frame late when the eye was just changed: invisible.
+        if (!TryGetDrawingEye(out var mapId, out var eyeRotation, out var view))
+            return;
+
         var query = EntityQueryEnumerator<KsCrewVehicleTurretSpriteComponent, KsCrewVehicleWeaponComponent, SpriteComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var turretSpriteComponent, out var weaponComponent, out var spriteComponent, out var transformComponent))
         {
@@ -95,14 +99,19 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
     ///     The eye the world this client looks at is drawn through: its own, or, from inside a crew vehicle whose outside
     ///         is drawn behind the cabin, the backdrop's stand-in eye on the vehicle's map
     ///         (<see cref="KsCrewVehicleInteriorTransform.GetBackdropEye"/>), turned with the hull so the cabin stays
-    ///         upright. The hull's drawing, and so the pivot, is the one that eye shows.
+    ///         upright. The hull's drawing, and so the pivot, is the one that eye shows. False for a frame the view
+    ///         bounds would be wrong (<see cref="KsEyeManagerExtensions.KsMainViewportShowsCurrentEye"/>).
     /// </summary>
-    private void GetDrawingEye(out MapId mapId, out Angle eyeRotation, out Box2 view)
+    private bool TryGetDrawingEye(out MapId mapId, out Angle eyeRotation, out Box2 view)
     {
         var eye = _eyeManager.CurrentEye;
         mapId = eye.Position.MapId;
         eyeRotation = eye.Rotation;
-        view = _eyeManager.GetWorldViewport().Enlarged(ViewMargin);
+        view = default;
+        if (!_eyeManager.KsTryGetWorldViewport(out var viewport))
+            return false;
+
+        view = viewport.Enlarged(ViewMargin);
 
         if (!_interiorSystem.TryGetBackdropFrame(mapId,
                 out _,
@@ -112,7 +121,7 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
                 out var interiorRotation,
                 out var hullPosition,
                 out var hullRotation))
-            return;
+            return true;
 
         KsCrewVehicleInteriorTransform.GetBackdropEye(eye.Position.Position + eye.Offset,
             eye.Rotation,
@@ -127,6 +136,7 @@ public sealed partial class KsCrewVehicleTurretSpriteSystem : EntitySystem
         mapId = backdropMapId;
         var reach = view.Size.Length() / 2f;
         view = Box2.CenteredAround(eyeCentre, new Vector2(reach * 2f, reach * 2f));
+        return true;
     }
 
     /// <summary>

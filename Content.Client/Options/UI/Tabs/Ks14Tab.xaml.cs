@@ -38,6 +38,7 @@ public sealed partial class Ks14Tab : Control
         Control.AddOptionCheckBox(KsCCVars.AmbientOcclusionEntities, AmbientOcclusionEntitiesEnabled);
         Control.AddOptionCheckBox(KsCCVars.EmissiveBloom, EmissiveBloomEnabled);
         Control.AddOptionCheckBox(KsCCVars.CombatHudButtons, CombatHudButtonsEnabled);
+        Control.AddOptionCheckBox(KsCCVars.ExtractionHudPulseTimer, ExtractionPulseTimerEnabled);
         Control.AddOptionCheckBox(KsCCVars.ActionFoldersEnabled, ActionFoldersEnabled);
         Control.AddOptionCheckBox(KsCCVars.ActionLayoutPersistenceEnabled, ActionLayoutPersistenceEnabled);
         Control.AddOptionPercentSlider(KsCCVars.StorageSquish, SliderStorageSquish, min: 0f, max: 1f);

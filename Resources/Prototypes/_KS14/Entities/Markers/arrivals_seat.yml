@@ -1,0 +1,10 @@
+- type: entity
+  parent: MarkerBase
+  id: KsArrivalsSeatMarker
+  name: arrivals seat marker
+  description: Where latejoiners are put on the arrivals shuttle.
+  components:
+  - type: KsArrivalsSeatMarker
+  - type: Sprite
+    layers:
+    - state: green

@@ -2,6 +2,8 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Fairness;
+using Content.Server._KS14.NPC.Perception;
+using Content.Shared._KS14.NPC;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
@@ -107,6 +109,33 @@ public sealed class KsNpcCompanyTest : GameTest
             entManager.System<MobStateSystem>().ChangeMobState(downedUid, MobState.Dead);
             Assert.That(companySystem.HasCompanyAlone(mobUid), Is.False, "a friend going down is no company at once");
             Assert.That(soloSystem.IsSolo(mobUid), "and it is solo again");
+        });
+    }
+
+    /// <summary>
+    ///     A hostile in sight that is deleted before perception next looks (gibbed, say) stays among the contacts meanwhile, and
+    ///         planning reads them: asking whether it presses the NPC is a plain no, not an error about coordinates on an entity
+    ///         that is gone.
+    /// </summary>
+    [Test]
+    public async Task TestDeletedHostileInSightDoesNotPress()
+    {
+        var (entManager, gridUid) = await SetUp();
+        var soloSystem = entManager.System<KsNpcSoloSystem>();
+        var perceptionSystem = entManager.System<NpcPerceptionSystem>();
+        var timing = Server.ResolveDependency<IGameTiming>();
+
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SpawnAt(entManager, _companyMob, gridUid, 0, 0);
+            var hostileUid = entManager.SpawnEntity(null, new EntityCoordinates(gridUid, new Vector2(1.5f, 0.5f)));
+            var now = timing.CurTime;
+            perceptionSystem.SetContact(mobUid, hostileUid, new NpcContact(NpcContactState.Visible,
+                now, now, now, new EntityCoordinates(gridUid, new Vector2(1.5f, 0.5f)), default, null, Reacted: true));
+            Assert.That(soloSystem.IsDue(mobUid, KsNpcSoloAction.FallBack), "setup: a hostile in sight a tile off presses it");
+
+            entManager.DeleteEntity(hostileUid);
+            Assert.That(soloSystem.IsDue(mobUid, KsNpcSoloAction.FallBack), Is.False, "a hostile that is gone presses nobody");
         });
     }
 

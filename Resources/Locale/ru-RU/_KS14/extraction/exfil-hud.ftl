@@ -1,0 +1,11 @@
+ks-exfil-hud-tab = ВЫХОД
+ks-exfil-hud-pulse = ИМПУЛЬС { $time }
+ks-exfil-hud-purging = ЗАЧИСТКА
+ks-exfil-hud-tooltip = Нажмите, чтобы свернуть или развернуть панель выходов.
+ks-exfil-hud-header = Найдите пункт эвакуации
+ks-exfil-hud-exit = ВЫХОД { $number }
+ks-exfil-hud-name-unknown = Не исследован
+ks-exfil-hud-status-unknown = ??:??:??
+ks-exfil-hud-status-available = Доступен
+ks-exfil-hud-status-conditional = Условный
+ks-exfil-hud-status-closed = Закрыт

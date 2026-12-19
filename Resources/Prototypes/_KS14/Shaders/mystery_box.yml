@@ -1,0 +1,15 @@
+# The yellow outline the mystery box's prize gets while it is claimable. Same shape as the selection outline, but
+#     thin (one sprite pixel; the client scales outline_width with the viewport's render scale) and fully opaque,
+#     standing in for BYOND's outline filter (size 0.2, COLOR_VIVID_YELLOW).
+# A post-shader on the prize prop, never a layer shader: a layer samples the texture atlas directly, so the outline
+#     would pick up whatever sprite sits next to the prize's in the atlas, past the edge of its frame.
+- type: shader
+  id: KsMysteryBoxPrizeOutline
+  kind: source
+  path: "/Textures/Shaders/outline.swsl"
+  params:
+    outline_color: "#FBFF23"
+    outline_width: 1
+    light_boost: 2
+    light_gamma: 1.5
+    light_whitepoint: 48

@@ -17,3 +17,4 @@ ks-ui-options-lobby-font = Lobby font
 ks-ui-options-lobby-font-bender = Bender
 ks-ui-options-lobby-font-jura = Jura
 ks-ui-options-storage-squish = Storage squish
+ks-ui-options-extraction-pulse-timer = Show the pulse timer on the exfil panel
