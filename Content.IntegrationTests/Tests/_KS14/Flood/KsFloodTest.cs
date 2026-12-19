@@ -24,9 +24,65 @@ public sealed class KsFloodTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private static readonly EntProtoId Infector = "KsFloodInfector";
+    private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
+
+    [Test]
+    public async Task CrowdingInterruptsTheCarrierWarning()
+    {
+        var map = await Pair.CreateTestMap();
+        var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+        EntityUid nest = default;
+        EntityUid last = default;
+        await Server.WaitAssertion(() =>
+        {
+            nest = SSpawnAtPosition(Growth, center);
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.EqualTo(120));
+            growth.NextSpawn = Server.Timing.CurTime + TimeSpan.FromSeconds(1);
+            growth.Warned = true;
+            for (var i = 0; i < 3; i++)
+            {
+                last = SSpawnAtPosition(Constructor, center);
+                SEntMan.RemoveComponent<HTNComponent>(last);
+            }
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.Hold, Is.EqualTo(FloodSpawnHold.Crowded));
+            Assert.That(growth.Warned, Is.False);
+            Assert.That(growth.Offspring, Is.Empty);
+            SEntMan.DeleteEntity(last);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.Hold, Is.EqualTo(FloodSpawnHold.None));
+            Assert.That(growth.Warned, Is.True);
+            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.InRange(9, 10));
+            Assert.That(growth.Offspring, Is.Empty);
+
+            // Advance just the nest to the end of the replacement warning.
+            growth.NextSpawn = Server.Timing.CurTime;
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.Offspring, Has.Count.EqualTo(1));
+            Assert.That(SComp<KsFloodFormComponent>(growth.Offspring[0]).Form, Is.EqualTo(FloodForm.Carrier));
+            Assert.That(growth.Warned, Is.False);
+            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.InRange(119, 120));
+        });
+    }
 
     [Test]
     public async Task LivingHostCanShakeOffInfector()

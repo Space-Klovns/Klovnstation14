@@ -1,7 +1,9 @@
 using Content.Server.Atmos.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
+using Content.Shared.Examine;
 using Content.Shared.Humanoid;
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map.Components;
@@ -64,9 +66,37 @@ public sealed partial class KsFloodSystem
     [SubscribeLocalEvent]
     private void OnBiomassInit(Entity<KsBiomassComponent> ent, ref MapInitEvent args)
     {
-        ent.Comp.NextSpawn = _time.CurTime + TimeSpan.FromSeconds(120);
         ent.Comp.NextSpread = _time.CurTime + TimeSpan.FromSeconds(ent.Comp.Floor ? _random.Next(5, 11) : 30);
+    }
+
+    private static readonly TimeSpan CarrierDelay = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan WarningDelay = TimeSpan.FromSeconds(10);
+
+    [SubscribeLocalEvent]
+    private void OnGrowthInit(Entity<KsFloodGrowthComponent> ent, ref MapInitEvent args)
+    {
+        ent.Comp.NextSpawn = _time.CurTime + CarrierDelay;
         ent.Comp.NextGas = _time.CurTime + TimeSpan.FromSeconds(10);
+        Dirty(ent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGrowthExamined(EntityUid uid, KsFloodGrowthComponent growth, ExaminedEvent args)
+    {
+        if (!CanSeeGrowthTimer(args.Examiner))
+            return;
+
+        using (args.PushKsGroup(nameof(KsFloodGrowthComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(growth.Hold switch
+            {
+                FloodSpawnHold.Offspring => Loc.GetString("ks-flood-hold-offspring"),
+                FloodSpawnHold.Population => Loc.GetString("ks-flood-hold-population"),
+                FloodSpawnHold.Crowded => Loc.GetString("ks-flood-hold-crowded"),
+                FloodSpawnHold.NoFloor => Loc.GetString("ks-flood-hold-floor"),
+                _ => Loc.GetString("ks-flood-countdown", ("seconds", growth.SecondsLeft(_time.CurTime))),
+            });
+        }
     }
 
     public override void Update(float frameTime)
@@ -157,12 +187,12 @@ public sealed partial class KsFloodSystem
                 }
             }
 
-            if (!mass.Growth)
+            if (!TryComp<KsFloodGrowthComponent>(uid, out var growth))
                 continue;
 
-            if (now >= mass.NextGas)
+            if (now >= growth.NextGas)
             {
-                mass.NextGas = now + TimeSpan.FromSeconds(10);
+                growth.NextGas = now + TimeSpan.FromSeconds(10);
                 _atmos.GetTileMixture(uid, excite: true)?.AdjustMoles(Gas.Ammonia, 2f);
             }
 
@@ -174,46 +204,65 @@ public sealed partial class KsFloodSystem
                     Build(uid, Floor, offset);
             }
 
-            if (now < mass.NextSpawn - TimeSpan.FromSeconds(10))
+            if (now < growth.NextSpawn - WarningDelay)
                 continue;
 
-            if (!NestReady(uid, mass))
+            // Freeze the displayed clock while capped. Retry on the server
+            // without shifting the networked deadline on every update.
+            var hold = GetSpawnHold(uid, growth);
+            if (hold != FloodSpawnHold.None)
             {
-                // When a population cap clears the crew still get the full warning.
-                mass.Warned = false;
-                mass.NextSpawn = now + TimeSpan.FromSeconds(12);
+                if (growth.Hold != hold)
+                {
+                    growth.Hold = hold;
+                    growth.Warned = false;
+                    Dirty(uid, growth);
+                }
+
                 continue;
             }
 
-            if (!mass.Warned)
+            if (!growth.Warned)
             {
                 _popup.PopupEntity(KsPopupMessage.Create("ks-flood-warning"), uid);
-                mass.Warned = true;
-                mass.NextSpawn = now + TimeSpan.FromSeconds(10);
+                growth.Hold = FloodSpawnHold.None;
+                growth.Warned = true;
+                growth.NextSpawn = now + WarningDelay;
+                Dirty(uid, growth);
             }
-            else if (now >= mass.NextSpawn)
+            else if (now >= growth.NextSpawn)
             {
-                mass.Warned = false;
-                mass.NextSpawn = now + TimeSpan.FromSeconds(120);
-                mass.Offspring.Add(Spawn(Carrier, transform.Coordinates));
+                growth.Warned = false;
+                growth.NextSpawn = now + CarrierDelay;
+                growth.Offspring.Add(Spawn(Carrier, transform.Coordinates));
+                Dirty(uid, growth);
             }
         }
     }
 
-    private bool NestReady(EntityUid uid, KsBiomassComponent mass)
+    private FloodSpawnHold GetSpawnHold(EntityUid uid, KsFloodGrowthComponent growth)
     {
-        mass.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || State.IsDead(child));
-        if (mass.Offspring.Count >= 3 || !CanSpawn(false))
-            return false;
+        growth.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || State.IsDead(child));
+        if (growth.Offspring.Count >= 3)
+            return FloodSpawnHold.Offspring;
+        if (!CanSpawn(false))
+            return FloodSpawnHold.Population;
+
+        var transform = Transform(uid);
+        if (transform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var map) ||
+            !MapSystem.TryGetTileRef(grid, map, transform.Coordinates, out var tile) ||
+            tile.Tile.IsEmpty)
+            return FloodSpawnHold.NoFloor;
 
         var nearby = 0;
-        foreach (var other in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 7f))
+        foreach (var other in _lookup.GetEntitiesInRange(transform.Coordinates, 7f))
         {
-            if (HasComp<KsFloodFormComponent>(other) && State.IsAlive(other) && ++nearby >= 3)
-                return false;
+            if (!EntityManager.IsQueuedForDeletion(other) && HasComp<KsFloodFormComponent>(other) &&
+                State.IsAlive(other) && ++nearby >= 3)
+                return FloodSpawnHold.Crowded;
         }
 
-        return true;
+        return FloodSpawnHold.None;
     }
 
     // Walk only the connected tiles belonging to this seed. A wall or a gap

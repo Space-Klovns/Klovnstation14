@@ -517,7 +517,7 @@
   parent: KsFloodTissue
   components:
   - type: KsBiomass
-    growth: true
+  - type: KsFloodGrowth
   - type: Sprite
     sprite: _KS14/Flood/flood_bio.rsi
     drawdepth: FloorObjects

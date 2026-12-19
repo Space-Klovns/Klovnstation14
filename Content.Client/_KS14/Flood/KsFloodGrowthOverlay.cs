@@ -1,0 +1,76 @@
+using System.Numerics;
+using Content.Shared._KS14.Flood;
+using Robust.Client.Graphics;
+using Robust.Client.Player;
+using Robust.Client.ResourceManagement;
+using Robust.Shared.Map;
+using Robust.Shared.Timing;
+
+namespace Content.Client._KS14.Flood;
+
+/// <summary>
+/// Draw the server deadline in the current viewport. No population queries
+/// or per-second network updates are needed for the countdown.
+/// </summary>
+public sealed partial class KsFloodGrowthOverlay : Overlay
+{
+    [Dependency] private IEntityManager _entities = default!;
+    [Dependency] private IPlayerManager _players = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private KsFloodSystem _flood = default!;
+    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private IResourceCache _resources = default!;
+
+    private readonly List<(Vector2 Position, string Label, Color Color)> _visible = [];
+    private readonly Dictionary<int, string> _labels = new();
+    private Font? _font;
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        _visible.Clear();
+        if (args.ViewportControl == null || args.Viewport.Eye == null || args.MapId == MapId.Nullspace ||
+            _players.LocalEntity is not { } viewer || !_flood.CanSeeGrowthTimer(viewer))
+            return false;
+
+        var matrix = args.ViewportControl.GetWorldToScreenMatrix();
+        var query = _entities.EntityQueryEnumerator<KsFloodGrowthComponent>();
+        while (query.MoveNext(out var uid, out var growth))
+        {
+            // A predicted placement has no server deadline yet.
+            if (growth.NextSpawn == TimeSpan.Zero)
+                continue;
+
+            var point = _transform.GetMapCoordinates(uid);
+            if (point.MapId != args.MapId || !args.WorldBounds.Contains(point.Position))
+                continue;
+
+            var position = Vector2.Transform(point.Position, matrix);
+            if (growth.Hold != FloodSpawnHold.None)
+            {
+                _visible.Add((position, "II", Color.Orange));
+                continue;
+            }
+
+            var seconds = growth.SecondsLeft(_time.CurTime);
+            if (!_labels.TryGetValue(seconds, out var label))
+                _labels[seconds] = label = seconds.ToString();
+
+            _visible.Add((position, label, growth.Warned ? Color.Yellow : Color.LightGreen));
+        }
+
+        return _visible.Count > 0;
+    }
+
+    protected override void Draw(in OverlayDrawArgs args)
+    {
+        _font ??= new VectorFont(_resources.GetResource<FontResource>("/Fonts/NotoSans/NotoSans-Regular.ttf"), 11);
+        var handle = args.ScreenHandle;
+        foreach (var (position, label, color) in _visible)
+        {
+            var size = handle.GetDimensions(_font, label, 1f);
+            var start = position - new Vector2(size.X / 2f, size.Y + 14f);
+            handle.DrawString(_font, start + Vector2.One, label, Color.Black);
+            handle.DrawString(_font, start, label, color);
+        }
+    }
+}

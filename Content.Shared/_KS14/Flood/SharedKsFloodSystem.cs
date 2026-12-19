@@ -1,6 +1,7 @@
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Doors.Components;
+using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
 using Robust.Shared.Containers;
@@ -56,6 +57,9 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             _ => false,
         };
     }
+
+    public bool CanSeeGrowthTimer(EntityUid viewer)
+        => HasComp<KsFloodFormComponent>(viewer) || HasComp<GhostComponent>(viewer);
 
     protected abstract bool TryChangeHive(EntityUid uid, FloodAbility ability);
 
