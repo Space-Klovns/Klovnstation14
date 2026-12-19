@@ -5,3 +5,4 @@ ghost-gui-respawn-button-now = Возрождение сейчас
 ghost-gui-respawn-button-wait = Возрождение ({ $seconds }s)
 ghost-gui-respawn-button-gated-wait = Возрождение через {$time}
 ghost-gui-respawn-button-gated = Возрождение закрыто
+ghost-gui-minigames-button = Мини-игры

@@ -1,0 +1,274 @@
+# Deathmatch modifiers: the host toggles these (or scales them with a slider) while gathering. Each modifier's effect
+#     lives in the components it puts on the player's body or the arena; the components themselves are defined in
+#     Content.*/_KS14/Minigames/Modifiers/Effects/. A slider row scales its value; a row without one is an on/off toggle.
+
+- type: ksMinigameModifier
+  id: KsModifierHealth
+  name: ks-minigame-modifier-health-name
+  description: ks-minigame-modifier-health-desc
+  minigames: [ KsDeathmatch ]
+  order: 0
+  slider:
+    min: 0.25
+    max: 4
+    step: 0.25
+    default: 2
+    format: ks-minigame-modifier-format-multiplier
+  playerComponents:
+  - type: KsModifierHealth
+
+- type: ksMinigameModifier
+  id: KsModifierTenacity
+  name: ks-minigame-modifier-tenacity-name
+  description: ks-minigame-modifier-tenacity-desc
+  minigames: [ KsDeathmatch ]
+  order: 1
+  playerComponents:
+  - type: KsModifierTenacity
+
+- type: ksMinigameModifier
+  id: KsModifierNoKnockdown
+  name: ks-minigame-modifier-no-knockdown-name
+  description: ks-minigame-modifier-no-knockdown-desc
+  minigames: [ KsDeathmatch ]
+  order: 2
+  playerComponents:
+  - type: KsModifierNoKnockdown
+
+- type: ksMinigameModifier
+  id: KsModifierSpeed
+  name: ks-minigame-modifier-speed-name
+  description: ks-minigame-modifier-speed-desc
+  minigames: [ KsDeathmatch ]
+  order: 3
+  slider:
+    min: 0.5
+    max: 2
+    step: 0.1
+    default: 1.5
+    format: ks-minigame-modifier-format-multiplier
+  playerComponents:
+  - type: KsModifierSpeed
+
+- type: ksMinigameModifier
+  id: KsModifierTeleports
+  name: ks-minigame-modifier-teleports-name
+  description: ks-minigame-modifier-teleports-desc
+  minigames: [ KsDeathmatch ]
+  order: 4
+  slider:
+    min: 5
+    max: 60
+    step: 1
+    default: 18
+    format: ks-minigame-modifier-format-seconds
+  playerComponents:
+  - type: KsModifierTeleports
+
+- type: ksMinigameModifier
+  id: KsModifierForcefieldTrail
+  name: ks-minigame-modifier-forcefield-trail-name
+  description: ks-minigame-modifier-forcefield-trail-desc
+  minigames: [ KsDeathmatch ]
+  order: 5
+  slider:
+    min: 1
+    max: 10
+    step: 0.5
+    default: 3
+    format: ks-minigame-modifier-format-seconds
+  playerComponents:
+  - type: KsModifierForcefieldTrail
+
+- type: ksMinigameModifier
+  id: KsModifierXray
+  name: ks-minigame-modifier-xray-name
+  description: ks-minigame-modifier-xray-desc
+  minigames: [ KsDeathmatch ]
+  order: 6
+  playerComponents:
+  - type: KsModifierXray
+
+- type: ksMinigameModifier
+  id: KsModifierRegen
+  name: ks-minigame-modifier-regen-name
+  description: ks-minigame-modifier-regen-desc
+  minigames: [ KsDeathmatch ]
+  order: 7
+  slider:
+    min: 0.5
+    max: 10
+    step: 0.5
+    default: 2.5
+    format: ks-minigame-modifier-format-per-second
+  playerComponents:
+  - type: KsModifierRegen
+
+- type: ksMinigameModifier
+  id: KsModifierNearsighted
+  name: ks-minigame-modifier-nearsighted-name
+  description: ks-minigame-modifier-nearsighted-desc
+  minigames: [ KsDeathmatch ]
+  order: 8
+  slider:
+    min: 1
+    max: 6
+    step: 0.5
+    default: 3
+    format: ks-minigame-modifier-format-count
+  playerComponents:
+  - type: KsModifierBlur
+
+- type: ksMinigameModifier
+  id: KsModifierAim
+  name: ks-minigame-modifier-aim-name
+  description: ks-minigame-modifier-aim-desc
+  minigames: [ KsDeathmatch ]
+  order: 9
+  slider:
+    min: 0
+    max: 3
+    step: 0.05
+    default: 0.25
+    format: ks-minigame-modifier-format-multiplier
+  playerComponents:
+  - type: KsModifierAim
+
+- type: ksMinigameModifier
+  id: KsModifierParaplegic
+  name: ks-minigame-modifier-paraplegic-name
+  description: ks-minigame-modifier-paraplegic-desc
+  minigames: [ KsDeathmatch ]
+  order: 10
+  # The wheelchair is what moves, so the body's speed and inverted input would not reach it.
+  conflicts: [ KsModifierSpeed, KsModifierInvertedMovement ]
+  playerComponents:
+  - type: KsModifierParaplegic
+
+- type: ksMinigameModifier
+  id: KsModifierNoGravity
+  name: ks-minigame-modifier-no-gravity-name
+  description: ks-minigame-modifier-no-gravity-desc
+  minigames: [ KsDeathmatch ]
+  order: 11
+  conflicts: [ KsModifierParaplegic, KsModifierMinefield ]
+  playerComponents:
+  - type: KsModifierWeightless
+
+- type: ksMinigameModifier
+  id: KsModifierMonsterPods
+  name: ks-minigame-modifier-monster-pods-name
+  description: ks-minigame-modifier-monster-pods-desc
+  minigames: [ KsDeathmatch ]
+  order: 12
+  slider:
+    min: 4
+    max: 60
+    step: 1
+    default: 10
+    format: ks-minigame-modifier-format-seconds
+  arenaComponents:
+  - type: KsModifierMonsterPods
+    minPerVolley: 1
+    maxPerVolley: 2
+    mobs: KsModifierMonsterPodMobs
+
+- type: ksMinigameModifier
+  id: KsModifierShelling
+  name: ks-minigame-modifier-shelling-name
+  description: ks-minigame-modifier-shelling-desc
+  minigames: [ KsDeathmatch ]
+  order: 13
+  slider:
+    min: 2
+    max: 30
+    step: 0.5
+    default: 4
+    format: ks-minigame-modifier-format-seconds
+  arenaComponents:
+  - type: KsModifierShelling
+    pod: KsMortarShell
+    minPerVolley: 1
+    maxPerVolley: 3
+    incomingSound:
+      collection: KsMortarIncoming
+      params:
+        volume: 4
+        maxDistance: 20
+
+- type: ksMinigameModifier
+  id: KsModifierExplosiveDeath
+  name: ks-minigame-modifier-explosive-death-name
+  description: ks-minigame-modifier-explosive-death-desc
+  minigames: [ KsDeathmatch ]
+  order: 14
+  slider:
+    min: 0.25
+    max: 3
+    step: 0.25
+    default: 1
+    format: ks-minigame-modifier-format-multiplier
+  playerComponents:
+  - type: KsModifierExplosiveDeath
+
+- type: ksMinigameModifier
+  id: KsModifierWasted
+  name: ks-minigame-modifier-wasted-name
+  description: ks-minigame-modifier-wasted-desc
+  minigames: [ KsDeathmatch ]
+  order: 15
+  slider:
+    min: 30
+    max: 300
+    step: 10
+    default: 120
+    format: ks-minigame-modifier-format-seconds
+  playerComponents:
+  - type: KsModifierWasted
+
+- type: ksMinigameModifier
+  id: KsModifierMinefield
+  name: ks-minigame-modifier-minefield-name
+  description: ks-minigame-modifier-minefield-desc
+  minigames: [ KsDeathmatch ]
+  order: 16
+  slider:
+    min: 1
+    max: 20
+    step: 1
+    default: 9
+    format: ks-minigame-modifier-format-percent
+  arenaComponents:
+  - type: KsModifierMinefield
+
+- type: ksMinigameModifier
+  id: KsModifierRandom
+  name: ks-minigame-modifier-random-name
+  description: ks-minigame-modifier-random-desc
+  minigames: [ KsDeathmatch ]
+  order: 17
+  picksRandom: true
+  randomExempt: true
+  slider:
+    min: 1
+    max: 6
+    step: 1
+    default: 3
+    format: ks-minigame-modifier-format-count
+
+- type: ksMinigameModifier
+  id: KsModifierAnyLoadout
+  name: ks-minigame-modifier-any-loadout-name
+  description: ks-minigame-modifier-any-loadout-desc
+  minigames: [ KsDeathmatch ]
+  order: 18
+  randomExempt: true
+
+- type: ksMinigameModifier
+  id: KsModifierInvertedMovement
+  name: ks-minigame-modifier-inverted-movement-name
+  description: ks-minigame-modifier-inverted-movement-desc
+  minigames: [ KsDeathmatch ]
+  order: 19
+  playerComponents:
+  - type: KsModifierInvertedMovement

@@ -1,0 +1,9 @@
+- files: ["mbox_full.ogg", "mbox_end.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation (added in tgstation#64061 by Ryll-Ryll); the music is The Ragtime Drummer by James Lent, a public-domain recording. Converted to mono."
+  source: "https://github.com/tgstation/tgstation/tree/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/effects/mysterybox"
+
+- files: ["crate_open.ogg", "crate_close.ogg"]
+  license: "CC-BY-3.0"
+  copyright: "Made by lawnjelly (https://freesound.org/people/lawnjelly/sounds/156892/), taken from tgstation. Converted to mono."
+  source: "https://github.com/tgstation/tgstation/tree/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound/machines/crate"

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Eye;
 using Content.Client._KS14.NightVision;
 using Content.Client.Viewport;
 using Content.Shared._KS14.IoC;
@@ -141,19 +142,6 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
         _viewerSeesInfrared = args.Active;
     }
 
-    /// <summary>
-    ///     Whether the main viewport looks through <paramref name="eye"/>. <see cref="IEyeManager.GetWorldViewbounds"/>
-    ///         maps the viewport's corners through the viewport's eye and then rotates them by the current eye's
-    ///         rotation, so it is only right while the two are the same eye. They are not for the frame the player is
-    ///         put into another body (back from an admin ghost, say): the attach has changed the current eye, but the
-    ///         viewport is only given it in <c>ViewportUIController.FrameUpdate</c>, after the entity systems' frame
-    ///         update. Two eyes turned far enough apart make a box whose left is past its right, a debug assertion.
-    /// </summary>
-    private bool MainViewportShows(IEye eye)
-    {
-        return _eyeManager.MainViewport is not ScalingViewport scalingViewport || scalingViewport.Eye == eye;
-    }
-
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
@@ -167,8 +155,8 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
 
         // Lasers on other z-level maps sit at the same x/y as the eye, so the main eye's x/y bounds serve them too.
         Box2? viewBounds = null;
-        if (MainViewportShows(eye))
-            viewBounds = _eyeManager.GetWorldViewport();
+        if (_eyeManager.KsTryGetWorldViewport(out var viewport))
+            viewBounds = viewport;
         var curTime = _gameTiming.CurTime;
         var seesInfrared = ViewerSeesInfrared();
 

@@ -1,0 +1,4 @@
+- files: ["tada_fanfare.ogg", "party_horn.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation (sound/effects/achievement/tada_fanfare.ogg, sound/items/party_horn.ogg)"
+  source: "https://github.com/tgstation/tgstation/tree/483a16c98a18a5290b3815ef166a7301e8b2f0a1/sound"

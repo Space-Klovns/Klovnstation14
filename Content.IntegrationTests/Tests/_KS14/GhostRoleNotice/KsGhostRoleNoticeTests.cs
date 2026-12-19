@@ -30,7 +30,7 @@ namespace Content.IntegrationTests.Tests._KS14.GhostRoleNotice;
 /// </summary>
 public abstract class KsGhostRoleNoticeTestBase : GameTest
 {
-    protected const string NoticeSoundPath = "/Audio/_KS14/GhostRoleNotice/ghost_role_available.ogg";
+    protected const string NoticeSoundPath = "/Audio/_KS14/GhostSounds/ghost_role_available.ogg";
 
     protected readonly EntProtoId NotableRole = "KsGhostRoleNoticeTestNotable";
     protected readonly EntProtoId OtherNotableRole = "KsGhostRoleNoticeTestNotableOther";
