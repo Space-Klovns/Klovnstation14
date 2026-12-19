@@ -1,3 +1,4 @@
+using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Controls;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -16,7 +17,6 @@ public sealed class KsZLevelMappingSlotRow : BoxContainer
     {
         Orientation = LayoutOrientation.Horizontal;
         SeparationOverride = 4;
-        Above = above;
 
         Rail = new KsZLevelMappingRail
         {
@@ -37,7 +37,7 @@ public sealed class KsZLevelMappingSlotRow : BoxContainer
         LinkIcon = new KsTguiIcon
         {
             Glyph = KsTguiIcons.Link,
-            IconColor = Content.Client._KS14.Tgui.KsTguiPalettes.Label,
+            IconColor = KsTguiPalettes.Label,
             VerticalAlignment = VAlignment.Center,
             MouseFilter = MouseFilterMode.Pass,
             ToolTip = Loc.GetString("ks-zlevel-mapping-link-tooltip"),
@@ -78,8 +78,6 @@ public sealed class KsZLevelMappingSlotRow : BoxContainer
         LinkButton.OnPressed += _ => LinkRequested?.Invoke(MapIdEdit.Text);
         MapIdEdit.OnTextEntered += args => LinkRequested?.Invoke(args.Text);
     }
-
-    public bool Above { get; }
 
     public KsZLevelMappingRail Rail { get; }
 

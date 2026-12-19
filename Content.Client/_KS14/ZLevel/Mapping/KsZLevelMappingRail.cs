@@ -21,11 +21,6 @@ public enum KsZLevelMappingRailNode : byte
     Current,
 
     /// <summary>
-    ///     A map that is not a z-level yet.
-    /// </summary>
-    NotZLevel,
-
-    /// <summary>
     ///     Where a new level would go, above the top or below the bottom.
     /// </summary>
     Slot,
@@ -155,9 +150,6 @@ public sealed class KsZLevelMappingRail : Control
                 break;
             case KsZLevelMappingRailNode.Level:
                 handle.DrawCircle(centre, NodeRadius * scale, KsTguiPalettes.InputBorder);
-                break;
-            case KsZLevelMappingRailNode.NotZLevel:
-                handle.DrawCircle(centre, NodeRadius * scale, KsTguiPalettes.Average, filled: false);
                 break;
             case KsZLevelMappingRailNode.Slot:
                 handle.DrawCircle(centre, NodeRadius * scale, KsTguiPalettes.Base);

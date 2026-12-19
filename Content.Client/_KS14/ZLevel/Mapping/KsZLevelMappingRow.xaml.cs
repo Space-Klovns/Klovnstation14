@@ -47,9 +47,8 @@ public sealed partial class KsZLevelMappingRow : BoxContainer
         //      end. The space above a level is its depth, which the top level has nothing to measure from.
         var depthGap = level.Depth * PixelsPerDepth;
         var gap = isTop ? MinimumGap : Math.Clamp(depthGap, MinimumGap, MaximumGap);
-        Rail.Node = level.Current ? KsZLevelMappingRailNode.Current
-            : level.IsZLevel ? KsZLevelMappingRailNode.Level
-            : KsZLevelMappingRailNode.NotZLevel;
+        // A map that is not a z-level yet is only ever listed alone, as the one the mapper is on.
+        Rail.Node = level.Current ? KsZLevelMappingRailNode.Current : KsZLevelMappingRailNode.Level;
         Rail.Gap = gap;
         Rail.LineAbove = true;
         Rail.DashedAbove = isTop;

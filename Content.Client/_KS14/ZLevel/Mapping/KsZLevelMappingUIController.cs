@@ -45,7 +45,6 @@ public sealed partial class KsZLevelMappingUIController : UIController, IOnSyste
     private bool _dirty;
     private EntityUid? _shownMap;
 
-
     /// <summary>
     ///     Subscribes each time the entity systems start, not once: the client clears the event bus whenever its entity
     ///         world shuts down, as on a reconnect, and a subscription made at startup is gone after the first.

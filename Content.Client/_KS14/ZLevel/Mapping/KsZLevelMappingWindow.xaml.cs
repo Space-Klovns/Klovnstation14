@@ -238,9 +238,10 @@ public sealed partial class KsZLevelMappingWindow : DefaultWindow
         LoadPathEdit.Editable = _canMap;
 
         // Travel goes as far as the stack does: the ends of it are greyed out, as the rail shows them.
+        var levelCount = _shownLevels?.Count ?? 0;
         var currentIndex = _shownLevels?.FindIndex(level => level.Current) ?? -1;
         LevelUpButton.Disabled = !_canMap || currentIndex <= 0;
-        LevelDownButton.Disabled = !_canMap || currentIndex < 0 || currentIndex >= _shownLevels!.Count - 1;
+        LevelDownButton.Disabled = !_canMap || currentIndex < 0 || currentIndex >= levelCount - 1;
 
         SaveStackButton.Disabled = !onMap || !_canSave;
         SaveStackButton.ToolTip = _canSave ? null : Loc.GetString("ks-zlevel-mapping-save-needs-host");
