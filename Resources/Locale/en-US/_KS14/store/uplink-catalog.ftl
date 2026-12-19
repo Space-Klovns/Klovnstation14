@@ -27,3 +27,6 @@ uplink-ks-rifle-ar2-desc = A fully automatic pulse rifle with a loaded pulse mag
 
 uplink-ks-pulse-mag-name = Pulse mag
 uplink-ks-pulse-mag-desc = A charged 30-shot energy magazine for the AR2. Recharges in any cell charger.
+
+uplink-voice-mask-name = Voice Mask
+uplink-voice-mask-desc = A gas mask that lets you adjust your voice to whoever you can think of. Also utilizes cutting-edge chameleon technology.
