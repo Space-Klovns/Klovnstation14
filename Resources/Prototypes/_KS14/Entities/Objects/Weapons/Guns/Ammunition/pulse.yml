@@ -13,7 +13,7 @@
   - type: Projectile
     damage:
       types:
-        Piercing: 30
+        Piercing: 25
         Structural: 3
   - type: StaminaDamageOnCollide
     damage: 8
