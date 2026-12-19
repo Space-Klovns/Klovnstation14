@@ -90,4 +90,14 @@ public static class KsMinigameRefusals
 
     public static KsPopupMessage ModifierConflict(LocId conflictName)
         => KsPopupMessage.Create(ModifierConflictId, ("name", KsPopupMessage.Create(conflictName)));
+
+    private static readonly LocId CreateCooldownId = "ks-minigames-refused-create-cooldown";
+
+    public static KsPopupMessage CreateCooldown(int seconds)
+        => KsPopupMessage.Create(CreateCooldownId, ("seconds", seconds));
+
+    private static readonly LocId TypeFullId = "ks-minigames-refused-type-full";
+
+    public static KsPopupMessage TypeFull(int max)
+        => KsPopupMessage.Create(TypeFullId, ("max", max));
 }

@@ -14,6 +14,7 @@ public sealed class KsMinigamesEuiState(
     List<KsMinigameLobbyEntry> lobbies,
     KsMinigameLobbyDetail? own,
     KsPopupPayload? cannotCreate,
+    Dictionary<ProtoId<KsMinigamePrototype>, KsMinigameCreateBlock> createBlocks,
     bool isAdmin) : EuiStateBase
 {
     public List<ProtoId<KsMinigamePrototype>> Types = types;
@@ -25,8 +26,17 @@ public sealed class KsMinigamesEuiState(
     /// <summary>Why the viewer cannot create a lobby, or null if they can.</summary>
     public KsPopupPayload? CannotCreate = cannotCreate;
 
+    /// <summary>The types the viewer cannot create a lobby of right now, and why; absent means they can.</summary>
+    public Dictionary<ProtoId<KsMinigamePrototype>, KsMinigameCreateBlock> CreateBlocks = createBlocks;
+
     public bool IsAdmin = isAdmin;
 }
+
+/// <summary>Why a type cannot be created by the viewer: its lobby limit is reached, or they must wait.</summary>
+/// <param name="Full">The type's open lobbies are at its limit.</param>
+/// <param name="AvailableAt">Server <c>CurTime</c> at which the viewer's cooldown for the type ends; the client counts down to it with its own <c>IGameTiming.CurTime</c>.</param>
+[Serializable, NetSerializable]
+public sealed record KsMinigameCreateBlock(bool Full, TimeSpan? AvailableAt);
 
 /// <summary>One row of the lobby list.</summary>
 /// <param name="Summary">Locale ids of the chosen values of options shown in the browser.</param>

@@ -62,6 +62,14 @@ public sealed partial class KsMinigamePrototype : IPrototype
     [DataField]
     public TimeSpan IdleTimeout = TimeSpan.FromSeconds(600);
 
+    /// <summary>How long a player must wait to create another lobby of this type, counted from the moment they created one; zero is none.</summary>
+    [DataField]
+    public TimeSpan CreateCooldown;
+
+    /// <summary>How many lobbies of this type may be open at once, in any phase; zero is no limit.</summary>
+    [DataField]
+    public int MaxLobbies;
+
     /// <summary>The server-only entity that holds a lobby's state; carries the type's own components.</summary>
     [DataField(required: true)]
     public EntProtoId LobbyEntity;

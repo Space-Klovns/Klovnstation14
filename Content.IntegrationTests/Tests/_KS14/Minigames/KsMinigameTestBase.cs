@@ -63,6 +63,24 @@ public abstract class KsMinigameTestBase : GameTest
   idleTimeout: 600
   lobbyEntity: KsTestMinigameLobby
 
+- type: ksMinigame
+  id: KsTestMinigameCooldown
+  name: ks-minigames-random
+  description: ks-minigames-random
+  minPlayers: 2
+  idleTimeout: 600
+  createCooldown: 30
+  lobbyEntity: KsTestMinigameLobby
+
+- type: ksMinigame
+  id: KsTestMinigameCapped
+  name: ks-minigames-random
+  description: ks-minigames-random
+  minPlayers: 2
+  idleTimeout: 600
+  maxLobbies: 3
+  lobbyEntity: KsTestMinigameLobby
+
 - type: entity
   id: KsTestMinigameKitItemA
   components:
@@ -87,6 +105,8 @@ public abstract class KsMinigameTestBase : GameTest
     protected readonly ProtoId<KsMinigamePrototype> TestMinigame = "KsTestMinigame";
     protected readonly ProtoId<KsMinigamePrototype> QuickIdleMinigame = "KsTestMinigameQuickIdle";
     protected readonly ProtoId<KsMinigamePrototype> UnlimitedMinigame = "KsTestMinigameUnlimited";
+    protected readonly ProtoId<KsMinigamePrototype> CooldownMinigame = "KsTestMinigameCooldown";
+    protected readonly ProtoId<KsMinigamePrototype> CappedMinigame = "KsTestMinigameCapped";
 
     protected KsMinigameLobbySystem Lobbies => Server.EntMan.System<KsMinigameLobbySystem>();
     protected KsMinigameOptionsSystem Options => Server.EntMan.System<KsMinigameOptionsSystem>();

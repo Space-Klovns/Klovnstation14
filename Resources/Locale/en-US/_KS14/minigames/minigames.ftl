@@ -9,6 +9,11 @@ ks-minigames-refused-not-ghost = Only ghosts can use minigames.
 ks-minigames-refused-not-in-round = Minigames can only be used while a round is running.
 ks-minigames-refused-already-in-lobby = You are already in a lobby.
 ks-minigames-refused-too-many-lobbies = Too many lobbies are open already.
+ks-minigames-refused-create-cooldown = You made a lobby recently. You can make another in { $seconds } { $seconds ->
+    [one] second
+   *[other] seconds
+}.
+ks-minigames-refused-type-full = The most lobbies of this kind are open already: { $max }.
 ks-minigames-refused-unknown-type = There is no such minigame.
 ks-minigames-refused-no-such-lobby = That lobby no longer exists.
 ks-minigames-refused-not-in-lobby = You are not in a lobby.

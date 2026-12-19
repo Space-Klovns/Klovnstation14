@@ -62,6 +62,7 @@ public sealed partial class KsMinigameLobbySystem
         }
 
         _matchesStarted.Clear();
+        _createAllowedAt.Clear();
     }
 
     public override void Update(float frameTime)

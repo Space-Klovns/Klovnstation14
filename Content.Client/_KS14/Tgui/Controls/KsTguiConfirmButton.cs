@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -51,6 +52,20 @@ public sealed partial class KsTguiConfirmButton : KsTguiButton
     public string ConfirmText { get; set; } = "Confirm?";
 
     public bool Armed => _armed;
+
+    /// <summary>
+    ///     The button keeps the room of the wider of its two states, so arming it never cuts the new text short or shoves
+    ///         the buttons beside it.
+    /// </summary>
+    protected override Vector2 MeasureOverride(Vector2 availableSize)
+    {
+        var measured = base.MeasureOverride(availableSize);
+        var current = ContentWidth(FullText, Icon != null);
+        var rest = _armed ? ContentWidth(_restText, _restIcon != null) : current;
+        var armed = _armed ? current : ContentWidth(ConfirmText, ConfirmIcon != null);
+        var extra = MathF.Max(0f, MathF.Max(rest, armed) - current);
+        return new Vector2(measured.X + extra, measured.Y);
+    }
 
     /// <summary>
     ///     What a press does: arms the button, or confirms when it is armed.

@@ -22,8 +22,15 @@ public sealed partial class KsMinigamesUiSystem
         var entries = lobbies.Select(BuildEntry).ToList();
         var detail = _lobbies.TryGetLobbyOf(viewer.UserId, out var own) ? BuildDetail(own, viewer.UserId) : null;
         var cannotCreate = _lobbies.CanCreate(viewer)?.ToPayload(EntityManager);
+        var createBlocks = new Dictionary<ProtoId<KsMinigamePrototype>, KsMinigameCreateBlock>();
+        foreach (var typeId in types)
+        {
+            if (_lobbies.GetCreateBlock(viewer.UserId, ProtoMan.Index(typeId)) is { } block)
+                createBlocks.Add(typeId, block);
+        }
+
         var isAdmin = _adminManager.HasAdminFlag(viewer, AdminFlags.Admin);
-        return new KsMinigamesEuiState(types, entries, detail, cannotCreate, isAdmin);
+        return new KsMinigamesEuiState(types, entries, detail, cannotCreate, createBlocks, isAdmin);
     }
 
     private KsMinigameLobbyEntry BuildEntry(Entity<KsMinigameLobbyComponent> lobby)

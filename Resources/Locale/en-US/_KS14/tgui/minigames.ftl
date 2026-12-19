@@ -35,6 +35,11 @@ ks-tgui-minigames-ready-button-tooltip = Click to change whether you are ready
 ks-tgui-minigames-state-in-game = The game is running.
 ks-tgui-minigames-state-locked = This lobby is locked.
 ks-tgui-minigames-state-full = This lobby is full.
+ks-tgui-minigames-create-cooldown = You can make another in { $seconds } { $seconds ->
+    [one] second.
+   *[other] seconds.
+}
+ks-tgui-minigames-create-full = The most lobbies of this kind are open already: { $max }.
 
 ks-tgui-minigames-join = Join
 ks-tgui-minigames-confirm = Confirm?

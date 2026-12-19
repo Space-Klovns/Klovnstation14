@@ -52,7 +52,7 @@ public sealed partial class KsMinigamesWindow : FancyWindow
         MinSize = BrowserMinSize;
         Modulate = Color.Transparent;
 
-        _browser = new KsMinigameBrowserView(_prototypes, Send);
+        _browser = new KsMinigameBrowserView(_prototypes, Send, _timing);
         _lobby = new KsMinigameLobbyView(_prototypes, Format, Send, _timing);
 
         var root = new BoxContainer

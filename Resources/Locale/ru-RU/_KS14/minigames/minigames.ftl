@@ -9,6 +9,12 @@ ks-minigames-refused-not-ghost = Мини-играми могут пользов
 ks-minigames-refused-not-in-round = Мини-игры доступны только во время раунда.
 ks-minigames-refused-already-in-lobby = Вы уже находитесь в лобби.
 ks-minigames-refused-too-many-lobbies = Уже открыто слишком много лобби.
+ks-minigames-refused-create-cooldown = Вы недавно создали лобби. Следующее можно создать через { $seconds } { $seconds ->
+    [one] секунду
+    [few] секунды
+   *[other] секунд
+}.
+ks-minigames-refused-type-full = Открыто максимум лобби этого вида: { $max }.
 ks-minigames-refused-unknown-type = Такой мини-игры нет.
 ks-minigames-refused-no-such-lobby = Этого лобби больше нет.
 ks-minigames-refused-not-in-lobby = Вы не в лобби.

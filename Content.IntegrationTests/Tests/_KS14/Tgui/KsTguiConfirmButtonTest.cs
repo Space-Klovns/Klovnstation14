@@ -53,6 +53,33 @@ public sealed class KsTguiConfirmButtonTest : GameTest
     }
 
     /// <summary>
+    ///     The button holds the room of its wider state, so the armed text is never cut short ("Confir...") by a row that
+    ///         was sized around the resting one, and arming never moves its neighbours.
+    /// </summary>
+    [Test]
+    public async Task ArmedTextFitsInTheRoomOfTheRestingButton()
+    {
+        var (window, button) = await Open();
+
+        await Client.WaitPost(() =>
+        {
+            button.Text = "Go";
+            button.ConfirmText = "Confirm that, really?";
+            button.Measure(new Vector2(float.PositiveInfinity, float.PositiveInfinity));
+            var resting = button.DesiredSize.X;
+
+            button.Press();
+            button.Measure(new Vector2(float.PositiveInfinity, float.PositiveInfinity));
+            Assert.That(button.DesiredSize.X, Is.EqualTo(resting).Within(0.01f), "arming keeps the width");
+            Assert.That(button.TextWidth(button.ConfirmText), Is.LessThanOrEqualTo(button.DesiredSize.X),
+                "the armed text fits the width it is given");
+            button.Disarm();
+        });
+
+        await Client.WaitPost(() => window.Close());
+    }
+
+    /// <summary>
     ///     Arming through a real click's mouse-down and press leaves the keyboard alone.
     /// </summary>
     [Test]

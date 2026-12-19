@@ -38,6 +38,12 @@ ks-tgui-minigames-ready-button-tooltip = Нажмите, чтобы измени
 ks-tgui-minigames-state-in-game = Игра идёт.
 ks-tgui-minigames-state-locked = Это лобби закрыто.
 ks-tgui-minigames-state-full = Это лобби заполнено.
+ks-tgui-minigames-create-cooldown = Следующее лобби можно создать через { $seconds } { $seconds ->
+    [one] секунду.
+    [few] секунды.
+   *[other] секунд.
+}
+ks-tgui-minigames-create-full = Открыто максимум лобби этого вида: { $max }.
 
 ks-tgui-minigames-join = Войти
 ks-tgui-minigames-confirm = Точно?

@@ -39,6 +39,9 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     private int _nextId = 1;
     private readonly Dictionary<ProtoId<KsMinigamePrototype>, int> _matchesStarted = new();
 
+    /// <summary>When each player may next create a lobby of each type, for the cooldowns still running.</summary>
+    private readonly Dictionary<(NetUserId User, ProtoId<KsMinigamePrototype> Type), TimeSpan> _createAllowedAt = new();
+
     #region Queries
 
     public List<Entity<KsMinigameLobbyComponent>> GetLobbies()
@@ -118,6 +121,36 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         return null;
     }
 
+    /// <summary>
+    ///     Why this player cannot create a lobby of this type right now: they created one too recently, or the type's open
+    ///         lobbies are at its limit. Null if neither.
+    /// </summary>
+    public KsMinigameCreateBlock? GetCreateBlock(NetUserId user, KsMinigamePrototype prototype)
+    {
+        var full = prototype.MaxLobbies > 0 && GetLobbies().Count(lobby => lobby.Comp.Minigame == prototype.ID) >= prototype.MaxLobbies;
+        TimeSpan? availableAt = null;
+        if (_createAllowedAt.TryGetValue((user, prototype.ID), out var allowedAt) && allowedAt > _gameTiming.CurTime)
+            availableAt = allowedAt;
+
+        return full || availableAt != null ? new KsMinigameCreateBlock(full, availableAt) : null;
+    }
+
+    /// <summary>Why this session cannot create a lobby of this type right now, or null.</summary>
+    public KsPopupMessage? CanCreate(ICommonSession session, ProtoId<KsMinigamePrototype> type)
+    {
+        if (CanCreate(session) is { } refusal)
+            return refusal;
+        if (!ProtoMan.TryIndex(type, out var prototype))
+            return KsMinigameRefusals.UnknownType;
+        if (GetCreateBlock(session.UserId, prototype) is not { } block)
+            return null;
+
+        // The cooldown is the player's own to wait out, so it is the one they hear first.
+        if (block.AvailableAt is { } availableAt)
+            return KsMinigameRefusals.CreateCooldown((int) Math.Ceiling((availableAt - _gameTiming.CurTime).TotalSeconds));
+        return KsMinigameRefusals.TypeFull(prototype.MaxLobbies);
+    }
+
     /// <summary>Why this lobby cannot start now (player count, then the type's own reasons), or null.</summary>
     public KsPopupMessage? CanStart(Entity<KsMinigameLobbyComponent> lobby)
     {
@@ -139,10 +172,12 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     public KsPopupMessage? Create(ICommonSession session, ProtoId<KsMinigamePrototype> type, out Entity<KsMinigameLobbyComponent> lobby)
     {
         lobby = default;
-        if (CanCreate(session) is { } refusal)
+        if (CanCreate(session, type) is { } refusal)
             return refusal;
-        if (!ProtoMan.TryIndex(type, out var prototype))
-            return KsMinigameRefusals.UnknownType;
+
+        var prototype = ProtoMan.Index(type);
+        if (prototype.CreateCooldown > TimeSpan.Zero)
+            _createAllowedAt[(session.UserId, type)] = _gameTiming.CurTime + prototype.CreateCooldown;
 
         var uid = Spawn(prototype.LobbyEntity, MapCoordinates.Nullspace);
         var component = EnsureComp<KsMinigameLobbyComponent>(uid);

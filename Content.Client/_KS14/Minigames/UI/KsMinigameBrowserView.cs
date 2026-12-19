@@ -5,6 +5,7 @@ using Content.Shared.Eui;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Minigames.UI;
 
@@ -16,6 +17,10 @@ public sealed class KsMinigameBrowserView : BoxContainer
 
     private readonly IPrototypeManager _prototypes;
     private readonly Action<EuiMessageBase> _send;
+    private readonly IGameTiming _timing;
+
+    /// <summary>The create buttons, with what each waits on; a cooldown ends without the server saying so.</summary>
+    private readonly List<CreateEntry> _createEntries = new();
 
     private readonly KsTguiSection _typesSection = new() { Title = Loc.GetString("ks-tgui-minigames-types-heading") };
     private readonly BoxContainer _typeButtons = new() { Orientation = LayoutOrientation.Vertical, SeparationOverride = 4 };
@@ -31,10 +36,11 @@ public sealed class KsMinigameBrowserView : BoxContainer
     /// <summary>The table holding the lobby rows, for layout tests.</summary>
     internal KsTguiTable? LobbyTable { get; private set; }
 
-    public KsMinigameBrowserView(IPrototypeManager prototypes, Action<EuiMessageBase> send)
+    public KsMinigameBrowserView(IPrototypeManager prototypes, Action<EuiMessageBase> send, IGameTiming timing)
     {
         _prototypes = prototypes;
         _send = send;
+        _timing = timing;
 
         Orientation = LayoutOrientation.Vertical;
         SeparationOverride = KsTguiSection.Gap;
@@ -56,6 +62,7 @@ public sealed class KsMinigameBrowserView : BoxContainer
     private void FillTypes(KsMinigamesEuiState state, string? cannotCreate)
     {
         _typeButtons.RemoveAllChildren();
+        _createEntries.Clear();
 
         foreach (var typeId in state.Types)
         {
@@ -68,13 +75,55 @@ public sealed class KsMinigameBrowserView : BoxContainer
                 Icon = KsMinigameIcons.Resolve(type.Icon),
                 Text = Loc.GetString(type.Name),
                 Fluid = true,
-                Disabled = cannotCreate != null,
-                ToolTip = cannotCreate ?? Loc.GetString(type.Description),
             };
             button.OnPressed += _ => _send(new KsMinigamesCreateMessage(typeCopy));
             _typeButtons.AddChild(button);
+
+            var entry = new CreateEntry(button, type, cannotCreate, state.CreateBlocks.GetValueOrDefault(typeId));
+            _createEntries.Add(entry);
+            RefreshCreateButton(entry);
         }
     }
+
+    protected override void FrameUpdate(FrameEventArgs args)
+    {
+        base.FrameUpdate(args);
+
+        foreach (var entry in _createEntries)
+        {
+            if (entry.Block?.AvailableAt != null)
+                RefreshCreateButton(entry);
+        }
+    }
+
+    /// <summary>
+    ///     Disables the button with the reason as its tooltip while the viewer cannot create, counting a cooldown down
+    ///         against the client's own clock.
+    /// </summary>
+    private void RefreshCreateButton(CreateEntry entry)
+    {
+        var reason = entry.CannotCreate;
+        var block = entry.Block;
+        if (reason == null && block != null)
+        {
+            if (block.AvailableAt is { } availableAt && availableAt > _timing.CurTime)
+            {
+                var seconds = (int) Math.Ceiling((availableAt - _timing.CurTime).TotalSeconds);
+                reason = Loc.GetString("ks-tgui-minigames-create-cooldown", ("seconds", seconds));
+            }
+            else if (block.Full)
+            {
+                reason = Loc.GetString("ks-tgui-minigames-create-full", ("max", entry.Type.MaxLobbies));
+            }
+        }
+
+        entry.Button.Disabled = reason != null;
+        var tooltip = reason ?? Loc.GetString(entry.Type.Description);
+        if (entry.Button.ToolTip != tooltip)
+            entry.Button.ToolTip = tooltip;
+    }
+
+    private sealed record CreateEntry(KsTguiButton Button, KsMinigamePrototype Type, string? CannotCreate, KsMinigameCreateBlock? Block);
 
     private void FillLobbies(KsMinigamesEuiState state)
     {

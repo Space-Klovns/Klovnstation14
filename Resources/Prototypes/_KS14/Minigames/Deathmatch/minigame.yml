@@ -10,6 +10,8 @@
   name: ks-deathmatch-name
   description: ks-deathmatch-description
   minPlayers: 2
+  createCooldown: 60
+  maxLobbies: 3
   lobbyEntity: KsDeathmatchLobby
   characterCopy:
     replacedSpecies:
