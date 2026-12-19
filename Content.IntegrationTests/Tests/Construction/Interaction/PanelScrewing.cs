@@ -24,6 +24,9 @@ public sealed class PanelScrewing : InteractionTest
         await InteractUsing(Screw);
         Assert.That(comp.Open, Is.False);
 
+        // KS14 start: the screwdriver is instant (ToolComponent.KsInstant), so there is no DoAfter to interrupt. Each use
+        //   toggles the panel straight away instead.
+        /*
         // Interrupted DoAfters
         await InteractUsing(Screw, awaitDoAfters: false);
         await CancelDoAfters();
@@ -35,6 +38,14 @@ public sealed class PanelScrewing : InteractionTest
         Assert.That(comp.Open, Is.True);
         await InteractUsing(Screw);
         Assert.That(comp.Open, Is.False);
+        */
+        await InteractUsing(Screw, awaitDoAfters: false);
+        Assert.That(ActiveDoAfters, Is.Empty);
+        Assert.That(comp.Open, Is.True);
+        await InteractUsing(Screw, awaitDoAfters: false);
+        Assert.That(ActiveDoAfters, Is.Empty);
+        Assert.That(comp.Open, Is.False);
+        // KS14 end
     }
 }
 

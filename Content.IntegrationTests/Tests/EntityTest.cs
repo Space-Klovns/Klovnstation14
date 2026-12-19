@@ -22,6 +22,11 @@ namespace Content.IntegrationTests.Tests
     {
         private static readonly HashSet<ProtoId<EntityCategoryPrototype>> IgnoredCategories = ["Spawner", "Debug", "KsTrail" /* KS14: added, detached effects that outlive whatever spawned them */];
 
+        // KS14 start: the client's pickup animation clone, which despawns on a timer. A mob spawned with gear in hand plays
+        //   it for that gear, and it can outlive the few ticks each prototype gets here.
+        private static readonly EntProtoId PickupAnimationClone = "clientsideclone";
+        // KS14 end
+
         // KS14 start: the tests that give every prototype its own map build them in batches of this many. One map and
         //      grid cost about 300 KB of preallocated trees on the server alone, so all ~10k at once peaked past 12 GB
         //      on a 16 GB runner, which swapped instead of failing and stalled the rounds shard until the job was killed.
@@ -307,6 +312,9 @@ namespace Content.IntegrationTests.Tests
                 if (!entMan.TryGetComponent<MetaDataComponent>(uid, out var metaDataComponent)
                     || metaDataComponent.EntityPrototype is not { } entityPrototype)
                     return false;
+
+                if (entityPrototype.ID == PickupAnimationClone)
+                    return true;
 
                 foreach (var category in entityPrototype.Categories)
                 {
