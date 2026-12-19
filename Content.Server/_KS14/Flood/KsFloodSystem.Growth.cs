@@ -2,7 +2,7 @@ using Content.Server.Atmos.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
-using Content.Shared.Humanoid;
+using Content.Shared.StepTrigger.Systems;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
@@ -14,13 +14,14 @@ public sealed partial class KsFloodSystem
 {
     [Dependency] private ActionBlockerSystem _blocker = default!;
 
-    private void RunBuilderActions(EntityUid uid, KsFloodFormComponent form)
+    private void RunHiveActions(EntityUid uid, KsFloodFormComponent form)
     {
         var canAct = _blocker.CanInteract(uid, null);
         foreach (var action in _actions.GetActions(uid))
         {
             if (!_actions.ValidAction(action) ||
-                _actions.GetEvent(action.Owner) is not KsFloodActionEvent { Ability: FloodAbility.Floor or FloodAbility.Infectors } ev)
+                _actions.GetEvent(action.Owner) is not KsFloodActionEvent ev ||
+                ev.Ability is not (FloodAbility.Floor or FloodAbility.Infectors or FloodAbility.Rupture))
                 continue;
 
             // A fresh AI waits one production cycle. Ghosts taking over the
@@ -32,6 +33,24 @@ public sealed partial class KsFloodSystem
         }
     }
 
+    private bool ShouldRupture(EntityUid uid)
+    {
+        return IsAutonomous(uid) && _npc.TryGetNpc(uid, out var npc) &&
+               npc.Blackboard.TryGetValue<EntityUid>("Target", out var target, EntityManager) &&
+               !TerminatingOrDeleted(target) && !HasComp<KsFloodFormComponent>(target) &&
+               State.IsAlive(target) && _interaction.InRangeUnobstructed(uid, target, 3f);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSporeStep(Entity<KsBiomassComponent> ent, ref StepTriggeredOnEvent args)
+    {
+        if (!ent.Comp.Spores || ent.Comp.BurstAt != null)
+            return;
+
+        ent.Comp.BurstAt = _time.CurTime + TimeSpan.FromSeconds(2);
+        _popup.PopupEntity(KsPopupMessage.Create("ks-flood-spores-swelling"), ent.Owner);
+    }
+
     // Airtight is server-only. Keep that additional veto for mapped obstructions.
     protected override bool BlocksGrowth(EntityUid item)
         => HasComp<AirtightComponent>(item) || base.BlocksGrowth(item);
@@ -40,6 +59,10 @@ public sealed partial class KsFloodSystem
     {
         switch (ability)
         {
+            case FloodAbility.View:
+                return ToggleView(uid);
+            case FloodAbility.Reanimate:
+                return TryReanimate(uid);
             case FloodAbility.Constructor:
                 Replace(uid, Constructor);
                 return true;
@@ -53,10 +76,10 @@ public sealed partial class KsFloodSystem
                 Rupture(uid);
                 return true;
             case FloodAbility.Infectors when CanSpawn(true):
-                Spawn(Infector, Transform(uid).Coordinates);
+                SpawnAtPosition(Infector, Transform(Comp<KsFloodFormComponent>(uid).View ?? uid).Coordinates);
                 return true;
             case FloodAbility.Builders when CanSpawn(false):
-                Spawn(Constructor, Transform(uid).Coordinates);
+                SpawnAtPosition(Constructor, Transform(Comp<KsFloodFormComponent>(uid).View ?? uid).Coordinates);
                 return true;
             default:
                 return false;
@@ -113,33 +136,33 @@ public sealed partial class KsFloodSystem
             if (EntityManager.IsQueuedForDeletion(uid) || !State.IsAlive(uid))
                 continue;
 
+            if (form.View is { } view && (TerminatingOrDeleted(view) || !OnCarpet(view) ||
+                !OnCarpet(uid) || Containers.IsEntityOrParentInContainer(uid)))
+                EndView(uid, form);
+
             if (form.Silenced && now >= _recoverAt)
                 Recover(uid, form);
 
             if (form.Form == FloodForm.Infector)
                 UpdateInfector((uid, form), now);
 
+            if (form.Form == FloodForm.Carrier && ShouldRupture(uid))
+            {
+                RunHiveActions(uid, form);
+                continue;
+            }
+
             if (now < form.NextBuild || Containers.IsEntityInContainer(uid))
                 continue;
 
             form.NextBuild = now + TimeSpan.FromSeconds(5);
-            var transform = Transform(uid);
-            if (transform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map))
-            {
-                foreach (var item in MapSystem.GetAnchoredEntities(grid, map, transform.Coordinates))
-                {
-                    if (TryComp<KsBiomassComponent>(item, out var mass) && mass.Floor)
-                    {
-                        _damage.HealEvenly(uid, -2);
-                        break;
-                    }
-                }
-            }
+            if (OnCarpet(uid))
+                _damage.HealEvenly(uid, -2);
 
             if (form.Form is FloodForm.Constructor or FloodForm.Overseer)
             {
                 if (IsAutonomous(uid))
-                    RunBuilderActions(uid, form);
+                    RunHiveActions(uid, form);
 
                 form.ProductionStarted = true;
             }
@@ -174,17 +197,16 @@ public sealed partial class KsFloodSystem
                 continue;
             }
 
-            if (mass.Spores)
+            if (mass.BurstAt is { } burst && now >= burst)
             {
-                foreach (var target in _lookup.GetEntitiesInRange(transform.Coordinates, 0.45f))
+                mass.BurstAt = null;
+                if (SpawnSwarm(uid, 4) > 0)
                 {
-                    if (!HasComp<HumanoidProfileComponent>(target) || !State.IsAlive(target))
-                        continue;
-
-                    SpawnSwarm(transform.Coordinates, 3);
+                    _audio.PlayPvs(Burst, transform.Coordinates);
                     QueueDel(uid);
-                    break;
                 }
+
+                continue;
             }
 
             if (!TryComp<KsFloodGrowthComponent>(uid, out var growth))
@@ -234,7 +256,7 @@ public sealed partial class KsFloodSystem
             {
                 growth.Warned = false;
                 growth.NextSpawn = now + CarrierDelay;
-                growth.Offspring.Add(Spawn(Carrier, transform.Coordinates));
+                growth.Offspring.Add(SpawnAtPosition(Carrier, transform.Coordinates));
                 Dirty(uid, growth);
             }
         }

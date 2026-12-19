@@ -43,6 +43,9 @@
   id: KsFloodOrderedAttack
   branches:
   - tasks:
+    - !type:HTNCompoundTask
+      task: MoveToCoordinatesCompound
+  - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: OrderedTargets
@@ -109,6 +112,8 @@
   parent: SimpleSpaceMobBase
   id: KsFloodBase
   components:
+  - type: Tag
+    tags: [DoorBumpOpener]
   - type: MobState
     allowedStates: [Alive, Dead]
   - type: NpcFactionMember
@@ -201,6 +206,8 @@
   components:
   - type: KsFloodForm
     form: Infector
+  - type: ActionGrant
+    actions: [KsFloodActionReanimate]
   - type: Sprite
     sprite: _KS14/Flood/flood_infection.rsi
     layers:
@@ -414,6 +421,8 @@
     - KsFloodActionFloor
     - KsFloodActionBuilders
     - KsFloodActionInfectorsFast
+    - KsFloodActionView
+    - KsFloodActionOrder
 
 - type: entity
   id: KsFloodJuggernaut
@@ -545,6 +554,9 @@
   components:
   - type: KsBiomass
     spores: true
+  - type: StepTrigger
+    requiredTriggeredSpeed: 0
+    stepOn: true
   - type: Sprite
     sprite: _KS14/Flood/flood_bio.rsi
     drawdepth: FloorObjects
@@ -625,6 +637,8 @@
   name: Flood door
   parent: [KsFloodTissue, BaseMaterialDoor]
   components:
+  - type: Door
+    bumpOpen: true
   - type: KsBiomass
   - type: Sprite
     sprite: _KS14/Flood/flood_door.rsi
@@ -885,3 +899,73 @@
     title: ks-flood-spread-title
     description: ks-flood-spread-description
   - type: KsFloodSpreadCondition
+
+
+- type: entity
+  id: KsFloodActionReanimate
+  name: Reanimate combat form
+  parent: BaseAction
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: dead
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Reanimate
+
+- type: entity
+  id: KsFloodView
+  name: Flood overseer view
+  categories: [HideSpawnMenu, DoNotMap]
+  components:
+  - type: Eye
+  - type: InputMover
+  - type: KsFloodView
+
+- type: entity
+  id: KsFloodRallyMarker
+  name: Flood rally point
+  categories: [HideSpawnMenu, DoNotMap]
+  components:
+  - type: KsFloodOrderMarker
+  - type: TimedDespawn
+    lifetime: 5
+
+- type: entity
+  id: KsFloodAttackMarker
+  parent: KsFloodRallyMarker
+  name: Flood attack order
+  components:
+  - type: KsFloodOrderMarker
+    attack: true
+
+- type: entity
+  id: KsFloodActionView
+  name: Toggle overseer view
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 0.5
+    icon:
+      sprite: _KS14/Flood/flood_constructor_builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: View
+
+- type: entity
+  id: KsFloodActionOrder
+  name: Direct the hive
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/flood_infection.rsi
+      state: static
+  - type: TargetAction
+    range: -1
+    checkCanAccess: false
+  - type: WorldTargetAction
+    event: !type:KsFloodOrderEvent

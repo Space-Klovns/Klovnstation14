@@ -1,8 +1,12 @@
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Doors;
 using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Humanoid;
 using Content.Shared.Physics;
 using Robust.Shared.Containers;
 using Robust.Shared.Map.Components;
@@ -17,6 +21,7 @@ namespace Content.Shared._KS14.Flood;
 /// </summary>
 public abstract partial class SharedKsFloodSystem : EntitySystem
 {
+    [Dependency] private SharedDoorSystem _doors = default!;
     [Dependency] protected MobStateSystem State = default!;
     [Dependency] protected SharedBuckleSystem Buckle = default!;
     [Dependency] protected SharedContainerSystem Containers = default!;
@@ -42,15 +47,17 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
         var leader = form.Form == FloodForm.Overseer;
         args.Handled = args.Ability switch
         {
-            FloodAbility.Floor when builder || leader => Build(uid, Floor),
+            FloodAbility.View when leader && CanToggleView(uid, form) => TryChangeHive(uid, args.Ability),
+            FloodAbility.Floor when builder || leader => Build(form.View ?? uid, Floor),
             FloodAbility.Wall when builder => Build(uid, Wall),
             FloodAbility.Door when builder => Build(uid, Door),
             FloodAbility.Membrane when builder => Build(uid, Membrane),
             FloodAbility.Spores when builder => Build(uid, Spores),
-            FloodAbility.Growth when leader => GrowNest(uid),
+            FloodAbility.Growth when leader => GrowNest(form.View ?? uid),
             FloodAbility.Constructor when form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
             FloodAbility.Carrier when builder || form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
             FloodAbility.Overseer when builder && !form.Silenced => TryChangeHive(uid, args.Ability),
+            FloodAbility.Reanimate when form.Form == FloodForm.Infector && !Buckle.IsBuckled(uid) => TryChangeHive(uid, args.Ability),
             FloodAbility.Rupture when form.Form == FloodForm.Carrier => TryChangeHive(uid, args.Ability),
             FloodAbility.Infectors when builder || leader => TryChangeHive(uid, args.Ability),
             FloodAbility.Builders when leader => TryChangeHive(uid, args.Ability),
@@ -82,6 +89,27 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
         // server's UnbuckledEvent handler clears the infection and its action.
         args.Handled = true;
         Buckle.Unbuckle(host.Infector, uid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSporeAttempt(Entity<KsBiomassComponent> ent, ref StepTriggerAttemptEvent args)
+    {
+        args.Continue |= ent.Comp.Spores && HasComp<HumanoidProfileComponent>(args.Tripper) &&
+                         !HasComp<KsFloodFormComponent>(args.Tripper) && State.IsAlive(args.Tripper);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnOpen(EntityUid uid, KsBiomassComponent mass, BeforeDoorOpenedEvent args)
+    {
+        if (args.User is { } user && !HasComp<KsFloodFormComponent>(user))
+            args.Cancel();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDoorChanged(EntityUid uid, KsBiomassComponent mass, DoorStateChangedEvent args)
+    {
+        if (args.State == DoorState.Open)
+            _doors.SetNextStateChange(uid, TimeSpan.FromSeconds(3));
     }
 
     private bool GrowNest(EntityUid uid)

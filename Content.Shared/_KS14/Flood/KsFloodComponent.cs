@@ -10,7 +10,7 @@ public sealed partial class KsFloodRoleComponent : BaseMindRoleComponent;
 
 public enum FloodAbility
 {
-    Constructor, Carrier, Overseer, Rupture, Infectors, Builders, Floor, Growth, Wall, Door, Membrane, Spores,
+    Constructor, Carrier, Overseer, Rupture, Infectors, Builders, Floor, Growth, Wall, Door, Membrane, Spores, Reanimate, View,
 }
 
 public sealed partial class KsFloodActionEvent : InstantActionEvent
@@ -28,3 +28,5 @@ public enum KsFloodVisuals : byte
     Third,
     Fourth,
 }
+
+public sealed partial class KsFloodOrderEvent : WorldTargetActionEvent;

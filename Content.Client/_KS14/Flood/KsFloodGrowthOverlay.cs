@@ -58,7 +58,25 @@ public sealed partial class KsFloodGrowthOverlay : Overlay
             _visible.Add((position, label, growth.Warned ? Color.Yellow : Color.LightGreen));
         }
 
+        if (_entities.HasComponent<KsFloodFormComponent>(viewer))
+        {
+            var eyes = _entities.EntityQueryEnumerator<KsFloodViewComponent>();
+            while (eyes.MoveNext(out var eye, out _))
+                AddMarker(args, eye, matrix, "◇", Color.LightGreen);
+
+            var orders = _entities.EntityQueryEnumerator<KsFloodOrderMarkerComponent>();
+            while (orders.MoveNext(out var marker, out var order))
+                AddMarker(args, marker, matrix, order.Attack ? "×" : "◎", order.Attack ? Color.Red : Color.Yellow);
+        }
+
         return _visible.Count > 0;
+    }
+
+    private void AddMarker(in OverlayDrawArgs args, EntityUid uid, Matrix3x2 matrix, string label, Color color)
+    {
+        var point = _transform.GetMapCoordinates(uid);
+        if (point.MapId == args.MapId && args.WorldBounds.Contains(point.Position))
+            _visible.Add((Vector2.Transform(point.Position, matrix) + new Vector2(0, 20), label, color));
     }
 
     protected override void Draw(in OverlayDrawArgs args)

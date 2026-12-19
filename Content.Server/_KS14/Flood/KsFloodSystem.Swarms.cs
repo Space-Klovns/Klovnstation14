@@ -69,7 +69,7 @@ public sealed partial class KsFloodSystem
         _damage.HealEvenly(uid, -(perMember * lost));
         _thresholds.SetMobStateThreshold(uid, perMember * form.Members, MobState.Dead);
         UpdateSwarmLayers(uid, form.Members);
-        Spawn(Remains, Transform(uid).Coordinates);
+        SpawnAtPosition(Remains, Transform(uid).Coordinates);
     }
 
     private void UpdateSwarmLayers(EntityUid uid, int members)

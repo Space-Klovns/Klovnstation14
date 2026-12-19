@@ -16,6 +16,9 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField(required: true)]
     public FloodForm Form;
 
+    [DataField, AutoNetworkedField]
+    public EntityUid? View;
+
     [DataField]
     public EntProtoId? Weapon;
 
@@ -66,6 +69,9 @@ public sealed partial class KsBiomassComponent : Component
 
     [DataField]
     public bool Spores;
+
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? BurstAt;
 
     [DataField]
     public EntityUid? Seed;

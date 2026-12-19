@@ -17,6 +17,9 @@ using Content.Shared.Implants.Components;
 using Content.Shared.Implants;
 using Content.Shared.Interaction;
 using Content.Shared.Mech.Components;
+using Content.Shared.Maps;
+using Content.Shared.Physics;
+using Robust.Shared.Map.Components;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
@@ -54,6 +57,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SmokeSystem _smoke = default!;
+    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private NPCSystem _npc = default!;
 
     private static readonly EntProtoId Combat = "KsFloodCombat";
@@ -77,13 +81,13 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         Silence(uid, form);
         form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
         if (form.Weapon is { } weapon)
-            _hands.TryPickupAnyHand(uid, Spawn(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
+            _hands.TryPickupAnyHand(uid, SpawnAtPosition(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
     }
 
     private void ReleaseSpores(EntityCoordinates position)
     {
         _audio.PlayPvs(Burst, position);
-        _smoke.StartSmoke(Spawn(Smoke, position), new Solution(Irritant, 3), 2f, 0);
+        _smoke.StartSmoke(SpawnAtPosition(Smoke, position), new Solution(Irritant, 3), 2f, 0);
     }
 
     [SubscribeLocalEvent]
@@ -106,15 +110,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [SubscribeLocalEvent]
     private void OnPoint(Entity<KsFloodFormComponent> ent, ref AfterPointedAtEvent args)
     {
-        if (ent.Comp.Form != FloodForm.Overseer || !HasComp<HumanoidProfileComponent>(args.Pointed) ||
-            !_interaction.InRangeUnobstructed(ent.Owner, args.Pointed, 12f))
-            return;
-
-        foreach (var ally in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 12f))
-        {
-            if (HasComp<KsFloodFormComponent>(ally) && State.IsAlive(ally) && IsAutonomous(ally))
-                _npc.SetBlackboard(ally, NPCBlackboard.CurrentOrderedTarget, args.Pointed);
-        }
+        if (ent.Comp.Form == FloodForm.Overseer && State.IsAlive(ent.Owner) &&
+            HasComp<HumanoidProfileComponent>(args.Pointed) && !State.IsDead(args.Pointed) &&
+            _interaction.InRangeUnobstructed(ent.Comp.View ?? ent.Owner, args.Pointed, 15f))
+            IssueOrder(ent.Comp.View ?? ent.Owner, Transform(args.Pointed).Coordinates, args.Pointed);
     }
 
     [SubscribeLocalEvent]
@@ -126,7 +125,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             return;
 
         if (ent.Comp.Form == FloodForm.Carrier)
+        {
+            args.Handled = true;
             Rupture(ent.Owner);
+        }
         else if (ent.Comp.Form == FloodForm.Infector)
         {
             if (ent.Comp.Host != null)
@@ -154,7 +156,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             return;
 
         if (ent.Comp.Form == FloodForm.Overseer)
+        {
+            EndView(uid, form);
             LoseOverseer();
+        }
         else if (ent.Comp.Form == FloodForm.Carrier)
             Rupture(ent.Owner);
         else if (ent.Comp.Form == FloodForm.Infector)
@@ -167,41 +172,95 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
     private void Rupture(EntityUid uid)
     {
+        if (EntityManager.IsQueuedForDeletion(uid))
+            return;
+
         var position = Transform(uid).Coordinates;
         ReleaseSpores(position);
         var count = _random.Next(6, 13);
         if (_mind.TryGetMind(uid, out var mindId, out var mind))
         {
-            _mind.TransferTo(mindId, Spawn(Infector, position), mind: mind);
+            // Preserve the player even if no more AI are allowed.
+            _mind.TransferTo(mindId, SpawnAtPosition(Infector, position), mind: mind);
             count--;
         }
 
-        SpawnSwarm(position, count);
+        SpawnSwarm(uid, count, scatter: true);
         QueueDel(uid);
     }
 
-    private void SpawnSwarm(EntityCoordinates position, int count)
+    private int SpawnSwarm(EntityUid source, int count, bool scatter = false)
     {
-        for (var i = 0; i < count && CanSpawn(true); i++)
-            Spawn(Infector, position);
+        var total = Math.Min(count, RemainingCapacity(true));
+        if (total == 0)
+            return 0;
+
+        var xform = Transform(source);
+        var positions = new List<EntityCoordinates> { xform.Coordinates };
+        if (scatter && xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map))
+        {
+            var origin = MapSystem.TileIndicesFor(grid, map, xform.Coordinates);
+            for (var x = -2; x <= 2; x++)
+            for (var y = -2; y <= 2; y++)
+            {
+                var indices = origin + new Vector2i(x, y);
+                if (indices == origin || !MapSystem.TryGetTileRef(grid, map, indices, out var tile) ||
+                    tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.SmallMobMask))
+                    continue;
+
+                var center = MapSystem.GridTileToLocal(grid, map, indices);
+                if (_interaction.InRangeUnobstructed(source, center, 3f, CollisionGroup.SmallMobMask))
+                    positions.Add(center);
+            }
+
+            _random.Shuffle(positions);
+        }
+
+        for (var i = 0; i < total; i++)
+            SpawnAtPosition(Infector, positions[i % positions.Count]);
+
+        return total;
     }
 
-    private bool CanSpawn(bool infectors)
+    private bool CanSpawn(bool infectors) => RemainingCapacity(infectors) > 0;
+
+    private int RemainingCapacity(bool infectors)
     {
-        var count = 0;
+        var remaining = 30;
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var form))
         {
-            if ((form.Form == FloodForm.Infector) == infectors && State.IsAlive(uid) &&
-                !EntityManager.IsQueuedForDeletion(uid) && IsAutonomous(uid))
-            {
-                count += form.Members;
-                if (count >= 30)
-                    return false;
-            }
+            if ((form.Form == FloodForm.Infector) != infectors || !State.IsAlive(uid) ||
+                EntityManager.IsQueuedForDeletion(uid) || !IsAutonomous(uid))
+                continue;
+
+            remaining -= form.Members;
+            if (remaining <= 0)
+                return 0;
         }
 
-        return true;
+        return remaining;
+    }
+
+    private bool TryReanimate(EntityUid uid)
+    {
+        if (Buckle.IsBuckled(uid))
+            return false;
+
+        foreach (var corpse in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 2f))
+        {
+            if (!TryComp<KsFloodFormComponent>(corpse, out var form) || form.Form != FloodForm.Combat ||
+                form.Reanimated || !State.IsDead(corpse) || EntityManager.IsQueuedForDeletion(corpse) ||
+                HasComp<KsFloodHostComponent>(corpse) || Containers.IsEntityOrParentInContainer(corpse) ||
+                !_interaction.InRangeUnobstructed(uid, corpse, 2f) || IsAutonomous(corpse) && !CanSpawn(false))
+                continue;
+
+            Replace(corpse, Combat, true, true);
+            QueueDel(uid);
+            return true;
+        }
+
+        return false;
     }
 
     private bool Eligible(EntityUid target)
@@ -212,8 +271,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             HasComp<MechComponent>(target))
             return false;
 
-        return !TryComp<KsFloodFormComponent>(target, out var other) ||
-               other.Form == FloodForm.Combat && !other.Reanimated && State.IsDead(target);
+        return !HasComp<KsFloodFormComponent>(target);
     }
 
     private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
@@ -290,6 +348,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             if (now < ent.Comp.NextBite || Containers.IsEntityInContainer(ent.Owner))
                 return;
 
+            // Controlled infectors choose their own victim or use Reanimate.
+            if (!IsAutonomous(ent.Owner) || TryReanimate(ent.Owner))
+                return;
+
             // Hostile HTN targets living mobs. Seek corpses separately.
             foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
             {
@@ -325,21 +387,19 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         if (!dead || ent.Comp.ConvertAt is not { } finish || now < finish)
             return;
 
-        var revive = HasComp<KsFloodFormComponent>(host);
         var humanoid = HasComp<HumanoidProfileComponent>(host) || HasComp<MonkeyAccentComponent>(host);
         if (!_mind.TryGetMind(host, out _, out _) && !CanSpawn(false))
             return;
 
         Detach(ent);
-        Replace(host, revive || humanoid ? Combat : Carrier, true, revive);
-        if (!revive)
-            _infectedHosts++;
+        Replace(host, humanoid ? Combat : Carrier, true);
+        _infectedHosts++;
         QueueDel(ent.Owner);
     }
 
     private void Replace(EntityUid original, EntProtoId prototype, bool fromCorpse = false, bool revived = false)
     {
-        var next = Spawn(prototype, Transform(original).Coordinates);
+        var next = SpawnAtPosition(prototype, Transform(original).Coordinates);
         Comp<KsFloodFormComponent>(next).Reanimated = revived;
         if (fromCorpse)
             _metadata.SetEntityName(next, Name(original));
