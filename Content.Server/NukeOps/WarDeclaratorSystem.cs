@@ -19,6 +19,7 @@ namespace Content.Server.NukeOps;
 /// </summary>
 public sealed partial class WarDeclaratorSystem : EntitySystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private IAdminLogManager _adminLogger = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
@@ -59,6 +60,11 @@ public sealed partial class WarDeclaratorSystem : EntitySystem
 
     private void OnActivated(Entity<WarDeclaratorComponent> ent, ref WarDeclaratorActivateMessage args)
     {
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Message))
+            return;
+        // KS14 end
+
         var ev = new WarDeclaredEvent(ent.Comp.CurrentStatus, ent);
         RaiseLocalEvent(ref ev);
 
