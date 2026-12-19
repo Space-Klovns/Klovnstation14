@@ -113,7 +113,7 @@ namespace Content.Client.Viewport
             foreach (var entry in _portalViewports.Values)
                 entry.UsedThisFrame = false;
 
-            _portalSystem = _entityManager.System<KsPortalRenderSystem>(); // looked up again each frame: this viewport outlives a connection's systems
+            _portalSystem = _entityManager.System<KsPortalRenderSystem>(); // released again in EndPortalPass
             _wrapSystem = _entityManager.System<KsPlanetWrapRenderSystem>();
             _wrapDraws.Clear();
 
@@ -198,6 +198,13 @@ namespace Content.Client.Viewport
             // A pointer left behind would let another viewport composite this one's captures.
             _portalSystem?.ClearActive();
             _wrapSystem?.ClearActive();
+
+            // Looked up again by the next pass: this viewport outlives a connection's systems, and a copy kept between
+            //      frames would keep the old connection's whole entity world alive after a disconnect.
+            _portalSystem = null;
+            _wrapSystem = null;
+            _portalTransformSystem = null;
+            _portalExamineSystem = null;
         }
 
         private void CollectPortalCandidates(IEye eye)

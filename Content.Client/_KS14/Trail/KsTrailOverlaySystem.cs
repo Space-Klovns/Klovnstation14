@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Robust.Client.Graphics;
 
@@ -26,6 +27,6 @@ public sealed partial class KsTrailOverlaySystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<KsTrailOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsTrailOverlay>();
     }
 }

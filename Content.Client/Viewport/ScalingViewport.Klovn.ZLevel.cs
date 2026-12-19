@@ -32,7 +32,7 @@ namespace Content.Client.Viewport
         // Every pass here is drawn through the stand-in eye in ScalingViewport.Klovn.StandInEye.cs, repositioned
         //      and rescaled once per z-level.
 
-        private MapSystem _mapSystem = default!;
+        private MapSystem _mapSystem = null!;
         private KsZLevelSystem _zLevelSystem = null!;
         private KsZLevelGapSystem _gapSystem = null!;
         private KsZLevelLightBufferSystem _lightBufferSystem = null!;
@@ -136,7 +136,21 @@ namespace Content.Client.Viewport
         private bool TryDrawZLevels(IRenderHandle handle, UIBox2i drawBox, UIBox2i drawBoxGlobal)
         {
             ResolveZLevelSystems();
+            try
+            {
+                return TryDrawZLevelsResolved(handle, drawBox, drawBoxGlobal);
+            }
+            finally
+            {
+                ReleaseZLevelSystems();
+            }
+        }
 
+        /// <summary>
+        ///     <see cref="TryDrawZLevels"/>, with the z-level systems resolved for the length of the call.
+        /// </summary>
+        private bool TryDrawZLevelsResolved(IRenderHandle handle, UIBox2i drawBox, UIBox2i drawBoxGlobal)
+        {
             // Drawn from here rather than from DrawCrewVehicleBackdropPass, which Draw calls just before this, because
             //      this is the first call in Draw that has the handle the backdrop's light copies need.
             TryDrawCrewVehicleBackdrop(handle, drawBox, drawBoxGlobal);
@@ -791,9 +805,9 @@ namespace Content.Client.Viewport
         }
 
         /// <summary>
-        ///     Looks the z-level systems up again. Every connection makes new systems while this viewport lives on, so
-        ///         a copy kept from the first would draw with shut-down systems and keep that connection's whole entity
-        ///         world alive. Each lookup is one dictionary read.
+        ///     Looks the z-level systems up again for one draw. Every connection makes new systems while this viewport
+        ///         lives on, so a copy kept from the first would draw with shut-down systems and keep that connection's
+        ///         whole entity world alive. Each lookup is one dictionary read.
         /// </summary>
         private void ResolveZLevelSystems()
         {
@@ -804,16 +818,22 @@ namespace Content.Client.Viewport
         }
 
         /// <summary>
+        ///     Drops the systems <see cref="ResolveZLevelSystems"/> looked up, so that between draws, and after a
+        ///         disconnect, this viewport holds nothing of the old entity world.
+        /// </summary>
+        private void ReleaseZLevelSystems()
+        {
+            _mapSystem = null!;
+            _zLevelSystem = null!;
+            _gapSystem = null!;
+            _lightBufferSystem = null!;
+        }
+
+        /// <summary>
         ///     Rebuilds the state the z-level passes need, alongside the viewport itself.
         /// </summary>
-        /// <remarks>
-        ///     The systems are resolved lazily here rather than in the constructor because a ScalingViewport can
-        ///         be constructed before the entity systems exist.
-        /// </remarks>
         private void RegenerateZLevelState(Vector2i size, TextureSampleParameters sampleParameters)
         {
-            ResolveZLevelSystems();
-
             // Subscribed here rather than read per frame, and only once however often this is regenerated.
             if (_gapLevelsCVarHandler == null)
             {

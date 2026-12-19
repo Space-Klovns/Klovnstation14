@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Client._KS14.NightVision;
 using Content.Client.Viewport;
 using Content.Shared._KS14.IoC;
@@ -107,7 +108,7 @@ public sealed partial class KsLaserSightOverlaySystem : EntitySystem
 
         _overlayManager.RemoveOverlay<KsLaserSightOverlay>();
         _overlayManager.RemoveOverlay<KsLaserSightInfraredOverlay>();
-        _overlayManager.RemoveOverlay<KsLaserSightEmissiveOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsLaserSightEmissiveOverlay>();
     }
 
     /// <summary>

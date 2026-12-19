@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.NightVision;
 using Content.Shared.GameTicking;
@@ -141,7 +142,7 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
 
     public override void Shutdown()
     {
-        _overlayManager.RemoveOverlay<PhosphorNightVisionOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<PhosphorNightVisionOverlay>();
         base.Shutdown();
     }
 
