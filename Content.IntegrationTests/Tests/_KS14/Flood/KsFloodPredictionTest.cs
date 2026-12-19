@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared.Movement.Components;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared._KS14.Flood;
@@ -73,5 +74,69 @@ public sealed class KsFloodPredictionTest : InteractionTest
         NetEntity authoritative = default;
         await Server.WaitAssertion(() => authoritative = Floors(SEntMan).Single());
         await Client.WaitAssertion(() => Assert.That(Floors(CEntMan).Single(), Is.EqualTo(authoritative)));
+    }
+}
+
+[TestOf(typeof(SharedKsFloodSystem))]
+public sealed class KsFloodOverseerTest : InteractionTest
+{
+    protected override string PlayerPrototype => "KsFloodOverseer";
+
+    private async Task Request(FloodAbility ability)
+    {
+        NetEntity action = default;
+        await Server.WaitAssertion(() =>
+        {
+            var actions = SEntMan.System<SharedActionsSystem>();
+            var granted = actions.GetActions(SPlayer).Single(a =>
+                actions.GetEvent(a.Owner) is KsFloodActionEvent ev && ev.Ability == ability);
+            action = SEntMan.GetNetEntity(granted.Owner);
+        });
+        await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(action)));
+        await RunTicks(15);
+    }
+
+    [Test]
+    public async Task ViewNeedsCarpetAndReturnsControlWhenItBurns()
+    {
+        await Request(FloodAbility.View);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(SPlayer).View, Is.Null));
+
+        await Request(FloodAbility.Floor);
+        await Request(FloodAbility.View);
+        EntityUid eye = default;
+        await Server.WaitAssertion(() =>
+        {
+            var view = SEntMan.GetComponent<KsFloodFormComponent>(SPlayer).View;
+            Assert.That(view, Is.Not.Null);
+            eye = view!.Value;
+            Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.EqualTo(eye));
+            Assert.That(SEntMan.GetComponent<RelayInputMoverComponent>(SPlayer).RelayEntity, Is.EqualTo(eye));
+            var query = SEntMan.EntityQueryEnumerator<KsBiomassComponent>();
+            while (query.MoveNext(out var uid, out var tile))
+            {
+                if (tile.Floor)
+                    SEntMan.QueueDeleteEntity(uid);
+            }
+        });
+
+        await RunTicks(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(eye), Is.False);
+            Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.Null);
+            Assert.That(SEntMan.HasComponent<RelayInputMoverComponent>(SPlayer), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task HivePanelOpensOnBothPeers()
+    {
+        await Request(FloodAbility.Hive);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<SharedUserInterfaceSystem>().IsUiOpen(SPlayer, KsFloodUiKey.Hive, SPlayer), Is.True));
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.System<SharedUserInterfaceSystem>().IsUiOpen(CPlayer, KsFloodUiKey.Hive, CPlayer), Is.True));
     }
 }

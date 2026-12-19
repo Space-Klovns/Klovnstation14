@@ -2,3 +2,7 @@
   id: Anchorless
   name: guide-entry-anchorless
   text: "/ServerInfo/_KS14/Antagonist/Anchorless.xml"
+- type: guideEntry # KS14
+  id: KsFloodGuide
+  name: guide-entry-ks-flood
+  text: "/ServerInfo/_KS14/Guidebook/Antagonist/Flood.xml"

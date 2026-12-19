@@ -79,6 +79,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
         Silence(uid, form);
+        form.NextAutoSpread = _time.CurTime + TimeSpan.FromSeconds(_random.Next(10, 21));
         form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
         if (form.Weapon is { } weapon)
             _hands.TryPickupAnyHand(uid, SpawnAtPosition(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
@@ -226,7 +227,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
     private int RemainingCapacity(bool infectors)
     {
-        var remaining = 30;
+        var remaining = PopulationCap;
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var form))
         {

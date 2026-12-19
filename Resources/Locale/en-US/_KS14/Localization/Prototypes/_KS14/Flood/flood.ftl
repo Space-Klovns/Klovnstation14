@@ -40,3 +40,6 @@ ent-KsFloodActionView = Toggle overseer view
     .desc = Stand on Flood carpet and use movement keys to scout connected tiles. Your body remains vulnerable. Toggle again to return.
 ent-KsFloodActionOrder = Direct the hive
     .desc = Select a floor to rally nearby AI or a living humanoid to order an attack.
+ent-KsFloodActionHive = Hive status
+ent-KsFloodRocket = Flood rocketeer
+ent-KsFloodLauncher = Flood rocket launcher

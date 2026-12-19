@@ -112,6 +112,12 @@
   parent: SimpleSpaceMobBase
   id: KsFloodBase
   components:
+  - type: GuideHelp
+    guides: [KsFloodGuide]
+  - type: UserInterface
+    interfaces:
+      enum.KsFloodUiKey.Hive:
+        type: KsFloodHiveBoundUserInterface
   - type: Damageable
     damageModifierSet: KsFloodFlesh
   - type: FireVisuals
@@ -143,8 +149,8 @@
       amount: 2
 
 - type: entity
-  id: KsFloodCombat
-  name: Flood combat form
+  id: KsFloodCombatBase
+  abstract: true
   parent: KsFloodBase
   components:
   - type: KsFloodForm
@@ -184,6 +190,12 @@
         location: Right
       left:
         location: Left
+
+- type: entity
+  id: KsFloodCombat
+  name: Flood combat form
+  parent: KsFloodCombatBase
+  components:
   - type: GhostRole
     name: ent-KsFloodCombat
     description: ks-flood-goal
@@ -198,6 +210,7 @@
   - type: GhostTakeoverAvailable
   - type: ActionGrant
     actions:
+    - KsFloodActionHive
     - KsFloodActionConstructor
     - KsFloodActionCarrier
 
@@ -209,7 +222,7 @@
   - type: KsFloodForm
     form: Infector
   - type: ActionGrant
-    actions: [KsFloodActionReanimate]
+    actions: [KsFloodActionHive, KsFloodActionReanimate]
   - type: Sprite
     sprite: _KS14/Flood/flood_infection.rsi
     layers:
@@ -316,6 +329,7 @@
   - type: GhostTakeoverAvailable
   - type: ActionGrant
     actions:
+    - KsFloodActionHive
     - KsFloodActionFloor
     - KsFloodActionWall
     - KsFloodActionDoor
@@ -371,6 +385,7 @@
   - type: GhostTakeoverAvailable
   - type: ActionGrant
     actions:
+    - KsFloodActionHive
     - KsFloodActionRupture
 
 - type: entity
@@ -419,6 +434,7 @@
   - type: GhostTakeoverAvailable
   - type: ActionGrant
     actions:
+    - KsFloodActionHive
     - KsFloodActionGrowth
     - KsFloodActionFloor
     - KsFloodActionBuilders
@@ -433,6 +449,8 @@
   components:
   - type: KsFloodForm
     form: Juggernaut
+  - type: ActionGrant
+    actions: [KsFloodActionHive]
   - type: Sprite
     sprite: _KS14/Flood/floodjuggernaut.rsi
     layers:
@@ -838,11 +856,13 @@
 - type: entity
   id: KsFloodArmed
   name: armed Flood combat form
-  parent: KsFloodCombat
+  parent: KsFloodCombatBase
   components:
   - type: KsFloodForm
     form: Combat
     weapon: WeaponPistolMk58
+  - type: ActionGrant
+    actions: [KsFloodActionHive, KsFloodActionConstructor, KsFloodActionCarrier]
 
 - type: entity
   id: KsFloodResist
@@ -901,7 +921,6 @@
     title: ks-flood-spread-title
     description: ks-flood-spread-description
   - type: KsFloodSpreadCondition
-
 
 - type: entity
   id: KsFloodActionReanimate
@@ -972,9 +991,54 @@
   - type: WorldTargetAction
     event: !type:KsFloodOrderEvent
 
-
 - type: damageModifierSet
   id: KsFloodFlesh
   coefficients:
     Heat: 2.0
     Asphyxiation: 0
+
+- type: entity
+  id: KsFloodActionHive
+  name: Hive status
+  parent: BaseAction
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/flood_bio.rsi
+      state: pulsating
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Hive
+
+# Admin variant. Uses the station's weak rocket and ammo recharge system.
+- type: entity
+  id: KsFloodRocket
+  name: Flood rocketeer
+  parent: KsFloodCombatBase
+  components:
+  - type: KsFloodForm
+    form: Combat
+    weapon: KsFloodLauncher
+  - type: ActionGrant
+    actions: [KsFloodActionHive]
+
+- type: entity
+  id: KsFloodLauncher
+  name: Flood rocket launcher
+  parent: BaseWeaponLauncher
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Launchers/rocket.rsi
+    state: base
+  - type: Clothing
+    sprite: Objects/Weapons/Guns/Launchers/rocket.rsi
+  - type: Gun
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/rpgfire.ogg
+  - type: BasicEntityAmmoProvider
+    proto: BulletWeakRocket
+    capacity: 1
+    count: 1
+  - type: RechargeBasicEntityAmmo
+    rechargeCooldown: 12
+  - type: AmmoCounter

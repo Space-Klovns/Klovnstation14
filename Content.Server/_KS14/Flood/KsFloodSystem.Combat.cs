@@ -31,7 +31,7 @@ public sealed partial class KsFloodSystem
         var held = _hands.GetActiveItem(uid);
         if (held is { } gun && HasComp<GunComponent>(gun))
         {
-            if (_guns.GetAmmoCount(gun) > 0)
+            if (_guns.GetAmmoCount(gun) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(gun))
                 return;
 
             _hands.TryDrop(uid, gun);

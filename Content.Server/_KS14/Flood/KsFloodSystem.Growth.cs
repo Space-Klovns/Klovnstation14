@@ -3,6 +3,7 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
 using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Jittering;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
@@ -12,6 +13,7 @@ namespace Content.Server._KS14.Flood;
 
 public sealed partial class KsFloodSystem
 {
+    [Dependency] private SharedJitteringSystem _jitter = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
 
     private void RunHiveActions(EntityUid uid, KsFloodFormComponent form)
@@ -21,7 +23,12 @@ public sealed partial class KsFloodSystem
         {
             if (!_actions.ValidAction(action) ||
                 _actions.GetEvent(action.Owner) is not KsFloodActionEvent ev ||
-                ev.Ability is not (FloodAbility.Floor or FloodAbility.Infectors or FloodAbility.Rupture))
+                ev.Ability is not (FloodAbility.Floor or FloodAbility.Infectors or FloodAbility.Rupture or FloodAbility.Builders))
+                continue;
+
+            if (ev.Ability == FloodAbility.Builders && !NeedsBuilder(uid))
+                continue;
+            if (ev.Ability == FloodAbility.Floor && _time.CurTime < form.NextAutoSpread)
                 continue;
 
             // A fresh AI waits one production cycle. Ghosts taking over the
@@ -29,7 +36,57 @@ public sealed partial class KsFloodSystem
             if (ev.Ability == FloodAbility.Infectors && !form.ProductionStarted)
                 _actions.StartUseDelay((action, action));
             else if (canAct)
+            {
+                if (ev.Ability == FloodAbility.Floor)
+                {
+                    form.NextAutoSpread = _time.CurTime + TimeSpan.FromSeconds(20);
+                    if (HasEnoughCarpet(uid, 10))
+                        continue;
+
+                    if (OnCarpet(uid))
+                    {
+                        SpreadAround(uid, form.Form == FloodForm.Overseer ? 3 : 1);
+                        continue;
+                    }
+                }
+
                 _actions.PerformAction(uid, action, ev, predicted: false);
+            }
+        }
+    }
+
+    private bool NeedsBuilder(EntityUid uid)
+    {
+        var count = 0;
+        foreach (var other in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 5f))
+        {
+            if (TryComp<KsFloodFormComponent>(other, out var ally) && ally.Form == FloodForm.Constructor &&
+                State.IsAlive(other) && ++count >= 2)
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool HasEnoughCarpet(EntityUid uid, int limit)
+    {
+        var count = 0;
+        foreach (var other in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 4f))
+        {
+            if (TryComp<KsBiomassComponent>(other, out var tile) && tile.Floor && ++count >= limit)
+                return true;
+        }
+
+        return false;
+    }
+
+    private void SpreadAround(EntityUid uid, int remaining)
+    {
+        var start = _random.Next(Neighbours.Length);
+        for (var i = 0; i < Neighbours.Length; i++)
+        {
+            if (Build(uid, Floor, Neighbours[(start + i) % Neighbours.Length]) && --remaining == 0)
+                return;
         }
     }
 
@@ -130,6 +187,7 @@ public sealed partial class KsFloodSystem
             return;
 
         _nextUpdate = now + TimeSpan.FromSeconds(0.5);
+        UpdateReports(now);
         var forms = EntityQueryEnumerator<KsFloodFormComponent>();
         while (forms.MoveNext(out var uid, out var form))
         {
@@ -158,8 +216,8 @@ public sealed partial class KsFloodSystem
                 continue;
 
             form.NextBuild = now + TimeSpan.FromSeconds(5);
-            if (OnCarpet(uid))
-                _damage.HealEvenly(uid, -2);
+            if (!Buckle.IsBuckled(uid) && OnCarpet(uid))
+                _damage.HealEvenly(uid, -2.5f);
 
             if (form.Form is FloodForm.Constructor or FloodForm.Overseer)
             {
@@ -217,15 +275,15 @@ public sealed partial class KsFloodSystem
             if (now >= growth.NextGas)
             {
                 growth.NextGas = now + TimeSpan.FromSeconds(10);
-                _atmos.GetTileMixture(uid, excite: true)?.AdjustMoles(Gas.Ammonia, 2f);
+                _atmos.GetTileMixture(uid, excite: true)?.AdjustMoles(Gas.Ammonia, 3.5f);
             }
 
             if (now >= mass.NextSpread)
             {
                 mass.NextSpread = now + TimeSpan.FromSeconds(30);
-                _atmos.GetTileMixture(uid, excite: true)?.AdjustMoles(Gas.NitrousOxide, 4f);
-                foreach (var offset in Neighbours)
-                    Build(uid, Floor, offset);
+                _atmos.GetTileMixture(uid, excite: true)?.AdjustMoles(Gas.NitrousOxide, 5.5f);
+                if (!HasEnoughCarpet(uid, 12))
+                    SpreadAround(uid, 1);
             }
 
             if (now < growth.NextSpawn - WarningDelay)
@@ -238,6 +296,8 @@ public sealed partial class KsFloodSystem
             {
                 if (growth.Hold != hold)
                 {
+                    if (growth.Warned)
+                        RemCompDeferred<JitteringComponent>(uid);
                     growth.Hold = hold;
                     growth.Warned = false;
                     Dirty(uid, growth);
@@ -250,6 +310,7 @@ public sealed partial class KsFloodSystem
             {
                 _popup.PopupEntity(KsPopupMessage.Create("ks-flood-warning"), uid);
                 growth.Hold = FloodSpawnHold.None;
+                _jitter.AddJitter(uid, 2f, 5f);
                 growth.Warned = true;
                 growth.NextSpawn = now + WarningDelay;
                 Dirty(uid, growth);
@@ -257,6 +318,7 @@ public sealed partial class KsFloodSystem
             else if (now >= growth.NextSpawn)
             {
                 growth.Warned = false;
+                RemCompDeferred<JitteringComponent>(uid);
                 growth.NextSpawn = now + CarrierDelay;
                 growth.Offspring.Add(SpawnAtPosition(Carrier, transform.Coordinates));
                 Dirty(uid, growth);

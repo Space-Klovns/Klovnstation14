@@ -1,3 +1,4 @@
+using Content.Shared.Actions;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Doors;
@@ -21,6 +22,9 @@ namespace Content.Shared._KS14.Flood;
 /// </summary>
 public abstract partial class SharedKsFloodSystem : EntitySystem
 {
+    public const int PopulationCap = 30;
+    [Dependency] protected SharedActionsSystem _actions = default!;
+    [Dependency] protected SharedUserInterfaceSystem _hiveUi = default!;
     [Dependency] private SharedDoorSystem _doors = default!;
     [Dependency] protected MobStateSystem State = default!;
     [Dependency] protected SharedBuckleSystem Buckle = default!;
@@ -43,10 +47,14 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             EntityManager.IsQueuedForDeletion(uid) || Containers.IsEntityOrParentInContainer(uid))
             return;
 
+        if (form.View is { } view && args.Ability != FloodAbility.View && TerminatingOrDeleted(view))
+            return;
+
         var builder = form.Form == FloodForm.Constructor;
         var leader = form.Form == FloodForm.Overseer;
         args.Handled = args.Ability switch
         {
+            FloodAbility.Hive => _hiveUi.TryToggleUi(uid, KsFloodUiKey.Hive, uid),
             FloodAbility.View when leader && CanToggleView(uid, form) => TryChangeHive(uid, args.Ability),
             FloodAbility.Floor when builder || leader => Build(form.View ?? uid, Floor),
             FloodAbility.Wall when builder => Build(uid, Wall),
@@ -63,6 +71,25 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             FloodAbility.Builders when leader => TryChangeHive(uid, args.Ability),
             _ => false,
         };
+
+        if (args.Handled && builder && IsConstruction(args.Ability))
+            StartBuildRecovery(uid);
+    }
+
+    private static bool IsConstruction(FloodAbility ability)
+        => ability is FloodAbility.Floor or FloodAbility.Wall or FloodAbility.Membrane or FloodAbility.Door;
+
+    // Let the action system own cooldowns on both peers. A short lockout
+    // across construction buttons must never shorten an existing delay.
+    private void StartBuildRecovery(EntityUid uid)
+    {
+        var until = _clock.CurTime + TimeSpan.FromSeconds(2);
+        foreach (var action in _actions.GetActions(uid))
+        {
+            if (_actions.GetEvent(action.Owner) is KsFloodActionEvent ev && IsConstruction(ev.Ability) &&
+                !_actions.IsCooldownActive(action.Comp, until))
+                _actions.SetCooldown((action, action), _clock.CurTime, until);
+        }
     }
 
     public bool CanSeeGrowthTimer(EntityUid viewer)

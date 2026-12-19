@@ -1,3 +1,4 @@
+using Content.Shared.Damage.Components;
 using Content.Shared.Mobs;
 using Content.Shared._KS14.Flood;
 using Robust.Shared.Player;
@@ -40,7 +41,8 @@ public sealed partial class KsFloodSystem
             // wounded groups must not heal them or reset their damage.
             var maximum = _thresholds.GetThresholdForState(uid, MobState.Dead) +
                           _thresholds.GetThresholdForState(other, MobState.Dead);
-            var wounds = _damage.GetAllDamage(uid) + _damage.GetAllDamage(other);
+            var wounds = _damage.GetPositiveDamage((uid, Comp<DamageableComponent>(uid))) +
+                         _damage.GetPositiveDamage((other, Comp<DamageableComponent>(other)));
             form.Members += candidate.Members;
             QueueDel(other);
             _thresholds.SetMobStateThreshold(uid, maximum, MobState.Dead);
@@ -58,7 +60,7 @@ public sealed partial class KsFloodSystem
 
         var maximum = _thresholds.GetThresholdForState(uid, MobState.Dead);
         var perMember = maximum / (float)form.Members;
-        var wounds = _damage.GetTotalDamage(uid);
+        var wounds = _damage.GetPositiveDamage((uid, Comp<DamageableComponent>(uid))).GetTotal();
         if (perMember <= 0 || wounds < perMember || wounds >= maximum)
             return;
 

@@ -1,6 +1,5 @@
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Ghost.Roles;
-using Content.Shared.Actions;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost.Roles.Components;
 using Content.Shared.Movement.Systems;
@@ -19,7 +18,6 @@ public sealed partial class KsFloodOutbreakComponent : Component;
 
 public sealed partial class KsFloodSystem
 {
-    [Dependency] private SharedActionsSystem _actions = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private MovementModStatusSystem _speed = default!;
     [Dependency] private StatusEffectsSystem _status = default!;
@@ -61,6 +59,8 @@ public sealed partial class KsFloodSystem
         _infectedHosts = 0;
         _recoverAt = TimeSpan.Zero;
         _nextUpdate = TimeSpan.Zero;
+        _directive = string.Empty;
+        _nextReport = _nextDirective = TimeSpan.Zero;
     }
 
     private void LoseOverseer()

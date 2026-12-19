@@ -1,0 +1,33 @@
+<Document>
+  # The Flood
+
+  Each dead host you convert counts toward the hive’s objective. Open [bold]Hive status[/bold] for the shared infection count and the overseer’s orders. Speak on the chorus with [bold]:g[/bold].
+
+  ## Infection and defence
+  <Box>
+    <GuideEntityEmbed Entity="KsFloodInfector"/>
+    <GuideEntityEmbed Entity="KsFloodCombat"/>
+  </Box>
+  Attack to latch on. A living host takes repeated bites and can use [bold]Shake off infector[/bold]. Converting a corpse requires twelve uninterrupted seconds. Reviving the victim resets that countdown. You can travel between unwelded vents on the same pipe network from the vent’s context menu.
+
+  Humans and monkeys become combat forms. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit.
+
+  ## Building the hive
+  <Box>
+    <GuideEntityEmbed Entity="KsFloodConstructor"/>
+    <GuideEntityEmbed Entity="KsFloodCarrier"/>
+    <GuideEntityEmbed Entity="KsFloodGrowth"/>
+  </Box>
+  Evolve a combat form into a constructor to grow carpet, barriers, doors and spore traps beneath you. Flood heal on carpet. A cluster swells when a crew member steps on it. Get clear before the swarm emerges.
+
+  A carrier bursts when it strikes, dies or uses its release action. If you control it, you become an infector. A growth releases carriers periodically. [bold]II[/bold] means production is paused. Examine it for the reason. Move allied units away if the nest is crowded.
+
+  ## Leading the hive
+  <GuideEntityEmbed Entity="KsFloodOverseer"/>
+  Stand on carpet and toggle overseer view. Use movement keys to scout across connected carpet. Your body remains behind and needs protection. Use [bold]Direct the hive[/bold] on a floor to rally nearby AI, or on a crew member to attack. Toggle again to return.
+
+  The overseer can grow nests and create constructors and infectors. Edit the directive in Hive status to coordinate the team. If the overseer dies, the hive briefly loses control and the chorus falls silent. A constructor can assume leadership when the chorus returns.
+
+  ## Fighting the Flood
+  Keep bodies away from infectors. Burn carpet and growths, weld vents and watch for swelling clusters. A growth gives a warning before it releases a carrier.
+</Document>

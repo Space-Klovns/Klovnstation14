@@ -7,6 +7,7 @@ using Content.Shared._KS14.Flood;
 using Content.Shared.Buckle;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.StepTrigger.Systems;
@@ -325,7 +326,7 @@ public sealed class KsFloodTest : GameTest
             swarm = SEntMan.EntityExists(first) ? first : second;
             Assert.That(SComp<KsFloodFormComponent>(swarm).Members, Is.EqualTo(2));
             Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth * 2));
-            Assert.That(damage.GetTotalDamage(swarm), Is.EqualTo(unitHealth * 0.4f));
+            Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(unitHealth * 0.4f));
             damage.SetDamage(swarm, new DamageSpecifier { DamageDict = { ["Blunt"] = unitHealth } });
         });
 
@@ -334,7 +335,7 @@ public sealed class KsFloodTest : GameTest
         {
             Assert.That(SComp<KsFloodFormComponent>(swarm).Members, Is.EqualTo(1));
             Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth));
-            Assert.That(damage.GetTotalDamage(swarm), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(FixedPoint2.Zero));
             Assert.That(SEntMan.System<MobStateSystem>().IsAlive(swarm), Is.True);
         });
     }
