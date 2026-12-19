@@ -184,10 +184,14 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         return pressed;
     }
 
+    /// <summary>
+    ///     How far <paramref name="uid"/> is from <paramref name="coordinates"/>; infinite on another map, or relative to an entity
+    ///         that is gone: contacts can name a hostile deleted since perception last updated, and planning reads them meanwhile.
+    /// </summary>
     private float GetDistance(EntityUid uid, EntityCoordinates coordinates)
     {
         var ownerCoordinates = _transformSystem.GetMapCoordinates(uid);
-        var otherCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+        var otherCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
         return ownerCoordinates.MapId == otherCoordinates.MapId
             ? (ownerCoordinates.Position - otherCoordinates.Position).Length()
             : float.PositiveInfinity;
