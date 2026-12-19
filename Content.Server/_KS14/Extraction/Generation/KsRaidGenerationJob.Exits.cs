@@ -67,6 +67,8 @@ public sealed partial class KsRaidGenerationJob
         SpendRetiredExitRooms(raidMapComponent, grid);
     }
 
+    private static readonly Vector2i[] NeighbourOffsets = { new(0, 1), new(1, 0), new(0, -1), new(-1, 0) };
+
     /// <summary>
     ///     Moves what the dungeon left loose on an exit's tile and would stop a mob (a water cooler, a crate) to a free
     ///         neighbouring floor tile, or deletes it if there is none. The layout picks the tile by what is anchored on it
@@ -74,15 +76,37 @@ public sealed partial class KsRaidGenerationJob
     /// </summary>
     private void ClearLooseBlockers(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid, Vector2i tile)
     {
-        var lookupSystem = _entityManager.System<EntityLookupSystem>();
         var transformSystem = _entityManager.System<SharedTransformSystem>();
         var physicsQuery = _entityManager.GetEntityQuery<PhysicsComponent>();
 
+        var blockers = new List<EntityUid>();
+        CollectLooseBlockers(grid, tile, physicsQuery, blockers);
+        if (blockers.Count == 0)
+            return;
+
+        var freeNeighbour = FindFreeNeighbour(raidMapComponent, grid, tile, physicsQuery);
+        foreach (var uid in blockers)
+        {
+            if (freeNeighbour is { } neighbour)
+                transformSystem.SetCoordinates(uid, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, neighbour));
+            else
+                _entityManager.DeleteEntity(uid);
+        }
+    }
+
+    /// <summary>
+    ///     Adds to <paramref name="blockers"/> what on <paramref name="tile"/> is unanchored, solid, and stops a mob (not a
+    ///         mob itself).
+    /// </summary>
+    private void CollectLooseBlockers(Entity<MapGridComponent> grid,
+        Vector2i tile,
+        EntityQuery<PhysicsComponent> physicsQuery,
+        List<EntityUid> blockers)
+    {
         var found = new HashSet<EntityUid>();
-        lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, tile, found, gridComp: grid.Comp,
+        _entityManager.System<EntityLookupSystem>().GetLocalEntitiesIntersecting(grid.Owner, tile, found, gridComp: grid.Comp,
             flags: LookupFlags.Uncontained | LookupFlags.Dynamic | LookupFlags.Sundries);
 
-        Vector2i? freeNeighbour = null;
         foreach (var uid in found)
         {
             if (!physicsQuery.TryComp(uid, out var physicsComponent) ||
@@ -93,17 +117,14 @@ public sealed partial class KsRaidGenerationJob
                 _entityManager.HasComponent<MobStateComponent>(uid))
                 continue;
 
-            freeNeighbour ??= FindFreeNeighbour(raidMapComponent, grid, tile, physicsQuery);
-            if (freeNeighbour is { } neighbour)
-                transformSystem.SetCoordinates(uid, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, neighbour));
-            else
-                _entityManager.DeleteEntity(uid);
+            blockers.Add(uid);
         }
     }
 
     /// <summary>
-    ///     A walkable tile beside <paramref name="tile"/> with nothing anchored on it that stops a mob, and no exit or
-    ///         insertion of its own; null if there is none.
+    ///     A walkable tile beside <paramref name="tile"/> with nothing on it that stops a mob, anchored or loose, and no exit
+    ///         or insertion of its own, in open floor rather than a corridor; null if there is none, or if it would be the
+    ///         exit's only way in. The one with the most other ways on is picked, so what is moved there closes no passage.
     /// </summary>
     private Vector2i? FindFreeNeighbour(KsRaidMapComponent raidMapComponent,
         Entity<MapGridComponent> grid,
@@ -113,21 +134,60 @@ public sealed partial class KsRaidGenerationJob
         var queries = new KsTileWalkabilityQueries(physicsQuery,
             _entityManager.GetEntityQuery<DoorComponent>(),
             _entityManager.GetEntityQuery<ClimbableComponent>());
+        var looseBlockers = new List<EntityUid>();
 
-        foreach (var offset in new[] { new Vector2i(0, 1), new Vector2i(1, 0), new Vector2i(0, -1), new Vector2i(-1, 0) })
+        var waysIn = 0;
+        Vector2i? best = null;
+        var bestOpenSides = 0;
+        foreach (var offset in NeighbourOffsets)
         {
             var neighbour = tile + offset;
-            if (!raidMapComponent.Distance.ContainsKey(neighbour) ||
-                raidMapComponent.ExtractionTiles.Contains(neighbour) ||
+            if (!IsFreeFloor(raidMapComponent, grid, neighbour, queries))
+                continue;
+
+            waysIn++;
+            if (raidMapComponent.ExtractionTiles.Contains(neighbour) ||
                 raidMapComponent.InsertionTiles.Contains(neighbour))
                 continue;
 
-            var flags = KsTileWalkability.Classify(_mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, neighbour), queries);
-            if ((flags & KsTileWalkFlags.Free) != 0)
-                return neighbour;
+            looseBlockers.Clear();
+            CollectLooseBlockers(grid, neighbour, physicsQuery, looseBlockers);
+            if (looseBlockers.Count != 0)
+                continue;
+
+            // Its ways on besides the exit: a corridor has one, and a blocker on it would close the corridor.
+            var openSides = 0;
+            foreach (var sideOffset in NeighbourOffsets)
+            {
+                var side = neighbour + sideOffset;
+                if (side != tile && IsFreeFloor(raidMapComponent, grid, side, queries))
+                    openSides++;
+            }
+
+            if (openSides <= bestOpenSides)
+                continue;
+
+            best = neighbour;
+            bestOpenSides = openSides;
         }
 
-        return null;
+        // The exit keeps another way in, and the blocker lands in open floor.
+        return waysIn >= 2 && bestOpenSides >= 2 ? best : null;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="tile"/> is walkable floor with nothing anchored on it that stops a mob.
+    /// </summary>
+    private bool IsFreeFloor(KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        Vector2i tile,
+        in KsTileWalkabilityQueries queries)
+    {
+        if (!raidMapComponent.Distance.ContainsKey(tile))
+            return false;
+
+        var flags = KsTileWalkability.Classify(_mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile), queries);
+        return (flags & KsTileWalkFlags.Free) != 0;
     }
 
     /// <summary>
