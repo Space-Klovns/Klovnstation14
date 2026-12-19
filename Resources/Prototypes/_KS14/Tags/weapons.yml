@@ -9,3 +9,7 @@
 
 - type: Tag
   id: HristovWindowVentable #Hristov rework
+
+# Attaches in place of an arm (ksItemLimbRule KsItemLimbChainsaw).
+- type: Tag
+  id: KsChainsaw

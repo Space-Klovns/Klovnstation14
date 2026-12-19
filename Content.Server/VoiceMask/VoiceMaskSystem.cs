@@ -22,6 +22,7 @@ namespace Content.Server.VoiceMask;
 
 public sealed partial class VoiceMaskSystem : EntitySystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private SharedUserInterfaceSystem _uiSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private IConfigurationManager _cfgManager = default!;
@@ -208,6 +209,11 @@ public sealed partial class VoiceMaskSystem : EntitySystem
             _popupSystem.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("voice-mask-popup-failure"), entity, message.Actor, PopupType.SmallCaution);
             return;
         }
+
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(message.Actor, message.Name))
+            return;
+        // KS14 end
 
         var nameUpdatedEvent = new VoiceMaskNameUpdatedEvent(entity, entity.Comp.VoiceMaskName, message.Name);
         if (entity.Comp.IsInnate)

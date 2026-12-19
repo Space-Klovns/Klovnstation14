@@ -534,8 +534,8 @@ per stage is on `KsGrabber`: `floorKnockdownTime`, `reelRate`, `upgradeCooldown`
 Two ways in, both through `TryStartCarry`:
 - **Alt-click**: an `AlternativeVerb` on `KsGrabbable` at priority 10, so it is what alt-click does.
 - **Drag onto yourself**: `CanDropDraggedEvent`/`DragDropDraggedEvent` on the dragged entity. The strip menu listens to
-  the same events, so `KsFiremanCarrySystem` subscribes manually with `before: [typeof(SharedStrippableSystem)]` and
-  marks the event handled when a carry is possible.
+  the same events, so `KsFiremanCarrySystem` subscribes with `before: [typeof(SharedStrippableSystem)]` and marks the
+  event handled when a carry is possible.
 
 A carry is possible (`CanCarry`) when the following hold. No grip is needed: tgstation needs an aggressive grab, this
 server doesn't. Any pull on the victim is stopped when the carry starts.
@@ -549,15 +549,15 @@ called off the moment it stops being possible (they got up, a hand filled), not 
 After `CarryTime` the system:
 - stops the pull
 - adds `KsCarrying`/`KsBeingCarried`
-- spawns a virtual item in **both** carrier hands
+- spawns a virtual item in `HandsNeeded` carrier hands
 - turns off the carried entity's collision
 - **parents the carried entity to the carrier**
 
 The carried can't move or stand, and the carrier is slowed.
 
-**Throwing**: `BeforeThrowEvent` on `KsCarryingComponent` swaps a carry hand's virtual item for the carried and calls
-`KsGrabSystem.ThrowBody`. The drop that follows deletes the hand item, which ends the carry (unparent, collision back
-on) before the throw.
+**Throwing**: `BeforeThrowEvent` on `KsCarryingComponent` swaps a carry hand's virtual item for the carried and remembers
+the throw for `ThrowEvent`, which calls `KsGrabSystem.ThrowBody`. The drop that follows deletes the hand item, which ends
+the carry (unparent, collision back on) before the throw.
 
 Ending is all in one place, `OnCarriedShutdown`: `StopCarrying` only removes `KsBeingCarriedComponent`. Anything that
 removes it or deletes either side cleans up the same way. Triggers:

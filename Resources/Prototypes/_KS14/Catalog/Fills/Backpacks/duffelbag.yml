@@ -1,0 +1,16 @@
+- type: entity
+  parent: ClothingBackpackDuffel
+  id: KsClothingBackpackDuffelSurgeryAlienFilled
+  name: alien surgical duffel bag
+  description: A duffel bag of strange silvery fabric, holding a full set of alien surgical tools.
+  components:
+  - type: Sprite
+    sprite: _KS14/Clothing/Back/Duffels/alien_surgery.rsi
+  - type: EntityTableContainerFill
+    containers:
+      storagebase: !type:AllSelector
+        children:
+        - id: KsScalpelAlien
+        - id: KsHemostatAlien
+        - id: KsCauteryAlien
+        - id: KsSawAlien

@@ -39,6 +39,7 @@ namespace Content.Server.Fax;
 
 public sealed partial class FaxSystem : EntitySystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private IChatManager _chat = default!;
     [Dependency] private IAdminManager _adminManager = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
@@ -322,6 +323,11 @@ public sealed partial class FaxSystem : EntitySystem
 
     private void OnFileButtonPressed(EntityUid uid, FaxMachineComponent component, FaxFileMessage args)
     {
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Label, args.Content))
+            return;
+        // KS14 end
+
         args.Label = args.Label?[..Math.Min(args.Label.Length, FaxFileMessageValidation.MaxLabelSize)];
         args.Content = args.Content[..Math.Min(args.Content.Length, FaxFileMessageValidation.MaxContentSize)];
         PrintFile(uid, component, args);

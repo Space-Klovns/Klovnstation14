@@ -285,7 +285,7 @@ internal sealed partial class ChatManager : IChatManager
         }
 
         // KS14 start: word filters
-        if (!_entityManager.System<Content.Server._KS14.ChatFilter.KsChatFilterSystem>().TryFilterOoc(player, ref message))
+        if (!_entityManager.System<Content.Server._KS14.ChatFilter.KsChatFilterSystem>().TryFilterOoc(player, message))
             return;
         // KS14 end
 

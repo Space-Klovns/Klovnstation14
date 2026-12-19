@@ -5,11 +5,23 @@ using Content.Shared.Standing;
 namespace Content.Server._KS14.Construction.Conditions;
 
 /// <summary>
-///     Whether the entity lies on the floor, or on a table or bed: surgery doesn't start on someone standing.
+///     The entity is lying down, or prone, as a patient must be for surgery.
 /// </summary>
 [DataDefinition]
 public sealed partial class KsLyingDown : IGraphCondition
 {
+    /// <summary>
+    ///     Said of the entity when examined; takes <c>target</c>.
+    /// </summary>
+    [DataField]
+    public LocId Message = "ks-construction-condition-lying-down";
+
+    /// <summary>
+    ///     The construction guide's line, which has no entity to name.
+    /// </summary>
+    [DataField]
+    public LocId GuideMessage = "ks-construction-examine-condition-lying-down";
+
     public bool Condition(EntityUid uid, IEntityManager entityManager)
     {
         return entityManager.System<StandingStateSystem>().IsDown(uid);
@@ -20,10 +32,15 @@ public sealed partial class KsLyingDown : IGraphCondition
         if (Condition(args.Examined, IoCManager.Resolve<IEntityManager>()))
             return false;
 
-        args.PushMarkup(Loc.GetString("ks-construction-examine-condition-lying-down"));
+        args.PushMarkup(Loc.GetString(Message, ("target", args.Examined)));
         return true;
     }
 
-    private static readonly IEnumerable<ConstructionGuideEntry> EmptyGuideEntry = [];
-    public IEnumerable<ConstructionGuideEntry> GenerateGuideEntry() => EmptyGuideEntry;
+    public IEnumerable<ConstructionGuideEntry> GenerateGuideEntry()
+    {
+        yield return new ConstructionGuideEntry
+        {
+            Localization = GuideMessage,
+        };
+    }
 }

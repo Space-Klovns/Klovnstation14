@@ -23,6 +23,7 @@ namespace Content.Server.Access.Systems
 {
     public sealed partial class AgentIDCardSystem : SharedAgentIdCardSystem
     {
+        [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
         [Dependency] private PopupSystem _popupSystem = default!;
         [Dependency] private IdCardSystem _cardSystem = default!;
         [Dependency] private UserInterfaceSystem _uiSystem = default!;
@@ -130,6 +131,11 @@ namespace Content.Server.Access.Systems
             if (!TryComp<IdCardComponent>(uid, out var idCard))
                 return;
 
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Job))
+                return;
+            // KS14 end
+
             _cardSystem.TryChangeJobTitle(uid, args.Job, idCard);
         }
 
@@ -137,6 +143,11 @@ namespace Content.Server.Access.Systems
         {
             if (!TryComp<IdCardComponent>(uid, out var idCard))
                 return;
+
+            // KS14 start: prohibited word filter
+            if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Name))
+                return;
+            // KS14 end
 
             _cardSystem.TryChangeFullName(uid, args.Name, idCard);
         }

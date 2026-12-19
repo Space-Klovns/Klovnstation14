@@ -76,6 +76,47 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
     private static readonly Vector2i OpenSpot = new(9, 8);
     private static readonly Vector2i GlassSpot = new(11, 2);
 
+    /// <summary>
+    ///     The spot behind the windows nearest <paramref name="hunterPosition"/>, on the grid, that
+    ///         it sees through the glass alone. Fighting in the open, a regular backs off to its preferred range and may end
+    ///         up a dozen tiles from <see cref="GlassSpot"/>, past what it notices: the premise below, seen and not
+    ///         shootable, would then fail on where the fight left it rather than on anything under test.
+    /// </summary>
+    private static Vector2i GetGlassSpotFacing(Vector2 hunterPosition)
+    {
+        const float windowBottom = -2f;
+        const float windowTop = 5f - 0.4f; // the top window's upper edge, less a body's width: the line passes no closer
+
+        var best = GlassSpot;
+        var bestDistance = float.MaxValue;
+        if (hunterPosition.X >= WindowColumn)
+            return best;
+
+        for (var x = WindowColumn + 1; x <= WindowColumn + 4; x++)
+        {
+            for (var y = -2; y <= 3; y++)
+            {
+                var spot = new Vector2(x + 0.5f, y + 0.5f);
+                var throughGlass = true;
+                foreach (var columnEdge in new[] { (float) WindowColumn, WindowColumn + 1f })
+                {
+                    var along = (columnEdge - hunterPosition.X) / (spot.X - hunterPosition.X);
+                    var crossing = hunterPosition.Y + (spot.Y - hunterPosition.Y) * along;
+                    throughGlass &= crossing is >= windowBottom and <= windowTop;
+                }
+
+                var distance = (spot - hunterPosition).Length();
+                if (!throughGlass || distance >= bestDistance)
+                    continue;
+
+                best = new Vector2i(x, y);
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
     [Test]
     [Combinatorial]
     public async Task TestSeenNotShootableActs(
@@ -211,8 +252,9 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
                         return;
 
                     Log($"step +{tick}");
+                    var glassSpot = GetGlassSpotFacing(transformSystem.ToCoordinates(gridUid, transformSystem.GetMapCoordinates(hunterUid)).Position);
                     transformSystem.SetCoordinates(targetUid,
-                        new EntityCoordinates(gridUid, new Vector2(GlassSpot.X + 0.5f, GlassSpot.Y + 0.5f)));
+                        new EntityCoordinates(gridUid, new Vector2(glassSpot.X + 0.5f, glassSpot.Y + 0.5f)));
                     moved = true;
                 });
             }

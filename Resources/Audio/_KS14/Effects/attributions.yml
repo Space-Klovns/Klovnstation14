@@ -82,3 +82,8 @@
   license: "CC-BY-SA-3.0"
   copyright: "Taken from https://github.com/tgstation/tgstation at commit e6c9da8511c11d6bb696a306685885e972a079ca"
   source: "https://github.com/tgstation/tgstation/blob/e6c9da8511c11d6bb696a306685885e972a079ca/sound/effects/ghost.ogg"
+
+- files: ["click.ogg"]
+  license: "CC-BY-SA-3.0"
+  copyright: "Taken from tgstation's sound/machines/click.ogg at commit d4f678a1772007ff8d7eddd21cf7218c8e07bfc0; copied to /Audio/_KS14/Effects/click.ogg for Klovnstation 14"
+  source: "https://github.com/tgstation/tgstation/blob/d4f678a1772007ff8d7eddd21cf7218c8e07bfc0/sound/machines/click.ogg"

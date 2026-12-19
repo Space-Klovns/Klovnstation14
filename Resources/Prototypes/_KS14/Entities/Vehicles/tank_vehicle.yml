@@ -57,8 +57,6 @@
   name: tank
   description: Amazing.
   components:
-  #- type: PhysicsVehicle
-
   # Sprite
   - type: Sprite
     drawdepth: LargeObjects
