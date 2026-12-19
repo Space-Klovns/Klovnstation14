@@ -288,6 +288,7 @@ namespace Content.IntegrationTests.Tests
                 .Where(p => !pair.IsTestPrototype(p))
                 .Where(p => !excluded.Any(p.Components.ContainsKey))
                 .Where(p => p.Categories.All(x => !IgnoredCategories.Contains(x.ID)))
+                .Where(p => p.ID != PickupAnimationClone) // KS14: not counted, see PickupAnimationClone
                 .Select(p => p.ID)
                 .ToList();
 
