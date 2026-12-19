@@ -14,6 +14,8 @@
     energyCost: 5
     windUp: 4
     recovery: 2.2
+    toppleSound:
+      collection: MetalSlam
     victimKnockdown: 3
     victimRange: 0.4
     impact:

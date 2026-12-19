@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Tests.Interaction;
@@ -17,7 +18,9 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Stunnable;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.Vehicle.Systems;
+using Robust.Client.GameObjects;
 using Robust.Shared;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -45,6 +48,8 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
     private readonly EntProtoId _testBlocker = TestBlocker;
     private readonly EntProtoId _testVictim = TestVictim;
     private static readonly ProtoId<DamageTypePrototype> _bluntDamage = "Blunt";
+
+    private const string ToppleSoundPath = "/Audio/Effects/metal_slam1.ogg";
 
     private const float TipRange = 1.5f;
     private const int PredictedAheadTicks = 4;
@@ -81,6 +86,12 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
     mechCycleAction: KsActionLockerMechTip
   - type: Vehicle
   - type: KsLockerMech
+    toppleSound:
+      path: {ToppleSoundPath}
+  - type: Sprite
+    noRot: true
+    sprite: _KS14/Objects/Specific/Mech/locker_mech.rsi
+    state: lockermech
   - type: ContainerContainer
     containers:
       mech-pilot-slot: !type:ContainerSlot
@@ -516,5 +527,99 @@ public sealed class KsLockerMechTipPredictionTest : InteractionTest
         }
 
         Assert.That(canMove, "the pilot's CanMove was not restored after the recovery stun expired");
+    }
+
+    /// <summary>
+    ///     The topple lays the mech's sprite on its side, towards where it fell, and it is upright again once the
+    ///         pilot's recovery is over.
+    /// </summary>
+    [TestCase(1.5f, -90)]
+    [TestCase(-0.5f, 90)]
+    public async Task ToppleLaysTheSpriteOnItsSideThenRightsIt(float targetX, int expectedDegrees)
+    {
+        await FillFloor();
+        var (mechUid, actionUid) = await BoardMech();
+        var clientMechUid = ToClient(mechUid);
+
+        Assert.That(await ClientRotationDegrees(clientMechUid), Is.Zero.Within(0.1), "the mech was tilted before toppling");
+
+        var target = new EntityCoordinates(MapData.Grid, targetX, 0.5f);
+        var landing = Vector2.Zero;
+        await Server.WaitPost(() => landing = Transform.ToMapCoordinates(target).Position);
+        await RequestTip(actionUid, target);
+        Assert.That(await WaitForServerMechAt(mechUid, landing), "the mech never toppled");
+
+        var recovery = TimeSpan.Zero;
+        await Server.WaitPost(() => recovery = SEntMan.GetComponent<KsLockerMechComponent>(mechUid).Recovery);
+        await RunSeconds((float)recovery.TotalSeconds / 2f);
+        Assert.That(await ClientRotationDegrees(clientMechUid), Is.EqualTo(expectedDegrees).Within(0.1),
+            "the toppled mech was not lying on the side it fell towards");
+
+        await RunSeconds((float)recovery.TotalSeconds / 2f + 0.5f);
+        Assert.That(await ClientRotationDegrees(clientMechUid), Is.Zero.Within(0.1),
+            "the mech did not stand back up after the recovery");
+    }
+
+    /// <summary>
+    ///     The landing crashes once for everybody else, and once for the pilot, whose client predicts it.
+    /// </summary>
+    [Test]
+    public async Task ToppleCrashesOnceOnLanding()
+    {
+        await SetPredictionAhead();
+        await FillFloor();
+        var (mechUid, actionUid) = await BoardMech();
+
+        var target = new EntityCoordinates(MapData.Grid, 1.5f, 0.5f);
+        var landing = Vector2.Zero;
+        await Server.WaitPost(() => landing = Transform.ToMapCoordinates(target).Position);
+        await RequestTip(actionUid, target);
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(GetCrashes(SEntMan), Is.Empty, "the crash played before the mech landed"));
+
+        // Counted every tick: the clip ends, and its entity is deleted, soon after.
+        var serverCrashes = new HashSet<EntityUid>();
+        var predictedCrashes = new HashSet<EntityUid>();
+        var landed = false;
+        var ticksAfterLanding = 0;
+        for (var tick = 0; tick < SecondsToTicks(15f) && ticksAfterLanding < PredictedAheadTicks + 10; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() =>
+            {
+                landed |= Vector2.Distance(ServerMechPosition(mechUid), landing) <= 0.05f;
+                serverCrashes.UnionWith(GetCrashes(SEntMan));
+            });
+            await Client.WaitPost(() =>
+                predictedCrashes.UnionWith(GetCrashes(CEntMan).Where(uid => CEntMan.IsClientSide(uid))));
+
+            if (landed)
+                ticksAfterLanding++;
+        }
+
+        Assert.That(landed, "the mech never toppled");
+        Assert.That(serverCrashes, Has.Count.EqualTo(1), "the server did not play exactly one crash");
+        Assert.That(predictedCrashes, Has.Count.EqualTo(1), "the pilot's client did not predict exactly one crash");
+    }
+
+    private async Task<double> ClientRotationDegrees(EntityUid clientMechUid)
+    {
+        var degrees = 0d;
+        await Client.WaitPost(() => degrees = CEntMan.GetComponent<SpriteComponent>(clientMechUid).Rotation.Degrees);
+        return degrees;
+    }
+
+    private static List<EntityUid> GetCrashes(IEntityManager entityManager)
+    {
+        var crashes = new List<EntityUid>();
+        var query = entityManager.AllEntityQueryEnumerator<AudioComponent>();
+        while (query.MoveNext(out var uid, out var audioComponent))
+        {
+            if (audioComponent.FileName == ToppleSoundPath)
+                crashes.Add(uid);
+        }
+
+        return crashes;
     }
 }
