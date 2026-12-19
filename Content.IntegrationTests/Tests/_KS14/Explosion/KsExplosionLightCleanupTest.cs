@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using Content.Client.Explosion;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared.CCVar;
 using Content.Shared.Explosion;
@@ -24,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Explosion;
 [TestOf(typeof(ExplosionOverlaySystem))]
 public sealed class KsExplosionLightCleanupTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId ExplosionLightPrototype = "ExplosionLight";
     private readonly ProtoId<ExplosionPrototype> _explosion = "KsTestHarmlessLightExplosion";
@@ -89,7 +90,7 @@ public sealed class KsExplosionLightCleanupTest : GameTest
         var query = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
         while (query.MoveNext(out var metaData))
         {
-            if (metaData.EntityPrototype?.ID == ExplosionLightPrototype)
+            if (metaData.EntityPrototype?.ID == ExplosionLightPrototype.Id)
                 count++;
         }
 
