@@ -13,6 +13,11 @@ public abstract partial class SharedAtmosPipeAppearanceSystem : EntitySystem
     /// if the entity has the component, or 1 if it does not.</returns>
     protected int GetNumberOfPipeLayers(EntityUid uid, out AtmosPipeLayersComponent? atmosPipeLayers)
     {
-        return TryComp(uid, out atmosPipeLayers) ? atmosPipeLayers.NumberOfPipeLayers : 1;
+        // KS14 start: PipeAppearanceComponent.FixedPipeLayers for entities without AtmosPipeLayers (the fluid duct manifold)
+        if (TryComp(uid, out atmosPipeLayers))
+            return atmosPipeLayers.NumberOfPipeLayers;
+
+        return CompOrNull<PipeAppearanceComponent>(uid)?.FixedPipeLayers ?? 1;
+        // KS14 end
     }
 }

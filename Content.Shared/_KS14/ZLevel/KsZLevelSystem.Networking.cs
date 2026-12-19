@@ -68,5 +68,8 @@ public sealed partial class KsZLevelSystem : EntitySystem
             memberEntity.Comp.AssociatedStack = newStack;
             memberEntity.Comp.Node = node;
         }
+
+        var changedEvent = new KsZLevelStackChangedEvent(entity.Owner);
+        RaiseLocalEvent(entity.Owner, ref changedEvent, broadcast: true);
     }
 }

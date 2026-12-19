@@ -113,4 +113,10 @@ public static class KsTguiIcons
     public const string FileLines = "";
     public const string NoteSticky = "";
     public const string Link = "";
+    public const string Unlink = "\uf127";
+    public const string FolderOpen = "\uf07c";
+    public const string CircleHalfStroke = "\uf042";
+    public const string ArrowsUpDown = "\uf07d";
+    public const string MountainSun = "\ue52f";
+    public const string LocationDot = "\uf3c5";
 }

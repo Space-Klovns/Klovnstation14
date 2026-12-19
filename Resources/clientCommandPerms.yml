@@ -75,6 +75,7 @@
     - dumpentities
     - showwallmounts
     - showaccessreaders
+    - zlevel_mappingwindow # KS14
     - quickinspect
 
 - Flags: MAPPING
@@ -87,6 +88,7 @@
     - toggledecals
     - showwallmounts
     - showaccessreaders
+    - zlevel_mappingwindow # KS14
 
 - Flags: QUERY
   Commands:

@@ -424,9 +424,12 @@ public sealed partial class KsPipeShapeSpawnerSystem : EntitySystem
     /// </summary>
     private EntProtoId GetLayerPrototype(EntProtoId shapePrototype, AtmosPipeLayer layer)
     {
-        if (ProtoMan.Index(shapePrototype).TryComp<AtmosPipeLayersComponent>(out var pipeLayersComponent, Factory)
-            && _pipeLayersSystem.TryGetAlternativePrototype(pipeLayersComponent, layer, out var alternativePrototype))
-            return alternativePrototype;
+        // KS14 start: resolve pipe layer variants via variant collection
+        if (ProtoMan.Index(shapePrototype).TryComp<AtmosPipeLayersComponent>(out _, Factory)
+            && ProtoMan.TryGetVariantCollection<EntityPrototype>(new ProtoId<EntityPrototype>(shapePrototype.Id), out var variants)
+            && (int)layer < variants.Count)
+            return new EntProtoId(variants[(int)layer].Id);
+        // KS14 end
 
         return shapePrototype;
     }

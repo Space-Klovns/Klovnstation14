@@ -40,6 +40,10 @@ public sealed partial class ParallaxOverlay : Overlay
         // KS14 Start: nor over a generated planet
         if (_entManager.HasComponent<Content.Shared._KS14.Planet.KsPlanetComponent>(_mapSystem.GetMapOrInvalid(args.MapId)))
             return false;
+
+        // nor into a z-level pass composited by its alpha, which a backdrop would fill everywhere
+        if (Content.Client._KS14.ZLevel.KsZLevelRenderPass.Capture)
+            return false;
         // KS14 End
 
         return true;
