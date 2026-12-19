@@ -546,6 +546,15 @@ namespace Content.Shared.Preferences
                 name = GetName(Species, gender);
             }
 
+            // KS14 start: prohibited word filter; the server runs this on every profile it saves or loads
+            Content.Shared._KS14.WordFilter.WordFilterSystem? ksWordFilterSystem = null;
+            if (collection.TryResolveType<IEntityManager>(out var ksEntityManager))
+                ksEntityManager.TrySystem(out ksWordFilterSystem);
+
+            if (ksWordFilterSystem?.ContainsProhibited(name) == true)
+                name = GetName(Species, gender);
+            // KS14 end
+
             string flavortext;
             var maxFlavorTextLength = configManager.GetCVar(CCVars.MaxFlavorTextLength);
             if (FlavorText.Length > maxFlavorTextLength)
@@ -556,6 +565,11 @@ namespace Content.Shared.Preferences
             {
                 flavortext = FormattedMessage.RemoveMarkupOrThrow(FlavorText);
             }
+
+            // KS14 start: prohibited word filter
+            if (ksWordFilterSystem?.ContainsProhibited(flavortext) == true)
+                flavortext = string.Empty;
+            // KS14 end
 
             var appearance = HumanoidCharacterAppearance.EnsureValid(Appearance, Species, Sex);
 

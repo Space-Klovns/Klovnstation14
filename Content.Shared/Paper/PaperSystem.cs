@@ -18,6 +18,7 @@ namespace Content.Shared.Paper;
 
 public sealed partial class PaperSystem : EntitySystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedAppearanceSystem _appearance = default!;
@@ -188,6 +189,11 @@ public sealed partial class PaperSystem : EntitySystem
         RaiseLocalEvent(args.Actor, ref ev);
         if (ev.Cancelled)
             return;
+
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(args.Actor, args.Text))
+            return;
+        // KS14 end
 
         if (args.Text.Length <= entity.Comp.ContentSize)
         {

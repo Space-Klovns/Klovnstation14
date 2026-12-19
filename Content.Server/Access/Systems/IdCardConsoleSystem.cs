@@ -29,6 +29,7 @@ namespace Content.Server.Access.Systems;
 [UsedImplicitly]
 public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private IConfigurationManager _cfgManager = default!;
     [Dependency] private StationRecordsSystem _record = default!;
     [Dependency] private UserInterfaceSystem _userInterface = default!;
@@ -62,6 +63,11 @@ public sealed partial class IdCardConsoleSystem : SharedIdCardConsoleSystem
     {
         if (args.Actor is not { Valid: true } player)
             return;
+
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(player, args.FullName, args.JobTitle))
+            return;
+        // KS14 end
 
         TryWriteToTargetId(uid, args.FullName, args.JobTitle, args.AccessList, args.JobPrototype, player, component);
 

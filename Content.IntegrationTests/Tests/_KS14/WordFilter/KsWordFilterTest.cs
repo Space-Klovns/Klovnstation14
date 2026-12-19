@@ -1,6 +1,11 @@
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.WordFilter;
+using Content.Shared.Paper;
+using Content.Shared.Preferences;
+using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.WordFilter;
 
@@ -29,7 +34,14 @@ public sealed class KsWordFilterTest : GameTest
   id: KsTestFilterProhibited
   category: Prohibited
   matcher: (?i)\bq+w+o+p+\b
+
+- type: entity
+  id: KsTestWordFilterPaper
+  components:
+  - type: Paper
 ";
+
+    private readonly EntProtoId _paperPrototype = "KsTestWordFilterPaper";
 
     [Test]
     [TestCase("hello zorble!", "hello friend!")]
@@ -71,6 +83,48 @@ public sealed class KsWordFilterTest : GameTest
         {
             Assert.That(Server.System<WordFilterSystem>().AnyFilterMatches(input, WordFilterCategory.Prohibited),
                 Is.EqualTo(expected));
+        });
+    }
+
+    [Test]
+    [TestOf(typeof(HumanoidCharacterProfile))]
+    public async Task ProfileValidationReplacesProhibitedText()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var collection = Server.ResolveDependency<IDependencyCollection>();
+
+            var prohibited = new HumanoidCharacterProfile()
+                .WithName("Q W O P Smith")
+                .WithFlavorText("i am a qw0p");
+            prohibited.EnsureValid(ServerSession!, collection);
+            Assert.That(prohibited.Name, Does.Not.Contain("Smith"), "a prohibited name must be replaced");
+            Assert.That(prohibited.FlavorText, Is.Empty, "prohibited flavour text must be cleared");
+
+            var allowed = new HumanoidCharacterProfile()
+                .WithName("Qwoppy Smith")
+                .WithFlavorText("i am fine");
+            allowed.EnsureValid(ServerSession!, collection);
+            Assert.That(allowed.Name, Is.EqualTo("Qwoppy Smith"));
+            Assert.That(allowed.FlavorText, Is.EqualTo("i am fine"));
+        });
+    }
+
+    [Test]
+    [TestOf(typeof(PaperSystem))]
+    public async Task PaperRejectsProhibitedText()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var paperUid = SEntMan.Spawn(_paperPrototype);
+            var writerUid = SEntMan.Spawn();
+            var paperComponent = SEntMan.GetComponent<PaperComponent>(paperUid);
+
+            SEntMan.EventBus.RaiseLocalEvent(paperUid, new PaperComponent.PaperInputTextMessage("hello there") { Actor = writerUid });
+            Assert.That(paperComponent.Content, Is.EqualTo("hello there"));
+
+            SEntMan.EventBus.RaiseLocalEvent(paperUid, new PaperComponent.PaperInputTextMessage("hello q.w.o.p") { Actor = writerUid });
+            Assert.That(paperComponent.Content, Is.EqualTo("hello there"), "prohibited text must not be written");
         });
     }
 }
