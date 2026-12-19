@@ -8,8 +8,8 @@ namespace Content.Client._KS14.Integrity.Probes;
 /// </summary>
 /// <remarks>
 ///     Unverified against a patched client: if the launcher's hooks do catch this lookup, the probe never fires
-///         and costs nothing. A type that does resolve is definitive either way, since the engine refuses to
-///         start with these libraries loaded.
+///         and costs nothing. A type that does resolve is taken as definitive, since none of these libraries
+///         ships with the engine or this game.
 /// </remarks>
 internal sealed class KsIntegrityDirectLookupProbe : KsIntegrityProbe
 {
