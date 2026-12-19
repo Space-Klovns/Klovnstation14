@@ -6398,6 +6398,14 @@ entities:
     - type: Transform
       parent: 1
       pos: 15.5,-12.5
+- proto: Syringe
+  entities:
+  - uid: 870
+    components:
+    - type: Transform
+      parent: 1
+      rot: -1.5707963267948966 rad
+      pos: 16.547398,-12.621288
 - proto: NukeOpsAmmoSpawner
   entities:
   - uid: 871

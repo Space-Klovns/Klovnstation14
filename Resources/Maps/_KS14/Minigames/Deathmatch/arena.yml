@@ -1914,7 +1914,7 @@ entities:
     - type: Transform
       parent: 1
       pos: 9.5,-19.5
-- proto: DeployableBarrier
+- proto: KsDeployableBarrierActive
   entities:
   - uid: 149
     components:
@@ -2941,6 +2941,13 @@ entities:
         317:
         - - Pressed
           - Toggle
+- proto: SpawnMobMedibot
+  entities:
+  - uid: 152
+    components:
+    - type: Transform
+      parent: 1
+      pos: 2.5,0.5
 - proto: StasisBed
   entities:
   - uid: 321
