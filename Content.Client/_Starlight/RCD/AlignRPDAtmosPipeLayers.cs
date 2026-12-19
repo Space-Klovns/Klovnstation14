@@ -300,7 +300,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         // Get the entity prototype ID for the target layer
         var newProtoId = altPrototypes[(int)layer];
 
-        // Setting CurrentTextures respawns the ghost, so only do it when the layer variant changes, not every frame
+        // Respawning the ghost is costly, so only do it when the layer variant changes, not every frame
         if (pManager.CurrentPermission.EntityType == newProtoId)
             return;
 
@@ -310,39 +310,17 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             // Update the placed prototype
             pManager.CurrentPermission.EntityType = newProtoId;
 
-            // Update the appearance of the ghost sprite
-            if (newProto.TryGetComponent<SpriteComponent>(out var sprite, _entityManager.ComponentFactory))
-            {
-                var textures = new List<IDirectionalTextureProvider>();
-                var layerColors = new List<Color>(); // KS14: tint each ghost layer like the real sprite
+            // KS14 start: re-prepare the ghost as PlacementManager.PreparePlacement does (it is private), so the
+            // variant's ghost is a full client entity of its prototype: its own sprite, colours, NoRotation, offset
+            // and plumbing connector stubs, instead of an empty entity with bare texture layers.
+            if (pManager.CurrentPlacementOverlayEntity is { } oldGhost && !_entityManager.Deleted(oldGhost))
+                _entityManager.DeleteEntity(oldGhost);
 
-                foreach (var spriteLayer in sprite.AllLayers)
-                {
-                    if (spriteLayer.ActualRsi?.Path != null && spriteLayer.RsiState.Name != null)
-                    {
-                        textures.Add(_spriteSystem.RsiStateLike(new SpriteSpecifier.Rsi(spriteLayer.ActualRsi.Path, spriteLayer.RsiState.Name)));
-                        layerColors.Add(spriteLayer.Color); // KS14
-                    }
-                }
-
-                pManager.CurrentTextures = textures;
-
-                // KS14 start: CurrentTextures rebuilds the ghost with NoRotation set and plain layers, so
-                // single-direction sprites (fluid ducts) stopped turning with the ghost and lost their tint.
-                // Restore what the variant's own sprite does.
-                if (pManager.CurrentPlacementOverlayEntity is { } overlayUid
-                    && _entityManager.TryGetComponent<SpriteComponent>(overlayUid, out var overlaySprite))
-                {
-                    Entity<SpriteComponent?> overlayEntity = (overlayUid, overlaySprite);
-                    _spriteSystem.SetOffset(overlayEntity, sprite.Offset);
-                    overlaySprite.NoRotation = sprite.NoRotation;
-                    for (var i = 0; i < layerColors.Count; i++)
-                    {
-                        _spriteSystem.LayerSetColor(overlayEntity, i, layerColors[i]);
-                    }
-                }
-                // KS14 end
-            }
+            var newGhost = _entityManager.Spawn(newProtoId);
+            _entityManager.RunMapInit(newGhost, _entityManager.GetComponent<MetaDataComponent>(newGhost));
+            pManager.CurrentPlacementOverlayEntity = newGhost;
+            pManager.CurrentPrototype = newProto;
+            // KS14 end
         }
     }
 

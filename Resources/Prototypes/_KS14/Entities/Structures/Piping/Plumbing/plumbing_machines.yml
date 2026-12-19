@@ -62,26 +62,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: tank
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -152,26 +132,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: pipe_input
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -224,26 +184,6 @@
     sprite: Structures/Furniture/sink.rsi
     drawdepth: FloorObjects
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: sink_wide
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -329,26 +269,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: pipe_output
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -419,16 +339,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
     - state: reaction_chamber
       map: [ "enum.PlumbingVisualLayers.Base" ]
   - type: AtmosPipeLayers
@@ -512,26 +422,6 @@
     sprite: Structures/Machines/smartfridge.rsi
     noRot: true
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: smartfridge
       map: ["enum.StorageVisualLayers.Base"]
     - state: smartfridge_door
@@ -619,21 +509,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: pill_press_off
       map: [ "enum.PlumbingVisualLayers.Base" ]
   - type: AtmosPipeLayers
@@ -728,21 +603,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: filter
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -823,21 +683,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: filterF
   - type: AtmosPipeLayers
     pipeLayer: !type:CreateVariants
@@ -875,21 +720,6 @@
     sprite: _KS14/Structures/Piping/Plumbing/plumbers.rsi
     noRot: false
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: synthesizer
     - state: synthesizer_overlay
       map: [ "enum.PlumbingVisualLayers.Overlay" ]
@@ -1001,26 +831,6 @@
     drawdepth: FloorObjects
     sprite: Objects/Specific/Janitorial/drain.rsi
     layers:
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: !type:CreateVariants
-        values: [ _KS14/Structures/Piping/Plumbing/duct_connectors.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt1.rsi, _KS14/Structures/Piping/Plumbing/duct_connectors_alt2.rsi ]
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
     - state: icon
     - map: [ "enum.SolutionContainerLayers.Fill" ]
       state: fill-1
@@ -1077,8 +887,7 @@
     price: 150
 
 - type: entity
-  parent: !type:CreateVariants
-    values: [ PlumbingSynthesizer, PlumbingSynthesizerAlt1, PlumbingSynthesizerAlt2 ] # inherit the matching layer's stub art
+  parent: PlumbingSynthesizer
   id: !type:CreateVariants
     values: [ PlumbingSynthesizerWater, PlumbingSynthesizerWaterAlt1, PlumbingSynthesizerWaterAlt2 ]
   categories: !type:CreateVariants

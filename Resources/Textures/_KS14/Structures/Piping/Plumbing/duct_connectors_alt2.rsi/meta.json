@@ -8,35 +8,11 @@
   },
   "states": [
     {
-      "name": "ductConnectorSouth",
+      "name": "ductConnector",
       "directions": 4
     },
     {
-      "name": "ductConnectorNorth",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorEast",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorWest",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorConnectedSouth",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorConnectedNorth",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorConnectedEast",
-      "directions": 4
-    },
-    {
-      "name": "ductConnectorConnectedWest",
+      "name": "ductConnector_connected",
       "directions": 4
     }
   ]

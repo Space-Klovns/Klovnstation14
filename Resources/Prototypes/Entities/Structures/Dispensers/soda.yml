@@ -9,26 +9,7 @@
   - type: Sprite
     sprite: Structures/smalldispensers.rsi
     drawdepth: SmallObjects
-    # KS14 start: duct stubs as layers, so placement ghosts show them; state: soda -> a layer
-    layers:
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorNorth
-      offset: 0,0.09375
-      map: [ "NorthConnection" ]
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorEast
-      offset: 0.09375,0
-      map: [ "EastConnection" ]
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorWest
-      offset: -0.09375,0
-      map: [ "WestConnection" ]
-    - state: soda
-    # KS14 end
+    state: soda
   - type: Storage
     openOnActivate: false
     whitelist:

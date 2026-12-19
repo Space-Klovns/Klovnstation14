@@ -8,10 +8,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/teleporter.rsi
     layers:
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
     - state: beacon
       map: ["base"]
   - type: GenericVisualizer
@@ -58,10 +54,6 @@
   - type: Sprite
     sprite: _KS14/Structures/Piping/Plumbing/teleporter.rsi
     layers:
-    - sprite: _KS14/Structures/Piping/Plumbing/duct_connectors.rsi
-      state: ductConnectorSouth
-      offset: 0,-0.09375
-      map: [ "SouthConnection" ]
     - state: recipient
       map: ["base"]
   - type: GenericVisualizer

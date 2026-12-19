@@ -16,8 +16,8 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Plumbing;
 
 /// <summary>
-///     A plumbing machine draws a duct stub on each side it connects on, and no others, from the stub layers its
-///     prototype declares. A placement ghost is built from the prototype's sprite layers, so it shows them too.
+///     A plumbing machine shows a disconnected duct stub on each side its prototype has a plumbing node on, and no others,
+///     from the moment it exists on the client, before any server data. A placement ghost is such an entity.
 /// </summary>
 [TestFixture]
 public sealed class KsPlumbingGhostConnectorTest : GameTest
@@ -45,6 +45,7 @@ public sealed class KsPlumbingGhostConnectorTest : GameTest
     {
         var spriteSystem = Client.System<SpriteSystem>();
         var rsiSuffix = pipeLayerIndex == 0 ? "" : $"_alt{pipeLayerIndex}";
+        var offset = Client.EntMan.GetComponent<PlumbingConnectorAppearanceComponent>(entity).Offset;
 
         foreach (var direction in CardinalDirections)
         {
@@ -52,14 +53,14 @@ public sealed class KsPlumbingGhostConnectorTest : GameTest
             Assert.That(found && entity.Comp[index].Visible, Is.EqualTo(expected.HasDirection(direction)),
                 $"{prototypeId}: the {direction} duct stub should be {(expected.HasDirection(direction) ? "shown" : "absent")}.");
 
-            if (!found)
+            if (!found || !expected.HasDirection(direction))
                 continue;
 
             var layer = entity.Comp.LayerData[index];
-            Assert.That(layer.State.Name, Is.EqualTo("ductConnector" + direction), $"{prototypeId}: {direction} stub state.");
+            Assert.That(layer.State.Name, Is.EqualTo("ductConnector"), $"{prototypeId}: {direction} stub state.");
             Assert.That(layer.ActualRsi?.Path.CanonPath, Does.EndWith($"duct_connectors{rsiSuffix}.rsi"),
                 $"{prototypeId}: {direction} stub art should be that of pipe layer {pipeLayerIndex}.");
-            Assert.That((layer.Offset - direction.ToDirection().ToVec() * 0.09375f).Length(), Is.LessThan(0.0001f),
+            Assert.That((layer.Offset - direction.ToDirection().ToVec() * offset).Length(), Is.LessThan(0.0001f),
                 $"{prototypeId}: {direction} stub should sit out from under the machine.");
         }
     }
@@ -90,10 +91,10 @@ public sealed class KsPlumbingGhostConnectorTest : GameTest
     }
 
     /// <summary>
-    ///     Every plumbing machine, whichever pipe layer variant, declares stubs on exactly its node sides, in its layer's art.
+    ///     Every plumbing machine, whichever pipe layer variant, shows stubs on exactly its node sides, in its layer's art.
     /// </summary>
     [Test]
-    public async Task EveryPlumbingMachineDeclaresItsDuctStubs()
+    public async Task EveryPlumbingMachineShowsItsDuctStubs()
     {
         await Client.WaitAssertion(() =>
         {
