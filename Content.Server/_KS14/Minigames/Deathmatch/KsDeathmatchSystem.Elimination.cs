@@ -1,6 +1,8 @@
 using System.Linq;
 using Content.Server._KS14.Minigames.TemporaryBody;
+using Content.Shared._KS14.Minigames.Deathmatch;
 using Content.Shared._KS14.PopupLocalization;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 
@@ -9,6 +11,9 @@ namespace Content.Server._KS14.Minigames.Deathmatch;
 // Dropping a player out of a match, and telling the others.
 public sealed partial class KsDeathmatchSystem
 {
+    /// <summary>How long the end-of-match fade to black takes.</summary>
+    private static readonly TimeSpan FadeDuration = TimeSpan.FromSeconds(1);
+
     private static readonly LocId EliminatedAnnouncement = "ks-deathmatch-eliminated";
     private static readonly LocId StatusAlive = "ks-deathmatch-status-alive";
 
@@ -70,6 +75,18 @@ public sealed partial class KsDeathmatchSystem
     private void Announce(KsDeathmatchComponent component, KsPopupMessage message)
     {
         _notices.SendChatLine(ParticipantFilter(component), message);
+    }
+
+    /// <summary>
+    ///     Tells everyone on the arena map to fade to black so that they are fully black the moment the lobby closes
+    ///         at <paramref name="closeAt"/>, which is when the arena is torn down.
+    /// </summary>
+    private void SendFade(EntityUid? arena, TimeSpan? closeAt)
+    {
+        if (arena is not { } map || closeAt is not { } end || !TryComp<MapComponent>(map, out var mapComponent))
+            return;
+
+        RaiseNetworkEvent(new KsDeathmatchFadeEvent(end - FadeDuration, FadeDuration), Filter.BroadcastMap(mapComponent.MapId));
     }
 
     /// <summary>Every player who entered the match, as a filter for a line or a sound.</summary>

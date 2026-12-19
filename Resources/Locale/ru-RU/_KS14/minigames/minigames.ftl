@@ -42,3 +42,5 @@ ks-minigames-closed-idle = Лобби закрылось, потому что и
 ks-minigames-closed-start-failed = Игру не удалось начать, и лобби закрыто.
 ks-minigames-closed-admin = Администратор закрыл лобби.
 ks-minigames-refused-start-failed = Игру не удалось начать, и лобби закрыто.
+
+ks-minigames-you-win = ТЫ ПОБЕДИЛ!

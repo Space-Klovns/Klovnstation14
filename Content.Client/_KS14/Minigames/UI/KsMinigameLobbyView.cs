@@ -64,8 +64,6 @@ public sealed class KsMinigameLobbyView : BoxContainer
         BuildHeader();
         _settings.AddChild(_settingsBody);
         AddChild(_header);
-        AddChild(_settings);
-        AddChild(_modifiers);
 
         // Lobbies have no member cap, so the players scroll within the window instead of pushing it off screen.
         var playersScroll = new KsTguiScrollContainer { MaxHeight = PlayersMaxHeight, HScrollEnabled = false, HorizontalExpand = true };
@@ -76,6 +74,8 @@ public sealed class KsMinigameLobbyView : BoxContainer
             SeparationOverride = KsTguiSection.Gap,
             Children = { playersScroll, _preview },
         });
+        AddChild(_settings);
+        AddChild(_modifiers);
     }
 
     public KsMinigameCharacterPreview Preview => _preview;

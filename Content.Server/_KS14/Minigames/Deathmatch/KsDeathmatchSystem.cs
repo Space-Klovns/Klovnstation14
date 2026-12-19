@@ -287,10 +287,15 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         // Through the end delay nothing falls on the winner or teleports them away from their confetti.
         _modifiers.StopHazards(lobby, entity.Comp.Arena, entity.Comp.Players.Select(entry => entry.Clone));
         Announce(entity.Comp, result);
+        SendFade(entity.Comp.Arena, lobbyComp.CloseAt);
 
         var players = ParticipantFilter(entity.Comp);
         if (winner != null)
+        {
             _celebration.Celebrate(winner.Clone, players);
+            if (_playerManager.TryGetSessionById(winner.User, out var winnerSession))
+                _celebration.ShowWin(winnerSession);
+        }
 
         var ghosts = _notices.GetGhostFilter();
         ghosts.RemovePlayers(players.Recipients);
