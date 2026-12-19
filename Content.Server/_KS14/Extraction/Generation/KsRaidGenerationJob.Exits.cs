@@ -1,9 +1,15 @@
 using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation.Exits;
+using Content.Server._KS14.Procedural;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Physics;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.Exits;
 using Content.Shared._KS14.Extraction.Themes;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Extraction.Generation;
@@ -53,11 +59,75 @@ public sealed partial class KsRaidGenerationJob
             }
 
             var prototype = KsRaidExitMixer.GetRoom(theme.Exits, exits[index]) == null ? exits[index] : extractionPoint;
+            ClearLooseBlockers(raidMapComponent, grid, tiles[index]);
             var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[index]);
             raidMapComponent.ExtractionPoints.Add(_entityManager.SpawnAtPosition(prototype, coordinates));
         }
 
         SpendRetiredExitRooms(raidMapComponent, grid);
+    }
+
+    /// <summary>
+    ///     Moves what the dungeon left loose on an exit's tile and would stop a mob (a water cooler, a crate) to a free
+    ///         neighbouring floor tile, or deletes it if there is none. The layout picks the tile by what is anchored on it
+    ///         alone, and something solid sitting on the exit blocks every reach to it, from any side.
+    /// </summary>
+    private void ClearLooseBlockers(KsRaidMapComponent raidMapComponent, Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var lookupSystem = _entityManager.System<EntityLookupSystem>();
+        var transformSystem = _entityManager.System<SharedTransformSystem>();
+        var physicsQuery = _entityManager.GetEntityQuery<PhysicsComponent>();
+
+        var found = new HashSet<EntityUid>();
+        lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, tile, found, gridComp: grid.Comp,
+            flags: LookupFlags.Uncontained | LookupFlags.Dynamic | LookupFlags.Sundries);
+
+        Vector2i? freeNeighbour = null;
+        foreach (var uid in found)
+        {
+            if (!physicsQuery.TryComp(uid, out var physicsComponent) ||
+                !physicsComponent.CanCollide ||
+                !physicsComponent.Hard ||
+                (physicsComponent.CollisionLayer & (int) CollisionGroup.MobMask) == 0 ||
+                _entityManager.GetComponent<TransformComponent>(uid).Anchored ||
+                _entityManager.HasComponent<MobStateComponent>(uid))
+                continue;
+
+            freeNeighbour ??= FindFreeNeighbour(raidMapComponent, grid, tile, physicsQuery);
+            if (freeNeighbour is { } neighbour)
+                transformSystem.SetCoordinates(uid, _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, neighbour));
+            else
+                _entityManager.DeleteEntity(uid);
+        }
+    }
+
+    /// <summary>
+    ///     A walkable tile beside <paramref name="tile"/> with nothing anchored on it that stops a mob, and no exit or
+    ///         insertion of its own; null if there is none.
+    /// </summary>
+    private Vector2i? FindFreeNeighbour(KsRaidMapComponent raidMapComponent,
+        Entity<MapGridComponent> grid,
+        Vector2i tile,
+        EntityQuery<PhysicsComponent> physicsQuery)
+    {
+        var queries = new KsTileWalkabilityQueries(physicsQuery,
+            _entityManager.GetEntityQuery<DoorComponent>(),
+            _entityManager.GetEntityQuery<ClimbableComponent>());
+
+        foreach (var offset in new[] { new Vector2i(0, 1), new Vector2i(1, 0), new Vector2i(0, -1), new Vector2i(-1, 0) })
+        {
+            var neighbour = tile + offset;
+            if (!raidMapComponent.Distance.ContainsKey(neighbour) ||
+                raidMapComponent.ExtractionTiles.Contains(neighbour) ||
+                raidMapComponent.InsertionTiles.Contains(neighbour))
+                continue;
+
+            var flags = KsTileWalkability.Classify(_mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, neighbour), queries);
+            if ((flags & KsTileWalkFlags.Free) != 0)
+                return neighbour;
+        }
+
+        return null;
     }
 
     /// <summary>
