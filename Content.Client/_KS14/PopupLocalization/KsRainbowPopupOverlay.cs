@@ -24,12 +24,23 @@ public sealed class KsRainbowPopupOverlay(IGameTiming timing, Font font) : Overl
 
     public void Add(string text, TimeSpan startsAt, TimeSpan lifetime)
     {
+        Prune();
         _popups.Add((text, startsAt, lifetime));
     }
 
+    /// <summary>How many popups are held, over or not.</summary>
+    public int Count => _popups.Count;
+
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return !Finished;
+        Prune();
+        return _popups.Count > 0;
+    }
+
+    private void Prune()
+    {
+        var now = timing.CurTime;
+        _popups.RemoveAll(popup => now > popup.StartsAt + popup.Lifetime);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -49,8 +60,10 @@ public sealed class KsRainbowPopupOverlay(IGameTiming timing, Font font) : Overl
 
     private void DrawRainbow(DrawingHandleScreen handle, string text, UIBox2i bounds, float seconds, float alpha, float scale, int row)
     {
+        // Rows step by the unscaled line height, so a popup in its size pop does not overlap the row below.
         var total = handle.GetDimensions(font, text, scale);
-        var position = new Vector2(bounds.Width / 2f - total.X / 2f, bounds.Height * 0.25f - total.Y / 2f + row * total.Y);
+        var lineHeight = font.GetLineHeight(1f);
+        var position = new Vector2(bounds.Width / 2f - total.X / 2f, bounds.Height * 0.25f - total.Y / 2f + row * lineHeight);
         for (var index = 0; index < text.Length; index++)
         {
             var letter = text[index].ToString();

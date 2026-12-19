@@ -100,4 +100,28 @@ public sealed class KsDeathmatchFadeTest : KsDeathmatchTestBase
     {
         Assert.That(await WinPopupShownAfterKilling(victim: 0), Is.False);
     }
+
+    [Test]
+    public async Task TheRainbowPopupGoesWhenTheWinnerLeavesTheirBody()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        await StartMatch(fighters);
+        await Pair.RunTicksSync(10);
+
+        await Kill(CloneOf(fighters[1]));
+        await Pair.RunTicksSync(15);
+        Assert.That(Client.EntMan.System<KsRainbowPopupSystem>().Showing, Is.True, "the winner never got the popup to lose");
+
+        // Well inside the popup's lifetime: only the change of body can take it away.
+        await Server.WaitPost(() =>
+        {
+            var elsewhere = SEntMan.SpawnEntity(null, map.GridCoords);
+            Server.PlayerMan.SetAttachedEntity(fighters[0].Session, elsewhere);
+        });
+        await Pair.RunTicksSync(3);
+
+        Assert.That(Client.EntMan.System<KsRainbowPopupSystem>().Showing, Is.False,
+            "the win popup stayed over the entity the player went to");
+    }
 }

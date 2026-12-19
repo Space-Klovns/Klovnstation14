@@ -69,9 +69,13 @@ public abstract partial class KsSharedMysteryBoxSystem : EntitySystem
         // The client plays its own copy only on the first prediction; a re-prediction returns none, and must not lose
         // the one it is playing.
         if (_audioSystem.PlayPredicted(entity.Comp.JingleSound, entity.Owner, user) is { } jingle)
+        {
             entity.Comp.JingleAudio = jingle.Entity;
+            entity.Comp.OpenerSoundsActivatedAt = entity.Comp.ActivatedAt;
+        }
 
-        _audioSystem.PlayPredicted(entity.Comp.OpenSound, entity.Owner, user);
+        if (_audioSystem.PlayPredicted(entity.Comp.OpenSound, entity.Owner, user) is { } open)
+            entity.Comp.OpenAudio = open.Entity;
     }
 
     public override void Update(float frameTime)

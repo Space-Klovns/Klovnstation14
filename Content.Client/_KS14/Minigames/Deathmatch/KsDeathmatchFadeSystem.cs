@@ -19,12 +19,6 @@ public sealed partial class KsDeathmatchFadeSystem : EntitySystem
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeNetworkEvent<KsDeathmatchFadeEvent>(OnFade);
-    }
-
     public override void Shutdown()
     {
         base.Shutdown();
@@ -40,6 +34,7 @@ public sealed partial class KsDeathmatchFadeSystem : EntitySystem
         return (float) Math.Clamp((now - startsAt) / duration, 0d, 1d);
     }
 
+    [SubscribeNetworkEvent]
     private void OnFade(KsDeathmatchFadeEvent args)
     {
         if (!OnArena())

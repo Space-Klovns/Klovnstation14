@@ -204,6 +204,7 @@ public sealed class KsMinigamePlayersSection : BoxContainer
         {
             Icon = KsTguiIcons.Times,
             Compact = true,
+            ReserveArmedWidth = false,
             ConfirmText = Loc.GetString("ks-tgui-minigames-confirm"),
             ToolTip = Loc.GetString("ks-tgui-minigames-kick"),
         };

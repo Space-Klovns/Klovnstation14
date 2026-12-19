@@ -47,6 +47,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private bool _ready;
     private TimeSpan? _startAt;
     private int _lastCountdownSeconds = int.MinValue;
+    private (int Id, KsMinigamePhase Phase)? _lastPhase;
 
     public KsMinigameLobbyView(IPrototypeManager prototypes, Func<KsPopupPayload, string> format, Action<EuiMessageBase> send, IGameTiming timing)
     {
@@ -66,7 +67,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
         AddChild(_header);
 
         // Lobbies have no member cap, so the players scroll within the window instead of pushing it off screen.
-        var playersScroll = new KsTguiScrollContainer { MaxHeight = PlayersMaxHeight, HScrollEnabled = false, HorizontalExpand = true };
+        var playersScroll = new KsTguiScrollContainer { MaxHeight = PlayersMaxHeight, HScrollEnabled = false, HorizontalExpand = true, ReturnMeasure = true };
         playersScroll.AddChild(_players);
         AddChild(new BoxContainer
         {
@@ -85,6 +86,11 @@ public sealed class KsMinigameLobbyView : BoxContainer
         _startAt = lobby.StartAt;
         var isHost = lobby.You == lobby.Host;
         var gathering = lobby.Phase == KsMinigamePhase.Gathering;
+
+        // A Leave armed before the game started would leave the match on the next click, not the lobby the player saw.
+        if (_lastPhase != (lobby.Id, lobby.Phase))
+            _leaveButton.Disarm();
+        _lastPhase = (lobby.Id, lobby.Phase);
 
         _header.Title = Loc.GetString("ks-tgui-minigames-lobby-title", ("type", TypeName(lobby)), ("id", lobby.Id));
         UpdateButtons(lobby, isHost, gathering);

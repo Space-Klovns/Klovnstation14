@@ -31,7 +31,9 @@ public sealed class KsMinigameModifiersSection : BoxContainer
         Orientation = LayoutOrientation.Vertical;
 
         _section.Title = Loc.GetString("ks-tgui-minigames-modifiers-heading");
-        var scroll = new KsTguiScrollContainer { MaxHeight = RowsMaxHeight, HScrollEnabled = false };
+        // ReturnMeasure: a scroll container otherwise measures zero tall, and the window, which sizes to its content,
+        //      gave the rows no room at all.
+        var scroll = new KsTguiScrollContainer { MaxHeight = RowsMaxHeight, HScrollEnabled = false, ReturnMeasure = true };
         scroll.AddChild(_rows);
         _section.AddChild(scroll);
         AddChild(_section);
@@ -136,7 +138,8 @@ public sealed class KsMinigameModifiersSection : BoxContainer
             }
         }
 
-        private static float RoundToStep(float value, float step)
+        /// <summary>A double, rounded as one: a float 1.3 widened for the locale reads 1.2999999523162842.</summary>
+        private static double RoundToStep(float value, float step)
         {
             var decimals = 0;
             var scaled = step;
@@ -146,7 +149,7 @@ public sealed class KsMinigameModifiersSection : BoxContainer
                 decimals++;
             }
 
-            return (float) Math.Round(value, decimals);
+            return Math.Round((double) value, decimals);
         }
     }
 }

@@ -106,4 +106,36 @@ public sealed class KsMysteryBoxPredictionTest : InteractionTest
             Assert.That(SEntMan.GetComponent<MetaDataComponent>(held!.Value).EntityPrototype?.ID, Is.EqualTo(_prize.Id));
         }
     }
+
+    /// <summary>
+    ///     The server leaves the opener out of its jingle, so the opener hears only their client's predicted copy: when the
+    ///         box closes without their claim (someone else took the prize), that copy must stop with it.
+    /// </summary>
+    [Test]
+    public async Task TheOpenersJingleStopsWhenTheBoxClosesWithoutThem()
+    {
+        await SpawnTarget(_box);
+        var serverBox = Comp<KsMysteryBoxComponent>();
+        var clientUid = CTarget!.Value;
+        KsMysteryBoxComponent ClientBox() => CEntMan.GetComponent<KsMysteryBoxComponent>(clientUid);
+
+        await Click();
+        await RunTicks(5);
+        var jingle = ClientBox().JingleAudio;
+        Assert.That(jingle, Is.Not.Null, "the opener's client played no jingle of its own");
+        Assert.That(serverBox.State, Is.EqualTo(KsMysteryBoxState.Choosing));
+
+        // Left unclaimed until it expires: closed by the server with no input of the opener's, as a claim by another
+        //      player would.
+        var openFor = serverBox.ChooseDuration + serverBox.PresentDuration + serverBox.ExpireDuration;
+        await RunSeconds((float)openFor.TotalSeconds + 0.5f);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ClientBox().State, Is.EqualTo(KsMysteryBoxState.CoolingDown));
+            Assert.That(ClientBox().JingleAudio, Is.Null, "the client still holds the jingle");
+            Assert.That(CEntMan.Deleted(jingle!.Value) || CEntMan.IsQueuedForDeletion(jingle.Value), Is.True,
+                "the opener's jingle kept playing after the box closed without them");
+        }
+    }
 }

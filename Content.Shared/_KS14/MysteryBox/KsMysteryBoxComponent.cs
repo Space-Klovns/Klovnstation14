@@ -171,6 +171,20 @@ public sealed partial class KsMysteryBoxComponent : Component
     public EntityUid? JingleAudio;
 
     /// <summary>
+    ///     The audio entity of the open sound, kept like <see cref="JingleAudio"/> so a client can cut a predicted copy
+    ///         whose activation the server never confirmed.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? OpenAudio;
+
+    /// <summary>
+    ///     The <see cref="ActivatedAt"/> of the activation <see cref="JingleAudio"/> and <see cref="OpenAudio"/> belong
+    ///         to. Once the box shows another activation, or none, a client's predicted copies are stale.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan OpenerSoundsActivatedAt;
+
+    /// <summary>
     ///     The index into <see cref="Rolls"/> whose sprite the prize prop currently shows; −1 for
     ///         <see cref="InitialDisplay"/>. Client only.
     /// </summary>

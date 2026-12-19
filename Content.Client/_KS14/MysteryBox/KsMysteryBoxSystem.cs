@@ -4,6 +4,7 @@ using Content.Client.Viewport;
 using Content.Shared._KS14.MysteryBox;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -28,6 +29,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private AppearanceSystem _appearanceSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
     private static readonly ProtoId<ShaderPrototype> PrizeOutlineShaderId = "KsMysteryBoxPrizeOutline";
@@ -41,14 +43,67 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
     private int _outlineRenderScale;
 
     /// <summary>
+    ///     The layers of each prize's sprite, copied once from a spawned copy of it: a roll shows about twenty prizes, and
+    ///         a gun spawns its magazine and every cartridge. Not per entity, so a cache in the system.
+    /// </summary>
+    private readonly Dictionary<EntProtoId, EntityUid> _spriteTemplates = new();
+
+    /// <summary>
     ///     The server rolls; a predicted activation starts with no rolls, and the prop shows the initial icon until the
     ///         server's state brings them.
     /// </summary>
     protected override bool RollPrizes(Entity<KsMysteryBoxComponent> entity)
     {
+        // A box with nothing to roll stays shut on the server, so the client must not open it (and start its jingle).
+        //      A pool built by component is the server's to resolve; if it comes up empty, the closed state cuts the sounds.
+        if (entity.Comp.Prizes.Count == 0 && entity.Comp.PrizeComponents.Count == 0)
+            return false;
+
         // A new list, not a cleared one: the last applied state may hold this one, and the reset to it must find it intact.
         entity.Comp.Rolls = new List<EntProtoId>();
         return true;
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        _outlineShader?.Dispose();
+        _outlineShader = null;
+        ClearSpriteTemplates();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        if (args.WasModified<EntityPrototype>())
+            ClearSpriteTemplates();
+    }
+
+    private void ClearSpriteTemplates()
+    {
+        foreach (var template in _spriteTemplates.Values)
+        {
+            QueueDel(template);
+        }
+
+        _spriteTemplates.Clear();
+    }
+
+    /// <summary>
+    ///     Cuts the opener's predicted jingle and open sound once the box no longer shows their activation: someone else
+    ///         claimed it or opened it first, or the server refused the open. The server leaves the opener out of its own
+    ///         copies, so these are all they hear, and nothing else would stop them.
+    /// </summary>
+    private void StopStaleOpenerSounds(KsMysteryBoxComponent component)
+    {
+        if (component.JingleAudio == null && component.OpenAudio == null)
+            return;
+
+        if (IsOpen(component.State) && component.ActivatedAt == component.OpenerSoundsActivatedAt)
+            return;
+
+        component.JingleAudio = _audioSystem.Stop(component.JingleAudio);
+        component.OpenAudio = _audioSystem.Stop(component.OpenAudio);
     }
 
     [SubscribeLocalEvent]
@@ -114,6 +169,7 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         {
             var entity = new Entity<KsMysteryBoxComponent, SpriteComponent>(uid, component, sprite);
 
+            StopStaleOpenerSounds(component);
             UpdateOpen(entity);
 
             if (component.ShownOpen == true && component.PrizeProp is { } prop && _spriteQuery.TryGetComponent(prop, out var propSprite))
@@ -256,14 +312,24 @@ public sealed partial class KsMysteryBoxSystem : KsSharedMysteryBoxSystem
         if (!ProtoMan.HasIndex(id))
             return;
 
-        var dummy = Spawn(id, MapCoordinates.Nullspace);
-        if (_spriteQuery.TryGetComponent(dummy, out var dummySprite))
+        if (!_spriteTemplates.TryGetValue(id, out var template) || TerminatingOrDeleted(template))
         {
-            _appearanceSystem.OnChangeData(dummy, dummySprite);
-            _spriteSystem.CopySprite((dummy, dummySprite), prop.AsNullable());
+            // Spawned once, its sprite copied, and the spawn (with whatever it filled its containers with) dropped.
+            template = Spawn(null, MapCoordinates.Nullspace);
+            var templateSprite = EnsureComp<SpriteComponent>(template);
+            var dummy = Spawn(id, MapCoordinates.Nullspace);
+            if (_spriteQuery.TryGetComponent(dummy, out var dummySprite))
+            {
+                _appearanceSystem.OnChangeData(dummy, dummySprite);
+                _spriteSystem.CopySprite((dummy, dummySprite), (template, templateSprite));
+            }
+
+            Del(dummy);
+            _spriteTemplates[id] = template;
         }
 
-        Del(dummy);
+        if (_spriteQuery.TryGetComponent(template, out var cachedSprite))
+            _spriteSystem.CopySprite((template, cachedSprite), prop.AsNullable());
     }
 
     private void UpdateShake(Entity<KsMysteryBoxComponent, SpriteComponent> entity, TimeSpan curTime)

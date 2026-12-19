@@ -54,12 +54,21 @@ public sealed partial class KsTguiConfirmButton : KsTguiButton
     public bool Armed => _armed;
 
     /// <summary>
+    ///     Whether the resting button already takes the armed state's width. Off for an icon-only button at the end of a
+    ///         row, which would otherwise rest as a long empty bar and has nothing beside it to shove.
+    /// </summary>
+    public bool ReserveArmedWidth { get; set; } = true;
+
+    /// <summary>
     ///     The button keeps the room of the wider of its two states, so arming it never cuts the new text short or shoves
     ///         the buttons beside it.
     /// </summary>
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
         var measured = base.MeasureOverride(availableSize);
+        if (!ReserveArmedWidth)
+            return measured;
+
         var current = ContentWidth(FullText, Icon != null);
         var rest = _armed ? ContentWidth(_restText, _restIcon != null) : current;
         var armed = _armed ? current : ContentWidth(ConfirmText, ConfirmIcon != null);
