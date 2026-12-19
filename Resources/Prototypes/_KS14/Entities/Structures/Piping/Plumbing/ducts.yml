@@ -27,7 +27,10 @@
     drawdepth: ThinPipe
   - type: Appearance
   - type: PipeColorVisuals
+  # The colour is applied by PipeColorVisuals from this component, over whatever the sprite layer says: a default
+  # (white) here would turn the duct and its connection stubs grey.
   - type: AtmosPipeColor
+    color: "#4169E1"
   - type: Clickable
   - type: InteractionOutline
   - type: CollideOnAnchor
@@ -285,4 +288,12 @@
         nodeGroupID: Plumbing
         pipeDirection: North
         pipeLayer: 2
+  # Nodes sit on all three layers, so the connection stubs are shown per layer, same as GasPipeManifold. No
+  # AtmosPipeLayers here: it would move every plumbing node onto one layer.
+  - type: PipeAppearance
+    fixedPipeLayers: 3
+    sprite:
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt1.rsi, state: ductConnector }
+    - { sprite: _KS14/Structures/Piping/Plumbing/fluid_ducts_alt2.rsi, state: ductConnector }
   - type: KsFluidDuctManifold
