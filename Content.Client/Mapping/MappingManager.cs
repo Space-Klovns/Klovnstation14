@@ -28,6 +28,7 @@ public sealed partial class MappingManager : IPostInjectInit
     public event Action<List<IPrototype>>? OnFavoritePrototypesLoaded;
 
     private partial void InitializeGridScreenshotExport();
+    private partial void InitializeStackSave(); // KS14
 
     public void PostInject()
     {
@@ -37,6 +38,7 @@ public sealed partial class MappingManager : IPostInjectInit
         _net.RegisterNetMessage<MappingFavoritesDataMessage>(OnFavoritesData);
         _net.RegisterNetMessage<MappingFavoritesSaveMessage>();
         InitializeGridScreenshotExport();
+        InitializeStackSave(); // KS14
     }
 
     private void OnSaveError(MappingSaveMapErrorMessage message)
@@ -77,10 +79,15 @@ public sealed partial class MappingManager : IPostInjectInit
     }
     public async Task SaveMap()
     {
+        await SaveMapMessage(new MappingSaveMapMessage()); // KS14: shared with SaveStack
+    }
+
+    // KS14 start: SaveMap's body, so saving a whole z-level stack asks for its file the same way
+    private async Task SaveMapMessage(NetMessage request)
+    {
         if (_saveStream != null)
             await _saveStream.DisposeAsync();
 
-        var request = new MappingSaveMapMessage();
         _net.ClientSendMessage(request);
 
         var path = await _file.SaveFile();
@@ -98,6 +105,7 @@ public sealed partial class MappingManager : IPostInjectInit
 
         _saveStream = stream;
     }
+    // KS14 end
 
     public void SaveFavorites(List<MappingPrototype> prototypes)
     {

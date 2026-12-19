@@ -1,4 +1,5 @@
 using System.IO;
+using Content.Server._KS14.ZLevel.Mapping; // KS14
 using Content.Server.Administration;
 using Content.Shared.Administration;
 using Content.Shared.CCVar;
@@ -24,6 +25,7 @@ public sealed partial class MappingSystem : EntitySystem
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private IResourceManager _resMan = default!;
     [Dependency] private MapLoaderSystem _loader = default!;
+    [Dependency] private KsZLevelStackFileSystem _zLevelStackFileSystem = default!; // KS14
 
     // Not a comp because I don't want to deal with this getting saved onto maps ever
     /// <summary>
@@ -78,6 +80,11 @@ public sealed partial class MappingSystem : EntitySystem
 
             var path = saveDir / new ResPath($"{DateTime.Now:yyyy-M-dd_HH.mm.ss}-AUTO.yml");
             Log.Info($"Autosaving map {name} ({uid}) to {path}. Next save in {ReadableTimeLeft(uid)} seconds.");
+
+            // KS14 start: a map in a stack of z-levels is saved with the rest of it
+            if (KsTryAutosaveStack(uid, path))
+                continue;
+            // KS14 end
 
             if (HasComp<MapComponent>(uid))
                 _loader.TrySaveMap(uid, path);

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Administration.Managers;
 using Content.Client.ContextMenu.UI;
+using Content.Client._KS14.ZLevel.Mapping; // KS14
 using Content.Client.Decals;
 using Content.Client.Gameplay;
 using Content.Client.Maps;
@@ -165,6 +166,7 @@ public sealed partial class MappingState : GameplayStateBase
     protected override void Shutdown()
     {
         UserInterfaceManager.GetUIController<Content.Client._KS14.Mapping.KsMappingVisibilityUIController /* KS14: moved to _KS14 */>().ResetMappingVisibility(); // Eclipsion: restore mapping visibility
+        UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().Reset(); // KS14: close the z-level windows
         SaveFavorites();
         CommandBinds.Unregister<MappingState>();
         Screen.Entities.GetPrototypeData -= OnGetData;
@@ -1078,6 +1080,11 @@ public sealed partial class MappingState : GameplayStateBase
 
     private async void SaveMap()
     {
+        // KS14 start: on a level of a stack, ask whether to save the level or the stack
+        if (UserInterfaceManager.GetUIController<KsZLevelMappingUIController>().TryAskSaveChoice())
+            return;
+        // KS14 end
+
         await _mapping.SaveMap();
     }
 

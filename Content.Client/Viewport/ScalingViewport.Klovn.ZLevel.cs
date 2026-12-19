@@ -473,6 +473,9 @@ namespace Content.Client.Viewport
 
             // Sized against the same light target, and released on the same occasions.
             ReleaseCrewVehicleOutsideLight();
+
+            // Sized against the viewport's own target.
+            ReleaseGhostLevelTarget();
         }
 
         /// <summary>
