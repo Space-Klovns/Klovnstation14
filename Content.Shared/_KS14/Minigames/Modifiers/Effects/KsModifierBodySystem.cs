@@ -58,13 +58,20 @@ public sealed partial class KsModifierBodySystem : EntitySystem
         args.Handled = true;
     }
 
+    // Only what gravity acts on has a weightlessness to refresh; the modifier may be put on anything.
     [SubscribeLocalEvent]
     private void OnWeightlessStartup(Entity<KsModifierWeightlessComponent> ent, ref ComponentStartup args)
-        => _gravity.RefreshWeightless(ent.Owner);
+    {
+        if (TryComp<GravityAffectedComponent>(ent, out var gravityAffected))
+            _gravity.RefreshWeightless((ent.Owner, gravityAffected));
+    }
 
     [SubscribeLocalEvent]
     private void OnWeightlessShutdown(Entity<KsModifierWeightlessComponent> ent, ref ComponentShutdown args)
-        => _gravity.RefreshWeightless(ent.Owner);
+    {
+        if (!TerminatingOrDeleted(ent) && TryComp<GravityAffectedComponent>(ent, out var gravityAffected))
+            _gravity.RefreshWeightless((ent.Owner, gravityAffected));
+    }
 
     #endregion
 

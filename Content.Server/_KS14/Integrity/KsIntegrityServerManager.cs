@@ -80,6 +80,16 @@ public sealed partial class KsIntegrityServerManager
     /// </summary>
     private const float IntervalJitter = 0.25f;
 
+    /// <summary>
+    ///     How many lines one client's reports may write to the log in <see cref="LogBudgetWindow"/>. Everything in
+    ///         a report is client input, and a modified client can send as many as it likes, each with up to
+    ///         <see cref="KsIntegrityProtocol.MaxFindings"/> findings: past this, they are still read, and not logged.
+    ///         An unmodified client writes a line or two a challenge.
+    /// </summary>
+    private const int LogBudget = 40;
+
+    private static readonly TimeSpan LogBudgetWindow = TimeSpan.FromMinutes(1);
+
     [Dependency] private IServerNetManager _netManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
@@ -125,6 +135,14 @@ public sealed partial class KsIntegrityServerManager
         ///     Whether the next challenge should carry a new token.
         /// </summary>
         public bool IssueToken;
+
+        /// <summary>
+        ///     Log lines this client's reports may still write before <see cref="LogBudgetResetAt"/>, or -1 once it has
+        ///         been told it has run out.
+        /// </summary>
+        public int LogBudgetLeft = LogBudget;
+
+        public TimeSpan LogBudgetResetAt;
     }
 
     /// <summary>
@@ -163,9 +181,22 @@ public sealed partial class KsIntegrityServerManager
         _configurationManager.OnValueChanged(KsCCVars.IntegrityChallengeInterval,
             value => _challengeInterval = TimeSpan.FromSeconds(Math.Clamp(value, 1f, 86400f)),
             invokeImmediately: true);
-        _configurationManager.OnValueChanged(KsCCVars.IntegrityResponseTimeout,
-            value => _responseTimeout = TimeSpan.FromSeconds(Math.Clamp(value, 0f, 3600f)),
-            invokeImmediately: true);
+        _configurationManager.OnValueChanged(KsCCVars.IntegrityResponseTimeout, OnResponseTimeoutChanged, invokeImmediately: true);
+    }
+
+    private void OnResponseTimeoutChanged(float value)
+    {
+        _responseTimeout = TimeSpan.FromSeconds(Math.Clamp(value, 0f, 3600f));
+
+        // Not clamped to it, as a test wants every challenge to go unanswered, but a server set below the time the
+        //      client may take marks slow, honest clients as not answering.
+        if (value < KsIntegrityProtocol.ChallengeDeadlineSeconds)
+        {
+            _sawmill.Warning("{CVar} is {Value} s, under the {Deadline} s a client may take to answer: slow clients will be logged as not answering.",
+                KsCCVars.IntegrityResponseTimeout.Name,
+                value,
+                KsIntegrityProtocol.ChallengeDeadlineSeconds);
+        }
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
@@ -375,11 +406,14 @@ public sealed partial class KsIntegrityServerManager
 
         if (report.ProtocolVersion != KsIntegrityProtocol.Version)
         {
-            _sawmill.Warning("{User} ({UserId}) speaks integrity protocol version {Version}, not {Expected}.",
-                session.Name,
-                session.UserId,
-                report.ProtocolVersion,
-                KsIntegrityProtocol.Version);
+            if (TakeLogBudget(session, state))
+            {
+                _sawmill.Warning("{User} ({UserId}) speaks integrity protocol version {Version}, not {Expected}.",
+                    session.Name,
+                    session.UserId,
+                    report.ProtocolVersion,
+                    KsIntegrityProtocol.Version);
+            }
 
             // It answered, in the only way it could: neither silence nor a report to wait on an echo for.
             if (answersChallenge)
@@ -391,30 +425,38 @@ public sealed partial class KsIntegrityServerManager
 
         if (!SameBytes(report.Digest, report.ComputeDigest()))
         {
-            _sawmill.Warning("{User} ({UserId}) sent a report whose digest does not match it. Dropped.", session.Name, session.UserId);
+            if (TakeLogBudget(session, state))
+                _sawmill.Warning("{User} ({UserId}) sent a report whose digest does not match it. Dropped.", session.Name, session.UserId);
+
             _policy.ReportRefused(session, KsIntegrityReportVerdict.BadDigest);
             return KsIntegrityReportVerdict.BadDigest;
         }
 
         if (report.Sequence <= state.LastSequence)
         {
-            _sawmill.Warning("{User} ({UserId}) sent a report with sequence {Sequence}, after {Last}. Dropped.",
-                session.Name,
-                session.UserId,
-                report.Sequence,
-                state.LastSequence);
+            if (TakeLogBudget(session, state))
+            {
+                _sawmill.Warning("{User} ({UserId}) sent a report with sequence {Sequence}, after {Last}. Dropped.",
+                    session.Name,
+                    session.UserId,
+                    report.Sequence,
+                    state.LastSequence);
+            }
+
             return KsIntegrityReportVerdict.RepeatedSequence;
         }
 
         var unsolicited = report.IsUnsolicited;
         if (!unsolicited && (!answersChallenge || challenge!.ReportReceived))
         {
-            _sawmill.Warning("{User} ({UserId}) sent a report for a challenge that is not open. Dropped.", session.Name, session.UserId);
+            if (TakeLogBudget(session, state))
+                _sawmill.Warning("{User} ({UserId}) sent a report for a challenge that is not open. Dropped.", session.Name, session.UserId);
+
             return KsIntegrityReportVerdict.UnknownNonce;
         }
 
         state.LastSequence = report.Sequence;
-        LogReport(session, report, unsolicited);
+        LogReport(session, state, report, unsolicited);
 
         if (!unsolicited)
         {
@@ -452,8 +494,11 @@ public sealed partial class KsIntegrityServerManager
         state.IssueToken = true;
     }
 
-    private void LogReport(ICommonSession session, KsIntegrityReportMessage report, bool unsolicited)
+    private void LogReport(ICommonSession session, SessionState state, KsIntegrityReportMessage report, bool unsolicited)
     {
+        if (!TakeLogBudget(session, state))
+            return;
+
         _sawmill.Info("{User} ({UserId}) sent report {Sequence} ({Kind}): {Findings} findings, {Runs} probe runs.",
             session.Name,
             session.UserId,
@@ -464,6 +509,9 @@ public sealed partial class KsIntegrityServerManager
 
         foreach (var finding in report.Findings)
         {
+            if (!TakeLogBudget(session, state))
+                return;
+
             // Client input: an id or a severity this server does not know is its own event, never cast and used.
             if (!KsIntegrityProbes.IsDefined((byte)finding.Probe) || !KsIntegrityProbes.IsDefined(finding.Severity))
             {
@@ -482,6 +530,37 @@ public sealed partial class KsIntegrityServerManager
             else
                 _sawmill.Warning(text, session.Name, session.UserId, finding.Severity, finding.Probe, (ushort)finding.Code, finding.Count, detail);
         }
+    }
+
+    /// <summary>
+    ///     Whether a line about <paramref name="session"/>'s reports may be logged, and takes it from its budget. The
+    ///         first line refused in a window is replaced by one saying so.
+    /// </summary>
+    private bool TakeLogBudget(ICommonSession session, SessionState state)
+    {
+        var now = _gameTiming.RealTime;
+        if (now >= state.LogBudgetResetAt)
+        {
+            state.LogBudgetResetAt = now + LogBudgetWindow;
+            state.LogBudgetLeft = LogBudget;
+        }
+
+        if (state.LogBudgetLeft > 0)
+        {
+            state.LogBudgetLeft--;
+            return true;
+        }
+
+        if (state.LogBudgetLeft == 0)
+        {
+            state.LogBudgetLeft = -1;
+            _sawmill.Warning("{User} ({UserId}) sent more report lines than the log takes in {Window} s. The rest are read and not logged.",
+                session.Name,
+                session.UserId,
+                LogBudgetWindow.TotalSeconds);
+        }
+
+        return false;
     }
 
     /// <summary>

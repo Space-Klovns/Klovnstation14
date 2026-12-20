@@ -81,6 +81,19 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
         _revision++;
     }
 
+    /// <summary>
+    ///     The rows are gone (the player left the raid): forget them, so the next raid's are made afresh even where
+    ///         they read the same as these, and no row of this raid shows in the next.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnRemove(Entity<KsRaidExfilIntelComponent> entity, ref ComponentRemove args)
+    {
+        _seenEntries.Clear();
+        _rows.Clear();
+        _rowsStale = true;
+        _revision++;
+    }
+
     private KsRaidExfilRow MakeRow(KsRaidExfilEntry entry)
     {
         var number = entry.Number.ToString("D2");
