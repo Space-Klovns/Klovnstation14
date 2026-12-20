@@ -3769,3 +3769,9 @@ Entries:
       message: The Redacted spawn with their gear again.
   id: 312
   time: '2026-12-20T17:15:48.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Explosion lights no longer stay lit after the explosion is over.
+  id: 313
+  time: '2026-12-20T17:18:06.0000000+00:00'
