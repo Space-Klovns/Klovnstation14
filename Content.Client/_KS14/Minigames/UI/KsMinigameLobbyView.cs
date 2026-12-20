@@ -36,6 +36,7 @@ public sealed class KsMinigameLobbyView : BoxContainer
     private readonly KsTguiSection _settings = new() { Title = Loc.GetString("ks-tgui-minigames-settings-heading") };
     private readonly BoxContainer _settingsBody = new() { Orientation = LayoutOrientation.Vertical };
     private readonly Dictionary<string, KsMinigameOptionPicker> _settingPickers = new();
+    private string? _settingsSignature;
     private readonly KsMinigameModifiersSection _modifiers;
     private readonly KsMinigamePlayersSection _players;
     private readonly KsMinigameCharacterPreview _preview = new() { Visible = false };
@@ -205,38 +206,47 @@ public sealed class KsMinigameLobbyView : BoxContainer
         return label;
     }
 
+    /// <summary>
+    ///     The host's settings, one labelled dropdown each. The list is rebuilt only when the settings themselves change:
+    ///         moving a dropdown out of the tree closes it, so a state sent for anything else must leave them where they are.
+    /// </summary>
     private void FillSettings(KsMinigameLobbyDetail lobby, bool enabled)
     {
-        foreach (var picker in _settingPickers.Values)
-        {
-            picker.Orphan();
-        }
-
-        _settingsBody.RemoveAllChildren();
         var options = lobby.Options.Where(state => state.Option.Scope == KsMinigameOptionScope.Host).ToList();
         _settings.Visible = options.Count > 0;
-        _settingPickers.Keys.Where(id => options.All(state => state.Option.Id != id)).ToList().ForEach(id => _settingPickers.Remove(id));
 
-        var list = new KsTguiLabeledList();
+        var signature = string.Join('|', options.Select(state => $"{state.Option.Id}={state.Option.Label}"));
+        if (signature != _settingsSignature)
+        {
+            _settingsSignature = signature;
+            foreach (var picker in _settingPickers.Values)
+            {
+                picker.Orphan();
+            }
+
+            _settingPickers.Clear();
+            _settingsBody.RemoveAllChildren();
+
+            var list = new KsTguiLabeledList();
+            foreach (var state in options)
+            {
+                list.AddItem(Loc.GetString(state.Option.Label)).XamlChildren.Add(SettingPicker(state.Option.Id));
+            }
+
+            _settingsBody.AddChild(list);
+        }
+
         foreach (var state in options)
         {
-            list.AddItem(Loc.GetString(state.Option.Label)).XamlChildren.Add(SettingPicker(state, enabled));
+            _settingPickers[state.Option.Id].Update(state.Option, state.Value, enabled);
         }
-
-        _settingsBody.AddChild(list);
     }
 
-    private KsMinigameOptionPicker SettingPicker(KsMinigameOptionState state, bool enabled)
+    private KsMinigameOptionPicker SettingPicker(string optionId)
     {
-        if (!_settingPickers.TryGetValue(state.Option.Id, out var picker))
-        {
-            picker = new KsMinigameOptionPicker(showDescription: true);
-            var optionId = state.Option.Id;
-            picker.Picked += picked => _send(new KsMinigamesSetSettingMessage(optionId, picked));
-            _settingPickers[optionId] = picker;
-        }
-
-        picker.Update(state.Option, state.Value, enabled);
+        var picker = new KsMinigameOptionPicker(showDescription: true);
+        picker.Picked += picked => _send(new KsMinigamesSetSettingMessage(optionId, picked));
+        _settingPickers[optionId] = picker;
         return picker;
     }
 

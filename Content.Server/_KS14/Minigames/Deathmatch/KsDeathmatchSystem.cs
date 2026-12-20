@@ -2,11 +2,13 @@ using Robust.Server.Player;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
 using System.Linq;
+using Content.Server._KS14.Chat;
 using Content.Server._KS14.Minigames.Celebration;
 using Content.Server._KS14.Minigames.CharacterCopy;
 using Content.Server._KS14.Minigames.Modifiers;
 using Content.Server._KS14.Minigames.Notice;
 using Content.Server._KS14.Minigames.TemporaryBody;
+using Content.Server.Damage.Systems;
 using Content.Server.Mind;
 using Content.Shared._KS14.Minigames;
 using Content.Shared._KS14.Minigames.Deathmatch;
@@ -41,6 +43,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
     [Dependency] private KsCharacterCopySystem _characterCopies = default!;
     [Dependency] private KsTemporaryBodySystem _bodies = default!;
     [Dependency] private MindSystem _mindSystem = default!;
+    [Dependency] private GodmodeSystem _godmode = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private ProtectedGridSystem _protectedGrid = default!;
@@ -141,6 +144,8 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         var player = EnsureComp<KsDeathmatchPlayerComponent>(clone);
         player.Lobby = entity;
         player.User = session.UserId;
+        // Out of the round: what the clone says would only bury the round's chat in the admin log.
+        EnsureComp<KsNoChatLogsComponent>(clone);
 
         _modifiers.ApplyToPlayer(lobby, clone);
 
@@ -293,6 +298,7 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
 
         // Through the end delay nothing falls on the winner or teleports them away from their confetti.
         _modifiers.StopHazards(lobby, entity.Comp.Arena, entity.Comp.Players.Select(entry => entry.Clone));
+        ProtectSurvivors(entity.Comp);
         Announce(entity.Comp, result);
         SendFade(entity.Comp.Arena, lobbyComp.CloseAt);
 
@@ -307,6 +313,19 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         var ghosts = _notices.GetGhostFilter();
         ghosts.RemovePlayers(players.Recipients);
         _notices.NotifyGhosts(GhostResult(lobbyComp.MatchNumber, entity.Comp.Map, winner), ghosts);
+    }
+
+    /// <summary>
+    ///     Nothing can kill whoever is still standing once the match is over: a last loser's explosive death, bleeding or a
+    ///         bullet still in the air would otherwise take the winner out of their body before the end delay and its fade.
+    /// </summary>
+    private void ProtectSurvivors(KsDeathmatchComponent component)
+    {
+        foreach (var entry in component.Players)
+        {
+            if (!entry.Eliminated && !TerminatingOrDeleted(entry.Clone))
+                _godmode.EnableGodmode(entry.Clone);
+        }
     }
 
     /// <summary>The deadchat line about how the match ended: the winner and the map, or "no winner".</summary>
