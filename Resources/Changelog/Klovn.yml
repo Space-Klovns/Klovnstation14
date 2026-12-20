@@ -3761,3 +3761,11 @@ Entries:
       message: Fixed fun!
   id: 311
   time: '2026-12-19T12:25:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The exfil panel updates when you find an extraction point.
+    - type: Fix
+      message: The Redacted spawn with their gear again.
+  id: 312
+  time: '2026-12-20T17:15:48.0000000+00:00'
