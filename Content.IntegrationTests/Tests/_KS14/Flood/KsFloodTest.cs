@@ -85,6 +85,35 @@ public sealed class KsFloodTest : GameTest
     }
 
     [Test]
+    public async Task InfectorSeeksOnlyAvailableCorpses()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var infector = SSpawnAtPosition(Infector, center);
+            var human = SSpawnAtPosition(Human, center);
+            var flood = SSpawnAtPosition(Combat, center);
+            var state = SEntMan.System<MobStateSystem>();
+            var utility = SEntMan.System<NPCUtilitySystem>();
+            var board = SComp<HTNComponent>(infector).Blackboard;
+
+            state.ChangeMobState(flood, MobState.Dead);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+
+            state.ChangeMobState(human, MobState.Dead);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(human));
+
+            state.ChangeMobState(human, MobState.Alive);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+
+            state.ChangeMobState(human, MobState.Dead);
+            SEntMan.QueueDeleteEntity(human);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task CarrierCannotReleaseTwiceOrOverfillTheHive()
     {
         var map = await Pair.CreateTestMap();

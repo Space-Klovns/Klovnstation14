@@ -275,7 +275,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
     private bool Eligible(EntityUid target)
     {
-        if (EntityManager.IsQueuedForDeletion(target) || Containers.IsEntityInContainer(target) ||
+        if (TerminatingOrDeleted(target) || EntityManager.IsQueuedForDeletion(target) || Containers.IsEntityOrParentInContainer(target) ||
             !HasComp<MobStateComponent>(target) || !HasComp<BodyComponent>(target) ||
             !HasComp<BloodstreamComponent>(target) || HasComp<SiliconLawBoundComponent>(target) ||
             HasComp<MechComponent>(target))
@@ -283,6 +283,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
         return !HasComp<KsFloodFormComponent>(target);
     }
+
+    // Keep the planner and the actual latch scan in agreement about available corpses.
+    internal bool CanSeekCorpse(EntityUid target)
+        => Eligible(target) && State.IsDead(target) && !HasComp<StrapComponent>(target);
 
     private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
     {
@@ -379,7 +383,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             // Hostile HTN targets living mobs. Seek corpses separately.
             foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
             {
-                if (HasComp<MobStateComponent>(corpse) && State.IsDead(corpse) && TryLatch(ent, corpse))
+                if (CanSeekCorpse(corpse) && TryLatch(ent, corpse))
                     return;
             }
 

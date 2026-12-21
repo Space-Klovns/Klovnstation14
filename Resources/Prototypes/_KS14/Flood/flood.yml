@@ -39,6 +39,65 @@
     - !type:HTNCompoundTask
       task: IdleCompound
 
+# Infectors retain manual rally orders, but can also pursue unattended corpses.
+- type: htnCompound
+  id: KsFloodInfectorAssault
+  branches:
+  - preconditions:
+    - !type:BuckledPrecondition
+      isBuckled: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodLatchWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: true
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodNearbyCorpses
+        key: FloodCorpse
+        keyCoordinates: FloodCorpseCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodCorpseCoordinates
+        rangeKey: FloodLatchRange
+        requireLosForRangeCheck: true
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: false
+      - !type:KsFloodCorpsePrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: utilityQuery
+  id: KsFloodNearbyCorpses
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: MobState
+    - type: Body
+  considerations:
+  - !type:KsFloodCorpseCon
+    curve: !type:BoolCurve
+  - !type:TargetIsVisibleCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
+
 - type: htnCompound
   id: KsFloodOrderedAttack
   branches:
@@ -226,6 +285,14 @@
   components:
   - type: KsFloodForm
     form: Infector
+  - type: HTN
+    rootTask:
+      task: KsFloodInfectorAssault
+    blackboard:
+      FloodLatchRange: !type:Single
+        1.25
+      FloodLatchWait: !type:Single
+        0.5
   - type: ActionGrant
     actions: [KsFloodActionHive, KsFloodActionReanimate]
   - type: Sprite
