@@ -123,6 +123,14 @@ public sealed partial class KsFloodSystem
                 return ToggleView(uid);
             case FloodAbility.Reanimate:
                 return TryReanimate(uid);
+            case FloodAbility.Stalker:
+            case FloodAbility.Vanguard:
+                // No direct promotion of admin variants or repeat evolution to heal.
+                if (!IsBaseCombat(uid) || _infestationStage < (ability == FloodAbility.Stalker ? 1 : 2) ||
+                    !OnCarpet(uid))
+                    return false;
+                Replace(uid, ability == FloodAbility.Stalker ? "KsFloodStalker" : "KsFloodVanguard");
+                return true;
             case FloodAbility.Constructor:
                 Replace(uid, Constructor);
                 return true;

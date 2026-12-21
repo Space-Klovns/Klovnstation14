@@ -1,3 +1,5 @@
+using Content.Server.Chat.Systems;
+using Content.Server.Station.Systems;
 using Content.Server.Roles;
 using Content.Shared.Examine;
 using Content.Shared._KS14.Examine;
@@ -7,6 +9,19 @@ namespace Content.Server._KS14.Flood;
 
 public sealed partial class KsFloodSystem
 {
+    [Dependency] private ChatSystem _floodChat = default!;
+    [Dependency] private StationSystem _floodStations = default!;
+    private int _biomassTiles;
+    private int _infestationStage;
+    private readonly Dictionary<EntityUid, int> _announcedStages = new();
+
+    // Milestones use current carpet and lifetime converted hosts. Stages do not
+    // regress when a growth is destroyed, so the same warning cannot spam crew.
+    internal static int InfestationStage(int biomass, int infected)
+        => biomass >= 150 || infected >= 12 ? 3 :
+           biomass >= 60 || infected >= 5 ? 2 :
+           biomass >= 20 || infected >= 2 ? 1 : 0;
+
     private string _directive = string.Empty;
     private TimeSpan _nextReport;
     private TimeSpan _nextDirective;
@@ -67,6 +82,31 @@ public sealed partial class KsFloodSystem
                 (viewers ??= new List<EntityUid>()).Add(uid);
         }
 
+        _biomassTiles = 0;
+        var stationCarpet = new Dictionary<EntityUid, (EntityUid Source, int Count)>();
+        var carpets = EntityQueryEnumerator<KsBiomassComponent>();
+        while (carpets.MoveNext(out var carpet, out var mass))
+        {
+            if (!mass.Floor || !Transform(carpet).Anchored || EntityManager.IsQueuedForDeletion(carpet))
+                continue;
+            _biomassTiles++;
+            if (_floodStations.GetOwningStation(carpet) is not { } station)
+                continue;
+            var count = stationCarpet.GetValueOrDefault(station).Count + 1;
+            stationCarpet[station] = (carpet, count);
+        }
+
+        _infestationStage = Math.Max(_infestationStage, InfestationStage(_biomassTiles, _infectedHosts));
+        foreach (var (station, coverage) in stationCarpet)
+        {
+            var stage = InfestationStage(coverage.Count, _infectedHosts);
+            if (stage <= _announcedStages.GetValueOrDefault(station))
+                continue;
+            _announcedStages[station] = stage;
+            _floodChat.DispatchStationAnnouncement(coverage.Source, Loc.GetString($"ks-flood-alert-{stage}"),
+                Loc.GetString("ks-flood-alert-sender"), colorOverride: Color.Orange);
+        }
+
         if (viewers == null)
             return;
 
@@ -80,7 +120,7 @@ public sealed partial class KsFloodSystem
 
         foreach (var viewer in viewers)
         {
-            var report = new KsFloodReportMessage(_infectedHosts, growing, living, units, infectors, _directive);
+            var report = new KsFloodReportMessage(_infectedHosts, growing, living, units, infectors, _biomassTiles, _infestationStage, _directive);
             _hiveUi.ServerSendUiMessage(viewer, KsFloodUiKey.Hive, report, viewer);
         }
     }

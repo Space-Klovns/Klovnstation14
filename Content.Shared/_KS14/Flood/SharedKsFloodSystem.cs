@@ -65,6 +65,7 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             FloodAbility.Membrane when builder => Build(uid, Membrane),
             FloodAbility.Spores when builder => Build(uid, Spores),
             FloodAbility.Growth when leader => GrowNest(form.View ?? uid),
+            FloodAbility.Stalker or FloodAbility.Vanguard when form.Form == FloodForm.Combat && OnCarpet(uid) => TryChangeHive(uid, args.Ability),
             FloodAbility.Constructor when form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
             FloodAbility.Carrier when builder || form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
             FloodAbility.Overseer when builder && !form.Silenced => TryChangeHive(uid, args.Ability),

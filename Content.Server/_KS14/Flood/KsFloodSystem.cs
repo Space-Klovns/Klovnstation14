@@ -276,7 +276,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
                 !_interaction.InRangeUnobstructed(uid, corpse, 2f) || IsAutonomous(corpse) && !CanSpawn(false))
                 continue;
 
-            Replace(corpse, Combat, true, true);
+            Replace(corpse, IsBaseCombat(corpse) ? new EntProtoId(MetaData(corpse).EntityPrototype!.ID) : Combat, true, true);
             QueueDel(uid);
             return true;
         }
@@ -465,9 +465,47 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             return;
 
         Detach(ent);
-        Replace(host, humanoid ? Combat : Carrier, true);
+        Replace(host, humanoid ? CombatForHost(host) : Carrier, true);
         _infectedHosts++;
         QueueDel(ent.Owner);
+    }
+
+    private static readonly Dictionary<string, EntProtoId> HostCombatForms = new()
+    {
+        ["Reptilian"] = "KsFloodCombatReptilian",
+        ["Dwarf"] = "KsFloodCombatDwarf",
+        ["Moth"] = "KsFloodCombatMoth",
+        ["Arachnid"] = "KsFloodCombatArachnid",
+        ["Diona"] = "KsFloodCombatDiona",
+        ["SlimePerson"] = "KsFloodCombatSlimePerson",
+        ["Vulpkanin"] = "KsFloodCombatVulpkanin",
+        ["Vox"] = "KsFloodCombatVox",
+        ["Skeleton"] = "KsFloodCombatSkeleton",
+        ["Gingerbread"] = "KsFloodCombatGingerbread",
+        ["Monkey"] = "KsFloodCombatMonkey",
+    };
+
+    private EntProtoId CombatForHost(EntityUid host)
+    {
+        if (TryComp<HumanoidProfileComponent>(host, out var humanoid) &&
+            HostCombatForms.TryGetValue(humanoid.Species.Id, out var variant))
+            return variant;
+
+        return HasComp<MonkeyAccentComponent>(host) ? HostCombatForms["Monkey"] : Combat;
+    }
+
+    private bool IsBaseCombat(EntityUid uid)
+    {
+        var id = MetaData(uid).EntityPrototype?.ID;
+        if (id == Combat.Id)
+            return true;
+        foreach (var form in HostCombatForms.Values)
+        {
+            if (form.Id == id)
+                return true;
+        }
+
+        return false;
     }
 
     private void Replace(EntityUid original, EntProtoId prototype, bool fromCorpse = false, bool revived = false)

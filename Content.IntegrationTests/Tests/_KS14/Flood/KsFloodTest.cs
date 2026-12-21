@@ -64,6 +64,59 @@ public sealed class KsFloodTest : GameTest
         return total;
     }
 
+    [Test]
+    public async Task CameraCanMoveButCannotLeaveCarpet()
+    {
+        var map = await Pair.CreateTestMap();
+        var maps = SEntMan.System<SharedMapSystem>();
+        var transform = SEntMan.System<SharedTransformSystem>();
+        EntityUid view = default;
+        EntityCoordinates second = default;
+        await Server.WaitAssertion(() =>
+        {
+            for (var x = 0; x <= 2; x++)
+                maps.SetTile(map.Grid, new Vector2i(x, 0), map.Tile.Tile);
+
+            var first = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(0, 0));
+            second = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(1, 0));
+            SSpawnAtPosition("KsFloodFloor", first);
+            SSpawnAtPosition("KsFloodFloor", second);
+            view = SSpawnAtPosition("KsFloodView", first);
+            var mover = SComp<Content.Shared.Movement.Components.InputMoverComponent>(view);
+            Assert.That(mover.CanMove, Is.True);
+            mover.HeldMoveButtons = Content.Shared.Movement.Systems.MoveButtons.Right;
+        });
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+            Assert.That(transform.InRange(SComp<TransformComponent>(view).Coordinates, second, 0.1f), Is.True));
+    }
+
+    [Test]
+    public async Task FloodPrioritizesMeleeThenGrenadesOverGuns()
+    {
+        var map = await Pair.CreateTestMap();
+        var flood = SEntMan.System<KsFloodSystem>();
+        await Server.WaitAssertion(() =>
+        {
+            var mob = SSpawnAtPosition(Combat, map.GridCoords);
+            var gun = SSpawnAtPosition("WeaponPistolMk58", map.GridCoords);
+            var grenade = SSpawnAtPosition("GrenadeFlashBang", map.GridCoords);
+            var axe = SSpawnAtPosition("FireAxe", map.GridCoords);
+            Assert.That(flood.WeaponUpgradeScore(mob, axe), Is.GreaterThan(flood.WeaponUpgradeScore(mob, grenade)));
+            Assert.That(flood.WeaponUpgradeScore(mob, grenade), Is.GreaterThan(flood.WeaponUpgradeScore(mob, gun)));
+            Assert.That(flood.WeaponUpgradeScore(mob, gun), Is.GreaterThan(0));
+            Assert.That(SEntMan.HasComponent<Content.Shared.Prying.Components.PryingComponent>(mob), Is.True);
+        });
+    }
+
+    [TestCase(0, 0, 0)]
+    [TestCase(20, 0, 1)]
+    [TestCase(0, 5, 2)]
+    [TestCase(150, 0, 3)]
+    [TestCase(0, 12, 3)]
+    public void InfestationMilestones(int biomass, int infections, int stage)
+        => Assert.That(KsFloodSystem.InfestationStage(biomass, infections), Is.EqualTo(stage));
+
     [TestCase("KsFloodArmed")]
     [TestCase("KsFloodRocket")]
     public async Task AdminFormStartsHoldingItsWeapon(string prototype)

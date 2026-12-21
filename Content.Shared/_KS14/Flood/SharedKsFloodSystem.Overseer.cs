@@ -97,6 +97,7 @@ public abstract partial class SharedKsFloodSystem
             if (direction.LengthSquared() < 0.01f)
                 continue;
 
+            direction = System.Numerics.Vector2.Normalize(direction);
             var tile = MapSystem.TileIndicesFor(grid, map, xform.Coordinates);
             var step = new Vector2i((int)MathF.Round(direction.X), (int)MathF.Round(direction.Y));
             if (step == default)

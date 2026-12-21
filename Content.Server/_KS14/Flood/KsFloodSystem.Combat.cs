@@ -1,3 +1,7 @@
+using Content.Shared.Damage;
+using Content.Shared.Item.ItemToggle.Components;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Wieldable.Components;
 using Content.Server.NPC;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Dangers;
@@ -35,8 +39,8 @@ public sealed partial class KsFloodSystem
     ];
     private static readonly ProtoId<TagPrototype> HandGrenade = "HandGrenade";
 
-    // The normal hostile HTN handles finding guns and melee weapons. Fill
-    // the gap between them with loose grenades and clear exhausted guns.
+    // HTN finds upgrades and approaches a target; this tick selects the best
+    // held weapon and uses Field Commander's grenade throw and retreat logic.
     private void UpdateCombat(EntityUid uid, KsFloodFormComponent form, TimeSpan now)
     {
         if (now < form.NextCombatCheck || !IsAutonomous(uid) || !_npc.TryGetNpc(uid, out var npc) ||
@@ -57,30 +61,39 @@ public sealed partial class KsFloodSystem
             _sensors.RequestReplan(uid);
         }
 
-        var held = _hands.GetActiveItem(uid);
-        if (held is { } gun && HasComp<GunComponent>(gun))
+        // Keep the highest-ranked weapon active, not simply the last hand used.
+        foreach (var item in new List<EntityUid>(_hands.EnumerateHeld(uid)))
         {
-            if (_guns.GetAmmoCount(gun) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(gun))
-                return;
-
-            _hands.TryDrop(uid, gun);
+            if (HasComp<GunComponent>(item) && WeaponRank(item) == 0)
+                _hands.TryDrop(uid, item);
         }
 
-        if (!npc.Blackboard.TryGetValue<EntityUid>("Target", out var enemy, EntityManager) ||
+        var rank = HeldWeaponRank(uid);
+        foreach (var item in _hands.EnumerateHeld(uid))
+        {
+            if (WeaponRank(item) == rank && rank > 0 && _hands.IsHolding(uid, item, out var hand))
+            {
+                _hands.TrySetActiveHand(uid, hand);
+                break;
+            }
+        }
+
+        // Melee weapons take precedence over explosives. A grenade takes
+        // precedence over a gun, but only when there is a safe throw available.
+        if (rank == 3 || !npc.Blackboard.TryGetValue<EntityUid>("Target", out var enemy, EntityManager) ||
             !State.IsAlive(enemy) || HasComp<KsFloodFormComponent>(enemy) ||
             !_interaction.InRangeUnobstructed(uid, enemy, 7f) ||
             Transforms.InRange(uid, enemy, 3f))
             return;
 
-        var origin = Transform(uid);
         var target = Transform(enemy).Coordinates;
-        foreach (var item in _lookup.GetEntitiesInRange(origin.Coordinates, 1.4f))
+        var grenades = new List<EntityUid>(_hands.EnumerateHeld(uid));
+        grenades.AddRange(_lookup.GetEntitiesInRange(Transform(uid).Coordinates, 1.4f));
+        foreach (var item in grenades)
         {
-            if (!HasComp<ItemComponent>(item) || !HasComp<TimerTriggerComponent>(item) ||
-                !_tags.HasTag(item, HandGrenade) || HasComp<ActiveTimerTriggerComponent>(item) ||
-                HasComp<NpcThrownGrenadeComponent>(item) || HasComp<ThrownItemComponent>(item) ||
-                Containers.IsEntityOrParentInContainer(item) || Transform(item).Anchored ||
-                !_interaction.InRangeUnobstructed(uid, item, 1.5f))
+            if (WeaponRank(item) != 2 ||
+                (!_hands.IsHolding(uid, item) && (Containers.IsEntityOrParentInContainer(item) ||
+                    Transform(item).Anchored || !_interaction.InRangeUnobstructed(uid, item, 1.5f))))
                 continue;
 
             // NpcGrenadeSystem handles hand selection, the throw, the fuse
@@ -93,6 +106,94 @@ public sealed partial class KsFloodSystem
             _sensors.RequestReplan(uid);
             return;
         }
+    }
+
+    private static readonly ProtoId<TagPrototype> WindowTag = "Window";
+
+    internal bool IsIdleWindow(EntityUid item)
+        => !TerminatingOrDeleted(item) && !EntityManager.IsQueuedForDeletion(item) &&
+           Transform(item).Anchored && _tags.HasTag(item, WindowTag) && !HasComp<KsBiomassComponent>(item);
+
+    internal int HeldWeaponRank(EntityUid uid)
+    {
+        var rank = 0;
+        foreach (var item in _hands.EnumerateHeld(uid))
+            rank = Math.Max(rank, WeaponRank(item));
+        return rank;
+    }
+
+    private int WeaponRank(EntityUid item)
+    {
+        if (TerminatingOrDeleted(item) || EntityManager.IsQueuedForDeletion(item) || !HasComp<ItemComponent>(item))
+            return 0;
+
+        if (HasComp<GunComponent>(item))
+            return _guns.GetAmmoCount(item) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(item) ? 1 : 0;
+
+        if (_tags.HasTag(item, HandGrenade) && HasComp<TimerTriggerComponent>(item) &&
+            !HasComp<ActiveTimerTriggerComponent>(item) && !HasComp<NpcThrownGrenadeComponent>(item) &&
+            !HasComp<ThrownItemComponent>(item))
+            return 2;
+
+        if (!TryComp<MeleeWeaponComponent>(item, out var melee))
+            return 0;
+
+        return EffectiveMeleeDamage(EntityManager, item, melee) > 15f ? 3 : 0;
+    }
+
+    internal static float EffectiveMeleeDamage(IEntityManager entities, EntityUid item, MeleeWeaponComponent melee)
+    {
+        var damage = AttackDamage(melee.Damage);
+        if (entities.TryGetComponent<ItemToggleMeleeWeaponComponent>(item, out var toggle) && toggle.ActivatedDamage is { } active)
+            damage = Math.Max(damage, AttackDamage(active));
+        if (entities.TryGetComponent<IncreaseDamageOnWieldComponent>(item, out var wield))
+            damage += AttackDamage(wield.BonusDamage);
+        return damage;
+    }
+
+    private static float AttackDamage(DamageSpecifier damage)
+    {
+        var total = 0f;
+        foreach (var (type, value) in damage.DamageDict)
+        {
+            if (type.Id is "Blunt" or "Slash" or "Piercing" or "Heat" or "Shock" or "Cold")
+                total += value.Float();
+        }
+        return total;
+    }
+
+    internal float WeaponUpgradeScore(EntityUid uid, EntityUid item)
+    {
+        if (TerminatingOrDeleted(item) || EntityManager.IsQueuedForDeletion(item) ||
+            Containers.IsEntityOrParentInContainer(item) || Transform(item).Anchored)
+            return 0f;
+        var rank = WeaponRank(item);
+        return rank > HeldWeaponRank(uid) ? rank / 3f : 0f;
+    }
+
+    internal bool TryPickupUpgrade(EntityUid uid, EntityUid item)
+    {
+        if (!IsAutonomous(uid) || WeaponUpgradeScore(uid, item) <= 0 ||
+            !_interaction.InRangeUnobstructed(uid, item, 1.5f))
+            return false;
+
+        // Use a free hand if possible; discard the inferior item only once
+        // the desired upgrade is actually within reach.
+        if (!_hands.TryPickupAnyHand(uid, item))
+        {
+            foreach (var held in new List<EntityUid>(_hands.EnumerateHeld(uid)))
+            {
+                if (WeaponRank(held) >= WeaponRank(item) || !_hands.TryDrop(uid, held))
+                    continue;
+                if (_hands.TryPickupAnyHand(uid, item))
+                    break;
+            }
+        }
+
+        if (!_hands.IsHolding(uid, item, out var hand))
+            return false;
+        _hands.TrySetActiveHand(uid, hand);
+        return true;
     }
 
     internal bool IsEvadingGrenade(EntityUid uid)

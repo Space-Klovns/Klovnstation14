@@ -5,6 +5,7 @@
     <RichTextLabel Name="Role"/>
     <RichTextLabel Name="Progress"/>
     <RichTextLabel Name="Counts"/>
+    <RichTextLabel Name="Evolution"/>
     <Label Text="{Loc 'ks-flood-directive'}" FontColorOverride="#E2CB77"/>
     <RichTextLabel Name="Directive"/>
     <BoxContainer Name="Editor" Orientation="Horizontal" SeparationOverride="6" Visible="False">

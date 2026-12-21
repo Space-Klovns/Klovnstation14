@@ -141,16 +141,134 @@
       task: KsFloodOrderedAttack
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodFindWeapon
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+    tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 2
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: FloodGrenadeMinimum
+        invert: true
+      operator: !type:MoveToOperator
+        targetKey: TargetCoordinates
+        rangeKey: FloodGrenadeRange
+        requireLosForRangeCheck: true
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodGrenadeWait
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 2
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
       task: RangedCombatCompound
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodIdleWindow
+  - tasks:
+    - !type:HTNCompoundTask
       task: KsFloodDefend
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound
+
+# Only seek an upgrade; keep weapons separate from the combat target key.
+- type: htnCompound
+  id: KsFloodFindWeapon
+  branches:
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWeapons
+        key: FloodWeapon
+        keyCoordinates: FloodWeaponCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWeaponCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: true
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodPickupOperator
+
+- type: utilityQuery
+  id: KsFloodWeapons
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: Item
+  - !type:RemoveAnchoredFilter
+  considerations:
+  - !type:KsFloodWeaponCon
+    curve: !type:QuadraticCurve
+      slope: 1
+      exponent: 1
+  - !type:TargetAccessibleCon
+    curve: !type:BoolCurve
+
+- type: htnCompound
+  id: KsFloodIdleWindow
+  branches:
+  - preconditions:
+    - !type:KsFloodIdleWindowPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWindows
+        key: FloodWindow
+        keyCoordinates: FloodWindowCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWindowCoordinates
+        rangeKey: MeleeRange
+        shutdownState: PlanFinished
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:MeleeOperator
+        targetKey: FloodWindow
+      recheckPreconditions: true
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: FloodWindow
+        rangeKey: MeleeRange
+
+- type: utilityQuery
+  id: KsFloodWindows
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: Damageable
+  considerations:
+  - !type:KsFloodWindowCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
 
 # Hold distinct, server-selected guard posts only when not fighting or
 # following an overseer's command. Combat and grenade retreat retain priority.
@@ -249,6 +367,14 @@
   - type: HTN
     rootTask:
       task: KsFloodAssault
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+  - type: Prying
+    pryPowered: true
+    speedModifier: 1.5
   - type: Speech
     speechVerb: LargeMob
   - type: KsLanguageKnowledge
@@ -279,10 +405,18 @@
     rootTask:
       task: KsFloodArmedAssault
     blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
       KsMeleeThreshold: !type:Single
         15
       FloodGrenadeWait: !type:Single
         0.5
+      FloodGrenadeRange: !type:Single
+        5.0
+      FloodGrenadeMinimum: !type:Single
+        3.0
   - type: NpcAvoidsTileDanger
     dangers: Blast, Flash
   - type: Sprite
@@ -340,6 +474,181 @@
     - KsFloodActionHive
     - KsFloodActionConstructor
     - KsFloodActionCarrier
+    - KsFloodActionStalker
+    - KsFloodActionVanguard
+
+- type: entity
+  id: KsFloodCombatReptilian
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#A8CF77"
+    scale: 1.05,1.05
+
+- type: entity
+  id: KsFloodCombatDwarf
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#C6AC87"
+    scale: 0.85,0.85
+
+- type: entity
+  id: KsFloodCombatMoth
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#D7C6AD"
+    scale: 1,1
+
+- type: entity
+  id: KsFloodCombatArachnid
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#BCA88B"
+    scale: 1.1,1.1
+
+- type: entity
+  id: KsFloodCombatDiona
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#8AB47C"
+    scale: 1.1,1.1
+
+- type: entity
+  id: KsFloodCombatSlimePerson
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#75CEB7"
+    scale: 1,1
+
+- type: entity
+  id: KsFloodCombatVulpkanin
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#D9B69D"
+    scale: 1,1
+
+- type: entity
+  id: KsFloodCombatVox
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#E0CA79"
+    scale: 1,1
+
+- type: entity
+  id: KsFloodCombatSkeleton
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#D8DBCD"
+    scale: 1,1
+
+- type: entity
+  id: KsFloodCombatGingerbread
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#CB8F5D"
+    scale: 0.9,0.9
+
+- type: entity
+  id: KsFloodCombatMonkey
+  parent: KsFloodCombat
+  name: Flood combat form
+  components:
+  - type: Sprite
+    color: "#B3A28B"
+    scale: 0.8,0.8
+
+- type: entity
+  id: KsFloodStalker
+  parent: KsFloodCombat
+  name: Flood stalker
+  components:
+  - type: ActionGrant
+    actions: [KsFloodActionHive]
+  - type: Sprite
+    color: "#A6D19A"
+    scale: 0.9,0.9
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      120: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 5
+    baseSprintSpeed: 5
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
+
+- type: entity
+  id: KsFloodActionStalker
+  name: Evolve stalker
+  description: Requires the hive to reach stage 1 and a biomass tile.
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/flood_combat_human.rsi
+      state: nudist
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Stalker
+
+- type: entity
+  id: KsFloodVanguard
+  parent: KsFloodCombat
+  name: Flood vanguard
+  components:
+  - type: ActionGrant
+    actions: [KsFloodActionHive]
+  - type: Sprite
+    color: "#C4AA6B"
+    scale: 1.15,1.15
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      240: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
+
+- type: entity
+  id: KsFloodActionVanguard
+  name: Evolve vanguard
+  description: Requires the hive to reach stage 2 and a biomass tile.
+  parent: BaseAction
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/flood_combat_human.rsi
+      state: nudist
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Vanguard
 
 - type: entity
   id: KsFloodInfector
@@ -352,6 +661,10 @@
     rootTask:
       task: KsFloodInfectorAssault
     blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
       FloodLatchRange: !type:Single
         1.25
       FloodLatchWait: !type:Single
@@ -652,7 +965,7 @@
     floor: true
   - type: Sprite
     sprite: _KS14/Flood/flood_floor.rsi
-    drawdepth: FloorObjects
+    drawdepth: FloorTiles
     state: floor
   - type: Destructible
     thresholds:
@@ -684,7 +997,7 @@
   - type: KsFloodGrowth
   - type: Sprite
     sprite: _KS14/Flood/flood_bio.rsi
-    drawdepth: FloorObjects
+    drawdepth: HighFloorObjects
     state: pulsating
   - type: Destructible
     thresholds:
@@ -714,7 +1027,7 @@
     stepOn: true
   - type: Sprite
     sprite: _KS14/Flood/flood_bio.rsi
-    drawdepth: FloorObjects
+    drawdepth: HighFloorObjects
     state: spore1
   - type: Destructible
     thresholds:
@@ -1076,6 +1389,12 @@
   categories: [HideSpawnMenu, DoNotMap]
   components:
   - type: Eye
+  # Like the station AI eye, the relayed mover needs a non-static body.
+  # No MobMover or collision fixture: the Flood tile-step system owns movement.
+  - type: Physics
+    bodyType: KinematicController
+    bodyStatus: InAir
+    canCollide: false
   - type: InputMover
   - type: KsFloodView
 

@@ -138,6 +138,20 @@ public sealed class KsTguiThemePalette
         Logo = "admin_logo.png",
     };
 
+    // Surf Shack's flood.scss palette. Use the default logo rather than a new asset.
+    private static readonly Tokens FloodTokens = NanotrasenTokens with
+    {
+        Base = new Hsl(60f, 21f, 15f),
+        Primary = new Hsl(53f, 79f, 48f),
+        BorderPrimary = new Hsl(55f, 32f, 37f),
+        BaseGradientSpread = 6f,
+        ButtonSelected = new Hsl(52f, 80f, 34f),
+        ButtonCaution = new Hsl(40f, 80f, 42f),
+        TooltipBackground = new Hsl(53f, 48f, 28f),
+    };
+
+    public static readonly KsTguiThemePalette Flood = new(KsTguiWindowTheme.Flood, FloodTokens);
+
     public static readonly KsTguiThemePalette Nanotrasen = new(KsTguiWindowTheme.Nanotrasen, NanotrasenTokens);
     public static readonly KsTguiThemePalette Syndicate = new(KsTguiWindowTheme.Syndicate, SyndicateTokens);
     public static readonly KsTguiThemePalette Wizard = new(KsTguiWindowTheme.Wizard, WizardTokens);
@@ -151,6 +165,7 @@ public sealed class KsTguiThemePalette
             KsTguiWindowTheme.Syndicate => Syndicate,
             KsTguiWindowTheme.Wizard => Wizard,
             KsTguiWindowTheme.Admin => Admin,
+            KsTguiWindowTheme.Flood => Flood,
             _ => Nanotrasen,
         };
     }

@@ -1,8 +1,5 @@
-using Content.Shared.Damage;
-using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
-using Content.Shared.Wieldable.Components;
 
 namespace Content.Server.NPC.Systems;
 
@@ -27,24 +24,7 @@ public sealed partial class NPCUtilitySystem
         if (HasComp<GunComponent>(item))
             return 0f;
 
-        var damage = KsAttackDamage(melee.Damage);
-        if (TryComp<ItemToggleMeleeWeaponComponent>(item, out var toggle) && toggle.ActivatedDamage is { } active)
-            damage = Math.Max(damage, KsAttackDamage(active));
-        if (TryComp<IncreaseDamageOnWieldComponent>(item, out var wield))
-            damage += KsAttackDamage(wield.BonusDamage);
-
+        var damage = Content.Server._KS14.Flood.KsFloodSystem.EffectiveMeleeDamage(EntityManager, item, melee);
         return damage > threshold ? damage * melee.AttackRate / 100f : 0f;
-    }
-
-    private static float KsAttackDamage(DamageSpecifier damage)
-    {
-        var total = 0f;
-        foreach (var (type, value) in damage.DamageDict)
-        {
-            if (type.Id is "Blunt" or "Slash" or "Piercing" or "Heat" or "Shock" or "Cold")
-                total += value.Float();
-        }
-
-        return total;
     }
 }

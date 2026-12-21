@@ -133,6 +133,8 @@ public sealed partial class KsFloodSystem
     {
         _outbreakStarted = false;
         _infectedHosts = 0;
+        _biomassTiles = _infestationStage = 0;
+        _announcedStages.Clear();
         _recoverAt = TimeSpan.Zero;
         _nextUpdate = TimeSpan.Zero;
         _directive = string.Empty;
