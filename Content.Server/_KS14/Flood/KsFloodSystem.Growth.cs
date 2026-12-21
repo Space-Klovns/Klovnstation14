@@ -179,6 +179,19 @@ public sealed partial class KsFloodSystem
         }
     }
 
+    // A conversion, a carrier burst or carpet spreading can add components
+    // of the very type being enumerated. Process a stable batch each tick.
+    private readonly List<(EntityUid, KsFloodFormComponent)> _forms = new();
+    private readonly List<(EntityUid, KsBiomassComponent)> _structures = new();
+
+    private void Snapshot<T>(List<(EntityUid, T)> batch) where T : Component
+    {
+        batch.Clear();
+        var query = EntityQueryEnumerator<T>();
+        while (query.MoveNext(out var uid, out var component))
+            batch.Add((uid, component));
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -189,8 +202,8 @@ public sealed partial class KsFloodSystem
         _nextUpdate = now + TimeSpan.FromSeconds(0.5);
         UpdateScouts(now);
         UpdateReports(now);
-        var forms = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (forms.MoveNext(out var uid, out var form))
+        Snapshot(_forms);
+        foreach (var (uid, form) in _forms)
         {
             if (EntityManager.IsQueuedForDeletion(uid) || !State.IsAlive(uid))
                 continue;
@@ -229,8 +242,8 @@ public sealed partial class KsFloodSystem
             }
         }
 
-        var structures = EntityQueryEnumerator<KsBiomassComponent>();
-        while (structures.MoveNext(out var uid, out var mass))
+        Snapshot(_structures);
+        foreach (var (uid, mass) in _structures)
         {
             if (EntityManager.IsQueuedForDeletion(uid))
                 continue;

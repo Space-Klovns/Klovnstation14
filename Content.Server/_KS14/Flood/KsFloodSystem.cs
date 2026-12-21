@@ -1,3 +1,4 @@
+using Content.Server.Hands.Systems;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.Inventory;
@@ -75,14 +76,20 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private static readonly ProtoId<ReagentPrototype> Irritant = "Histamine";
     private TimeSpan _nextUpdate;
 
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(after: [typeof(HandsSystem)])]
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
         Silence(uid, form);
         form.NextAutoSpread = _time.CurTime + TimeSpan.FromSeconds(_random.Next(10, 21));
         form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
-        if (form.Weapon is { } weapon)
-            _hands.TryPickupAnyHand(uid, SpawnAtPosition(weapon, Transform(uid).Coordinates), checkActionBlocker: false);
+        // Starting hands are created at MapInit. Never leave a loose gun
+        // behind if another component prevented the starting loadout.
+        if (form.Weapon is not { } weapon)
+            return;
+
+        var gun = SpawnAtPosition(weapon, Transform(uid).Coordinates);
+        if (!_hands.TryPickupAnyHand(uid, gun, checkActionBlocker: false, animate: false))
+            QueueDel(gun);
     }
 
     private void ReleaseSpores(EntityCoordinates position)

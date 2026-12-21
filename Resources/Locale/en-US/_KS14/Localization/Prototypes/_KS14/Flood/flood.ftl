@@ -1,5 +1,6 @@
 # Resources\Prototypes\_KS14\Flood\flood.yml
 ent-MindRoleKsFlood = Flood antagonist
+    .desc = A member of the Flood hive.
 ent-KsFloodOutbreak = Flood outbreak
 ent-KsFloodSpawn = Flood outbreak spawn
 ent-KsFloodCombat = Flood combat form
@@ -37,7 +38,7 @@ ent-KsFloodView = Flood overseer view
 ent-KsFloodRallyMarker = Flood rally point
 ent-KsFloodAttackMarker = Flood attack order
 ent-KsFloodActionView = Toggle overseer view
-    .desc = Stand on Flood carpet and use movement keys to scout connected tiles. Your body remains vulnerable. Toggle again to return.
+    .desc = Scout connected carpet while your body stays behind. Toggle again to return.
 ent-KsFloodActionOrder = Direct the hive
     .desc = Select a floor to rally nearby AI or a living humanoid to order an attack.
 ent-KsFloodActionHive = Hive status

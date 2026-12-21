@@ -11,6 +11,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Doors;
 using Content.Shared.Mobs;
@@ -31,7 +32,6 @@ public sealed class KsFloodTest : GameTest
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Scout = "KsFloodScout";
-    private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
 
     private static readonly EntProtoId Carrier = "KsFloodCarrier";
@@ -50,6 +50,21 @@ public sealed class KsFloodTest : GameTest
         }
 
         return total;
+    }
+
+    [TestCase("KsFloodArmed")]
+    [TestCase("KsFloodRocket")]
+    public async Task AdminFormStartsHoldingItsWeapon(string prototype)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mob = SSpawnAtPosition(prototype, map.GridCoords);
+            var held = SEntMan.System<SharedHandsSystem>().GetActiveItem(mob);
+            Assert.That(held, Is.Not.Null);
+            SEntMan.DeleteEntity(mob);
+            Assert.That(SEntMan.EntityExists(held!.Value), Is.False);
+        });
     }
 
     [Test]
@@ -286,27 +301,6 @@ public sealed class KsFloodTest : GameTest
     }
 
     [Test]
-    public async Task OverseerDeathBlocksNewlySpawnedSuccessor()
-    {
-        var map = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
-        {
-            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
-            var first = SSpawnAtPosition(Constructor, map.GridCoords);
-            Assert.That(SComp<KsFloodFormComponent>(first).Silenced, Is.False);
-            SEntMan.System<MobStateSystem>().ChangeMobState(overseer, MobState.Dead);
-            Assert.That(SComp<KsFloodFormComponent>(first).Silenced, Is.True);
-
-            var candidate = SSpawnAtPosition(Constructor, map.GridCoords);
-            Assert.That(SComp<KsFloodFormComponent>(candidate).Silenced, Is.True);
-            var promote = new KsFloodActionEvent { Performer = candidate, Ability = FloodAbility.Overseer };
-            SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
-            Assert.That(promote.Handled, Is.False);
-            Assert.That(SEntMan.IsQueuedForDeletion(candidate), Is.False);
-        });
-    }
-
-    [Test]
     public async Task UnbucklingCancelsCorpseConversion()
     {
         var map = await Pair.CreateTestMap();
@@ -422,6 +416,39 @@ public sealed class KsFloodTest : GameTest
             Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth));
             Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(FixedPoint2.Zero));
             Assert.That(SEntMan.System<MobStateSystem>().IsAlive(swarm), Is.True);
+        });
+    }
+}
+
+// Killing an overseer sets a round-wide four-minute lockout. Discard the
+// pair so a later test never inherits that round's leadership state.
+[TestFixture]
+[TestOf(typeof(KsFloodSystem))]
+public sealed class KsFloodRecoveryTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true, Dirty = true };
+
+    private static readonly EntProtoId Overseer = "KsFloodOverseer";
+    private static readonly EntProtoId Constructor = "KsFloodConstructor";
+
+    [Test]
+    public async Task OverseerDeathBlocksNewlySpawnedSuccessor()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
+            var first = SSpawnAtPosition(Constructor, map.GridCoords);
+            Assert.That(SComp<KsFloodFormComponent>(first).Silenced, Is.False);
+            SEntMan.System<MobStateSystem>().ChangeMobState(overseer, MobState.Dead);
+            Assert.That(SComp<KsFloodFormComponent>(first).Silenced, Is.True);
+
+            var candidate = SSpawnAtPosition(Constructor, map.GridCoords);
+            Assert.That(SComp<KsFloodFormComponent>(candidate).Silenced, Is.True);
+            var promote = new KsFloodActionEvent { Performer = candidate, Ability = FloodAbility.Overseer };
+            SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
+            Assert.That(promote.Handled, Is.False);
+            Assert.That(SEntMan.IsQueuedForDeletion(candidate), Is.False);
         });
     }
 }

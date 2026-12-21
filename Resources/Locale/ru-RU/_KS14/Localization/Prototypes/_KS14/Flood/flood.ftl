@@ -1,5 +1,6 @@
 # Resources\Prototypes\_KS14\Flood\flood.yml
 ent-MindRoleKsFlood = Антагонист Потопа
+    .desc = Член улья Потопа.
 ent-KsFloodOutbreak = Вспышка Потопа
 ent-KsFloodSpawn = Точка появления Потопа
 ent-KsFloodCombat = боевая форма Потопа
@@ -37,7 +38,7 @@ ent-KsFloodView = Обзор надзирателя Потопа
 ent-KsFloodRallyMarker = Место сбора Потопа
 ent-KsFloodAttackMarker = Приказ Потопу атаковать
 ent-KsFloodActionView = Переключить обзор надзирателя
-    .desc = Встаньте на биомассу и перемещайте обзор по ней клавишами движения. Тело остаётся уязвимым. Повторите действие, чтобы вернуться.
+    .desc = Перемещайте обзор по биомассе, оставив тело на месте. Повторите действие, чтобы вернуться.
 ent-KsFloodActionOrder = Отдать приказ улью
     .desc = Укажите на пол, чтобы собрать существ Потопа, или на живого гуманоида, чтобы приказать атаковать.
 ent-KsFloodActionHive = Состояние улья
