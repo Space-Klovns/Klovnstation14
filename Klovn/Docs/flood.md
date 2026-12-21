@@ -1,0 +1,23 @@
+# Flood outbreak
+
+Port of the gameplay design in [Surf Shack 13 PR #404](https://github.com/peppyrmynt/SurfShack13/pull/404), adapted to Klovnstation's entity, action, mind, and NPC systems. The aim is a midround antagonist that spreads through neglected corpses and builds a defendable infestation, rather than instantly turning healthy crew.
+
+## Round flow and counterplay
+
+- The station event becomes eligible after 30 minutes with at least 30 players. A ghost-role scout chooses a clear station floor away from crew before establishing the overseer.
+- An infector must latch onto a host. Living hosts take bites every two seconds and can shake it off; a dead host must remain attached for twelve seconds. Revival resets the conversion timer. Crew can recover bodies, kill the infector, weld vents and burn growth.
+- Human and monkey hosts become combat forms; other eligible organic hosts become carriers. The existing mind and implants transfer and equipment is dropped rather than destroyed. Combat forms begin unarmed; armed and rocket variants and juggernauts are admin-spawnable.
+- Carriers rupture into infectors; a controlled carrier transfers its mind to an infector. Constructors build biomass, barriers and local spore traps, produce infectors, and can evolve into carriers or the overseer. Only constructors can become the successor overseer.
+- The overseer expands the hive, produces constructors and infectors, and directs nearby AI through a separate carpet-bound viewpoint. The body remains vulnerable. Losing the overseer temporarily disrupts movement and the chorus and prevents immediate succession.
+- The hive shares an infection count and objective; reanimating a fallen combat form once does not add conversion credit. Ghosts can take over qualifying AI forms, but autonomous infectors are not ghost roles.
+
+## Balance and implementation
+
+- AI populations are capped separately at 30 infectors (counting swarm members) and 30 other forms. Swarms preserve damage when merging; growths have local crowding and offspring limits. Spore traps have a two-trap limit within three tiles.
+- Construction uses shared predicted action events and grid anchors; the server retains authoritative infection, population, AI, mind transfer and pipe-network validation. Vent traversal uses a cancellable do-after and revalidates its route on completion. The hive panel and resistance action use the existing action/BUI/buckle systems.
+- Carpet slows non-Flood and heals standing Flood. Growth warns ten seconds before its carrier spawn and uses SS14 ammonia/nitrous oxide in place of the source's miasma/BZ. These equivalents are a balance adaptation, not identical gas chemistry.
+- English and Russian localisation, guidebook pages and asset attribution metadata accompany the feature. All feature-specific implementation is under `_KS14`; the existing NPC utility and event/guide registries have small integration additions. No private module or engine pointer changes are required.
+
+## Verification before merge
+
+Run the Flood tests in `Content.IntegrationTests/Tests/_KS14/Flood/` with the repository's supported .NET SDK, and run the normal prototype, localisation and integration checks. In a local client/server session, exercise scout placement, corpse conversion and interruption, vent travel, AI weapon selection, hive construction, overseer succession and simultaneous actions with a lagged client. Check sprites, sounds and role presentation in-game. Static validation has been performed on the fork; current full compilation and multiplayer runs are outstanding because GitHub suspended its Actions workflows.
