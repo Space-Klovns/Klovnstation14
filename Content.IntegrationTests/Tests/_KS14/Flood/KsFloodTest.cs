@@ -12,6 +12,11 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Implants;
+using Content.Shared.Implants.Components;
+using Content.Shared.Radio.Components;
+using Content.Shared.Storage;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Doors;
 using Content.Shared.Mobs;
@@ -378,10 +383,18 @@ public sealed class KsFloodTest : GameTest
         var map = await Pair.CreateTestMap();
         EntityUid human = default;
         EntityUid infector = default;
+        EntityUid radio = default;
+        EntityUid storage = default;
+        EntityUid pen = default;
         await Server.WaitPost(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
             human = SSpawnAtPosition(Human, center);
+            var implants = SEntMan.System<SharedSubdermalImplantSystem>();
+            radio = implants.AddImplant(human, "RadioImplant")!.Value;
+            storage = implants.AddImplant(human, "StorageImplant")!.Value;
+            pen = SSpawnAtPosition("Pen", center);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(storage, pen, out _, playSound: false), Is.True);
             SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
             infector = SSpawnAtPosition(Infector, center);
         });
@@ -399,8 +412,12 @@ public sealed class KsFloodTest : GameTest
             Assert.That(SEntMan.EntityExists(human), Is.False);
             Assert.That(SEntMan.EntityExists(infector), Is.False);
             var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
-            Assert.That(forms.MoveNext(out _, out var combat), Is.True);
+            Assert.That(forms.MoveNext(out var converted, out var combat), Is.True);
             Assert.That(combat!.Form, Is.EqualTo(FloodForm.Combat));
+            Assert.That(SComp<SubdermalImplantComponent>(radio).ImplantedEntity, Is.EqualTo(converted));
+            Assert.That(SComp<SubdermalImplantComponent>(storage).ImplantedEntity, Is.EqualTo(converted));
+            Assert.That(SComp<ActiveRadioComponent>(converted).Channels.Contains("Syndicate"), Is.True);
+            Assert.That(SComp<StorageComponent>(storage).StoredItems.ContainsKey(pen), Is.True);
             Assert.That(forms.MoveNext(out _, out _), Is.False);
         });
     }

@@ -16,6 +16,8 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Implants.Components;
 using Content.Shared.Implants;
+using Content.Shared.Storage;
+using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Mech.Components;
 using Content.Shared.Maps;
@@ -50,6 +52,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [Dependency] private SharedRoleSystem _roles = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
     [Dependency] private SharedSubdermalImplantSystem _implants = default!;
+    [Dependency] private SharedStorageSystem _storage = default!;
     [Dependency] private SharedHandsSystem _hands = default!;
     [Dependency] private ServerInventorySystem _inventory = default!;
     [Dependency] private MetaDataSystem _metadata = default!;
@@ -439,12 +442,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         foreach (var item in _hands.EnumerateHeld(original))
             _hands.TryDrop(original, item, checkActionBlocker: false);
 
-        // Move the actual implants, including stored contents and remaining charges.
-        if (TryComp<ImplantedComponent>(original, out var implanted))
-        {
-            foreach (var implant in new List<EntityUid>(implanted.ImplantContainer.ContainedEntities))
-                _implants.ForceImplant(next, implant);
-        }
+        TransferImplants(original, next);
 
         if (_mind.TryGetMind(original, out var mindId, out var mind))
         {
@@ -456,5 +454,40 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         }
 
         QueueDel(original);
+    }
+
+    private void TransferImplants(EntityUid original, EntityUid next)
+    {
+        if (!TryComp<ImplantedComponent>(original, out var implanted))
+            return;
+
+        foreach (var implant in new List<EntityUid>(implanted.ImplantContainer.ContainedEntities))
+        {
+            if (TerminatingOrDeleted(implant) || EntityManager.IsQueuedForDeletion(implant))
+                continue;
+
+            // Removing a storage implant ejects its contents; keep their actual entities and layout.
+            var contents = TryComp<StorageComponent>(implant, out var storage)
+                ? new Dictionary<EntityUid, ItemStorageLocation>(storage.StoredItems)
+                : null;
+
+            // ForceImplant sets ImplantedEntity before insertion. Detach first so removal
+            // callbacks (radio, actions, mindshield) still refer to the old body.
+            if (!Containers.Remove(implant, implanted.ImplantContainer, force: true))
+                continue;
+
+            if (TerminatingOrDeleted(implant) || EntityManager.IsQueuedForDeletion(implant))
+                continue;
+
+            _implants.ForceImplant(next, implant);
+            if (contents == null)
+                continue;
+
+            foreach (var (item, location) in contents)
+            {
+                if (!TerminatingOrDeleted(item) && !EntityManager.IsQueuedForDeletion(item))
+                    _storage.InsertAt(implant, item, location, out _, playSound: false, stackAutomatically: false);
+            }
+        }
     }
 }
