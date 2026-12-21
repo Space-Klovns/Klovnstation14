@@ -35,7 +35,7 @@ public sealed partial class KsFloodSystem
         return true;
     }
 
-    private void EndView(EntityUid uid, KsFloodFormComponent form)
+    private void EndView(EntityUid uid, KsFloodFormComponent form, bool dirty = true)
     {
         if (form.View is not { } view)
             return;
@@ -47,7 +47,8 @@ public sealed partial class KsFloodSystem
                 _eyes.SetTarget(uid, null, eye);
             if (TryComp<RelayInputMoverComponent>(uid, out var relay) && relay.RelayEntity == view)
                 RemComp<RelayInputMoverComponent>(uid);
-            Dirty(uid, form);
+            if (dirty)
+                Dirty(uid, form);
         }
 
         if (!TerminatingOrDeleted(view))
@@ -61,8 +62,16 @@ public sealed partial class KsFloodSystem
     [SubscribeLocalEvent]
     private void OnFormShutdown(Entity<KsFloodFormComponent> ent, ref ComponentShutdown args)
     {
-        if (ent.Comp.View is { } view && !TerminatingOrDeleted(view))
-            QueueDel(view);
+        // Removing the form (as well as deleting its entity) must release
+        // the host and camera. The buckle system owns terminating transforms.
+        EndView(ent.Owner, ent.Comp, dirty: false);
+        if (ent.Comp.Host is not { } host)
+            return;
+
+        if (TerminatingOrDeleted(ent.Owner))
+            ClearHost(host);
+        else
+            Detach(ent);
     }
 
     protected override void OrderTile(EntityUid origin, EntityCoordinates target)

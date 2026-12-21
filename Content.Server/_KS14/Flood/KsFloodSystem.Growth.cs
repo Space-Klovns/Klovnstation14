@@ -3,6 +3,7 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
 using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Standing;
 using Content.Shared.Jittering;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood;
@@ -15,6 +16,7 @@ public sealed partial class KsFloodSystem
 {
     [Dependency] private SharedJitteringSystem _jitter = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
+    [Dependency] private StandingStateSystem _standing = default!;
 
     private void RunHiveActions(EntityUid uid, KsFloodFormComponent form)
     {
@@ -220,17 +222,20 @@ public sealed partial class KsFloodSystem
             else if (form.Form == FloodForm.Combat)
                 UpdateCombat(uid, form, now);
 
+            if (TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid))
+                continue;
+
             if (form.Form == FloodForm.Carrier && ShouldRupture(uid))
             {
                 RunHiveActions(uid, form);
                 continue;
             }
 
-            if (now < form.NextBuild || Containers.IsEntityInContainer(uid))
+            if (now < form.NextBuild || Containers.IsEntityOrParentInContainer(uid))
                 continue;
 
             form.NextBuild = now + TimeSpan.FromSeconds(5);
-            if (!Buckle.IsBuckled(uid) && OnCarpet(uid))
+            if (!Buckle.IsBuckled(uid) && !_standing.IsDown(uid) && OnCarpet(uid))
                 _damage.HealEvenly(uid, -2.5f);
 
             if (form.Form is FloodForm.Constructor or FloodForm.Overseer)

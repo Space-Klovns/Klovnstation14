@@ -6,6 +6,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood;
 using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -19,6 +20,9 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Trigger.Systems;
+using Content.Shared.Tools.Systems;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Content.Shared.Doors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -141,6 +145,69 @@ public sealed class KsFloodTest : GameTest
             SEntMan.QueueDeleteEntity(human);
             Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
         });
+    }
+
+    [Test]
+    public async Task VentTravelRechecksNetworkAndWeldsBeforeEmerging()
+    {
+        var map = await Pair.CreateTestMap();
+        var maps = SEntMan.System<SharedMapSystem>();
+        var transform = SEntMan.System<SharedTransformSystem>();
+        var flood = SEntMan.System<KsFloodSystem>();
+        var weld = SEntMan.System<WeldableSystem>();
+        EntityUid infector = default;
+        EntityUid entry = default;
+        EntityUid exit = default;
+        EntityUid disconnected = default;
+        EntityCoordinates start = default;
+        EntityCoordinates destination = default;
+
+        await Server.WaitPost(() =>
+        {
+            for (var x = 0; x <= 1; x++)
+            for (var y = 0; y <= 3; y++)
+                maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
+
+            EntityCoordinates At(int x, int y) =>
+                maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
+
+            // Gas unary devices face south at rotation zero. The two vents
+            // face each other with two straight pipe segments between them.
+            entry = SEntMan.SpawnAtPosition("GasVentPump", At(0, 3), Angle.Zero);
+            SEntMan.SpawnAtPosition("GasPipeStraight", At(0, 2), Angle.Zero);
+            SEntMan.SpawnAtPosition("GasPipeStraight", At(0, 1), Angle.Zero);
+            exit = SEntMan.SpawnAtPosition("GasVentPump", At(0, 0), Angle.FromDegrees(180));
+            disconnected = SEntMan.SpawnAtPosition("GasVentPump", At(1, 0), Angle.Zero);
+            start = At(1, 3);
+            destination = At(0, 0);
+            infector = SSpawnAtPosition(Infector, start);
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+        });
+
+        // Let the normal node system join the pipes, as with placed station vents.
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(flood.TryStartVentTravel(infector, entry, disconnected), Is.False);
+            Assert.That(flood.TryStartVentTravel(infector, entry, exit), Is.True);
+            Assert.That(flood.TryStartVentTravel(infector, entry, exit), Is.False);
+            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, start, 0.2f), Is.True);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitPost(() => weld.SetWeldedState(exit, true));
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, start, 0.2f), Is.True);
+            Assert.That(flood.TryStartVentTravel(infector, entry, exit), Is.False);
+            weld.SetWeldedState(exit, false);
+            Assert.That(flood.TryStartVentTravel(infector, entry, exit), Is.True);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitAssertion(() =>
+            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, destination, 0.2f), Is.True));
     }
 
     [Test]
@@ -333,6 +400,34 @@ public sealed class KsFloodTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
             Assert.That(SComp<KsFloodFormComponent>(infector).Host, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RemovingAnInfectorFormReleasesItsLivingHost()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        await Server.WaitAssertion(() =>
+        {
+            human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
+            Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
+                infector, infector, SComp<MeleeWeaponComponent>(infector), human), Is.True);
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.True);
+
+            SEntMan.RemoveComponent<KsFloodFormComponent>(infector);
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
+            Assert.That(SEntMan.HasComponent<StrapComponent>(human), Is.False);
         });
     }
 

@@ -37,3 +37,7 @@ ks-flood-scout-description = Scout the station through walls. Use Spawn overseer
 ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
 ks-flood-blocked = Choose an unobstructed station floor.
 ks-flood-exposed = Someone is too close or can see this tile. Find a secluded spot.
+ks-flood-examine-converting = It is converting a corpse. Kill the infector to stop the takeover.
+ks-flood-examine-feeding = It is feeding on a living host, which can still shake it off.
+ks-flood-examine-host-dead = A Flood infector is converting this corpse.
+ks-flood-examine-host-living = A Flood infector is latched onto this living host.
