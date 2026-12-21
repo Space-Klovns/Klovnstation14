@@ -254,7 +254,10 @@ public sealed partial class KsFloodSystem
                 continue;
 
             var transform = Transform(uid);
-            if (!transform.Anchored || transform.GridUid == null)
+            if (!transform.Anchored || transform.GridUid is not { } grid ||
+                !TryComp<MapGridComponent>(grid, out var map) ||
+                !MapSystem.TryGetTileRef(grid, map, transform.Coordinates, out var floor) ||
+                floor.Tile.IsEmpty || _turf.IsSpace(floor))
             {
                 QueueDel(uid);
                 continue;

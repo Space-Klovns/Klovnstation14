@@ -262,6 +262,32 @@ public sealed class KsFloodTest : GameTest
     }
 
     [Test]
+    public async Task BiomassIsRemovedWhenItsSupportingFloorDisappears()
+    {
+        var map = await Pair.CreateTestMap();
+        var maps = SEntMan.System<SharedMapSystem>();
+        EntityUid growth = default;
+        EntityUid carpet = default;
+        await Server.WaitAssertion(() =>
+        {
+            var tile = new Vector2i(1, 0);
+            maps.SetTile(map.Grid, tile, map.Tile.Tile);
+            var center = maps.GridTileToLocal(map.Grid, map.Grid.Comp, tile);
+            carpet = SSpawnAtPosition("KsFloodFloor", center);
+            growth = SSpawnAtPosition(Growth, center);
+            Assert.That(SEntMan.GetComponent<TransformComponent>(growth).Anchored, Is.True);
+            maps.SetTile(map.Grid, tile, Tile.Empty);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(growth), Is.False);
+            Assert.That(SEntMan.EntityExists(carpet), Is.False);
+        });
+    }
+
+    [Test]
     public async Task OnlyFloodCanOpenLivingDoors()
     {
         var map = await Pair.CreateTestMap();

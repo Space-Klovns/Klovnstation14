@@ -6,6 +6,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Maps;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Humanoid;
 using Content.Shared.Physics;
@@ -30,6 +31,7 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
     [Dependency] protected SharedBuckleSystem Buckle = default!;
     [Dependency] protected SharedContainerSystem Containers = default!;
     [Dependency] protected SharedMapSystem MapSystem = default!;
+    [Dependency] protected TurfSystem _turf = default!;
 
     protected static readonly EntProtoId Floor = "KsFloodFloor";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
@@ -47,7 +49,8 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             EntityManager.IsQueuedForDeletion(uid) || Containers.IsEntityOrParentInContainer(uid))
             return;
 
-        if (form.View is { } view && args.Ability != FloodAbility.View && TerminatingOrDeleted(view))
+        if (form.View is { } view && args.Ability != FloodAbility.View &&
+            (TerminatingOrDeleted(view) || !OnCarpet(uid) || !OnCarpet(view)))
             return;
 
         var builder = form.Form == FloodForm.Constructor;
@@ -77,7 +80,7 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
     }
 
     private static bool IsConstruction(FloodAbility ability)
-        => ability is FloodAbility.Floor or FloodAbility.Wall or FloodAbility.Membrane or FloodAbility.Door;
+        => ability is FloodAbility.Floor or FloodAbility.Wall or FloodAbility.Membrane or FloodAbility.Door or FloodAbility.Spores;
 
     // Let the action system own cooldowns on both peers. A short lockout
     // across construction buttons must never shorten an existing delay.
@@ -170,7 +173,10 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
             return false;
 
         var tile = MapSystem.TileIndicesFor(grid, map, xform.Coordinates) + offset;
-        if (!MapSystem.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty)
+        if (!MapSystem.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty || _turf.IsSpace(floor))
+            return false;
+
+        if (prototype == Spores && TooManySporeTraps(grid, map, tile))
             return false;
 
         var covered = false;
@@ -198,5 +204,25 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
         if (seed != null)
             Comp<KsBiomassComponent>(tissue).Seed = seed;
         return true;
+    }
+
+    // Match the original three-tile neighbourhood limit. Use grid anchors
+    // instead of a physics query, so predicted and authoritative traps count
+    // alike even when they have non-hard fixtures.
+    private bool TooManySporeTraps(EntityUid grid, MapGridComponent map, Vector2i center)
+    {
+        var count = 0;
+        for (var x = -3; x <= 3; x++)
+        for (var y = -3; y <= 3; y++)
+        {
+            foreach (var item in MapSystem.GetAnchoredEntities(grid, map, center + new Vector2i(x, y)))
+            {
+                if (!EntityManager.IsQueuedForDeletion(item) &&
+                    TryComp<KsBiomassComponent>(item, out var mass) && mass.Spores && ++count >= 2)
+                    return true;
+            }
+        }
+
+        return false;
     }
 }

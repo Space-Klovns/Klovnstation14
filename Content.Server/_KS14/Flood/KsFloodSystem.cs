@@ -20,7 +20,6 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Mech.Components;
-using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Map.Components;
 using Content.Shared.Mind.Components;
@@ -61,7 +60,6 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SmokeSystem _smoke = default!;
-    [Dependency] private TurfSystem _turf = default!;
     [Dependency] private NPCSystem _npc = default!;
 
     private static readonly EntProtoId Combat = "KsFloodCombat";
@@ -122,6 +120,8 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private void OnPoint(Entity<KsFloodFormComponent> ent, ref AfterPointedAtEvent args)
     {
         if (ent.Comp.Form == FloodForm.Overseer && State.IsAlive(ent.Owner) &&
+            !Containers.IsEntityOrParentInContainer(ent.Owner) &&
+            (ent.Comp.View is not { } view || !TerminatingOrDeleted(view) && OnCarpet(ent.Owner) && OnCarpet(view)) &&
             HasComp<HumanoidProfileComponent>(args.Pointed) && !State.IsDead(args.Pointed) &&
             _interaction.InRangeUnobstructed(ent.Comp.View ?? ent.Owner, args.Pointed, 15f))
             IssueOrder(ent.Comp.View ?? ent.Owner, Transform(args.Pointed).Coordinates, args.Pointed);

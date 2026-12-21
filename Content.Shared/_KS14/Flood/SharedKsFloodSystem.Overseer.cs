@@ -47,6 +47,9 @@ public abstract partial class SharedKsFloodSystem
 
     private bool HasCarpet(EntityUid grid, MapGridComponent map, Vector2i tile)
     {
+        if (!MapSystem.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty || _turf.IsSpace(floor))
+            return false;
+
         foreach (var item in MapSystem.GetAnchoredEntities(grid, map, tile))
         {
             if (TryComp<KsBiomassComponent>(item, out var mass) && mass.Floor &&
@@ -121,7 +124,7 @@ public abstract partial class SharedKsFloodSystem
             return;
 
         var origin = form.View ?? uid;
-        if (TerminatingOrDeleted(origin))
+        if (TerminatingOrDeleted(origin) || form.View != null && (!OnCarpet(uid) || !OnCarpet(origin)))
             return;
 
         var xform = Transform(origin);

@@ -16,6 +16,7 @@ using Content.Shared._KS14.Flood;
 using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -61,6 +62,76 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
         }
 
         return floors.ToArray();
+    }
+
+    private static int CountTraps(IEntityManager entities)
+    {
+        var count = 0;
+        var query = entities.AllEntityQueryEnumerator<KsBiomassComponent>();
+        while (query.MoveNext(out var uid, out var biomass))
+        {
+            if (biomass.Spores && !entities.IsQueuedForDeletion(uid))
+                count++;
+        }
+
+        return count;
+    }
+
+    [Test]
+    public async Task SporeDensityLimitReconcilesWithoutConsumingCooldown()
+    {
+        EntityUid first = default;
+        NetEntity action = default;
+        await Server.WaitAssertion(() =>
+        {
+            var grid = MapData.Grid;
+            var tile = MapSystem.TileIndicesFor(grid, grid.Comp, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            for (var x = 1; x <= 2; x++)
+            {
+                var nearby = tile + new Vector2i(x, 0);
+                MapSystem.SetTile(grid, nearby, MapData.Tile.Tile);
+                var trap = SEntMan.SpawnAtPosition("KsFloodSpores", MapSystem.GridTileToLocal(grid, grid.Comp, nearby));
+                if (x == 1)
+                    first = trap;
+            }
+
+            var actions = SEntMan.System<SharedActionsSystem>();
+            action = SEntMan.GetNetEntity(actions.GetActions(SPlayer).Single(a =>
+                actions.GetEvent(a.Owner) is KsFloodActionEvent { Ability: FloodAbility.Spores }).Owner);
+        });
+        await RunTicks(15);
+
+        // Both peers know about the anchored traps. A rejected action must
+        // leave the cooldown free, rather than predicting a third trap.
+        await RequestAction(ev => ev is KsFloodActionEvent { Ability: FloodAbility.Spores });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
+            Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(
+                SEntMan.GetComponent<ActionComponent>(SEntMan.GetEntity(action))), Is.False);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CountTraps(CEntMan), Is.EqualTo(2));
+            Assert.That(CEntMan.System<SharedActionsSystem>().IsCooldownActive(
+                CEntMan.GetComponent<ActionComponent>(CEntMan.GetEntity(action))), Is.False);
+        });
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(first));
+        await RunTicks(15);
+        await RequestAction(ev => ev is KsFloodActionEvent { Ability: FloodAbility.Spores });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
+            Assert.That(SEntMan.System<SharedActionsSystem>().IsCooldownActive(
+                SEntMan.GetComponent<ActionComponent>(SEntMan.GetEntity(action))), Is.True);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CountTraps(CEntMan), Is.EqualTo(2));
+            Assert.That(CEntMan.System<SharedActionsSystem>().IsCooldownActive(
+                CEntMan.GetComponent<ActionComponent>(CEntMan.GetEntity(action))), Is.True);
+        });
     }
 
     [Test]
