@@ -1,4 +1,5 @@
 using Content.Server.Atmos.Components;
+using Content.Server.Hands.Systems;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
@@ -145,7 +146,7 @@ public sealed partial class KsFloodSystem
         }
     }
 
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(after: [typeof(HandsSystem)])]
     private void OnBiomassInit(Entity<KsBiomassComponent> ent, ref MapInitEvent args)
     {
         ent.Comp.NextSpread = _time.CurTime + TimeSpan.FromSeconds(ent.Comp.Floor ? _random.Next(5, 11) : 30);
@@ -154,7 +155,7 @@ public sealed partial class KsFloodSystem
     private static readonly TimeSpan CarrierDelay = TimeSpan.FromSeconds(120);
     private static readonly TimeSpan WarningDelay = TimeSpan.FromSeconds(10);
 
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(after: [typeof(HandsSystem)])]
     private void OnGrowthInit(Entity<KsFloodGrowthComponent> ent, ref MapInitEvent args)
     {
         ent.Comp.NextSpawn = _time.CurTime + CarrierDelay;
@@ -204,6 +205,12 @@ public sealed partial class KsFloodSystem
         _nextUpdate = now + TimeSpan.FromSeconds(0.5);
         UpdateScouts(now);
         UpdateReports(now);
+        if (now >= _nextCoordination)
+        {
+            _nextCoordination = now + TimeSpan.FromSeconds(2);
+            CoordinateHive();
+        }
+
         Snapshot(_forms);
         foreach (var (uid, form) in _forms)
         {

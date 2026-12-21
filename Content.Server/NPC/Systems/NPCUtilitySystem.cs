@@ -150,7 +150,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
             if (results.Count > weh.Limit)
                 break;
 
-            var score = 1f;
+            var score = KsFloodTargetWeight(blackboard, proto, ent); // KS14: Flood focus, otherwise 1
 
             foreach (var con in weh.Considerations)
             {

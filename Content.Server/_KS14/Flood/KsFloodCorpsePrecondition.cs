@@ -13,5 +13,5 @@ public sealed partial class KsFloodCorpsePrecondition : HTNPrecondition
 
     public override bool IsMet(NPCBlackboard blackboard)
         => blackboard.TryGetValue<EntityUid>("FloodCorpse", out var corpse, _entityManager) &&
-           _flood.CanSeekCorpse(corpse);
+           _flood.CanPursueCorpse(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), corpse);
 }

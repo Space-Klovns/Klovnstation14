@@ -11,5 +11,5 @@ public sealed partial class KsFloodCorpseCon : UtilityConsideration
     [Dependency] private KsFloodSystem _flood = default!;
 
     public override float GetScore(NPCBlackboard blackboard, EntityUid ownerUid, EntityUid targetUid)
-        => _flood.CanSeekCorpse(targetUid) ? 1f : 0f;
+        => _flood.CanPursueCorpse(ownerUid, targetUid) ? 1f : 0f;
 }

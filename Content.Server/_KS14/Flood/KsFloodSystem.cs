@@ -297,7 +297,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
     // Keep the planner and the actual latch scan in agreement about available corpses.
     internal bool CanSeekCorpse(EntityUid target)
-        => Eligible(target) && State.IsDead(target) && !HasComp<StrapComponent>(target);
+        => Eligible(target) && State.IsDead(target) && !HasComp<StrapComponent>(target) && !HasComp<KsFloodHostComponent>(target);
 
     private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
     {
@@ -418,10 +418,19 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             if (!IsAutonomous(ent.Owner) || TryReanimate(ent.Owner))
                 return;
 
-            // Hostile HTN targets living mobs. Seek corpses separately.
+            // Pursue the hive assignment before trying any other nearby corpse.
+            if (_npc.TryGetNpc(ent.Owner, out var npc) &&
+                npc.Blackboard.TryGetValue<EntityUid>(CorpseClaimKey, out var assigned, EntityManager) &&
+                CanSeekCorpseFor(ent.Owner, assigned))
+            {
+                TryLatch(ent, assigned);
+                return;
+            }
+
+            // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
             foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
             {
-                if (CanSeekCorpse(corpse) && TryLatch(ent, corpse))
+                if (CanSeekCorpseFor(ent.Owner, corpse) && TryLatch(ent, corpse))
                     return;
             }
 
