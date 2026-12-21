@@ -6,7 +6,7 @@ Port of the gameplay design in [Surf Shack 13 PR #404](https://github.com/peppyr
 
 - The station event becomes eligible after 30 minutes with at least 30 players. A ghost-role scout chooses a clear station floor away from crew before establishing the overseer.
 - An infector must latch onto a host. Living hosts take bites every two seconds and can shake it off; a dead host must remain attached for twelve seconds. Revival resets the conversion timer. Crew can recover bodies, kill the infector, weld vents and burn growth.
-- Human and monkey hosts become combat forms; other eligible organic hosts become carriers. The existing mind and implants transfer and equipment is dropped rather than destroyed. Combat forms begin unarmed; armed and rocket variants and juggernauts are admin-spawnable.
+- Humanoid and monkey hosts become combat forms with species-specific tint and size variants; other eligible organic hosts become carriers. The existing mind and implants transfer and equipment is dropped rather than destroyed. Combat forms begin unarmed; armed and rocket variants and juggernauts are admin-spawnable.
 - Carriers rupture into infectors; a controlled carrier transfers its mind to an infector. Constructors build biomass, barriers and local spore traps, produce infectors, and can evolve into carriers or the overseer. Only constructors can become the successor overseer.
 - The overseer expands the hive, produces constructors and infectors, and directs nearby AI through a separate carpet-bound viewpoint. The body remains vulnerable. Losing the overseer temporarily disrupts movement and the chorus and prevents immediate succession.
 - The hive shares an infection count and objective; reanimating a fallen combat form once does not add conversion credit. Ghosts can take over qualifying AI forms, but autonomous infectors are not ghost roles.
@@ -21,6 +21,16 @@ Port of the gameplay design in [Surf Shack 13 PR #404](https://github.com/peppyr
 ## AI coordination
 
 Autonomous combat forms, carriers and juggernauts pool visible enemy sightings within eight tiles every two seconds. They favour the enemy that the most local fighters can engage, while the normal gun/melee utility queries still enforce faction, accessibility and weapon requirements. Idle combat forms and juggernauts take up to four distinct two-tile-radius guard posts near a living overseer or nest. Combat, direct overseer orders and grenade retreat take precedence. Infectors reserve separate reachable, visible corpses and prefer humanoid hosts; a deleted, revived, contained or already-latched corpse cannot be claimed by a second infector. Reservations are advisory to AI; player-controlled forms remain authoritative over their own actions.
+
+## Progression and crew alerts
+
+The hive panel shows total living population, AI caps, growths, cumulative infection count, infested floor tiles, and its evolution stage. Stage 1 requires 20 carpet tiles or 2 infections, stage 2 requires 60 tiles or 5 infections, and stage 3 requires 150 tiles or 12 infections. Progression remains unlocked for the round. A station with infestation receives one escalating biohazard announcement per reached stage.
+
+Ordinary combat forms can still become constructors or carriers. At stage 1, a combat form standing on carpet can instead become a fast, fragile stalker (120 health, 5 movement speed); at stage 2 it can become a slower vanguard (240 health, 3 movement speed). Both retain standard hands and weapon use. The juggernaut remains admin-only.
+
+Combat AI seeks weapon upgrades in categorical order: melee dealing more than 15 effective damage, grenades, then loaded guns, then natural attacks. It approaches enemies at throwing distance, uses the Field Commander grenade subsystem and retreats from the blast. Idle combat units sometimes break ordinary windows. Flood have intrinsic door prying, using standard door restrictions and do-afters rather than bypassing welded or bolted doors.
+
+The overseer view uses a non-colliding movement body and follows connected carpet, with no corner jumps across disconnected tiles. Growths are drawn above carpet. The Flood UI uses the original Surf Shack olive and yellow theme tokens in Klovn's tgui style.
 
 ## Verification before merge
 

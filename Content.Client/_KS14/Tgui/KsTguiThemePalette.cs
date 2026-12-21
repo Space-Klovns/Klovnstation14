@@ -50,6 +50,7 @@ public sealed class KsTguiThemePalette
         // vars-colors.scss
         public Hsl Base { get; init; }
         public Hsl Primary { get; init; }
+        public Hsl? ActionColor { get; init; }
         public Hsl? Secondary { get; init; }
         public float? SecondarySaturation { get; init; }
         public float SecondaryLightnessAdjustment { get; init; }
@@ -143,6 +144,7 @@ public sealed class KsTguiThemePalette
     {
         Base = new Hsl(60f, 21f, 15f),
         Primary = new Hsl(53f, 79f, 48f),
+        ActionColor = new Hsl(51f, 91f, 63f),
         BorderPrimary = new Hsl(55f, 32f, 37f),
         BaseGradientSpread = 6f,
         ButtonSelected = new Hsl(52f, 80f, 34f),
@@ -384,11 +386,13 @@ public sealed class KsTguiThemePalette
         ScrollThumb = baseHsl.ShiftLightness(9.25f).ToColor();
 
         // --color-action is 50% grey; hover, active and selected are it at .25, .3 and .4, and a tab's are at lightness x0.75.
-        var wash = KsTguiPalettes.Wash;
+        var wash = tokens.ActionColor?.ToColor() ?? KsTguiPalettes.Wash;
         Hovered = KsTguiPalettes.Translucent(wash, 0.25f, Base);
         Pressed = KsTguiPalettes.Translucent(wash, 0.3f, Base);
         Selected = KsTguiPalettes.Translucent(wash, 0.4f, Base);
-        var tabWash = new Hsl(0f, 0f, 37.5f).ToColor();
+        var tabWash = tokens.ActionColor is { } action
+            ? action.WithLightness(action.Lightness * 0.75f).ToColor()
+            : new Hsl(0f, 0f, 37.5f).ToColor();
         TabHoverWash = KsTguiPalettes.Translucent(tabWash, 0.25f, Base);
         TabSelectedWash = KsTguiPalettes.Translucent(tabWash, 0.4f, Base);
 

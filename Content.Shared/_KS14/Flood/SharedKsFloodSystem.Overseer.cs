@@ -108,8 +108,24 @@ public abstract partial class SharedKsFloodSystem
                 if (!MapSystem.TryGetTileRef(grid, map, tile + step, out var next) || next.Tile.IsEmpty)
                     continue;
             }
-            else if (!HasCarpet(grid, map, tile + step))
-                continue;
+            else
+            {
+                // Never jump a corner where carpet patches only touch diagonally.
+                // If the requested diagonal is blocked, keep moving on the
+                // carpet along one of the held directions.
+                if (step.X != 0 && step.Y != 0)
+                {
+                    var xStep = new Vector2i(step.X, 0);
+                    var yStep = new Vector2i(0, step.Y);
+                    var xCarpet = HasCarpet(grid, map, tile + xStep);
+                    var yCarpet = HasCarpet(grid, map, tile + yStep);
+                    if (!HasCarpet(grid, map, tile + step) || !xCarpet && !yCarpet)
+                        step = xCarpet ? xStep : yCarpet ? yStep : default;
+                }
+
+                if (step == default || !HasCarpet(grid, map, tile + step))
+                    continue;
+            }
 
             Transforms.SetCoordinates(uid, MapSystem.GridTileToLocal(grid, map, tile + step));
             view.NextStep = _clock.CurTime + TimeSpan.FromSeconds(0.15);

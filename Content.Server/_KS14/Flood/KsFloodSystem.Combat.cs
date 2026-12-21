@@ -168,7 +168,17 @@ public sealed partial class KsFloodSystem
             Containers.IsEntityOrParentInContainer(item) || Transform(item).Anchored)
             return 0f;
         var rank = WeaponRank(item);
-        return rank > HeldWeaponRank(uid) ? rank / 3f : 0f;
+        if (rank <= HeldWeaponRank(uid))
+            return 0f;
+
+        // All weapons in a higher category outrank lower categories. Within
+        // a category, slightly prefer closer items instead of lookup order.
+        var origin = Transforms.ToMapCoordinates(Transform(uid).Coordinates);
+        var target = Transforms.ToMapCoordinates(Transform(item).Coordinates);
+        if (origin.MapId != target.MapId)
+            return 0f;
+        var distance = (origin.Position - target.Position).Length();
+        return (rank - 0.2f * Math.Clamp(distance / 10f, 0f, 1f)) / 3f;
     }
 
     internal bool TryPickupUpgrade(EntityUid uid, EntityUid item)
