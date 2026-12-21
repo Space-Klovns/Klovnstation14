@@ -69,7 +69,7 @@ public sealed partial class KsFloodSystem
             return;
 
         if (TerminatingOrDeleted(ent.Owner))
-            ClearHost(host);
+            ClearHost(host, ent.Owner);
         else
             Detach(ent);
     }

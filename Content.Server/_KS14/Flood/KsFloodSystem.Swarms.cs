@@ -19,9 +19,7 @@ public sealed partial class KsFloodSystem
     private bool CanMerge(EntityUid uid, KsFloodFormComponent form, TimeSpan now)
     {
         return form.Form == FloodForm.Infector && form.Members < MaxSwarm && form.Host == null &&
-               form.NextMerge <= now && form.NextBite <= now && State.IsAlive(uid) &&
-               !EntityManager.IsQueuedForDeletion(uid) && IsAutonomous(uid) && !Buckle.IsBuckled(uid) &&
-               !Containers.IsEntityInContainer(uid);
+               form.NextMerge <= now && form.NextBite <= now && IsAutonomous(uid) && CanActAsInfector(uid);
     }
 
     private void TryMerge(EntityUid uid, KsFloodFormComponent form, TimeSpan now)

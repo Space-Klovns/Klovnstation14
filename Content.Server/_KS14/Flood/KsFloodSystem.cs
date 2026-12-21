@@ -6,6 +6,7 @@ using Content.Server.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.Speech.Components;
 using Content.Shared.Body.Components;
+using Content.Shared.Actions.Components;
 using Content.Shared.Body;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Chemistry.Components;
@@ -255,9 +256,16 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         return remaining;
     }
 
+    // Automatic scans bypass the player action dispatcher, but must obey
+    // the same life, containment, buckle and interaction restrictions.
+    private bool CanActAsInfector(EntityUid uid)
+        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
+           State.IsAlive(uid) && !Buckle.IsBuckled(uid) &&
+           !Containers.IsEntityOrParentInContainer(uid) && _blocker.CanInteract(uid, null);
+
     private bool TryReanimate(EntityUid uid)
     {
-        if (Buckle.IsBuckled(uid))
+        if (!CanActAsInfector(uid))
             return false;
 
         foreach (var corpse in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 2f))
@@ -293,8 +301,9 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
 
     private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
     {
-        if (_time.CurTime < ent.Comp.NextBite || !Eligible(target) || HasComp<StrapComponent>(target) ||
-            Buckle.IsBuckled(ent.Owner) || !_interaction.InRangeUnobstructed(ent.Owner, target, 1.5f))
+        if (_time.CurTime < ent.Comp.NextBite || !CanActAsInfector(ent.Owner) ||
+            !Eligible(target) || HasComp<StrapComponent>(target) || HasComp<KsFloodHostComponent>(target) ||
+            !_interaction.InRangeUnobstructed(ent.Owner, target, 1.5f))
             return false;
 
         var host = EnsureComp<KsFloodHostComponent>(target);
@@ -303,7 +312,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         EnsureComp<StrapComponent>(target);
         if (!Buckle.TryBuckle(ent.Owner, null, target, popup: false))
         {
-            ClearHost(target);
+            ClearHost(target, ent.Owner);
             return false;
         }
 
@@ -316,7 +325,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [SubscribeLocalEvent]
     private void OnHostState(EntityUid uid, KsFloodHostComponent host, MobStateChangedEvent args)
     {
-        if (TryComp<KsFloodFormComponent>(host.Infector, out var form) && form.Host == uid)
+        if (TryComp<KsFloodFormComponent>(host.Infector, out var form) && form.Host == uid && IsLatchedTo(host.Infector, uid))
             StartLatchPhase(uid, host, form, args.NewMobState == MobState.Dead);
     }
 
@@ -341,32 +350,58 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         ent.Comp.Host = null;
         ent.Comp.ConvertAt = null;
         ent.Comp.NextBite = _time.CurTime + TimeSpan.FromSeconds(3);
-        ClearHost(args.Strap.Owner);
+        ClearHost(args.Strap.Owner, ent.Owner);
     }
 
-    private void ClearHost(EntityUid target)
+    private void RemoveResistAction(EntityUid target, KsFloodHostComponent host)
     {
-        if (TerminatingOrDeleted(target) || !TryComp<KsFloodHostComponent>(target, out var host))
+        if (host.ResistAction is not { } action)
             return;
 
-        if (host.ResistAction is { } action)
-        {
-            host.ResistAction = null;
+        host.ResistAction = null;
+        if (TryComp<ActionComponent>(action, out var comp) && comp.AttachedEntity == target)
             _actions.RemoveAction(target, action);
-        }
+    }
 
+    private void ClearHost(EntityUid target, EntityUid infector)
+    {
+        if (TerminatingOrDeleted(target) || !TryComp<KsFloodHostComponent>(target, out var host) ||
+            host.Infector != infector || host.LifeStage >= ComponentLifeStage.Stopping)
+            return;
+
+        RemoveResistAction(target, host);
         RemCompDeferred<KsFloodHostComponent>(target);
         RemCompDeferred<StrapComponent>(target);
     }
+
+    // Admin removal of the host component must also remove the temporary
+    // strap and action. Termination is already handled by SharedBuckleSystem.
+    [SubscribeLocalEvent]
+    private void OnHostShutdown(Entity<KsFloodHostComponent> ent, ref ComponentShutdown args)
+    {
+        if (TerminatingOrDeleted(ent.Owner))
+            return;
+
+        RemoveResistAction(ent.Owner, ent.Comp);
+        if (TryComp<KsFloodFormComponent>(ent.Comp.Infector, out var form) && form.Host == ent.Owner)
+            Detach((ent.Comp.Infector, form));
+
+        if (TryComp<StrapComponent>(ent.Owner, out var strap) && strap.LifeStage < ComponentLifeStage.Stopping)
+            RemCompDeferred<StrapComponent>(ent.Owner);
+    }
+
+    private bool IsLatchedTo(EntityUid infector, EntityUid host)
+        => TryComp<BuckleComponent>(infector, out var buckle) && buckle.BuckledTo == host;
 
     private void Detach(Entity<KsFloodFormComponent> ent)
     {
         if (ent.Comp.Host is not { } host)
             return;
 
-        Buckle.Unbuckle(ent.Owner, null);
+        if (IsLatchedTo(ent.Owner, host))
+            Buckle.Unbuckle(ent.Owner, null);
         if (ent.Comp.Host != null)
-            ClearHost(host);
+            ClearHost(host, ent.Owner);
         ent.Comp.Host = null;
         ent.Comp.ConvertAt = null;
     }
@@ -376,7 +411,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
         TrimSwarm(ent.Owner, ent.Comp);
         if (ent.Comp.Host is not { } host)
         {
-            if (now < ent.Comp.NextBite || Containers.IsEntityInContainer(ent.Owner))
+            if (now < ent.Comp.NextBite || !CanActAsInfector(ent.Owner))
                 return;
 
             // Controlled infectors choose their own victim or use Reanimate.
@@ -394,7 +429,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             return;
         }
 
-        if (TerminatingOrDeleted(host) || !Eligible(host) || !Buckle.IsBuckled(ent.Owner) ||
+        if (TerminatingOrDeleted(host) || !Eligible(host) || !IsLatchedTo(ent.Owner, host) ||
             !TryComp<KsFloodHostComponent>(host, out var attached) || attached.Infector != ent.Owner)
         {
             Detach(ent);

@@ -6,6 +6,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood;
 using Content.Shared.Buckle;
+using Content.Shared.Actions;
 using Content.Shared.Buckle.Components;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
@@ -17,6 +18,7 @@ using Content.Shared.Implants;
 using Content.Shared.Implants.Components;
 using Content.Shared.Radio.Components;
 using Content.Shared.Storage;
+using Content.Shared.Stunnable;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Trigger.Systems;
@@ -144,6 +146,50 @@ public sealed class KsFloodTest : GameTest
             state.ChangeMobState(human, MobState.Dead);
             SEntMan.QueueDeleteEntity(human);
             Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task StunnedInfectorCannotLatchOrReanimate(bool reanimate)
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid infector = default;
+        EntityUid corpse = default;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            infector = SSpawnAtPosition(Infector, center);
+            // Exercise the automatic scan independently of the HTN planner.
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            corpse = SSpawnAtPosition(reanimate ? Combat : Human, center);
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+            SEntMan.EnsureComponent<StunnedComponent>(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(corpse), Is.True);
+            Assert.That(SEntMan.EntityExists(infector), Is.True);
+            Assert.That(SComp<KsFloodFormComponent>(infector).Host, Is.Null);
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(corpse), Is.False);
+            SEntMan.RemoveComponent<StunnedComponent>(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            if (reanimate)
+            {
+                Assert.That(SEntMan.EntityExists(corpse), Is.False);
+                Assert.That(SEntMan.EntityExists(infector), Is.False);
+            }
+            else
+            {
+                Assert.That(SComp<KsFloodFormComponent>(infector).Host, Is.EqualTo(corpse));
+                Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+            }
         });
     }
 
@@ -429,12 +475,14 @@ public sealed class KsFloodTest : GameTest
         });
     }
 
-    [Test]
-    public async Task RemovingAnInfectorFormReleasesItsLivingHost()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RemovingAnInfectorFormReleasesItsLivingHost(bool removeHost)
     {
         var map = await Pair.CreateTestMap();
         EntityUid human = default;
         EntityUid infector = default;
+        EntityUid resist = default;
         await Server.WaitAssertion(() =>
         {
             human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
@@ -445,7 +493,12 @@ public sealed class KsFloodTest : GameTest
                 infector, infector, SComp<MeleeWeaponComponent>(infector), human), Is.True);
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.True);
 
-            SEntMan.RemoveComponent<KsFloodFormComponent>(infector);
+            resist = SComp<KsFloodHostComponent>(human).ResistAction!.Value;
+            if (removeHost)
+                SEntMan.RemoveComponent<KsFloodHostComponent>(human);
+            else
+                SEntMan.RemoveComponent<KsFloodFormComponent>(infector);
+
             Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
         });
 
@@ -454,6 +507,8 @@ public sealed class KsFloodTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
             Assert.That(SEntMan.HasComponent<StrapComponent>(human), Is.False);
+            foreach (var action in SEntMan.System<SharedActionsSystem>().GetActions(human))
+                Assert.That(action.Owner, Is.Not.EqualTo(resist));
         });
     }
 
