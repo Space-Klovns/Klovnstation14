@@ -219,11 +219,11 @@ public sealed class KsFloodTest : GameTest
 
             // Gas unary devices face south at rotation zero. The two vents
             // face each other with two straight pipe segments between them.
-            entry = SEntMan.SpawnAtPosition("GasVentPump", At(0, 3), Angle.Zero);
-            SEntMan.SpawnAtPosition("GasPipeStraight", At(0, 2), Angle.Zero);
-            SEntMan.SpawnAtPosition("GasPipeStraight", At(0, 1), Angle.Zero);
-            exit = SEntMan.SpawnAtPosition("GasVentPump", At(0, 0), Angle.FromDegrees(180));
-            disconnected = SEntMan.SpawnAtPosition("GasVentPump", At(1, 0), Angle.Zero);
+            entry = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(0, 3)), rotation: Angle.Zero);
+            SEntMan.Spawn("GasPipeStraight", transform.ToMapCoordinates(At(0, 2)), rotation: Angle.Zero);
+            SEntMan.Spawn("GasPipeStraight", transform.ToMapCoordinates(At(0, 1)), rotation: Angle.Zero);
+            exit = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(0, 0)), rotation: Angle.FromDegrees(180));
+            disconnected = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(1, 0)), rotation: Angle.Zero);
             start = At(1, 3);
             destination = At(0, 0);
             infector = SSpawnAtPosition(Infector, start);
