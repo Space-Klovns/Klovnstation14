@@ -18,6 +18,7 @@ using Content.Shared.Radio.Components;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
+using Content.Shared.Trigger.Systems;
 using Content.Shared.Doors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -86,6 +87,30 @@ public sealed class KsFloodTest : GameTest
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").Entities, Is.Empty);
             var axe = SSpawnAtPosition("FireAxe", center);
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").GetHighest(), Is.EqualTo(axe));
+        });
+    }
+
+    [Test]
+    public async Task CombatRetreatEndsWhenItsGrenadeIsGone()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var combat = SSpawnAtPosition(Combat, center);
+            var other = SSpawnAtPosition(Combat, center);
+            var grenade = SSpawnAtPosition("ExGrenade", center);
+            var form = SComp<KsFloodFormComponent>(combat);
+            var system = SEntMan.System<KsFloodSystem>();
+
+            form.LastThrownGrenade = grenade;
+            Assert.That(system.IsEvadingGrenade(combat), Is.False, "An unprimed grenade is not a reason to retreat.");
+            Assert.That(SEntMan.System<TriggerSystem>().ActivateTimerTrigger(grenade, combat), Is.True);
+            Assert.That(system.IsEvadingGrenade(combat), Is.True);
+            Assert.That(system.IsEvadingGrenade(other), Is.False, "An unrelated combat form does not inherit the thrower's retreat.");
+
+            SEntMan.QueueDeleteEntity(grenade);
+            Assert.That(system.IsEvadingGrenade(combat), Is.False);
         });
     }
 

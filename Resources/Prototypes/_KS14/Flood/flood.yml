@@ -114,6 +114,25 @@
 - type: htnCompound
   id: KsFloodArmedAssault
   branches:
+  # Temporary grenade retreat takes priority over rallying or fighting.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodGrenadeRetreat
+        rangeKey: MovementRangeClose
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodGrenadePrecondition
+      - !type:KeyExistsPrecondition
+        key: FloodGrenadeRetreat
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodGrenadeWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodGrenadePrecondition
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedAttack
@@ -222,6 +241,10 @@
     blackboard:
       KsMeleeThreshold: !type:Single
         15
+      FloodGrenadeWait: !type:Single
+        0.5
+  - type: NpcAvoidsTileDanger
+    dangers: Blast, Flash
   - type: Sprite
     sprite: _KS14/Flood/flood_combat_human.rsi
     layers:
