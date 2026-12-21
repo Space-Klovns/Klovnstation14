@@ -1,6 +1,11 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using Content.Server.NPC.HTN;
+using Content.Shared.Buckle;
+using Content.Shared.CombatMode;
+using Content.Shared.Weapons.Melee;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared.Movement.Components;
 using Content.Shared.Mind;
@@ -192,5 +197,53 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
         await Client.WaitAssertion(() =>
             Assert.That(ClientSession.AttachedEntity, Is.EqualTo(CEntMan.GetEntity(leader))));
+    }
+}
+
+[TestOf(typeof(SharedKsFloodSystem))]
+public sealed class KsFloodHostPredictionTest : KsFloodActionTest
+{
+    protected override string PlayerPrototype => "MobHuman";
+
+    [Test]
+    public async Task ResistInputReconcilesTheLatchOnBothPeers()
+    {
+        EntityUid infector = default;
+        NetEntity networkInfector = default;
+        await Server.WaitAssertion(() =>
+        {
+            var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            infector = SEntMan.SpawnAtPosition("KsFloodInfector", position.Offset(new Vector2(0.4f, 0f)));
+            networkInfector = SEntMan.GetNetEntity(infector);
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
+            var weapon = SEntMan.GetComponent<MeleeWeaponComponent>(infector);
+            Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
+                infector, infector, weapon, SPlayer), Is.True);
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+        });
+
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<KsFloodHostComponent>(CPlayer), Is.True);
+            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.True);
+        });
+
+        await RequestAction(action => action is KsFloodResistEvent);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(SPlayer), Is.False);
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(infector).Host, Is.Null);
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<KsFloodHostComponent>(CPlayer), Is.False);
+            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.False);
+            var actions = CEntMan.System<SharedActionsSystem>();
+            Assert.That(actions.GetActions(CPlayer).Any(a => actions.GetEvent(a.Owner) is KsFloodResistEvent), Is.False);
+        });
     }
 }
