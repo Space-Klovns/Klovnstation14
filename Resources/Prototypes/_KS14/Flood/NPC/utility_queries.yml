@@ -45,3 +45,18 @@
       preset: TargetDistance
   - !type:TargetInLOSCon
     curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodConvertibleWalls
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: WallReplacementMarker
+  considerations:
+  - !type:KsFloodWallCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve

@@ -2,6 +2,8 @@
 
 A midround antagonist, ported from the design of [Surf Shack 13 PR #404](https://github.com/peppyrmynt/SurfShack13/pull/404). It spreads through neglected corpses and builds an infestation it must defend, instead of turning healthy crew at once. Crew counter it by recovering bodies, killing infectors, welding vents and burning growth.
 
+It is a rare, high-threat event that comes at most once a round. Both the basic moderate-antagonist event pool and Dynamic's midround pool can start it, under the same player and time limits.
+
 Player-facing rules are in the guidebook (`Resources/ServerInfo/_KS14/Guidebook/Antagonist/Flood.xml`, with its ru-RU copy). Tuning lives in the prototypes (`Resources/Prototypes/_KS14/Flood/`) and component data fields, not here.
 
 ## Layout
@@ -27,4 +29,7 @@ Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 - **Abilities are predicted where possible**, with a reason shown on refusal. The client only predicts cooldowns for evolving and spawning: it never replaces a player or their mind, and hive-wide checks such as population limits stay on the server.
 - **Hive information is kept from players outside the hive.**
 - **AI is separate from the abilities.** AI coordination is advisory; a player-controlled form decides its own actions.
+- **AI prefers guns, then grenades, then strong melee weapons**, and falls back on its natural attacks.
+- **Only idle AI constructors convert walls**, and only ordinary station walls. Reinforced walls are immune.
+- **Losing the overseer counts once its deletion has finished**, so a round cleanup never spawns a new hive.
 - **Populations, nests and traps are capped** to bound both server load and how far a neglected hive can snowball.

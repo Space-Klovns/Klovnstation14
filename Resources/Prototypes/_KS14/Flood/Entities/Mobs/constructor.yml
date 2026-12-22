@@ -10,6 +10,14 @@
   - type: KsFloodBuilder
     recovery: 2
   - type: KsFloodAutoBuilder
+  - type: HTN
+    rootTask:
+      task: KsFloodConstructorAssault
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
   - type: Sprite
     sprite: _KS14/Flood/builder.rsi
     layers:

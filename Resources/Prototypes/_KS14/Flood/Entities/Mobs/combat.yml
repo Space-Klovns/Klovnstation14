@@ -99,10 +99,10 @@
   - type: MobThresholds
     thresholds:
       0: Alive
-      120: Dead
+      100: Dead
   - type: MovementSpeedModifier
-    baseWalkSpeed: 5
-    baseSprintSpeed: 5
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
 
 - type: entity
   parent: KsFloodCombatPlayable
@@ -116,6 +116,16 @@
   - type: Sprite
     color: "#C4AA6B"
     scale: 1.15,1.15
+    layers:
+    - state: abomination
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: abomination
+      Dead:
+        Base: abomination_dead
   - type: MobThresholds
     thresholds:
       0: Alive

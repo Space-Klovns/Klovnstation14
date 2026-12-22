@@ -69,6 +69,7 @@
   id: KsFloodSporousBase
   components:
   - type: KsFloodSporeRelease
+    cloudPrototype: KsFloodSporeCloud
     solution:
       reagents:
       - ReagentId: Histamine

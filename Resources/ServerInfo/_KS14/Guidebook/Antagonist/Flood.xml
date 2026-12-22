@@ -12,7 +12,7 @@
   </Box>
   Attack to latch on. A living host takes repeated bites and can use [bold]Shake off infector[/bold]. Converting a corpse takes several uninterrupted seconds. Reviving the victim resets that countdown. You can travel between unwelded vents on the same pipe network from the vent’s context menu.
 
-  Humanoids and monkeys become combat forms, with appearances based on their species. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. AI prefers effective melee weapons, then grenades, then guns over fists. Flood can pry normal doors using the context menu; idle combat forms may attack windows. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit. A merged swarm spends only one of its members on each conversion or reanimation.
+  Humanoids and monkeys become combat forms, with appearances based on their species. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. AI prefers loaded guns, then grenades, then effective melee weapons over fists. Flood can pry normal doors using the context menu; idle combat forms may attack windows. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit. A merged swarm spends only one of its members on each conversion or reanimation.
 
   A converted player keeps playing in the new form. If you control an infector and the new body has no one in it, you take it over.
 
@@ -22,7 +22,7 @@
     <GuideEntityEmbed Entity="KsFloodCarrier"/>
     <GuideEntityEmbed Entity="KsFloodGrowth"/>
   </Box>
-  Evolve a combat form into a constructor to grow carpet, barriers, doors and spore traps beneath you. Constructors can also spawn infectors. Combat forms and constructors can reshape themselves into carriers. Flood heal on carpet. A cluster swells when a crew member steps on it. Get clear before the swarm emerges.
+  Evolve a combat form into a constructor to grow carpet, barriers, doors and spore traps beneath you. Constructors can also spawn infectors. Idle constructors without a player slowly convert ordinary walls into Flood walls; reinforced walls cannot be converted. Combat forms and constructors can reshape themselves into carriers. Flood heal on carpet. A cluster swells when a crew member steps on it. Get clear before the swarm emerges.
 
   The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, a basic combat form that has not yet evolved can become a faster stalker at stage one or a tougher vanguard at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
 

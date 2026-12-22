@@ -13,6 +13,13 @@
     },
     {
       "name": "nudist_dead"
+    },
+    {
+      "name": "abomination",
+      "directions": 4
+    },
+    {
+      "name": "abomination_dead"
     }
   ]
 }

@@ -4,7 +4,7 @@ using Content.Server.NPC.HTN.Preconditions;
 namespace Content.Server._KS14.Flood.Npc.HTN;
 
 /// <summary>
-/// Met if the best weapon held has at least the given rank: 1 a gun, 2 a grenade, 3 a melee weapon.
+/// Met if the best weapon held has at least the given rank: 1 a melee weapon, 2 a grenade, 3 a gun.
 /// </summary>
 public sealed partial class KsFloodWeaponPrecondition : HTNPrecondition
 {

@@ -266,14 +266,18 @@ public sealed class KsFloodOverseerRemovalTest : GameTest
     public async Task OverseerDeletedWhileAliveCostsTheHive()
     {
         var map = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
+        EntityUid memberUid = default;
+        await Server.WaitPost(() =>
         {
             var overseerUid = SSpawnAtPosition(Overseer, map.GridCoords);
-            var memberUid = SSpawnAtPosition(Constructor, map.GridCoords);
+            memberUid = SSpawnAtPosition(Constructor, map.GridCoords);
             SEntMan.DeleteEntity(overseerUid);
-
-            Assert.That(SComp<KsFloodFormComponent>(memberUid).Silenced, Is.True,
-                "Removing the overseer without killing it cost the hive nothing.");
         });
+
+        // The hive only reacts once the deletion has finished.
+        await Pair.RunTicksSync(1);
+        await Server.WaitAssertion(() =>
+            Assert.That(SComp<KsFloodFormComponent>(memberUid).Silenced, Is.True,
+                "Removing the overseer without killing it cost the hive nothing."));
     }
 }

@@ -23,6 +23,9 @@ public sealed class KsFloodCarpetTest : GameTest
     private static readonly ProtoId<ContentTileDefinition> Lattice = "Lattice";
     private static readonly Vector2i NextTile = new(1, 0);
 
+    // Support is checked again a tick after it seems lost.
+    private const int SupportCheckTicks = 3;
+
     private readonly EntProtoId _seed = "KsFloodCarpetTestSeed";
     private readonly EntProtoId _blocker = "KsFloodCarpetTestBlocker";
 
@@ -144,7 +147,7 @@ public sealed class KsFloodCarpetTest : GameTest
     }
 
     [Test]
-    public async Task BiomassDiesAtOnceWithoutSupport([Values] bool unanchor)
+    public async Task BiomassDiesWithoutSupport([Values] bool unanchor)
     {
         var map = await Pair.CreateTestMap();
         EntityUid carpetUid = default;
@@ -163,8 +166,25 @@ public sealed class KsFloodCarpetTest : GameTest
             var lattice = SProtoMan.Index(Lattice);
             SEntMan.System<SharedMapSystem>().SetTile(map.Grid, Vector2i.Zero, new Tile(lattice.TileId));
         });
-        await Pair.RunTicksSync(1);
+        await Pair.RunTicksSync(SupportCheckTicks);
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(carpetUid), Is.False));
+    }
+
+    [Test]
+    public async Task BiomassSurvivesFloorThatComesStraightBack()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid carpetUid = default;
+        await Server.WaitPost(() => carpetUid = SSpawnAtPosition(_seed, map.GridCoords));
+        await Pair.RunTicksSync(1);
+        await Server.WaitPost(() =>
+        {
+            var lattice = SProtoMan.Index(Lattice);
+            SEntMan.System<SharedMapSystem>().SetTile(map.Grid, Vector2i.Zero, new Tile(lattice.TileId));
+            SetFloor(map, Vector2i.Zero);
+        });
+        await Pair.RunTicksSync(SupportCheckTicks);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(carpetUid), Is.True));
     }
 
     [Test]
@@ -173,7 +193,7 @@ public sealed class KsFloodCarpetTest : GameTest
         var map = await Pair.CreateTestMap();
         EntityUid carpetUid = default;
         await Server.WaitPost(() => carpetUid = SSpawnAtPosition(_seed, At(map, new Vector2i(5, 5))));
-        await Pair.RunTicksSync(1);
+        await Pair.RunTicksSync(SupportCheckTicks);
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(carpetUid), Is.False));
     }
 }

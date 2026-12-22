@@ -81,7 +81,7 @@
     useDelay: 1
     icon:
       sprite: _KS14/Flood/combat_human.rsi
-      state: nudist
+      state: abomination
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodVanguard

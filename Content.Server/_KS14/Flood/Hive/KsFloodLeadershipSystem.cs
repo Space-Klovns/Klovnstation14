@@ -41,10 +41,24 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
     private TimeSpan _nextUpdate;
+    private readonly HashSet<EntityUid> _pendingLostOverseerMaps = new();
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+
+        // Entity deletion can be part of a world wipe. Wait until the deletion has finished
+        // before doing anything that could spawn a new nullspace hive or status effects.
+        if (_pendingLostOverseerMaps.Count != 0)
+        {
+            var mapSurvived = false;
+            foreach (var mapUid in _pendingLostOverseerMaps)
+                mapSurvived |= !TerminatingOrDeleted(mapUid);
+
+            _pendingLostOverseerMaps.Clear();
+            if (mapSurvived && (_hiveSystem.TryGetHive(out _) || HasLivingForms()))
+                LoseOverseer();
+        }
 
         if (_gameTiming.CurTime < _nextUpdate)
             return;
@@ -151,7 +165,19 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             Transform(entity).MapUid is not { } mapUid || TerminatingOrDeleted(mapUid))
             return;
 
-        LoseOverseer();
+        _pendingLostOverseerMaps.Add(mapUid);
+    }
+
+    private bool HasLivingForms()
+    {
+        var query = EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (!TerminatingOrDeleted(uid) && IsLiving(uid))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

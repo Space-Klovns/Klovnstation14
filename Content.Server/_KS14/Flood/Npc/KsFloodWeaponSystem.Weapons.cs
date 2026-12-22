@@ -18,9 +18,9 @@ public sealed partial class KsFloodWeaponSystem
 
     // Higher outranks lower. HTN preconditions compare against these numbers.
     private const int NoRank = 0;
-    private const int GunRank = 1;
+    private const int GunRank = 3;
     private const int GrenadeRank = 2;
-    private const int MeleeRank = 3;
+    private const int MeleeRank = 1;
 
     /// <summary>
     /// The highest rank among the weapons held.
@@ -80,7 +80,7 @@ public sealed partial class KsFloodWeaponSystem
 
         var distance = (origin.Position - target.Position).Length();
         var penalty = entity.Comp.UpgradeDistancePenalty * Math.Clamp(distance / entity.Comp.UpgradeDistanceRange, 0f, 1f);
-        return (rank - penalty) / MeleeRank;
+        return (rank - penalty) / GunRank;
     }
 
     /// <summary>

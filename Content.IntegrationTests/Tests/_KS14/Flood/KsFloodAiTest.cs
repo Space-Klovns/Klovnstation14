@@ -176,6 +176,33 @@ public sealed class KsFloodAiTest : GameTest
                 "A planning form should throw its grenade at an enemy in range."));
     }
 
+    [Test]
+    public async Task IdleConstructorConvertsOrdinaryButNotReinforcedWalls()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid normal = default;
+        EntityUid reinforced = default;
+        await Server.WaitAssertion(() =>
+        {
+            SSpawnAtPosition("KsFloodConstructor", At(map, 3, 2));
+            normal = SSpawnAtPosition("WallSolid", At(map, 4, 2));
+            reinforced = SSpawnAtPosition("WallReinforced", At(map, 2, 2));
+        });
+
+        await Server.WaitRunTicks(Server.Timing.TickRate * 10);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(normal), Is.False));
+
+        await RunUntil(Server.Timing.TickRate * 15, () => SEntMan.Deleted(normal));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(normal), Is.True, "Ordinary wall should be converted after uninterrupted work.");
+            Assert.That(SEntMan.Deleted(reinforced), Is.False);
+            var maps = SEntMan.System<SharedMapSystem>();
+            Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
+                .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == "KsFloodWall"), Is.True);
+        });
+    }
+
     private async Task<TestMapData> CreateRoom(int width, int height)
     {
         var map = await Pair.CreateTestMap();

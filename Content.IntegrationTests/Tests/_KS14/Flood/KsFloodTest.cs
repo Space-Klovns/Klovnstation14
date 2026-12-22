@@ -97,7 +97,7 @@ public sealed class KsFloodTest : GameTest
     }
 
     [Test]
-    public async Task FloodPrioritizesMeleeThenGrenadesOverGuns()
+    public async Task FloodPrioritizesGunsThenGrenadesOverMelee()
     {
         var map = await Pair.CreateTestMap();
         var flood = SEntMan.System<KsFloodWeaponSystem>();
@@ -107,9 +107,14 @@ public sealed class KsFloodTest : GameTest
             var gun = SSpawnAtPosition("WeaponPistolMk58", map.GridCoords);
             var grenade = SSpawnAtPosition("GrenadeFlashBang", map.GridCoords);
             var axe = SSpawnAtPosition("FireAxe", map.GridCoords);
-            Assert.That(flood.WeaponUpgradeScore(mob, axe), Is.GreaterThan(flood.WeaponUpgradeScore(mob, grenade)));
-            Assert.That(flood.WeaponUpgradeScore(mob, grenade), Is.GreaterThan(flood.WeaponUpgradeScore(mob, gun)));
-            Assert.That(flood.WeaponUpgradeScore(mob, gun), Is.GreaterThan(0));
+            Assert.That(flood.WeaponUpgradeScore(mob, gun), Is.GreaterThan(flood.WeaponUpgradeScore(mob, grenade)));
+            Assert.That(flood.WeaponUpgradeScore(mob, grenade), Is.GreaterThan(flood.WeaponUpgradeScore(mob, axe)));
+            Assert.That(flood.WeaponUpgradeScore(mob, axe), Is.GreaterThan(0));
+            Assert.That(flood.TryPickupUpgrade(mob, axe), Is.True);
+            Assert.That(flood.TryPickupUpgrade(mob, grenade), Is.True);
+            Assert.That(flood.TryPickupUpgrade(mob, gun), Is.True);
+            Assert.That(SEntMan.System<SharedHandsSystem>().GetActiveItem(mob), Is.EqualTo(gun));
+            Assert.That(flood.HeldWeaponRank(mob), Is.EqualTo(3));
             Assert.That(SEntMan.HasComponent<Content.Shared.Prying.Components.PryingComponent>(mob), Is.True);
         });
     }
@@ -664,6 +669,44 @@ public sealed class KsFloodRecoveryTest : GameTest
 
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
+
+    [Test]
+    public async Task DeletingLoneOverseerDoesNotCreateHive()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var hive = SEntMan.System<KsFloodHiveSystem>();
+            Assert.That(hive.TryGetHive(out _), Is.False);
+            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
+            SEntMan.DeleteEntity(overseer);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out _), Is.False));
+    }
+
+    [Test]
+    public async Task DeletingOverseerWithSurvivorsStartsRecovery()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid survivor = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
+            survivor = SSpawnAtPosition(Constructor, map.GridCoords);
+            Assert.That(SComp<KsFloodFormComponent>(survivor).Silenced, Is.False);
+            SEntMan.DeleteEntity(overseer);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out _), Is.True);
+            Assert.That(SComp<KsFloodFormComponent>(survivor).Silenced, Is.True);
+        });
+    }
 
     [Test]
     public async Task OverseerDeathBlocksNewlySpawnedSuccessor()
