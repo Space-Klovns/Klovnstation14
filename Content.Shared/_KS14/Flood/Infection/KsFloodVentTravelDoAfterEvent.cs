@@ -4,21 +4,8 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._KS14.Flood.Infection;
 
 /// <summary>
-/// The destination is chosen at the entrance and validated again when the server completes the crawl.
+/// A form finished crawling through the vents. Do-afters are sent to everyone nearby, so this must not say
+/// where the form comes out.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed partial class KsFloodVentTravelDoAfterEvent : DoAfterEvent
-{
-    /// <summary>
-    /// The vent it comes out of.
-    /// </summary>
-    [DataField]
-    public NetEntity Exit;
-
-    public KsFloodVentTravelDoAfterEvent(NetEntity exit)
-    {
-        Exit = exit;
-    }
-
-    public override DoAfterEvent Clone() => new KsFloodVentTravelDoAfterEvent(Exit);
-}
+public sealed partial class KsFloodVentTravelDoAfterEvent : SimpleDoAfterEvent;

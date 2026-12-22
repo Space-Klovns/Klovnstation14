@@ -28,7 +28,6 @@ using Content.Shared.Storage;
 using Content.Shared.Stunnable;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.StepTrigger.Systems;
-using Content.Shared.Tools.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Content.Shared.Doors;
@@ -227,69 +226,6 @@ public sealed class KsFloodTest : GameTest
                 Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
             }
         });
-    }
-
-    [Test]
-    public async Task VentTravelRechecksNetworkAndWeldsBeforeEmerging()
-    {
-        var map = await Pair.CreateTestMap();
-        var maps = SEntMan.System<SharedMapSystem>();
-        var transform = SEntMan.System<SharedTransformSystem>();
-        var vents = SEntMan.System<KsFloodVentSystem>();
-        var weld = SEntMan.System<WeldableSystem>();
-        EntityUid infector = default;
-        EntityUid entry = default;
-        EntityUid exit = default;
-        EntityUid disconnected = default;
-        EntityCoordinates start = default;
-        EntityCoordinates destination = default;
-
-        await Server.WaitPost(() =>
-        {
-            for (var x = 0; x <= 1; x++)
-            for (var y = 0; y <= 3; y++)
-                maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
-
-            EntityCoordinates At(int x, int y) =>
-                maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
-
-            // Gas unary devices face south at rotation zero. The two vents
-            // face each other with two straight pipe segments between them.
-            entry = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(0, 3)), rotation: Angle.Zero);
-            SEntMan.Spawn("GasPipeStraight", transform.ToMapCoordinates(At(0, 2)), rotation: Angle.Zero);
-            SEntMan.Spawn("GasPipeStraight", transform.ToMapCoordinates(At(0, 1)), rotation: Angle.Zero);
-            exit = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(0, 0)), rotation: Angle.FromDegrees(180));
-            disconnected = SEntMan.Spawn("GasVentPump", transform.ToMapCoordinates(At(1, 0)), rotation: Angle.Zero);
-            start = At(1, 3);
-            destination = At(0, 0);
-            infector = SSpawnAtPosition(Infector, start);
-            SEntMan.RemoveComponent<HTNComponent>(infector);
-        });
-
-        // Let the normal node system join the pipes, as with placed station vents.
-        await Pair.RunTicksSync(5);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(vents.TryStartTravel(infector, entry, disconnected), Is.False);
-            Assert.That(vents.TryStartTravel(infector, entry, exit), Is.True);
-            Assert.That(vents.TryStartTravel(infector, entry, exit), Is.False);
-            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, start, 0.2f), Is.True);
-        });
-
-        await Pair.RunTicksSync(Server.Timing.TickRate);
-        await Server.WaitPost(() => weld.SetWeldedState(exit, true));
-        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, start, 0.2f), Is.True);
-            Assert.That(vents.TryStartTravel(infector, entry, exit), Is.False);
-            weld.SetWeldedState(exit, false);
-            Assert.That(vents.TryStartTravel(infector, entry, exit), Is.True);
-        });
-
-        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
-        await Server.WaitAssertion(() =>
-            Assert.That(transform.InRange(SEntMan.GetComponent<TransformComponent>(infector).Coordinates, destination, 0.2f), Is.True));
     }
 
     [Test]

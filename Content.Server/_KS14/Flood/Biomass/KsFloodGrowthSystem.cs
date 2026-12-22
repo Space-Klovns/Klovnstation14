@@ -9,6 +9,8 @@ using Content.Shared.Examine;
 using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
+using Robust.Shared.GameStates;
+using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
@@ -62,6 +64,33 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         entity.Comp.NextAmmonia = GameTiming.CurTime + entity.Comp.AmmoniaInterval;
         entity.Comp.NextSpread = GameTiming.CurTime + entity.Comp.SpreadInterval;
         Dirty(entity);
+    }
+
+    /// <summary>
+    /// Keeps the countdown from modified clients of players who are not shown it.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGetStateAttempt(Entity<KsFloodGrowthComponent> entity, ref ComponentGetStateAttemptEvent args)
+    {
+        // There is no player when the state is for a replay, which records everything.
+        if (args.Player is { } player)
+            args.Cancelled = player.AttachedEntity is not { } viewerUid || !CanSeeTimer(viewerUid);
+    }
+
+    /// <summary>
+    /// Sends the countdowns that were kept from a player until they took over a form or a ghost.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnPlayerAttached(PlayerAttachedEvent args)
+    {
+        if (!CanSeeTimer(args.Entity))
+            return;
+
+        var query = AllEntityQuery<KsFloodGrowthComponent>();
+        while (query.MoveNext(out var uid, out var growthComponent))
+        {
+            Dirty(uid, growthComponent);
+        }
     }
 
     [SubscribeLocalEvent]

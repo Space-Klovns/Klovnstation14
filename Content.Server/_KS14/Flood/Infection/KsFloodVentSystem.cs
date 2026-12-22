@@ -69,9 +69,11 @@ public sealed partial class KsFloodVentSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTravelDoAfter(Entity<KsFloodVentCrawlerComponent> entity, ref KsFloodVentTravelDoAfterEvent args)
     {
+        var exit = entity.Comp.Exit;
+        entity.Comp.Exit = null;
         if (args.Handled || args.Cancelled || args.User != entity.Owner || args.Target is not { } entryUid ||
-            !TryGetEntity(args.Exit, out var exitUid) || !CanEnter(entity.AsNullable(), entryUid) ||
-            !TryGetExit(entryUid, exitUid.Value, out var destination))
+            exit is not { } exitUid || !CanEnter(entity.AsNullable(), entryUid) ||
+            !TryGetExit(entryUid, exitUid, out var destination))
             return;
 
         args.Handled = true;
@@ -88,11 +90,15 @@ public sealed partial class KsFloodVentSystem : EntitySystem
             !CanEnter(entity, entryUid) || !TryGetExit(entryUid, exitUid, out _))
             return false;
 
-        return _doAfterSystem.TryStartDoAfter(new DoAfterArgs(
+        // An instant do-after finishes before TryStartDoAfter returns, so the exit has to be set first.
+        // A refused request must leave the exit of the crawl already under way.
+        var previousExit = entity.Comp.Exit;
+        entity.Comp.Exit = exitUid;
+        if (_doAfterSystem.TryStartDoAfter(new DoAfterArgs(
             EntityManager,
             entity,
             entity.Comp.TravelTime,
-            new KsFloodVentTravelDoAfterEvent(GetNetEntity(exitUid)),
+            new KsFloodVentTravelDoAfterEvent(),
             entity,
             target: entryUid)
         {
@@ -101,7 +107,11 @@ public sealed partial class KsFloodVentSystem : EntitySystem
             BreakOnDamage = true,
             CancelDuplicate = false,
             DuplicateCondition = DuplicateConditions.SameEvent,
-        });
+        }))
+            return true;
+
+        entity.Comp.Exit = previousExit;
+        return false;
     }
 
     private bool CanEnter(Entity<KsFloodVentCrawlerComponent?> entity, EntityUid ventUid)

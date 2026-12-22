@@ -18,4 +18,10 @@ public sealed partial class KsFloodVentCrawlerComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan TravelTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// The vent that the current crawl comes out of. It stays on the server.
+    /// </summary>
+    [ViewVariables]
+    public EntityUid? Exit;
 }

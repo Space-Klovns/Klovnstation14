@@ -11,6 +11,9 @@ namespace Content.Shared._KS14.Flood.Biomass;
 [Access(typeof(KsSharedFloodGrowthSystem))]
 public sealed partial class KsFloodGrowthComponent : Component
 {
+    // Only sent to those who may know the countdown: KsSharedFloodGrowthSystem.CanSeeTimer.
+    public override bool SessionSpecific => true;
+
     /// <summary>
     /// What keeps the next carrier from coming, if anything. The countdown is not shown meanwhile.
     /// </summary>

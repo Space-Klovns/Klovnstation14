@@ -1,4 +1,14 @@
+# Neither views nor markers have a sprite, but their positions alone tell a modified client the hive's plans.
+# So they are only sent to viewers with VisibilityFlags.KsFlood (KsFloodVisibilitySystem).
 - type: entity
+  abstract: true
+  id: KsBaseFloodHidden
+  components:
+  - type: Visibility
+    layer: 16 # VisibilityFlags.KsFlood
+
+- type: entity
+  parent: KsBaseFloodHidden
   id: KsFloodView
   categories: [HideSpawnMenu, DoNotMap]
   name: Flood overseer view
@@ -14,6 +24,7 @@
   - type: KsFloodView
 
 - type: entity
+  parent: KsBaseFloodHidden
   id: KsFloodRallyMarker
   categories: [HideSpawnMenu, DoNotMap]
   name: Flood rally point
