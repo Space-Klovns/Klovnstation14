@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.Client.DamageState;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Infection;
@@ -11,6 +12,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
@@ -25,6 +27,34 @@ public sealed class KsFloodLookTest : GameTest
 
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Monkey = "MobMonkey";
+
+    [TestCase("KsFloodStalker")]
+    [TestCase("KsFloodVanguard")]
+    public async Task FormsWithTheirOwnLookKeepItThroughAFullState(string formId)
+    {
+        var map = await Pair.CreateTestMap();
+        var formUid = EntityUid.Invalid;
+        await Server.WaitPost(() => formUid = SSpawnAtPosition(formId, map.GridCoords));
+        await Pair.RunTicksSync(5);
+
+        var look = new KsFloodLook();
+        await Client.WaitAssertion(() =>
+        {
+            var (spriteComponent, color) = GetSprite(formUid);
+            look = new KsFloodLook { Color = color, Scale = spriteComponent.Scale };
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(look.Color, Is.Not.EqualTo(Color.White), $"{formId} has no tint to lose.");
+                Assert.That(look.Scale, Is.Not.EqualTo(Vector2.One), $"{formId} has no size to lose.");
+            }
+        });
+
+        // A full state sends every component, unchanged ones included.
+        await Client.ExecuteCommand("fullstatereset");
+        await Pair.RunTicksSync(10);
+        await AssertLook(formUid, look, $"{formId}, after a full state");
+        await Server.WaitPost(() => SEntMan.DeleteEntity(formUid));
+    }
 
     [Test]
     public async Task FormsKeepTheLookOfTheirSpecies()
@@ -83,18 +113,24 @@ public sealed class KsFloodLookTest : GameTest
         return default;
     }
 
+    private (SpriteComponent Sprite, Color BaseColor) GetSprite(EntityUid serverUid)
+    {
+        var clientUid = CEntMan.GetEntity(SEntMan.GetNetEntity(serverUid));
+        var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
+        var spriteSystem = CEntMan.System<SpriteSystem>();
+        Assert.That(spriteSystem.TryGetLayer((clientUid, spriteComponent), DamageStateVisualLayers.Base, out var layer, logMissing: false));
+        return (spriteComponent, layer!.Color);
+    }
+
     private async Task AssertLook(EntityUid serverUid, KsFloodLook look, string message)
     {
         await Client.WaitAssertion(() =>
         {
-            var clientUid = CEntMan.GetEntity(SEntMan.GetNetEntity(serverUid));
-            var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
-            var spriteSystem = CEntMan.System<SpriteSystem>();
-            Assert.That(spriteSystem.TryGetLayer((clientUid, spriteComponent), DamageStateVisualLayers.Base, out var layer, logMissing: false));
+            var (spriteComponent, color) = GetSprite(serverUid);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(spriteComponent.Scale, Is.EqualTo(look.Scale), $"{message}: wrong scale.");
-                Assert.That(layer!.Color, Is.EqualTo(look.Color), $"{message}: wrong colour.");
+                Assert.That(color, Is.EqualTo(look.Color), $"{message}: wrong colour.");
             }
         });
     }

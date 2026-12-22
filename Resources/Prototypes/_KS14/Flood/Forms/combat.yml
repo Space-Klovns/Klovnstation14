@@ -61,7 +61,6 @@
     form: Combat
     revivesAs: KsFloodCombat
     hiveHelp: ks-flood-help-combat
-  - type: KsFloodLook
   - type: KsFloodAssignment
     focuses: true
     guards: true
@@ -81,6 +80,7 @@
   id: KsFloodCombat
   description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
   components:
+  - type: KsFloodLook # Not on the base: forms whose Sprite sets their own look must not have it overwritten.
   - type: ActionGrant
     actions:
     - KsFloodActionEvolveConstructor
