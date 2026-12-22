@@ -1,0 +1,215 @@
+# The mystery box, ported from tgstation's /obj/structure/mystery_box: a wooden crate that presents a random prize to
+#     whoever opens it. Five variants share one sprite and timeline; they differ only in their prize pool.
+
+- type: entity
+  abstract: true
+  parent: BaseStructure
+  id: KsBaseMysteryBox
+  name: mystery box
+  description: A wooden crate that seems equally magical and mysterious, capable of granting the user all kinds of different pieces of gear.
+  components:
+  - type: Sprite
+    noRot: true
+    sprite: _KS14/Structures/MysteryBox/mystery_box.rsi
+    layers:
+    - state: wooden
+      offset: 0,0.125
+      map: [ enum.KsMysteryBoxLayers.Base ]
+    - sprite: _KS14/Structures/MysteryBox/rays.rsi
+      state: rays
+      visible: false
+      map: [ enum.KsMysteryBoxLayers.Rays ]
+  - type: InteractionOutline
+  - type: PointLight
+    enabled: false
+    radius: 3.5
+    energy: 1.6
+    softness: 1
+    color: "#ffcf5c"
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.45,-0.45,0.45,0.45"
+        density: 60
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+  - type: KsMysteryBox
+    jingleSound:
+      path: /Audio/_KS14/MysteryBox/mbox_full.ogg
+      params:
+        volume: -5
+        rolloffFactor: 0.5
+        maxDistance: 20
+    grantSound:
+      path: /Audio/_KS14/MysteryBox/mbox_end.ogg
+      params:
+        volume: -5
+        rolloffFactor: 0.5
+        maxDistance: 20
+    openSound:
+      path: /Audio/_KS14/MysteryBox/crate_open.ogg
+      params:
+        volume: -1
+        rolloffFactor: 0.7
+        maxDistance: 15
+    closeSound:
+      path: /Audio/_KS14/MysteryBox/crate_close.ogg
+      params:
+        volume: 0
+        rolloffFactor: 0.7
+        maxDistance: 15
+    excludedPrizes:
+    - WeaponTaserSuper
+    - WeaponTetherGunAdmin
+    - WeaponForceGunAdmin
+    - WeaponLauncherAdmemeMeteorLarge
+    - WeaponLauncherAdmemeImmovableRodSlow
+    - KsWeaponRifleBfgAdmin
+    - WeaponImprovisedPneumaticCannonAdmeme
+
+- type: entity
+  parent: KsBaseMysteryBox
+  id: KsMysteryBox
+  components:
+  - type: KsMysteryBox
+    prizeComponents:
+    - type: Item
+
+- type: entity
+  parent: KsBaseMysteryBox
+  id: KsMysteryBoxGuns
+  suffix: Guns
+  components:
+  - type: KsMysteryBox
+    prizes:
+    - WeaponRifleLecter
+    - WeaponRifleEstoc
+    - WeaponSubMachineGunC20r
+    - WeaponLightMachineGunL6
+    - WeaponRifleM90GrenadeLauncher
+    - WeaponSubMachineGunAtreides
+    - WeaponPistolViper
+    - WeaponPistolMk1
+    - WeaponPistolCobra
+    - KsWeaponPistolDeagle
+    - KsWeaponPistolRegalCondor
+    - WeaponShotgunHandmade
+    - WeaponPistolMk58
+    - WeaponSubMachineGunDrozd
+    - WeaponRifleAk
+    - WeaponSubMachineGunWt550
+    - WeaponRevolverPython
+    - WeaponRevolverMateba
+    - WeaponRevolverInspector
+    - WeaponRevolverDeckard
+    - WeaponSniperMosin
+    - Musket
+    - BowImprovised
+    - WeaponSniperHristov
+    - WeaponLauncherRocket
+    - WeaponShotgunEnforcer
+    - WeaponShotgunBulldog
+    - WeaponShotgunDoubleBarreled
+    - WeaponGrapplingGun
+    - WeaponShotgunKammerer
+    - WeaponXrayCannon
+    - WeaponDisabler
+    - WeaponDisablerSMG
+    - WeaponEnergyMagnum
+    - WeaponTaser
+    - WeaponAdvancedLaser
+    - WeaponLaserCarbine
+    - WeaponLaserSvalinn
+    - WeaponLaserGun
+    - WeaponEnergyShotgun
+    - WeaponTemperatureGun
+    - WeaponLaserCannon
+    - WeaponAdvancedPlasmaCutter
+    - WeaponPulseRifle
+    - WeaponPulseCarbine
+    - WeaponEnergyCrossbow
+    - WeaponProtoKineticAccelerator
+    - KsMedicalBeamGun
+
+- type: entity
+  parent: KsBaseMysteryBox
+  id: KsMysteryBoxThunderdome
+  suffix: Thunderdome
+  components:
+  - type: KsMysteryBox
+    prizes:
+    - WeaponEnergyCrossbow
+    - WeaponEnergyMagnum
+    - WeaponAdvancedLaser
+    - WeaponLaserCarbine
+    - WeaponLaserSvalinn
+    - WeaponLaserGun
+    - WeaponAntiqueLaser
+    - WeaponEnergyShotgun
+    - WeaponTemperatureGun
+    - WeaponRevolverInspector
+    - WeaponRevolverMateba
+    - KsWeaponPistolDeagle
+    - WeaponPistolCobra
+    - WeaponPulseCarbine
+    - WeaponPulsePistol
+    - WeaponShotgunKammerer
+    - WeaponShotgunEnforcer
+    - WeaponShotgunBulldog
+    - WeaponSniperMosin
+    - WeaponSniperMosin
+    - WeaponRifleLecter
+    - WeaponSubMachineGunDrozd
+    - WeaponSubMachineGunC20r
+    - WeaponLightMachineGunL6
+    - WeaponRifleM90GrenadeLauncher
+    - WeaponRifleAk
+    - WeaponSubMachineGunWt550
+    - WeaponSniperHristov
+    - ClothingHandsGlovesCombat
+    - ClothingHandsGlovesNorthStar
+    - RiotShield
+    - GrenadeStinger
+    - ClothingBeltSheathFilled
+    - CombatKnife
+    - Stunbaton
+    - CombatMedipen
+    - DefibrillatorSyndicate
+    - EnergySword
+    - Spear
+    - SawElectric
+
+- type: entity
+  parent: KsBaseMysteryBox
+  id: KsMysteryBoxWands
+  suffix: Wands
+  components:
+  - type: KsMysteryBox
+    prizes:
+    - WeaponWandFireball
+    - WeaponWandPolymorphDoor
+    - ClothingBeltWandFilled
+    - WeaponStaffHealing
+    - WeaponStaffPolymorphDoor
+    - WeaponWandCluwne
+    - SingularityHammer
+    - WeaponWandPolymorphBread
+    - WeaponWandLocker
+    - AnimationStaff
+    - Mjollnir
+    - WeaponWandPolymorphCarp
+    - WeaponWandPolymorphMonkey
+
+- type: entity
+  parent: KsBaseMysteryBox
+  id: KsMysteryBoxWildcard
+  suffix: Wildcard
+  components:
+  - type: KsMysteryBox
+    prizeComponents:
+    - type: Gun
+    - type: Item

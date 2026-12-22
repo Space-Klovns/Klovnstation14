@@ -3,7 +3,7 @@
   loop:
     path: /Audio/_KS14/Machines/FuelPump/fuel_pump_idle.ogg
   params:
-    volume: -9
+    volume: -5
     maxDistance: 5
 
 - type: ksContinuousSound
@@ -11,5 +11,8 @@
   loop:
     path: /Audio/_KS14/Machines/FuelPump/fuel_pump_active.ogg
   params:
-    volume: -9
-    maxDistance: 5
+    volume: -4
+    maxDistance: 7.5
+  fadeIn: 0.6s
+  fadeOut: 0.6s
+  endCutsLoop: false

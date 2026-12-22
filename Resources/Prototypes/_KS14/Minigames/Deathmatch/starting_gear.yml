@@ -1,0 +1,55 @@
+- type: startingGear
+  id: KsDeathmatchBrawlerGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorGrey
+    shoes: ClothingShoesColorBlack
+    gloves: ClothingHandsGlovesColorBlack
+    back: ClothingBackpack
+  inhand:
+  - BaseBallBat
+  storage:
+    back:
+    - Brutepack
+
+- type: startingGear
+  id: KsDeathmatchOfficerGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitSec
+    outerClothing: ClothingOuterArmorBasic
+    head: ClothingHeadHelmetBasic
+    shoes: ClothingShoesBootsJack
+    eyes: ClothingEyesGlassesSecurity
+    back: ClothingBackpackSecurity
+    pocket1: WeaponPistolMk58
+  storage:
+    back:
+    - MagazinePistol
+    - MagazinePistol
+    - Truncheon
+
+- type: startingGear
+  id: KsDeathmatchOperativeGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitOperative
+    shoes: ClothingShoesBootsCombat
+    gloves: ClothingHandsGlovesCombat
+    mask: ClothingMaskGasSyndicate
+    back: ClothingBackpackSyndicate
+    belt: WeaponSubMachineGunDrozd
+  storage:
+    back:
+    - MagazinePistolSubMachineGun
+    - CombatKnife
+
+- type: startingGear
+  id: KsDeathmatchMedicGear
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitMedicalDoctor
+    outerClothing: ClothingOuterCoatLab
+    shoes: ClothingShoesColorBlack
+    gloves: ClothingHandsGlovesNitrile
+    mask: ClothingMaskSterile
+    back: ClothingBackpackMedical
+    pocket1: KitchenKnife
+  inhand:
+  - MedkitBruteFilled

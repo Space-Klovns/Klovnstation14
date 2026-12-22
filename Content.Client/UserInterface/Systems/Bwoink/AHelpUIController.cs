@@ -141,6 +141,11 @@ public sealed partial class AHelpUIController : UIController, IOnSystemChanged<B
 
     private void ReceivedBwoink(object? sender, SharedBwoinkSystem.BwoinkTextMessage message)
     {
+        // KS14 start: integrity canary. Must stay the first thing this method does: a patch that skips the method skips the count.
+        if (KsIntegrityCountReceivedBwoink(sender))
+            return;
+        // KS14 end
+
         Log.Info($"@{message.UserId}: {message.Text}");
         var localPlayer = _playerManager.LocalSession;
         if (localPlayer == null)

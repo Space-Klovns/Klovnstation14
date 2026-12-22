@@ -538,6 +538,9 @@ public abstract partial class SharedGunSystem : EntitySystem
         var shooterEv = new ShooterImpulseEvent();
         RaiseLocalEvent(user, ref shooterEv);
 
+        if (KsTryPushback(gun, (user, userPhysics), shooterEv.Push, fromCoordinates, toCoordinates.Value)) // KS14: a spray-like push, the grid's included
+            return true;
+
         if (shooterEv.Push)
             CauseImpulse(fromCoordinates, toCoordinates.Value, (user, userPhysics));
         return true;

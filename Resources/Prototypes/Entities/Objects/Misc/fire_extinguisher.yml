@@ -66,6 +66,7 @@
   - type: PacifismAllowedGun
   - type: KsGunSpraySafety
   - type: KsGunFiresOutOfCombat
+  - type: KsGunPushback # pushes its user in space and a small grid they stand on, as the spray did
   # KS14 end
   # KS14 start: itemtoggle size
   - type: ItemToggleSize

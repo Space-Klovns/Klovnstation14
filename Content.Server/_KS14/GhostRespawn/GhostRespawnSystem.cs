@@ -1,5 +1,6 @@
 using System.Diagnostics.Contracts;
 using System.Runtime.InteropServices;
+using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Server.GameTicking;
 using Content.Server.Mind;
 using Content.Server.Popups;
@@ -283,6 +284,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [SubscribeLocalEvent]
     private void OnPlayerDetached(PlayerDetachedEvent args)
     {
+        // A temporary body is a game piece, not the player's life: leaving or losing it is no death.
+        if (HasComp<KsTemporaryBodyComponent>(args.Entity))
+            return;
+
         if (_respawnTimes.ContainsKey(args.Player) ||
             !TryComp<MobStateComponent>(args.Entity, out var mobStateComponent))
             return;
@@ -301,6 +306,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [SubscribeLocalEvent]
     private void OnMobStateChanged(MobStateChangedEvent args)
     {
+        // Neither a temporary body's death nor its revival touches the player's timer.
+        if (HasComp<KsTemporaryBodyComponent>(args.Target))
+            return;
+
         // If the player has died in their original body, start the respawn tracker for it.
         if (IsEligibleForRespawn(args.Target, args.NewMobState))
         {

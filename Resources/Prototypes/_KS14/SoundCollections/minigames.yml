@@ -1,0 +1,5 @@
+- type: soundCollection
+  id: KsMinigameFanfare
+  files:
+  - /Audio/_KS14/Minigames/tada_fanfare.ogg
+  - /Audio/_KS14/Minigames/party_horn.ogg

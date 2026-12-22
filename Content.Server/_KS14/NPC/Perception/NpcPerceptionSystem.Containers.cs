@@ -59,11 +59,12 @@ public sealed partial class NpcPerceptionSystem
     }
 
     /// <summary>
-    ///     How far <paramref name="observerMapCoordinates"/> is from <paramref name="coordinates"/>; NaN on another map.
+    ///     How far <paramref name="observerMapCoordinates"/> is from <paramref name="coordinates"/>; NaN on another map, or relative to
+    ///         a grid that is gone.
     /// </summary>
     private float GetDistanceTo(MapCoordinates observerMapCoordinates, EntityCoordinates coordinates)
     {
-        var otherMapCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+        var otherMapCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
         return otherMapCoordinates.MapId == observerMapCoordinates.MapId
             ? (otherMapCoordinates.Position - observerMapCoordinates.Position).Length()
             : float.NaN;

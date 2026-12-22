@@ -1,9 +1,11 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.NightVision;
 using Content.Shared.GameTicking;
 using Robust.Client.Audio;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
+using Robust.Shared.Audio;
 using Robust.Shared.Containers;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
@@ -113,6 +115,24 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
     public PhosphorNightVisionSettings Settings { get; private set; }
 
     /// <summary>
+    ///     A source changed and the local viewer's night vision is to be worked out again, at the next frame. Not at
+    ///         once: a state reset puts back the server's values, which lag behind the client's prediction, and raises
+    ///         the events that ask for this before the client re-predicts; worked out then, a source switched on by
+    ///         the client would read as off for a tick, and its night vision would go off and back on.
+    /// </summary>
+    private bool _refreshPending;
+
+    /// <summary>
+    ///     The source the local viewer sees through, or last saw through, whose off sound plays when it goes off.
+    /// </summary>
+    private EntityUid? _sourceUid;
+
+    /// <summary>
+    ///     The off sound of <see cref="_sourceUid"/>, kept for when it is gone.
+    /// </summary>
+    private SoundSpecifier? _offSound;
+
+    /// <summary>
     ///     Whether the night vision effect is working for the local viewer right now: switched on, and done putting
     ///         on. False from the moment it starts coming off. <see cref="PhosphorNightVisionEffectChangedEvent"/> is
     ///         raised when this changes.
@@ -141,17 +161,23 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
 
     public override void Shutdown()
     {
-        _overlayManager.RemoveOverlay<PhosphorNightVisionOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<PhosphorNightVisionOverlay>();
         base.Shutdown();
     }
 
     /// <summary>
-    ///     Finishes the put-on and take-off animations. Only a timer ends them, so this checks the time while one
-    ///         plays, and does nothing otherwise.
+    ///     Works out the local viewer's night vision if a source changed, and finishes the put-on and take-off
+    ///         animations. Only a timer ends those, so this checks the time while one plays.
     /// </summary>
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
+
+        if (_refreshPending)
+        {
+            _refreshPending = false;
+            ApplyRefresh();
+        }
 
         if (_phaseStartPending)
         {
@@ -213,13 +239,15 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
     [SubscribeLocalEvent]
     private void OnPlayerDetached(LocalPlayerDetachedEvent args)
     {
-        SwitchOff(soundSource: null);
+        _refreshPending = false;
+        SwitchOff(playSound: false);
     }
 
     [SubscribeNetworkEvent]
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
-        SwitchOff(soundSource: null);
+        _refreshPending = false;
+        SwitchOff(playSound: false);
     }
 
     [SubscribeLocalEvent]
@@ -240,16 +268,27 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
         if (viewerUid != _playerManager.LocalEntity)
             return;
 
+        _refreshPending = true;
+    }
+
+    /// <summary>
+    ///     Works the local viewer's night vision out from their sources as they are now, after the frame's prediction.
+    /// </summary>
+    private void ApplyRefresh()
+    {
+        if (_playerManager.LocalEntity is not { } viewerUid)
+        {
+            SwitchOff(playSound: false);
+            return;
+        }
+
         var ev = new RefreshPhosphorNightVisionEvent();
         RaiseLocalEvent(viewerUid, ref ev);
-
-        if (activeNightVision is { } active)
-            ev.Entities.Add(active);
 
         if (TryPickSource(viewerUid, ev.Entities, out var source))
             SwitchOn(source, viewerUid);
         else
-            SwitchOff(soundSource: activeNightVision);
+            SwitchOff(playSound: true);
     }
 
     /// <summary>
@@ -284,6 +323,8 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
     private void SwitchOn(Entity<PhosphorNightVisionComponent> source, EntityUid viewerUid)
     {
         Settings = PhosphorNightVisionSettings.From(source.Comp);
+        _sourceUid = source;
+        _offSound = source.Comp.OffSound;
 
         if (SwitchedOn)
             return;
@@ -292,14 +333,18 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
         _audioSystem.PlayLocal(source.Comp.OnSound, source, viewerUid);
     }
 
-    private void SwitchOff(Entity<PhosphorNightVisionComponent>? soundSource)
+    private void SwitchOff(bool playSound)
     {
         if (!SwitchedOn)
             return;
 
         SetPhase(PhosphorNightVisionPhase.TakingOff);
 
-        if (soundSource is { } source)
-            _audioSystem.PlayLocal(source.Comp.OffSound, source, _playerManager.LocalEntity);
+        // From the source if it is still about, as the on sound was; else from the viewer.
+        if (playSound && _playerManager.LocalEntity is { } viewerUid)
+        {
+            var soundSource = _sourceUid is { } sourceUid && !TerminatingOrDeleted(sourceUid) ? sourceUid : viewerUid;
+            _audioSystem.PlayLocal(_offSound, soundSource, viewerUid);
+        }
     }
 }

@@ -82,6 +82,7 @@ public static class KsTguiIcons
     public const string FastForward = "\uf050";
     public const string FastBackward = "\uf049";
     public const string Undo = "\uf2ea";
+    public const string Redo = "\uf2f9";
     public const string ToggleOn = "";
     public const string ToggleOff = "";
     public const string Backward = "";
@@ -112,6 +113,10 @@ public static class KsTguiIcons
     public const string LocationArrow = "";
     public const string FileLines = "";
     public const string NoteSticky = "";
+    /// <summary>
+    ///     tgui's <c>crown</c>.
+    /// </summary>
+    public const string Crown = "\uf521";
     public const string Link = "";
     public const string Unlink = "\uf127";
     public const string FolderOpen = "\uf07c";

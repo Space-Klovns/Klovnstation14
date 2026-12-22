@@ -71,6 +71,7 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
             OnLocalRespawnTimeUpdated(_ghostRespawnSystem.LocalRespawnTime);
             OnLocalEnabledUpdated(_ghostRespawnSystem.LocalEnabled);
         }
+        OnKsMinigamesEnabledUpdated(_ksMinigamesSystem?.Enabled ?? false);
         // KS14 End
     }
 
@@ -136,6 +137,7 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
         Gui.TargetWindow.OnGhostnadoClicked += OnGhostnadoClicked;
 
         Gui.RespawnPressed += OnGhostRespawnPressed; // KS14
+        Gui.MinigamesButton.OnPressed += OnKsMinigamesPressed; // KS14
 
         UpdateGui();
     }
@@ -151,6 +153,7 @@ public sealed partial class GhostUIController : UIController, IOnSystemChanged<G
         Gui.TargetWindow.WarpClicked -= OnWarpClicked;
 
         Gui.RespawnPressed -= OnGhostRespawnPressed; // KS14
+        Gui.MinigamesButton.OnPressed -= OnKsMinigamesPressed; // KS14
 
         Gui.Hide();
     }

@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Robust.Client.Graphics;
 using Robust.Shared.Prototypes;
@@ -35,6 +36,6 @@ public sealed partial class KsVisorSystem : EntitySystem
     {
         base.Shutdown();
 
-        _overlayManager.RemoveOverlay<KsVisorOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsVisorOverlay>();
     }
 }

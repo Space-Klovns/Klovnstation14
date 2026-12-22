@@ -1,0 +1,11 @@
+ks-exfil-hud-tab = EXFIL
+ks-exfil-hud-pulse = PULSE { $time }
+ks-exfil-hud-purging = PURGE
+ks-exfil-hud-tooltip = Click to fold or unfold the exfil panel.
+ks-exfil-hud-header = Find an extraction point
+ks-exfil-hud-exit = EXFIL{ $number }
+ks-exfil-hud-name-unknown = Unexplored
+ks-exfil-hud-status-unknown = ??:??:??
+ks-exfil-hud-status-available = Available
+ks-exfil-hud-status-conditional = Conditional
+ks-exfil-hud-status-closed = Closed

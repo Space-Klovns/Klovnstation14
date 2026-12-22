@@ -20,6 +20,7 @@ public sealed partial class PlayerTabHeader : Control
         JobLabel.OnKeyBindDown += JobClicked;
         RoleTypeLabel.OnKeyBindDown += RoleTypeClicked;
         PlaytimeLabel.OnKeyBindDown += PlaytimeClicked;
+        KsIntegrityLabel.OnKeyBindDown += KsIntegrityClicked; // KS14
         Content.Client._KS14.Tgui.Admin.KsTguiTableRowLook.Attach(this, BackgroundColorPanel, striped: false, header: true); // KS14: tgui table header
     }
 
@@ -32,6 +33,7 @@ public sealed partial class PlayerTabHeader : Control
             Header.Job => JobLabel,
             Header.RoleType => RoleTypeLabel,
             Header.Playtime => PlaytimeLabel,
+            Header.KsIntegrity => KsIntegrityLabel, // KS14
             _ => throw new ArgumentOutOfRangeException(nameof(header), header, null)
         };
     }
@@ -43,6 +45,7 @@ public sealed partial class PlayerTabHeader : Control
         JobLabel.Text = Loc.GetString("player-tab-job");
         RoleTypeLabel.Text = Loc.GetString("player-tab-roletype");
         PlaytimeLabel.Text = Loc.GetString("player-tab-playtime");
+        KsIntegrityLabel.Text = Loc.GetString("ks-integrity-player-tab-header"); // KS14
     }
 
     private void HeaderClicked(GUIBoundKeyEventArgs args, Header header)
@@ -81,6 +84,13 @@ public sealed partial class PlayerTabHeader : Control
         HeaderClicked(args, Header.Playtime);
     }
 
+    // KS14 start
+    private void KsIntegrityClicked(GUIBoundKeyEventArgs args)
+    {
+        HeaderClicked(args, Header.KsIntegrity);
+    }
+    // KS14 end
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
@@ -92,6 +102,7 @@ public sealed partial class PlayerTabHeader : Control
             JobLabel.OnKeyBindDown -= JobClicked;
             RoleTypeLabel.OnKeyBindDown -= RoleTypeClicked;
             PlaytimeLabel.OnKeyBindDown -= PlaytimeClicked;
+            KsIntegrityLabel.OnKeyBindDown -= KsIntegrityClicked; // KS14
         }
     }
 
@@ -101,6 +112,7 @@ public sealed partial class PlayerTabHeader : Control
         Character,
         Job,
         RoleType,
-        Playtime
+        Playtime,
+        KsIntegrity, // KS14
     }
 }

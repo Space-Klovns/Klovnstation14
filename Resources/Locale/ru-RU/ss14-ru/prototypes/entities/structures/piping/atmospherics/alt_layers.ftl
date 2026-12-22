@@ -22,10 +22,7 @@ ent-GasPipeHalfAlt1 =
 ent-GasPipeHalfAlt2 =
     .desc = { ent-GasPipeHalf.desc }
     .suffix = { ent-GasPipeHalf.suffix }
-ent-GasPipeLayerAlt1 = { "" }
-    .desc = { "" }
-ent-GasPipeLayerAlt2 = { "" }
-    .desc = { "" }
+# KS14: GasPipeLayerAlt1/2 removed with alt_layers.yml
 ent-GasPipeSensorAlt1 = { ent-GasPipeSensor }
     .desc = { ent-GasPipeSensor.desc }
 ent-GasPipeSensorAlt2 = { ent-GasPipeSensor }

@@ -29,6 +29,10 @@ public sealed partial class KsShaderStatusEffectOverlaySystem : EntitySystem
     {
         base.Shutdown();
         RemoveOverlay();
+
+        // Only removed while the system lives, to be added again; disposed for good here.
+        _overlay?.Dispose();
+        _overlay = null;
     }
 
     private void OnDependenciesReady(IDependencyCollection dependencyCollection)

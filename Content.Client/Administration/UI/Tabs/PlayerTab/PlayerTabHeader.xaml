@@ -39,5 +39,15 @@
                Text="{Loc player-tab-playtime}"
                MouseFilter="Pass"
                ToolTip="{Loc player-tab-entry-tooltip}"/>
+        <!-- KS14 start: integrity checks -->
+        <cc:VSeparator/>
+        <Label Name="KsIntegrityLabel"
+               SizeFlagsStretchRatio="1"
+               HorizontalExpand="True"
+               ClipText="True"
+               Text="{Loc ks-integrity-player-tab-header}"
+               MouseFilter="Pass"
+               ToolTip="{Loc ks-integrity-player-tab-tooltip}"/>
+        <!-- KS14 end -->
     </BoxContainer>
 </Control>
