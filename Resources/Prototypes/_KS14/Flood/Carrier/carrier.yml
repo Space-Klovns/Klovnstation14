@@ -36,6 +36,8 @@
   - type: ActionGrant
     actions:
     - KsFloodActionRupture
+  - type: KsFloodAssignment
+    focuses: true
   - type: KsFloodForm
     form: Carrier
     hiveHelp: ks-flood-help-carrier

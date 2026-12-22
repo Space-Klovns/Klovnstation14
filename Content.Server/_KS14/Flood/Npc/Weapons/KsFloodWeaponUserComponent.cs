@@ -1,7 +1,7 @@
 using Content.Shared.Tag;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Weapons;
 
 /// <summary>
 /// A form that, when autonomous, picks up better weapons and holds its best one.
@@ -20,14 +20,4 @@ public sealed partial class KsFloodWeaponUserComponent : Component
     /// </summary>
     [DataField]
     public float PickupRange = 1.5f;
-
-    /// <summary>Distance over which a farther upgrade loses <see cref="UpgradeDistancePenalty"/>.</summary>
-    [DataField]
-    public float UpgradeDistanceRange = 10f;
-
-    /// <summary>
-    /// How much score a distant upgrade loses, out of one rank.
-    /// </summary>
-    [DataField]
-    public float UpgradeDistancePenalty = 0.2f;
 }

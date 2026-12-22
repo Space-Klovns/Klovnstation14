@@ -1,14 +1,26 @@
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
 /// What the hive has asked an autonomous form to do, and how it chooses that for this form.
-/// Added to a form the first time the hive considers it.
+/// The hive gives nothing to a form without this.
 /// </summary>
 [RegisterComponent, Access(typeof(KsFloodCoordinationSystem))]
 public sealed partial class KsFloodAssignmentComponent : Component
 {
+    /// <summary>Whether it is reserved corpses to infect.</summary>
+    [DataField]
+    public bool SeeksCorpses;
+
+    /// <summary>Whether it shares an enemy to focus on with nearby fighters.</summary>
+    [DataField]
+    public bool Focuses;
+
+    /// <summary>Whether it stands guard over overseers and growths while it has no enemy.</summary>
+    [DataField]
+    public bool Guards;
+
     /// <summary>The enemy shared with nearby fighters.</summary>
     [ViewVariables]
     public EntityUid? Focus;

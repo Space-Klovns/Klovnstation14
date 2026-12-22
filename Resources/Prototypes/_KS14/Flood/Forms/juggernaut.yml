@@ -32,6 +32,9 @@
     damage:
       types:
         Blunt: 35
+  - type: KsFloodAssignment
+    focuses: true
+    guards: true
   - type: KsFloodForm
     form: Juggernaut
     hiveHelp: ks-flood-help-juggernaut

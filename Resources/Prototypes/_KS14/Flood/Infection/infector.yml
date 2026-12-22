@@ -86,6 +86,8 @@
   - type: ActionGrant
     actions:
     - KsFloodActionReanimate
+  - type: KsFloodAssignment
+    seeksCorpses: true
   - type: KsFloodForm
     form: Infector
     hiveHelp: ks-flood-help-infector

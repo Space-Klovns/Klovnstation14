@@ -89,7 +89,7 @@
       task: KsFloodGrenadeAttack
   - tasks:
     - !type:HTNCompoundTask
-      task: KsFloodOrderedAttack
+      task: KsFloodOrderedTargetAttack
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound

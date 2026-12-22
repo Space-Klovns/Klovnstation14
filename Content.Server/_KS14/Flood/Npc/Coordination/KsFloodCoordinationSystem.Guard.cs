@@ -7,7 +7,7 @@ using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 public sealed partial class KsFloodCoordinationSystem
 {
@@ -17,9 +17,8 @@ public sealed partial class KsFloodCoordinationSystem
     private readonly HashSet<(EntityUid Grid, Vector2i Tile)> _guardSlots = new();
     private readonly Dictionary<EntityUid, int> _guardCounts = new();
 
-    // Carriers are expendable assault units, not sentries.
     private bool WantsGuardPost(Entity<KsFloodAssignmentComponent> entity)
-        => entity.Comp.Focus == null && Comp<KsFloodFormComponent>(entity).Form != KsFloodFormKind.Carrier;
+        => entity.Comp.Guards && entity.Comp.Focus == null;
 
     // Claims the post already held if it still does its job, and forgets it otherwise.
     private void KeepGuardPost(Entity<KsFloodAssignmentComponent> entity)

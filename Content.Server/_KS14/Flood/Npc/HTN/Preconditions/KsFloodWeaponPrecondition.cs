@@ -1,7 +1,8 @@
 using Content.Server.NPC;
+using Content.Server._KS14.Flood.Npc.Weapons;
 using Content.Server._KS14.NPC.HTN.Preconditions;
 
-namespace Content.Server._KS14.Flood.Npc.HTN;
+namespace Content.Server._KS14.Flood.Npc.HTN.Preconditions;
 
 /// <summary>
 /// Met if the best weapon held has at least the given rank.

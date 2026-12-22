@@ -1,6 +1,7 @@
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Melee;
 using Content.Shared.Item;
+using Content.Shared.Power.Components;
 using Content.Shared.Tag;
 using Content.Shared.Throwing;
 using Content.Shared.Trigger.Components;
@@ -8,7 +9,7 @@ using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Weapons;
 
 public sealed partial class KsFloodWeaponSystem
 {
@@ -41,7 +42,10 @@ public sealed partial class KsFloodWeaponSystem
             return KsFloodWeaponRank.None;
 
         if (HasComp<GunComponent>(itemUid))
-            return _gunSystem.GetAmmoCount(itemUid) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(itemUid) ? KsFloodWeaponRank.Gun : KsFloodWeaponRank.None;
+            return _gunSystem.GetAmmoCount(itemUid) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(itemUid) ||
+                   HasComp<BatterySelfRechargerComponent>(itemUid)
+                ? KsFloodWeaponRank.Gun
+                : KsFloodWeaponRank.None;
 
         if (_tagSystem.HasTag(itemUid, entity.Comp.GrenadeTag) && HasComp<TimerTriggerComponent>(itemUid) &&
             !HasComp<ActiveTimerTriggerComponent>(itemUid) && !HasComp<NpcThrownGrenadeComponent>(itemUid) &&
@@ -57,8 +61,7 @@ public sealed partial class KsFloodWeaponSystem
     }
 
     /// <summary>
-    /// Scores picking up an item, or 0 if it is no upgrade. A higher rank always beats a lower one; within a
-    /// rank, closer items are slightly preferred.
+    /// Scores picking up an item by its rank alone, or 0 if it is no upgrade.
     /// </summary>
     public float WeaponUpgradeScore(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
     {
@@ -71,51 +74,6 @@ public sealed partial class KsFloodWeaponSystem
         if (rank <= HeldWeaponRank(entity))
             return 0f;
 
-        var origin = _transformSystem.ToMapCoordinates(Transform(entity.Owner).Coordinates);
-        var target = _transformSystem.ToMapCoordinates(Transform(itemUid).Coordinates);
-        if (origin.MapId != target.MapId)
-            return 0f;
-
-        var distance = (origin.Position - target.Position).Length();
-        var penalty = entity.Comp.UpgradeDistancePenalty * Math.Clamp(distance / entity.Comp.UpgradeDistanceRange, 0f, 1f);
-        return ((float)rank - penalty) / (float)KsFloodWeaponRank.Gun;
-    }
-
-    /// <summary>
-    /// Picks up an upgrade in reach and makes its hand active, dropping something worse only if a hand is needed.
-    /// </summary>
-    public bool TryPickupUpgrade(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
-    {
-        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
-            !_formSystem.IsAutonomous(entity) || WeaponUpgradeScore(entity, itemUid) <= 0 ||
-            !_interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange))
-            return false;
-
-        if (!_handsSystem.TryGetEmptyHand(entity.Owner, out _))
-        {
-            // Keep the best fallback regardless of hand order. A failed pickup must not empty both hands.
-            var weaponUser = (entity.Owner, entity.Comp);
-            var lowestRank = WeaponRank(weaponUser, itemUid);
-            EntityUid? discardUid = null;
-            foreach (var heldUid in _handsSystem.EnumerateHeld(entity.Owner))
-            {
-                var rank = WeaponRank(weaponUser, heldUid);
-                if (rank >= lowestRank || !_handsSystem.CanDrop(entity.Owner, heldUid))
-                    continue;
-
-                lowestRank = rank;
-                discardUid = heldUid;
-            }
-
-            if (discardUid is not { } dropUid || !_handsSystem.TryDrop(entity.Owner, dropUid))
-                return false;
-        }
-
-        if (!_handsSystem.TryPickupAnyHand(entity.Owner, itemUid) ||
-            !_handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
-            return false;
-
-        _handsSystem.TrySetActiveHand(entity.Owner, hand);
-        return true;
+        return (float)rank / (float)KsFloodWeaponRank.Gun;
     }
 }

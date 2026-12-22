@@ -1,7 +1,8 @@
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
+using Content.Server._KS14.Flood.Npc.Abilities;
 
-namespace Content.Server._KS14.Flood.Npc.HTN;
+namespace Content.Server._KS14.Flood.Npc.Queries.Considerations;
 
 /// <summary>
 /// Only ordinary station walls with valid floor support are targets.

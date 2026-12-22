@@ -1,6 +1,6 @@
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// A form that, when autonomous, uses its actions that produce more forms.

@@ -1,8 +1,8 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.Flood.Npc;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Npc.Weapons;
 using Content.Shared.Hands.EntitySystems;
 using Robust.Shared.Prototypes;
 

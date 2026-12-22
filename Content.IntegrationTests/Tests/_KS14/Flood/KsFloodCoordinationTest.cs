@@ -1,9 +1,9 @@
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
-using Content.Server._KS14.Flood.Npc;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;

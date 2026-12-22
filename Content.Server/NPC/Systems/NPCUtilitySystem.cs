@@ -146,14 +146,12 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         var results = new Dictionary<EntityUid, float>();
         var highestScore = 0f;
 
-        blackboard.TryGetValue<EntityUid>(KsPreferredTargetKey, out var ksPreferredUid, EntityManager); // KS14
-
         foreach (var ent in ents)
         {
             if (results.Count > weh.Limit)
                 break;
 
-            var score = !ksPreferredUid.IsValid() || ent == ksPreferredUid ? 1f : KsUnpreferredWeight; // KS14: 1f -> less for all but a preferred target
+            var score = 1f;
 
             foreach (var con in weh.Considerations)
             {

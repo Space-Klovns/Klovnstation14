@@ -4,6 +4,8 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.NPC.Queries.Considerations;
+using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mobs.Components;
@@ -15,7 +17,7 @@ using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
 /// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector
@@ -39,7 +41,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     /// <summary>
     /// Blackboard key for the target the form's group focuses on.
     /// </summary>
-    public const string FocusKey = NPCUtilitySystem.KsPreferredTargetKey;
+    public const string FocusKey = KsPreferredTargetCon.PreferredTargetKey;
     /// <summary>
     /// Blackboard key for the corpse an infector has claimed.
     /// </summary>
@@ -58,7 +60,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private readonly List<(Entity<KsFloodAssignmentComponent> Entity, NPCBlackboard Board)> _corpseSeekers = new();
     private readonly Dictionary<EntityUid, int> _threatVotes = new();
     private readonly HashSet<EntityUid> _nearbyThreats = new();
-    private readonly HashSet<EntityUid> _claimedCorpses = new();
+    
+    // Corpse -> the infector it is reserved for. Rebuilt each pass.
+    private readonly Dictionary<EntityUid, EntityUid> _corpseClaims = new();
+
 
     // Gathered once per pass: looking around each form would also go through every carpet tile of a nest.
     private readonly List<EntityUid> _corpses = new();
@@ -68,11 +73,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
-        CoordinateHive();
+        if (NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
+            CoordinateHive();
     }
 
     /// <summary>
@@ -83,7 +85,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _fighters.Clear();
         _corpseSeekers.Clear();
         _threatVotes.Clear();
-        _claimedCorpses.Clear();
+        _corpseClaims.Clear();
         _guardSlots.Clear();
         _guardCounts.Clear();
 
@@ -98,7 +100,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
         _fighters.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
         foreach (var (entity, board) in _fighters)
-            AssignFocus(entity, board);
+        {
+            if (entity.Comp.Focuses)
+                AssignFocus(entity, board);
+        }
 
         // Held posts are claimed before new ones are handed out, so nobody takes one from under another.
         foreach (var (entity, _) in _fighters)
@@ -111,7 +116,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private void GatherForms()
     {
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (query.MoveNext(out var uid, out var formComponent))
+        while (query.MoveNext(out var uid, out _))
         {
             if (!_npcSystem.TryGetNpc(uid, out var npcComponent))
                 continue;
@@ -125,18 +130,18 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
                 continue;
             }
 
-            if (formComponent.Form == KsFloodFormKind.Infector)
-            {
-                _corpseSeekers.Add(((uid, EnsureComp<KsFloodAssignmentComponent>(uid)), board));
-                continue;
-            }
-
-            if (formComponent.Form is not (KsFloodFormKind.Combat or KsFloodFormKind.Juggernaut or KsFloodFormKind.Carrier))
+            if (!TryComp<KsFloodAssignmentComponent>(uid, out var assignmentComponent))
                 continue;
 
-            var assignmentComponent = EnsureComp<KsFloodAssignmentComponent>(uid);
+            if (assignmentComponent.SeeksCorpses)
+                _corpseSeekers.Add(((uid, assignmentComponent), board));
+
+            if (!assignmentComponent.Focuses && !assignmentComponent.Guards)
+                continue;
+
             _fighters.Add(((uid, assignmentComponent), board));
-            VoteForThreats((uid, assignmentComponent));
+            if (assignmentComponent.Focuses)
+                VoteForThreats((uid, assignmentComponent));
         }
     }
 

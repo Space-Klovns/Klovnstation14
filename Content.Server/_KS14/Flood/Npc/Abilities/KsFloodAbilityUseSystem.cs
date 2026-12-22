@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Utility;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Forms;
@@ -7,7 +8,7 @@ using Content.Shared.Mobs.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// Uses the production actions of autonomous forms.
@@ -36,10 +37,9 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
+        if (!NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
             return;
 
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
         _due.Clear();
         var query = EntityQueryEnumerator<KsFloodAbilityUserComponent>();
         while (query.MoveNext(out var uid, out var abilityUserComponent))
@@ -72,7 +72,9 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
                 continue;
 
             var isInfector = _hiveSystem.IsInfector(spawnEvent.Prototype);
-            if (!isInfector && !NeedsBuilder(entity))
+            if (!isInfector &&
+                ProtoMan.Index(spawnEvent.Prototype).TryGetComponent<KsFloodFormComponent>(out var spawnedComponent, Factory) &&
+                !NeedsMore(entity, spawnedComponent.Form))
                 continue;
 
             // A fresh AI waits one production cycle. Ghosts taking over the same body inherit the remaining
@@ -84,14 +86,14 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
         }
     }
 
-    private bool NeedsBuilder(Entity<KsFloodAbilityUserComponent> entity)
+    private bool NeedsMore(Entity<KsFloodAbilityUserComponent> entity, KsFloodFormKind form)
     {
         var count = 0;
         _nearbyForms.Clear();
         _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.BuilderRange, _nearbyForms);
-        foreach (var (otherUid, _) in _nearbyForms)
+        foreach (var (otherUid, formComponent) in _nearbyForms)
         {
-            if (TryComp<KsFloodFormComponent>(otherUid, out var formComponent) && formComponent.Form == KsFloodFormKind.Constructor &&
+            if (formComponent.Form == form &&
                 _mobStateSystem.IsAlive(otherUid) && ++count >= entity.Comp.NearbyBuilderLimit)
                 return false;
         }

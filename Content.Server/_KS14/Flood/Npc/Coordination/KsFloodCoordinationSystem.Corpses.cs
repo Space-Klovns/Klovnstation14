@@ -1,7 +1,7 @@
 using Content.Server.NPC;
 using Content.Shared.Humanoid;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 public sealed partial class KsFloodCoordinationSystem
 {
@@ -12,7 +12,7 @@ public sealed partial class KsFloodCoordinationSystem
         var position = _transformSystem.GetMapCoordinates(entity.Owner);
         foreach (var targetUid in _corpses)
         {
-            if (_claimedCorpses.Contains(targetUid))
+            if (_corpseClaims.ContainsKey(targetUid))
                 continue;
 
             var corpse = _transformSystem.GetMapCoordinates(targetUid);
@@ -34,7 +34,7 @@ public sealed partial class KsFloodCoordinationSystem
         }
 
         if (bestUid is { } assignedUid)
-            _claimedCorpses.Add(assignedUid);
+            _corpseClaims[assignedUid] = entity.Owner;
 
         entity.Comp.Corpse = bestUid;
         SetKey(entity, board, CorpseClaimKey, bestUid);
@@ -63,14 +63,10 @@ public sealed partial class KsFloodCoordinationSystem
         if (!_infectorSystem.IsAvailableCorpse(corpseUid))
             return false;
 
-        var query = EntityQueryEnumerator<KsFloodAssignmentComponent>();
-        while (query.MoveNext(out var claimantUid, out var assignmentComponent))
-        {
-            if (claimantUid != infectorUid && assignmentComponent.Corpse == corpseUid && CanKeepClaim(claimantUid))
-                return false;
-        }
-
-        return true;
+        // The claimant may have been given something else to do since the pass that reserved it.
+        return !_corpseClaims.TryGetValue(corpseUid, out var claimantUid) || claimantUid == infectorUid ||
+               !TryGetAssignedCorpse(claimantUid, out var claimedUid) || claimedUid != corpseUid ||
+               !CanKeepClaim(claimantUid);
     }
 
     /// <summary>

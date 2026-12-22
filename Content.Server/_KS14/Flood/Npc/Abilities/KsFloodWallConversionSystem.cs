@@ -5,7 +5,7 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// Replaces ordinary station walls with biomass. Only the server's autonomous constructor plan performs this work.

@@ -1,11 +1,13 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
+using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Server._KS14.Flood.Swarm;
-using Content.Shared._KS14.Flood.Infection;
+using Content.Server._KS14.NPC.Utility;
 using Content.Shared.Mobs.Components;
+using Content.Shared._KS14.Flood.Infection;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// Has autonomous infectors use whatever is in reach: a fallen combat form, a corpse, or another swarm.
@@ -30,10 +32,8 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
+        if (!NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
             return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
         while (query.MoveNext(out var uid, out var infectorComponent))
         {

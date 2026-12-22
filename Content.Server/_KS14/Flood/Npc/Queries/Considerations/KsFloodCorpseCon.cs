@@ -1,7 +1,8 @@
 using Content.Server.NPC;
 using Content.Server.NPC.Queries.Considerations;
+using Content.Server._KS14.Flood.Npc.Coordination;
 
-namespace Content.Server._KS14.Flood.Npc.HTN;
+namespace Content.Server._KS14.Flood.Npc.Queries.Considerations;
 
 /// <summary>
 /// An infection form can approach a dead host only if it can still latch onto it.

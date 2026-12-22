@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// A carrier that ruptures by itself next to its target while no player controls it.

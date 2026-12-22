@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Weapons;
 
 /// <summary>
 /// How good a weapon is to a Flood form. Higher values outrank lower ones.

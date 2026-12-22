@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Carrier;
@@ -9,7 +10,7 @@ using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Flood.Npc;
+namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
 /// Has autonomous carriers rupture once their target is in reach.
@@ -33,10 +34,8 @@ public sealed partial class KsFloodAutoRuptureSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
+        if (!NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
             return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodAutoRuptureComponent, KsFloodCarrierComponent>();
         while (query.MoveNext(out var uid, out var autoRuptureComponent, out var carrierComponent))
         {

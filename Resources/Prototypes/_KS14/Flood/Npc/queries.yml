@@ -28,8 +28,12 @@
     curve: !type:QuadraticCurve
       slope: 1
       exponent: 1
-  - !type:TargetAccessibleCon
-    curve: !type:BoolCurve
+  # Takes up to a fifth off a distant item: less than any rank is above the one below it.
+  - !type:TargetDistanceCon
+    curve: !type:QuadraticCurve
+      slope: -0.2
+      exponent: 1
+      yOffset: 1
 
 - type: utilityQuery
   id: KsFloodWindows
@@ -38,8 +42,14 @@
     components:
     - type: Damageable
   considerations:
-  - !type:KsFloodWindowCon
+  - !type:FitsWhitelistCon
     curve: !type:BoolCurve
+    whitelist:
+      tags:
+      - Window
+    blacklist:
+      components:
+      - KsFloodBiomass
   - !type:TargetDistanceCon
     curve: !type:PresetCurve
       preset: TargetDistance
