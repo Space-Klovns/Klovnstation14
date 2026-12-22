@@ -115,7 +115,7 @@
     - type: Cartridge
       programName: log-probe-program-name
       icon:
-        sprite: Structures/Doors/Airlocks/Standard/security.rsi
+        sprite: _KS14/Structures/Doors/Airlocks/Standard/security.rsi # KS14: added _KS14/
         state: closed
     - type: LogProbeCartridge
     - type: GuideHelp

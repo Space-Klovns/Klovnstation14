@@ -29,24 +29,29 @@
           position: "0,-0.5"
         hard: false
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/shuttle.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/shuttle.rsi # KS14: added _KS14/
     snapCardinals: false
     layers:
     - state: closed
       map: ["enum.DoorVisualLayers.Base"]
     - state: closed_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       shader: unshaded
       map: ["enum.DoorVisualLayers.BaseUnlit"]
       visible: false
     - state: welded
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.WeldableLayers.BaseWelded"]
     - state: bolted_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       shader: unshaded
       map: ["enum.DoorVisualLayers.BaseBolted"]
     - state: emergency_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.DoorVisualLayers.BaseEmergencyAccess"]
       shader: unshaded
     - state: panel_open
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
     - state: electrified_ai
       sprite: Interface/Misc/ai_hud.rsi
@@ -61,6 +66,7 @@
   - type: Wires
     layoutId: Docking
   - type: Door
+    openingAnimationTime: 1.6 # KS14: 0.8 -> 1.6, the whole opening sprite
     closeTimeTwo: 0.4
     openTimeTwo: 0.4
     crushDamage:
@@ -94,7 +100,7 @@
   suffix: Glass, Docking
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/shuttle.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/shuttle.rsi # KS14: added _KS14/
   - type: Occluder
     enabled: false
   - type: Door
@@ -122,7 +128,7 @@
     noRot: false
   - type: Rotatable
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/shuttle.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/shuttle.rsi # KS14: added _KS14/
     state: closed
     snapCardinals: false
   - type: Construction
@@ -134,18 +140,18 @@
   parent: AirlockGlassShuttle
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/shuttle_syndicate.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/shuttle_syndicate.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockShuttle
   id: AirlockShuttleSyndicate
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/shuttle_syndicate.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/shuttle_syndicate.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockShuttle
   id: AirlockShuttleXenoborg
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/shuttle_xenoborg.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/shuttle_xenoborg.rsi # KS14: added _KS14/

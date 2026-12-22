@@ -1,0 +1,62 @@
+using Content.Shared._KS14.Doors;
+using Robust.Client.GameObjects;
+using Robust.Shared.Utility;
+
+namespace Content.Client._KS14.Doors;
+
+/// <summary>
+///     Points a door's overlay layers at the effects RSI that fits its door RSI. This can't be left to YAML: a child
+///     prototype that only changes the door RSI inherits its parent's layers, and spray painting only changes the
+///     door RSI.
+/// </summary>
+public sealed partial class KsDoorEffectsSystem : EntitySystem
+{
+    [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
+
+    private static readonly ResPath EffectsDirectory = new("/Textures/_KS14/Structures/Doors/Airlocks/Effects");
+
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<KsDoorEffectsComponent> entity, ref ComponentStartup args)
+    {
+        Refresh(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Call after changing a door's base RSI.
+    /// </summary>
+    public void Refresh(Entity<SpriteComponent?> entity)
+    {
+        if (!_spriteQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
+            entity.Comp.BaseRSI is not { } doorRsi ||
+            !TryGetEffects(doorRsi.Path, out var effectsPath))
+            return;
+
+        var index = 0;
+        foreach (var layer in entity.Comp.AllLayers)
+        {
+            // Setting an RSI restarts the layer's animation, so only layers that have to change are touched.
+            if (layer.Rsi is { } layerRsi &&
+                layerRsi.Path != effectsPath &&
+                layerRsi.Path.Directory == EffectsDirectory)
+                _spriteSystem.LayerSetRsi(entity, index, effectsPath);
+
+            index++;
+        }
+    }
+
+    private bool TryGetEffects(ResPath doorRsiPath, out ResPath effectsPath)
+    {
+        foreach (var effects in ProtoMan.EnumeratePrototypes<KsDoorEffectsPrototype>())
+        {
+            if (!effects.Doors.Contains(doorRsiPath))
+                continue;
+
+            effectsPath = effects.Effects;
+            return true;
+        }
+
+        effectsPath = default;
+        return false;
+    }
+}

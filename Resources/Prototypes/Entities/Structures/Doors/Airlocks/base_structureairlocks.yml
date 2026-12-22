@@ -16,24 +16,29 @@
           "/Audio/Weapons/smash.ogg"
   - type: InteractionOutline
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/basic.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/basic.rsi # KS14: added _KS14/
     snapCardinals: true
     layers:
     - state: closed
       map: ["enum.DoorVisualLayers.Base"]
     - state: closed_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       shader: unshaded
       map: ["enum.DoorVisualLayers.BaseUnlit"]
       visible: false
     - state: welded
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.WeldableLayers.BaseWelded"]
     - state: bolted_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       shader: unshaded
       map: ["enum.DoorVisualLayers.BaseBolted"]
     - state: emergency_unlit
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.DoorVisualLayers.BaseEmergencyAccess"]
       shader: unshaded
     - state: panel_open
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.WiresVisualLayers.MaintenancePanel"]
     - state: electrified_ai
       sprite: Interface/Misc/ai_hud.rsi
@@ -46,6 +51,7 @@
       visible: false
       map: ["enum.ElectrifiedLayers.Sparks"]
     - state: sparks
+      sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects.rsi # KS14
       map: ["enum.DoorVisualLayers.BaseEmagging"]
       shader: unshaded
       visible: false
@@ -111,6 +117,7 @@
     fuel: 5
     time: 3
   - type: Airlock
+  - type: KsDoorEffects # KS14
   - type: NavMapDoor
   - type: DoorBolt
   - type: Appearance
@@ -236,7 +243,7 @@
   - type: Occluder
     enabled: false
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/glass.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/glass.rsi # KS14: added _KS14/
   - type: AnimationPlayer
   - type: Fixtures
     fixtures:
