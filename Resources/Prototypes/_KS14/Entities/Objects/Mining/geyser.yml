@@ -58,17 +58,6 @@
     useMapCoords: true
     predicted: true
 
-  # Plumbing
-  - type: PlumbingDevice
-    updateInterval: 2
-  - type: PlumbingOutlet
-  - type: NodeContainer
-    nodes:
-      outlet:
-        !type:PlumbingNode
-        nodeGroupID: Plumbing
-        pipeDirection: Fourway
-
   # Solution
   - type: Solution
     solution:
@@ -78,6 +67,7 @@
     solution: solution
 
   # Geyser
+  - type: KsLiquidPumpSource
   - type: KsScanDiscoverable
     discoveryPopupLoc: ks-specific-geyser-discovered
     trueName: ks-scan-discovered-discovered-geyser

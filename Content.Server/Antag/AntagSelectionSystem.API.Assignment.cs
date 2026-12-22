@@ -185,6 +185,11 @@ public sealed partial class AntagSelectionSystem
         if (HasComp<GhostComponent>(uid))
             return false;
 
+        // KS14 start: a body lent to a minigame player is not the player's character
+        if (HasComp<Content.Server._KS14.Minigames.TemporaryBody.KsTemporaryBodyComponent>(uid))
+            return false;
+        // KS14 end
+
         if (!def.AllowNonHumans && !HasComp<HumanoidProfileComponent>(uid))
             return false;
 

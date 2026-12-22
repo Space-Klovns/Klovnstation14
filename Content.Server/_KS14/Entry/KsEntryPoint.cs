@@ -1,6 +1,7 @@
 using Content.Server._KS14.AdminMusic;
 using Content.Server._KS14.AnnouncementWebhook;
 using Content.Server._KS14.Antag;
+using Content.Server._KS14.Integrity;
 using Content.Server._KS14.IoC;
 using Content.Server._KS14.Llm;
 using Content.Server._KS14.TTS;
@@ -25,6 +26,7 @@ internal sealed partial class KsEntryPoint : GameServer
     [Dependency] private KsVoiceLinkManager _voiceLinkManager = default!;
     [Dependency] private KsVoiceUplinkManager _voiceUplinkManager = default!;
     [Dependency] private KsTtsPreviewManager _ttsPreviewManager = default!;
+    [Dependency] private KsIntegrityServerManager _integrityManager = default!;
 
     public override void PreInit()
     {
@@ -55,6 +57,7 @@ internal sealed partial class KsEntryPoint : GameServer
         _voiceLinkManager.Initialize();
         _voiceUplinkManager.Initialize();
         _ttsPreviewManager.Initialize();
+        _integrityManager.Initialize();
     }
 
     public override void Update(ModUpdateLevel level, FrameEventArgs frameEventArgs)
@@ -68,6 +71,7 @@ internal sealed partial class KsEntryPoint : GameServer
                 _adminMusicManager.Update();
                 _llmManager.Update();
                 _ttsPreviewManager.Update();
+                _integrityManager.Update();
                 break;
         }
     }

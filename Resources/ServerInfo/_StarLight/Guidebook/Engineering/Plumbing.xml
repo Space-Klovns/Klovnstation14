@@ -9,10 +9,16 @@
   ## Getting Started
   Plumbing is built using the [color=#a4885c]RPLD[/color] (Rapid Plumbing Device), which works like an RCD but for plumbing. It can place fluid ducts and all plumbing machines (but not all machines with plumbing connectors). Select what to build from its radial menu.
 
-  All plumbing machines and ducts are [color=#a4885c]rotatable[/color]. Use the rotation key before or after placing to orient inlets and outlets correctly. Machines must be oriented so their connectors line up with adjacent ducts. Most plumbing machines are rotatable while anchored.
+  All plumbing machines and ducts are [color=#a4885c]rotatable[/color]. Use the rotation key before or after placing to orient inlets and outlets correctly. Machines must be oriented so their connectors line up with adjacent ducts.
+  <!-- KS14: machines cannot be rotated while anchored -->
+  Plumbing machines cannot be rotated while anchored.
+
+  <!-- KS14: plumbing now has three layers -->
+  Fluid ducts and plumbing machines can be placed on one of three layers: Primary, Secondary, or Tertiary. Switch the RPLD's mode to choose a layer; ducts and machines only connect to others on the same layer.
 
   ## Fluid Ducts
-  Fluid ducts are pipes that carry reagents between machines. They similar to atmos pipes, place them with the RPLD and they automatically connect to adjacent ducts and machines to form a [color=#a4885c]plumbing network[/color]. Ducts hide under floor tiles. There are four variants:
+  <!-- KS14: ducts are visible on normal tiles, not hidden under floor tiles -->
+  Fluid ducts are pipes that carry reagents between machines. They are similar to atmos pipes: place them with the RPLD and they automatically connect to adjacent ducts and machines to form a [color=#a4885c]plumbing network[/color]. Ducts are visible on the floor rather than hidden under floor tiles. There are four shapes, plus a fluid duct manifold that connects all three layers together:
 
   <Box>
     <GuideEntityEmbed Entity="GuidebookPlumbingDuctStraight" Caption="Straight"/>

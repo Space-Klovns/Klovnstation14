@@ -1,3 +1,4 @@
+using Content.Server.Station.Events;
 using Content.Shared.Maps;
 using Content.Shared.Station.Components;
 using Robust.Shared.EntitySerialization;
@@ -53,6 +54,23 @@ public sealed partial class KsExtractionRuleSystem
         hubComponent.Station = rule.Comp.HubStationUid;
 
         Log.Info($"{ToPrettyString(rule):rule} loaded its hub {hubMapId} as map {mapId}, station {rule.Comp.HubStationUid}.");
+    }
+
+    /// <summary>
+    ///     A hub station the round loaded itself: each of its grids' maps is marked a hub.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnHubStationPostInit(Entity<KsExtractionHubStationComponent> station, ref StationPostInitEvent args)
+    {
+        foreach (var gridUid in args.Station.Comp.Grids)
+        {
+            if (Transform(gridUid).MapUid is not { } mapUid || HasComp<KsExtractionHubMapComponent>(mapUid))
+                continue;
+
+            var hubComponent = EnsureComp<KsExtractionHubMapComponent>(mapUid);
+            hubComponent.GameMap = station.Comp.GameMap;
+            hubComponent.Station = station.Owner;
+        }
     }
 
     /// <summary>

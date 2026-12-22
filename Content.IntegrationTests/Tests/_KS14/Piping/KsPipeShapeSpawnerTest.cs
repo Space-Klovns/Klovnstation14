@@ -394,9 +394,9 @@ public sealed class KsPipeShapeSpawnerTest : GameTest
 
             var (blueUid, blueNode) = PipeAt(0, 1)!.Value;
             Assert.That(((IPipeNode)blueNode).Layer, Is.EqualTo(AtmosPipeLayer.Secondary));
-            server.ProtoMan.Index(HalfPipe).TryComp<AtmosPipeLayersComponent>(out var halfPipeLayers, server.EntMan.ComponentFactory);
-            Assert.That(server.System<AtmosPipeLayersSystem>().TryGetAlternativePrototype(halfPipeLayers!, AtmosPipeLayer.Secondary, out var halfPipeAlternative));
-            Assert.That(server.EntMan.GetComponent<MetaDataComponent>(blueUid).EntityPrototype?.ID, Is.EqualTo(halfPipeAlternative.Id),
+            Assert.That(server.ProtoMan.TryGetVariantCollection<EntityPrototype>(server.ProtoMan.Index(HalfPipe), out var halfPipeVariants));
+            Assert.That(halfPipeVariants, Is.Not.Null);
+            Assert.That(server.EntMan.GetComponent<MetaDataComponent>(blueUid).EntityPrototype?.ID, Is.EqualTo(halfPipeVariants![(int)AtmosPipeLayer.Secondary].Id),
                 "The layer's alternative prototype wasn't spawned.");
             Assert.That(server.EntMan.GetComponent<AtmosPipeColorComponent>(blueUid).Color, Is.EqualTo(Blue));
         });

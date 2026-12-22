@@ -102,5 +102,9 @@ public sealed partial class PlayerTabEntry : PanelContainer
         BackgroundColorPanel.PanelOverride = styleBoxFlat;
         Content.Client._KS14.Tgui.Admin.KsTguiTableRowLook.Attach(this, BackgroundColorPanel, striped, header: false); // KS14: tgui table row
         OverallPlaytimeLabel.Text = player.PlaytimeString;
+        // KS14 start: integrity checks
+        KsIntegrityLabel.Text = Content.Client._KS14.Integrity.KsIntegrityStatusLook.GetName(player.KsIntegrityStatus);
+        KsIntegrityLabel.FontColorOverride = Content.Client._KS14.Integrity.KsIntegrityStatusLook.GetColor(player.KsIntegrityStatus);
+        // KS14 end
     }
 }

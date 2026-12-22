@@ -1,5 +1,5 @@
-using Content.Client._KS14.Graphics;
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Robust.Client.Graphics;
 
 namespace Content.Client._KS14.CrewVehicle.Interior;
@@ -48,7 +48,7 @@ public sealed partial class KsCrewVehicleInteriorLightSystem : EntitySystem
         base.Shutdown();
 
         _outsideLight = null;
-        _overlayManager.KsRemoveAndDisposeOverlay<KsCrewVehicleInteriorLightOverlay>(); // disposed too, or its render targets outlive the connection
+        _overlayManager.KsRemoveAndDisposeOverlay<KsCrewVehicleInteriorLightOverlay>(); // disposed too, or its unique shader outlives the connection
     }
 
     /// <summary>

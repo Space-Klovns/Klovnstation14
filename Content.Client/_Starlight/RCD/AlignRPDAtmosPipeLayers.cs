@@ -18,7 +18,7 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 using System.Numerics;
 using static Robust.Client.Placement.PlacementManager;
-using Content.Shared.Atmos.EntitySystems;
+/* using Content.Shared.Atmos.EntitySystems; */ // KS14: removed, pipe layers now resolved via variant collection
 
 namespace Content.Client._Starlight.RCD;
 
@@ -40,7 +40,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
 
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedTransformSystem _transformSystem;
-    private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem;
+/* private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem; */ // KS14: removed, pipe layers now resolved via variant collection
     private readonly SpriteSystem _spriteSystem;
     private readonly RCDSystem _rcdSystem;
     private readonly HandsSystem _handsSystem;
@@ -52,8 +52,13 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     private const float GuideOffset = 0.21875f;
 
     private EntityCoordinates _mouseCoordsRaw = default;
-    private static AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary;
-    private static float? _currentEyeRotation = null;
+    private AtmosPipeLayer _currentLayer = AtmosPipeLayer.Primary; // KS14: per placement instance, not static
+    // KS14 start: throttle eye rotation resends
+    private static readonly TimeSpan EyeRotationResendInterval = TimeSpan.FromSeconds(0.5);
+    private float? _lastSentEyeRotation;
+    private TimeSpan _nextEyeRotationResend;
+    // KS14 end
+    /* private static float? _currentEyeRotation = null; */ // KS14: removed, the client compares against the server-confirmed rotation
     private Color _guideColor = new(0, 0, 0.5785f);
 
     public AlignRPDAtmosPipeLayers(PlacementManager pMan) : base(pMan)
@@ -63,7 +68,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         _transformSystem = _entityManager.System<SharedTransformSystem>();
         _spriteSystem = _entityManager.System<SpriteSystem>();
         _rcdSystem = _entityManager.System<RCDSystem>();
-        _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>();
+        /* _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>(); */ // KS14: removed, pipe layers now resolved via variant collection
         _handsSystem = _entityManager.System<HandsSystem>();
         ValidPlaceColor = ValidPlaceColor.WithAlpha(PlaceColorBaseAlpha);
     }
@@ -86,6 +91,11 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         if (!_handsSystem.TryGetActiveItem(player, out var heldEntity) ||
             !_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd))
             return;
+
+        // KS14 start: RPLD uses this layered placement mode too
+        if (!rcd.IsRpd && !rcd.IsRPLD)
+            return;
+        // KS14 end
 
         // Draw guide circles for each pipe layer if we are not in line/grid placing mode
         if (rcd.CurrentMode == RpdMode.Free && pManager.PlacementType == PlacementTypes.None)
@@ -197,7 +207,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         if (!_handsSystem.TryGetActiveItem(player.Value, out var heldEntity))
             return;
 
-        if (!_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd) || !rcd.IsRpd)
+        if (!_entityManager.TryGetComponent<RCDComponent>(heldEntity, out var rcd) || (!rcd.IsRpd && !rcd.IsRPLD /* KS14: RPLD layer placement */))
             return;
 
         if (!_entityManager.TryGetComponent<TransformComponent>(player.Value, out var playerXform))
@@ -244,7 +254,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             _currentLayer = newLayer;
 
         if (rcd.CurrentMode == RpdMode.Free)
-            UpdateEyeRotation(heldEntity.Value, _eyeManager.CurrentEye.Rotation);
+            UpdateEyeRotation(heldEntity.Value, rcd, _eyeManager.CurrentEye.Rotation); // KS14: compare against the synced value
 
         UpdatePlacer(_currentLayer);
     }
@@ -252,48 +262,65 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     // Since player eye rotation isn't networked and there is a comment warning against doing so,
     // we need a way of sending current eye rotation to the rpd for correct layer placement.
     // I'm sure there's a better solution for this but I haven't found it
-    private void UpdateEyeRotation(EntityUid heldEntity, Angle eyeRotation)
+    private void UpdateEyeRotation(EntityUid heldEntity, RCDComponent rcd, Angle eyeRotation)
     {
-        if (_currentEyeRotation != eyeRotation.Theta)
-        {
-            _currentEyeRotation = (float)eyeRotation.Theta;
-            _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), _currentEyeRotation));
-        }
+        // KS14 start: keep sending until the server confirms the rotation, so a new RPD or a dropped early event still works
+        var rotation = (float)eyeRotation.Theta;
+        if (rcd.LastKnownEyeRotation == rotation)
+            return;
+
+        // Send a new rotation at once; repeat an unconfirmed one at most every EyeRotationResendInterval, not every frame.
+        if (_lastSentEyeRotation == rotation && _gameTiming.RealTime < _nextEyeRotationResend)
+            return;
+
+        _lastSentEyeRotation = rotation;
+        _nextEyeRotationResend = _gameTiming.RealTime + EyeRotationResendInterval;
+        _entityNetwork.SendSystemNetworkMessage(new RPDEyeRotationEvent(_entityManager.GetNetEntity(heldEntity), rotation));
+        // KS14 end
     }
 
     private void UpdatePlacer(AtmosPipeLayer layer)
     {
-        // Try to get alternative prototypes from the entity atmos pipe layer component
+        // KS14 start: resolve pipe layer variants via variant collection
         if (pManager.CurrentPermission?.EntityType == null)
             return;
 
-        if (!_protoManager.TryIndex<EntityPrototype>(pManager.CurrentPermission.EntityType, out var currentProto))
+        // Determine the current entity prototype to be placed
+        if (!_protoManager.Resolve<EntityPrototype>(pManager.CurrentPermission.EntityType, out var currentPrototype))
             return;
 
-        if (!currentProto.TryGetComponent<AtmosPipeLayersComponent>(out var atmosPipeLayers, _entityManager.ComponentFactory))
+        // The prototype must be part of a variant collection
+        if (!_protoManager.TryGetVariantCollection<EntityPrototype>(currentPrototype, out var altPrototypes))
             return;
 
-        if (!_pipeLayersSystem.TryGetAlternativePrototype(atmosPipeLayers, layer, out var newProtoId))
+        // The target layer must be a valid index in the variant collection
+        if ((int)layer >= altPrototypes.Count)
             return;
 
-        if (_protoManager.TryIndex<EntityPrototype>(newProtoId, out var newProto))
+        // Get the entity prototype ID for the target layer
+        var newProtoId = altPrototypes[(int)layer];
+
+        // Respawning the ghost is costly, so only do it when the layer variant changes, not every frame
+        if (pManager.CurrentPermission.EntityType == newProtoId)
+            return;
+
+        if (_protoManager.Resolve(newProtoId, out var newProto))
         {
+            // KS14 end
             // Update the placed prototype
             pManager.CurrentPermission.EntityType = newProtoId;
 
-            // Update the appearance of the ghost sprite
-            if (newProto.TryGetComponent<SpriteComponent>(out var sprite, _entityManager.ComponentFactory))
-            {
-                var textures = new List<IDirectionalTextureProvider>();
+            // KS14 start: re-prepare the ghost as PlacementManager.PreparePlacement does (it is private), so the
+            // variant's ghost is a full client entity of its prototype: its own sprite, colours, NoRotation, offset
+            // and plumbing connector stubs, instead of an empty entity with bare texture layers.
+            if (pManager.CurrentPlacementOverlayEntity is { } oldGhost && !_entityManager.Deleted(oldGhost))
+                _entityManager.DeleteEntity(oldGhost);
 
-                foreach (var spriteLayer in sprite.AllLayers)
-                {
-                    if (spriteLayer.ActualRsi?.Path != null && spriteLayer.RsiState.Name != null)
-                        textures.Add(_spriteSystem.RsiStateLike(new SpriteSpecifier.Rsi(spriteLayer.ActualRsi.Path, spriteLayer.RsiState.Name)));
-                }
-
-                pManager.CurrentTextures = textures;
-            }
+            var newGhost = _entityManager.Spawn(newProtoId);
+            _entityManager.RunMapInit(newGhost, _entityManager.GetComponent<MetaDataComponent>(newGhost));
+            pManager.CurrentPlacementOverlayEntity = newGhost;
+            pManager.CurrentPrototype = newProto;
+            // KS14 end
         }
     }
 
@@ -339,7 +366,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         var target = screen.GetClickedEntity(_transformSystem.ToMapCoordinates(_mouseCoordsRaw));
 
         // Determine if the RCD operation is valid or not
-        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, target, player.Value, false))
+        if (!_rcdSystem.IsRCDOperationStillValid(heldEntity.Value, rcd, gridUid.Value, mapGrid, tile, posVector, pManager.Direction /* KS14: the ghost's direction, not the last one the server confirmed */, target, player.Value, false, _currentLayer /* KS14: check overlap on the ghost's layer */))
             return false;
 
         return true;

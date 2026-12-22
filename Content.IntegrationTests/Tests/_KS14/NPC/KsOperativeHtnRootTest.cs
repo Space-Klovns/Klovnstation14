@@ -2444,10 +2444,12 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             Assert.That(chargeSystem.TryGetCharge(mobUid, null, out var charge), "it should have a charge it can use");
             Assert.That(charge.Method, Is.EqualTo(Content.Server._KS14.NPC.Charges.NpcChargeMethod.Wired));
 
-            // Smoke and gas: the M40 and the air tank in its suit storage put it on internals, and it sees through smoke.
+            // Smoke and gas: the M40 and the air tank in its suit storage put it on internals. Smoke still blinds it, as
+            //      it does anyone: that is one of the counters to the Redacted.
             Assert.That(entManager.System<Content.Server._KS14.NPC.Internals.NpcInternalsSystem>().CanGoOnInternals(mobUid),
                 "it should be able to go on internals");
-            Assert.That(entManager.GetComponent<NpcPerceptionComponent>(mobUid).SeesThroughSmoke, "it should see through smoke");
+            Assert.That(entManager.GetComponent<NpcPerceptionComponent>(mobUid).SeesThroughSmoke, Is.False,
+                "smoke should blind it");
 
             // All black: every piece of the outfit went on.
             var inventorySystem = entManager.System<Content.Shared.Inventory.InventorySystem>();

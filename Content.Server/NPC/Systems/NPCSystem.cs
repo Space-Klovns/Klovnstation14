@@ -71,6 +71,7 @@ namespace Content.Server.NPC.Systems
         public void OnNPCMapInit(EntityUid uid, HTNComponent component, MapInitEvent args)
         {
             WakeNPC(uid, component);
+            EntityManager.System<Content.Shared.SSDIndicator.SSDIndicatorSystem>().KsMarkNpcNotSsd(uid); // KS14: an NPC is never a disconnected player, so it never SSD-sleeps
         }
 
         public void OnNPCShutdown(EntityUid uid, HTNComponent component, ref ComponentShutdown args)

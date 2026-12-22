@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Derived by Klovnstation 14 from TG nduct arm art (https://github.com/tgstation/tgstation/blob/0797cd8b58f862b195b5843c502d5bfcae3742df/icons/obj/pipes_n_cables/hydrochem/fluid_ducts.dmi), matching the fluid duct layers (tertiary, shifted 7 pixels left and down); not upstream TG.",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "ductConnector",
+      "directions": 4
+    },
+    {
+      "name": "ductConnector_connected",
+      "directions": 4
+    }
+  ]
+}

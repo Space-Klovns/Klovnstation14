@@ -3,6 +3,7 @@ using Content.Server.NodeContainer.Nodes;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.EntitySystems;
+using Content.Shared._Starlight.Atmos; // KS14
 using Content.Shared.NodeContainer;
 using Robust.Shared.Map.Components;
 
@@ -42,15 +43,15 @@ public sealed partial class AtmosPipeAppearanceSystem : SharedAtmosPipeAppearanc
 
         foreach (var node in container.Nodes.Values)
         {
-            if (node is not PipeNode)
+            if (node is not IPipeNode) // KS14: PipeNode -> IPipeNode, so plumbing ducts get connection visuals too
                 continue;
 
             anyPipeNodes = true;
 
             foreach (var connectedNode in node.ReachableNodes)
             {
-                if (connectedNode is PipeNode { } pipeNode)
-                    connected.Add((connectedNode.Owner, pipeNode.CurrentPipeLayer));
+                if (connectedNode is IPipeNode { } pipeNode) // KS14: PipeNode -> IPipeNode
+                    connected.Add((connectedNode.Owner, pipeNode.Layer)); // KS14: CurrentPipeLayer -> Layer
             }
         }
 

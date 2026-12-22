@@ -302,19 +302,33 @@ public sealed class KsRaidReinforcementTest : GameTest
             var raidMap = SComp<KsRaidMapComponent>(mapUid);
             var grid = new Entity<MapGridComponent>(raidMap.GridUid, SComp<MapGridComponent>(raidMap.GridUid));
             var tiles = SComp<KsRaidReinforcementStateComponent>(mapUid).Groups.Values.SelectMany(group => group.Rooms).SelectMany(room => room.Tiles).ToList();
-            var coordinates = Server.System<SharedMapSystem>().GridTileToLocal(grid.Owner, grid.Comp, tiles[0]);
-            var contractorUid = SEntMan.SpawnEntity(_contractor, coordinates);
-            var watchers = new List<(EntityUid Uid, System.Numerics.Vector2 Position)> { (contractorUid, coordinates.Position) };
+            var mapSystem = Server.System<SharedMapSystem>();
+            var transformSystem = Server.System<SharedTransformSystem>();
+            var contractorUid = SEntMan.SpawnEntity(_contractor, mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tiles[0]));
+            var watchers = new List<(EntityUid Uid, System.Numerics.Vector2 Position)>();
             var sightSystem = Server.System<KsRaidSightSystem>();
 
+            // A tile walled in on every side, like a freezer behind its airlock, sees no other tile at any range, so the
+            //      contractor moves on until some tile is out of its sight at the near range and in it at the far one.
             Vector2i? probe = null;
-            foreach (var tile in tiles)
+            foreach (var watchTile in tiles)
             {
-                if (!sightSystem.IsSeen(grid, tile, watchers, nearRange) && sightSystem.IsSeen(grid, tile, watchers, farRange))
+                var coordinates = mapSystem.GridTileToLocal(grid.Owner, grid.Comp, watchTile);
+                transformSystem.SetCoordinates(contractorUid, coordinates);
+                watchers.Clear();
+                watchers.Add((contractorUid, coordinates.Position));
+
+                foreach (var tile in tiles)
                 {
-                    probe = tile;
-                    break;
+                    if (!sightSystem.IsSeen(grid, tile, watchers, nearRange) && sightSystem.IsSeen(grid, tile, watchers, farRange))
+                    {
+                        probe = tile;
+                        break;
+                    }
                 }
+
+                if (probe != null)
+                    break;
             }
 
             Assert.That(probe, Is.Not.Null, "no tile is out of sight at the near range and in sight at the far one, so nothing was checked");

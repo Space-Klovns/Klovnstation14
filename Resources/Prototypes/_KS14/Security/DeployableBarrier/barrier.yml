@@ -1,0 +1,7 @@
+- type: entity
+  parent: DeployableBarrier
+  id: KsDeployableBarrierActive
+  suffix: Active
+  components:
+  - type: Lock
+    locked: true

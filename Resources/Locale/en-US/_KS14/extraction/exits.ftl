@@ -16,3 +16,6 @@ ks-extraction-crate-pad-examine = { $live ->
    *[false] The cargo pad is shut.
 }
 ks-extraction-crate-pad-slot = cradle
+ks-extraction-condition-toll = Toll
+ks-extraction-condition-power = Needs power
+ks-extraction-condition-crate = Needs crate

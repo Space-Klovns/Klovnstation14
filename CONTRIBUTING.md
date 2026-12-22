@@ -404,7 +404,7 @@ Never reparent, move a grid or delete a map from inside an engine callback (a gr
 
 ### Never leak the old entity world past a reconnect
 
-**Overlays, `Control`s and viewports outlive the entity systems across a reconnect**: a cached `_system ??= _entityManager.System<T>()` keeps the old connection's whole entity world alive and draws with it. Look the system up on each use, or resolve it in `BeforeDraw` (`KsReconnectReleasesOldWorldTest`).
+**Overlays, `Control`s and viewports outlive the entity systems across a reconnect**: a cached `_system ??= _entityManager.System<T>()` keeps the old connection's whole entity world alive and draws with it. Look the system up on each use into a local, not a field that outlives the pass. An overlay its own system removes at shutdown may resolve it in `BeforeDraw`. `KsReconnectReleasesOldWorldTest` never draws, so it can't catch a field set on the draw path (skill `engine-traps`).
 
 ## 7. Localisation
 

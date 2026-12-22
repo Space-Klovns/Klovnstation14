@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Robust.Client.Graphics;
 using Robust.Shared.Prototypes;
@@ -36,6 +37,6 @@ public sealed partial class KsMirrorOverlaySystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<KsMirrorOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsMirrorOverlay>();
     }
 }

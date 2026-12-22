@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Client._KS14.AdminMusic;
+using Content.Client._KS14.Integrity;
 using Content.Client._KS14.IoC;
 using Content.Client._KS14.Sprite;
 using Content.Client._KS14.TTS;
@@ -30,6 +31,7 @@ internal sealed partial class KsEntryPoint : GameClient
     [Dependency] private KsAdminMusicManager _adminMusicManager = default!;
     [Dependency] private KsVoiceNetManager _voiceNetManager = default!;
     [Dependency] private KsTtsPreviewManager _ttsPreviewManager = default!;
+    [Dependency] private KsIntegrityManager _integrityManager = default!;
 
     public override void PreInit()
     {
@@ -49,6 +51,7 @@ internal sealed partial class KsEntryPoint : GameClient
         _adminMusicManager.Initialise();
         _voiceNetManager.Initialize();
         _ttsPreviewManager.Initialize();
+        _integrityManager.Initialize();
     }
 
     /// <summary>
@@ -116,6 +119,9 @@ internal sealed partial class KsEntryPoint : GameClient
     public override void Update(ModUpdateLevel level, FrameEventArgs frameEventArgs)
     {
         base.Update(level, frameEventArgs);
+
+        if (level == ModUpdateLevel.FramePostEngine)
+            _integrityManager.FrameUpdate();
 
         // Before the tick, so nothing the tick runs saves a sprite's offset with what it is displaced by for the frame
         //      (KsSpriteFrameOffsetSystem). The system is looked up every time: a new connection makes new ones.

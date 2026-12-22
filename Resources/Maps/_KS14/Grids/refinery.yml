@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 11/04/2026 10:24:44
-  entityCount: 228
+  entityCount: 229
 maps: []
 grids:
 - 1
@@ -962,6 +962,13 @@ entities:
 - proto: KsGeyserCrudeOil
   entities:
   - uid: 88
+    components:
+    - type: Transform
+      parent: 1
+      pos: 2.5,9.5
+- proto: KsLiquidPump
+  entities:
+  - uid: 229
     components:
     - type: Transform
       parent: 1

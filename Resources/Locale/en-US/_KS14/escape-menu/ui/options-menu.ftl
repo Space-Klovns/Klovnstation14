@@ -16,3 +16,4 @@ ks-ui-options-action-layout-persistence = Remember action bar layout and folders
 ks-ui-options-lobby-font = Lobby font
 ks-ui-options-lobby-font-bender = Bender
 ks-ui-options-lobby-font-jura = Jura
+ks-ui-options-extraction-pulse-timer = Show the pulse timer on the exfil panel

@@ -1,4 +1,6 @@
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
+using Content.Shared.Atmos.Components; // KS14: pipe layer preservation when flipping
+using Robust.Shared.Prototypes; // KS14: pipe layer preservation when flipping
 using Content.Shared.ActionBlocker;
 using Content.Shared.Input;
 using Content.Shared.Interaction;
@@ -115,7 +117,17 @@ public sealed partial class RotatableSystem : EntitySystem
     public void Flip(EntityUid uid, FlippableComponent component)
     {
         var oldTransform = Comp<TransformComponent>(uid);
-        var entity = PredictedSpawnAtPosition(component.MirrorEntity, oldTransform.Coordinates);
+        // KS14 start: keep a layered pipe or device on its current layer when flipped
+        var mirrorPrototype = component.MirrorEntity;
+        if (TryComp<AtmosPipeLayersComponent>(uid, out var layers)
+            && ProtoMan.TryIndex(mirrorPrototype, out EntityPrototype? mirrorProto)
+            && ProtoMan.TryGetVariantCollection<EntityPrototype>(mirrorProto, out var mirrorVariants)
+            && (int) layers.CurrentPipeLayer < mirrorVariants.Count)
+        {
+            mirrorPrototype = new EntProtoId(mirrorVariants[(int) layers.CurrentPipeLayer].Id);
+        }
+        // KS14 end
+        var entity = PredictedSpawnAtPosition(mirrorPrototype, oldTransform.Coordinates);
         var newTransform = Comp<TransformComponent>(entity);
         _transform.SetLocalRotation(entity, oldTransform.LocalRotation);
         _transform.Unanchor(entity, newTransform);

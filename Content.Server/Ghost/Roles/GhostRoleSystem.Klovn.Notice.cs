@@ -17,7 +17,7 @@ public sealed partial class GhostRoleSystem
     [Dependency] private EntityQuery<KsGhostRoleNotableComponent> _notableQuery = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
 
-    private static readonly SoundSpecifier NoticeSound = new SoundPathSpecifier("/Audio/_KS14/GhostRoleNotice/ghost_role_available.ogg");
+    private static readonly SoundSpecifier NoticeSound = new SoundPathSpecifier("/Audio/_KS14/GhostSounds/ghost_role_available.ogg");
 
     /// <summary>
     ///     Roles that appeared this tick, announced in <see cref="UpdateNotices"/>. Checked a tick later rather than at
