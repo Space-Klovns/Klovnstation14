@@ -1,0 +1,135 @@
+- type: entity
+  parent: KsFloodSporousBase
+  id: KsFloodInfector
+  name: Flood infector
+  description: A skittering sac of tendrils hunting for a body to claim.
+  components:
+  - type: KsFloodForm
+    form: Infector
+    hiveHelp: ks-flood-help-infector
+  - type: KsFloodInfector
+    biteDamage:
+      types:
+        Blunt: 10
+    speciesForms:
+      Arachnid: KsFloodCombatArachnid
+      Diona: KsFloodCombatDiona
+      Dwarf: KsFloodCombatDwarf
+      Gingerbread: KsFloodCombatGingerbread
+      Moth: KsFloodCombatMoth
+      Reptilian: KsFloodCombatReptilian
+      Skeleton: KsFloodCombatSkeleton
+      SlimePerson: KsFloodCombatSlimePerson
+      Vox: KsFloodCombatVox
+      Vulpkanin: KsFloodCombatVulpkanin
+  - type: KsFloodSwarm
+  - type: KsFloodVentCrawler
+  - type: HTN
+    rootTask:
+      task: KsFloodInfectorAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      FloodLatchRange: !type:Single
+        1.25
+      FloodLatchWait: !type:Single
+        0.5
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionReanimate
+  - type: Sprite
+    sprite: _KS14/Flood/infector.rsi
+    layers:
+    - state: static
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+    - state: static
+      map:
+      - swarmSecond
+      offset: "0.25,-0.1875"
+      visible: false
+    - state: static
+      map:
+      - swarmThird
+      offset: "-0.25,-0.1875"
+      visible: false
+    - state: static
+      map:
+      - swarmFourth
+      offset: "0.25,0.1875"
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.KsFloodSwarmVisuals.Second:
+        swarmSecond:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodSwarmVisuals.Third:
+        swarmThird:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodSwarmVisuals.Fourth:
+        swarmFourth:
+          True: { visible: true }
+          False: { visible: false }
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: dead
+  - type: FireVisuals
+    normalState: infector_small
+    alternateState: infector_big
+    deadState: infector_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      5: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 5
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.18
+        density: 50
+        mask:
+        - SmallMobMask
+        layer:
+        - SmallMobLayer
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionReanimate
+  name: Reanimate combat form
+  description: Give yourself to a fallen combat form so that it may rise again.
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: dead
+  - type: InstantAction
+    event: !type:KsFloodReanimateActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodResist
+  name: Shake off infector
+  description: Tear the parasite off your body before it takes hold.
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodResistActionEvent

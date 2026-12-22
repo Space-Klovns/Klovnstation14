@@ -1,0 +1,11 @@
+- type: npcFaction
+  id: KsFlood
+  hostile:
+  - NanoTrasen
+  - Syndicate
+  - Passive
+  - PetsNT
+  - SimpleNeutral
+  - Xeno
+  - Zombie
+  - Dragon

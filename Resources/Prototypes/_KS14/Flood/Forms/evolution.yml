@@ -1,0 +1,92 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionConstructor
+  name: Evolve into a constructor
+  description: Reshape this body into a builder of the nest.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodConstructor
+      forms:
+      - Combat
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionCarrier
+  name: Evolve into a carrier
+  description: Swell this body into a living vessel for the swarm.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/carrier.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodCarrier
+      forms:
+      - Combat
+      - Constructor
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionStalker
+  name: Evolve stalker
+  description: Once the hive has grown, shed bulk on its biomass to become a swift hunter.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/combat_human.rsi
+      state: nudist
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodStalker
+      forms:
+      - Combat
+      minimumStage: 1
+      needsCarpet: true
+      needsBasicForm: true
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionVanguard
+  name: Evolve vanguard
+  description: Once the hive has matured, feed on its biomass to become a hulking defender.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/combat_human.rsi
+      state: abomination
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodVanguard
+      forms:
+      - Combat
+      minimumStage: 2
+      needsCarpet: true
+      needsBasicForm: true
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionOverseer
+  name: Become the overseer
+  description: Take up the leadership of a hive that has lost its overseer.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodOverseer
+      forms:
+      - Constructor
+      needsLeadership: true

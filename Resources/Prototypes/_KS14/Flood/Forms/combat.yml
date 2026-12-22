@@ -1,0 +1,89 @@
+- type: entity
+  abstract: true
+  parent: KsFloodBase
+  id: KsFloodCombatBase
+  name: Flood combat form
+  components:
+  - type: KsFloodForm
+    form: Combat
+  - type: KsFloodWeaponUser
+  - type: KsNpcPickyMelee
+    minimumDamage: 15
+  - type: HTN
+    rootTask:
+      task: KsFloodArmedAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      FloodGrenadeMaximum: !type:Single
+        7.0
+      FloodGrenadeRange: !type:Single
+        5.0
+      FloodGrenadeMinimum: !type:Single
+        3.0
+  - type: NpcAvoidsTileDanger
+    dangers:
+    - Blast
+    - Flash
+  - type: Sprite
+    sprite: _KS14/Flood/combat_human.rsi
+    layers:
+    - state: nudist
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: nudist
+      Dead:
+        Base: nudist_dead
+  - type: FireVisuals
+    normalState: combat_small
+    alternateState: combat_big
+    deadState: combat_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 4
+    baseSprintSpeed: 4
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
+  - type: ComplexInteraction
+  - type: Hands
+    startingHands:
+      right:
+        location: Right
+      left:
+        location: Left
+
+- type: entity
+  abstract: true
+  parent: [KsFloodCombatBase, KsFloodPlayableBase]
+  id: KsFloodCombatPlayable
+  components:
+  - type: GhostRole
+    name: ks-flood-ghost-role-combat-name
+    description: ks-flood-ghost-role-combat-description
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodCombat
+  description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
+  components:
+  - type: KsFloodBasicForm
+  - type: ActionGrant
+    actions:
+    - KsFloodActionConstructor
+    - KsFloodActionCarrier
+    - KsFloodActionStalker
+    - KsFloodActionVanguard

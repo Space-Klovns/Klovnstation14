@@ -1,0 +1,23 @@
+# Resources\Prototypes\_KS14\Flood\Forms\combat_species.yml
+ent-KsFloodCombatArachnid = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatDiona = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatDwarf = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatGingerbread = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatMonkey = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatMoth = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatReptilian = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatSkeleton = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatSlimePerson = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatVox = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }
+ent-KsFloodCombatVulpkanin = { ent-KsFloodCombat }
+    .desc = { ent-KsFloodCombat.desc }

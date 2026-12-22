@@ -1,0 +1,22 @@
+- type: entity
+  parent: MarkerBase
+  id: KsFloodSpawn
+  name: Flood outbreak spawn
+  description: A place where an outbreak can begin.
+  components:
+  - type: GhostRole
+    name: ks-flood-name
+    description: ks-flood-scout-description
+    # The scout already has a tile mover. MakeSentient would add physics and speech.
+    makeSentient: false
+    rules: ks-flood-rules
+    mindRoles:
+    - KsMindRoleFlood
+    raffle:
+      settings: default
+  - type: KsFloodOutbreak
+  - type: GhostRoleMobSpawner
+    prototype: KsFloodScout
+  - type: Sprite
+    sprite: _KS14/Flood/builder.rsi
+    state: designator

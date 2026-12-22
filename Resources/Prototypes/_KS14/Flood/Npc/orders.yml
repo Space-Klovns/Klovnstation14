@@ -1,0 +1,12 @@
+- type: htnCompound
+  id: KsFloodOrderedAttack
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MoveToCoordinatesCompound
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: OrderedTargets
+    - !type:HTNCompoundTask
+      task: MeleeAttackOrderedTargetCompound

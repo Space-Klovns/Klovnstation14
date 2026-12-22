@@ -1,0 +1,134 @@
+- type: htnCompound
+  id: KsFloodAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+# Infectors retain manual rally orders, but can also pursue unattended corpses.
+- type: htnCompound
+  id: KsFloodInfectorAssault
+  branches:
+  - preconditions:
+    - !type:BuckledPrecondition
+      isBuckled: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodLatchWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: true
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodNearbyCorpses
+        key: FloodCorpse
+        keyCoordinates: FloodCorpseCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodCorpseCoordinates
+        rangeKey: FloodLatchRange
+        requireLosForRangeCheck: true
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: false
+      - !type:KsFloodCorpsePrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodArmedAssault
+  branches:
+  # Getting out of a blast, its own grenade's included, takes priority over rallying or fighting.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodLeaveDanger
+  - preconditions:
+    - !type:KsFloodWeaponUnreadyPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodReadyWeaponOperator
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MoveToCoordinatesCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodFindWeapon
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+    tasks:
+    - !type:HTNCompoundTask
+      task: RangedCombatCompound
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Grenade
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodGrenadeAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodIdleWindow
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+# Constructors can convert existing ordinary walls only when they have no orders or combat task.
+- type: htnCompound
+  id: KsFloodConstructorAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodConvertibleWalls
+        key: FloodWallTarget
+        keyCoordinates: FloodWallCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWallCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: false
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodConvertWallOperator
+        targetKey: FloodWallTarget
+        replacement: KsFloodWall
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound

@@ -1,0 +1,70 @@
+# Hold distinct, server-selected guard posts only when not fighting or
+# following an overseer's command. Combat and leaving danger retain priority.
+- type: htnCompound
+  id: KsFloodDefend
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: FloodGuardPosition
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose
+
+# Both branches start the cooldown, so it is one roll per cooldown rather than one per plan.
+- type: htnCompound
+  id: KsFloodIdleWindow
+  branches:
+  - preconditions:
+    - !type:CooldownPrecondition
+      id: KsFloodWindowRoll
+      invert: true
+    - !type:ProbabilityPrecondition
+      probability: 25
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:CooldownOperator
+        id: KsFloodWindowRoll
+        duration: 10
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWindows
+        key: FloodWindow
+        keyCoordinates: FloodWindowCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWindowCoordinates
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:MeleeOperator
+        targetKey: FloodWindow
+      recheckPreconditions: true
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: FloodWindow
+        rangeKey: MeleeRange
+  - preconditions: # the moment passes
+    - !type:CooldownPrecondition
+      id: KsFloodWindowRoll
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:CooldownOperator
+        id: KsFloodWindowRoll
+        duration: 10

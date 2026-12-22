@@ -1,0 +1,42 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionInfectors
+  name: Spawn an infector
+  description: Bud off a small parasite to seek out hosts.
+  components:
+  - type: Action
+    useDelay: 45
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodInfector
+      forms:
+      - Constructor
+      - Overseer
+      infector: true
+
+- type: entity
+  parent: KsFloodActionInfectors
+  id: KsFloodActionInfectorsFast
+  components:
+  - type: Action
+    useDelay: 30
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionSpawnConstructor
+  name: Spawn a constructor
+  description: Shape a new builder to tend the nest.
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodConstructor
+      forms:
+      - Overseer

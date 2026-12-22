@@ -1,0 +1,61 @@
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodStalker
+  name: Flood stalker
+  description: A lean, wiry combat form that runs its prey down.
+  components:
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-stalker
+  - type: GhostRole
+    name: ks-flood-ghost-role-stalker-name
+    description: ks-flood-ghost-role-stalker-description
+  - type: Sprite
+    scale: 0.9,0.9
+    layers:
+    - state: nudist
+      color: "#A6D19A"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodVanguard
+  name: Flood vanguard
+  description: A bloated, heavy combat form that shields the hive with its bulk.
+  components:
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-vanguard
+  - type: GhostRole
+    name: ks-flood-ghost-role-vanguard-name
+    description: ks-flood-ghost-role-vanguard-description
+  - type: Sprite
+    scale: 1.15,1.15
+    layers:
+    - state: abomination
+      color: "#C4AA6B"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: abomination
+      Dead:
+        Base: abomination_dead
+  - type: FireVisuals
+    normalState: vanguard_small
+    alternateState: vanguard_big
+    deadState: vanguard_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      240: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3

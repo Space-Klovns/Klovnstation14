@@ -1,6 +1,0 @@
-- type: entity
-  parent: Smoke
-  id: KsFloodSporeCloud
-  components:
-  - type: SmokeVisuals
-    ksColor: "#D5A52E"

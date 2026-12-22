@@ -1,0 +1,60 @@
+- type: entity
+  parent: KsFloodFloorTissue
+  id: KsFloodFloor
+  name: Flood carpet
+  description: A pulsing layer of biomass that nourishes the Flood.
+  components:
+  - type: KsFloodCarpet
+  - type: Sprite
+    sprite: _KS14/Flood/floor.rsi
+    drawdepth: FloorTiles
+    state: floor
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+  - type: SpeedModifierContacts
+    walkSpeedModifier: 0.8
+    sprintSpeedModifier: 0.8
+    ignoreWhitelist:
+      components:
+      - KsFloodForm
+
+- type: entity
+  parent: KsFloodFloorTissue
+  id: KsFloodGrowth
+  name: Flood growth
+  description: A heaving mound of flesh that breeds carriers.
+  components:
+  - type: KsFloodGrowth
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: pulsating
+
+- type: entity
+  parent: KsFloodFloorTissue
+  id: KsFloodSpores
+  name: Flood spore cluster
+  description: A knot of taut sacs waiting for a careless step.
+  components:
+  - type: KsFloodSporeTrap
+  - type: StepTrigger
+    requiredTriggeredSpeed: 0
+    stepOn: true
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: spore1
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts:
+        - Destruction

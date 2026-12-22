@@ -1,0 +1,35 @@
+- type: entity
+  parent: KsFloodView
+  id: KsFloodScout
+  categories: [HideSpawnMenu, DoNotMap]
+  name: Flood outbreak scout
+  description: A disembodied presence choosing where the hive takes root.
+  components:
+  - type: KsFloodView
+    scouting: true
+  - type: Eye
+    drawFov: false
+  - type: Input
+    context: human
+  - type: Actions
+  - type: Alerts
+  - type: MindContainer
+  - type: ContentEye
+  - type: ActionGrant
+    actions:
+    - KsFloodActionPlace
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionPlace
+  name: Spawn overseer
+  description: Begin the outbreak here, well away from the crew and their eyes.
+  components:
+  - type: Action
+    checkCanInteract: false
+    checkConsciousness: false
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodPlaceActionEvent
