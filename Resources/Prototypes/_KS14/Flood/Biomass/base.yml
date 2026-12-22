@@ -1,6 +1,8 @@
 - type: entity
   abstract: true
   id: KsBaseFloodTissue
+  placement:
+    mode: SnapgridCenter
   components:
   - type: Transform
     anchored: true

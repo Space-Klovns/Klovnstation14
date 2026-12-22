@@ -21,6 +21,7 @@ using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -38,18 +39,35 @@ public abstract class KsFloodActionTest : InteractionTest
         await RunTicks(5);
     }
 
+    /// <summary>
+    /// Has the client use an action, aimed at its own coordinates if the action takes a target.
+    /// </summary>
     protected async Task RequestAction(Func<BaseActionEvent?, bool> matches)
     {
         NetEntity action = default;
+        NetCoordinates? target = null;
         await Server.WaitAssertion(() =>
         {
             var actions = SEntMan.System<SharedActionsSystem>();
             var granted = actions.GetActions(SPlayer).Single(a => matches(actions.GetEvent(a.Owner)));
             action = SEntMan.GetNetEntity(granted.Owner);
+            if (actions.GetEvent(granted.Owner) is WorldTargetActionEvent)
+                target = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
         });
-        await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(action)));
+        await RequestAction(action, target);
+    }
+
+    /// <summary>
+    /// Has the client use an action, aimed somewhere if it takes a target.
+    /// </summary>
+    protected async Task RequestAction(NetEntity action, NetCoordinates? target)
+    {
+        await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(Request(action, target)));
         await RunTicks(15);
     }
+
+    protected static RequestPerformActionEvent Request(NetEntity action, NetCoordinates? target)
+        => target is { } coordinates ? new(action, coordinates) : new(action);
 }
 
 [TestOf(typeof(KsSharedFloodFormSystem))]
@@ -148,9 +166,11 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
         await RunTicks(5);
 
         NetEntity action = default;
+        NetCoordinates target = default;
         await Server.WaitAssertion(() =>
         {
             Assert.That(Floors(SEntMan), Is.Empty);
+            target = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
             var actions = SEntMan.System<SharedActionsSystem>();
             var floor = actions.GetActions(SPlayer).Single(a =>
                 actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" });
@@ -159,8 +179,8 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
         await Client.WaitPost(() =>
         {
-            CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(action));
-            CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(action));
+            CEntMan.RaisePredictiveEvent(Request(action, target));
+            CEntMan.RaisePredictiveEvent(Request(action, target));
         });
 
         var predicted = false;

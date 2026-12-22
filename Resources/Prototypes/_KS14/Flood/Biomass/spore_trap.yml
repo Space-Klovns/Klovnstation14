@@ -3,7 +3,11 @@
   id: KsFloodSporeTrap
   name: Flood spore cluster
   description: A knot of taut sacs waiting for a careless step.
+  placement:
+    mode: PlaceFree
   components:
+  - type: Transform
+    anchored: false
   - type: Sprite
     sprite: _KS14/Flood/biomass.rsi
     drawdepth: HighFloorObjects
@@ -17,3 +21,4 @@
     infectors: 4
     crowdLimit: 2
     crowdRadius: 3
+    minSpacing: 1

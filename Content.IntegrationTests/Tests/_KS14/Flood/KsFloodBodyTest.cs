@@ -319,6 +319,7 @@ public sealed class KsFloodBodyTest : GameTest
                 Performer = constructorUid,
                 Prototype = Growth.Id,
                 CarpetAround = true,
+                Target = center,
             };
             SEntMan.EventBus.RaiseLocalEvent(constructorUid, ev);
 

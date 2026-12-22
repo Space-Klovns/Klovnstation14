@@ -23,9 +23,15 @@ public sealed partial class KsFloodTileSystem : EntitySystem
     /// Whether an entity is anchored to a floor.
     /// </summary>
     public bool IsAnchoredToFloor(EntityUid uid)
+        => Transform(uid).Anchored && IsOnFloor(uid);
+
+    /// <summary>
+    /// Whether an entity is on a grid, over a floor.
+    /// </summary>
+    public bool IsOnFloor(EntityUid uid)
     {
         var transformComponent = Transform(uid);
-        return transformComponent.Anchored && transformComponent.GridUid is { } gridUid &&
+        return transformComponent.GridUid is { } gridUid &&
                _gridQuery.TryComp(gridUid, out var gridComponent) &&
                TryGetSolidTile((gridUid, gridComponent), transformComponent.Coordinates, out _);
     }

@@ -32,4 +32,5 @@ Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 - **AI prefers guns, then grenades, then strong melee weapons**, and falls back on its natural attacks.
 - **Only idle AI constructors convert walls**, and only ordinary station walls. Reinforced walls are immune.
 - **Losing the overseer counts once its deletion has finished**, so a round cleanup never spawns a new hive.
+- **Structures are aimed, within a short reach.** Building underfoot shoved the builder off its own wall. Blocking structures are refused where any mob, alive or dead, is, so bodies are not sealed inside. Spore traps lie off the tile grid with a minimum spacing, and any living mob outside the hive sets them off.
 - **Populations, nests and traps are capped** to bound both server load and how far a neglected hive can snowball.

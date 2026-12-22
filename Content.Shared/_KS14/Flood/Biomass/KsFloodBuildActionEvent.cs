@@ -4,9 +4,9 @@ using Robust.Shared.Prototypes;
 namespace Content.Shared._KS14.Flood.Biomass;
 
 /// <summary>
-/// Grows a structure on the performer's tile, or on the tile an overseer is viewing.
+/// Grows a structure where the performer clicks, within reach of its body or of the view an overseer is using.
 /// </summary>
-public sealed partial class KsFloodBuildActionEvent : InstantActionEvent
+public sealed partial class KsFloodBuildActionEvent : WorldTargetActionEvent
 {
     /// <summary>
     /// The structure to grow.
@@ -15,7 +15,7 @@ public sealed partial class KsFloodBuildActionEvent : InstantActionEvent
     public EntProtoId<KsFloodBiomassComponent> Prototype;
 
     /// <summary>
-    /// Whether to lay carpet on the four neighbouring tiles too.
+    /// Whether to lay carpet on the four tiles next to the structure too.
     /// </summary>
     [DataField]
     public bool CarpetAround;

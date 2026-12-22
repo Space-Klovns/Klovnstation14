@@ -20,6 +20,7 @@ using Content.Shared.Movement.Systems;
 using KsFloodViewSystem = Content.Client._KS14.Flood.Overseer.KsFloodViewSystem;
 using Content.Shared.Pointing;
 using Robust.Shared;
+using Robust.Shared.Map;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
@@ -51,7 +52,10 @@ public abstract class KsFloodFeedbackTest : KsFloodActionTest
         {
             var actions = CEntMan.System<SharedActionsSystem>();
             var action = actions.GetActions(CPlayer).Single(a => matches(actions.GetEvent(a.Owner)));
-            CEntMan.RaisePredictiveEvent(new RequestPerformActionEvent(CEntMan.GetNetEntity(action.Owner)));
+            NetCoordinates? target = actions.GetEvent(action.Owner) is WorldTargetActionEvent
+                ? CEntMan.GetNetCoordinates(CEntMan.GetComponent<TransformComponent>(CPlayer).Coordinates)
+                : null;
+            CEntMan.RaisePredictiveEvent(Request(CEntMan.GetNetEntity(action.Owner), target));
             assertion(action.Comp);
         });
     }

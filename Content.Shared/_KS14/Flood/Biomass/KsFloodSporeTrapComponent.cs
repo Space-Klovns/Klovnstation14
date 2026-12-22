@@ -6,7 +6,7 @@ using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 namespace Content.Shared._KS14.Flood.Biomass;
 
 /// <summary>
-/// Swells when a living humanoid steps on it, then bursts into infectors.
+/// Swells when a living creature outside the hive steps on it, then bursts into infectors.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 [Access(typeof(KsSharedFloodSporeTrapSystem))]
@@ -61,8 +61,14 @@ public sealed partial class KsFloodSporeTrapComponent : Component
     public int CrowdLimit = 2;
 
     /// <summary>
-    /// How many tiles away other traps count towards <see cref="CrowdLimit"/>, along each axis.
+    /// How many tiles away other traps count towards <see cref="CrowdLimit"/>.
     /// </summary>
     [DataField]
-    public int CrowdRadius = 3;
+    public float CrowdRadius = 3f;
+
+    /// <summary>
+    /// How many tiles apart two traps have to lie, however few there are around.
+    /// </summary>
+    [DataField]
+    public float MinSpacing = 1f;
 }

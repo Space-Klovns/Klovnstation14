@@ -13,6 +13,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
+    [Dependency] private EntityQuery<KsFloodSporeTrapComponent> _sporeTrapQuery = default!;
 
     // A structure that seems to have lost its support is only removed if it still has none a tick later. That lets
     // its transform and grid settle.
@@ -25,7 +26,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
 
         foreach (var uid in _recheck)
         {
-            if (!TerminatingOrDeleted(uid) && !_tileSystem.IsAnchoredToFloor(uid))
+            if (!TerminatingOrDeleted(uid) && !IsSupported(uid))
                 QueueDel(uid);
         }
 
@@ -37,9 +38,20 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     private void OnMapInit(Entity<KsFloodBiomassComponent> entity, ref MapInitEvent args)
     {
         // Placed on nothing, so there is nothing to settle: dying now keeps a client from ever holding it.
-        if (!_tileSystem.IsAnchoredToFloor(entity))
+        if (!IsSupported(entity))
             QueueDel(entity);
     }
+
+    /// <summary>
+    /// Whether a structure stands on a floor, anchored to it unless it is a spore trap, which lies loose.
+    /// </summary>
+    private bool IsSupported(EntityUid uid)
+        => _sporeTrapQuery.HasComp(uid) ? _tileSystem.IsOnFloor(uid) : _tileSystem.IsAnchoredToFloor(uid);
+
+    // A grid that splits, or goes away, moves loose traps without unanchoring anything.
+    [SubscribeLocalEvent]
+    private void OnSporeTrapParentChanged(Entity<KsFloodSporeTrapComponent> entity, ref EntParentChangedMessage args)
+        => CheckLater(entity);
 
     [SubscribeLocalEvent]
     private void OnAnchorStateChanged(Entity<KsFloodBiomassComponent> entity, ref AnchorStateChangedEvent args)
@@ -62,6 +74,21 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
                 if (_biomassQuery.HasComp(anchoredUid))
                     CheckLater(anchoredUid);
             }
+
+            CheckSporeTrapsLater(args.Entity);
+        }
+    }
+
+    /// <summary>
+    /// Traps are not anchored, so no tile lists them.
+    /// </summary>
+    private void CheckSporeTrapsLater(EntityUid gridUid)
+    {
+        var query = AllEntityQuery<KsFloodSporeTrapComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.ParentUid == gridUid)
+                CheckLater(uid);
         }
     }
 

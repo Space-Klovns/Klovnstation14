@@ -9,7 +9,11 @@
     icon:
       sprite: _KS14/Flood/floor.rsi
       state: floor
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodCarpet
 
@@ -24,7 +28,11 @@
     icon:
       sprite: _KS14/Flood/biomass.rsi
       state: growth
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodGrowth
       carpetAround: true
@@ -40,7 +48,11 @@
     icon:
       sprite: _KS14/Flood/biomass.rsi
       state: spores
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodSporeTrap
 
@@ -55,7 +67,11 @@
     icon:
       sprite: _KS14/Flood/wall.rsi
       state: wall
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodWall
 
@@ -70,7 +86,11 @@
     icon:
       sprite: _KS14/Flood/membrane.rsi
       state: membrane
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodMembrane
 
@@ -85,6 +105,10 @@
     icon:
       sprite: _KS14/Flood/door.rsi
       state: closed
-  - type: InstantAction
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodDoor

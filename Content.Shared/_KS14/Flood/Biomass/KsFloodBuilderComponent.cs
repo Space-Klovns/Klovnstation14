@@ -12,4 +12,10 @@ public sealed partial class KsFloodBuilderComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan Recovery = TimeSpan.Zero;
+
+    /// <summary>
+    /// How many tiles away the form, or the view an overseer is using, may build.
+    /// </summary>
+    [DataField]
+    public float Range = 2f;
 }

@@ -61,7 +61,10 @@ public sealed partial class KsFloodAutoBuildSystem : EntitySystem
         if (_carpetSystem.IsOnCarpet(entity))
             _carpetSystem.TryLayCarpet(entity, laying);
         else if (!_carpetSystem.HasCarpetNearby(entity, laying))
+        {
+            actionEvent.Target = Transform(entity).Coordinates;
             _actionsSystem.PerformAction(entity.Owner, action.Value, actionEvent, predicted: false);
+        }
     }
 
     private bool TryGetCarpetAction(

@@ -1,11 +1,16 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.Doors.Components;
+using Content.Shared.Interaction;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -21,6 +26,9 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsSharedFloodSporeTrapSystem _sporeTrapSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
+    [Dependency] private EntityLookupSystem _lookupSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
@@ -32,6 +40,11 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     private static readonly LocId BadFloor = "ks-flood-refused-floor";
     private static readonly LocId Crowded = "ks-flood-refused-crowded";
     private static readonly LocId Occupied = "ks-flood-refused-occupied";
+    private static readonly LocId MobInTheWay = "ks-flood-refused-mob";
+    private static readonly LocId TooFar = "ks-flood-refused-far";
+    private static readonly LocId OutOfReach = "ks-flood-refused-reach";
+
+    private readonly HashSet<Entity<MobStateComponent>> _mobs = new();
 
     /// <summary>
     /// Whether an entity anchored to a tile keeps Flood structures off it.
@@ -59,51 +72,52 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         EntProtoId prototype,
         Vector2i offset,
         [NotNullWhen(true)] out EntityUid? builtUid)
-        => TryBuild(sourceUid, prototype, offset, out builtUid, out _);
-
-    private bool TryBuild(
-        EntityUid sourceUid,
-        EntProtoId prototype,
-        Vector2i offset,
-        [NotNullWhen(true)] out EntityUid? builtUid,
-        [NotNullWhen(false)] out LocId? refusal)
     {
         builtUid = null;
-        refusal = BadFloor;
         var transformComponent = Transform(sourceUid);
         if (transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return false;
 
         var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates) + offset;
-        refusal = GetBuildRefusal((gridUid, gridComponent), tile, prototype, out var needsCarpet);
-        if (refusal != null)
+        var center = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
+        if (GetBuildRefusal((gridUid, gridComponent), center, prototype, out var needsCarpet) != null)
             return false;
 
-        // Like mime walls, these anchored entities must be recreated on re-prediction. The engine removes the local
-        // copies on reconciliation.
-        var center = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
-        if (needsCarpet)
-            PredictedSpawnAtPosition(KsSharedFloodCarpetSystem.CarpetPrototype, center);
-
-        builtUid = PredictedSpawnAtPosition(prototype, center);
+        builtUid = Grow((gridUid, gridComponent), center, prototype, needsCarpet);
         return true;
     }
 
     /// <summary>
-    /// Why a structure does not fit on a tile, or null if it does.
+    /// Why a structure cannot grow at coordinates, or null if it can.
     /// </summary>
-    private LocId? GetBuildRefusal(Entity<MapGridComponent> grid, Vector2i tile, EntProtoId prototype, out bool needsCarpet)
+    /// <param name="grid">The grid to grow on.</param>
+    /// <param name="coordinates">Where on the grid, relative to it.</param>
+    /// <param name="prototype">The structure.</param>
+    /// <param name="needsCarpet">Whether carpet has to be laid under it first.</param>
+    private LocId? GetBuildRefusal(
+        Entity<MapGridComponent> grid,
+        EntityCoordinates coordinates,
+        EntProtoId prototype,
+        out bool needsCarpet)
     {
         needsCarpet = false;
-        if (!_tileSystem.TryGetSolidTile(grid, tile, out var tileRef))
+        var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, coordinates);
+        if (!_tileSystem.TryGetSolidTile(grid, tile, out _))
             return BadFloor;
 
         var entityPrototype = ProtoMan.Index(prototype);
-        if (entityPrototype.TryComp<KsFloodSporeTrapComponent>(out var sporeTrapComponent, Factory) &&
-            _sporeTrapSystem.IsCrowded(grid, tile, sporeTrapComponent))
-            return Crowded;
-
         var isCarpet = entityPrototype.HasComp<KsFloodCarpetComponent>(Factory);
+        if (entityPrototype.TryComp<KsFloodSporeTrapComponent>(out var sporeTrapComponent, Factory))
+        {
+            if (_sporeTrapSystem.IsCrowded(grid, coordinates, sporeTrapComponent))
+                return Crowded;
+        }
+        // Carpet grows under a trap; anything else would grow into it.
+        else if (!isCarpet && _sporeTrapSystem.HasTrapOnTile(grid, tile))
+        {
+            return Occupied;
+        }
+
         needsCarpet = !isCarpet;
         foreach (var anchoredUid in _mapSystem.GetAnchoredEntities(grid, grid.Comp, tile))
         {
@@ -119,7 +133,102 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
             needsCarpet = false;
         }
 
-        return null;
+        return IsBlocking(entityPrototype) && HasMob(grid, tile) ? MobInTheWay : (LocId?)null;
+    }
+
+    /// <summary>
+    /// Whether a structure would be in the way of anybody on its tile.
+    /// </summary>
+    private bool IsBlocking(EntityPrototype entityPrototype)
+    {
+        return entityPrototype.TryComp<FixturesComponent>(out var fixturesComponent, Factory) &&
+               fixturesComponent.Fixtures.Values.Any(fixture => fixture.Hard);
+    }
+
+    /// <summary>
+    /// Whether any mob, alive or dead, is on a tile.
+    /// </summary>
+    private bool HasMob(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        // Not filtered on collision: a sleeping corpse's differs between client and server.
+        _mobs.Clear();
+        _lookupSystem.GetLocalEntitiesIntersecting(grid.Owner, tile, _mobs, flags: LookupFlags.Uncontained, gridComp: grid.Comp);
+        return _mobs.Count > 0;
+    }
+
+    /// <summary>
+    /// Spawns a structure that has been found to fit, and the carpet it needs.
+    /// </summary>
+    private EntityUid Grow(Entity<MapGridComponent> grid, EntityCoordinates coordinates, EntProtoId prototype, bool needsCarpet)
+    {
+        // Like mime walls, these anchored entities must be recreated on re-prediction. The engine removes the local
+        // copies on reconciliation.
+        if (needsCarpet)
+        {
+            var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, coordinates);
+            PredictedSpawnAtPosition(KsSharedFloodCarpetSystem.CarpetPrototype, _mapSystem.GridTileToLocal(grid, grid.Comp, tile));
+        }
+
+        return PredictedSpawnAtPosition(prototype, coordinates);
+    }
+
+    /// <summary>
+    /// Grows the structure an action asked for where it was aimed, if the builder can reach there and it fits.
+    /// </summary>
+    /// <param name="entity">The builder.</param>
+    /// <param name="originUid">Where it builds from: itself, or the view it is using.</param>
+    /// <param name="ev">The action.</param>
+    /// <param name="refusal">Why nothing grew.</param>
+    private bool TryBuildAtTarget(
+        Entity<KsFloodBuilderComponent> entity,
+        EntityUid originUid,
+        KsFloodBuildActionEvent ev,
+        [NotNullWhen(false)] out LocId? refusal)
+    {
+        // The client chose the target, so range comes before any tile is looked up.
+        refusal = TooFar;
+        if (!ev.Target.IsValid(EntityManager) ||
+            !_transformSystem.InRange(Transform(originUid).Coordinates, ev.Target, entity.Comp.Range))
+            return false;
+
+        refusal = BadFloor;
+        if (_transformSystem.GetGrid(ev.Target) is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
+            return false;
+
+        Entity<MapGridComponent> grid = (gridUid, gridComponent);
+        var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, ev.Target);
+        // A spore trap lies where it was aimed; everything else fills its tile.
+        var coordinates = ProtoMan.Index(ev.Prototype).HasComp<KsFloodSporeTrapComponent>(Factory)
+            ? _transformSystem.WithEntityId(ev.Target, gridUid)
+            : _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
+
+        refusal = GetBuildRefusal(grid, coordinates, ev.Prototype.Id, out var needsCarpet);
+        if (refusal != null)
+            return false;
+
+        // A view has no body for anything to stand between. Range was checked against the click, and the middle of the
+        // clicked tile can lie most of a tile further off.
+        refusal = OutOfReach;
+        if (originUid == entity.Owner &&
+            !_interactionSystem.InRangeUnobstructed(originUid, coordinates, range: entity.Comp.Range + 1f))
+            return false;
+
+        Grow(grid, coordinates, ev.Prototype.Id, needsCarpet);
+        if (ev.CarpetAround)
+        {
+            foreach (var offset in KsFloodTileSystem.Neighbours)
+                TryBuildCarpet(grid, tile + offset);
+        }
+
+        refusal = null;
+        return true;
+    }
+
+    private void TryBuildCarpet(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var center = _mapSystem.GridTileToLocal(grid, grid.Comp, tile);
+        if (GetBuildRefusal(grid, center, KsSharedFloodCarpetSystem.CarpetPrototype, out var needsCarpet) == null)
+            Grow(grid, center, KsSharedFloodCarpetSystem.CarpetPrototype, needsCarpet);
     }
 
     [SubscribeLocalEvent]
@@ -129,19 +238,13 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
             return;
 
         // A refused structure costs nothing, so the carpet around it is not laid on its own.
-        if (!TryBuild(originUid, args.Prototype.Id, default, out _, out var refusal))
+        if (!TryBuildAtTarget(entity, originUid, args, out var refusal))
         {
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create(refusal.Value));
             return;
         }
 
         args.Handled = true;
-        if (args.CarpetAround)
-        {
-            foreach (var offset in KsFloodTileSystem.Neighbours)
-                TryBuild(originUid, KsSharedFloodCarpetSystem.CarpetPrototype, offset);
-        }
-
         StartRecovery(entity);
     }
 
