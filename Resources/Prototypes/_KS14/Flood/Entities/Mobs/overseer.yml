@@ -5,6 +5,9 @@
   components:
   - type: KsFloodForm
     form: Overseer
+  - type: KsFloodBuilder
+  - type: KsFloodAutoBuilder
+    spreadTiles: 3
   - type: Sprite
     sprite: _KS14/Flood/builder.rsi
     layers:

@@ -2,6 +2,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server.NPC;
 using Content.Shared.Humanoid;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Physics;
 using Robust.Shared.Map;

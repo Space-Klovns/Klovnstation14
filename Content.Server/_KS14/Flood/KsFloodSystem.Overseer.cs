@@ -5,6 +5,7 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Physics;
 using Content.Shared.Station.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -129,7 +130,7 @@ public sealed partial class KsFloodSystem
             }
         }
 
-        if (!OnCarpet(uid) && !Build(uid, Floor))
+        if (!CarpetSystem.IsOnCarpet(uid) && !_buildingSystem.TryBuild(uid, KsSharedFloodCarpetSystem.CarpetPrototype))
         {
             _popup.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
             return false;

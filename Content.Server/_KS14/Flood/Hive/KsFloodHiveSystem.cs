@@ -1,5 +1,6 @@
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -180,10 +181,10 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
     private int CountCarpet(Dictionary<EntityUid, KsFloodStationCarpet> stationCarpet)
     {
         var total = 0;
-        var query = EntityQueryEnumerator<KsBiomassComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var biomassComponent, out var transformComponent))
+        var query = EntityQueryEnumerator<KsFloodCarpetComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
         {
-            if (!biomassComponent.Floor || !transformComponent.Anchored || EntityManager.IsQueuedForDeletion(uid))
+            if (!transformComponent.Anchored || EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
             total++;

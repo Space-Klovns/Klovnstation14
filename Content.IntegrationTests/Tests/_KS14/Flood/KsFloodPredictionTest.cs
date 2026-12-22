@@ -13,6 +13,7 @@ using Content.Shared.Station.Components;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -55,10 +56,10 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
     private static NetEntity[] Floors(IEntityManager entities)
     {
         var floors = new List<NetEntity>();
-        var query = entities.AllEntityQueryEnumerator<KsBiomassComponent>();
-        while (query.MoveNext(out var uid, out var biomass))
+        var query = entities.AllEntityQueryEnumerator<KsFloodCarpetComponent>();
+        while (query.MoveNext(out var uid, out _))
         {
-            if (biomass.Floor && !entities.IsQueuedForDeletion(uid))
+            if (!entities.IsQueuedForDeletion(uid))
                 floors.Add(entities.GetNetEntity(uid));
         }
 
@@ -68,10 +69,10 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
     private static int CountTraps(IEntityManager entities)
     {
         var count = 0;
-        var query = entities.AllEntityQueryEnumerator<KsBiomassComponent>();
-        while (query.MoveNext(out var uid, out var biomass))
+        var query = entities.AllEntityQueryEnumerator<KsFloodSporeTrapComponent>();
+        while (query.MoveNext(out var uid, out _))
         {
-            if (biomass.Spores && !entities.IsQueuedForDeletion(uid))
+            if (!entities.IsQueuedForDeletion(uid))
                 count++;
         }
 
@@ -98,13 +99,13 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
             var actions = SEntMan.System<SharedActionsSystem>();
             action = SEntMan.GetNetEntity(actions.GetActions(SPlayer).Single(a =>
-                actions.GetEvent(a.Owner) is KsFloodActionEvent { Ability: FloodAbility.Spores }).Owner);
+                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" }).Owner);
         });
         await RunTicks(15);
 
         // Both peers know about the anchored traps. A rejected action must
         // leave the cooldown free, rather than predicting a third trap.
-        await RequestAction(ev => ev is KsFloodActionEvent { Ability: FloodAbility.Spores });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -120,7 +121,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(first));
         await RunTicks(15);
-        await RequestAction(ev => ev is KsFloodActionEvent { Ability: FloodAbility.Spores });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -148,7 +149,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
             Assert.That(Floors(SEntMan), Is.Empty);
             var actions = SEntMan.System<SharedActionsSystem>();
             var floor = actions.GetActions(SPlayer).Single(a =>
-                actions.GetEvent(a.Owner) is KsFloodActionEvent { Ability: FloodAbility.Floor });
+                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" });
             action = SEntMan.GetNetEntity(floor.Owner);
         });
 
@@ -197,7 +198,7 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(SPlayer).View, Is.Null));
 
-        await Request(FloodAbility.Floor);
+        await RequestAction(action => action is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" });
         await Request(FloodAbility.View);
         EntityUid eye = default;
         await Server.WaitAssertion(() =>
@@ -207,12 +208,9 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
             eye = view!.Value;
             Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.EqualTo(eye));
             Assert.That(SEntMan.GetComponent<RelayInputMoverComponent>(SPlayer).RelayEntity, Is.EqualTo(eye));
-            var query = SEntMan.EntityQueryEnumerator<KsBiomassComponent>();
-            while (query.MoveNext(out var uid, out var tile))
-            {
-                if (tile.Floor)
-                    SEntMan.QueueDeleteEntity(uid);
-            }
+            var query = SEntMan.EntityQueryEnumerator<KsFloodCarpetComponent>();
+            while (query.MoveNext(out var uid, out _))
+                SEntMan.QueueDeleteEntity(uid);
         });
 
         await RunTicks(Server.Timing.TickRate);
@@ -264,8 +262,8 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
             var body = ServerSession.AttachedEntity!.Value;
             Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(body).Form, Is.EqualTo(FloodForm.Overseer));
             leader = SEntMan.GetNetEntity(body);
-            var query = SEntMan.EntityQueryEnumerator<KsBiomassComponent>();
-            Assert.That(query.MoveNext(out _, out var floor) && floor.Floor, Is.True);
+            var query = SEntMan.EntityQueryEnumerator<KsFloodCarpetComponent>();
+            Assert.That(query.MoveNext(out _, out _), Is.True);
         });
         await Client.WaitAssertion(() =>
             Assert.That(ClientSession.AttachedEntity, Is.EqualTo(CEntMan.GetEntity(leader))));

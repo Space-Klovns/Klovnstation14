@@ -5,7 +5,7 @@ namespace Content.Shared._KS14.Flood;
 
 public enum FloodAbility
 {
-    Constructor, Carrier, Overseer, Rupture, Infectors, Builders, Floor, Growth, Wall, Door, Membrane, Spores, Reanimate, View, Hive, Stalker, Vanguard,
+    Constructor, Carrier, Overseer, Infectors, Builders, Reanimate, View, Hive, Stalker, Vanguard,
 }
 
 public sealed partial class KsFloodActionEvent : InstantActionEvent

@@ -5,6 +5,9 @@
   components:
   - type: KsFloodForm
     form: Constructor
+  - type: KsFloodBuilder
+    recovery: 2
+  - type: KsFloodAutoBuilder
   - type: Sprite
     sprite: _KS14/Flood/builder.rsi
     layers:

@@ -60,6 +60,18 @@
     soundHit:
       path: /Audio/_KS14/Flood/bite.ogg
 
+# Bursts into a cloud of spores.
+- type: entity
+  abstract: true
+  parent: KsFloodBase
+  id: KsFloodSporousBase
+  components:
+  - type: KsFloodSporeRelease
+    solution:
+      reagents:
+      - ReagentId: Histamine
+        Quantity: 3
+
 - type: entity
   abstract: true
   id: KsFloodPlayableBase

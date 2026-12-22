@@ -1,7 +1,7 @@
+using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.Flood.Infection;
 using Content.Server.Hands.Systems;
-using Content.Server.Atmos.EntitySystems;
-using Content.Server.Fluids.EntitySystems;
 using Content.Server.Inventory;
 using Content.Server.NPC.Systems;
 using Content.Server.NPC;
@@ -10,8 +10,6 @@ using Content.Shared.Body.Components;
 using Content.Shared.Actions.Components;
 using Content.Shared.Body;
 using Content.Shared.Buckle.Components;
-using Content.Shared.Chemistry.Components;
-using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
@@ -22,8 +20,6 @@ using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Mech.Components;
-using Content.Shared.Physics;
-using Robust.Shared.Map.Components;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -36,7 +32,6 @@ using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Audio;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -60,9 +55,10 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private AtmosphereSystem _atmos = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
-    [Dependency] private SmokeSystem _smoke = default!;
+    [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
+    [Dependency] private KsFloodBuildingSystem _buildingSystem = default!;
+    [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
     [Dependency] private NPCSystem _npc = default!;
 
     private static readonly EntProtoId Combat = "KsFloodCombat";
@@ -72,18 +68,14 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Resist = "KsFloodResist";
     private static readonly SoundSpecifier Bite = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg");
-    private static readonly SoundSpecifier Burst = new SoundPathSpecifier("/Audio/_KS14/Flood/burst.ogg");
     private static readonly DamageSpecifier LatchDamage = new() { DamageDict = { ["Blunt"] = 10 } };
 
-    private static readonly EntProtoId Smoke = "Smoke";
-    private static readonly ProtoId<ReagentPrototype> Irritant = "Histamine";
     private TimeSpan _nextUpdate;
 
     [SubscribeLocalEvent(after: [typeof(HandsSystem)])]
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
         _leadershipSystem.SilenceIfRecovering((uid, form));
-        form.NextAutoSpread = _time.CurTime + TimeSpan.FromSeconds(_random.Next(10, 21));
         form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
         // Starting hands are created at MapInit. Never leave a loose gun
         // behind if another component prevented the starting loadout.
@@ -95,21 +87,14 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             QueueDel(gun);
     }
 
-    private void ReleaseSpores(EntityCoordinates position)
-    {
-        _audio.PlayPvs(Burst, position);
-        _smoke.StartSmoke(SpawnAtPosition(Smoke, position), new Solution(Irritant, 3), 2f, 0);
-    }
-
     [SubscribeLocalEvent]
     private void OnPoint(Entity<KsFloodFormComponent> ent, ref AfterPointedAtEvent args)
     {
-        if (ent.Comp.Form == FloodForm.Overseer && State.IsAlive(ent.Owner) &&
-            !Containers.IsEntityOrParentInContainer(ent.Owner) &&
-            (ent.Comp.View is not { } view || !TerminatingOrDeleted(view) && OnCarpet(ent.Owner) && OnCarpet(view)) &&
+        if (ent.Comp.Form == FloodForm.Overseer && CanUseAbilities(ent.Owner) &&
+            TryGetAbilityOrigin(ent.AsNullable(), out var origin) &&
             HasComp<HumanoidProfileComponent>(args.Pointed) && !State.IsDead(args.Pointed) &&
-            _interaction.InRangeUnobstructed(ent.Comp.View ?? ent.Owner, args.Pointed, 15f))
-            IssueOrder(ent.Comp.View ?? ent.Owner, Transform(args.Pointed).Coordinates, args.Pointed);
+            _interaction.InRangeUnobstructed(origin, args.Pointed, 15f))
+            IssueOrder(origin, Transform(args.Pointed).Coordinates, args.Pointed);
     }
 
     [SubscribeLocalEvent]
@@ -120,12 +105,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             !State.IsAlive(ent.Owner) || EntityManager.IsQueuedForDeletion(ent.Owner))
             return;
 
-        if (ent.Comp.Form == FloodForm.Carrier)
-        {
-            args.Handled = true;
-            Rupture(ent.Owner);
-        }
-        else if (ent.Comp.Form == FloodForm.Infector)
+        if (ent.Comp.Form == FloodForm.Infector)
         {
             if (ent.Comp.Host != null)
             {
@@ -156,68 +136,13 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
             EndView(uid, form);
             _leadershipSystem.LoseOverseer();
         }
-        else if (ent.Comp.Form == FloodForm.Carrier)
-            Rupture(ent.Owner);
         else if (ent.Comp.Form == FloodForm.Infector)
         {
             Detach(ent);
-            var position = Transform(uid).Coordinates;
-            SpawnAtPosition(Remains, position);
-            ReleaseSpores(position);
+            SpawnAtPosition(Remains, Transform(uid).Coordinates);
+            _releaseSystem.ReleaseSpores(uid);
             QueueDel(uid);
         }
-    }
-
-    private void Rupture(EntityUid uid)
-    {
-        if (EntityManager.IsQueuedForDeletion(uid))
-            return;
-
-        var position = Transform(uid).Coordinates;
-        ReleaseSpores(position);
-        var count = _random.Next(6, 13);
-        if (_mind.TryGetMind(uid, out var mindId, out var mind))
-        {
-            // Preserve the player even if no more AI are allowed.
-            _mind.TransferTo(mindId, SpawnAtPosition(Infector, position), mind: mind);
-            count--;
-        }
-
-        SpawnSwarm(uid, count, scatter: true);
-        QueueDel(uid);
-    }
-
-    private int SpawnSwarm(EntityUid source, int count, bool scatter = false)
-    {
-        var total = Math.Min(count, _hiveSystem.GetRemainingCapacity(infectors: true));
-        if (total == 0)
-            return 0;
-
-        var xform = Transform(source);
-        var positions = new List<EntityCoordinates> { xform.Coordinates };
-        if (scatter && xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map))
-        {
-            var origin = MapSystem.TileIndicesFor(grid, map, xform.Coordinates);
-            for (var x = -2; x <= 2; x++)
-            for (var y = -2; y <= 2; y++)
-            {
-                var indices = origin + new Vector2i(x, y);
-                if (indices == origin || !MapSystem.TryGetTileRef(grid, map, indices, out var tile) ||
-                    tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.SmallMobMask))
-                    continue;
-
-                var center = MapSystem.GridTileToLocal(grid, map, indices);
-                if (_interaction.InRangeUnobstructed(source, center, 3f, CollisionGroup.SmallMobMask))
-                    positions.Add(center);
-            }
-
-            _random.Shuffle(positions);
-        }
-
-        for (var i = 0; i < total; i++)
-            SpawnAtPosition(Infector, positions[i % positions.Count]);
-
-        return total;
     }
 
     // Automatic scans bypass the player action dispatcher, but must obey

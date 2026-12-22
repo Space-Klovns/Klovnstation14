@@ -15,7 +15,7 @@ public sealed partial class KsFloodSystem
                 args.PushMarkup(Loc.GetString("ks-flood-swarm-count", ("count", form.Members)));
             if (form.Host is { } host && !TerminatingOrDeleted(host) && Buckle.IsBuckled(uid))
                 args.PushMarkup(Loc.GetString(State.IsDead(host) ? "ks-flood-examine-converting" : "ks-flood-examine-feeding"));
-            if (form.Reanimated && CanSeeGrowthTimer(args.Examiner))
+            if (form.Reanimated && _growthSystem.CanSeeTimer(args.Examiner))
                 args.PushMarkup(Loc.GetString("ks-flood-spent"));
         }
     }

@@ -2,7 +2,6 @@ ks-flood-countdown = A carrier will emerge in { $seconds } s.
 ks-flood-hold-offspring = Carrier release paused. This growth already has too many living offspring.
 ks-flood-hold-population = Carrier release paused. The hive has reached its population limit.
 ks-flood-hold-crowded = Carrier release paused. Move nearby Flood away to make room.
-ks-flood-hold-floor = Carrier release paused. The growth needs a solid floor.
 ks-flood-swarm-count = This swarm contains { $count } infectors.
 ks-flood-spent = This combat form has already been reanimated.
 ks-flood-examine-converting = It is converting a corpse. Kill the infector to stop the takeover.

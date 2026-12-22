@@ -1,6 +1,5 @@
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared._KS14.Flood;
@@ -47,9 +46,6 @@ public sealed partial class KsFloodFormComponent : Component
     public TimeSpan NextBuild;
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextAutoSpread;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextCombatCheck;
 
     // Server-side AI bookkeeping, not predicted or sent to clients.
@@ -69,55 +65,4 @@ public sealed partial class KsFloodHostComponent : Component
 
     [DataField]
     public EntityUid? ResistAction;
-}
-
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentPause]
-public sealed partial class KsBiomassComponent : Component
-{
-    [DataField]
-    public bool Floor;
-
-    [DataField]
-    public bool Spores;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan? BurstAt;
-
-    [DataField]
-    public EntityUid? Seed;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextSpread;
-}
-
-[Serializable, NetSerializable]
-public enum FloodSpawnHold : byte
-{
-    None,
-    Offspring,
-    Population,
-    Crowded,
-    NoFloor,
-}
-
-// Keep the networked timer and offspring list off ordinary carpet tiles.
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
-public sealed partial class KsFloodGrowthComponent : Component
-{
-    [DataField, AutoNetworkedField]
-    public FloodSpawnHold Hold;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, AutoNetworkedField]
-    public TimeSpan NextSpawn;
-
-    [DataField, AutoNetworkedField]
-    public bool Warned;
-
-    [DataField]
-    public List<EntityUid> Offspring = new();
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextGas;
-
-    public int SecondsLeft(TimeSpan now) => Math.Max(0, (int)Math.Ceiling((NextSpawn - now).TotalSeconds));
 }

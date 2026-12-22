@@ -1,0 +1,48 @@
+using Robust.Shared.Audio;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
+
+namespace Content.Shared._KS14.Flood.Biomass;
+
+/// <summary>
+/// Swells when a living humanoid steps on it, then bursts into infectors.
+/// </summary>
+[RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(KsSharedFloodSporeTrapSystem))]
+public sealed partial class KsFloodSporeTrapComponent : Component
+{
+    /// <summary>
+    /// When the trap bursts, or null while nobody has set it off.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? BurstAt;
+
+    /// <summary>
+    /// How long the trap swells before it bursts.
+    /// </summary>
+    [DataField]
+    public TimeSpan SwellTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// How many infectors it releases, as far as the hive's population cap allows.
+    /// </summary>
+    [DataField]
+    public int Infectors = 4;
+
+    /// <summary>
+    /// Played when the trap bursts.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier BurstSound = new SoundPathSpecifier("/Audio/_KS14/Flood/burst.ogg");
+
+    /// <summary>
+    /// How many traps may be within <see cref="CrowdRadius"/> of each other.
+    /// </summary>
+    [DataField]
+    public int CrowdLimit = 2;
+
+    /// <summary>
+    /// How many tiles away other traps count towards <see cref="CrowdLimit"/>, along each axis.
+    /// </summary>
+    [DataField]
+    public int CrowdRadius = 3;
+}

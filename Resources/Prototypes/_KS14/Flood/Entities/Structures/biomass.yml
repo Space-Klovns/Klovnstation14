@@ -8,6 +8,7 @@
   - type: Clickable
   - type: Physics
     bodyType: Static
+  - type: KsFloodBiomass
   - type: Damageable
     damageModifierSet: Web
   - type: Injurable
@@ -76,8 +77,7 @@
   id: KsFloodFloor
   name: Flood carpet
   components:
-  - type: KsBiomass
-    floor: true
+  - type: KsFloodCarpet
   - type: Sprite
     sprite: _KS14/Flood/floor.rsi
     drawdepth: FloorTiles
@@ -102,7 +102,6 @@
   id: KsFloodGrowth
   name: Flood growth
   components:
-  - type: KsBiomass
   - type: KsFloodGrowth
   - type: Sprite
     sprite: _KS14/Flood/biomass.rsi
@@ -114,8 +113,7 @@
   id: KsFloodSpores
   name: Flood spore cluster
   components:
-  - type: KsBiomass
-    spores: true
+  - type: KsFloodSporeTrap
   - type: StepTrigger
     requiredTriggeredSpeed: 0
     stepOn: true
@@ -137,7 +135,6 @@
   id: KsFloodWall
   name: Flood wall
   components:
-  - type: KsBiomass
   - type: Sprite
     sprite: _KS14/Flood/wall.rsi
     drawdepth: Walls
@@ -157,7 +154,6 @@
   id: KsFloodMembrane
   name: Flood membrane
   components:
-  - type: KsBiomass
   - type: Sprite
     sprite: _KS14/Flood/membrane.rsi
     drawdepth: Walls
@@ -178,7 +174,7 @@
   components:
   - type: Door
     bumpOpen: true
-  - type: KsBiomass
+  - type: KsFloodDoor
   - type: Sprite
     sprite: _KS14/Flood/door.rsi
     drawdepth: Walls

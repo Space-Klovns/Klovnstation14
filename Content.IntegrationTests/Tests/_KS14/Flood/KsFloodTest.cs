@@ -5,7 +5,10 @@ using Content.Server._KS14.Flood;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Buckle;
 using Content.Shared.Actions;
 using Content.Shared.Buckle.Components;
@@ -322,12 +325,12 @@ public sealed class KsFloodTest : GameTest
                 SSpawnAtPosition(Infector, center);
 
             var carrier = SSpawnAtPosition(Carrier, center);
-            var release = new KsFloodActionEvent { Performer = carrier, Ability = FloodAbility.Rupture };
+            var release = new KsFloodRuptureActionEvent { Performer = carrier };
             SEntMan.EventBus.RaiseLocalEvent(carrier, release);
             Assert.That(release.Handled, Is.True);
             Assert.That(CountInfectors(), Is.EqualTo(30));
 
-            var repeat = new KsFloodActionEvent { Performer = carrier, Ability = FloodAbility.Rupture };
+            var repeat = new KsFloodRuptureActionEvent { Performer = carrier };
             SEntMan.EventBus.RaiseLocalEvent(carrier, repeat);
             Assert.That(repeat.Handled, Is.False);
             Assert.That(CountInfectors(), Is.EqualTo(30));
@@ -349,7 +352,7 @@ public sealed class KsFloodTest : GameTest
             Assert.That(attempt.Continue, Is.True);
             var step = new StepTriggeredOnEvent(trap, human);
             SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
-            Assert.That(SComp<KsBiomassComponent>(trap).BurstAt, Is.Not.Null);
+            Assert.That(SComp<KsFloodSporeTrapComponent>(trap).BurstAt, Is.Not.Null);
         });
 
         await Pair.RunTicksSync(Server.Timing.TickRate);
@@ -446,6 +449,7 @@ public sealed class KsFloodTest : GameTest
     public async Task CrowdingInterruptsTheCarrierWarning()
     {
         var map = await Pair.CreateTestMap();
+        var growths = SEntMan.System<KsFloodGrowthSystem>();
         var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
         EntityUid nest = default;
         EntityUid last = default;
@@ -453,9 +457,11 @@ public sealed class KsFloodTest : GameTest
         {
             nest = SSpawnAtPosition(Growth, center);
             var growth = SComp<KsFloodGrowthComponent>(nest);
-            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.EqualTo(120));
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.EqualTo(120));
+#pragma warning disable RA0002 // Skip most of the countdown.
             growth.NextSpawn = Server.Timing.CurTime + TimeSpan.FromSeconds(1);
             growth.Warned = true;
+#pragma warning restore RA0002
             for (var i = 0; i < 3; i++)
             {
                 last = SSpawnAtPosition(Constructor, center);
@@ -467,7 +473,7 @@ public sealed class KsFloodTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var growth = SComp<KsFloodGrowthComponent>(nest);
-            Assert.That(growth.Hold, Is.EqualTo(FloodSpawnHold.Crowded));
+            Assert.That(growth.Hold, Is.EqualTo(KsFloodSpawnHold.Crowded));
             Assert.That(growth.Warned, Is.False);
             Assert.That(growth.Offspring, Is.Empty);
             SEntMan.DeleteEntity(last);
@@ -477,13 +483,15 @@ public sealed class KsFloodTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var growth = SComp<KsFloodGrowthComponent>(nest);
-            Assert.That(growth.Hold, Is.EqualTo(FloodSpawnHold.None));
+            Assert.That(growth.Hold, Is.EqualTo(KsFloodSpawnHold.None));
             Assert.That(growth.Warned, Is.True);
-            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.InRange(9, 10));
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(9, 10));
             Assert.That(growth.Offspring, Is.Empty);
 
             // Advance just the nest to the end of the replacement warning.
+#pragma warning disable RA0002
             growth.NextSpawn = Server.Timing.CurTime;
+#pragma warning restore RA0002
         });
 
         await Pair.RunTicksSync(Server.Timing.TickRate);
@@ -493,7 +501,7 @@ public sealed class KsFloodTest : GameTest
             Assert.That(growth.Offspring, Has.Count.EqualTo(1));
             Assert.That(SComp<KsFloodFormComponent>(growth.Offspring[0]).Form, Is.EqualTo(FloodForm.Carrier));
             Assert.That(growth.Warned, Is.False);
-            Assert.That(growth.SecondsLeft(Server.Timing.CurTime), Is.InRange(119, 120));
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(119, 120));
         });
     }
 

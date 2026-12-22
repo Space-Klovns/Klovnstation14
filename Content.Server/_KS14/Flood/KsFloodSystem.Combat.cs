@@ -15,6 +15,7 @@ using Content.Shared.Trigger.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -112,7 +113,7 @@ public sealed partial class KsFloodSystem
 
     internal bool IsIdleWindow(EntityUid item)
         => !TerminatingOrDeleted(item) && !EntityManager.IsQueuedForDeletion(item) &&
-           Transform(item).Anchored && _tags.HasTag(item, WindowTag) && !HasComp<KsBiomassComponent>(item);
+           Transform(item).Anchored && _tags.HasTag(item, WindowTag) && !HasComp<KsFloodBiomassComponent>(item);
 
     internal int HeldWeaponRank(EntityUid uid)
     {

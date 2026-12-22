@@ -1,10 +1,11 @@
 using System.Numerics;
+using Content.Client._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
-using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Flood;
 
@@ -17,8 +18,7 @@ public sealed partial class KsFloodGrowthOverlay : Overlay
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private KsFloodSystem _flood = default!;
-    [Dependency] private IGameTiming _time = default!;
+    [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
     [Dependency] private IResourceCache _resources = default!;
 
     private readonly List<(Vector2 Position, string Label, Color Color)> _visible = [];
@@ -29,7 +29,7 @@ public sealed partial class KsFloodGrowthOverlay : Overlay
     {
         _visible.Clear();
         if (args.ViewportControl == null || args.Viewport.Eye == null || args.MapId == MapId.Nullspace ||
-            _players.LocalEntity is not { } viewer || !_flood.CanSeeGrowthTimer(viewer))
+            _players.LocalEntity is not { } viewer || !_growthSystem.CanSeeTimer(viewer))
             return false;
 
         var matrix = args.ViewportControl.GetWorldToScreenMatrix();
@@ -45,13 +45,13 @@ public sealed partial class KsFloodGrowthOverlay : Overlay
                 continue;
 
             var position = Vector2.Transform(point.Position, matrix);
-            if (growth.Hold != FloodSpawnHold.None)
+            if (growth.Hold != KsFloodSpawnHold.None)
             {
                 _visible.Add((position, "II", Color.Orange));
                 continue;
             }
 
-            var seconds = growth.SecondsLeft(_time.CurTime);
+            var seconds = _growthSystem.GetSecondsLeft((uid, growth));
             if (!_labels.TryGetValue(seconds, out var label))
                 _labels[seconds] = label = seconds.ToString();
 

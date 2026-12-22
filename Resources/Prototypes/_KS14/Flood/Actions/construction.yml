@@ -9,8 +9,8 @@
       sprite: _KS14/Flood/floor.rsi
       state: floor
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Floor
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodFloor
 
 - type: entity
   parent: BaseAction
@@ -23,8 +23,9 @@
       sprite: _KS14/Flood/biomass.rsi
       state: pulsating
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Growth
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodGrowth
+      carpetAround: true
 
 - type: entity
   parent: BaseAction
@@ -37,8 +38,8 @@
       sprite: _KS14/Flood/wall.rsi
       state: wall
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Wall
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodWall
 
 - type: entity
   parent: BaseAction
@@ -51,8 +52,8 @@
       sprite: _KS14/Flood/door.rsi
       state: closed
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Door
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodDoor
 
 - type: entity
   parent: BaseAction
@@ -65,8 +66,8 @@
       sprite: _KS14/Flood/membrane.rsi
       state: membrane
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Membrane
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodMembrane
 
 - type: entity
   parent: BaseAction
@@ -79,5 +80,5 @@
       sprite: _KS14/Flood/biomass.rsi
       state: spore1
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Spores
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodSpores

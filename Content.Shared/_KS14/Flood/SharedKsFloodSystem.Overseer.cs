@@ -38,28 +38,6 @@ public abstract partial class SharedKsFloodSystem
     [Dependency] protected SharedTransformSystem Transforms = default!;
     [Dependency] private IGameTiming _clock = default!;
 
-    protected bool OnCarpet(EntityUid uid)
-    {
-        var xform = Transform(uid);
-        return xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var map) &&
-               HasCarpet(grid, map, MapSystem.TileIndicesFor(grid, map, xform.Coordinates));
-    }
-
-    private bool HasCarpet(EntityUid grid, MapGridComponent map, Vector2i tile)
-    {
-        if (!MapSystem.TryGetTileRef(grid, map, tile, out var floor) || floor.Tile.IsEmpty || _turf.IsSpace(floor))
-            return false;
-
-        foreach (var item in MapSystem.GetAnchoredEntities(grid, map, tile))
-        {
-            if (TryComp<KsBiomassComponent>(item, out var mass) && mass.Floor &&
-                !EntityManager.IsQueuedForDeletion(item))
-                return true;
-        }
-
-        return false;
-    }
-
     [SubscribeLocalEvent]
     private void OnViewInteract(Entity<KsFloodViewComponent> ent, ref InteractionAttemptEvent args)
     {
@@ -78,7 +56,7 @@ public abstract partial class SharedKsFloodSystem
     protected virtual bool PlaceOverseer(EntityUid uid) => false;
 
     private bool CanToggleView(EntityUid uid, KsFloodFormComponent form)
-        => form.View != null || !HasComp<RelayInputMoverComponent>(uid) && !Buckle.IsBuckled(uid) && OnCarpet(uid);
+        => form.View != null || !HasComp<RelayInputMoverComponent>(uid) && !Buckle.IsBuckled(uid) && CarpetSystem.IsOnCarpet(uid);
 
     // The body stays behind. Only the relayed mover takes tile steps, so a
     // predicted input cannot slide across a gap in the infestation.
@@ -117,13 +95,13 @@ public abstract partial class SharedKsFloodSystem
                 {
                     var xStep = new Vector2i(step.X, 0);
                     var yStep = new Vector2i(0, step.Y);
-                    var xCarpet = HasCarpet(grid, map, tile + xStep);
-                    var yCarpet = HasCarpet(grid, map, tile + yStep);
-                    if (!HasCarpet(grid, map, tile + step) || !xCarpet && !yCarpet)
+                    var xCarpet = CarpetSystem.HasCarpet((grid, map), tile + xStep);
+                    var yCarpet = CarpetSystem.HasCarpet((grid, map), tile + yStep);
+                    if (!CarpetSystem.HasCarpet((grid, map), tile + step) || !xCarpet && !yCarpet)
                         step = xCarpet ? xStep : yCarpet ? yStep : default;
                 }
 
-                if (step == default || !HasCarpet(grid, map, tile + step))
+                if (step == default || !CarpetSystem.HasCarpet((grid, map), tile + step))
                     continue;
             }
 
@@ -141,7 +119,7 @@ public abstract partial class SharedKsFloodSystem
             return;
 
         var origin = form.View ?? uid;
-        if (TerminatingOrDeleted(origin) || form.View != null && (!OnCarpet(uid) || !OnCarpet(origin)))
+        if (TerminatingOrDeleted(origin) || form.View != null && (!CarpetSystem.IsOnCarpet(uid) || !CarpetSystem.IsOnCarpet(origin)))
             return;
 
         var xform = Transform(origin);

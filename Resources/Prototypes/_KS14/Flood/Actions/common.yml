@@ -34,8 +34,7 @@
       sprite: _KS14/Flood/carrier.rsi
       state: static
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Rupture
+    event: !type:KsFloodRuptureActionEvent
 
 - type: entity
   parent: BaseAction

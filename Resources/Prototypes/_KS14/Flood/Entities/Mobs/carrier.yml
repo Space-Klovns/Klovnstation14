@@ -1,10 +1,11 @@
 - type: entity
-  parent: [KsFloodBase, KsFloodPlayableBase]
+  parent: [KsFloodSporousBase, KsFloodPlayableBase]
   id: KsFloodCarrier
   name: Flood carrier
   components:
   - type: KsFloodForm
     form: Carrier
+  - type: KsFloodCarrier
   - type: Sprite
     sprite: _KS14/Flood/carrier.rsi
     layers:

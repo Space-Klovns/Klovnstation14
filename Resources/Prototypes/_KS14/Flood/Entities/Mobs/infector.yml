@@ -1,5 +1,5 @@
 - type: entity
-  parent: KsFloodBase
+  parent: KsFloodSporousBase
   id: KsFloodInfector
   name: Flood infector
   components:
