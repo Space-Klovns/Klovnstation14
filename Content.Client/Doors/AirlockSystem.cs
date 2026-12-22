@@ -127,8 +127,7 @@ public sealed partial class AirlockSystem : SharedAirlockSystem
         switch (state)
         {
             case DoorState.Open:
-                // KS14: a layer that stays visible would play the closing lights over and over, unless DoorSystem happens to handle this event later
-                _sprite.LayerSetRsiState((uid, args.Sprite), DoorVisualLayers.BaseUnlit, comp.OpenUnlitVisible ? comp.OpenSpriteState : comp.ClosingSpriteState /* KS14: was always ClosingSpriteState */);
+                _sprite.LayerSetRsiState((uid, args.Sprite), DoorVisualLayers.BaseUnlit, comp.ClosingSpriteState);
                 _sprite.LayerSetAnimationTime((uid, args.Sprite), DoorVisualLayers.BaseUnlit, 0);
                 break;
             case DoorState.Closed:

@@ -5,7 +5,6 @@
   description: It opens, it closes, it might crush you, and there might be only space behind it.
   components:
   - type: Door
-    openingAnimationTime: 1.0 # KS14: 0.8 -> 1.0, the whole opening sprite
     crushDamage:
       types:
         Blunt: 15

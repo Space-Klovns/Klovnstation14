@@ -121,7 +121,7 @@
         path: /Audio/Machines/airlock_close.ogg
       denySound:
         path: /Audio/Machines/airlock_deny.ogg
-      openingAnimationTime: 1.2 # KS14: 0.6 -> 1.2, the whole opening sprite
+      openingAnimationTime: 0.6
       closingAnimationTime: 0.6
     - type: Weldable
       fuel: 5
@@ -269,7 +269,6 @@
       - ForceNoFixRotations # Prevent fixrotations from targeting these, since the base Firelock is targeted
     - type: Door
       occludes: false
-      openingAnimationTime: 0.6 # KS14: keep its own sprite's timing, not BaseFirelock's
       # KS14 start: thin firelocks should not crush
       performCollisionCheck: true
       forcedCollisionCheckOnClick: null

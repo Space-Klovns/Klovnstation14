@@ -23,7 +23,6 @@ namespace Content.IntegrationTests.Tests._KS14.Doors;
 [TestOf(typeof(KsDoorEffectsComponent))]
 public sealed class KsAirlockSpritesTest : GameTest
 {
-    private const string UpstreamDirectory = "/Textures/Structures/Doors/Airlocks/";
     /// <summary>
     ///     Where the fork's door sprites are, each with its overlays in an <c>Effects</c> folder.
     /// </summary>
@@ -33,8 +32,6 @@ public sealed class KsAirlockSpritesTest : GameTest
         "/Textures/_KS14/Structures/Doors/Destiny/",
     ];
 
-    private readonly EntProtoId _longOpeningAirlock = "AirlockShuttle";
-    private readonly EntProtoId _litWhenOpenAirlock = "KsAirlockDestiny";
     private readonly EntProtoId _airlock = "Airlock";
     private readonly EntProtoId _firelock = "Firelock";
 
@@ -113,7 +110,7 @@ public sealed class KsAirlockSpritesTest : GameTest
         var testMap = await Pair.CreateTestMap();
 
         var uid = EntityUid.Invalid;
-        await server.WaitPost(() => uid = SEntMan.SpawnEntity(_longOpeningAirlock, testMap.GridCoords));
+        await server.WaitPost(() => uid = SEntMan.SpawnEntity(_airlock, testMap.GridCoords));
         await Pair.RunTicksSync(5);
 
         var doorComponent = SEntMan.GetComponent<DoorComponent>(uid);
@@ -144,82 +141,59 @@ public sealed class KsAirlockSpritesTest : GameTest
     }
 
     /// <summary>
-    ///     Spray painting only changes the door's RSI, so the effects have to be pointed again.
+    ///     Spray painting only changes the door's RSI, so the effects have to be pointed again. The painted door must
+    ///     then open and close without asking its new art for a state it lacks.
     /// </summary>
     [Test]
-    [TestCase("AirlockGlass", "/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi")]
-    [TestCase("KsAirlockDestiny", "/Textures/_KS14/Structures/Doors/Destiny/Standard/command_alt.rsi")]
-    public async Task ChangingTheDoorSpriteChangesTheEffects(string airlock, string paintedDoorRsi)
-    {
-        var client = Pair.Client;
-        var prototypeManager = client.ResolveDependency<IPrototypeManager>();
-        var resourceCache = client.ResolveDependency<IResourceCache>();
-
-        await client.WaitAssertion(() =>
-        {
-            var uid = CSpawn(airlock);
-            var before = EffectsPaths(uid).Single();
-
-            var paintedRsi = resourceCache.GetResource<RSIResource>(paintedDoorRsi).RSI;
-            client.System<SpriteSystem>().SetBaseRsi(uid, paintedRsi);
-            client.System<KsDoorEffectsSystem>().Refresh(uid);
-
-            AssertOwnEffects(prototypeManager, uid, airlock);
-            Assert.That(EffectsPaths(uid).Single(), Is.Not.EqualTo(before),
-                "This test needs two styles with different effects");
-
-            CEntMan.DeleteEntity(uid);
-        });
-    }
-
-    /// <summary>
-    ///     A door whose lights stay on while it is open shows them still, not the closing animation's.
-    /// </summary>
-    [Test]
-    public async Task OpenDoorShowsItsOpenLights()
+    [TestCase("AirlockGlass", "AirlockCargoGlass", "/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi")]
+    [TestCase("KsAirlockDestiny", "KsAirlockDestinyCommandAlt", "/Textures/_KS14/Structures/Doors/Destiny/Standard/command_alt.rsi")]
+    [TestCase("AirlockLabs", "Airlock", "/Textures/_KS14/Structures/Doors/Airlocks/Standard/basic.rsi")]
+    [TestCase("AirlockLabs", "AirlockCargo", "/Textures/_KS14/Structures/Doors/Airlocks/Standard/cargo.rsi")]
+    public async Task PaintingADoorChangesItsEffects(string airlock, string style, string styleRsi)
     {
         var server = Pair.Server;
         var client = Pair.Client;
+        var prototypeManager = client.ResolveDependency<IPrototypeManager>();
         var testMap = await Pair.CreateTestMap();
 
         var uid = EntityUid.Invalid;
         await server.WaitPost(() =>
         {
-            uid = SEntMan.SpawnEntity(_litWhenOpenAirlock, testMap.GridCoords);
+            uid = SEntMan.SpawnEntity(airlock, testMap.GridCoords);
             server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
         });
         await Pair.RunTicksSync(5);
 
-        var tickRate = server.ResolveDependency<IGameTiming>().TickRate;
-        var doorComponent = SEntMan.GetComponent<DoorComponent>(uid);
-        var openingTicks = (int)((doorComponent.OpeningAnimationTime.TotalSeconds + 0.2) * tickRate);
+        var before = default(ResPath);
+        await client.WaitPost(() => before = EffectsPaths(ToClientUid(uid)).Single());
+
+        // A test client never loads a prototype's sprite, which painting copies the RSI from.
+        var resourceCache = client.ResolveDependency<IResourceCache>();
+        await client.WaitPost(() =>
+        {
+            Assert.That(prototypeManager.Index<EntityPrototype>(style).TryGetComponent<SpriteComponent>(out var styleSprite, CEntMan.ComponentFactory));
+            client.System<SpriteSystem>().SetBaseRsi((EntityUid.Invalid, styleSprite), resourceCache.GetResource<RSIResource>(styleRsi).RSI);
+        });
+
+        await server.WaitPost(() => server.System<SharedAppearanceSystem>().SetData(uid, PaintableVisuals.Prototype, style));
+        await Pair.RunTicksSync(5);
+        await client.WaitAssertion(() =>
+        {
+            AssertOwnEffects(prototypeManager, ToClientUid(uid), airlock);
+            Assert.That(EffectsPaths(ToClientUid(uid)).Single(), Is.Not.EqualTo(before),
+                "This test needs two styles with different effects");
+        });
+
+        var ticks = (int)((SEntMan.GetComponent<DoorComponent>(uid).OpeningAnimationTime.TotalSeconds + 0.5) *
+                          server.ResolveDependency<IGameTiming>().TickRate);
 
         await server.WaitPost(() => server.System<SharedDoorSystem>().StartOpening(uid));
-        await Pair.RunTicksSync(openingTicks);
+        await Pair.RunTicksSync(ticks);
+        await client.WaitAssertion(() => AssertOwnEffects(prototypeManager, ToClientUid(uid), airlock));
 
-        await AssertShowsOpenLights("once it has opened");
-
-        // Anything that changes the door's appearance sets its layers again.
-        await server.WaitPost(() => server.System<SharedAppearanceSystem>().SetData(uid, DoorVisuals.BoltLights, true));
-        await Pair.RunTicksSync(5);
-        await AssertShowsOpenLights("after its appearance changed");
-        return;
-
-        async Task AssertShowsOpenLights(string when)
-        {
-            await client.WaitAssertion(() =>
-            {
-                var clientUid = ToClientUid(uid);
-                var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
-                var spriteSystem = client.System<SpriteSystem>();
-                Assert.That(CEntMan.GetComponent<DoorComponent>(clientUid).State, Is.EqualTo(DoorState.Open));
-
-                Assert.That(spriteSystem.TryGetLayer((clientUid, spriteComponent), DoorVisualLayers.BaseUnlit, out var layer, logMissing: true));
-                var airlockComponent = CEntMan.GetComponent<AirlockComponent>(clientUid);
-                Assert.That(layer!.Visible, $"The lights are off {when}");
-                Assert.That(layer.State.Name, Is.EqualTo(airlockComponent.OpenSpriteState), when);
-            });
-        }
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartClosing(uid));
+        await Pair.RunTicksSync(ticks);
+        await client.WaitAssertion(() => AssertOwnEffects(prototypeManager, ToClientUid(uid), airlock));
     }
 
     /// <summary>
@@ -274,6 +248,47 @@ public sealed class KsAirlockSpritesTest : GameTest
                 var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
                 Assert.That(client.System<SpriteSystem>().TryGetLayer((clientUid, spriteComponent), WiresVisualLayers.MaintenancePanel, out var layer, logMissing: true));
                 Assert.That(layer!.State.Name, Is.EqualTo(expected), when);
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Nothing about an idle door is worth a light, whether it is closed or open.
+    /// </summary>
+    [Test]
+    [TestCase("AirlockLabs")]
+    [TestCase("KsAirlockDestiny")]
+    public async Task IdleDoorShowsNoLights(string airlock)
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var testMap = await Pair.CreateTestMap();
+
+        var uid = EntityUid.Invalid;
+        await server.WaitPost(() =>
+        {
+            uid = SEntMan.SpawnEntity(airlock, testMap.GridCoords);
+            server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
+        });
+        await Pair.RunTicksSync(5);
+
+        await AssertDark("closed");
+
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartOpening(uid));
+        var openingTime = SEntMan.GetComponent<DoorComponent>(uid).OpeningAnimationTime.TotalSeconds;
+        await Pair.RunTicksSync((int)((openingTime + 0.5) * server.ResolveDependency<IGameTiming>().TickRate));
+        Assert.That(SEntMan.GetComponent<DoorComponent>(uid).State, Is.EqualTo(DoorState.Open));
+        await AssertDark("open");
+        return;
+
+        async Task AssertDark(string when)
+        {
+            await client.WaitAssertion(() =>
+            {
+                var clientUid = ToClientUid(uid);
+                var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
+                Assert.That(client.System<SpriteSystem>().TryGetLayer((clientUid, spriteComponent), DoorVisualLayers.BaseUnlit, out var layer, logMissing: true));
+                Assert.That(layer!.Visible, Is.False, $"The lights are on while the door is {when}");
             });
         }
     }

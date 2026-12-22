@@ -7,8 +7,8 @@ output by hand.
 | | Upstream art | Destiny art |
 | --- | --- | --- |
 | Script | `Tools/_KS14/airlock_sprites.py` | `Tools/_KS14/destiny_doors.py` |
-| Sprites (replaced on every run) | `Textures/_KS14/Structures/Doors/Airlocks/` | `Textures/_KS14/Structures/Doors/Destiny/` |
-| Effects mapping (replaced too) | `Prototypes/_KS14/Doors/airlock_effects.yml` | `Prototypes/_KS14/Doors/destiny_effects.yml` |
+| Sprites (written by the script) | `Textures/_KS14/Structures/Doors/Airlocks/` | `Textures/_KS14/Structures/Doors/Destiny/` |
+| Effects mapping | `Prototypes/_KS14/Doors/airlock_effects.yml`, by hand | `Prototypes/_KS14/Doors/destiny_effects.yml` |
 | Entity prototypes | upstream's, repointed and marked `# KS14` | `Prototypes/_KS14/Entities/Structures/Doors/destiny_airlocks.yml`, by hand |
 
 ## Layout
@@ -20,73 +20,83 @@ output by hand.
   are pointed at theirs by `KsDoorEffectsSystem`, on startup and on repainting. This is why a door prototype only has
   to name its door RSI. `KsDoorEffectsSystem` only replaces layers whose RSI is in one of its `EffectsDirectories`.
 
-## The maintenance panel
-
-The open panel is its own layer, so it has to be told to move. An effects RSI has `panel_open` (on a closed door),
-`panel_opening`, `panel_closing` and `panel_open_door`: what is left of the panel on an open door, often nothing. The
-client uses the last one only if the RSI has it (`KsDoorEffectsSystem.HasOpenDoorPanel`). Upstream shows `panel_open`
-on open doors, which leaves it hanging in the doorway, and never moves a firelock's panel.
-
-Where the source has no sliding panel (labs), the script slides it with the left door half (`ride`). `FirelockEdge`
-has its own art and is untouched.
-
 ## Rebuilding from upstream art
 
 Needs Pillow and numpy.
 
 ```sh
-python Tools/_KS14/airlock_sprites.py --preview /some/folder
+python Tools/_KS14/airlock_sprites.py
 python Tools/_KS14/validate_rsis.py Resources/Textures/_KS14/Structures/Doors
 ```
 
-`--preview` writes a GIF per door, original on the left and result on the right.
+The script rewrites only the animated states (`opening`, `closing`, `open`, the moving `*_unlit` lights and `panel_*`)
+of the RSIs that are already there. Everything else in them was copied from upstream once: if upstream changes a still
+state, copy it over by hand. A new upstream door needs its RSI copied into the folder, overlays moved to an effects RSI,
+an entry in `airlock_effects.yml` and one in the script.
 
-The upstream textures are only read. Rerun after upstream changes them. If upstream has since rearranged its airlock
-RSIs, the script's loading has to follow; it stops if a door was added or removed.
+**The script leaves xeno and xenoborg doors alone.** Xeno doors are organic, and xenoborg's slanted pieces don't slide
+along straight axes. Their smoothed frames came from an earlier version of the script (see its git history) and are
+kept as they are, apart from hand repairs to xenoborg's seam and side glow.
 
-### How it smooths
+## How it animates
 
-Between two original frames, the panels are moved one pixel at a time and the first frame's delay is shared among the
-steps. Original frames keep their pixels and start times (the script checks this). The first closing frame is the
-exception: the steps from the open sprite come before it.
+Each entry in the script's `DOORS` describes a door as a fixed frame and panels, with how far the panels have moved in
+each upstream `opening` frame (`offsets`, in pixels). The script then:
 
-An animation is cut off at the door's `openingAnimationTime` or `closingAnimationTime`. Longer ones are compressed to
-the family's `limit` / `opening_limit`. If you raise a limit, set the same time in the prototype. Closing is kept
-short on purpose: a door blocks movement before a long closing animation would look shut.
+- draws one frame per pixel of movement, all shown for the same time; `closing` is `opening` reversed;
+- builds **each panel once**, as one picture of where it is on the closed door, from every upstream frame: each pixel
+  is what most of the frames that can show it draw there. A connected patch goes to one panel as a whole, as panels
+  have teeth that reach past a straight cut. Panels are then only slid, so their pixels can't come and go on the way;
+- keeps under the panels whatever upstream's open sprite shows that no panel accounts for, and lays that sprite over the
+  last frame;
+- treats upstream's all but invisible pixels as empty;
+- never changes a pixel of the frame, nor one on the sprite's edge that upstream draws the same in every frame;
+- moves each light, halo included, and the maintenance panel by the same offsets as the panel they are on, so neither
+  can lag behind. A lamp going under the frame fades, halo and all;
+- moves the maintenance panel in one piece, loose wires included, under the frame with its door part, and drops it
+  once nothing of it is on that part. Where upstream's `panel_open` is broken off, the art its animation draws is used.
 
-### Settings
+It **stops with an error when a generated frame's shape differs from upstream's** at the same panel position by more
+than the door's `tolerance` (`check`): a wrong offset, frame or panel shows up this way, for instance when upstream
+redraws a door. It compares shapes only, at upstream's own positions, and skips `stepped_rows`. It says nothing about
+colours, lights, the maintenance panel or the frames in between, so look at those (below).
 
-Everything per door is in `FAMILIES`, a list of doors sharing overlays and a way of moving.
+| Setting | Meaning |
+| --- | --- |
+| `motion` | `columns`, `rows` or `quadrants` |
+| `offsets` | where the panels are in each upstream frame; count them off the sprite |
+| `opening`, `closing` | seconds; how long upstream's sprite played, at most `openingAnimationTime` / `closingAnimationTime` |
+| `border` | frame widths (left, top, right, bottom) the panels slide behind |
+| `framed` | pixels that are solid and alike in every upstream frame are frame too |
+| `stepped_rows` | rows that change only on upstream frames (mining's toothed bars, the highlight inside shuttle's frame) |
+| `panel_at` | moves the maintenance panel art onto the keypad (highsec) |
+| `take_from` | build the panels from a later frame on, where the first ones are ragged (labs) |
+| `first_on_top` | the left panel overlaps the right one, which is otherwise drawn on top (labs) |
+| `underglow` | the lights include a glow that never moves |
+| `panel_gone` | drop the maintenance panel once less than this share of it is left (shuttle's wire stubs) |
+| `tolerance` | pixels of shape a frame may differ from upstream's; the script prints each door's figure |
+| `RECOLOURED` | doors whose moving frames are repainted in the closed sprite's colours |
 
-| Setting | Meaning | Reach for it when |
-| --- | --- | --- |
-| `motion` | `columns`, `rows`, `quadrants`, or `wipe` (a hole growing, for shapes that don't slide) | adding a door |
-| `framed` | the panels slide behind a fixed frame, which the `open` sprite shows | panels smear into the frame |
-| `jamb` | border widths (left, top, right, bottom) that only change on original frames | the frame, a fixed lamp or a differently moving part flickers |
-| `shade_from_open` | in-betweens take their colours from the more open frame | edge shading or seam lines double up |
-| `limit`, `opening_limit` | longest animation, in seconds | see above |
-| `RECOLOURED` | doors whose moving frames are repainted in the closed sprite's colours | a door changes colour when it starts moving |
+The client only reads the animation times. When a door starts and stops blocking movement is set by `openTimeOne` and
+friends, so a longer animation makes a door look closed after it can be walked through.
 
-The open maintenance panel is moved by its own motion, not the door's (`glide`). Lights are moved whole (`follow`,
-`moving_lights`), except where a panel seam runs through a long one.
+## Lights
 
-### Check the result by eye
+A door's lights glow only while something is happening: it moves, denies, is bolted or has emergency access. Nothing
+stays lit on an idle door, closed or open. A light strip that is always visible is drawn unlit, in the door's own art.
 
-The script's own check covers original frames only, so every fault so far was in the frames in between. Render each
-new frame enlarged, over a bright background, with and without the `_unlit` and `panel_*` overlays, and look for:
+## The maintenance panel on an open door
 
-- pixels missing from lights, or lights blinking off for a frame (counting lit pixels against the two original frames
-  around each in-between finds most of these);
-- the door frame changing, or specks appearing beside it;
-- doubled lines along the gap;
-- a panel overlay breaking into pieces.
+The panel is its own layer. An effects RSI has `panel_open` (on a closed door), `panel_opening`, `panel_closing` and
+`panel_open_door`: what is left of the panel on an open door, often nothing. The client uses the last one only if the
+RSI has it (`KsDoorEffectsSystem.HasOpenDoorPanel`). Upstream shows `panel_open` on open doors, which leaves it hanging
+in the doorway, and never moves a firelock's panel. `FirelockEdge` has its own art and is untouched.
 
-### Left as it is
+## Check the result by eye
 
-- Xeno doors are organic shapes, and xenoborg panels don't slide cleanly, so parts still jump.
-- Some upstream `open` sprites don't follow on from the last opening frame (highsec, external, firelocks). That jump
-  stays.
-- Upstream draws the hatch's open panel a frame ahead of the door, so a light shows above it briefly.
+Render each new frame enlarged, over a bright background, with the `_unlit` and `panel_*` overlays on top, and look for
+specks or stray pixels in the doorway, doubled gaps, a changing frame, lights cut off or left behind, and the panel
+floating over the opening.
 
 ## Destiny doors
 
@@ -117,7 +127,8 @@ picture and subtract to get the overlays. Copying states across by name gives wr
 ## Adding a third art set
 
 Give it its own folder and mapping file (never inside a folder another script deletes), add its effects folder to
-`EffectsDirectories` in `KsDoorEffectsSystem`, give its effects RSIs a `panel_open_door` state, and to `SpriteDirectories` in `KsAirlockSpritesTest`.
+`EffectsDirectories` in `KsDoorEffectsSystem`, give its effects RSIs a `panel_open_door` state, and add its sprite folder to `SpriteDirectories` in
+`KsAirlockSpritesTest`.
 
 ## Tests
 
@@ -131,4 +142,4 @@ upstream merge shows up. No test can tell whether an animation looks right.
 ## Merging upstream
 
 Upstream's airlock and firelock prototypes are edited in place with `# KS14` markers, so a change there conflicts
-instead of being silently overridden. `DoorSystem`, `AirlockSystem` and `FirelockSystem` on the client carry small marked edits too.
+instead of being silently overridden. `DoorSystem`, `AirlockSystem` and `FirelockSystem` on the client, and `AirlockComponent`, carry small marked edits too.

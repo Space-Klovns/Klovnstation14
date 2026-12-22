@@ -5,8 +5,6 @@
   abstract: true
   id: KsBaseAirlockDestiny
   components:
-  - type: Airlock
-    openUnlitVisible: true # an open door keeps its green light on
   - type: Paintable
     group: KsAirlockDestiny
 
