@@ -24,6 +24,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodSpawnSiteSystem _spawnSiteSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
@@ -170,6 +171,9 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     {
         if (!CanLead() && TryComp<GhostRoleMobSpawnerComponent>(entity, out var spawnerComponent))
             spawnerComponent.Prototype = entity.Comp.FollowerPrototype;
+
+        // Crew have moved since the spawner was placed, and the ghost role system spawns where it is now.
+        _spawnSiteSystem.Reconsider(entity);
     }
 
     private void Recover(Entity<KsFloodFormComponent> entity)

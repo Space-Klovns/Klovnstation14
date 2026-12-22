@@ -7,6 +7,9 @@ ks-flood-spores-swelling = The spore cluster swells underfoot!
 ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
 ks-flood-blocked = Choose an unobstructed station floor.
 ks-flood-exposed = Someone is too close or can see this tile. Find a secluded spot.
+ks-flood-secure = The crew guard this area too closely. Take root somewhere else.
+ks-flood-bad-air = The air here is not fit to take root in.
+ks-flood-placed-for-you = Your time ran out, and the hive took root on its own.
 
 # Why an ability did nothing
 ks-flood-refused-confined = You can't do that from in here.
@@ -30,4 +33,4 @@ ks-flood-directive-unable = You are in no state to direct the hive.
 ks-flood-place-deadline = You have { $seconds } { $seconds ->
     [one] second
    *[other] seconds
-} left to take root, or your chance to lead passes.
+} left to take root, or a place will be chosen for you.

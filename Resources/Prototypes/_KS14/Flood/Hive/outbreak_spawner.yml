@@ -1,6 +1,7 @@
 - type: entity
   parent: MarkerBase
   id: KsFloodScoutSpawner
+  categories: [ HideSpawnMenu, DoNotMap ]
   name: Flood outbreak spawn
   description: A place where an outbreak can begin.
   components:
@@ -21,3 +22,15 @@
       settings: default
   - type: KsFloodScoutRole
     followerPrototype: KsFloodCombat
+
+# For mappers: a place the outbreak is more likely to start, if it is fair to.
+- type: entity
+  parent: MarkerBase
+  id: KsFloodSpawnSuggestion
+  name: Flood spawn suggestion
+  description: A damp, forgotten corner.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/overseer.rsi
+    state: alive
+  - type: KsFloodSpawnSuggestion

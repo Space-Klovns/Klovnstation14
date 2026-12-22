@@ -23,7 +23,7 @@ public sealed partial class KsFloodScoutComponent : Component
     public TimeSpan AbandonDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// When a scout that has not become the overseer is deleted. Set once a player has it.
+    /// When the overseer is placed for a scout that has not done it. Set once a player has it.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan? PlaceBy;
@@ -45,6 +45,12 @@ public sealed partial class KsFloodScoutComponent : Component
     /// </summary>
     [DataField]
     public bool PlaceWarned;
+
+    /// <summary>
+    /// The outbreak spawner whose site settings say where this scout may place the overseer.
+    /// </summary>
+    [DataField]
+    public EntProtoId SiteSpawner = "KsFloodScoutSpawner";
 
     /// <summary>
     /// The body the hive starts with once the scout places it.

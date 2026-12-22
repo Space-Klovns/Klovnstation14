@@ -23,6 +23,8 @@ Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 
 Every Flood sound is made with `KsFloodSounds`, or `variation: 0.125` in YAML, so that it varies noticeably in pitch. Forms and structures answer a hit with wet squelches and a puff of spores (`KsImpactSurface` material `KsFloodFlesh`, shots only), and forms bleed ichor. Order cues go only to the overseer and the Flood players around it.
 
+Where an outbreak starts is chosen, not rolled: `_KS14/SpawnPicker` finds a place crew can reach but are not watching, so the start is fair on any map without mapping. Security and command are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout still chooses where to place the overseer, under the same rules at shorter range, and it is placed for them when time runs out.
+
 ## Why it works this way
 
 - **A dead host takes time to convert, and revival resets it.** Crew get a window to act.

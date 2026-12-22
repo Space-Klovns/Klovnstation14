@@ -1,4 +1,5 @@
 #nullable enable
+using Content.IntegrationTests.Tests._KS14.SpawnPicker;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -344,6 +345,7 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         {
             Assert.That(ServerSession.AttachedEntity, Is.EqualTo(SPlayer));
             SEntMan.AddComponent<StationMemberComponent>(MapData.GridCoords.EntityId).Station = MapData.MapUid;
+            KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, MapData.Grid);
         });
 
         await RequestAction(action => action is KsFloodPlaceActionEvent);

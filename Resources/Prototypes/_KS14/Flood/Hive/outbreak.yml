@@ -15,7 +15,5 @@
     duration: 50
   - type: DynamicRuleCost
     cost: 200 # major station-wide threat
-  - type: VentCrittersRule
-    specialEntries:
-    - id: KsFloodScoutSpawner
-      prob: 0
+  - type: KsFloodOutbreakRule
+    spawner: KsFloodScoutSpawner

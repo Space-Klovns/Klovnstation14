@@ -1,0 +1,152 @@
+#nullable enable
+using System.Linq;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.SpawnPicker;
+using Content.IntegrationTests.Tests.Interaction;
+using Content.Server._KS14.Flood.Hive;
+using Content.Server.GameTicking;
+using Content.Server.Ghost.Roles.Components;
+using Content.Server.Station.Systems;
+using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared.GameTicking.Components;
+using Content.Shared.Mind;
+using Content.Shared.Station;
+using Content.Shared.Station.Components;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.Flood;
+
+/// <summary>
+/// Where an outbreak starts, from the game rule to the ghost role being taken.
+/// </summary>
+[TestOf(typeof(KsFloodOutbreakRuleSystem))]
+public sealed class KsFloodSpawnRuleTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    private static readonly EntProtoId Outbreak = "KsFloodOutbreak";
+
+    private readonly EntProtoId _human = "MobHuman";
+
+    [Test]
+    public async Task TheRulePlacesOneSpawnerWhichMovesAwayFromCrewWhenTaken()
+    {
+        var map = await Pair.CreateTestMap();
+        var session = await Server.AddDummySession();
+        await Server.WaitPost(() =>
+        {
+            KsSpawnTestRoom.Lay(SEntMan, map.Grid, map.Tile.Tile, 60, 1);
+            KsSpawnTestRoom.SetBreathable(SEntMan, map.MapUid, map.Grid);
+            var stationSystem = SEntMan.System<StationSystem>();
+            stationSystem.InitializeNewStation(new StationConfig { StationPrototype = "StandardNanotrasenStation" },
+                new[] { map.Grid.Owner });
+        });
+        await RunTicksSync(5);
+        await Server.WaitPost(() =>
+        {
+            KsSpawnTestRoom.SetBreathable(SEntMan, map.MapUid, map.Grid);
+            var gameTicker = SEntMan.System<GameTicker>();
+            var ruleUid = gameTicker.AddGameRule(Outbreak);
+            SEntMan.GetComponent<GameRuleComponent>(ruleUid).Delay = null;
+            gameTicker.StartGameRule(ruleUid);
+        });
+        await RunTicksSync(5);
+
+        var spawner = EntityUid.Invalid;
+        var crewTile = Vector2i.Zero;
+        await Server.WaitAssertion(() =>
+        {
+            var spawners = SEntMan.AllEntities<KsFloodScoutRoleComponent>().ToList();
+            Assert.That(spawners, Has.Count.EqualTo(1));
+            spawner = spawners[0];
+            crewTile = TileOf(spawner, map.Grid);
+            var crewUid = KsSpawnTestRoom.Spawn(SEntMan, map.Grid, _human, crewTile.X, 0);
+            Server.PlayerMan.SetAttachedEntity(session, crewUid);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            var take = new TakeGhostRoleEvent(ServerSession!);
+            SEntMan.EventBus.RaiseLocalEvent(spawner, ref take);
+
+            var scouts = SEntMan.AllEntities<KsFloodScoutComponent>().ToList();
+            Assert.That(scouts, Has.Count.EqualTo(1));
+            Assert.That(Math.Abs(TileOf(scouts[0], map.Grid).X - crewTile.X), Is.GreaterThan(6));
+        });
+    }
+
+    private Vector2i TileOf(EntityUid uid, Entity<MapGridComponent> grid)
+        => SEntMan.System<SharedMapSystem>().TileIndicesFor(grid, grid, SEntMan.GetComponent<TransformComponent>(uid).Coordinates);
+}
+
+[TestOf(typeof(KsFloodSpawnSiteSystem))]
+public sealed class KsFloodSpawnPlacementTest : InteractionTest
+{
+    private const string TestScout = "KsTestFloodSiteScout";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: KsFloodScout
+  id: {TestScout}
+  components:
+  - type: KsFloodScout
+    placeTime: 4
+    placeWarningTime: 2
+";
+
+    private readonly EntProtoId _secureDoor = "AirlockArmoryLocked";
+
+    protected override string PlayerPrototype => TestScout;
+
+    // A wide open room on the scout's side, and whatever a test walls off.
+    private async Task Build()
+    {
+        await Server.WaitPost(() =>
+        {
+            KsSpawnTestRoom.Lay(SEntMan, MapData.Grid, MapData.Tile.Tile, 12, 3);
+            KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, MapData.Grid);
+            SEntMan.EnsureComponent<StationMemberComponent>(MapData.Grid);
+            var mindSystem = SEntMan.System<SharedMindSystem>();
+            if (!mindSystem.TryGetMind(SPlayer, out _, out _))
+                mindSystem.TransferTo(mindSystem.CreateMind(ServerSession.UserId), SPlayer);
+        });
+    }
+
+    [Test]
+    public async Task PlacingIsRefusedInASecureRoom()
+    {
+        await Build();
+        await Server.WaitPost(() =>
+        {
+            for (var y = 0; y < 3; y++)
+                KsSpawnTestRoom.Spawn(SEntMan, MapData.Grid, _secureDoor, 3, y);
+
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            Transform.SetCoordinates(SPlayer, mapSystem.GridTileToLocal(MapData.Grid, MapData.Grid, new Vector2i(1, 1)));
+        });
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+        {
+            var place = new KsFloodPlaceActionEvent { Performer = SPlayer };
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, (object)place);
+            Assert.That(place.Handled, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task AScoutThatRunsOutOfTimeIsPlaced()
+    {
+        await Build();
+        var scoutUid = SPlayer;
+        await RunSeconds(8);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(scoutUid), Is.False);
+            Assert.That(SEntMan.AllEntities<KsFloodOverseerComponent>().Count(), Is.EqualTo(1));
+        });
+    }
+}

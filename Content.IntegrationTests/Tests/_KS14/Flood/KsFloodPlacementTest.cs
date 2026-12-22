@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using Content.Client.Popups;
+using Content.IntegrationTests.Tests._KS14.SpawnPicker;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Overseer;
@@ -55,6 +56,7 @@ public sealed class KsFloodPlacementTest : InteractionTest
                 mindSystem.TransferTo(mindSystem.CreateMind(ServerSession.UserId), SPlayer);
 
             SEntMan.EnsureComponent<StationMemberComponent>(gridUid);
+            KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, gridUid);
             SEntMan.SpawnEntity(_window, mapSystem.GridTileToLocal(gridUid, gridComponent, centre + new Vector2i(3, 0)));
             var crewUid = SEntMan.SpawnEntity(_human, mapSystem.GridTileToLocal(gridUid, gridComponent, centre + new Vector2i(9, 0)));
             Server.PlayerMan.SetAttachedEntity(crewSession, crewUid);

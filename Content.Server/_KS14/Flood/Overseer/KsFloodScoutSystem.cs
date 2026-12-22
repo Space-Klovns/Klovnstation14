@@ -1,16 +1,13 @@
 using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.SpawnPicker;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Examine;
 using Content.Shared.Mind;
-using Content.Shared.Mobs.Components;
-using Content.Shared.Mobs.Systems;
-using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Station.Components;
 using Robust.Shared.Map.Components;
@@ -23,20 +20,15 @@ namespace Content.Server._KS14.Flood.Overseer;
 public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodBuildingSystem _buildingSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodLeadershipSystem _leadershipSystem = default!;
-    [Dependency] private KsFloodTileSystem _tileSystem = default!;
+    [Dependency] private KsFloodSpawnSiteSystem _spawnSiteSystem = default!;
     [Dependency] private KsSharedFloodCarpetSystem _carpetSystem = default!;
-    [Dependency] private ExamineSystemShared _examineSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-
-    private readonly HashSet<Entity<MobStateComponent>> _exposureCandidates = new();
 
     public override void Update(float frameTime)
     {
@@ -62,7 +54,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
         var remaining = deadline - _gameTiming.CurTime;
         if (remaining <= TimeSpan.Zero)
         {
-            QueueDel(entity);
+            PlaceForThem(entity);
             return;
         }
 
@@ -77,28 +69,70 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
             PopupType.LargeCaution);
     }
 
+    /// <summary>
+    /// Time is up, so the overseer takes root where the picker says. The scout is deleted if the hive can no longer
+    /// take a leader or there is no station, and tries again later if no place will do.
+    /// </summary>
+    private void PlaceForThem(Entity<KsFloodScoutComponent> entity)
+    {
+        if (!_leadershipSystem.CanLead(entity.Owner) || _spawnSiteSystem.GetStationGrid(entity) is not { } grid)
+        {
+            QueueDel(entity);
+            return;
+        }
+
+        var settings = GetSiteSettings(entity.Comp);
+        entity.Comp.PlaceBy = _gameTiming.CurTime + settings.RetryInterval;
+        if (!_mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent) ||
+            !_spawnSiteSystem.TryPick(grid, settings, out var pick))
+            return;
+
+        _transformSystem.SetCoordinates(entity, pick.Coordinates);
+        if (TryTakeRoot(entity, (mindUid, mindComponent), grid, _mapSystem.TileIndicesFor(grid, grid, pick.Coordinates)) is { } bodyUid)
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-placed-for-you"), bodyUid, bodyUid, PopupType.Large);
+    }
+
     protected override bool PlaceOverseer(Entity<KsFloodScoutComponent> entity)
     {
         var uid = entity.Owner;
         if (!HasComp<ActorComponent>(uid) || !_mindSystem.TryGetMind(uid, out var mindUid, out var mindComponent))
             return false;
 
-        var refusal = GetPlaceRefusal(entity, out var grid, out var tile);
-        // Laying the carpet changes the floor, so it only happens once nothing else stands in the way.
-        if (refusal == null && !_carpetSystem.IsOnCarpet(uid) &&
-            !_buildingSystem.TryBuild(uid, KsSharedFloodCarpetSystem.CarpetPrototype))
-            refusal = KsPopupMessage.Create("ks-flood-blocked");
-
-        if (refusal is { } reason)
+        if (GetPlaceRefusal(entity, out var grid, out var tile) is { } reason)
         {
             _formSystem.Refuse(uid, reason);
             return false;
         }
 
+        if (TryTakeRoot(entity, (mindUid, mindComponent), grid, tile) != null)
+            return true;
+
+        _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-blocked"));
+        return false;
+    }
+
+    // Laying the carpet changes the floor, so it only happens once nothing else stands in the way.
+    private EntityUid? TryTakeRoot(
+        Entity<KsFloodScoutComponent> entity,
+        Entity<MindComponent> mind,
+        Entity<MapGridComponent> grid,
+        Vector2i tile)
+    {
+        var uid = entity.Owner;
+        if (!_carpetSystem.IsOnCarpet(uid) && !_buildingSystem.TryBuild(uid, KsSharedFloodCarpetSystem.CarpetPrototype))
+            return null;
+
         var bodyUid = SpawnAtPosition(entity.Comp.OverseerPrototype, _mapSystem.GridTileToLocal(grid, grid, tile));
-        _mindSystem.TransferTo(mindUid, bodyUid, mind: mindComponent);
+        _mindSystem.TransferTo(mind, bodyUid, mind: mind.Comp);
         QueueDel(uid);
-        return true;
+        return bodyUid;
+    }
+
+    private KsSpawnPickerSettings GetSiteSettings(KsFloodScoutComponent scoutComponent)
+    {
+        return ProtoMan.Index(scoutComponent.SiteSpawner).TryComp<KsFloodScoutRoleComponent>(out var roleComponent, Factory)
+            ? roleComponent.Site
+            : new KsSpawnPickerSettings();
     }
 
     /// <summary>
@@ -121,31 +155,16 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
 
         grid = (gridUid, gridComponent);
         tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-        if (!_tileSystem.IsOpenTile(grid, tile, CollisionGroup.MobMask))
-            return KsPopupMessage.Create("ks-flood-blocked");
 
-        return IsExposed(entity) ? KsPopupMessage.Create("ks-flood-exposed") : null;
-    }
-
-    /// <summary>
-    /// Whether any crew member is close enough, or has a clear enough line, to witness the overseer taking root.
-    /// </summary>
-    private bool IsExposed(Entity<KsFloodScoutComponent> entity)
-    {
-        var coordinates = Transform(entity).Coordinates;
-        _exposureCandidates.Clear();
-        _entityLookupSystem.GetEntitiesInRange(coordinates, entity.Comp.ExposureSightRange, _exposureCandidates);
-        foreach (var (otherUid, _) in _exposureCandidates)
+        // The same rules the picker goes by, with the player's own, shorter distances.
+        var rules = new KsSpawnRules(entity.Comp.ExposureRange, entity.Comp.ExposureSightRange, AllowSecure: false, AllowBadAir: false);
+        return _spawnSiteSystem.Check(grid, tile, GetSiteSettings(entity.Comp), rules) switch
         {
-            if (!HasComp<ActorComponent>(otherUid) ||
-                HasComp<KsFloodFormComponent>(otherUid) || _mobStateSystem.IsDead(otherUid))
-                continue;
-
-            if (_transformSystem.InRange(coordinates, Transform(otherUid).Coordinates, entity.Comp.ExposureRange) ||
-                _examineSystem.InRangeUnOccluded(entity.Owner, otherUid, entity.Comp.ExposureSightRange))
-                return true;
-        }
-
-        return false;
+            null => null,
+            KsSpawnRefusal.Secure => KsPopupMessage.Create("ks-flood-secure"),
+            KsSpawnRefusal.Crew => KsPopupMessage.Create("ks-flood-exposed"),
+            KsSpawnRefusal.BadAir => KsPopupMessage.Create("ks-flood-bad-air"),
+            _ => KsPopupMessage.Create("ks-flood-blocked"),
+        };
     }
 }

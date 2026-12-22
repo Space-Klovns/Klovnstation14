@@ -1,3 +1,4 @@
+using Content.Server._KS14.SpawnPicker;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Hive;
@@ -13,4 +14,17 @@ public sealed partial class KsFloodScoutRoleComponent : Component
     /// </summary>
     [DataField(required: true)]
     public EntProtoId FollowerPrototype;
+
+    /// <summary>
+    /// How places for the outbreak are judged.
+    /// </summary>
+    [DataField]
+    public KsSpawnPickerSettings Site = new();
+
+    /// <summary>
+    /// Whether the spawner was placed by the picker, and so moves if its place has stopped being fair when the role
+    /// is taken. One put down by hand stays put.
+    /// </summary>
+    [DataField]
+    public bool Relocatable;
 }
