@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Hive;
 using Robust.Client.UserInterface;
 
 namespace Content.Client._KS14.Flood;

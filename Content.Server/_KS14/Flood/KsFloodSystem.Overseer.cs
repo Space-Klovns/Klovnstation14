@@ -1,8 +1,13 @@
 using Content.Server.NPC;
 using Content.Shared.Humanoid;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Physics;
+using Content.Shared.Station.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
@@ -72,6 +77,68 @@ public sealed partial class KsFloodSystem
             ClearHost(host, ent.Owner);
         else
             Detach(ent);
+    }
+
+    private void UpdateScouts(TimeSpan now)
+    {
+        var views = EntityQueryEnumerator<KsFloodViewComponent>();
+        while (views.MoveNext(out var uid, out var view))
+        {
+            if (!view.Scouting)
+                continue;
+
+            if (HasComp<ActorComponent>(uid))
+                view.AbandonAt = null;
+            else if ((view.AbandonAt ??= now + TimeSpan.FromMinutes(1)) <= now)
+                QueueDel(uid);
+        }
+    }
+
+    protected override bool PlaceOverseer(EntityUid uid)
+    {
+        if (!HasComp<ActorComponent>(uid) || !_mind.TryGetMind(uid, out var id, out var mind))
+            return false;
+
+        if (!_leadershipSystem.CanLead(uid))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-reserved"), uid, uid);
+            return false;
+        }
+
+        var xform = Transform(uid);
+        if (xform.GridUid is not { } grid || !HasComp<StationMemberComponent>(grid) ||
+            !TryComp<MapGridComponent>(grid, out var map) ||
+            !MapSystem.TryGetTileRef(grid, map, xform.Coordinates, out var tile) ||
+            tile.Tile.IsEmpty || _turf.IsSpace(tile) || _turf.IsTileBlocked(tile, CollisionGroup.MobMask))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
+            return false;
+        }
+
+        foreach (var other in _lookup.GetEntitiesInRange(xform.Coordinates, 13f))
+        {
+            if (!HasComp<ActorComponent>(other) || !HasComp<MobStateComponent>(other) ||
+                HasComp<KsFloodFormComponent>(other) || State.IsDead(other))
+                continue;
+
+            if (Transforms.InRange(xform.Coordinates, Transform(other).Coordinates, 7f) ||
+                _interaction.InRangeUnobstructed(uid, other, 13f))
+            {
+                _popup.PopupEntity(KsPopupMessage.Create("ks-flood-exposed"), uid, uid);
+                return false;
+            }
+        }
+
+        if (!OnCarpet(uid) && !Build(uid, Floor))
+        {
+            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
+            return false;
+        }
+
+        var body = SpawnAtPosition(Overseer, MapSystem.GridTileToLocal(grid, map, tile.GridIndices));
+        _mind.TransferTo(id, body, mind: mind);
+        QueueDel(uid);
+        return true;
     }
 
     protected override void OrderTile(EntityUid origin, EntityCoordinates target)

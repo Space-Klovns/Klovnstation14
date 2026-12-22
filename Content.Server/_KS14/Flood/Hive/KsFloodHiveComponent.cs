@@ -1,0 +1,109 @@
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
+
+namespace Content.Server._KS14.Flood.Hive;
+
+/// <summary>
+/// What the whole Flood shares this round, on a nullspace entity that is spawned once there is something to remember.
+/// </summary>
+/// <seealso cref="KsFloodHiveSystem.GetState"/>
+[RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(KsFloodHiveSystem), typeof(KsFloodLeadershipSystem), typeof(KsFloodHiveUiSystem))]
+public sealed partial class KsFloodHiveComponent : Component
+{
+    /// <summary>
+    /// Whether a player has joined the Flood this round.
+    /// </summary>
+    [DataField]
+    public bool OutbreakStarted;
+
+    /// <summary>
+    /// Hosts converted this round, by players and autonomous forms alike.
+    /// </summary>
+    [DataField]
+    public int InfectedHosts;
+
+    /// <summary>
+    /// The highest infestation stage reached, 0 being none. Losing carpet does not lower it.
+    /// </summary>
+    [DataField]
+    public int Stage;
+
+    /// <summary>
+    /// What each stage takes, from stage 1 upwards.
+    /// </summary>
+    [DataField(required: true)]
+    public List<KsFloodStage> Stages = new();
+
+    /// <summary>
+    /// How many autonomous infectors may live at once, and separately how many other autonomous forms.
+    /// </summary>
+    [DataField]
+    public int PopulationCap = 30;
+
+    /// <summary>
+    /// When the hive recovers from losing its overseer. No form can lead before then.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan RecoverAt;
+
+    /// <summary>
+    /// How long the hive takes to recover from losing its overseer.
+    /// </summary>
+    [DataField]
+    public TimeSpan RecoveryTime = TimeSpan.FromMinutes(4);
+
+    /// <summary>
+    /// How long members reel when the overseer dies.
+    /// </summary>
+    [DataField]
+    public TimeSpan RecoilTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Movement speed multiplier of members until the hive recovers.
+    /// </summary>
+    [DataField]
+    public float SeveredSpeedModifier = 2f / 3f;
+
+    /// <summary>
+    /// The overseer's directive, or empty when none was set.
+    /// </summary>
+    [DataField]
+    public string Directive = string.Empty;
+
+    /// <summary>
+    /// When the directive may next be changed.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextDirective;
+
+    /// <summary>
+    /// The least time between two changes of the directive.
+    /// </summary>
+    [DataField]
+    public TimeSpan DirectiveCooldown = TimeSpan.FromSeconds(2);
+}
+
+/// <summary>
+/// One infestation stage. Either threshold is enough to reach it.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsFloodStage
+{
+    /// <summary>
+    /// Carpet tiles that reach this stage.
+    /// </summary>
+    [DataField(required: true)]
+    public int Carpet;
+
+    /// <summary>
+    /// Converted hosts that reach this stage.
+    /// </summary>
+    [DataField(required: true)]
+    public int InfectedHosts;
+
+    /// <summary>
+    /// What a station is told when its infestation reaches this stage.
+    /// </summary>
+    [DataField(required: true)]
+    public LocId Announcement;
+}

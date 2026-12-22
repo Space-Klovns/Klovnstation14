@@ -13,7 +13,10 @@ public sealed partial class KsFloodSystem
     private static readonly EntProtoId Remains = "PuddleBloodSmall";
     private const int MaxSwarm = 6;
 
-    private bool IsAutonomous(EntityUid uid)
+    /// <summary>
+    /// Whether no player controls this body, nor owns it while disconnected.
+    /// </summary>
+    public bool IsAutonomous(EntityUid uid)
         => !HasComp<ActorComponent>(uid) && !_mind.TryGetMind(uid, out _, out _);
 
     private bool CanMerge(EntityUid uid, KsFloodFormComponent form, TimeSpan now)

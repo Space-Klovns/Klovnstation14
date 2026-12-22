@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Hive;
 using Content.Shared.Actions;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -23,7 +24,6 @@ namespace Content.Shared._KS14.Flood;
 /// </summary>
 public abstract partial class SharedKsFloodSystem : EntitySystem
 {
-    public const int PopulationCap = 30;
     [Dependency] protected SharedActionsSystem _actions = default!;
     [Dependency] protected SharedUserInterfaceSystem _hiveUi = default!;
     [Dependency] private SharedDoorSystem _doors = default!;

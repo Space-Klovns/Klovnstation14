@@ -126,7 +126,7 @@ public sealed partial class KsFloodSystem
             case FloodAbility.Stalker:
             case FloodAbility.Vanguard:
                 // No direct promotion of admin variants or repeat evolution to heal.
-                if (!IsBaseCombat(uid) || _infestationStage < (ability == FloodAbility.Stalker ? 1 : 2) ||
+                if (!IsBaseCombat(uid) || _hiveSystem.GetState().Stage < (ability == FloodAbility.Stalker ? 1 : 2) ||
                     !OnCarpet(uid))
                     return false;
                 Replace(uid, ability == FloodAbility.Stalker ? "KsFloodStalker" : "KsFloodVanguard");
@@ -137,16 +137,16 @@ public sealed partial class KsFloodSystem
             case FloodAbility.Carrier:
                 Replace(uid, Carrier);
                 return true;
-            case FloodAbility.Overseer when CanLead():
+            case FloodAbility.Overseer when _leadershipSystem.CanLead():
                 Replace(uid, Overseer);
                 return true;
             case FloodAbility.Rupture:
                 Rupture(uid);
                 return true;
-            case FloodAbility.Infectors when CanSpawn(true):
+            case FloodAbility.Infectors when _hiveSystem.CanSpawn(infectors: true):
                 SpawnAtPosition(Infector, Transform(Comp<KsFloodFormComponent>(uid).View ?? uid).Coordinates);
                 return true;
-            case FloodAbility.Builders when CanSpawn(false):
+            case FloodAbility.Builders when _hiveSystem.CanSpawn(infectors: false):
                 SpawnAtPosition(Constructor, Transform(Comp<KsFloodFormComponent>(uid).View ?? uid).Coordinates);
                 return true;
             default:
@@ -212,7 +212,6 @@ public sealed partial class KsFloodSystem
 
         _nextUpdate = now + TimeSpan.FromSeconds(0.5);
         UpdateScouts(now);
-        UpdateReports(now);
         if (now >= _nextCoordination)
         {
             _nextCoordination = now + TimeSpan.FromSeconds(2);
@@ -228,9 +227,6 @@ public sealed partial class KsFloodSystem
             if (form.View is { } view && (TerminatingOrDeleted(view) || !OnCarpet(view) ||
                 !OnCarpet(uid) || Containers.IsEntityOrParentInContainer(uid)))
                 EndView(uid, form);
-
-            if (form.Silenced && now >= _recoverAt)
-                Recover(uid, form);
 
             if (form.Form == FloodForm.Infector)
                 UpdateInfector((uid, form), now);
@@ -368,7 +364,7 @@ public sealed partial class KsFloodSystem
         growth.Offspring.RemoveAll(child => TerminatingOrDeleted(child) || State.IsDead(child));
         if (growth.Offspring.Count >= 3)
             return FloodSpawnHold.Offspring;
-        if (!CanSpawn(false))
+        if (!_hiveSystem.CanSpawn(infectors: false))
             return FloodSpawnHold.Population;
 
         var transform = Transform(uid);

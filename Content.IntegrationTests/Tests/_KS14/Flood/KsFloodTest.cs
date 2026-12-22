@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Flood;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood;
@@ -114,8 +115,9 @@ public sealed class KsFloodTest : GameTest
     [TestCase(0, 5, 2)]
     [TestCase(150, 0, 3)]
     [TestCase(0, 12, 3)]
-    public void InfestationMilestones(int biomass, int infections, int stage)
-        => Assert.That(KsFloodSystem.InfestationStage(biomass, infections), Is.EqualTo(stage));
+    public async Task InfestationMilestones(int biomass, int infections, int stage)
+        => await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().GetStage(biomass, infections), Is.EqualTo(stage)));
 
     [TestCase("KsFloodArmed")]
     [TestCase("KsFloodRocket")]

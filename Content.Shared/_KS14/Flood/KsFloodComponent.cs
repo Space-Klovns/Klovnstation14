@@ -1,12 +1,7 @@
 using Content.Shared.Actions;
-using Content.Shared.Roles.Components;
-using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Flood;
-
-[RegisterComponent, NetworkedComponent]
-public sealed partial class KsFloodRoleComponent : BaseMindRoleComponent;
 
 public enum FloodAbility
 {
