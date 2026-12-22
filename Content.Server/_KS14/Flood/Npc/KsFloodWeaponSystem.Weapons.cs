@@ -91,21 +91,28 @@ public sealed partial class KsFloodWeaponSystem
             !_interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange))
             return false;
 
-        var weaponUser = (entity.Owner, entity.Comp);
-        if (!_handsSystem.TryPickupAnyHand(entity.Owner, itemUid))
+        if (!_handsSystem.TryGetEmptyHand(entity.Owner, out _))
         {
-            foreach (var heldUid in new List<EntityUid>(_handsSystem.EnumerateHeld(entity.Owner)))
+            // Keep the best fallback regardless of hand order. A failed pickup must not empty both hands.
+            var weaponUser = (entity.Owner, entity.Comp);
+            var lowestRank = WeaponRank(weaponUser, itemUid);
+            EntityUid? discardUid = null;
+            foreach (var heldUid in _handsSystem.EnumerateHeld(entity.Owner))
             {
-                if (WeaponRank(weaponUser, heldUid) >= WeaponRank(weaponUser, itemUid) ||
-                    !_handsSystem.TryDrop(entity.Owner, heldUid))
+                var rank = WeaponRank(weaponUser, heldUid);
+                if (rank >= lowestRank || !_handsSystem.CanDrop(entity.Owner, heldUid))
                     continue;
 
-                if (_handsSystem.TryPickupAnyHand(entity.Owner, itemUid))
-                    break;
+                lowestRank = rank;
+                discardUid = heldUid;
             }
+
+            if (discardUid is not { } dropUid || !_handsSystem.TryDrop(entity.Owner, dropUid))
+                return false;
         }
 
-        if (!_handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
+        if (!_handsSystem.TryPickupAnyHand(entity.Owner, itemUid) ||
+            !_handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
             return false;
 
         _handsSystem.TrySetActiveHand(entity.Owner, hand);

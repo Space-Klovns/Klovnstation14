@@ -90,6 +90,8 @@
   name: Flood stalker
   description: A lean, wiry combat form that runs its prey down.
   components:
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-stalker
   - type: GhostRole
     name: ks-flood-ghost-role-stalker-name
     description: ks-flood-ghost-role-stalker-description
@@ -110,6 +112,8 @@
   name: Flood vanguard
   description: A bloated, heavy combat form that shields the hive with its bulk.
   components:
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-vanguard
   - type: GhostRole
     name: ks-flood-ghost-role-vanguard-name
     description: ks-flood-ghost-role-vanguard-description

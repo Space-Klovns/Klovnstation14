@@ -61,6 +61,12 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     public void ShowReport(KsFloodReportMessage report)
     {
         Progress.SetMessage(Loc.GetString("ks-flood-progress", ("infected", report.Infected), ("biomass", report.Biomass), ("stage", report.Stage)));
+        NextStage.SetMessage(report.NextStageCarpet == 0 && report.NextStageInfections == 0
+            ? Loc.GetString("ks-flood-stage-complete")
+            : Loc.GetString("ks-flood-stage-remaining",
+                ("stage", report.Stage + 1),
+                ("tiles", Math.Max(0, report.NextStageCarpet - report.Biomass)),
+                ("hosts", Math.Max(0, report.NextStageInfections - report.Infected))));
         Counts.SetMessage(Loc.GetString("ks-flood-census", ("living", report.Living), ("growing", report.Growing),
             ("units", report.Units), ("infectors", report.Infectors), ("cap", report.PopulationCap)));
         Evolution.SetMessage(Loc.GetString("ks-flood-evolution-tree",

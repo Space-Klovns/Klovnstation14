@@ -16,24 +16,42 @@ public sealed class KsFloodWeaponTest : GameTest
 
     private static readonly EntProtoId Combat = "KsFloodCombat";
 
-    [Test]
-    public async Task FloodPrioritizesGunsThenGrenadesOverMelee()
+    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private static readonly EntProtoId Flashbang = "GrenadeFlashBang";
+    private static readonly EntProtoId FireAxe = "FireAxe";
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task FloodPrioritizesGunsThenGrenadesOverMelee(bool grenadeFirst)
     {
         var map = await Pair.CreateTestMap();
         var flood = SEntMan.System<KsFloodWeaponSystem>();
         await Server.WaitAssertion(() =>
         {
             var mob = SSpawnAtPosition(Combat, map.GridCoords);
-            var gun = SSpawnAtPosition("WeaponPistolMk58", map.GridCoords);
-            var grenade = SSpawnAtPosition("GrenadeFlashBang", map.GridCoords);
-            var axe = SSpawnAtPosition("FireAxe", map.GridCoords);
+            var gun = SSpawnAtPosition(Pistol, map.GridCoords);
+            var grenade = SSpawnAtPosition(Flashbang, map.GridCoords);
+            var axe = SSpawnAtPosition(FireAxe, map.GridCoords);
             Assert.That(flood.WeaponUpgradeScore(mob, gun), Is.GreaterThan(flood.WeaponUpgradeScore(mob, grenade)));
             Assert.That(flood.WeaponUpgradeScore(mob, grenade), Is.GreaterThan(flood.WeaponUpgradeScore(mob, axe)));
             Assert.That(flood.WeaponUpgradeScore(mob, axe), Is.GreaterThan(0));
-            Assert.That(flood.TryPickupUpgrade(mob, axe), Is.True);
-            Assert.That(flood.TryPickupUpgrade(mob, grenade), Is.True);
+            var handsSystem = SEntMan.System<SharedHandsSystem>();
+            if (grenadeFirst)
+            {
+                Assert.That(flood.TryPickupUpgrade(mob, grenade), Is.True);
+                Assert.That(flood.TryPickupUpgrade(mob, axe), Is.False);
+                Assert.That(handsSystem.TryPickupAnyHand(mob, axe), Is.True);
+            }
+            else
+            {
+                Assert.That(flood.TryPickupUpgrade(mob, axe), Is.True);
+                Assert.That(flood.TryPickupUpgrade(mob, grenade), Is.True);
+            }
+
             Assert.That(flood.TryPickupUpgrade(mob, gun), Is.True);
-            Assert.That(SEntMan.System<SharedHandsSystem>().GetActiveItem(mob), Is.EqualTo(gun));
+            Assert.That(handsSystem.GetActiveItem(mob), Is.EqualTo(gun));
+            Assert.That(handsSystem.IsHolding(mob, grenade), Is.True);
+            Assert.That(handsSystem.IsHolding(mob, axe), Is.False);
             Assert.That(flood.HeldWeaponRank(mob), Is.EqualTo(KsFloodWeaponRank.Gun));
             Assert.That(SEntMan.HasComponent<Content.Shared.Prying.Components.PryingComponent>(mob), Is.True);
         });
@@ -66,7 +84,7 @@ public sealed class KsFloodWeaponTest : GameTest
             var utility = SEntMan.System<NPCUtilitySystem>();
             SSpawnAtPosition("Crowbar", center);
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").Entities, Is.Empty);
-            var axe = SSpawnAtPosition("FireAxe", center);
+            var axe = SSpawnAtPosition(FireAxe, center);
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").GetHighest(), Is.EqualTo(axe));
         });
     }

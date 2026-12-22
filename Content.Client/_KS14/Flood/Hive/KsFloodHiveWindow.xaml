@@ -4,6 +4,7 @@
     <BoxContainer Orientation="Vertical" Margin="12" SeparationOverride="8" SetWidth="430">
         <RichTextLabel Name="Role"/>
         <RichTextLabel Name="Progress"/>
+        <RichTextLabel Name="NextStage"/>
         <RichTextLabel Name="Counts"/>
         <RichTextLabel Name="Evolution"/>
         <Label Text="{Loc 'ks-flood-directive'}" StyleClasses="LabelKeyText"/>

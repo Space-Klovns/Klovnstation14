@@ -78,6 +78,69 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     }
 
     [Test]
+    public async Task PanelTracksStageProgressWithoutReplacingADraft()
+    {
+        const string draft = "protect the east vents";
+        await SetOpen(true);
+        await Client.WaitPost(() => Window().FindControl<LineEdit>("Input").Text = draft);
+
+        var tiles = 0;
+        var hosts = 0;
+        await Server.WaitPost(() =>
+        {
+            var hiveSystem = SEntMan.System<KsFloodHiveSystem>();
+            var first = hiveSystem.GetState().Stages[0];
+            tiles = first.Carpet;
+            hosts = first.InfectedHosts;
+            hiveSystem.RequestCensus();
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-stage-remaining",
+                ("stage", 1), ("tiles", tiles), ("hosts", hosts));
+            Assert.That(Window().FindControl<RichTextLabel>("NextStage").GetMessage(), Is.EqualTo(expected));
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var hiveSystem = SEntMan.System<KsFloodHiveSystem>();
+            var total = hiveSystem.GetState().Stages[^1].InfectedHosts;
+            for (var i = 0; i < total; i++)
+                hiveSystem.AddInfectedHost();
+
+            hiveSystem.RequestCensus();
+        });
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-stage-complete");
+            Assert.That(Window().FindControl<RichTextLabel>("NextStage").GetMessage(), Is.EqualTo(expected));
+            Assert.That(Window().FindControl<LineEdit>("Input").Text, Is.EqualTo(draft));
+        });
+    }
+
+    [TestCase("KsFloodCombat", "ks-flood-help-combat")]
+    [TestCase("KsFloodStalker", "ks-flood-help-stalker")]
+    [TestCase("KsFloodVanguard", "ks-flood-help-vanguard")]
+    public async Task CombatFormsHaveDistinctGuidance(string prototypeId, string helpKey)
+    {
+        await SetOpen(true);
+        EntityUid formUid = default;
+        await Server.WaitPost(() => formUid = SEntMan.SpawnEntity(prototypeId, SEntMan.GetCoordinates(PlayerCoords)));
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            var window = Window();
+            var clientFormUid = CEntMan.GetEntity(SEntMan.GetNetEntity(formUid));
+            window.SetForm((clientFormUid, CEntMan.GetComponent<KsFloodFormComponent>(clientFormUid)));
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString(helpKey);
+            Assert.That(window.FindControl<RichTextLabel>("Role").GetMessage(), Is.EqualTo(expected));
+            Assert.That(window.FindControl<BoxContainer>("Editor").Visible, Is.False);
+        });
+    }
+
+    [Test]
     public async Task PanelKeepsReportingToADeadMember()
     {
         await SetOpen(true);
