@@ -21,7 +21,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | --- | --- |
 | **`[SubscribeLocalEvent]` subscriptions, or a new project** | **§4 *Subscriptions*** (not a skill): without the generator import, converted subscriptions silently stop firing |
 | Raising, handling, naming or relaying an event | `events` |
-| Adding or changing a component or its fields; networked state, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
+| Adding or changing a component or its fields; networked state, hiding data or entities from some players, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
 | Any cvar; `stackalloc`, `unsafe`, `Span` return types, `Unsafe`/`MemoryMarshal`/`CollectionsMarshal`, or any `System.*` API you can't find used elsewhere in `Content.*` | `engine-traps` |
 | Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
 | Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system; `[Dependency]` fields outside an `EntitySystem` | `engine-traps` |
@@ -308,7 +308,7 @@ In shared code, call `PopupEntity`, `PopupCoordinates` or `PopupCursor` directly
 
 ### Component state that differs per player
 
-A networked component goes to everyone who can see the entity, and a modified client reads all of it. Pick the first that fits: **`SendOnlyToOwner`** (only the controlling player), **`SessionSpecific`** + a `ComponentGetStateAttemptEvent` handler (some players get it, others don't), a hand-written **`ComponentGetState`** reading `args.Player` (everyone gets a different answer). Silent traps: stale answers (`Dirty` whenever what the answer depends on changes), null `args.Player` in replays, refusing is not removing, a client's copy of unsent data is the prototype's. Read skill `component-state` before using any of them (see the Skills table).
+A networked component goes to everyone who can see the entity, and a modified client reads all of it. Pick the first that fits: **`SendOnlyToOwner`** (only the controlling player), **`SessionSpecific`** + a `ComponentGetStateAttemptEvent` handler (some players get it, others don't), a hand-written **`ComponentGetState`** reading `args.Player` (everyone gets a different answer). Silent traps: stale answers (`Dirty` whenever what the answer depends on changes), null `args.Player` in replays, refusing is not removing, a client's copy of unsent data is the prototype's. Only worth it for information that gives a player an advantage. Read skill `component-state` before using any of them (see the Skills table), and for hiding whole entities (a few groups of them, via visibility layers), not just their data.
 
 ### Events
 
