@@ -106,7 +106,10 @@ public sealed class KsWordFilterTest : GameTest
                 .WithName("Q W O P Smith")
                 .WithFlavorText("i am a qw0p");
             prohibited.EnsureValid(ServerSession!, collection);
-            Assert.That(prohibited.Name, Does.Not.Contain("Smith"), "a prohibited name must be replaced");
+            // The replacement is a random name, which can itself be "... Smith", so check the prohibited part is gone
+            Assert.That(prohibited.Name, Is.Not.EqualTo("Q W O P Smith"), "a prohibited name must be replaced");
+            Assert.That(Server.System<WordFilterSystem>().AnyFilterMatches(prohibited.Name, WordFilterCategory.Prohibited),
+                Is.False, "the replacement name must not be prohibited");
             Assert.That(prohibited.FlavorText, Is.Empty, "prohibited flavour text must be cleared");
 
             var allowed = new HumanoidCharacterProfile()
