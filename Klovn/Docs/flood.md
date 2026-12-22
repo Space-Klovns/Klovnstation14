@@ -10,7 +10,7 @@ Player-facing rules are in the guidebook (`Resources/ServerInfo/_KS14/Guidebook/
 
 Code is in `Content.{Shared,Server,Client}/_KS14/Flood/`, grouped by feature:
 
-- `Infection`: infectors, swarms, conversion, carriers and vent travel.
+- `Infection`: infectors, swarms, conversion and carriers. Infectors travel by vent, which is not Flood code: any mob with `KsVentCrawler` can (`_KS14/VentCrawling`). The Flood only refuses it while latched.
 - `Forms`: the kinds of body, their abilities and evolution.
 - `Biomass`: carpet, construction, doors, growths and spore traps.
 - `Hive`: the shared state, objective, leadership, alerts and hive panel.

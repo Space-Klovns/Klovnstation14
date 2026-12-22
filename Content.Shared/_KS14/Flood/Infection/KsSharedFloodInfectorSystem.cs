@@ -1,3 +1,4 @@
+using Content.Shared._KS14.VentCrawling;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
@@ -39,6 +40,10 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private EntityQuery<MechComponent> _mechQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<SiliconLawBoundComponent> _siliconQuery = default!;
+
+    [SubscribeLocalEvent]
+    private void OnCanEnterVent(Entity<KsFloodInfectorComponent> entity, ref KsCanEnterVentEvent args)
+        => args.Cancelled |= entity.Comp.Host != null;
 
     [SubscribeLocalEvent]
     private void OnResistAction(Entity<KsFloodHostComponent> entity, ref KsFloodResistActionEvent args)

@@ -1,0 +1,33 @@
+# CreateVariants clones the upstream prototypes before partials run, so each layer variant needs the same partial.
+- type: !PartialOnly entity
+  id: GasVentPump
+  components:
+  - type: KsVentOpening
+
+- type: !PartialOnly entity
+  id: GasVentPumpAlt1
+  components:
+  - type: KsVentOpening
+
+- type: !PartialOnly entity
+  id: GasVentPumpAlt2
+  components:
+  - type: KsVentOpening
+
+- type: !PartialOnly entity
+  id: GasDualPortVentPump
+  components:
+  - type: KsVentOpening
+    node: inlet
+
+- type: !PartialOnly entity
+  id: GasDualPortVentPumpAlt1
+  components:
+  - type: KsVentOpening
+    node: inlet
+
+- type: !PartialOnly entity
+  id: GasDualPortVentPumpAlt2
+  components:
+  - type: KsVentOpening
+    node: inlet

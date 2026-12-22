@@ -127,7 +127,7 @@
     animalForm: KsFloodCarrier
   - type: KsFloodInfectorSeek
   - type: KsFloodSwarm
-  - type: KsFloodVentCrawler
+  - type: KsVentCrawler
 
 - type: entity
   parent: BaseAction
