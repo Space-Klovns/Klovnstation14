@@ -259,6 +259,9 @@ public sealed class KsAdminMenuBansTabTest : KsAdminMenuTestBase
         await Client.WaitPost(() =>
         {
             menu.OpenCentered();
+            // The menu opens at 1000x560, where the Players page elides its cells and shows them on hover. Widen it as an
+            //     admin would, to the size the columns are laid out for, and check nothing is cut there.
+            menu.SetSize = new System.Numerics.Vector2(1240, 640);
             menu.ShowPage(KsAdminMenuPage.Players);
         });
         await Pair.RunTicksSync(30);
