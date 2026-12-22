@@ -22,6 +22,11 @@ public sealed partial class KsFloodCoordinationSystem
             // Humanoid corpses become combat forms that can use weapons. Others still do when no human is near.
             var score = (corpse.Position - position.Position).LengthSquared() +
                         (HasComp<HumanoidProfileComponent>(targetUid) ? 0f : entity.Comp.NonHumanoidCorpsePenalty);
+
+            // A corpse can be converted at once, while someone in critical condition must be killed first.
+            if (!_mobStateSystem.IsDead(targetUid))
+                score += entity.Comp.CriticalBodyPenalty;
+
             if (entity.Comp.Corpse == targetUid)
                 score -= entity.Comp.CurrentCorpseBonus;
 
@@ -58,11 +63,11 @@ public sealed partial class KsFloodCoordinationSystem
     }
 
     /// <summary>
-    /// Whether a corpse is usable, the hive has room for what it would become, and no other infector holds a claim on it.
+    /// Whether a corpse, or a body in critical condition, is usable, the hive has room for what it would become, and no other infector holds a claim on it.
     /// </summary>
     public bool CanSeekCorpseFor(EntityUid infectorUid, EntityUid corpseUid)
     {
-        if (!_infectorSystem.IsAvailableCorpse(corpseUid) || !_conversionSystem.CanConvert(corpseUid))
+        if (!_infectorSystem.IsAvailableBody(corpseUid) || !_conversionSystem.CanConvert(corpseUid))
             return false;
 
         // The claimant may have been given something else to do since the pass that reserved it.
@@ -86,5 +91,5 @@ public sealed partial class KsFloodCoordinationSystem
     private bool CanKeepClaim(EntityUid claimantUid)
         => !TerminatingOrDeleted(claimantUid) &&
            _formSystem.IsAutonomous(claimantUid) && _formSystem.IsLiving(claimantUid) &&
-           !_buckleSystem.IsBuckled(claimantUid) && _npcSystem.TryGetNpc(claimantUid, out _);
+           !_formSystem.IsHeld(claimantUid) && _npcSystem.TryGetNpc(claimantUid, out _);
 }

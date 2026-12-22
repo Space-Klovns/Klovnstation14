@@ -2,7 +2,6 @@ using System.Numerics;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Buckle;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
@@ -24,7 +23,6 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] protected KsSharedFloodCarpetSystem CarpetSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
-    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
@@ -41,7 +39,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
             args.Handled = true;
             EndView(entity);
         }
-        else if (HasComp<RelayInputMoverComponent>(entity.Owner) || _buckleSystem.IsBuckled(entity.Owner))
+        else if (HasComp<RelayInputMoverComponent>(entity.Owner) || _formSystem.IsHeld(entity.Owner))
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-held"));
         else if (!CarpetSystem.IsOnCarpet(entity.Owner))
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-carpet"));

@@ -60,7 +60,13 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// Played on the host when the infector latches onto it.
     /// </summary>
     [DataField]
-    public SoundSpecifier LatchSound = new SoundPathSpecifier("/Audio/Effects/buckle.ogg");
+    public SoundSpecifier LatchSound = new SoundCollectionSpecifier("KsFloodLatch", AudioParams.Default.WithVariation(0.1f));
+
+    /// <summary>
+    /// Played on the host when it shakes the infector off, or the infector lets go.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier DetachSound = new SoundCollectionSpecifier("KsFloodDetach", AudioParams.Default.WithVariation(0.1f));
 
     /// <summary>
     /// The time between bites.
@@ -78,7 +84,7 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// Played with every bite.
     /// </summary>
     [DataField]
-    public SoundSpecifier BiteSound = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg");
+    public SoundSpecifier BiteSound = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg", AudioParams.Default.WithVariation(0.15f));
 
     /// <summary>
     /// How long it must stay on a corpse to convert it.
@@ -87,16 +93,47 @@ public sealed partial class KsFloodInfectorComponent : Component
     public TimeSpan ConversionTime = TimeSpan.FromSeconds(12);
 
     /// <summary>
-    /// How far a corpse jitters during conversion.
+    /// The time between bites by the end of a conversion, as a fraction of <see cref="BiteInterval"/>. It shortens
+    /// steadily until then.
     /// </summary>
     [DataField]
-    public float ConversionJitterAmplitude = 4f;
+    public float ConversionBiteIntervalScale = 0.25f;
 
     /// <summary>
-    /// How fast a corpse jitters during conversion.
+    /// Played on the host as it turns into a new form.
     /// </summary>
     [DataField]
-    public float ConversionJitterFrequency = 6f;
+    public SoundSpecifier ConvertedSound = new SoundCollectionSpecifier("gib", AudioParams.Default.WithVariation(0.1f));
+
+    /// <summary>
+    /// How much blood each bite sprays from a living host, on the scale of <c>BloodSpraySystem</c>.
+    /// </summary>
+    [DataField]
+    public float BiteBloodSpray = 8f;
+
+    /// <summary>
+    /// How long a living host jitters after a bite.
+    /// </summary>
+    [DataField]
+    public TimeSpan BiteJitterTime = TimeSpan.FromSeconds(0.4);
+
+    /// <summary>
+    /// How far a corpse jitters as its conversion begins, and a living host when bitten.
+    /// </summary>
+    [DataField]
+    public float JitterAmplitude = 2f;
+
+    /// <summary>
+    /// How far a corpse jitters by the end of its conversion.
+    /// </summary>
+    [DataField]
+    public float ConversionJitterAmplitude = 8f;
+
+    /// <summary>
+    /// How fast a host jitters.
+    /// </summary>
+    [DataField]
+    public float JitterFrequency = 6f;
 
     /// <summary>
     /// The action a living host gets to shake it off.

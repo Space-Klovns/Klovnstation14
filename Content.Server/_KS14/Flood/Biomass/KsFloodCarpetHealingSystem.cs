@@ -1,5 +1,4 @@
 using Content.Server._KS14.Flood.Forms;
-using Content.Shared.Buckle;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Standing;
 using Robust.Shared.Containers;
@@ -16,7 +15,6 @@ public sealed partial class KsFloodCarpetHealingSystem : EntitySystem
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private StandingStateSystem _standingStateSystem = default!;
 
@@ -46,7 +44,7 @@ public sealed partial class KsFloodCarpetHealingSystem : EntitySystem
             return;
 
         entity.Comp.NextHeal = _gameTiming.CurTime + entity.Comp.HealInterval;
-        if (!_buckleSystem.IsBuckled(entity.Owner) && !_standingStateSystem.IsDown(entity.Owner) &&
+        if (!_formSystem.IsHeld(entity.Owner) && !_standingStateSystem.IsDown(entity.Owner) &&
             _carpetSystem.IsOnCarpet(entity))
             _damageableSystem.HealEvenly(entity.Owner, -entity.Comp.CarpetHealing);
     }

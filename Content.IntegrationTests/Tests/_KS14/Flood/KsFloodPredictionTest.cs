@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Server.NPC.HTN;
-using Content.Shared.Buckle;
 using Content.Shared.CombatMode;
 using Content.Shared.Weapons.Melee;
 using Content.IntegrationTests.Tests.Interaction;
@@ -427,28 +426,28 @@ public sealed class KsFloodHostPredictionTest : KsFloodActionTest
             var weapon = SEntMan.GetComponent<MeleeWeaponComponent>(infector);
             Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
                 infector, infector, weapon, SPlayer), Is.True);
-            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+            Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatchedTo(infector, SPlayer), Is.True);
         });
 
         await RunTicks(5);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<KsFloodHostComponent>(CPlayer), Is.True);
-            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.True);
+            Assert.That(CEntMan.System<KsFloodLatchSystem>().IsLatchedTo(CEntMan.GetEntity(networkInfector), CPlayer), Is.True);
         });
 
         await RequestAction(action => action is KsFloodResistActionEvent);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(SPlayer), Is.False);
-            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+            Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatched(infector), Is.False);
             Assert.That(SEntMan.GetComponent<KsFloodInfectorComponent>(infector).Host, Is.Null);
         });
 
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.HasComponent<KsFloodHostComponent>(CPlayer), Is.False);
-            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.False);
+            Assert.That(CEntMan.System<KsFloodLatchSystem>().IsLatched(CEntMan.GetEntity(networkInfector)), Is.False);
             var actions = CEntMan.System<SharedActionsSystem>();
             Assert.That(actions.GetActions(CPlayer).Any(a => actions.GetEvent(a.Owner) is KsFloodResistActionEvent), Is.False);
         });

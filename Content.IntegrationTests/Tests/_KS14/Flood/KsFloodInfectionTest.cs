@@ -8,9 +8,8 @@ using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
-using Content.Shared.Buckle;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
-using Content.Shared.Buckle.Components;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -111,7 +110,7 @@ public sealed class KsFloodInfectionTest : GameTest
             else
             {
                 Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse));
-                Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+                Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatchedTo(infector, corpse), Is.True);
             }
         });
     }
@@ -168,14 +167,14 @@ public sealed class KsFloodInfectionTest : GameTest
             var weapon = SComp<MeleeWeaponComponent>(infector);
             Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
                 infector, infector, weapon, human), Is.True);
-            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+            Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatched(infector), Is.True);
             Assert.That(SComp<KsFloodInfectorComponent>(infector).ConvertAt, Is.Null);
             Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
 
             var resist = new KsFloodResistActionEvent { Performer = human };
             SEntMan.EventBus.RaiseLocalEvent(human, resist);
             Assert.That(resist.Handled, Is.True);
-            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+            Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatched(infector), Is.False);
         });
 
         await Pair.RunTicksSync(3);
@@ -270,21 +269,21 @@ public sealed class KsFloodInfectionTest : GameTest
             else
                 SEntMan.RemoveComponent<KsFloodInfectorComponent>(infector);
 
-            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+            Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatched(infector), Is.False);
         });
 
         await Pair.RunTicksSync(3);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
-            Assert.That(SEntMan.HasComponent<StrapComponent>(human), Is.False);
+            Assert.That(SEntMan.HasComponent<KsFloodLatchedComponent>(infector), Is.False);
             foreach (var action in SEntMan.System<SharedActionsSystem>().GetActions(human))
                 Assert.That(action.Owner, Is.Not.EqualTo(resist));
         });
     }
 
     [Test]
-    public async Task UnbucklingCancelsCorpseConversion()
+    public async Task DetachingCancelsCorpseConversion()
     {
         var map = await Pair.CreateTestMap();
         EntityUid human = default;
@@ -310,10 +309,10 @@ public sealed class KsFloodInfectionTest : GameTest
             Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
             states.ChangeMobState(human, MobState.Dead);
             Assert.That(parasite.ConvertAt, Is.GreaterThan(firstDeadline));
-            var buckle = SEntMan.System<SharedBuckleSystem>();
-            Assert.That(buckle.TryUnbuckle(infector, infector, popup: false), Is.False);
-            Assert.That(buckle.IsBuckled(infector), Is.True);
-            buckle.Unbuckle(infector, null);
+            var latch = SEntMan.System<KsFloodLatchSystem>();
+            Assert.That(SEntMan.System<ActionBlockerSystem>().CanMove(infector), Is.False, "It can walk off its corpse.");
+            Assert.That(latch.IsLatchedTo(infector, human), Is.True);
+            latch.Detach(infector);
             Assert.That(parasite.Host, Is.Null);
             Assert.That(parasite.ConvertAt, Is.Null);
         });
@@ -352,7 +351,7 @@ public sealed class KsFloodInfectionTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(human));
-            Assert.That(SEntMan.System<SharedBuckleSystem>().TryUnbuckle(infector, infector, popup: false), Is.False);
+            Assert.That(SEntMan.System<ActionBlockerSystem>().CanMove(infector), Is.False, "It can walk off its corpse.");
         });
 
         await Pair.RunTicksSync(Server.Timing.TickRate * 3);

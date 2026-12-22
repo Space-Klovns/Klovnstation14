@@ -18,16 +18,16 @@
   id: KsFloodInfectorAssault
   branches:
   - preconditions:
-    - !type:BuckledPrecondition
-      isBuckled: true
+    - !type:KsFloodLatchedPrecondition
+      latched: true
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:StaticWaitOperator
         key: FloodLatchWait
       recheckPreconditions: true
       preconditions:
-      - !type:BuckledPrecondition
-        isBuckled: true
+      - !type:KsFloodLatchedPrecondition
+        latched: true
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedAttack
@@ -59,8 +59,8 @@
         requireLosForRangeCheck: true
       recheckPreconditions: true
       preconditions:
-      - !type:BuckledPrecondition
-        isBuckled: false
+      - !type:KsFloodLatchedPrecondition
+        latched: false
       - !type:KsFloodCorpsePrecondition
   - tasks:
     - !type:HTNCompoundTask

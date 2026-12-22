@@ -48,6 +48,10 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [DataField]
     public float NonHumanoidCorpsePenalty = 65f;
 
+    /// <summary>Added to the squared distance of someone in critical condition, so corpses are preferred.</summary>
+    [DataField]
+    public float CriticalBodyPenalty = 16f;
+
     /// <summary>Taken off the squared distance of the corpse already assigned, so assignments stay put.</summary>
     [DataField]
     public float CurrentCorpseBonus = 4f;

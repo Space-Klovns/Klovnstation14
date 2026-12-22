@@ -4,7 +4,6 @@ using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
-using Content.Shared.Buckle;
 using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Pointing;
@@ -23,7 +22,6 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
-    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
@@ -59,7 +57,7 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
         foreach (var (allyUid, _) in _nearbyAllies)
         {
             if (!_mobStateSystem.IsAlive(allyUid) ||
-                !_formSystem.IsAutonomous(allyUid) || _buckleSystem.IsBuckled(allyUid) ||
+                !_formSystem.IsAutonomous(allyUid) || _formSystem.IsHeld(allyUid) ||
                 !_npcSystem.TryGetNpc(allyUid, out var npcComponent))
                 continue;
 

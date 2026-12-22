@@ -9,7 +9,6 @@ using Content.Server._KS14.NPC.Queries.Considerations;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mobs.Components;
-using Content.Shared.Buckle;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared._KS14.Flood.Tiles;
@@ -36,7 +35,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private NpcLineOfSightSystem _lineOfSightSystem = default!;
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
-    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -153,7 +151,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         var query = EntityQueryEnumerator<MobStateComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (_infectorSystem.IsAvailableCorpse(uid) && _conversionSystem.CanConvert(uid))
+            if (_infectorSystem.IsAvailableBody(uid) && _conversionSystem.CanConvert(uid))
                 _corpses.Add(uid);
         }
     }
@@ -179,7 +177,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
     private bool CanBeAssigned(EntityUid uid, NPCBlackboard board)
         => _formSystem.IsAutonomous(uid) && _formSystem.IsLiving(uid) &&
-           !_buckleSystem.IsBuckled(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
+           !_formSystem.IsHeld(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
            !board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, EntityManager) &&
            !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager);
 

@@ -4,14 +4,21 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Infection;
-using Content.Shared.Buckle.Components;
+using Content.Server.Gravity;
+using Content.Shared.CCVar;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Gravity;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Client.Timing;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -62,6 +69,8 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
 {
     protected override string PlayerPrototype => "KsFloodInfector";
 
+    private static readonly ProtoId<SoundCollectionPrototype> LatchSound = "KsFloodLatch";
+
     [Test]
     public async Task ClientKnowsWhenAnAttackLatches()
     {
@@ -101,7 +110,7 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
         {
             await RunTicks(1);
             await AssertAttached(true);
-            await Client.WaitPost(() => CollectBuckleSounds(heard));
+            await Client.WaitPost(() => CollectLatchSounds(heard));
 
             if (SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer).Host == null && clientTiming.LastRealTick > lastState)
                 statesBeforeTheAnswer++;
@@ -111,7 +120,9 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer).Host, Is.EqualTo(ServerVictim)));
         Assert.That(statesBeforeTheAnswer, Is.Positive, "No older state was applied, so nothing was predicted again.");
-        Assert.That(heard.Select(sound => sound.Item2), Is.EqualTo(new[] { "/Audio/Effects/buckle.ogg" }));
+        var latchSounds = ProtoMan.Index(LatchSound).PickFiles.Select(path => path.ToString());
+        Assert.That(heard, Has.Count.EqualTo(1), "The latch has to be heard once.");
+        Assert.That(latchSounds, Does.Contain(heard.Single().Item2));
     }
 
     /// <summary>
@@ -132,8 +143,51 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
         await Client.WaitAssertion(() =>
         {
             var victim = CEntMan.GetEntity(SEntMan.GetNetEntity(ServerVictim));
-            Assert.That(CEntMan.HasComponent<StrapComponent>(victim), Is.False);
+            Assert.That(CEntMan.TryGetComponent<KsFloodHostComponent>(victim, out var hostComponent) &&
+                        hostComponent.Infector == CPlayer, Is.False);
         });
+    }
+
+    /// <summary>
+    /// The same as for an autonomous infector: with mob pushing on, neither the player nor the host slides on.
+    /// </summary>
+    [Test]
+    public async Task PlayerInfectorAndMovingHostComeToRest()
+    {
+        // The pool puts it back.
+        await Server.WaitPost(() => Server.CfgMan.SetCVar(CCVars.MovementMobPushing, true));
+        await RunTicks(5);
+        await Server.WaitPost(() =>
+        {
+            var gridUid = SEntMan.GetComponent<TransformComponent>(SPlayer).GridUid!.Value;
+            var maps = SEntMan.System<SharedMapSystem>();
+            var grid = SEntMan.GetComponent<MapGridComponent>(gridUid);
+            var origin = maps.TileIndicesFor(gridUid, grid, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var tile = maps.GetTileRef(gridUid, grid, origin).Tile;
+            for (var x = -20; x < 40; x++)
+            for (var y = -10; y < 10; y++)
+                maps.SetTile(gridUid, grid, origin + new Vector2i(x, y), tile);
+
+            SEntMan.System<GravitySystem>().EnableGravity(gridUid, SEntMan.EnsureComponent<GravityComponent>(gridUid));
+        });
+        await SpawnVictim();
+        await Server.WaitPost(() => SEntMan.System<SharedPhysicsSystem>().SetLinearVelocity(ServerVictim, new Vector2(2f, 0f)));
+        await SendAttack();
+        await AssertAttached(true);
+
+        await RunTicks(Server.Timing.TickRate * 3);
+        var rest = Vector2.Zero;
+        await Server.WaitPost(() => rest = SEntMan.GetComponent<TransformComponent>(ServerVictim).LocalPosition);
+        await RunTicks(Server.Timing.TickRate * 2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Vector2.Distance(SEntMan.GetComponent<TransformComponent>(ServerVictim).LocalPosition, rest),
+                Is.LessThan(0.05f), "The host slid on.");
+            KsFloodLatchMovementTest.AssertPinned(SEntMan, SPlayer, ServerVictim);
+        });
+        await Client.WaitAssertion(() =>
+            KsFloodLatchMovementTest.AssertPinned(CEntMan, CPlayer, CEntMan.GetEntity(SEntMan.GetNetEntity(ServerVictim))));
     }
 
     private async Task SendAttack()
@@ -157,8 +211,8 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
             {
                 Assert.That(CEntMan.GetComponent<KsFloodInfectorComponent>(CPlayer).Host == victim, Is.EqualTo(attached),
                     "The client has the wrong host.");
-                Assert.That(CEntMan.GetComponent<BuckleComponent>(CPlayer).BuckledTo == victim, Is.EqualTo(attached),
-                    "The client has the wrong buckle.");
+                Assert.That(CEntMan.System<KsFloodLatchSystem>().IsLatchedTo(CPlayer, victim), Is.EqualTo(attached),
+                    "The client has the wrong latch.");
                 Assert.That(CEntMan.GetComponent<TransformComponent>(CPlayer).ParentUid == victim, Is.EqualTo(attached),
                     "The client has the infector in the wrong place.");
             }
@@ -166,16 +220,16 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
     }
 
     /// <summary>
-    /// Adds the buckling and unbuckling sounds that the player can hear now.
+    /// Adds the latching sounds that the player can hear now.
     /// </summary>
-    private void CollectBuckleSounds(HashSet<(EntityUid, string?)> heard)
+    private void CollectLatchSounds(HashSet<(EntityUid, string?)> heard)
     {
+        var latchSounds = Client.ResolveDependency<IPrototypeManager>().Index(LatchSound).PickFiles.Select(path => path.ToString()).ToHashSet();
         var query = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
         while (query.MoveNext(out var uid, out var audioComponent))
         {
-            var fileName = audioComponent.FileName;
-            if (fileName.Contains("buckle"))
-                heard.Add((uid, fileName));
+            if (latchSounds.Contains(audioComponent.FileName))
+                heard.Add((uid, audioComponent.FileName));
         }
     }
 }

@@ -1,7 +1,7 @@
 ks-flood-lost = The overseer has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
 ks-flood-recovered = Your voice returns to the chorus. A constructor can become the next overseer.
 ks-flood-latched = An infector has latched onto you! Use Shake off infector to dislodge it.
-ks-flood-conversion-held = The hive can't sustain another form. You can wait for room, or unbuckle to let go of this body.
+ks-flood-conversion-held = The hive can't sustain another form. You can wait for room, or click the latched alert to let go of this body.
 ks-flood-warning = The growth shudders. Something is about to emerge!
 ks-flood-spores-swelling = The spore cluster swells underfoot!
 ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
@@ -12,6 +12,7 @@ ks-flood-exposed = Someone is too close or can see this tile. Find a secluded sp
 ks-flood-refused-confined = You can't do that from in here.
 ks-flood-refused-view = The carpet under you or your view is gone.
 ks-flood-refused-held = You can't do that while held in place.
+ks-flood-refused-latch = You can't get a grip on that body now.
 ks-flood-refused-carpet = You have to be on Flood carpet.
 ks-flood-refused-stage = The infestation must reach stage { $stage } first.
 ks-flood-refused-full = The hive can't sustain any more forms.

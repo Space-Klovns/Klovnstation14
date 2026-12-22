@@ -4,14 +4,10 @@ using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
-using Content.Shared.Jittering;
 using Content.Shared.Mobs;
 using Content.Shared.Popups;
-using Content.Shared.StatusEffect;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Infection;
 
@@ -22,15 +18,12 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
+    [Dependency] private KsFloodInfectionEffectsSystem _infectionEffectsSystem = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
-    [Dependency] private StatusEffectsSystem _statusEffectsSystem = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
-
-    private static readonly ProtoId<StatusEffectPrototype> JitterEffect = "Jitter";
 
     public override void Update(float frameTime)
     {
@@ -63,62 +56,19 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     private void OnHostMobStateChanged(Entity<KsFloodHostComponent> entity, ref MobStateChangedEvent args)
     {
         if (_infectorQuery.TryComp(entity.Comp.Infector, out var infectorComponent) && infectorComponent.Host == entity.Owner &&
-            IsLatchedTo(entity.Comp.Infector, entity.Owner))
+            LatchSystem.IsLatchedTo(entity.Comp.Infector, entity.Owner))
             StartFeeding((entity.Comp.Infector, infectorComponent), entity, args.NewMobState == MobState.Dead);
     }
 
-    [SubscribeLocalEvent]
-    private void OnUnbuckled(Entity<KsFloodInfectorComponent> entity, ref UnbuckledEvent args)
-    {
-        if (entity.Comp.Host != args.Strap.Owner)
-            return;
-
-        entity.Comp.Host = null;
-        StopConverting(entity, args.Strap.Owner);
-        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.LatchCooldown;
-        Dirty(entity);
-        ClearHost(args.Strap.Owner, entity);
-    }
-
-    // Losing the component, and not only the entity, must release the host. The buckle system owns terminating
-    // transforms.
+    // Losing the component, and not only the entity, must release the host.
     [SubscribeLocalEvent]
     private void OnShutdown(Entity<KsFloodInfectorComponent> entity, ref ComponentShutdown args)
-    {
-        if (entity.Comp.Host is not { } hostUid)
-            return;
-
-        if (TerminatingOrDeleted(entity))
-        {
-            StopConverting(entity, hostUid);
-            ClearHost(hostUid, entity);
-        }
-        else
-            Detach(entity);
-    }
-
-    // Admin removal of the host component must also remove the temporary strap and action. Termination is already
-    // handled by SharedBuckleSystem.
-    [SubscribeLocalEvent]
-    private void OnHostShutdown(Entity<KsFloodHostComponent> entity, ref ComponentShutdown args)
-    {
-        if (TerminatingOrDeleted(entity))
-            return;
-
-        RemoveResistAction(entity);
-        if (_infectorQuery.TryComp(entity.Comp.Infector, out var infectorComponent) &&
-            infectorComponent.Host == entity.Owner)
-            Detach((entity.Comp.Infector, infectorComponent));
-
-        if (StrapQuery.TryComp(entity, out var strapComponent) &&
-            strapComponent.LifeStage < ComponentLifeStage.Stopping)
-            RemCompDeferred<StrapComponent>(entity);
-    }
+        => Detach(entity);
 
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsFloodInfectorComponent> entity, ref ExaminedEvent args)
     {
-        if (entity.Comp.Host is not { } hostUid || TerminatingOrDeleted(hostUid) || !BuckleSystem.IsBuckled(entity))
+        if (entity.Comp.Host is not { } hostUid || TerminatingOrDeleted(hostUid) || !LatchSystem.IsLatched(entity))
             return;
 
         using (args.PushKsGroup(nameof(KsFloodInfectorComponent), KsExaminePriority.State))
@@ -132,7 +82,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [SubscribeLocalEvent]
     private void OnHostExamined(Entity<KsFloodHostComponent> entity, ref ExaminedEvent args)
     {
-        if (TerminatingOrDeleted(entity.Comp.Infector) || !BuckleSystem.IsBuckled(entity.Comp.Infector))
+        if (TerminatingOrDeleted(entity.Comp.Infector) || !LatchSystem.IsLatched(entity.Comp.Infector))
             return;
 
         using (args.PushKsGroup(nameof(KsFloodHostComponent), KsExaminePriority.State))
@@ -159,7 +109,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     private void Feed(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
-        if (!CanBeHost(hostUid) || !IsLatchedTo(entity, hostUid) ||
+        if (!CanBeHost(hostUid) || !LatchSystem.IsLatchedTo(entity, hostUid) ||
             !HostQuery.TryComp(hostUid, out var hostComponent) || hostComponent.Infector != entity.Owner)
         {
             Detach(entity);
@@ -180,6 +130,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         }
 
         Detach(entity);
+        _infectionEffectsSystem.PlayConverted(entity, hostUid);
         _conversionSystem.Convert(entity, hostUid);
     }
 
@@ -204,12 +155,31 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     private void Bite(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid, bool isDead)
     {
-        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
-        Dirty(entity);
-        AudioSystem.PlayPvs(entity.Comp.BiteSound, hostUid);
-        if (!isDead)
+        if (isDead)
+        {
+            // The bites of a conversion do nothing but tell how far along it is.
+            var progress = GetConversionProgress(entity);
+            entity.Comp.NextBite = GameTiming.CurTime +
+                                   entity.Comp.BiteInterval * MathHelper.Lerp(1f, entity.Comp.ConversionBiteIntervalScale, progress);
+            _infectionEffectsSystem.PlayConversionBite(entity, hostUid, progress);
+        }
+        else
+        {
+            entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
+            _infectionEffectsSystem.PlayLivingBite(entity, hostUid);
             _damageableSystem.TryChangeDamage(hostUid, entity.Comp.BiteDamage, origin: entity);
+        }
+
+        Dirty(entity);
     }
+
+    /// <summary>
+    /// How far along the conversion of the host is, from 0 to 1.
+    /// </summary>
+    private float GetConversionProgress(Entity<KsFloodInfectorComponent> entity)
+        => entity.Comp.ConvertAt is { } convertAt
+            ? Math.Clamp(1f - (float)((convertAt - GameTiming.CurTime) / entity.Comp.ConversionTime), 0f, 1f)
+            : 0f;
 
     /// <inheritdoc/>
     protected override void OnLatched(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host)
@@ -231,8 +201,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         if (isDead)
         {
             entity.Comp.ConvertAt = GameTiming.CurTime + entity.Comp.ConversionTime;
-            _jitteringSystem.DoJitter(host, entity.Comp.ConversionTime, refresh: true,
-                entity.Comp.ConversionJitterAmplitude, entity.Comp.ConversionJitterFrequency);
+            _infectionEffectsSystem.JitterCorpse(entity, host, progress: 0f);
         }
 
         Dirty(entity);
@@ -246,7 +215,20 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
         entity.Comp.ConvertAt = null;
         if (!TerminatingOrDeleted(hostUid))
-            _statusEffectsSystem.TryRemoveStatusEffect(hostUid, JitterEffect);
+            _infectionEffectsSystem.StopJitter(hostUid);
+    }
+
+    /// <inheritdoc/>
+    protected override void EndFeeding(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
+    {
+        if (entity.Comp.Host != hostUid)
+            return;
+
+        base.EndFeeding(entity, hostUid);
+        StopConverting(entity, hostUid);
+        if (!TerminatingOrDeleted(hostUid) && HostQuery.TryComp(hostUid, out var hostComponent) &&
+            hostComponent.Infector == entity.Owner)
+            RemoveResistAction((hostUid, hostComponent));
     }
 
     private void Detach(Entity<KsFloodInfectorComponent> entity)
@@ -254,12 +236,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         if (entity.Comp.Host is not { } hostUid)
             return;
 
-        if (IsLatchedTo(entity, hostUid))
-            BuckleSystem.Unbuckle(entity.Owner, null);
-        if (entity.Comp.Host != null)
-            ClearHost(hostUid, entity);
-        entity.Comp.Host = null;
-        StopConverting(entity, hostUid);
-        Dirty(entity);
+        LatchSystem.Detach(entity);
+
+        // An infector that is losing its component, or was off already, does not hear of it.
+        EndFeeding(entity, hostUid);
     }
 }

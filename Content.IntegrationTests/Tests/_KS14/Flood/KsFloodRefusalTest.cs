@@ -12,8 +12,6 @@ using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Alert;
-using Content.Shared.Buckle;
-using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -391,10 +389,10 @@ public sealed class KsFloodLetGoTest : KsFloodFeedbackTest
         await Client.WaitAssertion(() =>
         {
             Assert.That(CountPopups("ks-flood-conversion-held"), Is.EqualTo(1), "The player has to be told, once.");
-            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CPlayer), Is.True, "The player was made to let go.");
-            CEntMan.RaisePredictiveEvent(new ClickAlertEvent(CEntMan.GetComponent<StrapComponent>(
-                CEntMan.GetComponent<BuckleComponent>(CPlayer).BuckledTo!.Value).BuckledAlertType));
-            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CPlayer), Is.False, "The client waited for the server.");
+            var latch = CEntMan.System<KsFloodLatchSystem>();
+            Assert.That(latch.IsLatched(CPlayer), Is.True, "The player was made to let go.");
+            CEntMan.RaisePredictiveEvent(new ClickAlertEvent("KsFloodLatched"));
+            Assert.That(latch.IsLatched(CPlayer), Is.False, "The client waited for the server.");
         });
 
         await RunTicks(15);

@@ -13,12 +13,14 @@ using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Server._KS14.Flood.Npc.Weapons;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Systems;
-using Content.Shared.Buckle.Components;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Damage;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -353,6 +355,33 @@ public sealed class KsFloodAiTest : GameTest
         });
     }
 
+    [TestCase(MobState.Critical, 120)]
+    [TestCase(MobState.Dead, 250)]
+    public async Task InfectorGoesToAndLatchesOntoABodyThatHasBeenDownAWhile(MobState state, int blunt)
+    {
+        var map = await CreateRoom(10, 5);
+        EntityUid body = default;
+        EntityUid infector = default;
+        await Server.WaitPost(() =>
+        {
+            body = SSpawnAtPosition(Human, At(map, 8, 2));
+            SEntMan.System<DamageableSystem>().SetDamage(body, new DamageSpecifier { DamageDict = { ["Blunt"] = blunt } });
+        });
+
+        // Long enough for its physics body to fall asleep.
+        await Pair.RunTicksSync(Server.Timing.TickRate * 5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<MobStateComponent>(body).CurrentState, Is.EqualTo(state));
+            infector = SSpawnAtPosition(Infector, At(map, 2, 2));
+        });
+
+        bool Latched() => SEntMan.System<KsFloodLatchSystem>().IsLatchedTo(infector, body);
+
+        await RunUntil(Server.Timing.TickRate * 8, Latched);
+        await Server.WaitAssertion(() => Assert.That(Latched(), Is.True, "It ignored the body."));
+    }
+
     [Test]
     public async Task InfectorFightsAnEnemyInReachBeforeACorpse()
     {
@@ -370,7 +399,7 @@ public sealed class KsFloodAiTest : GameTest
 
         EntityUid enemy = default;
         // An infector's attack is to latch on.
-        bool Attacks() => SComp<BuckleComponent>(infector).BuckledTo == enemy;
+        bool Attacks() => SEntMan.System<KsFloodLatchSystem>().IsLatchedTo(infector, enemy);
 
         await RunUntil(Server.Timing.TickRate * 3, SeeksCorpse);
         await Server.WaitAssertion(() =>

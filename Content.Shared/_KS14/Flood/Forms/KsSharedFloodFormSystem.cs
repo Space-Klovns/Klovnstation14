@@ -23,6 +23,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] protected SharedContainerSystem ContainerSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
+    [Dependency] private KsFloodLatchSystem _latchSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -58,11 +59,17 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
         => IsLiving(uid) && !ContainerSystem.IsEntityOrParentInContainer(uid);
 
     /// <summary>
+    /// Whether something is held in place, by a host it is latched onto or by a seat.
+    /// </summary>
+    public bool IsHeld(EntityUid uid)
+        => _latchSystem.IsLatched(uid) || _buckleSystem.IsBuckled(uid);
+
+    /// <summary>
     /// Whether something is <see cref="IsActive"/> and free to move and interact. What it does by itself bypasses
     /// the action dispatcher, but must obey the same restrictions.
     /// </summary>
     public bool CanAct(EntityUid uid)
-        => !TerminatingOrDeleted(uid) && IsActive(uid) && !_buckleSystem.IsBuckled(uid) &&
+        => !TerminatingOrDeleted(uid) && IsActive(uid) && !IsHeld(uid) &&
            _actionBlockerSystem.CanInteract(uid, null);
 
     /// <summary>
