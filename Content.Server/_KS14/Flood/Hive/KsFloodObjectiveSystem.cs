@@ -10,7 +10,6 @@ using Content.Shared.Roles;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
-using Timer = Robust.Shared.Timing.Timer;
 
 namespace Content.Server._KS14.Flood.Hive;
 
@@ -29,24 +28,33 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
     private static readonly EntProtoId SpreadObjective = "KsFloodSpreadObjective";
     private static readonly SoundSpecifier JoinSound = new SoundPathSpecifier("/Audio/_KS14/Flood/join.ogg");
 
-    [SubscribeLocalEvent]
-    private void OnMindAdded(Entity<KsFloodFormComponent> entity, ref MindAddedMessage args)
-    {
-        var joining = !_roleSystem.MindHasRole<KsFloodRoleComponent>(args.Mind);
+    private readonly List<(EntityUid MindUid, EntityUid BodyUid)> _joining = new();
 
-        // GhostRoleSystem grants its roles after TransferTo. Check again after that call returns.
-        var bodyUid = entity.Owner;
-        var mindUid = args.Mind.Owner;
-        Timer.Spawn(0, () =>
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        foreach (var (mindUid, bodyUid) in _joining)
         {
             if (!TerminatingOrDeleted(bodyUid) &&
                 _mindSystem.TryGetMind(bodyUid, out var currentMindUid, out var mindComponent) &&
                 currentMindUid == mindUid)
                 JoinHive((currentMindUid, mindComponent));
-        });
+        }
+
+        _joining.Clear();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMindAdded(Entity<KsFloodFormComponent> entity, ref MindAddedMessage args)
+    {
+        var joining = !_roleSystem.MindHasRole<KsFloodRoleComponent>(args.Mind);
+
+        // GhostRoleSystem grants its roles after TransferTo, so granting here would give a ghost two Flood roles.
+        _joining.Add((args.Mind.Owner, entity.Owner));
 
         if (joining)
-            _audioSystem.PlayEntity(JoinSound, bodyUid, bodyUid);
+            _audioSystem.PlayEntity(JoinSound, entity, entity);
     }
 
     [SubscribeLocalEvent]

@@ -231,7 +231,14 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     /// <inheritdoc/>
     protected override bool TryReanimate(Entity<KsFloodInfectorComponent> entity)
-        => CanAct(entity) && _conversionSystem.TryReanimate(entity);
+    {
+        if (!CanAct(entity) || !_conversionSystem.TryReanimate(entity))
+            return false;
+
+        // What is left of a swarm pauses as it does after letting go of a host.
+        entity.Comp.NextBite = _gameTiming.CurTime + entity.Comp.LatchCooldown;
+        return true;
+    }
 
     /// <summary>
     /// Has an autonomous infector use whatever is in reach: a fallen combat form, a corpse, or another swarm.

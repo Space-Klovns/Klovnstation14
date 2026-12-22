@@ -98,7 +98,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
-            if (!IsLiving(uid))
+            // The overseer whose loss this is may still be in the middle of being deleted.
+            if (!IsLiving(uid) || TerminatingOrDeleted(uid))
                 continue;
 
             _statusEffectsSystem.TryUpdateStatusEffectDuration(uid, RecoilStatusEffect, hive.Comp.RecoilTime);
@@ -131,12 +132,24 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMobStateChanged(Entity<KsFloodFormComponent> entity, ref MobStateChangedEvent args)
     {
-        if (entity.Comp.Form != KsFloodFormKind.Overseer || args.NewMobState != MobState.Dead ||
-            EntityManager.IsQueuedForDeletion(entity))
+        if (entity.Comp.Form != KsFloodFormKind.Overseer || args.NewMobState != MobState.Dead)
             return;
 
         if (TryComp<KsFloodOverseerComponent>(entity, out var overseerComponent))
             _viewSystem.EndView((entity.Owner, overseerComponent));
+
+        LoseOverseer();
+    }
+
+    // An overseer gibbed or deleted while alive never dies, and must still cost the hive. One that is already dead
+    // has been paid for. Not on shutdown: by then the entity has left its map.
+    [SubscribeLocalEvent]
+    private void OnTerminating(Entity<KsFloodFormComponent> entity, ref EntityTerminatingEvent args)
+    {
+        // A map being deleted takes its overseer with it, above all in round cleanup, which must not spawn a hive.
+        if (entity.Comp.Form != KsFloodFormKind.Overseer || _mobStateSystem.IsDead(entity) ||
+            Transform(entity).MapUid is not { } mapUid || TerminatingOrDeleted(mapUid))
+            return;
 
         LoseOverseer();
     }

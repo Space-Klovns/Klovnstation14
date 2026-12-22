@@ -91,6 +91,23 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     }
 
     /// <summary>
+    /// Removes one healthy member, leaving no remains. Returns false, changing nothing, if there is no other member
+    /// to carry on.
+    /// </summary>
+    public bool TrySpendMember(Entity<KsFloodSwarmComponent?> entity)
+    {
+        if (!_swarmQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) || entity.Comp.Members <= 1)
+            return false;
+
+        // The wounds stay. Trim keeps them below one member's health, so they cannot kill the rest.
+        var perMember = _mobThresholdSystem.GetThresholdForState(entity, MobState.Dead) / (float)entity.Comp.Members;
+        entity.Comp.Members--;
+        _mobThresholdSystem.SetMobStateThreshold(entity, perMember * entity.Comp.Members, MobState.Dead);
+        UpdateAppearance((entity.Owner, entity.Comp));
+        return true;
+    }
+
+    /// <summary>
     /// Takes in one other swarm nearby, if both are free to merge.
     /// </summary>
     public bool TryMerge(Entity<KsFloodSwarmComponent?> entity)

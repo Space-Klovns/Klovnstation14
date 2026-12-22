@@ -13,13 +13,14 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Flood.Infection;
 
 /// <summary>
-/// Turns hosts into new forms and revives fallen combat forms, at the cost of the infector.
+/// Turns hosts into new forms and revives fallen combat forms, at the cost of one infector.
 /// </summary>
 public sealed partial class KsFloodConversionSystem : EntitySystem
 {
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodEvolutionSystem _evolutionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -39,17 +40,17 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
         => _mindSystem.TryGetMind(hostUid, out _, out _) || _hiveSystem.CanSpawn(infectors: false);
 
     /// <summary>
-    /// Replaces a host with the form its body makes, and uses up the infector.
+    /// Replaces a host with the form its body makes, and uses up one infector.
     /// </summary>
     public void Convert(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
-        _evolutionSystem.Replace(hostUid, GetConvertedForm(entity, hostUid), fromCorpse: true);
+        var formUid = _evolutionSystem.Replace(hostUid, GetConvertedForm(entity, hostUid), fromCorpse: true);
         _hiveSystem.AddInfectedHost();
-        QueueDel(entity);
+        SpendInfector(entity, formUid);
     }
 
     /// <summary>
-    /// Revives a fallen combat form in range that has not been revived before, and uses up the infector.
+    /// Revives a fallen combat form in range that has not been revived before, and uses up one infector.
     /// </summary>
     public bool TryReanimate(Entity<KsFloodInfectorComponent> entity)
     {
@@ -60,12 +61,28 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
             if (!CanReanimate(entity, corpse))
                 continue;
 
-            _evolutionSystem.Replace(corpse, GetReanimatedForm(entity, corpse), fromCorpse: true, revived: true);
-            QueueDel(entity);
+            var formUid = _evolutionSystem.Replace(corpse, GetReanimatedForm(entity, corpse), fromCorpse: true, revived: true);
+            SpendInfector(entity, formUid);
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Takes one member from the swarm. The last one deletes the infector, and its player moves into the new form
+    /// unless that body already has one.
+    /// </summary>
+    private void SpendInfector(Entity<KsFloodInfectorComponent> entity, EntityUid formUid)
+    {
+        if (_swarmSystem.TrySpendMember(entity.Owner))
+            return;
+
+        if (!_mindSystem.TryGetMind(formUid, out _, out _) &&
+            _mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent))
+            _mindSystem.TransferTo(mindUid, formUid, mind: mindComponent);
+
+        QueueDel(entity);
     }
 
     private bool CanReanimate(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodFormComponent> corpse)

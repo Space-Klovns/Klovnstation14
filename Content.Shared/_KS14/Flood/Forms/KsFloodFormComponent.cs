@@ -28,6 +28,12 @@ public sealed partial class KsFloodFormComponent : Component
     public bool Reanimated;
 
     /// <summary>
+    /// Whether this body belongs to a converted player and has the extra health. Evolving keeps it.
+    /// </summary>
+    [DataField]
+    public bool HostBonus;
+
+    /// <summary>
     /// Whether this form is cut off from the chorus because the hive lost its overseer.
     /// </summary>
     [DataField, AutoNetworkedField]

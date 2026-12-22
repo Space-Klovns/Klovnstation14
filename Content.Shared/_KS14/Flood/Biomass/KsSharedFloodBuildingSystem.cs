@@ -118,15 +118,18 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
             !_formSystem.TryGetAbilityOrigin(uid, out var originUid))
             return;
 
-        args.Handled = TryBuild(originUid, args.Prototype.Id);
+        // A refused structure costs nothing, so the carpet around it is not laid on its own.
+        if (!TryBuild(originUid, args.Prototype.Id))
+            return;
+
+        args.Handled = true;
         if (args.CarpetAround)
         {
             foreach (var offset in Neighbours)
-                args.Handled |= TryBuild(originUid, KsSharedFloodCarpetSystem.CarpetPrototype, offset);
+                TryBuild(originUid, KsSharedFloodCarpetSystem.CarpetPrototype, offset);
         }
 
-        if (args.Handled)
-            StartRecovery((uid, component));
+        StartRecovery((uid, component));
     }
 
     /// <summary>
