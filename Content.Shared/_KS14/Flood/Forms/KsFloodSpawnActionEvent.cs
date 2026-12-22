@@ -13,16 +13,4 @@ public sealed partial class KsFloodSpawnActionEvent : InstantActionEvent
     /// </summary>
     [DataField(required: true)]
     public EntProtoId Prototype;
-
-    /// <summary>
-    /// The forms that can produce this.
-    /// </summary>
-    [DataField(required: true)]
-    public HashSet<KsFloodFormKind> Forms = new();
-
-    /// <summary>
-    /// Whether the new form counts against the infector cap rather than the cap on other forms.
-    /// </summary>
-    [DataField]
-    public bool Infector;
 }

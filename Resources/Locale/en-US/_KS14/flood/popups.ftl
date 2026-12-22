@@ -12,7 +12,6 @@ ks-flood-refused-confined = You can't do that from in here.
 ks-flood-refused-view = The carpet under you or your view is gone.
 ks-flood-refused-held = You can't do that while held in place.
 ks-flood-refused-carpet = You have to be on Flood carpet.
-ks-flood-refused-evolved = This body can't evolve any further that way.
 ks-flood-refused-stage = The infestation must reach stage { $stage } first.
 ks-flood-refused-full = The hive can't sustain any more forms.
 ks-flood-refused-floor = There is no solid floor there.

@@ -12,10 +12,6 @@
   - type: InstantAction
     event: !type:KsFloodSpawnActionEvent
       prototype: KsFloodInfector
-      forms:
-      - Constructor
-      - Overseer
-      infector: true
 
 - type: entity
   parent: KsFloodActionSpawnInfector
@@ -38,5 +34,3 @@
   - type: InstantAction
     event: !type:KsFloodSpawnActionEvent
       prototype: KsFloodConstructor
-      forms:
-      - Overseer

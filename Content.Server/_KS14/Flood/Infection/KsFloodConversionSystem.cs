@@ -28,7 +28,6 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private EntityQuery<HumanoidProfileComponent> _humanoidQuery = default!;
-    [Dependency] private EntityQuery<KsFloodBasicFormComponent> _basicFormQuery = default!;
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<MonkeyAccentComponent> _monkeyQuery = default!;
 
@@ -66,10 +65,10 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
         _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.ReanimateRange, _nearbyForms);
         foreach (var corpse in _nearbyForms)
         {
-            if (!CanReanimate(entity, corpse))
+            if (corpse.Comp.RevivesAs is not { } revivedForm || !CanReanimate(entity, corpse))
                 continue;
 
-            var formUid = _bodySystem.Replace(corpse, GetReanimatedForm(entity, corpse), next =>
+            var formUid = _bodySystem.Replace(corpse, revivedForm, next =>
             {
                 _formSystem.SetReanimated(next, true);
                 _bodySystem.CarryName(corpse, next);
@@ -99,7 +98,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
 
     private bool CanReanimate(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodFormComponent> corpse)
     {
-        return corpse.Comp is { Form: KsFloodFormKind.Combat, Reanimated: false } && _mobStateSystem.IsDead(corpse) &&
+        return !corpse.Comp.Reanimated && _mobStateSystem.IsDead(corpse) &&
                !EntityManager.IsQueuedForDeletion(corpse) && !_hostQuery.HasComp(corpse) &&
                !_containerSystem.IsEntityOrParentInContainer(corpse) &&
                _interactionSystem.InRangeUnobstructed(entity.Owner, corpse.Owner, entity.Comp.ReanimateRange) &&
@@ -116,12 +115,5 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
             return entity.Comp.MonkeyForm;
 
         return isHumanoid ? entity.Comp.HumanoidForm : entity.Comp.AnimalForm;
-    }
-
-    private EntProtoId GetReanimatedForm(Entity<KsFloodInfectorComponent> entity, EntityUid corpseUid)
-    {
-        return _basicFormQuery.HasComp(corpseUid) && Prototype(corpseUid) is { } prototype
-            ? prototype.ID
-            : entity.Comp.HumanoidForm;
     }
 }

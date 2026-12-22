@@ -10,6 +10,8 @@
       color: "#BCA88B"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatArachnid
 
 - type: entity
   parent: KsFloodCombat
@@ -23,6 +25,8 @@
       color: "#8AB47C"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatDiona
 
 - type: entity
   parent: KsFloodCombat
@@ -36,6 +40,8 @@
       color: "#C6AC87"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatDwarf
 
 - type: entity
   parent: KsFloodCombat
@@ -49,6 +55,8 @@
       color: "#CB8F5D"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatGingerbread
 
 - type: entity
   parent: KsFloodCombat
@@ -62,6 +70,8 @@
       color: "#B3A28B"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatMonkey
 
 - type: entity
   parent: KsFloodCombat
@@ -74,6 +84,8 @@
       color: "#D7C6AD"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatMoth
 
 - type: entity
   parent: KsFloodCombat
@@ -87,6 +99,8 @@
       color: "#A8CF77"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatReptilian
 
 - type: entity
   parent: KsFloodCombat
@@ -99,6 +113,8 @@
       color: "#D8DBCD"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatSkeleton
 
 - type: entity
   parent: KsFloodCombat
@@ -111,6 +127,8 @@
       color: "#75CEB7"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatSlimePerson
 
 - type: entity
   parent: KsFloodCombat
@@ -123,6 +141,8 @@
       color: "#E0CA79"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatVox
 
 - type: entity
   parent: KsFloodCombat
@@ -135,3 +155,5 @@
       color: "#D9B69D"
       map:
       - "enum.DamageStateVisualLayers.Base"
+  - type: KsFloodForm
+    revivesAs: KsFloodCombatVulpkanin

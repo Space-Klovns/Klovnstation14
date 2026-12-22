@@ -1,4 +1,5 @@
 using Content.Server._KS14.Flood.Forms;
+using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
@@ -17,6 +18,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -69,12 +71,13 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
                 _actionsSystem.GetEvent(action.Owner) is not KsFloodSpawnActionEvent spawnEvent)
                 continue;
 
-            if (!spawnEvent.Infector && !NeedsBuilder(entity))
+            var isInfector = _hiveSystem.IsInfector(spawnEvent.Prototype);
+            if (!isInfector && !NeedsBuilder(entity))
                 continue;
 
             // A fresh AI waits one production cycle. Ghosts taking over the same body inherit the remaining
             // delay on the granted action.
-            if (spawnEvent.Infector && !entity.Comp.ProductionStarted)
+            if (isInfector && !entity.Comp.ProductionStarted)
                 _actionsSystem.StartUseDelay((action, action));
             else if (canAct)
                 _actionsSystem.PerformAction(entity.Owner, action, spawnEvent, predicted: false);

@@ -40,6 +40,7 @@
     form: Carrier
     hiveHelp: ks-flood-help-carrier
   - type: KsFloodCarrier
+    infectorPrototype: KsFloodInfector
   - type: KsFloodAutoRupture
 
 - type: entity

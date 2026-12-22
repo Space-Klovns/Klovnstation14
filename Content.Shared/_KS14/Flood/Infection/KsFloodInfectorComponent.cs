@@ -116,7 +116,7 @@ public sealed partial class KsFloodInfectorComponent : Component
     public EntProtoId MonkeyForm;
 
     /// <summary>
-    /// What any other humanoid turns into, and what an evolved combat form is reanimated as.
+    /// What any other humanoid turns into.
     /// </summary>
     [DataField(required: true)]
     public EntProtoId HumanoidForm;

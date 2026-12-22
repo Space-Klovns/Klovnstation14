@@ -99,6 +99,21 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         => GetRemainingCapacity(infectors) > 0;
 
     /// <summary>
+    /// Whether one more autonomous form of this prototype may live.
+    /// </summary>
+    public bool CanSpawn(EntProtoId prototype)
+        => CanSpawn(infectors: IsInfector(prototype));
+
+    /// <summary>
+    /// Whether a prototype counts against the infector cap rather than the cap on other forms.
+    /// </summary>
+    public bool IsInfector(EntProtoId prototype)
+    {
+        return ProtoMan.Index(prototype).TryGetComponent<KsFloodFormComponent>(out var formComponent, Factory) &&
+               formComponent.Form == KsFloodFormKind.Infector;
+    }
+
+    /// <summary>
     /// How many more autonomous forms may live.
     /// </summary>
     /// <param name="infectors">Whether to ask about infectors, or about every other form.</param>

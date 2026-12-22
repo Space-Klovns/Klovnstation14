@@ -34,7 +34,6 @@
   - type: FireVisuals
     normalState: infector_small
     alternateState: infector_big
-    ksDeadState: infector_dead
   - type: GenericVisualizer
     visuals:
       enum.KsFloodSwarmVisuals.Second:

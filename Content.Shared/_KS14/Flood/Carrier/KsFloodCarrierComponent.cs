@@ -1,4 +1,5 @@
 using Content.Shared.Destructible.Thresholds;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Flood.Carrier;
 
@@ -9,6 +10,12 @@ namespace Content.Shared._KS14.Flood.Carrier;
 [Access(typeof(KsSharedFloodCarrierSystem))]
 public sealed partial class KsFloodCarrierComponent : Component
 {
+    /// <summary>
+    /// What it ruptures into.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId InfectorPrototype;
+
     /// <summary>
     /// How many infectors it holds. Fewer come out if the hive is at its population cap.
     /// </summary>

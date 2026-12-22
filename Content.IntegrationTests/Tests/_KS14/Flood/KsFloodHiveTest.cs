@@ -58,7 +58,6 @@ public sealed class KsFloodHiveTest : GameTest
         {
             Performer = candidateUid,
             Prototype = "KsFloodOverseer",
-            Forms = [KsFloodFormKind.Constructor],
             NeedsLeadership = true,
         };
     }

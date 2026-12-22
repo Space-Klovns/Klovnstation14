@@ -33,7 +33,7 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
 
     /// <inheritdoc/>
     protected override KsPopupMessage? GetSpawnRefusal(KsFloodSpawnActionEvent args)
-        => _hiveSystem.CanSpawn(infectors: args.Infector) ? null : KsPopupMessage.Create("ks-flood-refused-full");
+        => _hiveSystem.CanSpawn(args.Prototype) ? null : KsPopupMessage.Create("ks-flood-refused-full");
 
     /// <inheritdoc/>
     protected override void Evolve(EntityUid uid, KsFloodEvolveActionEvent args)

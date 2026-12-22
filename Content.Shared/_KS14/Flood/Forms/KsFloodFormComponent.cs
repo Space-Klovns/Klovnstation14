@@ -29,6 +29,12 @@ public sealed partial class KsFloodFormComponent : Component
     public EntProtoId? Weapon;
 
     /// <summary>
+    /// What this body rises as when an infector revives it. Null if it can't be revived.
+    /// </summary>
+    [DataField]
+    public EntProtoId? RevivesAs;
+
+    /// <summary>
     /// Whether this body has used up the one time that it can be reanimated.
     /// </summary>
     [DataField]

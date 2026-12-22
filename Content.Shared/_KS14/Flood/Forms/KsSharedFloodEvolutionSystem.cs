@@ -11,13 +11,11 @@ public abstract partial class KsSharedFloodEvolutionSystem : EntitySystem
 {
     [Dependency] private KsSharedFloodCarpetSystem _carpetSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
-    [Dependency] private EntityQuery<KsFloodBasicFormComponent> _basicFormQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnEvolve(Entity<KsFloodFormComponent> entity, ref KsFloodEvolveActionEvent args)
     {
-        if (args.Handled || args.Performer != entity.Owner || !args.Forms.Contains(entity.Comp.Form) ||
-            !_formSystem.TryUseAbility(entity.AsNullable(), out _))
+        if (args.Handled || args.Performer != entity.Owner || !_formSystem.TryUseAbility(entity.AsNullable(), out _))
             return;
 
         if (GetEvolveRefusal(entity, args) is { } reason)
@@ -33,7 +31,7 @@ public abstract partial class KsSharedFloodEvolutionSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnSpawn(Entity<KsFloodFormComponent> entity, ref KsFloodSpawnActionEvent args)
     {
-        if (args.Handled || args.Performer != entity.Owner || !args.Forms.Contains(entity.Comp.Form) ||
+        if (args.Handled || args.Performer != entity.Owner ||
             !_formSystem.TryUseAbility(entity.AsNullable(), out var originUid))
             return;
 
@@ -52,10 +50,6 @@ public abstract partial class KsSharedFloodEvolutionSystem : EntitySystem
     /// </summary>
     protected virtual KsPopupMessage? GetEvolveRefusal(Entity<KsFloodFormComponent> entity, KsFloodEvolveActionEvent args)
     {
-        // No direct promotion of admin variants or repeat evolution to heal.
-        if (args.NeedsBasicForm && !_basicFormQuery.HasComp(entity))
-            return KsPopupMessage.Create("ks-flood-refused-evolved");
-
         if (args.NeedsLeadership && entity.Comp.Silenced)
             return KsPopupMessage.Create("ks-flood-reserved");
 

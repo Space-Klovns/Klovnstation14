@@ -32,12 +32,12 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
         if (_mindSystem.TryGetMind(entity, out var mindId, out var mindComponent))
         {
             // Preserve the player even if no more autonomous infectors are allowed.
-            var infectorUid = SpawnAtPosition(KsFloodReleaseSystem.InfectorPrototype, Transform(entity).Coordinates);
+            var infectorUid = SpawnAtPosition(entity.Comp.InfectorPrototype, Transform(entity).Coordinates);
             _mindSystem.TransferTo(mindId, infectorUid, mind: mindComponent);
             count--;
         }
 
-        _releaseSystem.ReleaseInfectors(entity, KsFloodReleaseSystem.InfectorPrototype, count, scatterRadius: entity.Comp.ScatterRadius);
+        _releaseSystem.ReleaseInfectors(entity, entity.Comp.InfectorPrototype, count, scatterRadius: entity.Comp.ScatterRadius);
         QueueDel(entity);
     }
 }

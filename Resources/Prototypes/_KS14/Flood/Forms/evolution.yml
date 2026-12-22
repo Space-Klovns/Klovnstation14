@@ -12,8 +12,6 @@
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodConstructor
-      forms:
-      - Combat
 
 - type: entity
   parent: BaseAction
@@ -29,9 +27,6 @@
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodCarrier
-      forms:
-      - Combat
-      - Constructor
 
 - type: entity
   parent: BaseAction
@@ -47,11 +42,8 @@
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodStalker
-      forms:
-      - Combat
       minimumStage: 1
       needsCarpet: true
-      needsBasicForm: true
 
 - type: entity
   parent: BaseAction
@@ -67,11 +59,8 @@
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodVanguard
-      forms:
-      - Combat
       minimumStage: 2
       needsCarpet: true
-      needsBasicForm: true
 
 - type: entity
   parent: BaseAction
@@ -87,6 +76,4 @@
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodOverseer
-      forms:
-      - Constructor
       needsLeadership: true

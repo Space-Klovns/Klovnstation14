@@ -27,11 +27,6 @@ public sealed partial class KsFloodReleaseSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     /// <summary>
-    /// The infector that a rupturing carrier releases.
-    /// </summary>
-    public static readonly EntProtoId InfectorPrototype = "KsFloodInfector";
-
-    /// <summary>
     /// Spawns infectors, as many as the hive's population cap still allows.
     /// </summary>
     /// <param name="sourceUid">The entity they come out of.</param>

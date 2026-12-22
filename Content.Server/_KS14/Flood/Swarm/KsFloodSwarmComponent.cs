@@ -11,7 +11,8 @@ namespace Content.Server._KS14.Flood.Swarm;
 public sealed partial class KsFloodSwarmComponent : Component
 {
     /// <summary>
-    /// How many infectors it consists of.
+    /// How many infectors it consists of. This is runtime state, saved with the map: setting it in a prototype
+    /// changes neither the health nor the sprite, which only follow it as infectors merge and die.
     /// </summary>
     [DataField]
     public int Members = 1;

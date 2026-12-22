@@ -12,7 +12,6 @@ ks-flood-refused-confined = Отсюда это сделать нельзя.
 ks-flood-refused-view = Под вами или под вашим взором больше нет ковра.
 ks-flood-refused-held = Вы не можете сделать это, пока вас что-то удерживает.
 ks-flood-refused-carpet = Нужно находиться на ковре Потопа.
-ks-flood-refused-evolved = Это тело больше не может развиваться таким образом.
 ks-flood-refused-stage = Сначала заражение должно достичь стадии { $stage }.
 ks-flood-refused-full = Улей не может поддерживать больше форм.
 ks-flood-refused-floor = Там нет твёрдого пола.

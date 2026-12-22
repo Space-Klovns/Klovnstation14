@@ -5,6 +5,7 @@ using Content.Client.Atmos.Components;
 using Content.Client.Atmos.EntitySystems;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Atmos;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -91,7 +92,9 @@ public sealed class KsFloodFireVisualsTest : GameTest
 
                     var lyingSprite = CEntMan.GetComponent<Content.Client.DamageState.DamageStateVisualsComponent>(uid).States;
                     var hasLyingSprite = !lyingSprite[MobState.Alive].Values.SequenceEqual(lyingSprite[MobState.Dead].Values);
-                    Assert.That(component.KsDeadState != null, Is.EqualTo(hasLyingSprite), $"{name}: dead flames");
+                    // An infector is deleted as it dies, so it never burns lying down.
+                    var burnsLying = hasLyingSprite && !CEntMan.HasComponent<KsFloodInfectorComponent>(uid);
+                    Assert.That(component.KsDeadState != null, Is.EqualTo(burnsLying), $"{name}: dead flames");
                     Assert.That(layer.Visible, name);
                     Assert.That(layer.State.Name, Is.EqualTo(expected(component)), name);
                     // A tint on the whole sprite would colour the flames too.

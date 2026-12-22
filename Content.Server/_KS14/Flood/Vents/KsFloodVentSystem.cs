@@ -56,7 +56,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
         foreach (var node in network.Nodes)
         {
             var exitUid = node.Owner;
-            if (!shown.Add(exitUid) || !TryGetExit(entity, exitUid, out var destination))
+            if (!_ventQuery.HasComp(exitUid) || !shown.Add(exitUid) || !TryGetExit(entity, exitUid, out var destination))
                 continue;
 
             var exitCoordinates = _transformSystem.ToMapCoordinates(destination);
@@ -136,6 +136,9 @@ public sealed partial class KsFloodVentSystem : EntitySystem
         => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) && _ventQuery.HasComp(uid) &&
            Transform(uid).Anchored && !_weldableSystem.IsWelded(uid);
 
+    /// <summary>
+    /// Where a crawl from one vent to another comes out. The entrance must already have passed <see cref="CanEnter"/>.
+    /// </summary>
     private bool TryGetExit(EntityUid entryUid, EntityUid exitUid, out EntityCoordinates destination)
     {
         destination = default;
@@ -154,7 +157,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
 
     private bool AreConnected(EntityUid entryUid, EntityUid exitUid)
     {
-        return entryUid != exitUid && IsOpenVent(entryUid) && IsOpenVent(exitUid) &&
+        return entryUid != exitUid && IsOpenVent(exitUid) &&
                _nodeContainerSystem.TryGetNode(entryUid, _ventQuery.Comp(entryUid).Inlet, out PipeNode? entryPipe) &&
                _nodeContainerSystem.TryGetNode(exitUid, _ventQuery.Comp(exitUid).Inlet, out PipeNode? exitPipe) &&
                entryPipe.NodeGroup is { Remaking: false } network && exitPipe.NodeGroup == network;

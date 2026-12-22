@@ -15,12 +15,6 @@ public sealed partial class KsFloodEvolveActionEvent : InstantActionEvent
     public EntProtoId Prototype;
 
     /// <summary>
-    /// The forms that can evolve this way.
-    /// </summary>
-    [DataField(required: true)]
-    public HashSet<KsFloodFormKind> Forms = new();
-
-    /// <summary>
     /// The infestation stage the hive must have reached.
     /// </summary>
     [DataField]
@@ -37,10 +31,4 @@ public sealed partial class KsFloodEvolveActionEvent : InstantActionEvent
     /// </summary>
     [DataField]
     public bool NeedsLeadership;
-
-    /// <summary>
-    /// Whether only a form that a host turned into can evolve this way.
-    /// </summary>
-    [DataField]
-    public bool NeedsBasicForm;
 }

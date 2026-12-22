@@ -58,6 +58,7 @@
         3.0
   - type: KsFloodForm
     form: Combat
+    revivesAs: KsFloodCombat
     hiveHelp: ks-flood-help-combat
   - type: KsFloodWeaponUser
 
@@ -81,4 +82,3 @@
     - KsFloodActionEvolveCarrier
     - KsFloodActionEvolveStalker
     - KsFloodActionEvolveVanguard
-  - type: KsFloodBasicForm

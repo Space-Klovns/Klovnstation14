@@ -72,7 +72,6 @@ public sealed class KsFloodBodyTest : GameTest
         {
             Performer = uid,
             Prototype = prototype,
-            Forms = new() { KsFloodFormKind.Combat },
         };
         SEntMan.EventBus.RaiseLocalEvent(uid, ev);
         Assert.That(ev.Handled, Is.True);
