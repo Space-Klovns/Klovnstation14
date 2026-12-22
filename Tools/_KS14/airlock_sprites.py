@@ -399,24 +399,26 @@ def glow(under: np.ndarray, over: np.ndarray) -> np.ndarray:
     return np.where(over[..., 3:] > under[..., 3:], over, under)
 
 
-def dimmed(light: np.ndarray, size: int, frame: np.ndarray) -> np.ndarray:
+def dimmed(light: np.ndarray, covered: np.ndarray) -> np.ndarray:
     """
-    A light going under the frame, or off the sprite: it fades, halo and all, by how much of its solid middle is left.
-    What the frame covers of the middle glows like the halo, so no hole is left in it.
+    A light going under the frame: it fades, halo and all, by the share of its solid middle now covered. Cutting the
+    covered pixels out instead would leave a ragged lamp.
     """
     solid = light[..., 3] >= 200
-    left = int((solid & ~frame).sum()) / max(size, 1)
-    if left >= 1:
+    size = int(solid.sum())
+    hidden = int((solid & covered).sum())
+    if not hidden:
         return light
     halo = light[..., 3][~solid].max(initial=0)
     out = light.copy()
-    out[..., 3] = (np.where(solid & frame, halo, light[..., 3]) * left).astype(np.uint8)
+    out[..., 3] = (np.where(solid & covered, halo, light[..., 3]) * (1 - hidden / size)).astype(np.uint8)
     out[out[..., 3] == 0] = 0
     return out
 
 
 def lights(door: Door, frames: list[np.ndarray], masks: list[np.ndarray], frame: np.ndarray,
-           steps: list) -> list[np.ndarray] | None:
+           steps: list,
+           steady: np.ndarray | None = None) -> list[np.ndarray] | None:
     """
     The lights at every step, or None when none of them moves. A light is a connected patch, halo included, and is moved
     or left as a whole. Its solid middle is hidden by the frame, and its halo spills over whatever is around.
@@ -430,18 +432,25 @@ def lights(door: Door, frames: list[np.ndarray], masks: list[np.ndarray], frame:
         frames = [np.where(picture[..., 3:] > underglow[..., 3:], picture, 0).astype(np.uint8) for picture in frames]
     # A light stays put if it is on the door frame, or its solid middle never changes. Its halo may, where another light passes by.
     unchanging = (np.stack(frames) == frames[0]).all((0, 3))
-    static, moving = np.zeros_like(frames[0]), []
+    # A light that is not lit at the same place in every frame is moving, or has moved: one that ends its way on the door
+    # frame is not a light of the frame's own.
+    persistent = (np.stack(frames)[..., 3] >= 200).all(0)
+    static, moving, merged = np.zeros_like(frames[0]), [], []
     for picture in frames:
         patches = []
+        merged.append(False)
         for patch in components(picture):
             solid = patch[..., 3] >= 200
-            if unchanging[solid].all() or frame[solid].all():  # on the door frame, nothing moves a light
+            # On the door frame, nothing moves a light.
+            if persistent[solid].all() and (unchanging[solid].all() or frame[solid].all()):
                 static = glow(static, patch)
             else:
                 patches.append(patch)
+                merged[-1] |= bool(persistent[solid].any())  # ran into a light that stays
         moving.append(patches)
     # Read the moving lights off the upstream frame that shows the most of them.
-    best = max(range(len(frames)), key=lambda index: sum(int((patch[..., 3] >= 200).sum()) for patch in moving[index]))
+    best = max(range(len(frames)), key=lambda index: (
+        not merged[index], sum(int((patch[..., 3] >= 200).sum()) for patch in moving[index])))
     at = door.offsets[best]
     owned = []
     for patch in moving[best]:
@@ -455,12 +464,20 @@ def lights(door: Door, frames: list[np.ndarray], masks: list[np.ndarray], frame:
             raise SystemExit(f"{door.effects}: a light belongs to no panel")
 
     static = glow(static, underglow)
+    if steady is not None:
+        static = steady
     out = []
-    for _, offset in steps:
+    for keyframe, offset in steps:
         picture = static.copy()
         for index, home in owned:
-            moved = shift(home, *vectors(door, offset)[index])
-            picture = glow(picture, dimmed(moved, int((home[..., 3] >= 200).sum()), frame))
+            if keyframe < best and not moving[keyframe]:  # not switched on yet
+                continue
+            move = vectors(door, offset)[index]
+            # A light that starts on the frame rides along it, and only the frame it moves under puts it out.
+            covered = frame & ~shift(frame & (home[..., 3] >= 200), *move)
+            picture = glow(picture, dimmed(shift(home, *move), covered))
+        if steady is not None:  # a light that stays looks the same, whatever passes it
+            picture = np.where(steady[..., 3:] >= 200, steady, picture)
         out.append(picture.astype(np.uint8))
     return out
 
@@ -573,7 +590,9 @@ def build(door: Door) -> tuple[dict, dict]:
     for kind, seconds in (("opening", door.opening), ("closing", door.closing)):
         frames = states[f"{kind}_unlit"]
         # Upstream's closing frames run the other way, from the open door to the closed one.
-        moved = lights(door, frames if kind == "opening" else frames[::-1], masks, frame, steps) \
+        closing = states["closing_unlit"]
+        steady = closing[0] if all(np.array_equal(closing[0], other) for other in closing) else None
+        moved = lights(door, frames if kind == "opening" else frames[::-1], masks, frame, steps, steady) \
             if len(frames) == len(door.offsets) else None
         if moved is not None:
             moved = [turn(door, picture) for picture in moved]
@@ -592,33 +611,17 @@ def build(door: Door) -> tuple[dict, dict]:
         whole = max(drawn, key=lambda picture: int((picture[..., 3] > 0).sum())) \
             if int((drawn[0][..., 3] > 0).sum()) * 4 < int((drawn[-1][..., 3] > 0).sum()) else drawn[0]
         panel = shift(whole, *turn_offset(door, door.panel_at))
-        # A light on the door frame shines past the panel, which is drawn above it and would hide its glow.
-        lamps = np.zeros((SIZE, SIZE), bool)
-        for state, pictures in states.items():
-            if state.endswith("_unlit"):
-                for picture in pictures:
-                    lamps |= picture[..., 3] >= 200
-        lamps &= frame
-        clear = bool((lamps & (panel[..., 3] > 0)).any())
         index = owner(panel, masks)
-        # The frame the panel slides under. It hides whatever was not on it to begin with, loose wires that started on the
-        # side of the frame included.
-        left, top, right, bottom = door.border
-        under = np.zeros((SIZE, SIZE), bool)
-        if door.motion == "rows":
-            under[:top] = under[SIZE - bottom:] = True
-        else:
-            under[:, :left] = under[:, SIZE - right:] = True
-        under = turn(door, under)
+        # A door with a border has a frame around it, which the panel art never covers, open, shut or moving: neither the
+        # frame it slides behind, nor the sides, nor the lights set into them.
+        covering = frame if any(door.border) else np.zeros_like(frame)
         wires = []
         for _, offset in steps:
-            # All of it moves as one, loose wires included. It goes under the frame where it was not on it to begin
-            # with, and is gone once nothing of it is on the door any more.
+            # All of it moves as one, loose wires included, and is gone once nothing of it is on the door any more.
             move = vectors(door, offset)[index]
-            drawn_on = panel[..., 3] > 0
-            hidden = frame & ~(shift(frame & drawn_on, *move) & ~(under & ~drawn_on))
+            # On other doors it goes under the frame where it was not on it to begin with.
+            hidden = covering | (frame & ~shift(frame & (panel[..., 3] > 0), *move))
             moved = np.where(hidden[..., None], 0, shift(panel, *move)).astype(np.uint8)
-            moved[lamps] = 0
             gone = (moved[..., 3] > 0).sum() < door.panel_gone * (panel[..., 3] > 0).sum()
             if gone or not ((moved[..., 3] > 0) & (panels.layers(offset)[index][..., 3] > 0)).any():
                 moved = np.zeros_like(moved)
@@ -627,10 +630,10 @@ def build(door: Door) -> tuple[dict, dict]:
         effects["panel_closing"] = (wires[::-1], door.closing)
         effects["panel_open_door"] = ([wires[-1]], None)
         # Upstream's own, which may blink, unless it had to be moved or mended.
-        if door.panel_at == (0, 0) and whole is drawn[0] and not clear:
+        if door.panel_at == (0, 0) and whole is drawn[0] and not (covering & (panel[..., 3] > 0)).any():
             effects["panel_open"] = upstream_panel[first_name]
         else:
-            effects["panel_open"] = ([turn(door, np.where(lamps[..., None], 0, panel).astype(np.uint8))], None)
+            effects["panel_open"] = ([turn(door, np.where(covering[..., None], 0, panel).astype(np.uint8))], None)
 
     return outputs, effects
 
