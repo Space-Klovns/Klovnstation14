@@ -1,6 +1,6 @@
 ---
 name: director
-description: Orchestrate subagents on a large multi-part task. Use only when the user asks; you may suggest it for a large task that splits into areas.
+description: Orchestrate subagents on a large multi-part task, choosing the model and effort for each, including non-Claude models through opencode with the user's permission. Use only when the user asks; you may suggest it for a large task that splits into areas.
 ---
 
 # Director mode
@@ -66,6 +66,9 @@ In the scratchpad, before any dispatch:
   from a list and not from memory.
 - `watch-sizes.sh`: the context watcher (*Agent lifetime*).
 
+Then, if `command -v opencode` finds it and the task has work fit for it, ask about non-Claude models (*Non-Claude
+models*). Asking once, here, is strongly recommended: it can save much of the implementation cost.
+
 The scratchpad is under `/tmp` and a reboot wipes it. After every batch of rulings or designs, copy these files to
 `~/.claude/projects/<project>/<session>/scratch-backup/`.
 
@@ -79,17 +82,22 @@ The model is chosen by one question: **can the judgement the task needs be writt
 
 | Work | Model, effort |
 | --- | --- |
-| **No, it can't.** Designs that need judgement. Implementation in areas where the right change only shows while reading the code: prediction, physics, networking, rendering, NPC behaviour, procedural generation. The batch review (*Loop*, step 7). Refactors that change structure | Opus, medium (low for follow-ups) |
+| **No, it can't.** Designs that need judgement. Implementation in areas where the right change only shows while reading the code: prediction, physics, networking, rendering, NPC behaviour, procedural generation. The batch review (*Loop*, step 7). Refactors that change structure | Opus, medium (low for follow-ups and narrow questions) |
 | **Yes, it can.** Implementation against an accepted design. A fix with a known cause. Tests for a stated behaviour. YAML and locale content. Docs. Merge fix-ups. Refactors fully specified by a review (move X to Y, extract Z). Designs that map a list onto the code (a ported feature's options against their local equivalents). Reviews against a written checklist | Sonnet, medium |
 | **There is no judgement.** One build or test command and its result lines. Log, transcript and git scouting. Edits spelled out by the caller (renames, attribution files, id moves) | Haiku, low |
 
 - **The per-commit review (*Loop*, step 5) is yours**, not an agent's; the table covers reviews you dispatch.
+- Pass the aliases (`opus`, `sonnet`, `haiku`), which follow the current models. Set effort explicitly: a model's
+  default is not the same from one version to the next, and neither is what a level buys.
 - **Sonnet is the default implementer.** Use Opus only when you can name the judgement that no design file could
   carry. "It's a big task" is a reason to split it, not to use Opus.
+- **Don't raise Sonnet above medium; use Opus at low.** On independent general benchmarks, Sonnet at high costs
+  about what Opus at low does per task and scores lower.
 - A Sonnet agent that comes back stuck on a design question gets the question settled and is sent back. Don't
   restart the task on Opus.
 - If Sonnet's result fails review twice for the same kind of reason, the task was misjudged: write the design it
   lacked, or move that task to Opus.
+- Fable only when the user asks for it.
 
 **Design and implementation in one agent** when all four hold: the design fits in a page, it stays in one area,
 it needs no ruling from the user, and the whole task fits the cut size (*Budgets*). The agent then states its design and code layout (*Code structure*) at the
@@ -108,6 +116,92 @@ failures alone.
 
 A run cut off by a time limit reports every queued test as `SetUp: Pool manager has not been initialized`: that is
 the limit, not 50 failures. Split the run.
+
+## Non-Claude models (opencode)
+
+Any model that is not Claude needs the user's permission, whatever tool reaches it: their code and prompts go to
+another company. Without a yes, use Claude only.
+
+**Asking.** Once per task, with `AskUserQuestion`, at *Setup*. Name the model and the use, and say what would be
+sent: the prompt, the public repo files the agent reads (unpushed commits included), `AGENTS.md`, and any
+instruction files opencode loads from the user's own settings. Record the answer in `addendum.md`. A no is final
+for the task; don't ask again. A yes covers that model and that task only. **Only you run opencode**, never a
+subagent: an agent can't check a permission it is told about.
+
+**Never send private content:** nothing from the private `_KsModule*` submodules, no secrets, nothing quoted from either into a prompt.
+
+**Model.** `deepseek/deepseek-flash`. Use another model only if the user names it. The same model name under another
+provider (a free tier, a reseller, a modified or "abliterated" copy) is a different service that the permission
+doesn't cover.
+
+**Work it gets.** The "Yes, it can" row, where the design or the fix is already settled and a mistake shows in review
+or in a test. No designs, reviews, or judgement areas. Review its output line by line. It is not the runner: Haiku
+is cheap, and can run builds, which this agent can't.
+
+**Running it cheaply.** Call `opencode run` yourself from `Bash` in the background. A Claude agent wrapped around
+it pays for the same work twice. It runs in a throwaway worktree, never the user's checkout:
+
+1. `git -c core.hooksPath=/dev/null worktree add --detach <scratch>/oc-<task> HEAD`. Keep the `-c`: the repo's
+   checkout hook initialises every submodule, the private ones included. Then, in the worktree, run
+   `git submodule status`; unless every line starts with `-` (not initialised), remove the worktree and give up.
+2. Write this to `opencode.json` in the worktree (if one is already there, don't use opencode). opencode's default
+   agent may run any command and reach any path, so never run without `--agent ks-worker`. The last rules stop it
+   editing its own rules, adding plugins, or repointing the worktree's `.git`:
+
+   ```json
+   {
+     "$schema": "https://opencode.ai/config.json",
+     "agents": {
+       "ks-worker": {
+         "description": "Reads and edits this worktree only",
+         "mode": "primary",
+         "permissions": [
+           { "action": "*", "resource": "*", "effect": "deny" },
+           { "action": "read", "resource": "*", "effect": "allow" },
+           { "action": "read", "resource": "*.env", "effect": "deny" },
+           { "action": "read", "resource": "*.env.*", "effect": "deny" },
+           { "action": "glob", "resource": "*", "effect": "allow" },
+           { "action": "grep", "resource": "*", "effect": "allow" },
+           { "action": "edit", "resource": "*", "effect": "allow" },
+           { "action": "edit", "resource": "*opencode.json*", "effect": "deny" },
+           { "action": "edit", "resource": "*.opencode*", "effect": "deny" },
+           { "action": "edit", "resource": "*.git", "effect": "deny" },
+           { "action": "edit", "resource": "*.git/*", "effect": "deny" }
+         ]
+       }
+     }
+   }
+   ```
+3. In the worktree, run `opencode debug agents`. `ks-worker` must show a `*`/`*` deny, then the rules above, and
+   no other `allow` or `ask` after that deny. opencode versions differ in config syntax; if they don't, give up on
+   opencode. Its background server keeps a folder's config, so use a new worktree path for each task, and never
+   trust the listing after editing the file in place.
+4. From the worktree:
+
+   ```sh
+   opencode run --agent ks-worker --model deepseek/deepseek-flash --title ks-<task> \
+     "$(cat <scratch>/oc-<task>.md)" < /dev/null > <scratch>/oc-<task>.log 2>&1
+   ```
+
+   Never `--auto`: it approves whatever isn't explicitly denied. If it hasn't finished in 20 minutes, `TaskStop`
+   it: that is a hang.
+5. Take the result as a diff: `git -C <worktree> add -N .`, then
+   `git -C <worktree> diff --binary --no-ext-diff --src-prefix=a/ --dst-prefix=b/ -- . ':!opencode.json' > <patch>`.
+   Review it, rejecting one that touches `.opencode/` or anything the task didn't need, `git apply` it to the task
+   branch, build and test with Claude runners, remove the worktree.
+
+- **The prompt stands alone:** the agent can't read outside the worktree, so no scratchpad paths. Paste in the part
+  of the design and the rulings it needs, name the repo files to read, the `CONTRIBUTING.md` sections that apply and
+  any skill by file path, and keep the *Tight prompts* lines on finishing without questions and on the report. Leave
+  out the build, test and handover lines.
+- For a follow-up, continue the same session (`--session <id>`, from `opencode session list`) from the same
+  worktree, so it keeps what it read. Not `--continue`, which picks whichever session was last.
+- `opencode stats --days 0 --models --cost` shows what it spent.
+
+**Give up at the first problem.** Not installed, not signed in, model missing, an error, a rate limit, a hang, a
+refused permission, a config that doesn't load, an empty or off-task result, or a diff that fails review: stop using
+opencode for the rest of the task and give the work to a Claude model from the table. Don't retry, debug opencode,
+widen its permissions, edit the user's opencode settings or switch provider. Say what happened in the final report.
 
 ## Code structure
 
@@ -265,6 +359,7 @@ turn after.
 Repo <path>, branch <name>. Read <scratchpad>/design-<area>.md §<n>, addendum §C.<n>; skill: <name> (<part>).
 Task: <one sentence>.
 Known: <verified file:line facts only>.
+You can't ask me anything: finish the task, take the sensible choice on small unknowns and say which. Change only what the task needs.
 Structure bar: director skill, "Code structure". [Layout: design §<n>.]
 Upstream edits allowed: <files, or none>. Any other, or a refused permission: stop and tell me.
 Don't: commit, switch branch, kill processes, edit RobustToolbox/ or _KsModule*/, other agents' files.
@@ -272,7 +367,7 @@ Builds: own output dir, one process at a time, output to a file and grep it.
 At 120k context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
 Done: <exact commands>; each new test proven red with its fix reverted.
 Report (≤250 words): files; code layout as built, and anything over a size limit with why; deviations;
-upstream edits with markers; result lines; unverified items.
+upstream edits with markers; result lines; anything that failed; unverified items.
 ```
 
 - **One task per agent.** "And also" is a follow-up.
@@ -291,6 +386,7 @@ Pick the narrowest type that can do the job.
 | `Plan` | no | Design trade-offs before a design file |
 | `general-purpose` | yes | Implementing, building, testing, reviewing (reviewers get "edit nothing") |
 | `fork` | yes | Only when the task needs context you hold and re-briefing costs more. Rare: it starts at your size |
+| `opencode run` (not an agent type) | in its own worktree | Settled implementation, only with permission (*Non-Claude models*) |
 
 ## Permissions and authority
 
