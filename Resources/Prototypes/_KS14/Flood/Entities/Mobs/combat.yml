@@ -40,6 +40,10 @@
         Base: nudist
       Dead:
         Base: nudist_dead
+  - type: FireVisuals
+    normalState: combat_small
+    alternateState: combat_big
+    deadState: combat_dead
   - type: MobThresholds
     thresholds:
       0: Alive
@@ -96,8 +100,12 @@
     name: ks-flood-ghost-role-stalker-name
     description: ks-flood-ghost-role-stalker-description
   - type: Sprite
-    color: "#A6D19A"
     scale: 0.9,0.9
+    layers:
+    - state: nudist
+      color: "#A6D19A"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
   - type: MobThresholds
     thresholds:
       0: Alive
@@ -118,10 +126,10 @@
     name: ks-flood-ghost-role-vanguard-name
     description: ks-flood-ghost-role-vanguard-description
   - type: Sprite
-    color: "#C4AA6B"
     scale: 1.15,1.15
     layers:
     - state: abomination
+      color: "#C4AA6B"
       map:
       - "enum.DamageStateVisualLayers.Base"
   - type: DamageStateVisuals
@@ -130,6 +138,10 @@
         Base: abomination
       Dead:
         Base: abomination_dead
+  - type: FireVisuals
+    normalState: vanguard_small
+    alternateState: vanguard_big
+    deadState: vanguard_dead
   - type: MobThresholds
     thresholds:
       0: Alive

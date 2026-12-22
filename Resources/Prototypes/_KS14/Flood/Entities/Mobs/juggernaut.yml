@@ -22,6 +22,11 @@
         Base: movement_state
       Dead:
         Base: death_state
+  - type: FireVisuals
+    sprite: _KS14/Flood/onfire_juggernaut.rsi
+    normalState: juggernaut_small
+    alternateState: juggernaut_big
+    deadState: juggernaut_dead
   - type: MobThresholds
     thresholds:
       0: Alive

@@ -82,6 +82,10 @@
         Base: static
       Dead:
         Base: dead
+  - type: FireVisuals
+    normalState: infector_small
+    alternateState: infector_big
+    deadState: infector_dead
   - type: MobThresholds
     thresholds:
       0: Alive

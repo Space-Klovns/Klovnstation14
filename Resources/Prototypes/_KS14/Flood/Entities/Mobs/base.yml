@@ -15,7 +15,7 @@
   - type: Damageable
     damageModifierSet: KsFloodFlesh
   - type: FireVisuals
-    normalState: Standing
+    sprite: _KS14/Flood/onfire.rsi
   - type: MobState
     allowedStates:
     - Alive

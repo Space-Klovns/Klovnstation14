@@ -20,6 +20,9 @@
         Base: static
       Dead:
         Base: static
+  - type: FireVisuals
+    normalState: carrier_small
+    alternateState: carrier_big
   - type: MobThresholds
     thresholds:
       0: Alive

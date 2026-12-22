@@ -3,80 +3,124 @@
   id: KsFloodCombatReptilian
   components:
   - type: Sprite
-    color: "#A8CF77"
     scale: 1.05,1.05
+    layers:
+    - state: nudist
+      color: "#A8CF77"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatDwarf
   components:
   - type: Sprite
-    color: "#C6AC87"
     scale: 0.85,0.85
+    layers:
+    - state: nudist
+      color: "#C6AC87"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatMoth
   components:
   - type: Sprite
-    color: "#D7C6AD"
+    layers:
+    - state: nudist
+      color: "#D7C6AD"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatArachnid
   components:
   - type: Sprite
-    color: "#BCA88B"
     scale: 1.1,1.1
+    layers:
+    - state: nudist
+      color: "#BCA88B"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatDiona
   components:
   - type: Sprite
-    color: "#8AB47C"
     scale: 1.1,1.1
+    layers:
+    - state: nudist
+      color: "#8AB47C"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatSlimePerson
   components:
   - type: Sprite
-    color: "#75CEB7"
+    layers:
+    - state: nudist
+      color: "#75CEB7"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatVulpkanin
   components:
   - type: Sprite
-    color: "#D9B69D"
+    layers:
+    - state: nudist
+      color: "#D9B69D"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatVox
   components:
   - type: Sprite
-    color: "#E0CA79"
+    layers:
+    - state: nudist
+      color: "#E0CA79"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatSkeleton
   components:
   - type: Sprite
-    color: "#D8DBCD"
+    layers:
+    - state: nudist
+      color: "#D8DBCD"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatGingerbread
   components:
   - type: Sprite
-    color: "#CB8F5D"
     scale: 0.9,0.9
+    layers:
+    - state: nudist
+      color: "#CB8F5D"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
 
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatMonkey
   components:
   - type: Sprite
-    color: "#B3A28B"
     scale: 0.8,0.8
+    layers:
+    - state: nudist
+      color: "#B3A28B"
+      map:
+      - "enum.DamageStateVisualLayers.Base"
