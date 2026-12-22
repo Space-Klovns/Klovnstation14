@@ -1,3 +1,5 @@
+using Robust.Shared.Audio;
+using Content.Shared._KS14.Flood;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
@@ -37,6 +39,20 @@ public sealed partial class KsFloodGrowthComponent : Component
     /// </summary>
     [DataField(required: true)]
     public EntProtoId SpawnPrototype;
+
+    /// <summary>
+    /// Heard when the growth starts to warn of a release.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier WarningSound = new SoundPathSpecifier(
+        "/Audio/Effects/Fluids/slosh.ogg",
+        AudioParams.Default.WithPitchScale(0.5f).WithVariation(KsFloodSounds.PitchVariation));
+
+    /// <summary>
+    /// Heard as the growth releases what it bred.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier SpawnSound = KsFloodSounds.Collection("KsFloodBirth");
 
     /// <summary>
     /// The time from one carrier to the next.

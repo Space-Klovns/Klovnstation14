@@ -1,3 +1,5 @@
+using Robust.Shared.Audio;
+using Content.Shared._KS14.Flood;
 using Content.Shared.Actions;
 using Robust.Shared.Prototypes;
 
@@ -31,4 +33,10 @@ public sealed partial class KsFloodEvolveActionEvent : InstantActionEvent
     /// </summary>
     [DataField]
     public bool NeedsLeadership;
+
+    /// <summary>
+    /// Heard where the old body splits into the new form.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier Sound = KsFloodSounds.Collection("KsFloodEvolve");
 }

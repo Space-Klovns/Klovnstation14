@@ -1,0 +1,9 @@
+- type: reagent
+  id: KsFloodIchor
+  name: reagent-name-ks-flood-ichor
+  group: Biological
+  desc: reagent-desc-ks-flood-ichor
+  flavor: horrible
+  color: "#9DAE2C"
+  recognizable: true
+  physicalDesc: reagent-physical-desc-slimy

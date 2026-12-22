@@ -8,6 +8,7 @@ using Content.Shared.Examine;
 using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameStates;
 using Robust.Shared.Player;
 
@@ -25,6 +26,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
 
     // The hold check asks the physics world and counts every form, so it is not made every tick.
     private static readonly TimeSpan HoldCheckInterval = TimeSpan.FromSeconds(0.5);
@@ -177,6 +179,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     private void Warn(Entity<KsFloodGrowthComponent> entity)
     {
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-warning"), entity);
+        _audioSystem.PlayPvs(entity.Comp.WarningSound, entity);
         _jitteringSystem.AddJitter(entity, entity.Comp.WarningJitterAmplitude, entity.Comp.WarningJitterFrequency);
         entity.Comp.Hold = KsFloodSpawnHold.None;
         entity.Comp.Warned = true;
@@ -189,7 +192,9 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         RemCompDeferred<JitteringComponent>(entity);
         entity.Comp.Warned = false;
         entity.Comp.NextSpawn = GameTiming.CurTime + entity.Comp.SpawnInterval;
-        entity.Comp.Offspring.Add(SpawnAtPosition(entity.Comp.SpawnPrototype, Transform(entity).Coordinates));
+        var offspringUid = SpawnAtPosition(entity.Comp.SpawnPrototype, Transform(entity).Coordinates);
+        entity.Comp.Offspring.Add(offspringUid);
+        _audioSystem.PlayPvs(entity.Comp.SpawnSound, offspringUid);
         Dirty(entity);
     }
 }

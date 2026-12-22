@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -52,7 +53,15 @@ public sealed partial class KsFloodSporeTrapComponent : Component
     /// Played when the trap bursts.
     /// </summary>
     [DataField]
-    public SoundSpecifier BurstSound = new SoundPathSpecifier("/Audio/_KS14/Flood/burst.ogg");
+    public SoundSpecifier BurstSound = KsFloodSounds.Path("/Audio/_KS14/Flood/burst.ogg");
+
+    /// <summary>
+    /// Heard when the trap is set off and starts to swell.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier SwellSound = new SoundPathSpecifier(
+        "/Audio/Effects/Fluids/slosh.ogg",
+        AudioParams.Default.WithPitchScale(0.6f).WithVariation(KsFloodSounds.PitchVariation));
 
     /// <summary>
     /// How many traps may be within <see cref="CrowdRadius"/> of each other.

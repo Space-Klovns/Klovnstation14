@@ -4,6 +4,7 @@ using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.StepTrigger.Systems;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
@@ -17,6 +18,7 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
 {
     [Dependency] protected IGameTiming GameTiming = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -85,5 +87,6 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
         Dirty(entity);
         _jitteringSystem.AddJitter(entity, entity.Comp.SwellJitterAmplitude, entity.Comp.SwellJitterFrequency);
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-spores-swelling"), entity);
+        _audioSystem.PlayPredicted(entity.Comp.SwellSound, entity, args.Tripper);
     }
 }

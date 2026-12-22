@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Damage;
 using Content.Shared.Humanoid.Prototypes;
@@ -60,13 +61,13 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// Played on the host when the infector latches onto it.
     /// </summary>
     [DataField]
-    public SoundSpecifier LatchSound = new SoundCollectionSpecifier("KsFloodLatch", AudioParams.Default.WithVariation(0.1f));
+    public SoundSpecifier LatchSound = KsFloodSounds.Collection("KsFloodLatch");
 
     /// <summary>
     /// Played on the host when it shakes the infector off, or the infector lets go.
     /// </summary>
     [DataField]
-    public SoundSpecifier DetachSound = new SoundCollectionSpecifier("KsFloodDetach", AudioParams.Default.WithVariation(0.1f));
+    public SoundSpecifier DetachSound = KsFloodSounds.Collection("KsFloodDetach");
 
     /// <summary>
     /// The time between bites.
@@ -84,7 +85,7 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// Played with every bite.
     /// </summary>
     [DataField]
-    public SoundSpecifier BiteSound = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg", AudioParams.Default.WithVariation(0.15f));
+    public SoundSpecifier BiteSound = KsFloodSounds.Path("/Audio/_KS14/Flood/bite.ogg");
 
     /// <summary>
     /// How long it must stay on a corpse to convert it.
@@ -103,7 +104,13 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// Played on the host as it turns into a new form.
     /// </summary>
     [DataField]
-    public SoundSpecifier ConvertedSound = new SoundCollectionSpecifier("gib", AudioParams.Default.WithVariation(0.1f));
+    public SoundSpecifier ConvertedSound = KsFloodSounds.Collection("gib");
+
+    /// <summary>
+    /// Heard when a fallen form is revived.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier ReanimateSound = KsFloodSounds.Collection("KsFloodBirth");
 
     /// <summary>
     /// How much blood each bite sprays from a living host, on the scale of <c>BloodSpraySystem</c>.

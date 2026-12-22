@@ -13,6 +13,11 @@
     - trigger: !type:DamageTrigger
         damage: 150
       behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
       - !type:DoActsBehavior
         acts:
         - Destruction
@@ -33,6 +38,11 @@
     - trigger: !type:DamageTrigger
         damage: 75
       behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
       - !type:DoActsBehavior
         acts:
         - Destruction
@@ -76,10 +86,12 @@
       collection: KsFloodDoorSlosh
       params:
         pitch: 0.45
+        variation: 0.125
     closeSound:
       collection: KsFloodDoorSlosh
       params:
         pitch: 0.45
+        variation: 0.125
   - type: Occluder
   - type: BlockWeather
   - type: KsFloodDoor

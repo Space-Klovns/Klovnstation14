@@ -6,3 +6,50 @@
   - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh3.ogg
   - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh4.ogg
   - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh5.ogg
+
+- type: soundCollection
+  id: KsFloodBuild
+  files:
+  - /Audio/Effects/gib1.ogg
+  - /Audio/Effects/gib2.ogg
+  - /Audio/Effects/gib3.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_tear1.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_tear2.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_tear3.ogg
+
+- type: soundCollection
+  id: KsFloodSquelch
+  files:
+  - /Audio/Voice/Slime/slime_squish.ogg
+  - /Audio/Effects/Fluids/splat.ogg
+  - /Audio/Effects/Footsteps/slime1.ogg
+  - /Audio/Effects/Footsteps/slime2.ogg
+  - /Audio/Effects/Footsteps/slime3.ogg
+  - /Audio/Effects/Footsteps/slime4.ogg
+
+- type: soundCollection
+  id: KsFloodHit
+  files:
+  - /Audio/Effects/Fluids/splat.ogg
+  - /Audio/Voice/Slime/slime_squish.ogg
+  - /Audio/Effects/Fluids/blood1.ogg
+  - /Audio/Effects/Fluids/blood2.ogg
+
+- type: soundCollection
+  id: KsFloodBirth
+  files:
+  - /Audio/_KS14/Effects/Flesh/flesh_tear1.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_tear2.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_tear3.ogg
+
+- type: soundCollection
+  id: KsFloodEvolve
+  files:
+  - /Audio/_KS14/Effects/Flesh/flesh_break1.ogg
+  - /Audio/_KS14/Effects/Flesh/flesh_break2.ogg
+  - /Audio/Items/Anomaly/flesh_crit.ogg
+
+- type: soundCollection
+  id: KsFloodOrder
+  files:
+  - /Audio/Voice/Slime/slime_squish.ogg

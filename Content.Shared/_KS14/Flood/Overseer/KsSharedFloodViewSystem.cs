@@ -1,3 +1,4 @@
+using Robust.Shared.Audio.Systems;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
@@ -23,6 +24,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] protected KsSharedFloodCarpetSystem CarpetSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
@@ -45,6 +47,10 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-carpet"));
         else
             args.Handled = StartView(entity);
+
+        // Only its own player hears it, which its client predicts.
+        if (args.Handled)
+            _audioSystem.PlayLocal(entity.Comp.ViewSound, entity, entity);
     }
 
     /// <summary>

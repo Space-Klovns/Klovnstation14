@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood;
 using Content.Shared.Chemistry.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
@@ -39,5 +40,5 @@ public sealed partial class KsFloodSporeReleaseComponent : Component
     /// Played as the form bursts.
     /// </summary>
     [DataField]
-    public SoundSpecifier Sound = new SoundPathSpecifier("/Audio/_KS14/Flood/burst.ogg");
+    public SoundSpecifier Sound = KsFloodSounds.Path("/Audio/_KS14/Flood/burst.ogg");
 }

@@ -1,3 +1,5 @@
+using System.Linq;
+using Robust.Shared.Player;
 using System.Numerics;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Forms;
@@ -19,6 +21,7 @@ namespace Content.Server._KS14.Flood.Overseer;
 public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 {
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
@@ -40,6 +43,8 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
             !TryIssueOrder(entity, Transform(args.Pointed).Coordinates, args.Pointed))
             return;
 
+        // Pointing is not predicted, so the overseer is told from here.
+        AudioSystem.PlayEntity(entity.Comp.OrderSound, entity, entity);
         _actionsSystem.StartUseDelay(action.AsNullable());
     }
 
@@ -75,6 +80,15 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
             return;
         }
 
+        var listeners = Filter.Empty();
+        foreach (var session in _playerManager.Sessions)
+        {
+            if (session.AttachedEntity is { } listenerUid && listenerUid != overseer.Owner &&
+                _nearbyAllies.Any(ally => ally.Owner == listenerUid))
+                listeners.AddPlayer(session);
+        }
+
+        AudioSystem.PlayGlobal(overseer.Comp.OrderSound, listeners, recordReplay: true);
         SpawnAtPosition(enemyUid == null ? overseer.Comp.RallyMarkerPrototype : overseer.Comp.AttackMarkerPrototype, target);
     }
 

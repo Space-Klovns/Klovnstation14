@@ -1,3 +1,6 @@
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
+using Content.Shared._KS14.Flood;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server.GameTicking.Rules.VariationPass.Components.ReplacementMarkers;
 using Content.Shared._KS14.Flood.Tiles;
@@ -12,6 +15,10 @@ namespace Content.Server._KS14.Flood.Npc.Abilities;
 /// </summary>
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
+
+    private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
+
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
@@ -73,7 +80,7 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
 
         var coordinates = Transform(wall).Coordinates;
         Del(wall);
-        SpawnAtPosition(replacement, coordinates);
+        _audioSystem.PlayPvs(ConvertSound, SpawnAtPosition(replacement, coordinates));
         return true;
     }
 }

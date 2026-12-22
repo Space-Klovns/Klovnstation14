@@ -1001,12 +1001,12 @@ public abstract partial class SharedGunSystem : EntitySystem
 
             if (type != null && rangedSound.SoundTypes?.TryGetValue(type, out var damageSoundType) == true)
             {
-                KsPlayImpactAudio/* KS14: Audio.PlayLocal -> */(damageSoundType, otherEntity, AudioParams.Default.WithVariation(MeleeSoundSystem.DamagePitchVariation), once);
+                KsPlayImpactAudio/* KS14: Audio.PlayLocal -> */(damageSoundType, otherEntity, AudioParams.Default.WithVariation(MeleeSoundSystem.KsGetPitchVariation(damageSoundType) /* KS14: was DamagePitchVariation */), once);
                 return;
             }
             if (type != null && rangedSound.SoundGroups?.TryGetValue(type, out var damageSoundGroup) == true)
             {
-                KsPlayImpactAudio/* KS14: Audio.PlayLocal -> */(damageSoundGroup, otherEntity, AudioParams.Default.WithVariation(MeleeSoundSystem.DamagePitchVariation), once);
+                KsPlayImpactAudio/* KS14: Audio.PlayLocal -> */(damageSoundGroup, otherEntity, AudioParams.Default.WithVariation(MeleeSoundSystem.KsGetPitchVariation(damageSoundGroup) /* KS14: was DamagePitchVariation */), once);
                 return;
             }
         }

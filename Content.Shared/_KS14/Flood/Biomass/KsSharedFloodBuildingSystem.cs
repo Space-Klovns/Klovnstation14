@@ -8,6 +8,7 @@ using Content.Shared.Doors.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
@@ -26,6 +27,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsSharedFloodSporeTrapSystem _sporeTrapSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private EntityLookupSystem _lookupSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -214,6 +216,8 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
             return false;
 
         Grow(grid, coordinates, ev.Prototype.Id, needsCarpet);
+        // At the structure, not the builder: an overseer looks elsewhere than its body.
+        _audioSystem.PlayPredicted(ev.Sound, coordinates, entity.Owner);
         if (ev.CarpetAround)
         {
             foreach (var offset in KsFloodTileSystem.Neighbours)

@@ -15,6 +15,8 @@
     attackRate: 0.5
     soundHit:
       path: /Audio/_KS14/Flood/bite.ogg
+      params:
+        variation: 0.125
   - type: GuideHelp
     guides:
     - KsFloodGuide
@@ -26,6 +28,35 @@
         requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh
+  - type: MeleeSound
+    soundGroups:
+      Brute:
+        collection: KsFloodHit
+        params:
+          variation: 0.125
+    soundTypes:
+      Heat:
+        collection: MeatLaserImpact
+        params:
+          variation: 0.125
+  - type: RangedDamageSound
+    soundGroups:
+      Brute:
+        collection: KsFloodHit
+        params:
+          variation: 0.125
+    soundTypes:
+      Heat:
+        collection: MeatLaserImpact
+        params:
+          variation: 0.125
+  - type: KsImpactSurface
+    material: KsFloodFlesh
+  - type: Bloodstream
+    bloodReferenceSolution:
+      reagents:
+      - ReagentId: KsFloodIchor
+        Quantity: 300
   - type: KsFloodCarpetHealing
   - type: MobState
     allowedStates:

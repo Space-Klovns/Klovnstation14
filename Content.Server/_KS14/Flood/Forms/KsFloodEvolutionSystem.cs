@@ -3,6 +3,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.NameModifier.EntitySystems;
+using Robust.Shared.Audio.Systems;
 
 namespace Content.Server._KS14.Flood.Forms;
 
@@ -17,6 +18,7 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
     [Dependency] private KsFloodLeadershipSystem _leadershipSystem = default!;
     [Dependency] private NameModifierSystem _nameModifierSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
     /// <inheritdoc/>
@@ -39,6 +41,8 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
     protected override void Evolve(EntityUid uid, KsFloodEvolveActionEvent args)
     {
         var previousForm = _formQuery.CompOrNull(uid);
+        // Left where it happens: the old body is about to be deleted.
+        _audioSystem.PlayPvs(args.Sound, Transform(uid).Coordinates);
         _bodySystem.Replace(uid, args.Prototype, next =>
         {
             _formSystem.SetReanimated(next, previousForm is { Reanimated: true });
@@ -58,7 +62,7 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
 
     /// <inheritdoc/>
     protected override void Spawn(EntityUid originUid, KsFloodSpawnActionEvent args)
-        => SpawnAtPosition(args.Prototype, Transform(originUid).Coordinates);
+        => _audioSystem.PlayPvs(args.Sound, SpawnAtPosition(args.Prototype, Transform(originUid).Coordinates));
 
     private void StartProductionCooldowns(EntityUid uid)
     {

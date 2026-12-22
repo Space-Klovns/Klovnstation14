@@ -64,4 +64,7 @@ public sealed partial class KsFloodInfectionEffectsSystem : EntitySystem
     /// </summary>
     public void PlayConverted(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
         => _audioSystem.PlayPvs(entity.Comp.ConvertedSound, Transform(hostUid).Coordinates);
+
+    public void PlayReanimated(Entity<KsFloodInfectorComponent> entity, EntityUid formUid)
+        => _audioSystem.PlayPvs(entity.Comp.ReanimateSound, formUid);
 }

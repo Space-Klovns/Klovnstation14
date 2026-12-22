@@ -16,6 +16,11 @@
     rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodCarpet
+      sound:
+        collection: KsFloodSquelch
+        params:
+          volume: -5
+          variation: 0.125
 
 - type: entity
   parent: BaseAction
@@ -55,6 +60,11 @@
     rotateOnUse: false
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodSporeTrap
+      sound:
+        collection: KsFloodSquelch
+        params:
+          volume: -5
+          variation: 0.125
 
 - type: entity
   parent: BaseAction

@@ -15,6 +15,7 @@ namespace Content.Server._KS14.Flood.Infection;
 public sealed partial class KsFloodConversionSystem : EntitySystem
 {
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodInfectionEffectsSystem _effectsSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodBodySystem _bodySystem = default!;
@@ -68,6 +69,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
                 _formSystem.CopyLook(corpse, next);
                 _bodySystem.CarryName(corpse, next);
             });
+            _effectsSystem.PlayReanimated(entity, formUid);
             SpendInfector(entity, formUid);
             return true;
         }

@@ -1,3 +1,4 @@
+using Robust.Shared.Audio.Systems;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
@@ -11,6 +12,7 @@ namespace Content.Shared._KS14.Flood.Overseer;
 public abstract partial class KsSharedFloodOrderSystem : EntitySystem
 {
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] protected SharedAudioSystem AudioSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
@@ -48,6 +50,9 @@ public abstract partial class KsSharedFloodOrderSystem : EntitySystem
         }
 
         // Resolve the order to a fixed tile, even if the click hit a moving item.
+        // Predicted for the overseer, at what it looks from. The server tells the rest, so that nobody else learns of an
+        // order.
+        AudioSystem.PlayLocal(overseer.Comp.OrderSound, originUid, overseer);
         OrderTile(overseer, originUid, _mapSystem.GridTileToLocal(gridUid, gridComponent, tile.GridIndices), enemyUid);
         return true;
     }

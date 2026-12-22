@@ -1,3 +1,5 @@
+using Robust.Shared.Audio;
+using Content.Shared._KS14.Flood;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 
@@ -10,6 +12,20 @@ namespace Content.Shared._KS14.Flood.Overseer;
 public sealed partial class KsFloodOverseerComponent : Component
 {
     public override bool SendOnlyToOwner => true;
+
+    /// <summary>
+    /// Heard by the overseer and the Flood players around it when an order is given.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier OrderSound = KsFloodSounds.Collection("KsFloodOrder", volume: -4f);
+
+    /// <summary>
+    /// Heard by the overseer alone when it takes or leaves its view.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier ViewSound = new SoundPathSpecifier(
+        "/Audio/Effects/Fluids/slosh.ogg",
+        AudioParams.Default.WithVolume(-8f).WithVariation(KsFloodSounds.PitchVariation));
 
     /// <summary>
     /// The overseer's view. It lasts as long as the overseer, which carries it while not <see cref="Viewing"/>.

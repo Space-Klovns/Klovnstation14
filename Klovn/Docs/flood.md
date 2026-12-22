@@ -19,6 +19,10 @@ Code is in `Content.{Shared,Server,Client}/_KS14/Flood/`, grouped by feature:
 
 Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 
+## Feedback
+
+Every Flood sound is made with `KsFloodSounds`, or `variation: 0.125` in YAML, so that it varies noticeably in pitch. Forms and structures answer a hit with wet squelches and a puff of spores (`KsImpactSurface` material `KsFloodFlesh`, shots only), and forms bleed ichor. Order cues go only to the overseer and the Flood players around it.
+
 ## Why it works this way
 
 - **A dead host takes time to convert, and revival resets it.** Crew get a window to act.

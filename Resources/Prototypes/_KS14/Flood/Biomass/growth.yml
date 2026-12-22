@@ -13,6 +13,11 @@
     - trigger: !type:DamageTrigger
         damage: 100
       behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
       - !type:DoActsBehavior
         acts:
         - Destruction

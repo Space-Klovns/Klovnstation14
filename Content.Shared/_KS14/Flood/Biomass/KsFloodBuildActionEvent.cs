@@ -1,3 +1,4 @@
+using Robust.Shared.Audio;
 using Content.Shared.Actions;
 using Robust.Shared.Prototypes;
 
@@ -19,4 +20,10 @@ public sealed partial class KsFloodBuildActionEvent : WorldTargetActionEvent
     /// </summary>
     [DataField]
     public bool CarpetAround;
+
+    /// <summary>
+    /// Heard where the structure grows.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier Sound = KsFloodSounds.Collection("KsFloodBuild");
 }
