@@ -56,29 +56,28 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
             args.Cancelled = true;
     }
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnResistAction(EntityUid uid, KsFloodHostComponent component, KsFloodResistActionEvent args)
+    private void OnResistAction(Entity<KsFloodHostComponent> entity, ref KsFloodResistActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !MobStateSystem.IsAlive(uid) ||
-            !StrapQuery.HasComp(uid) || !IsLatchedTo(component.Infector, uid))
+        if (args.Handled || args.Performer != entity.Owner || !MobStateSystem.IsAlive(entity.Owner) ||
+            !StrapQuery.HasComp(entity.Owner) || !IsLatchedTo(entity.Comp.Infector, entity.Owner))
             return;
 
         // Unbuckle already predicts movement and audio for the user. The server's UnbuckledEvent handler clears the
         // infection and its action.
         args.Handled = true;
-        BuckleSystem.Unbuckle(component.Infector, uid);
+        BuckleSystem.Unbuckle(entity.Comp.Infector, entity.Owner);
     }
 
     // Handled on both sides, or the attacker's client shows an ordinary hit that the server never makes.
     [SubscribeLocalEvent]
-    private void OnMeleeHit(EntityUid uid, KsFloodInfectorComponent component, MeleeHitEvent args)
+    private void OnMeleeHit(Entity<KsFloodInfectorComponent> entity, ref MeleeHitEvent args)
     {
-        if (!args.IsHit || args.Handled || args.User != uid || args.HitEntities.Count == 0 ||
-            !MobStateSystem.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
+        if (!args.IsHit || args.Handled || args.User != entity.Owner || args.HitEntities.Count == 0 ||
+            !MobStateSystem.IsAlive(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
             return;
 
-        if (component.Host != null)
+        if (entity.Comp.Host != null)
         {
             args.Handled = true;
             return;
@@ -86,7 +85,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
 
         foreach (var targetUid in args.HitEntities)
         {
-            if (!TryLatch((uid, component), targetUid))
+            if (!TryLatch(entity, targetUid))
                 continue;
 
             args.Handled = true;
@@ -95,17 +94,17 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnReanimateAction(EntityUid uid, KsFloodInfectorComponent component, KsFloodReanimateActionEvent args)
+    private void OnReanimateAction(Entity<KsFloodInfectorComponent> entity, ref KsFloodReanimateActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.TryUseAbility(uid, out _))
+        if (args.Handled || args.Performer != entity.Owner || !_formSystem.TryUseAbility(entity.Owner, out _))
             return;
 
-        if (BuckleSystem.IsBuckled(uid))
-            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-held"));
-        else if (TryReanimate((uid, component)))
+        if (BuckleSystem.IsBuckled(entity.Owner))
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-held"));
+        else if (TryReanimate(entity))
             args.Handled = true;
         else
-            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-reanimate"));
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-reanimate"));
     }
 
     /// <summary>

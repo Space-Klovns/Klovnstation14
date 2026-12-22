@@ -88,15 +88,15 @@
       task: KsFloodFindWeapon
   - preconditions:
     - !type:KsFloodWeaponPrecondition
-      minimum: 3
+      minimum: Gun
     tasks:
     - !type:HTNCompoundTask
       task: RangedCombatCompound
   - preconditions:
     - !type:KsFloodWeaponPrecondition
-      minimum: 2
+      minimum: Grenade
     - !type:KsFloodWeaponPrecondition
-      minimum: 3
+      minimum: Gun
       invert: true
     tasks:
     - !type:HTNCompoundTask
@@ -198,7 +198,7 @@
   branches:
   - preconditions:
     - !type:KsFloodWeaponPrecondition
-      minimum: 3
+      minimum: Gun
       invert: true
     tasks:
     - !type:HTNPrimitiveTask
@@ -308,6 +308,8 @@
         requireLosForRangeCheck: false
     - !type:HTNPrimitiveTask
       operator: !type:KsFloodConvertWallOperator
+        targetKey: FloodWallTarget
+        replacement: KsFloodWall
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound

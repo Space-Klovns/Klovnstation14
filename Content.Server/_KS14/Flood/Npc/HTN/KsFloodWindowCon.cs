@@ -14,6 +14,9 @@ public sealed partial class KsFloodWindowCon : UtilityConsideration
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private TagSystem _tagSystem = default!;
 
+    /// <summary>
+    /// Tag that makes an entity count as a window.
+    /// </summary>
     [DataField]
     public ProtoId<TagPrototype> WindowTag = "Window";
 

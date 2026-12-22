@@ -16,46 +16,44 @@ public sealed partial class KsFloodWeaponSystem
     [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private TagSystem _tagSystem = default!;
 
-    // Higher outranks lower. HTN preconditions compare against these numbers.
-    private const int NoRank = 0;
-    private const int GunRank = 3;
-    private const int GrenadeRank = 2;
-    private const int MeleeRank = 1;
-
     /// <summary>
     /// The highest rank among the weapons held.
     /// </summary>
-    public int HeldWeaponRank(Entity<KsFloodWeaponUserComponent?> entity)
+    public KsFloodWeaponRank HeldWeaponRank(Entity<KsFloodWeaponUserComponent?> entity)
     {
-        var rank = NoRank;
+        var rank = KsFloodWeaponRank.None;
         if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return rank;
 
         foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
-            rank = Math.Max(rank, WeaponRank((entity.Owner, entity.Comp), itemUid));
+        {
+            var itemRank = WeaponRank((entity.Owner, entity.Comp), itemUid);
+            if (itemRank > rank)
+                rank = itemRank;
+        }
 
         return rank;
     }
 
-    private int WeaponRank(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)
+    private KsFloodWeaponRank WeaponRank(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)
     {
         if (TerminatingOrDeleted(itemUid) || EntityManager.IsQueuedForDeletion(itemUid) || !HasComp<ItemComponent>(itemUid))
-            return NoRank;
+            return KsFloodWeaponRank.None;
 
         if (HasComp<GunComponent>(itemUid))
-            return _gunSystem.GetAmmoCount(itemUid) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(itemUid) ? GunRank : NoRank;
+            return _gunSystem.GetAmmoCount(itemUid) > 0 || HasComp<RechargeBasicEntityAmmoComponent>(itemUid) ? KsFloodWeaponRank.Gun : KsFloodWeaponRank.None;
 
         if (_tagSystem.HasTag(itemUid, entity.Comp.GrenadeTag) && HasComp<TimerTriggerComponent>(itemUid) &&
             !HasComp<ActiveTimerTriggerComponent>(itemUid) && !HasComp<NpcThrownGrenadeComponent>(itemUid) &&
             !HasComp<ThrownItemComponent>(itemUid))
-            return GrenadeRank;
+            return KsFloodWeaponRank.Grenade;
 
         if (!TryComp<MeleeWeaponComponent>(itemUid, out var meleeComponent))
-            return NoRank;
+            return KsFloodWeaponRank.None;
 
         return _meleeWeaponSystem.IsWorthHolding(entity.Owner, (itemUid, meleeComponent))
-            ? MeleeRank
-            : NoRank;
+            ? KsFloodWeaponRank.Melee
+            : KsFloodWeaponRank.None;
     }
 
     /// <summary>
@@ -80,7 +78,7 @@ public sealed partial class KsFloodWeaponSystem
 
         var distance = (origin.Position - target.Position).Length();
         var penalty = entity.Comp.UpgradeDistancePenalty * Math.Clamp(distance / entity.Comp.UpgradeDistanceRange, 0f, 1f);
-        return (rank - penalty) / GunRank;
+        return ((float)rank - penalty) / (float)KsFloodWeaponRank.Gun;
     }
 
     /// <summary>

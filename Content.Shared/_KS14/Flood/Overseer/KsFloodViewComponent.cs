@@ -12,12 +12,21 @@ namespace Content.Shared._KS14.Flood.Overseer;
  Access(typeof(KsSharedFloodViewSystem))]
 public sealed partial class KsFloodViewComponent : Component
 {
+    /// <summary>
+    /// When the view may next step.
+    /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextStep;
 
+    /// <summary>
+    /// Shortest time between two steps.
+    /// </summary>
     [DataField]
     public TimeSpan StepDelay = TimeSpan.FromSeconds(0.15);
 
+    /// <summary>
+    /// Whether this view is still choosing where the hive starts.
+    /// </summary>
     [DataField]
     public bool Scouting;
 
@@ -27,9 +36,15 @@ public sealed partial class KsFloodViewComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan? AbandonAt;
 
+    /// <summary>
+    /// How long a scout can be without a player before it is deleted.
+    /// </summary>
     [DataField]
     public TimeSpan AbandonDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// The body the hive starts with once the scout places it.
+    /// </summary>
     [DataField]
     public EntProtoId OverseerPrototype = "KsFloodOverseer";
 

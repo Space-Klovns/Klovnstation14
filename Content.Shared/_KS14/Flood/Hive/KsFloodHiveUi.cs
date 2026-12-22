@@ -2,6 +2,9 @@ using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Flood.Hive;
 
+/// <summary>
+/// UI key of the hive window.
+/// </summary>
 [Serializable, NetSerializable]
 public enum KsFloodUiKey : byte
 {
@@ -20,7 +23,13 @@ public sealed class KsFloodReportRequestMessage : BoundUserInterfaceMessage;
 [Serializable, NetSerializable]
 public sealed class KsFloodDirectiveMessage(string text) : BoundUserInterfaceMessage
 {
+    /// <summary>
+    /// The longest directive the server accepts, in characters.
+    /// </summary>
     public const int MaxLength = 160;
+    /// <summary>
+    /// The directive the player typed.
+    /// </summary>
     public string Text = text;
 }
 

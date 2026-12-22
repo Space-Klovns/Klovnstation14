@@ -10,6 +10,9 @@ using Robust.Client.UserInterface.XAML;
 
 namespace Content.Client._KS14.Flood.Hive;
 
+/// <summary>
+/// The hive window: progress, census, evolutions and the overseer's directive.
+/// </summary>
 [GenerateTypedNameReferences]
 public sealed partial class KsFloodHiveWindow : FancyWindow
 {
@@ -19,6 +22,9 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     private static readonly EntProtoId StalkerAction = "KsFloodActionStalker";
     private static readonly EntProtoId VanguardAction = "KsFloodActionVanguard";
 
+    /// <summary>
+    /// Raised when the player submits a directive.
+    /// </summary>
     public event Action<string>? Submitted;
     private bool _initialized;
 
@@ -40,20 +46,18 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
             : 0;
     }
 
-    public void SetForm(KsFloodFormKind form)
+    /// <summary>
+    /// Shows the help for this form, and the directive editor to the overseer.
+    /// </summary>
+    public void SetForm(Entity<KsFloodFormComponent> form)
     {
-        Editor.Visible = form == KsFloodFormKind.Overseer;
-        Role.SetMessage(form switch
-        {
-            KsFloodFormKind.Overseer => Loc.GetString("ks-flood-help-overseer"),
-            KsFloodFormKind.Constructor => Loc.GetString("ks-flood-help-constructor"),
-            KsFloodFormKind.Carrier => Loc.GetString("ks-flood-help-carrier"),
-            KsFloodFormKind.Infector => Loc.GetString("ks-flood-help-infector"),
-            KsFloodFormKind.Juggernaut => Loc.GetString("ks-flood-help-juggernaut"),
-            _ => Loc.GetString("ks-flood-help-combat"),
-        });
+        Editor.Visible = form.Comp.Form == KsFloodFormKind.Overseer;
+        Role.SetMessage(Loc.GetString(form.Comp.HiveHelp));
     }
 
+    /// <summary>
+    /// Fills the window with the server's report on the hive.
+    /// </summary>
     public void ShowReport(KsFloodReportMessage report)
     {
         Progress.SetMessage(Loc.GetString("ks-flood-progress", ("infected", report.Infected), ("biomass", report.Biomass), ("stage", report.Stage)));

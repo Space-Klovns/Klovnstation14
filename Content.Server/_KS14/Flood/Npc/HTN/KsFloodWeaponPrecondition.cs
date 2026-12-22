@@ -1,21 +1,21 @@
 using Content.Server.NPC;
-using Content.Server.NPC.HTN.Preconditions;
+using Content.Server._KS14.NPC.HTN.Preconditions;
 
 namespace Content.Server._KS14.Flood.Npc.HTN;
 
 /// <summary>
-/// Met if the best weapon held has at least the given rank: 1 a melee weapon, 2 a grenade, 3 a gun.
+/// Met if the best weapon held has at least the given rank.
 /// </summary>
-public sealed partial class KsFloodWeaponPrecondition : HTNPrecondition
+public sealed partial class KsFloodWeaponPrecondition : KsInvertiblePrecondition
 {
     [Dependency] private KsFloodWeaponSystem _weaponSystem = default!;
 
+    /// <summary>
+    /// The lowest rank that meets the precondition.
+    /// </summary>
     [DataField]
-    public int Minimum;
+    public KsFloodWeaponRank Minimum;
 
-    [DataField]
-    public bool Invert;
-
-    public override bool IsMet(NPCBlackboard blackboard)
-        => (_weaponSystem.HeldWeaponRank(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)) >= Minimum) != Invert;
+    protected override bool IsMetRaw(NPCBlackboard blackboard)
+        => _weaponSystem.HeldWeaponRank(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner)) >= Minimum;
 }

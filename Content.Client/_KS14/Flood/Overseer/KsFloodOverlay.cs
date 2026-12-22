@@ -18,10 +18,29 @@ namespace Content.Client._KS14.Flood.Overseer;
 /// </summary>
 public sealed partial class KsFloodOverlay : Overlay
 {
+    /// <summary>
+    /// Marks an overseer's view.
+    /// </summary>
     public const string ViewMarker = "◊";
+
+    /// <summary>
+    /// Marks a rally order.
+    /// </summary>
     public const string RallyMarker = "○";
+
+    /// <summary>
+    /// Marks an attack order.
+    /// </summary>
     public const string AttackMarker = "×";
+
+    /// <summary>
+    /// Shown while a countdown is held.
+    /// </summary>
     public const string HeldTimer = "II";
+
+    /// <summary>
+    /// Font the markers and timers are drawn with.
+    /// </summary>
     public static readonly ResPath FontPath = new("/Fonts/NotoSans/NotoSans-Regular.ttf");
 
     [Dependency] private IEntityManager _entities = default!;

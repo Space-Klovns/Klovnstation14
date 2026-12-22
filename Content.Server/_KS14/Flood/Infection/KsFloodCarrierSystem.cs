@@ -27,7 +27,6 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
-    private const string TargetKey = "Target";
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
     private TimeSpan _nextUpdate;
@@ -50,12 +49,11 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
         }
     }
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnMobStateChanged(EntityUid uid, KsFloodCarrierComponent component, MobStateChangedEvent args)
+    private void OnMobStateChanged(Entity<KsFloodCarrierComponent> entity, ref MobStateChangedEvent args)
     {
         if (args.NewMobState == MobState.Dead)
-            Rupture((uid, component));
+            Rupture(entity);
     }
 
     protected override void Rupture(Entity<KsFloodCarrierComponent> entity)
@@ -80,7 +78,7 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
     private bool IsTargetInReach(Entity<KsFloodCarrierComponent> entity)
     {
         return _npcSystem.TryGetNpc(entity, out var npcComponent) &&
-               npcComponent.Blackboard.TryGetValue<EntityUid>(TargetKey, out var targetUid, EntityManager) &&
+               npcComponent.Blackboard.TryGetValue<EntityUid>(entity.Comp.TargetKey, out var targetUid, EntityManager) &&
                !TerminatingOrDeleted(targetUid) && !_formQuery.HasComp(targetUid) &&
                MobStateSystem.IsAlive(targetUid) &&
                _interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.AutoRuptureRange);

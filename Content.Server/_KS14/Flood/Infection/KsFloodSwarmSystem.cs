@@ -31,12 +31,11 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
 
     private readonly HashSet<Entity<KsFloodSwarmComponent>> _nearbySwarms = new();
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnDamageChanged(EntityUid uid, KsFloodSwarmComponent component, DamageChangedEvent args)
+    private void OnDamageChanged(Entity<KsFloodSwarmComponent> entity, ref DamageChangedEvent args)
     {
-        if (_mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid))
-            Trim((uid, component));
+        if (_mobStateSystem.IsAlive(entity.Owner) && !EntityManager.IsQueuedForDeletion(entity.Owner))
+            Trim(entity);
     }
 
     [SubscribeLocalEvent]

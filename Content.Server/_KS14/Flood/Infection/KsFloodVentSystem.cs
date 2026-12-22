@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
@@ -7,7 +8,6 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
-using Content.Shared.Maps;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
 using Content.Shared.Tools.Systems;
@@ -24,6 +24,7 @@ namespace Content.Server._KS14.Flood.Infection;
 /// </summary>
 public sealed partial class KsFloodVentSystem : EntitySystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NavMapSystem _navMapSystem = default!;
@@ -34,7 +35,6 @@ public sealed partial class KsFloodVentSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private WeldableSystem _weldableSystem = default!;
     [Dependency] private EntityQuery<GasVentPumpComponent> _ventQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
@@ -150,8 +150,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
             return false;
 
         var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, Transform(exitUid).Coordinates);
-        if (!_mapSystem.TryGetTileRef(gridUid, gridComponent, tile, out var tileRef) || tileRef.Tile.IsEmpty ||
-            _turfSystem.IsSpace(tileRef) || _turfSystem.IsTileBlocked(tileRef, CollisionGroup.SmallMobMask))
+        if (!_tileSystem.IsOpenTile((gridUid, gridComponent), tile, CollisionGroup.SmallMobMask))
             return false;
 
         destination = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);

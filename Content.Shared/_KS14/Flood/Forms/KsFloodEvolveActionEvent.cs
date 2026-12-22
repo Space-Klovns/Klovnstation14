@@ -8,6 +8,9 @@ namespace Content.Shared._KS14.Flood.Forms;
 /// </summary>
 public sealed partial class KsFloodEvolveActionEvent : InstantActionEvent
 {
+    /// <summary>
+    /// The form to evolve into.
+    /// </summary>
     [DataField(required: true)]
     public EntProtoId Prototype;
 

@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Overseer
+    hiveHelp: ks-flood-help-overseer
   - type: KsFloodOverseer
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder

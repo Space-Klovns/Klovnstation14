@@ -104,6 +104,9 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     public void SetReanimated(Entity<KsFloodFormComponent> entity, bool reanimated)
         => entity.Comp.Reanimated = reanimated;
 
+    /// <summary>
+    /// Sets <see cref="KsFloodFormComponent.HostBonus"/>.
+    /// </summary>
     public void SetHostBonus(Entity<KsFloodFormComponent> entity, bool hostBonus)
         => entity.Comp.HostBonus = hostBonus;
 }

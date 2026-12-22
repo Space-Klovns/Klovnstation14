@@ -1,7 +1,7 @@
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
@@ -16,13 +16,13 @@ namespace Content.Server._KS14.Flood.Infection;
 /// </summary>
 public sealed partial class KsFloodReleaseSystem : EntitySystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SmokeSystem _smokeSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsFloodSporeReleaseComponent> _sporeReleaseQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
@@ -84,9 +84,7 @@ public sealed partial class KsFloodReleaseSystem : EntitySystem
         for (var y = -radius; y <= radius; y++)
         {
             var tile = origin + new Vector2i(x, y);
-            if (tile == origin || !_mapSystem.TryGetTileRef(gridUid, gridComponent, tile, out var tileRef) ||
-                tileRef.Tile.IsEmpty || _turfSystem.IsSpace(tileRef) ||
-                _turfSystem.IsTileBlocked(tileRef, CollisionGroup.SmallMobMask))
+            if (tile == origin || !_tileSystem.IsOpenTile((gridUid, gridComponent), tile, CollisionGroup.SmallMobMask))
                 continue;
 
             var center = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);

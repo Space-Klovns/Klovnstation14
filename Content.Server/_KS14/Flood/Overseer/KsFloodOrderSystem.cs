@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc;
 using Content.Server._KS14.NPC.Systems;
@@ -30,6 +31,10 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
+
+    private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyAllies = new();
+
+    private readonly HashSet<Entity<HumanoidProfileComponent>> _enemyCandidates = new();
 
     // Pointing at an enemy is a shortcut for the order action, and shares its cooldown.
     [SubscribeLocalEvent]
@@ -64,7 +69,9 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 
     private EntityUid? FindEnemy(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target)
     {
-        foreach (var candidateUid in _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySearchRange))
+        _enemyCandidates.Clear();
+        _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySearchRange, _enemyCandidates);
+        foreach (var (candidateUid, _) in _enemyCandidates)
         {
             if (IsEnemy(candidateUid) &&
                 _transformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
@@ -81,9 +88,11 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     private void IssueOrder(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target, EntityUid? enemyUid)
     {
         var directed = false;
-        foreach (var allyUid in _entityLookupSystem.GetEntitiesInRange(Transform(originUid).Coordinates, overseer.Comp.CommandRange))
+        _nearbyAllies.Clear();
+        _entityLookupSystem.GetEntitiesInRange(Transform(originUid).Coordinates, overseer.Comp.CommandRange, _nearbyAllies);
+        foreach (var (allyUid, _) in _nearbyAllies)
         {
-            if (!HasComp<KsFloodFormComponent>(allyUid) || !_mobStateSystem.IsAlive(allyUid) ||
+            if (!_mobStateSystem.IsAlive(allyUid) ||
                 !_formSystem.IsAutonomous(allyUid) || _buckleSystem.IsBuckled(allyUid) ||
                 !_npcSystem.TryGetNpc(allyUid, out var npcComponent))
                 continue;

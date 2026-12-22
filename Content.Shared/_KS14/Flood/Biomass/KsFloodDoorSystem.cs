@@ -13,18 +13,17 @@ public sealed partial class KsFloodDoorSystem : EntitySystem
     [Dependency] private SharedDoorSystem _doorSystem = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnBeforeDoorOpened(EntityUid uid, KsFloodDoorComponent component, BeforeDoorOpenedEvent args)
+    private void OnBeforeDoorOpened(Entity<KsFloodDoorComponent> entity, ref BeforeDoorOpenedEvent args)
     {
         if (args.User is { } userUid && !_formQuery.HasComp(userUid))
             args.Cancel();
     }
 
     [SubscribeLocalEvent]
-    private void OnDoorStateChanged(EntityUid uid, KsFloodDoorComponent component, DoorStateChangedEvent args)
+    private void OnDoorStateChanged(Entity<KsFloodDoorComponent> entity, ref DoorStateChangedEvent args)
     {
         if (args.State == DoorState.Open)
-            _doorSystem.SetNextStateChange(uid, component.OpenTime);
+            _doorSystem.SetNextStateChange(entity.Owner, entity.Comp.OpenTime);
     }
 }

@@ -8,9 +8,15 @@ namespace Content.Server._KS14.Flood.Npc;
 [RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsFloodAbilityUseSystem))]
 public sealed partial class KsFloodAbilityUserComponent : Component
 {
+    /// <summary>
+    /// When the NPC may next use an ability.
+    /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextUse;
 
+    /// <summary>
+    /// How long the NPC waits between abilities.
+    /// </summary>
     [DataField]
     public TimeSpan UseInterval = TimeSpan.FromSeconds(5);
 
@@ -22,6 +28,9 @@ public sealed partial class KsFloodAbilityUserComponent : Component
     [DataField]
     public float BuilderRange = 5f;
 
+    /// <summary>
+    /// With this many constructors nearby, the NPC spawns no more.
+    /// </summary>
     [DataField]
     public int NearbyBuilderLimit = 2;
 }

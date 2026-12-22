@@ -17,8 +17,6 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
 
-    private static readonly EntProtoId FloodWall = "KsFloodWall";
-
     /// <summary>
     /// Uses the station variation system's ordinary-wall marker, not the reinforced-wall marker.
     /// This also excludes windows, machinery, diagonal walls and special walls without that marker.
@@ -29,26 +27,29 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
            !HasComp<ReinforcedWallReplacementMarkerComponent>(wall) &&
            _biomassSystem.IsSupported(wall);
 
-    public bool CanWork(EntityUid builder, EntityUid wall)
+    /// <summary>
+    /// Whether this autonomous constructor can work on the wall from where it stands.
+    /// </summary>
+    public bool CanWork(Entity<KsFloodFormComponent?> builder, EntityUid wall)
         => !TerminatingOrDeleted(builder) &&
-           TryComp<KsFloodFormComponent>(builder, out var form) &&
-           form.Form == KsFloodFormKind.Constructor &&
-           _formSystem.IsActive(builder) && _formSystem.IsAutonomous(builder) &&
-           IsConvertible(wall) && Transform(builder).GridUid == Transform(wall).GridUid &&
-           _actionBlockerSystem.CanInteract(builder, wall) &&
-           _interactionSystem.InRangeUnobstructed(builder, wall, SharedInteractionSystem.InteractionRange);
+           Resolve(builder.Owner, ref builder.Comp, logMissing: false) &&
+           builder.Comp.Form == KsFloodFormKind.Constructor &&
+           _formSystem.IsActive(builder.Owner) && _formSystem.IsAutonomous(builder.Owner) &&
+           IsConvertible(wall) && Transform(builder.Owner).GridUid == Transform(wall).GridUid &&
+           _actionBlockerSystem.CanInteract(builder.Owner, wall) &&
+           _interactionSystem.InRangeUnobstructed(builder.Owner, wall, SharedInteractionSystem.InteractionRange);
 
     /// <summary>
     /// The final conversion revalidates the target so two constructors cannot replace the same wall.
     /// </summary>
-    public bool TryConvert(EntityUid builder, EntityUid wall)
+    public bool TryConvert(Entity<KsFloodFormComponent?> builder, EntityUid wall, EntProtoId replacement)
     {
         if (!CanWork(builder, wall))
             return false;
 
         var coordinates = Transform(wall).Coordinates;
         Del(wall);
-        SpawnAtPosition(FloodWall, coordinates);
+        SpawnAtPosition(replacement, coordinates);
         return true;
     }
 }

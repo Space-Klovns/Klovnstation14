@@ -1,0 +1,349 @@
+using System.Numerics;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Flood.Infection;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Infection;
+using Content.Shared.Buckle;
+using Content.Shared.Actions;
+using Content.Shared.Buckle.Components;
+using Content.Shared.CombatMode;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Implants;
+using Content.Shared.Implants.Components;
+using Content.Shared.Radio.Components;
+using Content.Shared.Storage;
+using Content.Shared.Stunnable;
+using Content.Shared.Storage.EntitySystems;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Weapons.Melee;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.Flood;
+
+[TestFixture]
+[TestOf(typeof(KsFloodInfectorSystem))]
+public sealed class KsFloodInfectionTest : GameTest
+{
+    public override PoolSettings PoolSettings => PsDisconnected;
+
+    private static readonly EntProtoId Infector = "KsFloodInfector";
+    private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Combat = "KsFloodCombat";
+
+    [Test]
+    public async Task InfectorSeeksOnlyAvailableCorpses()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var infector = SSpawnAtPosition(Infector, center);
+            var human = SSpawnAtPosition(Human, center);
+            var flood = SSpawnAtPosition(Combat, center);
+            var state = SEntMan.System<MobStateSystem>();
+            var utility = SEntMan.System<NPCUtilitySystem>();
+            var board = SComp<HTNComponent>(infector).Blackboard;
+
+            state.ChangeMobState(flood, MobState.Dead);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+
+            state.ChangeMobState(human, MobState.Dead);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(human));
+
+            state.ChangeMobState(human, MobState.Alive);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+
+            state.ChangeMobState(human, MobState.Dead);
+            SEntMan.QueueDeleteEntity(human);
+            Assert.That(utility.GetEntities(board, "KsFloodNearbyCorpses").Entities, Is.Empty);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task StunnedInfectorCannotLatchOrReanimate(bool reanimate)
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid infector = default;
+        EntityUid corpse = default;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            infector = SSpawnAtPosition(Infector, center);
+            // Exercise the automatic scan independently of the HTN planner.
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            corpse = SSpawnAtPosition(reanimate ? Combat : Human, center);
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+            SEntMan.EnsureComponent<StunnedComponent>(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(corpse), Is.True);
+            Assert.That(SEntMan.EntityExists(infector), Is.True);
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null);
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(corpse), Is.False);
+            SEntMan.RemoveComponent<StunnedComponent>(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            if (reanimate)
+            {
+                Assert.That(SEntMan.EntityExists(corpse), Is.False);
+                Assert.That(SEntMan.EntityExists(infector), Is.False);
+            }
+            else
+            {
+                Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse));
+                Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+            }
+        });
+    }
+
+    [Test]
+    public async Task FallenCombatCanOnlyBeReanimatedOnce()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var corpse = SSpawnAtPosition(Combat, center);
+            var states = SEntMan.System<MobStateSystem>();
+            states.ChangeMobState(corpse, MobState.Dead);
+            var first = SSpawnAtPosition(Infector, center);
+            var revive = new KsFloodReanimateActionEvent { Performer = first };
+            SEntMan.EventBus.RaiseLocalEvent(first, revive);
+            Assert.That(revive.Handled, Is.True);
+            Assert.That(SEntMan.IsQueuedForDeletion(first), Is.True);
+
+            var found = false;
+            var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+            while (forms.MoveNext(out var uid, out var form))
+            {
+                if (!form.Reanimated)
+                    continue;
+                found = true;
+                Assert.That(states.IsAlive(uid), Is.True);
+                states.ChangeMobState(uid, MobState.Dead);
+                break;
+            }
+
+            Assert.That(found, Is.True);
+            var second = SSpawnAtPosition(Infector, center);
+            var again = new KsFloodReanimateActionEvent { Performer = second };
+            SEntMan.EventBus.RaiseLocalEvent(second, again);
+            Assert.That(again.Handled, Is.False);
+            Assert.That(SEntMan.IsQueuedForDeletion(second), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task LivingHostCanShakeOffInfector()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        await Server.WaitAssertion(() =>
+        {
+            human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
+            var weapon = SComp<MeleeWeaponComponent>(infector);
+            Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
+                infector, infector, weapon, human), Is.True);
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.True);
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).ConvertAt, Is.Null);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
+
+            var resist = new KsFloodResistActionEvent { Performer = human };
+            SEntMan.EventBus.RaiseLocalEvent(human, resist);
+            Assert.That(resist.Handled, Is.True);
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null);
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task RemovingAnInfectorFormReleasesItsLivingHost(bool removeHost)
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        EntityUid resist = default;
+        await Server.WaitAssertion(() =>
+        {
+            human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
+            Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(
+                infector, infector, SComp<MeleeWeaponComponent>(infector), human), Is.True);
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.True);
+
+            resist = SComp<KsFloodHostComponent>(human).ResistAction!.Value;
+            if (removeHost)
+                SEntMan.RemoveComponent<KsFloodHostComponent>(human);
+            else
+                SEntMan.RemoveComponent<KsFloodInfectorComponent>(infector);
+
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
+            Assert.That(SEntMan.HasComponent<StrapComponent>(human), Is.False);
+            foreach (var action in SEntMan.System<SharedActionsSystem>().GetActions(human))
+                Assert.That(action.Owner, Is.Not.EqualTo(resist));
+        });
+    }
+
+    [Test]
+    public async Task UnbucklingCancelsCorpseConversion()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        await Server.WaitPost(() =>
+        {
+            human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var parasite = SComp<KsFloodInfectorComponent>(infector);
+            Assert.That(parasite.Host, Is.EqualTo(human));
+            var firstDeadline = parasite.ConvertAt;
+            Assert.That(firstDeadline, Is.Not.Null);
+            var states = SEntMan.System<MobStateSystem>();
+            states.ChangeMobState(human, MobState.Alive);
+            Assert.That(parasite.ConvertAt, Is.Null);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
+            states.ChangeMobState(human, MobState.Dead);
+            Assert.That(parasite.ConvertAt, Is.GreaterThan(firstDeadline));
+            var buckle = SEntMan.System<SharedBuckleSystem>();
+            Assert.That(buckle.TryUnbuckle(infector, infector, popup: false), Is.False);
+            Assert.That(buckle.IsBuckled(infector), Is.True);
+            buckle.Unbuckle(infector, null);
+            Assert.That(parasite.Host, Is.Null);
+            Assert.That(parasite.ConvertAt, Is.Null);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
+            Assert.That(SEntMan.System<MobStateSystem>().IsDead(human), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task DeadHumanConvertsOnlyAfterTheFullLatch()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        EntityUid infector = default;
+        EntityUid radio = default;
+        EntityUid storage = default;
+        EntityUid pen = default;
+        await Server.WaitPost(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            human = SSpawnAtPosition(Human, center);
+            var implants = SEntMan.System<SharedSubdermalImplantSystem>();
+            radio = implants.AddImplant(human, "RadioImplant")!.Value;
+            storage = implants.AddImplant(human, "StorageImplant")!.Value;
+            pen = SSpawnAtPosition("Pen", center);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(storage, pen, out _, playSound: false), Is.True);
+            SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
+            infector = SSpawnAtPosition(Infector, center);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 11);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(human));
+            Assert.That(SEntMan.System<SharedBuckleSystem>().TryUnbuckle(infector, infector, popup: false), Is.False);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(human), Is.False);
+            Assert.That(SEntMan.EntityExists(infector), Is.False);
+            var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+            Assert.That(forms.MoveNext(out var converted, out var combat), Is.True);
+            Assert.That(combat!.Form, Is.EqualTo(KsFloodFormKind.Combat));
+            Assert.That(SComp<SubdermalImplantComponent>(radio).ImplantedEntity, Is.EqualTo(converted));
+            Assert.That(SComp<SubdermalImplantComponent>(storage).ImplantedEntity, Is.EqualTo(converted));
+            Assert.That(SComp<ActiveRadioComponent>(converted).Channels.Contains("Syndicate"), Is.True);
+            Assert.That(SComp<StorageComponent>(storage).StoredItems.ContainsKey(pen), Is.True);
+            Assert.That(forms.MoveNext(out _, out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task SwarmPreservesWoundsAndLosesMembers()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid first = default;
+        EntityUid second = default;
+        FixedPoint2 unitHealth = default;
+        var thresholds = SEntMan.System<MobThresholdSystem>();
+        var damage = SEntMan.System<DamageableSystem>();
+        await Server.WaitPost(() =>
+        {
+            first = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            second = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(first);
+            SEntMan.RemoveComponent<HTNComponent>(second);
+#pragma warning disable RA0002 // Skip the wait before the first merge.
+            SComp<KsFloodSwarmComponent>(first).NextMerge = TimeSpan.Zero;
+            SComp<KsFloodSwarmComponent>(second).NextMerge = TimeSpan.Zero;
+#pragma warning restore RA0002
+            unitHealth = thresholds.GetThresholdForState(first, MobState.Dead);
+            damage.SetDamage(first, new DamageSpecifier { DamageDict = { ["Blunt"] = unitHealth * 0.4f } });
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        EntityUid swarm = default;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(first), Is.Not.EqualTo(SEntMan.EntityExists(second)));
+            swarm = SEntMan.EntityExists(first) ? first : second;
+            Assert.That(SComp<KsFloodSwarmComponent>(swarm).Members, Is.EqualTo(2));
+            Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth * 2));
+            Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(unitHealth * 0.4f));
+            damage.SetDamage(swarm, new DamageSpecifier { DamageDict = { ["Blunt"] = unitHealth } });
+
+            // At once, not on some later update.
+            Assert.That(SComp<KsFloodSwarmComponent>(swarm).Members, Is.EqualTo(1));
+            Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth));
+            Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(FixedPoint2.Zero));
+            Assert.That(SEntMan.System<MobStateSystem>().IsAlive(swarm), Is.True);
+        });
+    }
+}

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Forms;
@@ -5,7 +6,6 @@ using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Interaction;
-using Content.Shared.Maps;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
@@ -22,16 +22,18 @@ namespace Content.Server._KS14.Flood.Overseer;
 /// <inheritdoc/>
 public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private KsFloodLeadershipSystem _leadershipSystem = default!;
     [Dependency] private KsFloodBuildingSystem _buildingSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+
+    private readonly HashSet<Entity<MobStateComponent>> _exposureCandidates = new();
 
     public override void Update(float frameTime)
     {
@@ -101,17 +103,24 @@ public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
 
         var transformComponent = Transform(uid);
         if (transformComponent.GridUid is not { } gridUid || !HasComp<StationMemberComponent>(gridUid) ||
-            !TryComp<MapGridComponent>(gridUid, out var gridComponent) ||
-            !MapSystem.TryGetTileRef(gridUid, gridComponent, transformComponent.Coordinates, out var tile) ||
-            tile.Tile.IsEmpty || _turfSystem.IsSpace(tile) || _turfSystem.IsTileBlocked(tile, CollisionGroup.MobMask))
+            !TryComp<MapGridComponent>(gridUid, out var gridComponent))
         {
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
             return false;
         }
 
-        foreach (var otherUid in _entityLookupSystem.GetEntitiesInRange(transformComponent.Coordinates, entity.Comp.ExposureSightRange))
+        var tile = MapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
+        if (!_tileSystem.IsOpenTile((gridUid, gridComponent), tile, CollisionGroup.MobMask))
         {
-            if (!HasComp<ActorComponent>(otherUid) || !HasComp<MobStateComponent>(otherUid) ||
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-blocked"), uid, uid);
+            return false;
+        }
+
+        _exposureCandidates.Clear();
+        _entityLookupSystem.GetEntitiesInRange(transformComponent.Coordinates, entity.Comp.ExposureSightRange, _exposureCandidates);
+        foreach (var (otherUid, _) in _exposureCandidates)
+        {
+            if (!HasComp<ActorComponent>(otherUid) ||
                 HasComp<KsFloodFormComponent>(otherUid) || _mobStateSystem.IsDead(otherUid))
                 continue;
 
@@ -129,7 +138,7 @@ public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
             return false;
         }
 
-        var bodyUid = SpawnAtPosition(entity.Comp.OverseerPrototype, MapSystem.GridTileToLocal(gridUid, gridComponent, tile.GridIndices));
+        var bodyUid = SpawnAtPosition(entity.Comp.OverseerPrototype, MapSystem.GridTileToLocal(gridUid, gridComponent, tile));
         _mindSystem.TransferTo(mindUid, bodyUid, mind: mindComponent);
         QueueDel(uid);
         return true;

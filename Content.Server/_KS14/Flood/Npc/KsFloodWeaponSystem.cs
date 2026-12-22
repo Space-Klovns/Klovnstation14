@@ -38,7 +38,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
         }
 
         var rank = HeldWeaponRank(entity);
-        return rank != NoRank && (_handsSystem.GetActiveItem(entity.Owner) is not { } activeUid ||
+        return rank != KsFloodWeaponRank.None && (_handsSystem.GetActiveItem(entity.Owner) is not { } activeUid ||
                                   WeaponRank(weaponUser, activeUid) != rank);
     }
 
@@ -58,7 +58,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
         }
 
         var rank = HeldWeaponRank(entity);
-        if (rank == NoRank)
+        if (rank == KsFloodWeaponRank.None)
             return;
 
         foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
@@ -72,5 +72,5 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
     }
 
     private bool IsSpentGun(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)
-        => HasComp<GunComponent>(itemUid) && WeaponRank(entity, itemUid) == NoRank;
+        => HasComp<GunComponent>(itemUid) && WeaponRank(entity, itemUid) == KsFloodWeaponRank.None;
 }

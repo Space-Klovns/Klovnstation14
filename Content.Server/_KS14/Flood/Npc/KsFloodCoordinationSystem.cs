@@ -22,6 +22,7 @@ namespace Content.Server._KS14.Flood.Npc;
 /// </summary>
 public sealed partial class KsFloodCoordinationSystem : EntitySystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
@@ -34,8 +35,17 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
+    /// <summary>
+    /// Blackboard key for the target the form's group focuses on.
+    /// </summary>
     public const string FocusKey = NPCUtilitySystem.KsPreferredTargetKey;
+    /// <summary>
+    /// Blackboard key for the corpse an infector has claimed.
+    /// </summary>
     public const string CorpseClaimKey = "FloodAssignedCorpse";
+    /// <summary>
+    /// Blackboard key for the post a guard holds.
+    /// </summary>
     public const string GuardPositionKey = "FloodGuardPosition";
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(2);

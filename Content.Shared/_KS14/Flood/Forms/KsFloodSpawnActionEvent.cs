@@ -8,6 +8,9 @@ namespace Content.Shared._KS14.Flood.Forms;
 /// </summary>
 public sealed partial class KsFloodSpawnActionEvent : InstantActionEvent
 {
+    /// <summary>
+    /// What to spawn.
+    /// </summary>
     [DataField(required: true)]
     public EntProtoId Prototype;
 

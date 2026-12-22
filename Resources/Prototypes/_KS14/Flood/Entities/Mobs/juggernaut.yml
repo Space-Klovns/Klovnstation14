@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Juggernaut
+    hiveHelp: ks-flood-help-juggernaut
   - type: ActionGrant
     actions:
     - KsFloodActionHive

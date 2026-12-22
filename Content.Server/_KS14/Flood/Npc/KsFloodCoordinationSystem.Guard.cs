@@ -2,7 +2,6 @@ using Content.Server.NPC;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Interaction;
-using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -13,7 +12,6 @@ public sealed partial class KsFloodCoordinationSystem
 {
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
 
     private readonly HashSet<(EntityUid Grid, Vector2i Tile)> _guardSlots = new();
     private readonly Dictionary<EntityUid, int> _guardCounts = new();
@@ -139,8 +137,7 @@ public sealed partial class KsFloodCoordinationSystem
     private bool IsUsablePost(Entity<KsFloodAssignmentComponent> entity, Entity<MapGridComponent> grid, EntityUid anchorUid, Vector2i tile)
     {
         if (_guardSlots.Contains((grid.Owner, tile)) ||
-            !_mapSystem.TryGetTileRef(grid.Owner, grid.Comp, tile, out var floor) || floor.Tile.IsEmpty ||
-            _turfSystem.IsSpace(floor) || _turfSystem.IsTileBlocked(floor, CollisionGroup.MobMask))
+            !_tileSystem.IsOpenTile(grid, tile, CollisionGroup.MobMask))
             return false;
 
         var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);

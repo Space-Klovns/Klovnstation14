@@ -1,3 +1,5 @@
+using Content.Shared.Mobs.Components;
+using System.Collections.Generic;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc;
 using Content.Shared._KS14.Examine;
@@ -32,6 +34,8 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
 
+    private readonly HashSet<Entity<MobStateComponent>> _corpseCandidates = new();
+
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
     /// <summary>
@@ -64,26 +68,25 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     #region Events
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnMobStateChanged(EntityUid uid, KsFloodInfectorComponent component, MobStateChangedEvent args)
+    private void OnMobStateChanged(Entity<KsFloodInfectorComponent> entity, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState != MobState.Dead || EntityManager.IsQueuedForDeletion(uid))
+        if (args.NewMobState != MobState.Dead || EntityManager.IsQueuedForDeletion(entity.Owner))
             return;
 
-        Detach((uid, component));
-        _swarmSystem.SpawnRemains(uid);
-        _releaseSystem.ReleaseSpores(uid);
-        QueueDel(uid);
+        Detach(entity);
+        _swarmSystem.SpawnRemains(entity.Owner);
+        _releaseSystem.ReleaseSpores(entity.Owner);
+        QueueDel(entity.Owner);
     }
 
     // Reset immediately, even when revival and death occur within one update.
     [SubscribeLocalEvent]
-    private void OnHostMobStateChanged(EntityUid uid, KsFloodHostComponent component, MobStateChangedEvent args)
+    private void OnHostMobStateChanged(Entity<KsFloodHostComponent> entity, ref MobStateChangedEvent args)
     {
-        if (_infectorQuery.TryComp(component.Infector, out var infectorComponent) && infectorComponent.Host == uid &&
-            IsLatchedTo(component.Infector, uid))
-            StartFeeding((component.Infector, infectorComponent), (uid, component), args.NewMobState == MobState.Dead);
+        if (_infectorQuery.TryComp(entity.Comp.Infector, out var infectorComponent) && infectorComponent.Host == entity.Owner &&
+            IsLatchedTo(entity.Comp.Infector, entity.Owner))
+            StartFeeding((entity.Comp.Infector, infectorComponent), entity, args.NewMobState == MobState.Dead);
     }
 
     [SubscribeLocalEvent]
@@ -192,7 +195,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         }
 
         // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
-        foreach (var corpseUid in _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.CorpseSearchRange))
+        _corpseCandidates.Clear();
+        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.CorpseSearchRange, _corpseCandidates);
+        foreach (var (corpseUid, _) in _corpseCandidates)
         {
             if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && TryLatch(entity, corpseUid))
                 return;

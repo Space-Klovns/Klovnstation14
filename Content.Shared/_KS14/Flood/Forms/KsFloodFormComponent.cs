@@ -12,8 +12,17 @@ namespace Content.Shared._KS14.Flood.Forms;
 [Access(typeof(KsSharedFloodFormSystem))]
 public sealed partial class KsFloodFormComponent : Component
 {
+    /// <summary>
+    /// Which form this body is.
+    /// </summary>
     [DataField(required: true)]
     public KsFloodFormKind Form;
+
+    /// <summary>
+    /// What the hive window tells a player in this form about playing it.
+    /// </summary>
+    [DataField]
+    public LocId HiveHelp = "ks-flood-help-combat";
 
     /// <summary>
     /// The weapon this form starts with in its hands.
@@ -45,9 +54,15 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField]
     public FixedPoint2 CarpetHealing = 2.5;
 
+    /// <summary>
+    /// How often carpet heals.
+    /// </summary>
     [DataField]
     public TimeSpan HealInterval = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// When carpet next heals this form.
+    /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextHeal;
 

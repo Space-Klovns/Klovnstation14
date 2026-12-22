@@ -9,6 +9,7 @@ namespace Content.Server._KS14.Flood.Biomass;
 /// </summary>
 public sealed partial class KsFloodBiomassSystem : EntitySystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
@@ -41,8 +42,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
         var transformComponent = Transform(uid);
         return transformComponent.Anchored && transformComponent.GridUid is { } gridUid &&
                _gridQuery.TryComp(gridUid, out var gridComponent) &&
-               _mapSystem.TryGetTileRef(gridUid, gridComponent, transformComponent.Coordinates, out var tileRef) &&
-               !tileRef.Tile.IsEmpty && !_turfSystem.IsSpace(tileRef);
+               _tileSystem.TryGetSolidTile((gridUid, gridComponent), transformComponent.Coordinates, out _);
     }
 
     [SubscribeLocalEvent]

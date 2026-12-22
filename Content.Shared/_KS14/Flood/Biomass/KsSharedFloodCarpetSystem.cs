@@ -1,4 +1,3 @@
-using Content.Shared.Maps;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 
@@ -10,7 +9,7 @@ namespace Content.Shared._KS14.Flood.Biomass;
 public abstract partial class KsSharedFloodCarpetSystem : EntitySystem
 {
     [Dependency] protected SharedMapSystem MapSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] protected EntityQuery<KsFloodCarpetComponent> CarpetQuery = default!;
     [Dependency] protected EntityQuery<MapGridComponent> GridQuery = default!;
 
@@ -35,8 +34,7 @@ public abstract partial class KsSharedFloodCarpetSystem : EntitySystem
     /// </summary>
     public bool HasCarpet(Entity<MapGridComponent> grid, Vector2i tile)
     {
-        if (!MapSystem.TryGetTileRef(grid, grid.Comp, tile, out var tileRef) || tileRef.Tile.IsEmpty ||
-            _turfSystem.IsSpace(tileRef))
+        if (!_tileSystem.TryGetSolidTile(grid, tile, out _))
             return false;
 
         foreach (var anchoredUid in MapSystem.GetAnchoredEntities(grid, grid.Comp, tile))

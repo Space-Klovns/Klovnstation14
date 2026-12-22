@@ -22,48 +22,52 @@ public sealed class KsFloodOutbreakSchedulerTest : GameTest
     private static readonly ProtoId<EntityTablePrototype> BasicEvents = "ModerateAntagEventsTable";
 
     [Test]
-    public async Task FloodIsARareHighThreatMidroundEvent()
+    public async Task OutbreakIsAMidroundAntagEvent()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var proto = SProtoMan.Index(Flood);
+            Assert.That(proto.TryComp<StationEventComponent>(out _, SEntMan.ComponentFactory), Is.True);
+            Assert.That(proto.TryComp<DynamicRuleCostComponent>(out _, SEntMan.ComponentFactory), Is.True);
+            Assert.That(SEntMan.System<EntityTableSystem>().GetSpawns(SProtoMan.Index(BasicEvents)), Does.Contain(Flood));
+        });
+    }
+
+    // Each case falls short of the StationEvent's own limits by the given amounts, so the copy of those
+    // limits in the dynamic rule's conditions cannot drift from it.
+    [TestCase(0, 0, 0, false, true)]
+    [TestCase(1, 0, 0, false, false)]
+    [TestCase(0, 1, 0, false, false)]
+    [TestCase(0, 0, 1, false, false)]
+    [TestCase(0, 0, 0, true, false)]
+    public async Task DynamicHonoursOutbreakRestrictions(
+        int playersShort,
+        int minutesShort,
+        int budgetShort,
+        bool usedUp,
+        bool eligible)
     {
         await Server.WaitAssertion(() =>
         {
             var proto = SProtoMan.Index(Flood);
             Assert.That(proto.TryComp<StationEventComponent>(out var stationEvent, SEntMan.ComponentFactory), Is.True);
             Assert.That(proto.TryComp<DynamicRuleCostComponent>(out var cost, SEntMan.ComponentFactory), Is.True);
-            Assert.That(stationEvent!.Weight, Is.EqualTo(1));
-            Assert.That(stationEvent.EarliestStart, Is.EqualTo(45));
-            Assert.That(stationEvent.MinimumPlayers, Is.EqualTo(40));
-            Assert.That(stationEvent.MaxOccurrences, Is.EqualTo(1));
-            Assert.That(stationEvent.OccursDuringRoundEnd, Is.False);
-            Assert.That(cost!.Cost, Is.EqualTo(200));
-            Assert.That(SEntMan.System<EntityTableSystem>().GetSpawns(SProtoMan.Index(BasicEvents)), Does.Contain(Flood));
-        });
-    }
-
-    [TestCase(40, 45, 200f, false, true)]
-    [TestCase(39, 45, 200f, false, false)]
-    [TestCase(40, 44, 200f, false, false)]
-    [TestCase(40, 45, 199f, false, false)]
-    [TestCase(40, 45, 200f, true, false)]
-    public async Task DynamicHonoursOutbreakRestrictions(int players, int minutes, float budget, bool alreadyRan, bool eligible)
-    {
-        await Server.WaitAssertion(() =>
-        {
             Assert.That(SProtoMan.Index(Dynamic).TryComp<DynamicRuleComponent>(out var dynamicRule, SEntMan.ComponentFactory), Is.True);
             var all = (AllSelector) dynamicRule!.Table;
             var selector = all.Children.OfType<GroupSelector>()
                 .SelectMany(group => group.Children.OfType<EntSelector>())
                 .Single(child => child.Id == Flood);
-            Assert.That(selector.Weight, Is.EqualTo(1));
 
-            IReadOnlyList<(TimeSpan, string)> previous = alreadyRan
-                ? new[] { (TimeSpan.FromMinutes(45), Flood.Id) }
-                : Array.Empty<(TimeSpan, string)>();
+            var minutes = stationEvent!.EarliestStart - minutesShort;
+            var previous = Enumerable
+                .Repeat((TimeSpan.FromMinutes(minutes), Flood.Id), usedUp ? stationEvent.MaxOccurrences!.Value : 0)
+                .ToList();
             var context = new EntityTableContext(new Dictionary<string, object>
             {
-                [KsSimulationContextKeys.PlayerCount] = players,
+                [KsSimulationContextKeys.PlayerCount] = stationEvent.MinimumPlayers - playersShort,
                 [KsSimulationContextKeys.RoundDuration] = TimeSpan.FromMinutes(minutes),
-                [KsSimulationContextKeys.PreviousGameRules] = previous,
-                [HasBudgetCondition.BudgetContextKey] = budget,
+                [KsSimulationContextKeys.PreviousGameRules] = (IReadOnlyList<(TimeSpan, string)>) previous,
+                [HasBudgetCondition.BudgetContextKey] = (float)cost!.Cost - budgetShort,
             });
             Assert.That(selector.CheckConditions(SEntMan, SProtoMan, context), Is.EqualTo(eligible));
         });

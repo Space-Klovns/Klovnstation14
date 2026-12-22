@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Constructor
+    hiveHelp: ks-flood-help-constructor
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder
     recovery: 2

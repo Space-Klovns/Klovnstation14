@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Carrier
+    hiveHelp: ks-flood-help-carrier
   - type: KsFloodCarrier
   - type: Sprite
     sprite: _KS14/Flood/carrier.rsi

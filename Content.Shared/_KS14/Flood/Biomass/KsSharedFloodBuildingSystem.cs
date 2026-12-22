@@ -3,7 +3,6 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.Doors.Components;
-using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
@@ -17,12 +16,12 @@ namespace Content.Shared._KS14.Flood.Biomass;
 /// </summary>
 public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
 {
+    [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsSharedFloodSporeTrapSystem _sporeTrapSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
     [Dependency] private EntityQuery<KsFloodCarpetComponent> _carpetQuery = default!;
@@ -100,8 +99,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     private LocId? GetBuildRefusal(Entity<MapGridComponent> grid, Vector2i tile, EntProtoId prototype, out bool needsCarpet)
     {
         needsCarpet = false;
-        if (!_mapSystem.TryGetTileRef(grid, grid.Comp, tile, out var tileRef) || tileRef.Tile.IsEmpty ||
-            _turfSystem.IsSpace(tileRef))
+        if (!_tileSystem.TryGetSolidTile(grid, tile, out var tileRef))
             return BadFloor;
 
         var entityPrototype = ProtoMan.Index(prototype);
@@ -128,17 +126,16 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         return null;
     }
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnBuildAction(EntityUid uid, KsFloodBuilderComponent component, KsFloodBuildActionEvent args)
+    private void OnBuildAction(Entity<KsFloodBuilderComponent> entity, ref KsFloodBuildActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.TryUseAbility(uid, out var originUid))
+        if (args.Handled || args.Performer != entity.Owner || !_formSystem.TryUseAbility(entity.Owner, out var originUid))
             return;
 
         // A refused structure costs nothing, so the carpet around it is not laid on its own.
         if (!TryBuild(originUid, args.Prototype.Id, default, out _, out var refusal))
         {
-            _formSystem.Refuse(uid, KsPopupMessage.Create(refusal.Value));
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create(refusal.Value));
             return;
         }
 
@@ -149,7 +146,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
                 TryBuild(originUid, KsSharedFloodCarpetSystem.CarpetPrototype, offset);
         }
 
-        StartRecovery((uid, component));
+        StartRecovery(entity);
     }
 
     /// <summary>

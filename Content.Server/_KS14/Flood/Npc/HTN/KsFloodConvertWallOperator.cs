@@ -2,12 +2,13 @@ using Content.Server._KS14.Flood.Biomass;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.HTN;
 
 /// <summary>
-/// Converts a wall after 15 seconds of uninterrupted in-range work. Timing is per NPC,
+/// Converts a wall after <see cref="Duration"/> of uninterrupted in-range work. Timing is per NPC,
 /// never on the shared operator prototype, and replanning cancels unfinished work.
 /// </summary>
 public sealed partial class KsFloodConvertWallOperator : HTNOperator
@@ -16,16 +17,30 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private KsFloodWallConversionSystem _conversion = default!;
 
-    private const string TargetKey = "FloodWallTarget";
     private const string FinishKey = "FloodWallFinishAt";
 
+    /// <summary>
+    /// Blackboard key holding the wall to convert.
+    /// </summary>
+    [DataField(required: true)]
+    public string TargetKey = default!;
+
+    /// <summary>
+    /// What the wall is replaced with.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Replacement;
+
+    /// <summary>
+    /// How long the work on a wall takes.
+    /// </summary>
     [DataField]
-    public float Duration = 15f;
+    public TimeSpan Duration = TimeSpan.FromSeconds(15);
 
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        blackboard.SetValue(FinishKey, _timing.CurTime + TimeSpan.FromSeconds(Duration));
+        blackboard.SetValue(FinishKey, _timing.CurTime + Duration);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -39,7 +54,7 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
         if (_timing.CurTime < finish)
             return HTNOperatorStatus.Continuing;
 
-        return _conversion.TryConvert(builder, wall)
+        return _conversion.TryConvert(builder, wall, Replacement)
             ? HTNOperatorStatus.Finished
             : HTNOperatorStatus.Failed;
     }

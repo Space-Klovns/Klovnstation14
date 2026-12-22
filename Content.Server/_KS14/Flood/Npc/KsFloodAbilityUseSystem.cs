@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Content.Server._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
@@ -20,6 +21,8 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+
+    private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -82,7 +85,9 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     private bool NeedsBuilder(Entity<KsFloodAbilityUserComponent> entity)
     {
         var count = 0;
-        foreach (var otherUid in _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.BuilderRange))
+        _nearbyForms.Clear();
+        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.BuilderRange, _nearbyForms);
+        foreach (var (otherUid, _) in _nearbyForms)
         {
             if (TryComp<KsFloodFormComponent>(otherUid, out var formComponent) && formComponent.Form == KsFloodFormKind.Constructor &&
                 _mobStateSystem.IsAlive(otherUid) && ++count >= entity.Comp.NearbyBuilderLimit)

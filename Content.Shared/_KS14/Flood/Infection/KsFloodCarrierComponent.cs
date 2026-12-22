@@ -26,4 +26,10 @@ public sealed partial class KsFloodCarrierComponent : Component
     /// </summary>
     [DataField]
     public float AutoRuptureRange = 3f;
+
+    /// <summary>
+    /// The NPC blackboard key holding the target an autonomous carrier ruptures next to.
+    /// </summary>
+    [DataField]
+    public string TargetKey = "Target";
 }

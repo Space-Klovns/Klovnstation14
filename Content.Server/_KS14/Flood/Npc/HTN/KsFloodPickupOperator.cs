@@ -12,6 +12,9 @@ public sealed partial class KsFloodPickupOperator : HTNOperator
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private KsFloodWeaponSystem _weaponSystem = default!;
 
+    /// <summary>
+    /// Blackboard key holding the weapon to pick up.
+    /// </summary>
     [DataField]
     public string TargetKey = "FloodWeapon";
 

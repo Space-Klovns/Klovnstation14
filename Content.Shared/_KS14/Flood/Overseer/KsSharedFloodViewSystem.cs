@@ -35,29 +35,29 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
 
     // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
-    private void OnViewAction(EntityUid uid, KsFloodOverseerComponent component, KsFloodViewActionEvent args)
+    private void OnViewAction(Entity<KsFloodOverseerComponent> entity, ref KsFloodViewActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid))
+        if (args.Handled || args.Performer != entity.Owner || !_formSystem.IsActive(entity.Owner))
             return;
 
-        if (component.View != null)
+        if (entity.Comp.View != null)
         {
             args.Handled = true;
-            EndView((uid, component));
+            EndView(entity);
         }
-        else if (HasComp<RelayInputMoverComponent>(uid) || _buckleSystem.IsBuckled(uid))
-            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-held"));
-        else if (!CarpetSystem.IsOnCarpet(uid))
-            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-carpet"));
+        else if (HasComp<RelayInputMoverComponent>(entity.Owner) || _buckleSystem.IsBuckled(entity.Owner))
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-held"));
+        else if (!CarpetSystem.IsOnCarpet(entity.Owner))
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-carpet"));
         else
-            args.Handled = StartView((uid, component));
+            args.Handled = StartView(entity);
     }
 
     [SubscribeLocalEvent]
-    private void OnPlaceAction(EntityUid uid, KsFloodViewComponent component, KsFloodPlaceActionEvent args)
+    private void OnPlaceAction(Entity<KsFloodViewComponent> entity, ref KsFloodPlaceActionEvent args)
     {
-        if (component.Scouting && !args.Handled && args.Performer == uid && !EntityManager.IsQueuedForDeletion(uid))
-            args.Handled = PlaceOverseer((uid, component));
+        if (entity.Comp.Scouting && !args.Handled && args.Performer == entity.Owner && !EntityManager.IsQueuedForDeletion(entity.Owner))
+            args.Handled = PlaceOverseer(entity);
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Biomass;
@@ -277,7 +278,10 @@ public sealed class KsFloodOverseerRemovalTest : GameTest
         // The hive only reacts once the deletion has finished.
         await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out _), Is.True);
             Assert.That(SComp<KsFloodFormComponent>(memberUid).Silenced, Is.True,
-                "Removing the overseer without killing it cost the hive nothing."));
+                "Removing the overseer without killing it cost the hive nothing.");
+        });
     }
 }

@@ -15,6 +15,7 @@ public sealed partial class SmokeVisualsComponent : Component
     /// </summary>
     [DataField]
     public float? KsAlpha;
+
     /// <summary>
     /// If set, a cosmetic smoke colour independent of its reagent composition.
     /// </summary>

@@ -33,6 +33,11 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId Grenade = "ExGrenade";
     private static readonly EntProtoId Human = "MobHuman";
 
+    private static readonly EntProtoId Constructor = "KsFloodConstructor";
+    private static readonly EntProtoId OrdinaryWall = "WallSolid";
+    private static readonly EntProtoId ReinforcedWall = "WallReinforced";
+    private static readonly EntProtoId FloodWall = "KsFloodWall";
+
     private const string WindowRollCooldown = "KsFloodWindowRoll";
 
     [Test]
@@ -184,9 +189,9 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid reinforced = default;
         await Server.WaitAssertion(() =>
         {
-            SSpawnAtPosition("KsFloodConstructor", At(map, 3, 2));
-            normal = SSpawnAtPosition("WallSolid", At(map, 4, 2));
-            reinforced = SSpawnAtPosition("WallReinforced", At(map, 2, 2));
+            SSpawnAtPosition(Constructor, At(map, 3, 2));
+            normal = SSpawnAtPosition(OrdinaryWall, At(map, 4, 2));
+            reinforced = SSpawnAtPosition(ReinforcedWall, At(map, 2, 2));
         });
 
         await Server.WaitRunTicks(Server.Timing.TickRate * 10);
@@ -199,7 +204,7 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(SEntMan.Deleted(reinforced), Is.False);
             var maps = SEntMan.System<SharedMapSystem>();
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
-                .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == "KsFloodWall"), Is.True);
+                .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
         });
     }
 

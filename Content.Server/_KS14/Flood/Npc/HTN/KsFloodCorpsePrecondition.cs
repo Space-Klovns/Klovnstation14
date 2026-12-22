@@ -11,6 +11,9 @@ public sealed partial class KsFloodCorpsePrecondition : HTNPrecondition
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
 
+    /// <summary>
+    /// Blackboard key holding the corpse.
+    /// </summary>
     [DataField]
     public string TargetKey = "FloodCorpse";
 

@@ -17,6 +17,9 @@ public sealed partial class KsFloodOverseerComponent : Component
     [DataField, AutoNetworkedField]
     public EntityUid? View;
 
+    /// <summary>
+    /// The view an overseer looks through.
+    /// </summary>
     [DataField]
     public EntProtoId<KsFloodViewComponent> ViewPrototype = "KsFloodView";
 
@@ -44,9 +47,15 @@ public sealed partial class KsFloodOverseerComponent : Component
     [DataField]
     public float EnemySnapRange = 0.75f;
 
+    /// <summary>
+    /// Spawned to mark a rally order.
+    /// </summary>
     [DataField]
     public EntProtoId<KsFloodOrderMarkerComponent> RallyMarkerPrototype = "KsFloodRallyMarker";
 
+    /// <summary>
+    /// Spawned to mark an attack order.
+    /// </summary>
     [DataField]
     public EntProtoId<KsFloodOrderMarkerComponent> AttackMarkerPrototype = "KsFloodAttackMarker";
 }

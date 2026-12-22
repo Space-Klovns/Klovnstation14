@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Infector
+    hiveHelp: ks-flood-help-infector
   - type: KsFloodInfector
     biteDamage:
       types:

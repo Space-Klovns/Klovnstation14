@@ -9,9 +9,15 @@ namespace Content.Server._KS14.Flood.Npc;
 [RegisterComponent, Access(typeof(KsFloodWeaponSystem))]
 public sealed partial class KsFloodWeaponUserComponent : Component
 {
+    /// <summary>
+    /// Tag that makes an item count as a grenade.
+    /// </summary>
     [DataField]
     public ProtoId<TagPrototype> GrenadeTag = "HandGrenade";
 
+    /// <summary>
+    /// How close an item must be to be picked up.
+    /// </summary>
     [DataField]
     public float PickupRange = 1.5f;
 
@@ -19,6 +25,9 @@ public sealed partial class KsFloodWeaponUserComponent : Component
     [DataField]
     public float UpgradeDistanceRange = 10f;
 
+    /// <summary>
+    /// How much score a distant upgrade loses, out of one rank.
+    /// </summary>
     [DataField]
     public float UpgradeDistancePenalty = 0.2f;
 }

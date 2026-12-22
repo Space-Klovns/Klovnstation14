@@ -17,10 +17,10 @@ public abstract partial class KsSharedFloodOrderSystem : EntitySystem
 
     // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
-    private void OnOrderAction(EntityUid uid, KsFloodOverseerComponent component, KsFloodOrderActionEvent args)
+    private void OnOrderAction(Entity<KsFloodOverseerComponent> entity, ref KsFloodOrderActionEvent args)
     {
-        if (!args.Handled && args.Performer == uid && args.Target.IsValid(EntityManager))
-            args.Handled = TryIssueOrder((uid, component), args.Target);
+        if (!args.Handled && args.Performer == entity.Owner && args.Target.IsValid(EntityManager))
+            args.Handled = TryIssueOrder(entity, args.Target);
     }
 
     /// <summary>

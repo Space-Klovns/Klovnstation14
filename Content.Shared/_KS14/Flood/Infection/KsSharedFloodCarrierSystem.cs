@@ -13,27 +13,26 @@ public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
     [Dependency] protected MobStateSystem MobStateSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
 
-    // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
-    private void OnRuptureAction(EntityUid uid, KsFloodCarrierComponent component, KsFloodRuptureActionEvent args)
+    private void OnRuptureAction(Entity<KsFloodCarrierComponent> entity, ref KsFloodRuptureActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.TryUseAbility(uid, out _))
+        if (args.Handled || args.Performer != entity.Owner || !_formSystem.TryUseAbility(entity.Owner, out _))
             return;
 
         args.Handled = true;
-        Rupture((uid, component));
+        Rupture(entity);
     }
 
     // Handled on both sides, or the attacker's client shows an ordinary hit that the server never makes.
     [SubscribeLocalEvent]
-    private void OnMeleeHit(EntityUid uid, KsFloodCarrierComponent component, MeleeHitEvent args)
+    private void OnMeleeHit(Entity<KsFloodCarrierComponent> entity, ref MeleeHitEvent args)
     {
-        if (!args.IsHit || args.Handled || args.User != uid || args.HitEntities.Count == 0 ||
-            !MobStateSystem.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
+        if (!args.IsHit || args.Handled || args.User != entity.Owner || args.HitEntities.Count == 0 ||
+            !MobStateSystem.IsAlive(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
             return;
 
         args.Handled = true;
-        Rupture((uid, component));
+        Rupture(entity);
     }
 
     /// <summary>
