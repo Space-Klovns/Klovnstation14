@@ -1,0 +1,17 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodCarpet
+  name: Flood carpet
+  description: A pulsing layer of biomass that nourishes the Flood.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/floor.rsi
+    drawdepth: FloorTiles
+    state: floor
+  - type: SpeedModifierContacts
+    walkSpeedModifier: 0.8
+    sprintSpeedModifier: 0.8
+    ignoreWhitelist:
+      components:
+      - KsFloodForm
+  - type: KsFloodCarpet

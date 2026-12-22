@@ -4,15 +4,10 @@
   name: Flood stalker
   description: A lean, wiry combat form that runs its prey down.
   components:
-  - type: KsFloodForm
-    hiveHelp: ks-flood-help-stalker
-  - type: GhostRole
-    name: ks-flood-ghost-role-stalker-name
-    description: ks-flood-ghost-role-stalker-description
   - type: Sprite
     scale: 0.9,0.9
     layers:
-    - state: nudist
+    - state: combat
       color: "#A6D19A"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -23,6 +18,11 @@
   - type: MovementSpeedModifier
     baseWalkSpeed: 6
     baseSprintSpeed: 6
+  - type: GhostRole
+    name: ks-flood-ghost-role-stalker-name
+    description: ks-flood-ghost-role-stalker-description
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-stalker
 
 - type: entity
   parent: KsFloodCombatPlayable
@@ -30,24 +30,19 @@
   name: Flood vanguard
   description: A bloated, heavy combat form that shields the hive with its bulk.
   components:
-  - type: KsFloodForm
-    hiveHelp: ks-flood-help-vanguard
-  - type: GhostRole
-    name: ks-flood-ghost-role-vanguard-name
-    description: ks-flood-ghost-role-vanguard-description
   - type: Sprite
     scale: 1.15,1.15
     layers:
-    - state: abomination
+    - state: vanguard
       color: "#C4AA6B"
       map:
       - "enum.DamageStateVisualLayers.Base"
   - type: DamageStateVisuals
     states:
       Alive:
-        Base: abomination
+        Base: vanguard
       Dead:
-        Base: abomination_dead
+        Base: vanguard_dead
   - type: FireVisuals
     normalState: vanguard_small
     alternateState: vanguard_big
@@ -59,3 +54,8 @@
   - type: MovementSpeedModifier
     baseWalkSpeed: 3
     baseSprintSpeed: 3
+  - type: GhostRole
+    name: ks-flood-ghost-role-vanguard-name
+    description: ks-flood-ghost-role-vanguard-description
+  - type: KsFloodForm
+    hiveHelp: ks-flood-help-vanguard

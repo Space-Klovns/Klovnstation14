@@ -1,9 +1,14 @@
 - type: entity
   parent: MarkerBase
-  id: KsFloodSpawn
+  id: KsFloodScoutSpawner
   name: Flood outbreak spawn
   description: A place where an outbreak can begin.
   components:
+  - type: Sprite
+    sprite: _KS14/Flood/overseer.rsi
+    state: alive
+  - type: GhostRoleMobSpawner
+    prototype: KsFloodScout
   - type: GhostRole
     name: ks-flood-name
     description: ks-flood-scout-description
@@ -14,9 +19,4 @@
     - KsMindRoleFlood
     raffle:
       settings: default
-  - type: KsFloodOutbreak
-  - type: GhostRoleMobSpawner
-    prototype: KsFloodScout
-  - type: Sprite
-    sprite: _KS14/Flood/builder.rsi
-    state: designator
+  - type: KsFloodScoutRole

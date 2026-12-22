@@ -36,8 +36,8 @@ public sealed class KsFloodStructureTest : GameTest
 
             var first = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(0, 0));
             second = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(1, 0));
-            SSpawnAtPosition("KsFloodFloor", first);
-            SSpawnAtPosition("KsFloodFloor", second);
+            SSpawnAtPosition("KsFloodCarpet", first);
+            SSpawnAtPosition("KsFloodCarpet", second);
             view = SSpawnAtPosition("KsFloodView", first);
             var mover = SComp<Content.Shared.Movement.Components.InputMoverComponent>(view);
             Assert.That(mover.CanMove, Is.True);
@@ -60,7 +60,7 @@ public sealed class KsFloodStructureTest : GameTest
             var tile = new Vector2i(1, 0);
             maps.SetTile(map.Grid, tile, map.Tile.Tile);
             var center = maps.GridTileToLocal(map.Grid, map.Grid.Comp, tile);
-            carpet = SSpawnAtPosition("KsFloodFloor", center);
+            carpet = SSpawnAtPosition("KsFloodCarpet", center);
             growth = SSpawnAtPosition(Growth, center);
             Assert.That(SEntMan.GetComponent<TransformComponent>(growth).Anchored, Is.True);
             maps.SetTile(map.Grid, tile, Tile.Empty);

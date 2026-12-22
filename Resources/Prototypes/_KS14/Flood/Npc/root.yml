@@ -14,7 +14,6 @@
     - !type:HTNCompoundTask
       task: IdleCompound
 
-# Infectors retain manual rally orders, but can also pursue unattended corpses.
 - type: htnCompound
   id: KsFloodInfectorAssault
   branches:
@@ -104,7 +103,6 @@
     - !type:HTNCompoundTask
       task: IdleCompound
 
-# Constructors can convert existing ordinary walls only when they have no orders or combat task.
 - type: htnCompound
   id: KsFloodConstructorAssault
   branches:

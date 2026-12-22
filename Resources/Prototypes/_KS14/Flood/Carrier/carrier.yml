@@ -1,13 +1,9 @@
 - type: entity
-  parent: [KsFloodSporousBase, KsFloodPlayableBase]
+  parent: [ KsBaseFloodSporous, KsBaseFloodPlayable ]
   id: KsFloodCarrier
   name: Flood carrier
   description: A swollen, lumbering sac teeming with parasites.
   components:
-  - type: KsFloodForm
-    form: Carrier
-    hiveHelp: ks-flood-help-carrier
-  - type: KsFloodCarrier
   - type: Sprite
     sprite: _KS14/Flood/carrier.rsi
     layers:
@@ -39,8 +35,11 @@
     description: ks-flood-ghost-role-carrier-description
   - type: ActionGrant
     actions:
-    - KsFloodActionHive
     - KsFloodActionRupture
+  - type: KsFloodForm
+    form: Carrier
+    hiveHelp: ks-flood-help-carrier
+  - type: KsFloodCarrier
 
 - type: entity
   parent: BaseAction

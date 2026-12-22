@@ -96,20 +96,20 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
             {
                 var nearby = tile + new Vector2i(x, 0);
                 MapSystem.SetTile(grid, nearby, MapData.Tile.Tile);
-                var trap = SEntMan.SpawnAtPosition("KsFloodSpores", MapSystem.GridTileToLocal(grid, grid.Comp, nearby));
+                var trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, nearby));
                 if (x == 1)
                     first = trap;
             }
 
             var actions = SEntMan.System<SharedActionsSystem>();
             action = SEntMan.GetNetEntity(actions.GetActions(SPlayer).Single(a =>
-                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" }).Owner);
+                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" }).Owner);
         });
         await RunTicks(15);
 
         // Both peers know about the anchored traps. A rejected action must
         // leave the cooldown free, rather than predicting a third trap.
-        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -125,7 +125,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(first));
         await RunTicks(15);
-        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSpores" });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -153,7 +153,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
             Assert.That(Floors(SEntMan), Is.Empty);
             var actions = SEntMan.System<SharedActionsSystem>();
             var floor = actions.GetActions(SPlayer).Single(a =>
-                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" });
+                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" });
             action = SEntMan.GetNetEntity(floor.Owner);
         });
 
@@ -202,7 +202,7 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View, Is.Null));
 
-        await RequestAction(action => action is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" });
+        await RequestAction(action => action is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" });
         await RequestView();
         EntityUid eye = default;
         await Server.WaitAssertion(() =>

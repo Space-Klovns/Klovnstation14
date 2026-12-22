@@ -5,6 +5,7 @@
   name: Flood outbreak
   description: A parasitic infestation takes root aboard the station.
   components:
+  # The same limits are written out again for dynamic mode, under this id in GameRules/dynamic_rules.yml.
   - type: StationEvent
     earliestStart: 45
     minimumPlayers: 40
@@ -16,5 +17,5 @@
     cost: 200 # major station-wide threat
   - type: VentCrittersRule
     specialEntries:
-    - id: KsFloodSpawn
+    - id: KsFloodScoutSpawner
       prob: 0

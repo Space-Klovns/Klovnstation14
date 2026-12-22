@@ -1,36 +1,21 @@
 - type: entity
-  parent: [KsFloodBase, KsFloodPlayableBase]
+  parent: [ KsBaseFloodForm, KsBaseFloodPlayable ]
   id: KsFloodConstructor
   name: Flood constructor
   description: A misshapen form that shapes flesh into the walls of the nest.
   components:
-  - type: KsFloodForm
-    form: Constructor
-    hiveHelp: ks-flood-help-constructor
-  - type: KsFloodAbilityUser
-  - type: KsFloodBuilder
-    recovery: 2
-  - type: KsFloodAutoBuilder
-  - type: HTN
-    rootTask:
-      task: KsFloodConstructorAssault
-    blackboard:
-      NavPry: !type:Bool
-        true
-      NavInteract: !type:Bool
-        true
   - type: Sprite
-    sprite: _KS14/Flood/builder.rsi
+    sprite: _KS14/Flood/constructor.rsi
     layers:
-    - state: constructor
+    - state: alive
       map:
       - "enum.DamageStateVisualLayers.Base"
   - type: DamageStateVisuals
     states:
       Alive:
-        Base: constructor
+        Base: alive
       Dead:
-        Base: constructor_dead
+        Base: dead
   - type: FireVisuals
     normalState: constructor_small
     alternateState: constructor_big
@@ -46,17 +31,26 @@
     damage:
       types:
         Blunt: 10
+  - type: HTN
+    rootTask:
+      task: KsFloodConstructorAssault
   - type: GhostRole
     name: ks-flood-ghost-role-constructor-name
     description: ks-flood-ghost-role-constructor-description
   - type: ActionGrant
     actions:
-    - KsFloodActionHive
-    - KsFloodActionFloor
+    - KsFloodActionCarpet
     - KsFloodActionWall
     - KsFloodActionDoor
     - KsFloodActionMembrane
-    - KsFloodActionSpores
-    - KsFloodActionInfectors
-    - KsFloodActionCarrier
-    - KsFloodActionOverseer
+    - KsFloodActionSporeTrap
+    - KsFloodActionSpawnInfector
+    - KsFloodActionEvolveCarrier
+    - KsFloodActionEvolveOverseer
+  - type: KsFloodForm
+    form: Constructor
+    hiveHelp: ks-flood-help-constructor
+  - type: KsFloodAbilityUser
+  - type: KsFloodBuilder
+    recovery: 2
+  - type: KsFloodAutoBuilder

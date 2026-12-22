@@ -1,5 +1,5 @@
 - type: entity
-  parent: KsFloodBlockingTissue
+  parent: KsBaseFloodBlockingTissue
   id: KsFloodWall
   name: Flood wall
   description: A thick barrier of knotted, hardened flesh.
@@ -19,7 +19,7 @@
   - type: Occluder
 
 - type: entity
-  parent: KsFloodBlockingTissue
+  parent: KsBaseFloodBlockingTissue
   id: KsFloodMembrane
   name: Flood membrane
   description: A thin, translucent sheet of living tissue.
@@ -38,14 +38,14 @@
         - Destruction
 
 - type: entity
-  parent: [KsFloodTissue, BaseMaterialDoor]
+  parent: [ KsBaseFloodTissue, BaseMaterialDoor ]
   id: KsFloodDoor
   name: Flood door
   description: A fleshy curtain that parts and closes like a mouth.
   components:
-  - type: Door
-    bumpOpen: true
-  - type: KsFloodDoor
   - type: Sprite
     sprite: _KS14/Flood/door.rsi
     drawdepth: Walls
+  - type: Door
+    bumpOpen: true
+  - type: KsFloodDoor

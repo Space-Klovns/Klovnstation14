@@ -4,5 +4,5 @@ ent-KsFloodInfector = заразитель Потопа
     .gender = male
 ent-KsFloodActionReanimate = Оживить боевую форму
     .desc = Отдайте себя павшей боевой форме, чтобы она восстала вновь.
-ent-KsFloodResist = Сбросить заразителя
+ent-KsFloodActionResist = Сбросить заразителя
     .desc = Сорвите паразита с тела, пока он не закрепился.

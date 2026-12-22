@@ -1,14 +1,46 @@
 - type: entity
   abstract: true
-  parent: KsFloodBase
-  id: KsFloodCombatBase
+  parent: KsBaseFloodForm
+  id: KsBaseFloodCombat
   name: Flood combat form
   components:
-  - type: KsFloodForm
-    form: Combat
-  - type: KsFloodWeaponUser
+  - type: Sprite
+    sprite: _KS14/Flood/combat.rsi
+    layers:
+    - state: combat
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: combat
+      Dead:
+        Base: combat_dead
+  - type: FireVisuals
+    normalState: combat_small
+    alternateState: combat_big
+    deadState: combat_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
   - type: KsNpcPickyMelee
     minimumDamage: 15
+  - type: NpcAvoidsTileDanger
+    dangers:
+    - Blast
+    - Flash
+  - type: Hands
+    startingHands:
+      right:
+        location: Right
+      left:
+        location: Left
+  - type: ComplexInteraction
   - type: HTN
     rootTask:
       task: KsFloodArmedAssault
@@ -24,66 +56,29 @@
         5.0
       FloodGrenadeMinimum: !type:Single
         3.0
-  - type: NpcAvoidsTileDanger
-    dangers:
-    - Blast
-    - Flash
-  - type: Sprite
-    sprite: _KS14/Flood/combat_human.rsi
-    layers:
-    - state: nudist
-      map:
-      - "enum.DamageStateVisualLayers.Base"
-  - type: DamageStateVisuals
-    states:
-      Alive:
-        Base: nudist
-      Dead:
-        Base: nudist_dead
-  - type: FireVisuals
-    normalState: combat_small
-    alternateState: combat_big
-    deadState: combat_dead
-  - type: MobThresholds
-    thresholds:
-      0: Alive
-      150: Dead
-  - type: MovementSpeedModifier
-    baseWalkSpeed: 4
-    baseSprintSpeed: 4
-  - type: MeleeWeapon
-    damage:
-      types:
-        Blunt: 15
-  - type: ComplexInteraction
-  - type: Hands
-    startingHands:
-      right:
-        location: Right
-      left:
-        location: Left
+  - type: KsFloodForm
+    form: Combat
+    hiveHelp: ks-flood-help-combat
+  - type: KsFloodWeaponUser
 
 - type: entity
   abstract: true
-  parent: [KsFloodCombatBase, KsFloodPlayableBase]
+  parent: [ KsBaseFloodCombat, KsBaseFloodPlayable ]
   id: KsFloodCombatPlayable
   components:
   - type: GhostRole
     name: ks-flood-ghost-role-combat-name
     description: ks-flood-ghost-role-combat-description
-  - type: ActionGrant
-    actions:
-    - KsFloodActionHive
 
 - type: entity
   parent: KsFloodCombatPlayable
   id: KsFloodCombat
   description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
   components:
-  - type: KsFloodBasicForm
   - type: ActionGrant
     actions:
-    - KsFloodActionConstructor
-    - KsFloodActionCarrier
-    - KsFloodActionStalker
-    - KsFloodActionVanguard
+    - KsFloodActionEvolveConstructor
+    - KsFloodActionEvolveCarrier
+    - KsFloodActionEvolveStalker
+    - KsFloodActionEvolveVanguard
+  - type: KsFloodBasicForm

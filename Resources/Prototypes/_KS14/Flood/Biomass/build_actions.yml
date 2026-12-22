@@ -1,6 +1,6 @@
 - type: entity
   parent: BaseAction
-  id: KsFloodActionFloor
+  id: KsFloodActionCarpet
   name: Infest floor
   description: Spread living biomass across the floor.
   components:
@@ -11,7 +11,7 @@
       state: floor
   - type: InstantAction
     event: !type:KsFloodBuildActionEvent
-      prototype: KsFloodFloor
+      prototype: KsFloodCarpet
 
 - type: entity
   parent: BaseAction
@@ -23,7 +23,7 @@
     useDelay: 90
     icon:
       sprite: _KS14/Flood/biomass.rsi
-      state: pulsating
+      state: growth
   - type: InstantAction
     event: !type:KsFloodBuildActionEvent
       prototype: KsFloodGrowth
@@ -31,7 +31,7 @@
 
 - type: entity
   parent: BaseAction
-  id: KsFloodActionSpores
+  id: KsFloodActionSporeTrap
   name: Plant spores
   description: Seed a cluster of spores that lies in wait for the unwary.
   components:
@@ -39,10 +39,10 @@
     useDelay: 180
     icon:
       sprite: _KS14/Flood/biomass.rsi
-      state: spore1
+      state: spores
   - type: InstantAction
     event: !type:KsFloodBuildActionEvent
-      prototype: KsFloodSpores
+      prototype: KsFloodSporeTrap
 
 - type: entity
   parent: BaseAction

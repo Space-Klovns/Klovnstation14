@@ -21,8 +21,8 @@ public sealed partial class KsFloodFormComponent : Component
     /// <summary>
     /// What the hive window tells a player in this form about playing it.
     /// </summary>
-    [DataField]
-    public LocId HiveHelp = "ks-flood-help-combat";
+    [DataField(required: true)]
+    public LocId HiveHelp;
 
     /// <summary>
     /// The weapon this form starts with in its hands.

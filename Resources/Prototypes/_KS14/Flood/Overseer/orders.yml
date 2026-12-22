@@ -1,13 +1,13 @@
 - type: entity
   parent: KsBaseFloodHidden
   id: KsFloodRallyMarker
-  categories: [HideSpawnMenu, DoNotMap]
+  categories: [ HideSpawnMenu, DoNotMap ]
   name: Flood rally point
   description: A place where the hive has been told to gather.
   components:
-  - type: KsFloodOrderMarker
   - type: TimedDespawn
     lifetime: 5
+  - type: KsFloodOrderMarker
 
 - type: entity
   parent: KsFloodRallyMarker

@@ -1,30 +1,27 @@
 - type: entity
-  parent: KsFloodCombatBase
+  parent: KsBaseFloodCombat
   id: KsFloodArmed
   suffix: Armed
   description: A combat form still clutching the weapons of its former life.
   components:
-  - type: KsFloodForm
-    weapon: WeaponPistolMk58
   - type: ActionGrant
     actions:
-    - KsFloodActionHive
-    - KsFloodActionConstructor
-    - KsFloodActionCarrier
+    - KsFloodActionEvolveConstructor
+    - KsFloodActionEvolveCarrier
+  - type: KsFloodForm
+    weapon: WeaponPistolMk58
 
-# Admin variant. Uses the station's weak rocket and ammo recharge system.
+# Admin variant.
 - type: entity
-  parent: KsFloodCombatBase
+  parent: KsBaseFloodCombat
   id: KsFloodRocket
   suffix: Rocket
   description: A combat form hauling a launcher it has not forgotten how to fire.
   components:
   - type: KsFloodForm
     weapon: KsFloodLauncher
-  - type: ActionGrant
-    actions:
-    - KsFloodActionHive
 
+# Fires the station's weak rocket and recharges its own ammo.
 - type: entity
   parent: BaseWeaponLauncher
   id: KsFloodLauncher

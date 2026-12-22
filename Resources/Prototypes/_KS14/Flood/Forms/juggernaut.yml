@@ -1,15 +1,9 @@
 - type: entity
-  parent: KsFloodBase
+  parent: KsBaseFloodForm
   id: KsFloodJuggernaut
   name: Flood juggernaut
   description: A mountain of fused corpses that smashes its way forward.
   components:
-  - type: KsFloodForm
-    form: Juggernaut
-    hiveHelp: ks-flood-help-juggernaut
-  - type: ActionGrant
-    actions:
-    - KsFloodActionHive
   - type: Sprite
     sprite: _KS14/Flood/juggernaut.rsi
     layers:
@@ -38,3 +32,6 @@
     damage:
       types:
         Blunt: 35
+  - type: KsFloodForm
+    form: Juggernaut
+    hiveHelp: ks-flood-help-juggernaut

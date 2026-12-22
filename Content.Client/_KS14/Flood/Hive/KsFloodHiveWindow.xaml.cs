@@ -19,8 +19,8 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
 
-    private static readonly EntProtoId StalkerAction = "KsFloodActionStalker";
-    private static readonly EntProtoId VanguardAction = "KsFloodActionVanguard";
+    private static readonly EntProtoId StalkerAction = "KsFloodActionEvolveStalker";
+    private static readonly EntProtoId VanguardAction = "KsFloodActionEvolveVanguard";
 
     /// <summary>
     /// Raised when the player submits a directive.

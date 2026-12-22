@@ -27,6 +27,6 @@
   - type: Action
     icon:
       sprite: _KS14/Flood/biomass.rsi
-      state: pulsating
+      state: growth
   - type: InstantAction
     event: !type:KsFloodHiveActionEvent

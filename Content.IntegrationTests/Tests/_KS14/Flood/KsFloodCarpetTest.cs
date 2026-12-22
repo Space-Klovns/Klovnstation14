@@ -32,7 +32,7 @@ public sealed class KsFloodCarpetTest : GameTest
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
-  parent: KsFloodFloor
+  parent: KsFloodCarpet
   id: KsFloodCarpetTestSeed
   components:
   - type: KsFloodCarpet

@@ -1,0 +1,14 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodSporeTrap
+  name: Flood spore cluster
+  description: A knot of taut sacs waiting for a careless step.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: spores
+  - type: StepTrigger
+    requiredTriggeredSpeed: 0
+    stepOn: true
+  - type: KsFloodSporeTrap

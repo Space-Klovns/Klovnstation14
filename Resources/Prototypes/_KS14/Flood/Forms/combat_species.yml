@@ -1,11 +1,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatArachnid
+  suffix: Arachnid
   components:
   - type: Sprite
     scale: 1.1,1.1
     layers:
-    - state: nudist
+    - state: combat
       color: "#BCA88B"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -13,11 +14,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatDiona
+  suffix: Diona
   components:
   - type: Sprite
     scale: 1.1,1.1
     layers:
-    - state: nudist
+    - state: combat
       color: "#8AB47C"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -25,11 +27,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatDwarf
+  suffix: Dwarf
   components:
   - type: Sprite
     scale: 0.85,0.85
     layers:
-    - state: nudist
+    - state: combat
       color: "#C6AC87"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -37,11 +40,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatGingerbread
+  suffix: Gingerbread
   components:
   - type: Sprite
     scale: 0.9,0.9
     layers:
-    - state: nudist
+    - state: combat
       color: "#CB8F5D"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -49,11 +53,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatMonkey
+  suffix: Monkey
   components:
   - type: Sprite
     scale: 0.8,0.8
     layers:
-    - state: nudist
+    - state: combat
       color: "#B3A28B"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -61,10 +66,11 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatMoth
+  suffix: Moth
   components:
   - type: Sprite
     layers:
-    - state: nudist
+    - state: combat
       color: "#D7C6AD"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -72,11 +78,12 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatReptilian
+  suffix: Reptilian
   components:
   - type: Sprite
     scale: 1.05,1.05
     layers:
-    - state: nudist
+    - state: combat
       color: "#A8CF77"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -84,10 +91,11 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatSkeleton
+  suffix: Skeleton
   components:
   - type: Sprite
     layers:
-    - state: nudist
+    - state: combat
       color: "#D8DBCD"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -95,10 +103,11 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatSlimePerson
+  suffix: Slime Person
   components:
   - type: Sprite
     layers:
-    - state: nudist
+    - state: combat
       color: "#75CEB7"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -106,10 +115,11 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatVox
+  suffix: Vox
   components:
   - type: Sprite
     layers:
-    - state: nudist
+    - state: combat
       color: "#E0CA79"
       map:
       - "enum.DamageStateVisualLayers.Base"
@@ -117,10 +127,11 @@
 - type: entity
   parent: KsFloodCombat
   id: KsFloodCombatVulpkanin
+  suffix: Vulpkanin
   components:
   - type: Sprite
     layers:
-    - state: nudist
+    - state: combat
       color: "#D9B69D"
       map:
       - "enum.DamageStateVisualLayers.Base"

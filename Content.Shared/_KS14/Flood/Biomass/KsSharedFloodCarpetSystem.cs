@@ -16,7 +16,7 @@ public abstract partial class KsSharedFloodCarpetSystem : EntitySystem
     /// <summary>
     /// The carpet that forms, growths and other carpet lay.
     /// </summary>
-    public static readonly EntProtoId<KsFloodCarpetComponent> CarpetPrototype = "KsFloodFloor";
+    public static readonly EntProtoId<KsFloodCarpetComponent> CarpetPrototype = "KsFloodCarpet";
 
     /// <summary>
     /// Whether the tile an entity is on has carpet.

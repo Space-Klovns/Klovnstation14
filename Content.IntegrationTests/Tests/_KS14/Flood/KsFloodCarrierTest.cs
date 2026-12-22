@@ -24,7 +24,7 @@ public sealed class KsFloodCarrierTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Carrier = "KsFloodCarrier";
-    private static readonly EntProtoId Spores = "KsFloodSpores";
+    private static readonly EntProtoId Spores = "KsFloodSporeTrap";
 
     private int CountInfectors()
     {

@@ -1,6 +1,6 @@
 - type: entity
   abstract: true
-  id: KsFloodTissue
+  id: KsBaseFloodTissue
   components:
   - type: Transform
     anchored: true
@@ -8,7 +8,6 @@
   - type: Clickable
   - type: Physics
     bodyType: Static
-  - type: KsFloodBiomass
   - type: Damageable
     damageModifierSet: Web
   - type: Injurable
@@ -39,11 +38,12 @@
       - !type:DoActsBehavior
         acts:
         - Destruction
+  - type: KsFloodBiomass
 
 - type: entity
   abstract: true
-  parent: KsFloodTissue
-  id: KsFloodFloorTissue
+  parent: KsBaseFloodTissue
+  id: KsBaseFloodWalkableTissue
   components:
   - type: Fixtures
     fixtures:
@@ -54,11 +54,19 @@
         hard: false
         layer:
         - MidImpassable
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 20
+      behaviors:
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
 
 - type: entity
   abstract: true
-  parent: KsFloodTissue
-  id: KsFloodBlockingTissue
+  parent: KsBaseFloodTissue
+  id: KsBaseFloodBlockingTissue
   components:
   - type: Fixtures
     fixtures:

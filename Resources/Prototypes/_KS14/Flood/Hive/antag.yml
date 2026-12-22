@@ -4,6 +4,7 @@
   objective: ks-flood-goal
   antagonist: true
   setPreference: false
+  guides: [ KsFloodGuide ]
 
 - type: entity
   parent: BaseMindRoleAntag

@@ -188,7 +188,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     /// not as a second overseer.
     /// </summary>
     [SubscribeLocalEvent(before: [typeof(GhostRoleSystem)])]
-    private void OnTakeOutbreakRole(Entity<KsFloodOutbreakComponent> entity, ref TakeGhostRoleEvent args)
+    private void OnTakeScoutRole(Entity<KsFloodScoutRoleComponent> entity, ref TakeGhostRoleEvent args)
     {
         if (TryComp<GhostRoleMobSpawnerComponent>(entity, out var spawnerComponent))
             spawnerComponent.Prototype = CanLead() ? ScoutPrototype : CombatPrototype;

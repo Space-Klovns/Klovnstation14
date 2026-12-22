@@ -7,8 +7,14 @@
 - type: entity
   abstract: true
   parent: SimpleSpaceMobBase
-  id: KsFloodBase
+  id: KsBaseFloodForm
   components:
+  - type: FireVisuals
+    sprite: _KS14/Flood/onfire.rsi
+  - type: MeleeWeapon
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
   - type: GuideHelp
     guides:
     - KsFloodGuide
@@ -20,8 +26,6 @@
         requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh
-  - type: FireVisuals
-    sprite: _KS14/Flood/onfire.rsi
   - type: MobState
     allowedStates:
     - Alive
@@ -29,14 +33,6 @@
   - type: NpcFactionMember
     factions:
     - KsFlood
-  - type: HTN
-    rootTask:
-      task: KsFloodAssault
-    blackboard:
-      NavPry: !type:Bool
-        true
-      NavInteract: !type:Bool
-        true
   - type: Prying
     pryPowered: true
     speedModifier: 1.5
@@ -63,15 +59,23 @@
     spawned:
     - id: FoodMeat
       amount: 2
-  - type: MeleeWeapon
-    attackRate: 0.5
-    soundHit:
-      path: /Audio/_KS14/Flood/bite.ogg
+  - type: HTN
+    rootTask:
+      task: KsFloodAssault
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
 
 - type: entity
   abstract: true
-  id: KsFloodPlayableBase
+  id: KsBaseFloodPlayable
   components:
+  - type: GhostTakeoverAvailable
   - type: GhostRole
     rules: ks-flood-rules
     mindRoles:
@@ -81,4 +85,3 @@
     makeSentient: true
     allowMovement: true
     allowSpeech: true
-  - type: GhostTakeoverAvailable

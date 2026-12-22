@@ -10,7 +10,7 @@
 - type: entity
   parent: KsBaseFloodHidden
   id: KsFloodView
-  categories: [HideSpawnMenu, DoNotMap]
+  categories: [ HideSpawnMenu, DoNotMap ]
   name: Flood overseer view
   description: The wandering sight of the hive.
   components:
@@ -33,7 +33,7 @@
   - type: Action
     useDelay: 0.5
     icon:
-      sprite: _KS14/Flood/builder.rsi
-      state: designator
+      sprite: _KS14/Flood/overseer.rsi
+      state: alive
   - type: InstantAction
     event: !type:KsFloodViewActionEvent

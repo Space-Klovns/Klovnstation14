@@ -1,29 +1,21 @@
 - type: entity
-  parent: [KsFloodBase, KsFloodPlayableBase]
+  parent: [ KsBaseFloodForm, KsBaseFloodPlayable ]
   id: KsFloodOverseer
   name: Flood overseer
   description: A rooted mind that sees through the biomass and leads the hive.
   components:
-  - type: KsFloodForm
-    form: Overseer
-    hiveHelp: ks-flood-help-overseer
-  - type: KsFloodOverseer
-  - type: KsFloodAbilityUser
-  - type: KsFloodBuilder
-  - type: KsFloodAutoBuilder
-    spreadTiles: 3
   - type: Sprite
-    sprite: _KS14/Flood/builder.rsi
+    sprite: _KS14/Flood/overseer.rsi
     layers:
-    - state: designator
+    - state: alive
       map:
       - "enum.DamageStateVisualLayers.Base"
   - type: DamageStateVisuals
     states:
       Alive:
-        Base: designator
+        Base: alive
       Dead:
-        Base: designator_dead
+        Base: dead
   - type: FireVisuals
     normalState: overseer_small
     alternateState: overseer_big
@@ -44,10 +36,17 @@
     description: ks-flood-ghost-role-overseer-description
   - type: ActionGrant
     actions:
-    - KsFloodActionHive
     - KsFloodActionGrowth
-    - KsFloodActionFloor
+    - KsFloodActionCarpet
     - KsFloodActionSpawnConstructor
-    - KsFloodActionInfectorsFast
+    - KsFloodActionSpawnInfectorFast
     - KsFloodActionView
     - KsFloodActionOrder
+  - type: KsFloodForm
+    form: Overseer
+    hiveHelp: ks-flood-help-overseer
+  - type: KsFloodOverseer
+  - type: KsFloodAbilityUser
+  - type: KsFloodBuilder
+  - type: KsFloodAutoBuilder
+    spreadTiles: 3

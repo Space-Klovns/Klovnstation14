@@ -61,10 +61,10 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
     [Test]
     public async Task ClientRefusesABlockedBuildAndSaysWhyOnce()
     {
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodFloor", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
         await RunTicks(15);
 
-        await PredictAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" }, action =>
+        await PredictAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" }, action =>
         {
             Assert.That(CountPopups("ks-flood-refused-occupied"), Is.EqualTo(1));
             Assert.That(IsCoolingDown(action), Is.False);
@@ -92,7 +92,7 @@ public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
         await Client.WaitAssertion(() => Assert.That(CountPopups("ks-flood-refused-carpet"), Is.EqualTo(1)));
 
         // Only the server knows the hive's stage.
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodFloor", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
         await RunTicks(15);
         var stage = 0;
         await Server.WaitPost(() =>
@@ -116,7 +116,7 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
     [Test]
     public async Task ClientLeavesTheViewWithoutWaiting()
     {
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodFloor", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
         await RunTicks(15);
         await RequestAction(ev => ev is KsFloodViewActionEvent);
         await RunTicks(Server.Timing.TickRate * 2);
@@ -218,7 +218,7 @@ public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
             // Without gravity the walking mob would go nowhere.
             var gravityComponent = SEntMan.EnsureComponent<GravityComponent>(grid);
             SEntMan.System<GravitySystem>().EnableGravity(grid, gravityComponent);
-            trap = SEntMan.SpawnAtPosition("KsFloodSpores", MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(1, 0)));
+            trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(1, 0)));
         });
         await RunTicks(15);
 

@@ -95,7 +95,7 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// The action a living host gets to shake it off.
     /// </summary>
     [DataField]
-    public EntProtoId ResistAction = "KsFloodResist";
+    public EntProtoId ResistAction = "KsFloodActionResist";
 
     /// <summary>
     /// How close a fallen combat form must be to reanimate it.
@@ -112,18 +112,18 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// <summary>
     /// What monkeys turn into.
     /// </summary>
-    [DataField]
-    public EntProtoId MonkeyForm = "KsFloodCombatMonkey";
+    [DataField(required: true)]
+    public EntProtoId MonkeyForm;
 
     /// <summary>
     /// What any other humanoid turns into, and what an evolved combat form is reanimated as.
     /// </summary>
-    [DataField]
-    public EntProtoId HumanoidForm = "KsFloodCombat";
+    [DataField(required: true)]
+    public EntProtoId HumanoidForm;
 
     /// <summary>
     /// What a host that is not humanoid turns into.
     /// </summary>
-    [DataField]
-    public EntProtoId AnimalForm = "KsFloodCarrier";
+    [DataField(required: true)]
+    public EntProtoId AnimalForm;
 }

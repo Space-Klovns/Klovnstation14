@@ -8,8 +8,8 @@
 # Bursts into a cloud of spores.
 - type: entity
   abstract: true
-  parent: KsFloodBase
-  id: KsFloodSporousBase
+  parent: KsBaseFloodForm
+  id: KsBaseFloodSporous
   components:
   - type: KsFloodSporeRelease
     cloudPrototype: KsFloodSporeCloud

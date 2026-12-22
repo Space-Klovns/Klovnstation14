@@ -14,7 +14,7 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodAlertSystem))]
 public sealed class KsFloodAlertTest : GameTest
 {
-    private static readonly EntProtoId Carpet = "KsFloodFloor";
+    private static readonly EntProtoId Carpet = "KsFloodCarpet";
 
     private const string StationMapId = "KsFloodAlertTestStationMap";
 

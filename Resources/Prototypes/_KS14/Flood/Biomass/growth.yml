@@ -1,0 +1,19 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodGrowth
+  name: Flood growth
+  description: A heaving mound of flesh that breeds carriers.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: growth
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+  - type: KsFloodGrowth
