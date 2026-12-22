@@ -8,6 +8,7 @@ using Content.Shared.CombatMode;
 using Content.Shared.Weapons.Melee;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
 using Content.Shared.Mind;
 using Content.Shared.Station.Components;
 using Content.Shared.Actions;
@@ -21,6 +22,7 @@ using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -239,6 +241,41 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
 public sealed class KsFloodScoutTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodScout";
+
+    private readonly EntProtoId _scoutPrototype = "KsFloodScout";
+
+    [Test]
+    public async Task ClientStepsOnlyItsOwnView()
+    {
+        NetEntity other = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var gridUid = MapData.Grid.Owner;
+            var centre = mapSystem.TileIndicesFor(gridUid, MapData.Grid.Comp, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            for (var x = -1; x <= 1; x++)
+            for (var y = -1; y <= 1; y++)
+                mapSystem.SetTile(gridUid, MapData.Grid.Comp, centre + new Vector2i(x, y), MapData.Tile.Tile);
+            other = SEntMan.GetNetEntity(SEntMan.SpawnEntity(_scoutPrototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        });
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var ownUid = ClientSession!.AttachedEntity!.Value;
+            var otherUid = CEntMan.GetEntity(other);
+            var ownStart = CEntMan.GetComponent<TransformComponent>(ownUid).LocalPosition;
+            var otherStart = CEntMan.GetComponent<TransformComponent>(otherUid).LocalPosition;
+            foreach (var uid in new[] { ownUid, otherUid })
+                CEntMan.GetComponent<InputMoverComponent>(uid).HeldMoveButtons = MoveButtons.Right;
+
+            CEntMan.System<Content.Client._KS14.Flood.Overseer.KsFloodViewSystem>().Update(0f);
+
+            Assert.That(CEntMan.GetComponent<TransformComponent>(ownUid).LocalPosition, Is.Not.EqualTo(ownStart));
+            Assert.That(CEntMan.GetComponent<TransformComponent>(otherUid).LocalPosition, Is.EqualTo(otherStart),
+                "A client must not step another player's view.");
+        });
+    }
 
     [Test]
     public async Task PlacementRequiresAStationAndTransfersTheScout()

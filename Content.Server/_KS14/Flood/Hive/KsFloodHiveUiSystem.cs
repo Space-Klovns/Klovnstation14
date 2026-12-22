@@ -1,8 +1,10 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
+using Content.Shared.Popups;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -17,6 +19,7 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
     [SubscribeLocalEvent]
@@ -25,8 +28,14 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
         if (args.Actor != entity.Owner || entity.Comp.Form != KsFloodFormKind.Overseer || !IsViewing(entity) ||
             // The panel skips input validation, so that dead members get reports.
             !_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner) ||
-            _gameTiming.CurTime < _hiveSystem.GetState().NextDirective || !IsValidDirective(args.Text))
+            !IsValidDirective(args.Text))
             return;
+
+        if (_gameTiming.CurTime < _hiveSystem.GetState().NextDirective)
+        {
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-directive-cooldown"), entity, entity);
+            return;
+        }
 
         var hive = _hiveSystem.EnsureHive();
         hive.Comp.Directive = args.Text.Trim();

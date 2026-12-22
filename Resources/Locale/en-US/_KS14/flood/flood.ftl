@@ -8,7 +8,8 @@ ks-flood-round-end = The Flood infected { $count } { $count ->
     [one] host
    *[other] hosts
 }.
-ks-flood-vent = Crawl to vent ({ $x }, { $y })
+ks-flood-vent = { $location } ({ $distance } m)
+ks-flood-vent-category = Crawl to vent
 ks-flood-scout-description = Scout the station through walls. Use Spawn overseer on a clear floor out of sight of the crew to begin the outbreak.
 ks-flood-ghost-role-combat-name = Flood combat form
 ks-flood-ghost-role-combat-description = Fight for the hive with whatever your stolen hands can hold, and guard the infectors.

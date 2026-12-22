@@ -1,5 +1,5 @@
-ks-flood-lost = The overseer has fallen. The chorus falls silent and your limbs grow heavy.
-ks-flood-recovered = The chorus returns. A constructor can become the next overseer.
+ks-flood-lost = The overseer has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
+ks-flood-recovered = Your voice returns to the chorus. A constructor can become the next overseer.
 ks-flood-latched = An infector has latched onto you! Use Shake off infector to dislodge it.
 ks-flood-warning = The growth shudders. Something is about to emerge!
 ks-flood-spores-swelling = The spore cluster swells underfoot!
@@ -21,3 +21,4 @@ ks-flood-refused-occupied = Something is already in the way there.
 ks-flood-refused-reanimate = No fallen combat form in reach can be revived now.
 ks-flood-refused-range = That is too far away to direct the hive.
 ks-flood-refused-unheard = No form is close enough to obey.
+ks-flood-directive-cooldown = The hive has only just heard your last directive. Try again in a moment.

@@ -2,6 +2,7 @@ using System.Linq;
 using System.Text;
 using Content.Client._KS14.Flood.Hive;
 using Content.Client._KS14.Flood.Overseer;
+using Content.Client.Popups;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Forms;
@@ -14,6 +15,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
+using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
@@ -102,6 +104,29 @@ public sealed class KsFloodHiveUiTest : InteractionTest
 
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().Directive, Is.EqualTo(directive)));
+    }
+
+    [Test]
+    public async Task DirectiveWithinTheCooldownIsAnswered()
+    {
+        await SetOpen(true);
+        await Client.WaitPost(() =>
+        {
+            var userInterfaceSystem = CEntMan.System<SharedUserInterfaceSystem>();
+            var playerUid = ClientSession!.AttachedEntity!.Value;
+            foreach (var text in new[] { "first", "second" })
+                userInterfaceSystem.ClientSendUiMessage(playerUid, KsFloodUiKey.Hive, new KsFloodDirectiveMessage(text));
+        });
+        await RunTicks(10);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().Directive, Is.EqualTo("first")));
+        await Client.WaitAssertion(() =>
+        {
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-directive-cooldown");
+            Assert.That(CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text),
+                Has.Some.StartsWith(expected), "A directive dropped by the cooldown should say so.");
+        });
     }
 
     [Test]

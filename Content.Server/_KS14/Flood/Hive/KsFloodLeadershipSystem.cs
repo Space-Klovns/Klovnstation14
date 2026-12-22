@@ -122,17 +122,13 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     }
 
     /// <summary>
-    /// Slows a member and cuts it off from the chorus until the hive recovers. Does nothing if the hive is not
-    /// recovering.
+    /// Slows a member and stops it speaking in the chorus until the hive recovers. Does nothing if the hive is not
+    /// recovering. A member already silenced is slowed for as long as the recovery now lasts.
     /// </summary>
     public void SilenceIfRecovering(Entity<KsFloodFormComponent> entity)
     {
-        if (entity.Comp.Silenced || !IsRecovering())
+        if (!IsRecovering())
             return;
-
-        _formSystem.SetSilenced(entity, true);
-        if (_radioTransmitterQuery.TryComp(entity, out var transmitterComponent))
-            transmitterComponent.Channels.Remove(ChorusChannel);
 
         var state = _hiveSystem.GetState();
         _movementModStatusSystem.TryUpdateMovementSpeedModDuration(
@@ -140,6 +136,13 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             SeveredStatusEffect,
             state.RecoverAt - _gameTiming.CurTime,
             state.SeveredSpeedModifier);
+
+        if (entity.Comp.Silenced)
+            return;
+
+        _formSystem.SetSilenced(entity, true);
+        if (_radioTransmitterQuery.TryComp(entity, out var transmitterComponent))
+            transmitterComponent.Channels.Remove(ChorusChannel);
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-lost"), entity, entity);
     }
 

@@ -5,6 +5,7 @@ using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.DoAfter;
 using Content.Shared.Tools.Systems;
+using Content.Shared.Verbs;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -77,6 +78,21 @@ public sealed class KsFloodVentTest : GameTest
     private bool IsInfectorAt(EntityCoordinates coordinates)
         => SEntMan.System<SharedTransformSystem>()
             .InRange(SEntMan.GetComponent<TransformComponent>(_infectorUid).Coordinates, coordinates, 0.2f);
+
+    [Test]
+    public async Task OutletsAreOfferedNearestFirstInTheirOwnCategory()
+    {
+        await SetUpVents();
+        await Server.WaitAssertion(() =>
+        {
+            var exits = SEntMan.System<SharedVerbSystem>()
+                .GetLocalVerbs(_entryUid, _infectorUid, typeof(AlternativeVerb))
+                .Where(verb => verb.Category != null)
+                .Select(verb => SEntMan.GetEntity(verb.IconEntity));
+
+            Assert.That(exits.ToArray(), Is.EqualTo(new EntityUid?[] { _otherExitUid, _exitUid }));
+        });
+    }
 
     [Test]
     public async Task TravelRechecksNetworkAndWeldsBeforeEmerging()

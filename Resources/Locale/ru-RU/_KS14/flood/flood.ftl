@@ -8,7 +8,8 @@ ks-flood-round-end = Потоп заразил { $count } { $count ->
     [one] носителя
    *[other] носителей
 }.
-ks-flood-vent = Проползти к вентиляции ({ $x }, { $y })
+ks-flood-vent = { $location } ({ $distance } м)
+ks-flood-vent-category = Переползти к вентиляции
 ks-flood-scout-description = Исследуйте станцию, проходя сквозь стены. Выберите свободный пол вдали от глаз экипажа и нажмите «Создать надзирателя».
 ks-flood-ghost-role-combat-name = Боевая форма Потопа
 ks-flood-ghost-role-combat-description = Сражайтесь за улей тем, что удержат украденные руки, и берегите заразителей.

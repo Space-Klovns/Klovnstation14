@@ -178,11 +178,15 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private void VoteForThreats(Entity<KsFloodAssignmentComponent> entity)
     {
         _nearbyThreats.Clear();
+        entity.Comp.VisibleThreats.Clear();
         _factionSystem.GetNearbyHostiles((entity.Owner, null, null), entity.Comp.Radius, _nearbyThreats);
         foreach (var targetUid in _nearbyThreats)
         {
-            if (IsVisibleThreat(entity, targetUid))
-                _threatVotes[targetUid] = _threatVotes.GetValueOrDefault(targetUid) + 1;
+            if (!IsVisibleThreat(entity, targetUid))
+                continue;
+
+            entity.Comp.VisibleThreats.Add(targetUid);
+            _threatVotes[targetUid] = _threatVotes.GetValueOrDefault(targetUid) + 1;
         }
     }
 
@@ -197,10 +201,11 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     {
         EntityUid? focusUid = null;
         var votes = 0;
-        foreach (var (targetUid, count) in _threatVotes)
+        // The most voted for of those this fighter can see itself.
+        foreach (var targetUid in entity.Comp.VisibleThreats)
         {
-            if (count < votes || count == votes && focusUid is { } previousUid && targetUid.CompareTo(previousUid) >= 0 ||
-                !IsVisibleThreat(entity, targetUid))
+            var count = _threatVotes[targetUid];
+            if (count < votes || count == votes && focusUid is { } previousUid && targetUid.CompareTo(previousUid) >= 0)
                 continue;
 
             focusUid = targetUid;

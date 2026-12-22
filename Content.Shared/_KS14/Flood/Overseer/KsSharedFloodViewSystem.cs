@@ -94,6 +94,11 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     /// </summary>
     protected virtual bool PlaceOverseer(Entity<KsFloodViewComponent> entity) => false;
 
+    /// <summary>
+    /// Whether this side steps a view. A client only predicts its own: another player's would run ahead of the server.
+    /// </summary>
+    protected virtual bool StepsView(EntityUid viewUid) => true;
+
     // The body stays behind. Only the relayed mover takes tile steps, so a
     // predicted input cannot slide across a gap in the infestation.
     public override void Update(float frameTime)
@@ -102,7 +107,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodViewComponent, InputMoverComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var viewComponent, out var moverComponent, out var transformComponent))
         {
-            if (_gameTiming.CurTime < viewComponent.NextStep || !moverComponent.CanMove ||
+            if (!StepsView(uid) || _gameTiming.CurTime < viewComponent.NextStep || !moverComponent.CanMove ||
                 !moverComponent.HasDirectionalMovement || transformComponent.GridUid is not { } gridUid ||
                 !_gridQuery.TryComp(gridUid, out var gridComponent))
                 continue;

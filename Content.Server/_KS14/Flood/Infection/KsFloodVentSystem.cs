@@ -1,6 +1,7 @@
 using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
+using Content.Server.Pinpointer;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
@@ -25,6 +26,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
 {
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private NavMapSystem _navMapSystem = default!;
     [Dependency] private NodeContainerSystem _nodeContainerSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -39,6 +41,8 @@ public sealed partial class KsFloodVentSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodVentCrawlerComponent> _crawlerQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
+    private static readonly VerbCategory VentCategory = new("ks-flood-vent-category", null);
+
     // Offer only outlets on the same live pipe network.
     [SubscribeLocalEvent]
     private void OnGetVerbs(Entity<GasVentPumpComponent> entity, ref GetVerbsEvent<AlternativeVerb> args)
@@ -50,6 +54,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
             Transform(entity).GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return;
 
+        var entryPosition = _transformSystem.GetWorldPosition(entity);
         var shown = new HashSet<EntityUid>();
         foreach (var node in network.Nodes)
         {
@@ -57,10 +62,17 @@ public sealed partial class KsFloodVentSystem : EntitySystem
             if (!shown.Add(exitUid) || !TryGetExit(entity, exitUid, out var destination))
                 continue;
 
-            var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, destination);
+            var exitCoordinates = _transformSystem.ToMapCoordinates(destination);
+            var distance = (int)MathF.Round((exitCoordinates.Position - entryPosition).Length());
             args.Verbs.Add(new AlternativeVerb
             {
-                Text = Loc.GetString("ks-flood-vent", ("x", tile.X), ("y", tile.Y)),
+                Category = VentCategory,
+                Text = Loc.GetString("ks-flood-vent",
+                    ("location", _navMapSystem.GetNearestBeaconString(exitCoordinates, onlyName: true)),
+                    ("distance", distance)),
+                // The nearest first. The icon also keeps apart outlets whose names and distances match.
+                Priority = -distance,
+                IconEntity = GetNetEntity(exitUid),
                 Act = () => TryStartTravel(userUid, entity, exitUid),
             });
         }

@@ -13,6 +13,9 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [ViewVariables]
     public EntityUid? Focus;
 
+    /// <summary>The threats this fighter saw for itself in the current pass, from which its focus is picked.</summary>
+    public readonly HashSet<EntityUid> VisibleThreats = new();
+
     /// <summary>The corpse reserved for this infector.</summary>
     [ViewVariables]
     public EntityUid? Corpse;
