@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.Doors.Components;
@@ -31,11 +32,6 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     private static readonly LocId BadFloor = "ks-flood-refused-floor";
     private static readonly LocId Crowded = "ks-flood-refused-crowded";
     private static readonly LocId Occupied = "ks-flood-refused-occupied";
-
-    /// <summary>
-    /// Offsets to the tiles that carpet spreads to from one tile.
-    /// </summary>
-    public static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
 
     /// <summary>
     /// Whether an entity anchored to a tile keeps Flood structures off it.
@@ -142,7 +138,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         args.Handled = true;
         if (args.CarpetAround)
         {
-            foreach (var offset in Neighbours)
+            foreach (var offset in KsFloodTileSystem.Neighbours)
                 TryBuild(originUid, KsSharedFloodCarpetSystem.CarpetPrototype, offset);
         }
 

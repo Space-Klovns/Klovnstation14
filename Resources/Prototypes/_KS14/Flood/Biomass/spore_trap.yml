@@ -12,3 +12,8 @@
     requiredTriggeredSpeed: 0
     stepOn: true
   - type: KsFloodSporeTrap
+    swellTime: 2
+    infectorPrototype: KsFloodInfector
+    infectors: 4
+    crowdLimit: 2
+    crowdRadius: 3

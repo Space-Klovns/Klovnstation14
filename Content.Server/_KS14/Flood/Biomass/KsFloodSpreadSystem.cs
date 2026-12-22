@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Tiles;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Random;
@@ -64,7 +65,9 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCollisionChange(ref CollisionChangeEvent args)
     {
-        if (!args.CanCollide && TryComp(args.BodyUid, out TransformComponent? transformComponent) &&
+        // A door stays in the way of growth without collision, so opening one makes no room.
+        if (!args.CanCollide && !_buildingSystem.BlocksGrowth(args.BodyUid) &&
+            EntityManager.TransformQuery.TryComp(args.BodyUid, out var transformComponent) &&
             transformComponent.Anchored)
             WakeAround(transformComponent);
     }
@@ -93,7 +96,7 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
     private void WakeAround(Entity<MapGridComponent> grid, Vector2i tile)
     {
         WakeOn(grid, tile);
-        foreach (var offset in KsSharedFloodBuildingSystem.Neighbours)
+        foreach (var offset in KsFloodTileSystem.Neighbours)
             WakeOn(grid, tile + offset);
     }
 
@@ -133,7 +136,7 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
             return false;
 
         var origin = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-        var neighbours = KsSharedFloodBuildingSystem.Neighbours;
+        var neighbours = KsFloodTileSystem.Neighbours;
         var start = _random.Next(neighbours.Length);
         _visited.Clear();
         _visited.Add(Vector2i.Zero);
@@ -165,9 +168,19 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
         if (!_buildingSystem.TryBuild(seed, KsSharedFloodCarpetSystem.CarpetPrototype, offset, out var carpetUid))
             return false;
 
-        _carpetSystem.SetSeed(carpetUid.Value, seed);
-        RemComp<KsFloodActiveSeedComponent>(carpetUid.Value);
+        JoinPatch(carpetUid.Value, seed);
         return true;
+    }
+
+    /// <summary>
+    /// Makes newly grown carpet part of a seed's patch.
+    /// </summary>
+    private void JoinPatch(EntityUid carpetUid, Entity<KsFloodCarpetComponent> seed)
+    {
+        _carpetSystem.SetSeed(carpetUid, seed);
+
+        // It map-initialised without a seed, so OnMapInit took it for one and made it active.
+        RemComp<KsFloodActiveSeedComponent>(carpetUid);
     }
 
     /// <summary>

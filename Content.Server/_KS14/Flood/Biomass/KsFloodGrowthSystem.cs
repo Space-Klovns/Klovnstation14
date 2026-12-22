@@ -1,10 +1,8 @@
 using Content.Server._KS14.Flood.Hive;
-using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Examine;
-using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Atmos;
 using Content.Shared.Examine;
 using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
@@ -15,13 +13,11 @@ using Robust.Shared.Player;
 namespace Content.Server._KS14.Flood.Biomass;
 
 /// <summary>
-/// Makes growths release carriers, give off gas and lay carpet.
+/// Makes growths release carriers and lay carpet.
 /// </summary>
 public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
 {
-    [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private KsFloodBiomassSystem _biomassSystem = default!;
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
@@ -29,8 +25,6 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-    private const float WarningJitterAmplitude = 2f;
-    private const float WarningJitterFrequency = 5f;
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
 
@@ -47,12 +41,11 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         var query = EntityQueryEnumerator<KsFloodGrowthComponent>();
         while (query.MoveNext(out var uid, out var growthComponent))
         {
-            if (EntityManager.IsQueuedForDeletion(uid) || !_biomassSystem.IsSupported(uid))
+            if (EntityManager.IsQueuedForDeletion(uid))
                 continue;
 
             Entity<KsFloodGrowthComponent> growth = (uid, growthComponent);
-            UpdateAmmonia(growth);
-            UpdateSpread(growth);
+            UpdateCarpet(growth);
             UpdateSpawn(growth);
         }
     }
@@ -61,8 +54,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     private void OnMapInit(Entity<KsFloodGrowthComponent> entity, ref MapInitEvent args)
     {
         entity.Comp.NextSpawn = GameTiming.CurTime + entity.Comp.SpawnInterval;
-        entity.Comp.NextAmmonia = GameTiming.CurTime + entity.Comp.AmmoniaInterval;
-        entity.Comp.NextSpread = GameTiming.CurTime + entity.Comp.SpreadInterval;
+        entity.Comp.NextLay = GameTiming.CurTime + entity.Comp.CarpetLaying.Interval;
         Dirty(entity);
     }
 
@@ -111,28 +103,14 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         }
     }
 
-    private void UpdateAmmonia(Entity<KsFloodGrowthComponent> entity)
+    private void UpdateCarpet(Entity<KsFloodGrowthComponent> entity)
     {
-        if (GameTiming.CurTime < entity.Comp.NextAmmonia)
+        if (GameTiming.CurTime < entity.Comp.NextLay)
             return;
 
-        entity.Comp.NextAmmonia = GameTiming.CurTime + entity.Comp.AmmoniaInterval;
-        ReleaseGas(entity, Gas.Ammonia, entity.Comp.AmmoniaMoles);
+        entity.Comp.NextLay = GameTiming.CurTime + entity.Comp.CarpetLaying.Interval;
+        _carpetSystem.TryLayCarpet(entity, entity.Comp.CarpetLaying);
     }
-
-    private void UpdateSpread(Entity<KsFloodGrowthComponent> entity)
-    {
-        if (GameTiming.CurTime < entity.Comp.NextSpread)
-            return;
-
-        entity.Comp.NextSpread = GameTiming.CurTime + entity.Comp.SpreadInterval;
-        ReleaseGas(entity, Gas.NitrousOxide, entity.Comp.NitrousOxideMoles);
-        if (!_carpetSystem.HasCarpetNearby(entity, entity.Comp.CarpetLimit, entity.Comp.CarpetRange))
-            _carpetSystem.LayCarpetAround(entity, entity.Comp.SpreadTiles);
-    }
-
-    private void ReleaseGas(EntityUid uid, Gas gas, float moles)
-        => _atmosphereSystem.GetTileMixture(uid, excite: true)?.AdjustMoles(gas, moles);
 
     private void UpdateSpawn(Entity<KsFloodGrowthComponent> entity)
     {
@@ -194,7 +172,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     private void Warn(Entity<KsFloodGrowthComponent> entity)
     {
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-warning"), entity);
-        _jitteringSystem.AddJitter(entity, WarningJitterAmplitude, WarningJitterFrequency);
+        _jitteringSystem.AddJitter(entity, entity.Comp.WarningJitterAmplitude, entity.Comp.WarningJitterFrequency);
         entity.Comp.Hold = KsFloodSpawnHold.None;
         entity.Comp.Warned = true;
         entity.Comp.NextSpawn = GameTiming.CurTime + entity.Comp.WarningTime;

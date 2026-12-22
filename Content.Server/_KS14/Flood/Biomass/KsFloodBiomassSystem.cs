@@ -1,6 +1,6 @@
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared.Maps;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
@@ -13,7 +13,6 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     // A structure that seems to have lost its support is only removed if it still has none a tick later. That lets
     // its transform and grid settle.
@@ -26,7 +25,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
 
         foreach (var uid in _recheck)
         {
-            if (!TerminatingOrDeleted(uid) && !IsSupported(uid))
+            if (!TerminatingOrDeleted(uid) && !_tileSystem.IsAnchoredToFloor(uid))
                 QueueDel(uid);
         }
 
@@ -34,22 +33,11 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
         (_unsupported, _recheck) = (_recheck, _unsupported);
     }
 
-    /// <summary>
-    /// Whether a structure is anchored to a floor. One that is not dies.
-    /// </summary>
-    public bool IsSupported(EntityUid uid)
-    {
-        var transformComponent = Transform(uid);
-        return transformComponent.Anchored && transformComponent.GridUid is { } gridUid &&
-               _gridQuery.TryComp(gridUid, out var gridComponent) &&
-               _tileSystem.TryGetSolidTile((gridUid, gridComponent), transformComponent.Coordinates, out _);
-    }
-
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsFloodBiomassComponent> entity, ref MapInitEvent args)
     {
         // Placed on nothing, so there is nothing to settle: dying now keeps a client from ever holding it.
-        if (!IsSupported(entity))
+        if (!_tileSystem.IsAnchoredToFloor(entity))
             QueueDel(entity);
     }
 

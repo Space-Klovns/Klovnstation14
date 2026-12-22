@@ -17,3 +17,24 @@
         acts:
         - Destruction
   - type: KsFloodGrowth
+    spawnPrototype: KsFloodCarrier
+    spawnInterval: 120
+    warningTime: 10
+    warningJitterAmplitude: 2
+    warningJitterFrequency: 5
+    maxOffspring: 3
+    crowdLimit: 3
+    crowdRange: 7
+    carpetLaying:
+      interval: 30
+      tiles: 1
+      limit: 12
+      range: 4
+  - type: KsFloodGasEmitter
+    emissions:
+    - gas: Ammonia
+      moles: 3.5
+      interval: 10
+    - gas: NitrousOxide
+      moles: 5.5
+      interval: 30

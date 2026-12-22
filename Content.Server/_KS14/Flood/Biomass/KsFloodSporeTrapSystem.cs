@@ -9,7 +9,6 @@ namespace Content.Server._KS14.Flood.Biomass;
 /// </summary>
 public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSystem
 {
-    [Dependency] private KsFloodBiomassSystem _biomassSystem = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
 
@@ -21,7 +20,7 @@ public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSyste
         while (query.MoveNext(out var uid, out var sporeTrapComponent))
         {
             if (sporeTrapComponent.BurstAt is { } burstAt && GameTiming.CurTime >= burstAt &&
-                !EntityManager.IsQueuedForDeletion(uid) && _biomassSystem.IsSupported(uid))
+                !EntityManager.IsQueuedForDeletion(uid))
                 Burst((uid, sporeTrapComponent));
         }
     }
@@ -33,7 +32,7 @@ public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSyste
     {
         entity.Comp.BurstAt = null;
         Dirty(entity);
-        if (_releaseSystem.ReleaseInfectors(entity, entity.Comp.Infectors) == 0)
+        if (_releaseSystem.ReleaseInfectors(entity, entity.Comp.InfectorPrototype, entity.Comp.Infectors) == 0)
             return;
 
         _audioSystem.PlayPvs(entity.Comp.BurstSound, Transform(entity).Coordinates);

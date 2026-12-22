@@ -3,7 +3,7 @@ using Content.Shared.Physics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
-namespace Content.Shared._KS14.Flood.Biomass;
+namespace Content.Shared._KS14.Flood.Tiles;
 
 /// <summary>
 /// Which tiles the Flood can use.
@@ -12,6 +12,23 @@ public sealed partial class KsFloodTileSystem : EntitySystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+
+    /// <summary>
+    /// Offsets to the four tiles next to a tile.
+    /// </summary>
+    public static readonly Vector2i[] Neighbours = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+
+    /// <summary>
+    /// Whether an entity is anchored to a floor.
+    /// </summary>
+    public bool IsAnchoredToFloor(EntityUid uid)
+    {
+        var transformComponent = Transform(uid);
+        return transformComponent.Anchored && transformComponent.GridUid is { } gridUid &&
+               _gridQuery.TryComp(gridUid, out var gridComponent) &&
+               TryGetSolidTile((gridUid, gridComponent), transformComponent.Coordinates, out _);
+    }
 
     /// <summary>
     /// The tile at an index, if it is a floor: it exists, is not empty and is not space.

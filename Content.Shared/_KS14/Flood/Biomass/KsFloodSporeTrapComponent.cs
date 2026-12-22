@@ -1,5 +1,6 @@
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared._KS14.Flood.Biomass;
@@ -22,6 +23,12 @@ public sealed partial class KsFloodSporeTrapComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan SwellTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// What the trap releases.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId InfectorPrototype;
 
     /// <summary>
     /// How many infectors it releases, as far as the hive's population cap allows.

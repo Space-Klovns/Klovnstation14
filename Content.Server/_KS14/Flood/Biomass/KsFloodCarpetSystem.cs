@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Tiles;
 using Robust.Shared.Random;
 
 namespace Content.Server._KS14.Flood.Biomass;
@@ -16,21 +17,34 @@ public sealed partial class KsFloodCarpetSystem : KsSharedFloodCarpetSystem
     private readonly HashSet<Entity<KsFloodCarpetComponent>> _nearbyCarpet = new();
 
     /// <summary>
-    /// Whether there are at least a number of carpet tiles around an entity.
+    /// Whether there is already as much carpet around an entity as it lays.
     /// </summary>
-    public bool HasCarpetNearby(EntityUid uid, int count, float range)
+    public bool HasCarpetNearby(EntityUid uid, KsFloodCarpetLaying laying)
     {
         _nearbyCarpet.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(uid).Coordinates, range, _nearbyCarpet);
-        return _nearbyCarpet.Count >= count;
+        _entityLookupSystem.GetEntitiesInRange(Transform(uid).Coordinates, laying.Range, _nearbyCarpet);
+        return _nearbyCarpet.Count >= laying.Limit;
+    }
+
+    /// <summary>
+    /// Lays seeds next to an entity, unless it has enough carpet nearby.
+    /// </summary>
+    /// <returns>Whether it tried, having too little carpet nearby.</returns>
+    public bool TryLayCarpet(EntityUid uid, KsFloodCarpetLaying laying)
+    {
+        if (HasCarpetNearby(uid, laying))
+            return false;
+
+        LayCarpetAround(uid, laying.Tiles);
+        return true;
     }
 
     /// <summary>
     /// Lays seeds on up to a number of the tiles next to an entity.
     /// </summary>
-    public void LayCarpetAround(EntityUid uid, int count)
+    private void LayCarpetAround(EntityUid uid, int count)
     {
-        var neighbours = KsSharedFloodBuildingSystem.Neighbours;
+        var neighbours = KsFloodTileSystem.Neighbours;
         var start = _random.Next(neighbours.Length);
         for (var i = 0; i < neighbours.Length && count > 0; i++)
         {

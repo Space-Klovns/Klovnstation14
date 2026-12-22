@@ -5,7 +5,7 @@ using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 namespace Content.Shared._KS14.Flood.Biomass;
 
 /// <summary>
-/// A nest that releases carriers, gives off gas and lays carpet around itself.
+/// A nest that releases carriers and lays carpet around itself.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 [Access(typeof(KsSharedFloodGrowthSystem))]
@@ -35,8 +35,8 @@ public sealed partial class KsFloodGrowthComponent : Component
     /// <summary>
     /// What the growth releases.
     /// </summary>
-    [DataField]
-    public EntProtoId SpawnPrototype = "KsFloodCarrier";
+    [DataField(required: true)]
+    public EntProtoId SpawnPrototype;
 
     /// <summary>
     /// The time from one carrier to the next.
@@ -49,6 +49,18 @@ public sealed partial class KsFloodGrowthComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan WarningTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How far the growth shakes while it warns.
+    /// </summary>
+    [DataField]
+    public float WarningJitterAmplitude = 2f;
+
+    /// <summary>
+    /// How fast the growth shakes while it warns.
+    /// </summary>
+    [DataField]
+    public float WarningJitterFrequency = 5f;
 
     /// <summary>
     /// The living carriers it released.
@@ -75,56 +87,14 @@ public sealed partial class KsFloodGrowthComponent : Component
     public float CrowdRange = 7f;
 
     /// <summary>
-    /// When it next gives off ammonia.
+    /// When it next lays carpet.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextAmmonia;
+    public TimeSpan NextLay;
 
     /// <summary>
-    /// The time between two releases of ammonia.
+    /// How it lays carpet.
     /// </summary>
-    [DataField]
-    public TimeSpan AmmoniaInterval = TimeSpan.FromSeconds(10);
-
-    /// <summary>
-    /// How much ammonia it gives off at a time.
-    /// </summary>
-    [DataField]
-    public float AmmoniaMoles = 3.5f;
-
-    /// <summary>
-    /// When it next lays carpet and gives off nitrous oxide.
-    /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextSpread;
-
-    /// <summary>
-    /// The time between two spreads.
-    /// </summary>
-    [DataField]
-    public TimeSpan SpreadInterval = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// How much nitrous oxide it gives off with each spread.
-    /// </summary>
-    [DataField]
-    public float NitrousOxideMoles = 5.5f;
-
-    /// <summary>
-    /// How many tiles of carpet it lays with each spread.
-    /// </summary>
-    [DataField]
-    public int SpreadTiles = 1;
-
-    /// <summary>
-    /// It lays no carpet while there are this many tiles of it within <see cref="CarpetRange"/>.
-    /// </summary>
-    [DataField]
-    public int CarpetLimit = 12;
-
-    /// <summary>
-    /// How far around itself it looks for <see cref="CarpetLimit"/>, in tiles.
-    /// </summary>
-    [DataField]
-    public float CarpetRange = 4f;
+    [DataField(required: true)]
+    public KsFloodCarpetLaying CarpetLaying = default!;
 }

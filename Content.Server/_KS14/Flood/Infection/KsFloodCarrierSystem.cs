@@ -71,7 +71,7 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
             count--;
         }
 
-        _releaseSystem.ReleaseInfectors(entity, count, scatterRadius: entity.Comp.ScatterRadius);
+        _releaseSystem.ReleaseInfectors(entity, KsFloodReleaseSystem.InfectorPrototype, count, scatterRadius: entity.Comp.ScatterRadius);
         QueueDel(entity);
     }
 

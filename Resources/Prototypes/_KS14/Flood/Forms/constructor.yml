@@ -54,3 +54,8 @@
   - type: KsFloodBuilder
     recovery: 2
   - type: KsFloodAutoBuilder
+    carpetLaying:
+      interval: 20
+      tiles: 1
+      limit: 10
+      range: 4

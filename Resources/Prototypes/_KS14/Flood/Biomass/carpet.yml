@@ -15,3 +15,6 @@
       components:
       - KsFloodForm
   - type: KsFloodCarpet
+    minSpreadInterval: 5
+    maxSpreadInterval: 10
+    spreadRadius: 3

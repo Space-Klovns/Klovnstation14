@@ -49,4 +49,8 @@
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder
   - type: KsFloodAutoBuilder
-    spreadTiles: 3
+    carpetLaying:
+      interval: 20
+      tiles: 3
+      limit: 10
+      range: 4

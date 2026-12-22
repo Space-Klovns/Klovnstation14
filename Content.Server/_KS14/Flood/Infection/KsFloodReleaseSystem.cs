@@ -1,8 +1,8 @@
-using Content.Shared._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Physics;
+using Content.Shared._KS14.Flood.Tiles;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -27,7 +27,7 @@ public sealed partial class KsFloodReleaseSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     /// <summary>
-    /// What <see cref="ReleaseInfectors"/> releases.
+    /// The infector that a rupturing carrier releases.
     /// </summary>
     public static readonly EntProtoId InfectorPrototype = "KsFloodInfector";
 
@@ -35,10 +35,11 @@ public sealed partial class KsFloodReleaseSystem : EntitySystem
     /// Spawns infectors, as many as the hive's population cap still allows.
     /// </summary>
     /// <param name="sourceUid">The entity they come out of.</param>
+    /// <param name="prototype">The infector to spawn.</param>
     /// <param name="count">How many to release at most.</param>
     /// <param name="scatterRadius">How many tiles they scatter over, along each axis. 0 keeps them together.</param>
     /// <returns>How many were released.</returns>
-    public int ReleaseInfectors(EntityUid sourceUid, int count, int scatterRadius = 0)
+    public int ReleaseInfectors(EntityUid sourceUid, EntProtoId prototype, int count, int scatterRadius = 0)
     {
         var total = Math.Min(count, _hiveSystem.GetRemainingCapacity(infectors: true));
         if (total <= 0)
@@ -46,7 +47,7 @@ public sealed partial class KsFloodReleaseSystem : EntitySystem
 
         var positions = GetScatterPositions(sourceUid, scatterRadius);
         for (var i = 0; i < total; i++)
-            SpawnAtPosition(InfectorPrototype, positions[i % positions.Count]);
+            SpawnAtPosition(prototype, positions[i % positions.Count]);
 
         return total;
     }

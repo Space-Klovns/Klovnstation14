@@ -1,5 +1,5 @@
-using Content.Server._KS14.Flood.Forms;
 using System.Diagnostics.CodeAnalysis;
+using Content.Server._KS14.Flood.Forms;
 using Content.Server.Actions;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.ActionBlocker;
@@ -21,46 +21,46 @@ public sealed partial class KsFloodAutoBuildSystem : EntitySystem
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    private TimeSpan _nextUpdate;
+    /// <summary>
+    /// How soon a builder that could not lay tries again.
+    /// </summary>
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(0.5);
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodAutoBuilderComponent>();
         while (query.MoveNext(out var uid, out var builderComponent))
         {
-            if (_gameTiming.CurTime >= builderComponent.NextSpread && _formSystem.IsActive(uid) &&
-                _formSystem.IsAutonomous(uid) && _actionBlockerSystem.CanInteract(uid, null))
-                Spread((uid, builderComponent));
+            if (_gameTiming.CurTime < builderComponent.NextLay)
+                continue;
+
+            builderComponent.NextLay = _gameTiming.CurTime + RetryInterval;
+            if (_formSystem.IsActive(uid) && _formSystem.IsAutonomous(uid) &&
+                _actionBlockerSystem.CanInteract(uid, null))
+                Lay((uid, builderComponent));
         }
     }
 
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsFloodAutoBuilderComponent> entity, ref MapInitEvent args)
     {
-        entity.Comp.NextSpread = _gameTiming.CurTime +
-                                 _random.Next(entity.Comp.MinFirstSpread, entity.Comp.MaxFirstSpread);
+        entity.Comp.NextLay = _gameTiming.CurTime + _random.Next(entity.Comp.MinFirstLay, entity.Comp.MaxFirstLay);
     }
 
-    private void Spread(Entity<KsFloodAutoBuilderComponent> entity)
+    private void Lay(Entity<KsFloodAutoBuilderComponent> entity)
     {
         if (!TryGetCarpetAction(entity, out var action, out var actionEvent))
             return;
 
-        entity.Comp.NextSpread = _gameTiming.CurTime + entity.Comp.SpreadInterval;
-        if (_carpetSystem.HasCarpetNearby(entity, entity.Comp.CarpetLimit, entity.Comp.CarpetRange))
-            return;
+        var laying = entity.Comp.CarpetLaying;
+        entity.Comp.NextLay = _gameTiming.CurTime + laying.Interval;
 
+        // Off carpet, the form starts one with its action, which costs it the cooldown.
         if (_carpetSystem.IsOnCarpet(entity))
-            _carpetSystem.LayCarpetAround(entity, entity.Comp.SpreadTiles);
-        else
+            _carpetSystem.TryLayCarpet(entity, laying);
+        else if (!_carpetSystem.HasCarpetNearby(entity, laying))
             _actionsSystem.PerformAction(entity.Owner, action.Value, actionEvent, predicted: false);
     }
 
