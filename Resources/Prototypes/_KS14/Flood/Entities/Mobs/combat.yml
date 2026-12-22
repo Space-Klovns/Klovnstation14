@@ -101,8 +101,8 @@
       0: Alive
       100: Dead
   - type: MovementSpeedModifier
-    baseWalkSpeed: 5.5
-    baseSprintSpeed: 5.5
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
 
 - type: entity
   parent: KsFloodCombatPlayable
