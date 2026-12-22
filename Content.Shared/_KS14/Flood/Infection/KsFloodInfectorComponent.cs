@@ -56,6 +56,12 @@ public sealed partial class KsFloodInfectorComponent : Component
     public TimeSpan LatchCooldown = TimeSpan.FromSeconds(3);
 
     /// <summary>
+    /// Played on the host when the infector latches onto it.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier LatchSound = new SoundPathSpecifier("/Audio/Effects/buckle.ogg");
+
+    /// <summary>
     /// The time between bites.
     /// </summary>
     [DataField]

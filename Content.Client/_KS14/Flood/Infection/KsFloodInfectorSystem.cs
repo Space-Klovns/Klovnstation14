@@ -31,8 +31,4 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         _formSystem.GetFallenFormsInReach(entity, entity.Comp.ReanimateRange, _fallenForms);
         return _fallenForms.Count > 0;
     }
-
-    /// <inheritdoc/>
-    public override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
-        => CanLatch(entity, targetUid);
 }

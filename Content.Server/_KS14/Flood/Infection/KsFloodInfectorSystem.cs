@@ -4,7 +4,6 @@ using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Actions.Components;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
@@ -12,7 +11,6 @@ using Content.Shared.Jittering;
 using Content.Shared.Mobs;
 using Content.Shared.Popups;
 using Content.Shared.StatusEffect;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Infection;
@@ -27,11 +25,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private StatusEffectsSystem _statusEffectsSystem = default!;
-    [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
 
     private static readonly ProtoId<StatusEffectPrototype> JitterEffect = "Jitter";
@@ -210,32 +206,14 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     {
         entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
         Dirty(entity);
-        _audioSystem.PlayPvs(entity.Comp.BiteSound, hostUid);
+        AudioSystem.PlayPvs(entity.Comp.BiteSound, hostUid);
         if (!isDead)
             _damageableSystem.TryChangeDamage(hostUid, entity.Comp.BiteDamage, origin: entity);
     }
 
     /// <inheritdoc/>
-    public override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
-    {
-        if (!CanLatch(entity, targetUid))
-            return false;
-
-        var hostComponent = EnsureComp<KsFloodHostComponent>(targetUid);
-        hostComponent.Infector = entity;
-        Dirty(targetUid, hostComponent);
-        EnsureComp<StrapComponent>(targetUid);
-        if (!BuckleSystem.TryBuckle(entity.Owner, null, targetUid, popup: false))
-        {
-            ClearHost(targetUid, entity);
-            return false;
-        }
-
-        entity.Comp.Host = targetUid;
-        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
-        StartFeeding(entity, (targetUid, hostComponent), MobStateSystem.IsDead(targetUid));
-        return true;
-    }
+    protected override void OnLatched(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host)
+        => StartFeeding(entity, host, MobStateSystem.IsDead(host));
 
     /// <summary>
     /// Starts over on a host that was just latched onto, or whose state changed: a corpse is converted, and a host
@@ -283,26 +261,5 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         entity.Comp.Host = null;
         StopConverting(entity, hostUid);
         Dirty(entity);
-    }
-
-    private void ClearHost(EntityUid hostUid, EntityUid infectorUid)
-    {
-        if (TerminatingOrDeleted(hostUid) || !HostQuery.TryComp(hostUid, out var hostComponent) ||
-            hostComponent.Infector != infectorUid || hostComponent.LifeStage >= ComponentLifeStage.Stopping)
-            return;
-
-        RemoveResistAction((hostUid, hostComponent));
-        RemCompDeferred<KsFloodHostComponent>(hostUid);
-        RemCompDeferred<StrapComponent>(hostUid);
-    }
-
-    private void RemoveResistAction(Entity<KsFloodHostComponent> entity)
-    {
-        if (entity.Comp.ResistAction is not { } actionUid)
-            return;
-
-        entity.Comp.ResistAction = null;
-        if (_actionQuery.TryComp(actionUid, out var actionComponent) && actionComponent.AttachedEntity == entity.Owner)
-            ActionsSystem.RemoveAction(entity.Owner, actionUid);
     }
 }

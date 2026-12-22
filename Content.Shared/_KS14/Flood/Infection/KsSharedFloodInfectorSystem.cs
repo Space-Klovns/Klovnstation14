@@ -1,6 +1,7 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
+using Content.Shared.Actions.Components;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Buckle;
@@ -11,6 +12,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
@@ -18,12 +20,13 @@ using Robust.Shared.Timing;
 namespace Content.Shared._KS14.Flood.Infection;
 
 /// <summary>
-/// Decides what infectors can latch onto, keeps them on their hosts, and takes the actions that shake them off or reanimate the fallen.
+/// Latches infectors onto bodies, keeps them on their hosts, and takes the actions that shake them off or reanimate the fallen.
 /// </summary>
 public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
 {
     [Dependency] protected MobStateSystem MobStateSystem = default!;
     [Dependency] protected SharedActionsSystem ActionsSystem = default!;
+    [Dependency] protected SharedAudioSystem AudioSystem = default!;
     [Dependency] protected SharedBuckleSystem BuckleSystem = default!;
     [Dependency] protected EntityQuery<BuckleComponent> BuckleQuery = default!;
     [Dependency] protected EntityQuery<KsFloodHostComponent> HostQuery = default!;
@@ -32,6 +35,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
     [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
@@ -135,9 +139,64 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
            _interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.LatchRange);
 
     /// <summary>
-    /// Latches the infector onto the target. The client only predicts whether it can.
+    /// Latches the infector onto the target. A player's client predicts it.
     /// </summary>
-    public abstract bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid);
+    public bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
+    {
+        if (!CanLatch(entity, targetUid))
+            return false;
+
+        var hostComponent = EnsureComp<KsFloodHostComponent>(targetUid);
+        hostComponent.Infector = entity;
+        Dirty(targetUid, hostComponent);
+
+        // The buckle system can't be told who latched, as it wants its users to have hands. Its own sound would then
+        // reach a player twice: from their client, and from the server.
+        BuckleSystem.KsSilenceBuckling((targetUid, EnsureComp<StrapComponent>(targetUid)));
+        if (!BuckleSystem.TryBuckle(entity.Owner, null, targetUid, popup: false))
+        {
+            ClearHost(targetUid, entity);
+            return false;
+        }
+
+        AudioSystem.PlayPredicted(entity.Comp.LatchSound, targetUid, entity);
+        entity.Comp.Host = targetUid;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
+        Dirty(entity);
+        OnLatched(entity, (targetUid, hostComponent));
+        return true;
+    }
+
+    /// <summary>
+    /// Called once the infector is attached to its host. What follows from it is up to the server.
+    /// </summary>
+    protected virtual void OnLatched(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host)
+    {
+    }
+
+    /// <summary>
+    /// Undoes what latching added to a host, unless another infector has it.
+    /// </summary>
+    protected void ClearHost(EntityUid hostUid, EntityUid infectorUid)
+    {
+        if (TerminatingOrDeleted(hostUid) || !HostQuery.TryComp(hostUid, out var hostComponent) ||
+            hostComponent.Infector != infectorUid || hostComponent.LifeStage >= ComponentLifeStage.Stopping)
+            return;
+
+        RemoveResistAction((hostUid, hostComponent));
+        RemCompDeferred<KsFloodHostComponent>(hostUid);
+        RemCompDeferred<StrapComponent>(hostUid);
+    }
+
+    protected void RemoveResistAction(Entity<KsFloodHostComponent> entity)
+    {
+        if (entity.Comp.ResistAction is not { } actionUid)
+            return;
+
+        entity.Comp.ResistAction = null;
+        if (_actionQuery.TryComp(actionUid, out var actionComponent) && actionComponent.AttachedEntity == entity.Owner)
+            ActionsSystem.RemoveAction(entity.Owner, actionUid);
+    }
 
     /// <summary>
     /// Spends the infector to revive a fallen combat form in range. The client only predicts whether there is one to revive.
