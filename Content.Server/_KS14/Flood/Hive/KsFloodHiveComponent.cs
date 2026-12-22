@@ -11,6 +11,12 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodHiveComponent : Component
 {
     /// <summary>
+    /// How often the hive hands out targets, corpses and guard posts to its autonomous forms.
+    /// </summary>
+    [DataField]
+    public TimeSpan CoordinationInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>
     /// Whether a player has joined the Flood this round.
     /// </summary>
     [DataField]

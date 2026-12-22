@@ -64,6 +64,44 @@ public sealed class KsFloodCoordinationTest : GameTest
     }
 
     [Test]
+    public async Task ANewEnemyIsSharedOutWithinASecond()
+    {
+        var map = await Pair.CreateTestMap();
+        var maps = SEntMan.System<SharedMapSystem>();
+        EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
+        EntityUid form = default;
+        EntityUid enemy = default;
+        await Server.WaitPost(() =>
+        {
+            for (var x = 0; x < 7; x++)
+            for (var y = 0; y < 7; y++)
+                maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
+
+            form = SSpawnAtPosition(Combat, At(2, 2));
+            enemy = SSpawnAtPosition(Human, At(2, 5));
+        });
+
+        // Stop right after a pass, so the next one is a whole interval away.
+        var focused = false;
+        for (var tick = 0; tick < Server.Timing.TickRate * 5 && !focused; tick++)
+        {
+            await Server.WaitRunTicks(1);
+            await Server.WaitPost(() => focused = SComp<HTNComponent>(form).Blackboard
+                .ContainsKey(KsFloodCoordinationSystem.FocusKey, SEntMan));
+        }
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.DeleteEntity(enemy);
+            enemy = SSpawnAtPosition(Human, At(4, 5));
+        });
+        await Server.WaitRunTicks(Server.Timing.TickRate);
+        await Server.WaitAssertion(() => Assert.That(
+            SComp<HTNComponent>(form).Blackboard.GetValueOrDefault<EntityUid>(KsFloodCoordinationSystem.FocusKey, SEntMan),
+            Is.EqualTo(enemy), "The hive was slow to share out a new enemy."));
+    }
+
+    [Test]
     public async Task DefendersSpreadOutAndGiveUpPostsWhenAnEnemyAppears()
     {
         var map = await Pair.CreateTestMap();
@@ -128,16 +166,16 @@ public sealed class KsFloodCoordinationTest : GameTest
             var bBoard = SComp<HTNComponent>(b).Blackboard;
             flood.CoordinateHive();
 
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var aCorpse, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var bCorpse, SEntMan), Is.True);
+            Assert.That(flood.TryGetAssignedCorpse(a, out var aCorpse), Is.True);
+            Assert.That(flood.TryGetAssignedCorpse(b, out var bCorpse), Is.True);
             Assert.That(new[] { aCorpse, bCorpse }, Is.EquivalentTo(new[] { firstHuman, secondHuman }));
             Assert.That(utility.GetEntities(aBoard, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(aCorpse));
             Assert.That(utility.GetEntities(bBoard, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(bCorpse));
 
             state.ChangeMobState(aCorpse, MobState.Alive);
             flood.CoordinateHive();
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var newA, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var newB, SEntMan), Is.True);
+            Assert.That(flood.TryGetAssignedCorpse(a, out var newA), Is.True);
+            Assert.That(flood.TryGetAssignedCorpse(b, out var newB), Is.True);
             Assert.That(new[] { newA, newB }, Is.EquivalentTo(new[] { bCorpse, animal }));
         });
     }

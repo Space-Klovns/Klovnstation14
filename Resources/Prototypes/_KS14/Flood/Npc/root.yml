@@ -31,6 +31,21 @@
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedAttack
+  # A living enemy within reach comes before a corpse.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: FloodEnemyReach
+      operator: !type:CopyKeyOperator
+        originKey: TargetCoordinates
+        targetKey: LastKnownThreatCoordinates
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator

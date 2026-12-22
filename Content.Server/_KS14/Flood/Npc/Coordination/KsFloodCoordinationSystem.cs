@@ -1,11 +1,11 @@
 using Content.Server._KS14.Flood.Forms;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.NPC.Queries.Considerations;
-using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mobs.Components;
@@ -29,6 +29,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcFactionSystem _factionSystem = default!;
     [Dependency] private NpcLineOfSightSystem _lineOfSightSystem = default!;
@@ -43,15 +44,9 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     /// </summary>
     public const string FocusKey = KsPreferredTargetCon.PreferredTargetKey;
     /// <summary>
-    /// Blackboard key for the corpse an infector has claimed.
-    /// </summary>
-    public const string CorpseClaimKey = "FloodAssignedCorpse";
-    /// <summary>
     /// Blackboard key for the post a guard holds.
     /// </summary>
     public const string GuardPositionKey = "FloodGuardPosition";
-
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(2);
 
     private TimeSpan _nextUpdate;
 
@@ -73,8 +68,11 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
-            CoordinateHive();
+        if (_gameTiming.CurTime < _nextUpdate)
+            return;
+
+        _nextUpdate = _gameTiming.CurTime + _hiveSystem.GetState().CoordinationInterval;
+        CoordinateHive();
     }
 
     /// <summary>
@@ -95,8 +93,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
         // Stable iteration and tie-breaks stop NPCs constantly exchanging targets or guard posts.
         _corpseSeekers.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
-        foreach (var (entity, board) in _corpseSeekers)
-            AssignCorpse(entity, board);
+        foreach (var (entity, _) in _corpseSeekers)
+            AssignCorpse(entity);
 
         _fighters.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
         foreach (var (entity, board) in _fighters)
@@ -243,7 +241,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             ? targetUid
             : null;
         SetKey(uid, board, FocusKey, orderedUid);
-        SetKey<EntityUid>(uid, board, CorpseClaimKey, null);
         SetKey<EntityCoordinates>(uid, board, GuardPositionKey, null);
     }
 

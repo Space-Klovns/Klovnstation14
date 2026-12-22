@@ -12,5 +12,5 @@ public sealed partial class KsFloodWallCon : UtilityConsideration
     [Dependency] private KsFloodWallConversionSystem _conversion = default!;
 
     public override float GetScore(NPCBlackboard blackboard, EntityUid ownerUid, EntityUid targetUid)
-        => _conversion.IsConvertible(targetUid) ? 1f : 0f;
+        => _conversion.IsConvertible(targetUid) && !_conversion.IsClaimedByAnother(ownerUid, targetUid) ? 1f : 0f;
 }

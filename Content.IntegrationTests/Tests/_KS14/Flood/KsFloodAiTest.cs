@@ -4,16 +4,22 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server.Gravity;
+using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Npc.Coordination;
+using Content.Server._KS14.Flood.Npc.Weapons;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Systems;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -35,6 +41,8 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId FireAxe = "FireAxe";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Infector = "KsFloodInfector";
+    private readonly ProtoId<HTNCompoundPrototype> _findWeapon = "KsFloodFindWeapon";
 
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId OrdinaryWall = "WallSolid";
@@ -293,6 +301,86 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(form, axe), Is.True,
                 "A gun it cannot get to kept the form from the axe behind it."));
+    }
+
+    [Test]
+    public async Task AWeaponThatCannotBeTakenIsIgnored()
+    {
+        var map = await CreateRoom(9, 5);
+        await Server.WaitAssertion(() =>
+        {
+            var form = SSpawnAtPosition(Combat, At(map, 1, 2));
+            var axe = SSpawnAtPosition(FireAxe, At(map, 6, 2));
+            var weaponSystem = SEntMan.System<KsFloodWeaponSystem>();
+            var upgrades = new HashSet<EntityUid>();
+            weaponSystem.GetUpgrades(form, 8f, upgrades);
+            Assert.That(upgrades, Does.Contain(axe));
+
+            // Out of reach, so the pickup fails.
+            var pickup = SProtoMan.Index(_findWeapon).Branches[0].Tasks.OfType<HTNPrimitiveTask>().Last().Operator;
+            var board = SComp<HTNComponent>(form).Blackboard;
+            board.SetValue("FloodWeapon", axe);
+            Assert.That(pickup.Update(board, 0f), Is.EqualTo(HTNOperatorStatus.Failed));
+
+            upgrades.Clear();
+            weaponSystem.GetUpgrades(form, 8f, upgrades);
+            Assert.That(upgrades, Does.Not.Contain(axe), "It went straight back for a weapon it could not take.");
+        });
+    }
+
+    [Test]
+    public async Task ConstructorsLeaveAWallAnotherIsConverting()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid builder = default;
+        EntityUid wall = default;
+        await Server.WaitPost(() =>
+        {
+            builder = SSpawnAtPosition(Constructor, At(map, 2, 2));
+            wall = SSpawnAtPosition(OrdinaryWall, At(map, 3, 2));
+        });
+
+        await Server.WaitRunTicks(Server.Timing.TickRate * 4);
+        await Server.WaitAssertion(() =>
+        {
+            var utility = SEntMan.System<NPCUtilitySystem>();
+            var other = SSpawnAtPosition(Constructor, At(map, 4, 2));
+            Assert.That(utility.GetEntities(SComp<HTNComponent>(builder).Blackboard, "KsFloodConvertibleWalls").GetHighest(),
+                Is.EqualTo(wall));
+            Assert.That(utility.GetEntities(SComp<HTNComponent>(other).Blackboard, "KsFloodConvertibleWalls").GetHighest(),
+                Is.Not.EqualTo(wall), "A second constructor took on a wall already being converted.");
+        });
+    }
+
+    [Test]
+    public async Task InfectorFightsAnEnemyInReachBeforeACorpse()
+    {
+        var map = await CreateRoom(10, 5);
+        EntityUid infector = default;
+        await Server.WaitPost(() =>
+        {
+            infector = SSpawnAtPosition(Infector, At(map, 2, 2));
+            var corpse = SSpawnAtPosition(Human, At(map, 8, 2));
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+        });
+
+        bool SeeksCorpse() => SComp<HTNComponent>(infector).Plan?.Tasks
+            .Any(task => task.Operator is MoveToOperator { TargetKey: "FloodCorpseCoordinates" }) == true;
+
+        EntityUid enemy = default;
+        // An infector's attack is to latch on.
+        bool Attacks() => SComp<BuckleComponent>(infector).BuckledTo == enemy;
+
+        await RunUntil(Server.Timing.TickRate * 3, SeeksCorpse);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SeeksCorpse(), Is.True, "It never set off for the corpse.");
+            enemy = SSpawnAtPosition(Human, SComp<TransformComponent>(infector).Coordinates.Offset(new Vector2(0f, 1f)));
+        });
+
+        await RunUntil(Server.Timing.TickRate * 3, Attacks);
+        await Server.WaitAssertion(() =>
+            Assert.That(Attacks(), Is.True, "It walked past the enemy beside it to a corpse."));
     }
 
     [Test]

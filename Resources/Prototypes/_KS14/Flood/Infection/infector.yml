@@ -81,6 +81,8 @@
       # Must stay below KsFloodInfector's latchRange and corpseSearchRange.
       FloodLatchRange: !type:Single
         1.25
+      FloodEnemyReach: !type:Single # an enemy this close comes before a corpse
+        2.5
       FloodLatchWait: !type:Single
         0.5
   - type: ActionGrant

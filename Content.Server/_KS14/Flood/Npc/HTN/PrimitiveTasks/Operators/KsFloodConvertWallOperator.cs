@@ -41,6 +41,8 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     {
         base.Startup(blackboard);
         blackboard.SetValue(FinishKey, _gameTiming.CurTime + Duration);
+        if (blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager))
+            _wallConversionSystem.Claim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), wallUid);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -48,6 +50,7 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
         var builderUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager) ||
             !_wallConversionSystem.CanWork(builderUid, wallUid) ||
+            _wallConversionSystem.IsClaimedByAnother(builderUid, wallUid) ||
             !blackboard.TryGetValue<TimeSpan>(FinishKey, out var finishTime, _entityManager))
             return HTNOperatorStatus.Failed;
 
@@ -63,5 +66,7 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     {
         base.TaskShutdown(blackboard, status);
         blackboard.Remove<TimeSpan>(FinishKey);
+        if (blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager))
+            _wallConversionSystem.Release(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), wallUid);
     }
 }

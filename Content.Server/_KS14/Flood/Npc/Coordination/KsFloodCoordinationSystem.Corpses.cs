@@ -1,11 +1,10 @@
-using Content.Server.NPC;
 using Content.Shared.Humanoid;
 
 namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 public sealed partial class KsFloodCoordinationSystem
 {
-    private void AssignCorpse(Entity<KsFloodAssignmentComponent> entity, NPCBlackboard board)
+    private void AssignCorpse(Entity<KsFloodAssignmentComponent> entity)
     {
         EntityUid? bestUid = null;
         var bestScore = float.PositiveInfinity;
@@ -36,8 +35,11 @@ public sealed partial class KsFloodCoordinationSystem
         if (bestUid is { } assignedUid)
             _corpseClaims[assignedUid] = entity.Owner;
 
+        if (entity.Comp.Corpse == bestUid)
+            return;
+
         entity.Comp.Corpse = bestUid;
-        SetKey(entity, board, CorpseClaimKey, bestUid);
+        _sensorSystem.RequestReplan(entity);
     }
 
     /// <summary>

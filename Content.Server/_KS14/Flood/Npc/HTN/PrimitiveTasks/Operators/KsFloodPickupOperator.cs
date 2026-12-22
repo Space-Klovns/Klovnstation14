@@ -6,7 +6,7 @@ using Content.Server._KS14.Flood.Npc.Weapons;
 namespace Content.Server._KS14.Flood.Npc.HTN.PrimitiveTasks.Operators;
 
 /// <summary>
-/// Picks up the weapon upgrade that was walked to.
+/// Picks up the weapon upgrade that was walked to. One it cannot take is ignored for a while.
 /// </summary>
 public sealed partial class KsFloodPickupOperator : HTNOperator
 {
@@ -20,8 +20,15 @@ public sealed partial class KsFloodPickupOperator : HTNOperator
     public string TargetKey = "FloodWeapon";
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
-        => blackboard.TryGetValue<EntityUid>(TargetKey, out var weaponUid, _entityManager) &&
-           _weaponSystem.TryPickupUpgrade(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), weaponUid)
-            ? HTNOperatorStatus.Finished
-            : HTNOperatorStatus.Failed;
+    {
+        if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var weaponUid, _entityManager))
+            return HTNOperatorStatus.Failed;
+
+        var ownerUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (_weaponSystem.TryPickupUpgrade(ownerUid, weaponUid))
+            return HTNOperatorStatus.Finished;
+
+        _weaponSystem.IgnoreWeapon(ownerUid, weaponUid);
+        return HTNOperatorStatus.Failed;
+    }
 }

@@ -16,6 +16,7 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private EntityQuery<KsFloodWallClaimComponent> _claimQuery = default!;
     [Dependency] private EntityQuery<WallReplacementMarkerComponent> _wallQuery = default!;
     [Dependency] private EntityQuery<ReinforcedWallReplacementMarkerComponent> _reinforcedWallQuery = default!;
 
@@ -36,6 +37,31 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
            IsConvertible(wall) && Transform(builderUid).GridUid == Transform(wall).GridUid &&
            _actionBlockerSystem.CanInteract(builderUid, wall) &&
            _interactionSystem.InRangeUnobstructed(builderUid, wall, SharedInteractionSystem.InteractionRange);
+
+    /// <summary>
+    /// Whether another constructor is at work on the wall.
+    /// </summary>
+    public bool IsClaimedByAnother(EntityUid builderUid, EntityUid wall)
+        => _claimQuery.TryComp(wall, out var claimComponent) && claimComponent.Builder != builderUid &&
+           CanWork(claimComponent.Builder, wall);
+
+    /// <summary>
+    /// Marks the wall as being worked on, unless another constructor already is.
+    /// </summary>
+    public void Claim(EntityUid builderUid, EntityUid wall)
+    {
+        if (CanWork(builderUid, wall) && !IsClaimedByAnother(builderUid, wall))
+            EnsureComp<KsFloodWallClaimComponent>(wall).Builder = builderUid;
+    }
+
+    /// <summary>
+    /// Gives up the constructor's own claim on a wall.
+    /// </summary>
+    public void Release(EntityUid builderUid, EntityUid wall)
+    {
+        if (_claimQuery.TryComp(wall, out var claimComponent) && claimComponent.Builder == builderUid)
+            RemComp<KsFloodWallClaimComponent>(wall);
+    }
 
     /// <summary>
     /// The final conversion revalidates the target so two constructors cannot replace the same wall.
