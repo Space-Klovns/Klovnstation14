@@ -35,8 +35,12 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     /// </summary>
     public void Convert(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
-        var formUid = _bodySystem.Replace(hostUid, GetConvertedForm(entity, hostUid), next =>
+        var (form, look) = GetConvertedForm(entity, hostUid);
+        var formUid = _bodySystem.Replace(hostUid, form, next =>
         {
+            if (look != null)
+                _formSystem.SetLook(next.Owner, look);
+
             _bodySystem.CarryName(hostUid, next);
 
             // Only newly infected hosts with a mind get the source's health bonus.
@@ -61,6 +65,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
             var formUid = _bodySystem.Replace(corpse, revivedForm, next =>
             {
                 _formSystem.SetReanimated(next, true);
+                _formSystem.CopyLook(corpse, next);
                 _bodySystem.CarryName(corpse, next);
             });
             SpendInfector(entity, formUid);
@@ -89,15 +94,14 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     private bool CanReanimate(Entity<KsFloodFormComponent> corpse)
         => !corpse.Comp.Reanimated && (!_formSystem.IsAutonomous(corpse) || _hiveSystem.CanSpawn(infectors: false));
 
-    private EntProtoId GetConvertedForm(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
+    private (EntProtoId Form, KsFloodLook? Look) GetConvertedForm(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
         if (_hostFormQuery.TryComp(hostUid, out var hostFormComponent))
-            return hostFormComponent.Form;
+            return (hostFormComponent.Form, hostFormComponent.Look);
 
-        var isHumanoid = _humanoidQuery.TryComp(hostUid, out var humanoidComponent);
-        if (isHumanoid && entity.Comp.SpeciesForms.TryGetValue(humanoidComponent!.Species, out var speciesForm))
-            return speciesForm;
+        if (!_humanoidQuery.TryComp(hostUid, out var humanoidComponent))
+            return (entity.Comp.AnimalForm, null);
 
-        return isHumanoid ? entity.Comp.HumanoidForm : entity.Comp.AnimalForm;
+        return (entity.Comp.HumanoidForm, entity.Comp.SpeciesLooks.GetValueOrDefault(humanoidComponent.Species));
     }
 }

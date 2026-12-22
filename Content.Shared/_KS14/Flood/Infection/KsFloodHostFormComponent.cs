@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Forms;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Flood.Infection;
@@ -13,4 +14,10 @@ public sealed partial class KsFloodHostFormComponent : Component
     /// </summary>
     [DataField(required: true)]
     public EntProtoId Form;
+
+    /// <summary>
+    /// How that form looks, if not as it does by default.
+    /// </summary>
+    [DataField]
+    public KsFloodLook? Look;
 }

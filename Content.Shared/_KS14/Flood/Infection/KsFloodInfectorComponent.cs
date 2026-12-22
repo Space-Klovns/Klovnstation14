@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Damage;
 using Content.Shared.Humanoid.Prototypes;
 using Robust.Shared.Audio;
@@ -110,13 +111,13 @@ public sealed partial class KsFloodInfectorComponent : Component
     public float ReanimateRange = 2f;
 
     /// <summary>
-    /// What hosts of particular species turn into.
+    /// How the forms made from hosts of particular species look.
     /// </summary>
     [DataField, Access(typeof(KsSharedFloodInfectorSystem), Other = AccessPermissions.ReadExecute)]
-    public Dictionary<ProtoId<SpeciesPrototype>, EntProtoId> SpeciesForms = new();
+    public Dictionary<ProtoId<SpeciesPrototype>, KsFloodLook> SpeciesLooks = new();
 
     /// <summary>
-    /// What any other humanoid turns into.
+    /// What a humanoid host turns into.
     /// </summary>
     [DataField(required: true)]
     public EntProtoId HumanoidForm;

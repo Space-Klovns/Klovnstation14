@@ -18,6 +18,10 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodVisibilitySystem))]
 public sealed class KsFloodExposureTest : GameTest
 {
+    // Dirty, so that each case gets a new session: PVS keeps what it last sent to one while it is switched off, and
+    // asserts on the entities deleted since when it is switched on again.
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
     private const string Human = "MobHuman";
     private const string Form = "KsFloodConstructor";
     private const string Scout = "KsFloodScout";

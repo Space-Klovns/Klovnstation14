@@ -30,6 +30,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
+    [Dependency] private EntityQuery<KsFloodLookComponent> _lookQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
 
     [SubscribeLocalEvent]
@@ -161,4 +162,25 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     /// </summary>
     public void SetHostBonus(Entity<KsFloodFormComponent> entity, bool hostBonus)
         => entity.Comp.HostBonus = hostBonus;
+
+    /// <summary>
+    /// Gives a form the look of the body it was made from. Does nothing to forms that all look the same.
+    /// </summary>
+    public void SetLook(Entity<KsFloodLookComponent?> entity, KsFloodLook look)
+    {
+        if (!_lookQuery.Resolve(ref entity, logMissing: false))
+            return;
+
+        entity.Comp!.Look = look;
+        Dirty(entity);
+    }
+
+    /// <summary>
+    /// Gives a form the look of another.
+    /// </summary>
+    public void CopyLook(EntityUid sourceUid, EntityUid targetUid)
+    {
+        if (_lookQuery.TryComp(sourceUid, out var sourceComponent))
+            SetLook(targetUid, sourceComponent.Look);
+    }
 }

@@ -152,8 +152,12 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
 
         // The buckle system can't be told who latched, as it wants its users to have hands. Its own sound would then
         // reach a player twice: from their client, and from the server.
-        BuckleSystem.KsSilenceBuckling((targetUid, EnsureComp<StrapComponent>(targetUid)));
-        if (!BuckleSystem.TryBuckle(entity.Owner, null, targetUid, popup: false))
+        // Put back straight after, as the host may have been something to sit on already.
+        var strap = (targetUid, EnsureComp<StrapComponent>(targetUid));
+        var buckleSound = BuckleSystem.KsSwapBuckleSound(strap, sound: null);
+        var buckled = BuckleSystem.TryBuckle(entity.Owner, null, targetUid, popup: false);
+        BuckleSystem.KsSwapBuckleSound(strap, buckleSound);
+        if (!buckled)
         {
             ClearHost(targetUid, entity);
             return false;

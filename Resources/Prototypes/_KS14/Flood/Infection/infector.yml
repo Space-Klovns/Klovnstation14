@@ -97,17 +97,32 @@
     biteDamage:
       types:
         Blunt: 10
-    speciesForms:
-      Arachnid: KsFloodCombatArachnid
-      Diona: KsFloodCombatDiona
-      Dwarf: KsFloodCombatDwarf
-      Gingerbread: KsFloodCombatGingerbread
-      Moth: KsFloodCombatMoth
-      Reptilian: KsFloodCombatReptilian
-      Skeleton: KsFloodCombatSkeleton
-      SlimePerson: KsFloodCombatSlimePerson
-      Vox: KsFloodCombatVox
-      Vulpkanin: KsFloodCombatVulpkanin
+    speciesLooks:
+      Arachnid:
+        color: "#BCA88B"
+        scale: 1.1,1.1
+      Diona:
+        color: "#8AB47C"
+        scale: 1.1,1.1
+      Dwarf:
+        color: "#C6AC87"
+        scale: 0.85,0.85
+      Gingerbread:
+        color: "#CB8F5D"
+        scale: 0.9,0.9
+      Moth:
+        color: "#D7C6AD"
+      Reptilian:
+        color: "#A8CF77"
+        scale: 1.05,1.05
+      Skeleton:
+        color: "#D8DBCD"
+      SlimePerson:
+        color: "#75CEB7"
+      Vox:
+        color: "#E0CA79"
+      Vulpkanin:
+        color: "#D9B69D"
     humanoidForm: KsFloodCombat
     animalForm: KsFloodCarrier
   - type: KsFloodInfectorSeek

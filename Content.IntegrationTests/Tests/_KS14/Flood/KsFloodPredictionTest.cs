@@ -325,6 +325,8 @@ public sealed class KsFloodSilencePrivacyTest : KsFloodActionTest
             other = SEntMan.SpawnAtPosition("KsFloodConstructor", position);
             networkOther = SEntMan.GetNetEntity(other);
             var forms = SEntMan.System<Content.Server._KS14.Flood.Forms.KsFloodFormSystem>();
+            // The hive restores silenced forms at its next update unless it is recovering.
+            SEntMan.System<Content.Server._KS14.Flood.Hive.KsFloodHiveSystem>().StartRecovery();
             forms.SetSilenced((SPlayer, SEntMan.GetComponent<KsFloodFormComponent>(SPlayer)), true);
             forms.SetSilenced((other, SEntMan.GetComponent<KsFloodFormComponent>(other)), true);
         });

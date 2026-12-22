@@ -175,10 +175,10 @@ public sealed class KsFloodBodyTest : GameTest
         Assert.That(ev.Handled, Is.True);
     }
 
-    [TestCase("MobMonkey", "KsFloodCombatMonkey")]
-    [TestCase("MobMonkeySyndicateAgent", "KsFloodCombatMonkey")]
-    [TestCase("MobHuman", "KsFloodCombat")]
-    public async Task MonkeysAreNotRecognisedByTheirAccent(string host, string form)
+    [TestCase("MobMonkey")]
+    [TestCase("MobMonkeySyndicateAgent")]
+    [TestCase("MobHuman")]
+    public async Task MonkeysAreNotRecognisedByTheirAccent(string host)
     {
         var map = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
@@ -192,8 +192,14 @@ public sealed class KsFloodBodyTest : GameTest
             else
                 SEntMan.AddComponent<MonkeyAccentComponent>(hostUid);
 
+            var look = isMonkey ? SComp<KsFloodHostFormComponent>(hostUid).Look : new KsFloodLook();
+            Assert.That(look, Is.Not.Null);
             Consume(SSpawnAtPosition(Infector, map.GridCoords), hostUid, reanimate: false);
-            Assert.That(SEntMan.GetComponent<MetaDataComponent>(FindForm(hostUid)).EntityPrototype?.ID, Is.EqualTo(form));
+
+            var formUid = FindForm(hostUid);
+            var formLook = SComp<KsFloodLookComponent>(formUid).Look;
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(formUid).EntityPrototype?.ID, Is.EqualTo(Combat.Id));
+            Assert.That((formLook.Color, formLook.Scale), Is.EqualTo((look.Color, look.Scale)));
         });
     }
 
