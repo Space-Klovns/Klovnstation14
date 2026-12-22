@@ -29,33 +29,14 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
     [Dependency] private EntityQuery<KsFloodSwarmComponent> _swarmQuery = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
     private readonly HashSet<Entity<KsFloodSwarmComponent>> _nearbySwarms = new();
-    private TimeSpan _nextUpdate;
 
-    public override void Initialize()
+    // By-value class events cannot use Entity<T> handlers (RA0054).
+    [SubscribeLocalEvent]
+    private void OnDamageChanged(EntityUid uid, KsFloodSwarmComponent component, DamageChangedEvent args)
     {
-        base.Initialize();
-
-        // A swarm loses its dead members before it does anything else.
-        UpdatesBefore.Add(typeof(KsFloodInfectorSystem));
-    }
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        if (_gameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
-        var query = EntityQueryEnumerator<KsFloodSwarmComponent>();
-        while (query.MoveNext(out var uid, out var swarmComponent))
-        {
-            if (_mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid))
-                Trim((uid, swarmComponent));
-        }
+        if (_mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid))
+            Trim((uid, component));
     }
 
     [SubscribeLocalEvent]
@@ -155,8 +136,8 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
         entity.Comp.Members += other.Comp.Members;
         QueueDel(other);
         _mobThresholdSystem.SetMobStateThreshold(entity, maximum, MobState.Dead);
+        // Trims the swarm if the pooled wounds amount to a member.
         _damageableSystem.SetDamage(entity.Owner, wounds);
-        Trim(entity);
         UpdateAppearance(entity);
     }
 
@@ -177,7 +158,7 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
         var lost = Math.Min(entity.Comp.Members - 1, (wounds / perMember).Int());
         entity.Comp.Members -= lost;
         // Remove the lost members' wounds before reducing the death threshold so the survivors never briefly enter
-        // the dead state.
+        // the dead state. This raises DamageChangedEvent again, which finds too few wounds left to trim.
         _damageableSystem.HealEvenly(entity.Owner, -(perMember * lost));
         _mobThresholdSystem.SetMobStateThreshold(entity, perMember * entity.Comp.Members, MobState.Dead);
         UpdateAppearance(entity);

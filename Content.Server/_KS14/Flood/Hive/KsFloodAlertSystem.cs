@@ -18,7 +18,7 @@ public sealed partial class KsFloodAlertSystem : EntitySystem
     {
         var state = _hiveSystem.GetState();
         var stage = state.Stage;
-        foreach (var (stationUid, carpetUid) in args.StationCarpet)
+        foreach (var stationUid in args.Stations)
         {
             var announcedStage = _stationAlertQuery.CompOrNull(stationUid)?.AnnouncedStage ?? 0;
             if (stage <= announcedStage)
@@ -26,7 +26,7 @@ public sealed partial class KsFloodAlertSystem : EntitySystem
 
             EnsureComp<KsFloodStationAlertComponent>(stationUid).AnnouncedStage = stage;
             _chatSystem.DispatchStationAnnouncement(
-                carpetUid,
+                stationUid,
                 Loc.GetString(state.Stages[stage - 1].Announcement),
                 Loc.GetString(Sender),
                 colorOverride: Color.Orange);

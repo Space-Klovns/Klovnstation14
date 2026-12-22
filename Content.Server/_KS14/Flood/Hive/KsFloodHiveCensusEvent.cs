@@ -8,7 +8,7 @@ namespace Content.Server._KS14.Flood.Hive;
 /// <param name="Infectors">Living infectors that no player controls.</param>
 /// <param name="Growing">Growths that will release a carrier.</param>
 /// <param name="Carpet">Carpet tiles, on stations and elsewhere.</param>
-/// <param name="StationCarpet">One carpet tile of every station that has any.</param>
+/// <param name="Stations">Every station with carpet.</param>
 [ByRefEvent]
 public readonly record struct KsFloodHiveCensusEvent(
     int Living,
@@ -16,4 +16,4 @@ public readonly record struct KsFloodHiveCensusEvent(
     int Infectors,
     int Growing,
     int Carpet,
-    IReadOnlyDictionary<EntityUid, EntityUid> StationCarpet);
+    IReadOnlySet<EntityUid> Stations);

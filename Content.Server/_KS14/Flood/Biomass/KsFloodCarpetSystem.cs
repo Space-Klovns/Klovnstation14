@@ -1,61 +1,19 @@
 using Content.Shared._KS14.Flood.Biomass;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Random;
-using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
 /// <summary>
-/// Spreads carpet.
+/// Lays carpet, and keeps track of which grid and which seed each tile of it belongs to.
 /// </summary>
 public sealed partial class KsFloodCarpetSystem : KsSharedFloodCarpetSystem
 {
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private KsFloodBiomassSystem _biomassSystem = default!;
     [Dependency] private KsFloodBuildingSystem _buildingSystem = default!;
+    [Dependency] private EntityQuery<KsFloodCarpetGridComponent> _carpetGridQuery = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    // Spreading spawns carpet, so it has to wait until carpet is no longer being enumerated.
-    private readonly List<Entity<KsFloodCarpetComponent>> _spreadingSeeds = new();
     private readonly HashSet<Entity<KsFloodCarpetComponent>> _nearbyCarpet = new();
-
-    private TimeSpan _nextUpdate;
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        if (_gameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
-        _spreadingSeeds.Clear();
-        var query = EntityQueryEnumerator<KsFloodCarpetComponent>();
-        while (query.MoveNext(out var uid, out var carpetComponent))
-        {
-            if (EntityManager.IsQueuedForDeletion(uid))
-                continue;
-
-            if (carpetComponent.Seed is { } seedUid)
-            {
-                if (TerminatingOrDeleted(seedUid))
-                    QueueDel(uid);
-            }
-            else if (_gameTiming.CurTime >= carpetComponent.NextSpread && _biomassSystem.IsSupported(uid))
-            {
-                _spreadingSeeds.Add((uid, carpetComponent));
-            }
-        }
-
-        foreach (var seed in _spreadingSeeds)
-        {
-            ScheduleSpread(seed);
-            SpreadFromSeed(seed);
-        }
-    }
 
     /// <summary>
     /// Whether there are at least a number of carpet tiles around an entity.
@@ -81,66 +39,60 @@ public sealed partial class KsFloodCarpetSystem : KsSharedFloodCarpetSystem
         }
     }
 
-    [SubscribeLocalEvent]
-    private void OnMapInit(Entity<KsFloodCarpetComponent> entity, ref MapInitEvent args)
-        => ScheduleSpread(entity);
-
-    private void ScheduleSpread(Entity<KsFloodCarpetComponent> entity)
-        => entity.Comp.NextSpread = _gameTiming.CurTime +
-                                    _random.Next(entity.Comp.MinSpreadInterval, entity.Comp.MaxSpreadInterval);
-
     /// <summary>
-    /// Lays one tile of carpet at the edge of a seed's patch. Only walks the connected tiles that belong to the seed,
-    /// so a wall or a gap in the carpet keeps it from reaching the other side of a bulkhead.
+    /// Makes carpet part of a seed's patch, so that it dies with the seed.
     /// </summary>
-    private void SpreadFromSeed(Entity<KsFloodCarpetComponent> seed)
+    public void SetSeed(EntityUid carpetUid, Entity<KsFloodCarpetComponent> seed)
     {
-        var transformComponent = Transform(seed);
-        if (transformComponent.GridUid is not { } gridUid || !GridQuery.TryComp(gridUid, out var gridComponent))
+        CarpetQuery.Comp(carpetUid).Seed = seed;
+        seed.Comp.Patch.Add(carpetUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStartup(Entity<KsFloodCarpetComponent> entity, ref ComponentStartup args)
+    {
+        // Only carpet from a saved map has a seed this early.
+        if (entity.Comp.Seed is not { } seedUid)
             return;
 
-        var origin = MapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-        var radius = seed.Comp.SpreadRadius;
-        var neighbours = KsSharedFloodBuildingSystem.Neighbours;
-        var start = _random.Next(neighbours.Length);
-        var visited = new HashSet<Vector2i> { Vector2i.Zero };
-        var frontier = new Queue<Vector2i>();
-        frontier.Enqueue(Vector2i.Zero);
-        while (frontier.TryDequeue(out var current))
-        {
-            for (var i = 0; i < neighbours.Length; i++)
-            {
-                var offset = current + neighbours[(start + i) % neighbours.Length];
-                if (Math.Abs(offset.X) > radius || Math.Abs(offset.Y) > radius || !visited.Add(offset))
-                    continue;
+        if (CarpetQuery.TryComp(seedUid, out var seedComponent))
+            seedComponent.Patch.Add(entity);
+        else
+            QueueDel(entity);
+    }
 
-                if (IsPatchTile((gridUid, gridComponent), origin + offset, seed))
-                {
-                    frontier.Enqueue(offset);
-                }
-                else if (_buildingSystem.TryBuild(seed, CarpetPrototype, offset, out var carpetUid))
-                {
-                    CarpetQuery.Comp(carpetUid.Value).Seed = seed;
-                    return;
-                }
-            }
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<KsFloodCarpetComponent> entity, ref ComponentShutdown args)
+    {
+        if (Transform(entity).GridUid is { } gridUid)
+            RemoveFromGrid(entity, gridUid);
+
+        if (CarpetQuery.TryComp(entity.Comp.Seed, out var seedComponent))
+            seedComponent.Patch.Remove(entity);
+
+        foreach (var carpetUid in entity.Comp.Patch)
+        {
+            if (!TerminatingOrDeleted(carpetUid))
+                QueueDel(carpetUid);
         }
     }
 
-    /// <summary>
-    /// Whether a tile has carpet of a seed's patch, and nothing that keeps the patch from growing across it.
-    /// </summary>
-    private bool IsPatchTile(Entity<MapGridComponent> grid, Vector2i tile, EntityUid seedUid)
+    [SubscribeLocalEvent]
+    private void OnAnchorStateChanged(Entity<KsFloodCarpetComponent> entity, ref AnchorStateChangedEvent args)
     {
-        var isPatch = false;
-        foreach (var anchoredUid in MapSystem.GetAnchoredEntities(grid, grid.Comp, tile))
-        {
-            if (_buildingSystem.BlocksGrowth(anchoredUid))
-                return false;
+        // Still the old grid if the carpet is on its way off it.
+        if (args.Transform.GridUid is not { } gridUid)
+            return;
 
-            isPatch |= CarpetQuery.TryComp(anchoredUid, out var carpetComponent) && carpetComponent.Seed == seedUid;
-        }
+        if (args.Anchored)
+            EnsureComp<KsFloodCarpetGridComponent>(gridUid).Carpet.Add(entity);
+        else
+            RemoveFromGrid(entity, gridUid);
+    }
 
-        return isPatch;
+    private void RemoveFromGrid(EntityUid uid, EntityUid gridUid)
+    {
+        if (_carpetGridQuery.TryComp(gridUid, out var carpetGridComponent))
+            carpetGridComponent.Carpet.Remove(uid);
     }
 }

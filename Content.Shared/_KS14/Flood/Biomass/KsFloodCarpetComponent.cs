@@ -1,11 +1,9 @@
-using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
-
 namespace Content.Shared._KS14.Flood.Biomass;
 
 /// <summary>
 /// Flood tissue that covers the floor. Carpet that a form or a growth laid is a seed, and spreads by itself.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent]
 [Access(typeof(KsSharedFloodCarpetSystem))]
 public sealed partial class KsFloodCarpetComponent : Component
 {
@@ -16,10 +14,10 @@ public sealed partial class KsFloodCarpetComponent : Component
     public EntityUid? Seed;
 
     /// <summary>
-    /// When a seed next spreads.
+    /// The carpet that spread from this seed. The reverse of <see cref="Seed"/>, which is what a map saves.
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextSpread;
+    [ViewVariables(VVAccess.ReadOnly)]
+    public HashSet<EntityUid> Patch = new();
 
     /// <summary>
     /// The least time between two spreads of a seed.

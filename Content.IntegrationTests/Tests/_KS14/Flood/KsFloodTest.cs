@@ -633,11 +633,8 @@ public sealed class KsFloodTest : GameTest
             Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth * 2));
             Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(unitHealth * 0.4f));
             damage.SetDamage(swarm, new DamageSpecifier { DamageDict = { ["Blunt"] = unitHealth } });
-        });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate);
-        await Server.WaitAssertion(() =>
-        {
+            // At once, not on some later update.
             Assert.That(SComp<KsFloodSwarmComponent>(swarm).Members, Is.EqualTo(1));
             Assert.That(thresholds.GetThresholdForState(swarm, MobState.Dead), Is.EqualTo(unitHealth));
             Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(FixedPoint2.Zero));

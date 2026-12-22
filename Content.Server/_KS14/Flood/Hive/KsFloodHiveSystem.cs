@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server.Station.Systems;
@@ -141,11 +142,11 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
     private void TakeCensus()
     {
         var (living, units, infectors) = CountForms();
-        var stationCarpet = new Dictionary<EntityUid, EntityUid>();
-        var carpet = CountCarpet(stationCarpet);
+        var stations = new HashSet<EntityUid>();
+        var carpet = CountCarpet(stations);
         RaiseStage(carpet);
 
-        var ev = new KsFloodHiveCensusEvent(living, units, infectors, CountGrowths(), carpet, stationCarpet);
+        var ev = new KsFloodHiveCensusEvent(living, units, infectors, CountGrowths(), carpet, stations);
         RaiseLocalEvent(ref ev);
     }
 
@@ -181,18 +182,18 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         return (living, units, infectors);
     }
 
-    private int CountCarpet(Dictionary<EntityUid, EntityUid> stationCarpet)
+    private int CountCarpet(HashSet<EntityUid> stations)
     {
         var total = 0;
-        var query = EntityQueryEnumerator<KsFloodCarpetComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        var query = EntityQueryEnumerator<KsFloodCarpetGridComponent>();
+        while (query.MoveNext(out var gridUid, out var carpetGridComponent))
         {
-            if (!transformComponent.Anchored || EntityManager.IsQueuedForDeletion(uid))
+            if (carpetGridComponent.Carpet.Count == 0)
                 continue;
 
-            total++;
-            if (_stationSystem.GetOwningStation(uid, transformComponent) is { } stationUid)
-                stationCarpet.TryAdd(stationUid, uid);
+            total += carpetGridComponent.Carpet.Count;
+            if (_stationSystem.GetOwningStation(gridUid) is { } stationUid)
+                stations.Add(stationUid);
         }
 
         return total;
