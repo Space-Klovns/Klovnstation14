@@ -27,6 +27,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 {
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
@@ -152,7 +153,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         var query = EntityQueryEnumerator<MobStateComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (_infectorSystem.IsAvailableCorpse(uid))
+            if (_infectorSystem.IsAvailableCorpse(uid) && _conversionSystem.CanConvert(uid))
                 _corpses.Add(uid);
         }
     }
@@ -195,6 +196,24 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             entity.Comp.VisibleThreats.Add(targetUid);
             _threatVotes[targetUid] = _threatVotes.GetValueOrDefault(targetUid) + 1;
         }
+    }
+
+    /// <summary>
+    /// Whether a living enemy is within range of a form with nothing in between.
+    /// </summary>
+    public bool HasReachableThreat(EntityUid uid, float range)
+    {
+        _nearbyThreats.Clear();
+        _factionSystem.GetNearbyHostiles((uid, null, null), range, _nearbyThreats);
+        foreach (var targetUid in _nearbyThreats)
+        {
+            if (_formSystem.IsLiving(targetUid) && !HasComp<KsFloodFormComponent>(targetUid) &&
+                !_containerSystem.IsEntityOrParentInContainer(targetUid) &&
+                _interactionSystem.InRangeUnobstructed(uid, targetUid, range))
+                return true;
+        }
+
+        return false;
     }
 
     private bool IsVisibleThreat(Entity<KsFloodAssignmentComponent> entity, EntityUid targetUid)

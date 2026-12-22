@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Carrier;
+using Content.Server._KS14.Flood.Npc.Abilities;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
@@ -224,5 +226,30 @@ public sealed class KsFloodCarrierTest : GameTest
             Assert.That(growth.Warned, Is.False);
             Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(119, 120));
         });
+    }
+
+    [Test]
+    public async Task AiCarrierRupturesAsSoonAsItsTargetIsInReach()
+    {
+        var map = await Pair.CreateTestMap();
+        // Several times, so that it can't be down to when some slower check happened to run.
+        for (var i = 0; i < 3; i++)
+        {
+            EntityUid carrier = default;
+            await Server.WaitPost(() =>
+            {
+                var target = SSpawnAtPosition(Human, map.GridCoords);
+                carrier = SSpawnAtPosition(Carrier, map.GridCoords);
+                var npc = SEntMan.System<NPCSystem>();
+                npc.SleepNPC(carrier);
+                npc.SetBlackboard(carrier, SComp<KsFloodAutoRuptureComponent>(carrier).TargetKey, target);
+            });
+
+            await Pair.RunTicksSync(2);
+            await Server.WaitAssertion(() =>
+                Assert.That(SEntMan.EntityExists(carrier) && !SEntMan.IsQueuedForDeletion(carrier), Is.False,
+                    "The carrier let its target stand beside it."));
+            await Pair.RunTicksSync(3);
+        }
     }
 }

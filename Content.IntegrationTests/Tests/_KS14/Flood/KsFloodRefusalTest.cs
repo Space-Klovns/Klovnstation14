@@ -3,12 +3,20 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.Popups;
 using Content.Server.Gravity;
+using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
+using Content.Shared.Alert;
+using Content.Shared.Buckle;
+using Content.Shared.Buckle.Components;
 using Content.Shared.Gravity;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
 using Content.Shared.Pointing;
 using Robust.Shared;
@@ -238,5 +246,49 @@ public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
         await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsFloodSporeTrapComponent>(trap).BurstAt, Is.Not.Null));
         await Client.WaitAssertion(() => Assert.That(CountPopups("ks-flood-spores-swelling"), Is.EqualTo(1)));
         await Client.WaitPost(() => config.SetCVar(CVars.NetPredictTickBias, oldBias));
+    }
+}
+
+[TestOf(typeof(KsSharedFloodInfectorSystem))]
+public sealed class KsFloodLetGoTest : KsFloodFeedbackTest
+{
+    protected override string PlayerPrototype => "KsFloodInfector";
+
+    [Test]
+    public async Task PlayerIsToldTheHiveIsFullAndCanLetGo()
+    {
+        var hive = SEntMan.System<KsFloodHiveSystem>();
+        var infectorComponent = SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer);
+        var oldCap = 0;
+        await Server.WaitAssertion(() =>
+        {
+            var corpse = SEntMan.SpawnAtPosition("MobHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+            Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch((SPlayer, infectorComponent), corpse), Is.True);
+#pragma warning disable RA0002 // Fill the hive, and skip most of the conversion.
+            oldCap = hive.GetState().PopulationCap;
+            hive.GetState().PopulationCap = 0;
+            infectorComponent.ConvertAt = Server.Timing.CurTime;
+#pragma warning restore RA0002
+        });
+
+        await RunTicks(Server.Timing.TickRate);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CountPopups("ks-flood-conversion-held"), Is.EqualTo(1), "The player has to be told, once.");
+            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CPlayer), Is.True, "The player was made to let go.");
+            CEntMan.RaisePredictiveEvent(new ClickAlertEvent(CEntMan.GetComponent<StrapComponent>(
+                CEntMan.GetComponent<BuckleComponent>(CPlayer).BuckledTo!.Value).BuckledAlertType));
+            Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CPlayer), Is.False, "The client waited for the server.");
+        });
+
+        await RunTicks(15);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(infectorComponent.Host, Is.Null, "The player is trapped on the corpse.");
+#pragma warning disable RA0002
+            hive.GetState().PopulationCap = oldCap;
+#pragma warning restore RA0002
+        });
     }
 }

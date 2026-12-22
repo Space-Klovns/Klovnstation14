@@ -11,7 +11,9 @@ using Content.Shared.Examine;
 using Content.Shared.Jittering;
 using Content.Shared.Mobs;
 using Content.Shared.Popups;
+using Content.Shared.StatusEffect;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Infection;
 
@@ -28,33 +30,20 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private StatusEffectsSystem _statusEffectsSystem = default!;
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    /// <summary>
-    /// Outlasts <see cref="UpdateInterval"/>, so that a corpse jitters without a break.
-    /// </summary>
-    private static readonly TimeSpan JitterTime = UpdateInterval + TimeSpan.FromSeconds(0.1);
-
-    private TimeSpan _nextUpdate;
+    private static readonly ProtoId<StatusEffectPrototype> JitterEffect = "Jitter";
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (GameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = GameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
         while (query.MoveNext(out var uid, out var infectorComponent))
         {
-            if (!_formSystem.IsLiving(uid))
-                continue;
-
-            if (infectorComponent.Host is { } hostUid)
+            if (infectorComponent.Host is { } hostUid && _formSystem.IsLiving(uid))
                 Feed((uid, infectorComponent), hostUid);
         }
     }
@@ -89,7 +78,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             return;
 
         entity.Comp.Host = null;
-        entity.Comp.ConvertAt = null;
+        StopConverting(entity, args.Strap.Owner);
         entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.LatchCooldown;
         Dirty(entity);
         ClearHost(args.Strap.Owner, entity);
@@ -104,7 +93,10 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             return;
 
         if (TerminatingOrDeleted(entity))
+        {
+            StopConverting(entity, hostUid);
             ClearHost(hostUid, entity);
+        }
         else
             Detach(entity);
     }
@@ -179,21 +171,39 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         }
 
         var isDead = MobStateSystem.IsDead(hostUid);
-        if (isDead)
-        {
-            _jitteringSystem.DoJitter(hostUid, JitterTime, refresh: true,
-                entity.Comp.ConversionJitterAmplitude, entity.Comp.ConversionJitterFrequency);
-        }
-
         if (GameTiming.CurTime >= entity.Comp.NextBite)
             Bite(entity, hostUid, isDead);
 
-        if (!isDead || entity.Comp.ConvertAt is not { } convertAt || GameTiming.CurTime < convertAt ||
-            !_conversionSystem.CanConvert(hostUid))
+        if (!isDead || entity.Comp.ConvertAt is not { } convertAt || GameTiming.CurTime < convertAt)
             return;
+
+        if (!_conversionSystem.CanConvert(hostUid))
+        {
+            HoldConversion(entity);
+            return;
+        }
 
         Detach(entity);
         _conversionSystem.Convert(entity, hostUid);
+    }
+
+    /// <summary>
+    /// The hive has no room for another form. An autonomous infector goes to find something better to do, and a
+    /// player is told once that they may.
+    /// </summary>
+    private void HoldConversion(Entity<KsFloodInfectorComponent> entity)
+    {
+        if (_formSystem.IsAutonomous(entity))
+        {
+            Detach(entity);
+            return;
+        }
+
+        if (entity.Comp.ToldHiveFull)
+            return;
+
+        entity.Comp.ToldHiveFull = true;
+        _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-conversion-held"));
     }
 
     private void Bite(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid, bool isDead)
@@ -238,9 +248,27 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), host, host);
         }
 
+        StopConverting(entity, host);
+        if (isDead)
+        {
+            entity.Comp.ConvertAt = GameTiming.CurTime + entity.Comp.ConversionTime;
+            _jitteringSystem.DoJitter(host, entity.Comp.ConversionTime, refresh: true,
+                entity.Comp.ConversionJitterAmplitude, entity.Comp.ConversionJitterFrequency);
+        }
+
         entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
-        entity.Comp.ConvertAt = isDead ? GameTiming.CurTime + entity.Comp.ConversionTime : null;
         Dirty(entity);
+    }
+
+    private void StopConverting(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
+    {
+        entity.Comp.ToldHiveFull = false;
+        if (entity.Comp.ConvertAt == null)
+            return;
+
+        entity.Comp.ConvertAt = null;
+        if (!TerminatingOrDeleted(hostUid))
+            _statusEffectsSystem.TryRemoveStatusEffect(hostUid, JitterEffect);
     }
 
     private void Detach(Entity<KsFloodInfectorComponent> entity)
@@ -253,7 +281,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         if (entity.Comp.Host != null)
             ClearHost(hostUid, entity);
         entity.Comp.Host = null;
-        entity.Comp.ConvertAt = null;
+        StopConverting(entity, hostUid);
         Dirty(entity);
     }
 

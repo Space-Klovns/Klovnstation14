@@ -58,11 +58,11 @@ public sealed partial class KsFloodCoordinationSystem
     }
 
     /// <summary>
-    /// Whether a corpse is usable and no other infector holds a claim on it.
+    /// Whether a corpse is usable, the hive has room for what it would become, and no other infector holds a claim on it.
     /// </summary>
     public bool CanSeekCorpseFor(EntityUid infectorUid, EntityUid corpseUid)
     {
-        if (!_infectorSystem.IsAvailableCorpse(corpseUid))
+        if (!_infectorSystem.IsAvailableCorpse(corpseUid) || !_conversionSystem.CanConvert(corpseUid))
             return false;
 
         // The claimant may have been given something else to do since the pass that reserved it.

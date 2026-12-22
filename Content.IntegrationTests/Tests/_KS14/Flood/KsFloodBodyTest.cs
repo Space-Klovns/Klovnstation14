@@ -4,11 +4,14 @@ using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.Flood.Swarm;
+using Content.Server.Atmos.EntitySystems;
+using Content.Server.Speech.Components;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Actions;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -170,6 +173,63 @@ public sealed class KsFloodBodyTest : GameTest
         var ev = new KsFloodReanimateActionEvent { Performer = infectorUid };
         SEntMan.EventBus.RaiseLocalEvent(infectorUid, ev);
         Assert.That(ev.Handled, Is.True);
+    }
+
+    [TestCase("MobMonkey", "KsFloodCombatMonkey")]
+    [TestCase("MobMonkeySyndicateAgent", "KsFloodCombatMonkey")]
+    [TestCase("MobHuman", "KsFloodCombat")]
+    public async Task MonkeysAreNotRecognisedByTheirAccent(string host, string form)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var hostUid = SSpawnAtPosition(host, map.GridCoords);
+            // A monkey made sentient loses the accent, and a human can be cloned with it.
+            var isMonkey = host != Human;
+            Assert.That(SEntMan.HasComponent<MonkeyAccentComponent>(hostUid), Is.EqualTo(isMonkey));
+            if (isMonkey)
+                SEntMan.RemoveComponent<MonkeyAccentComponent>(hostUid);
+            else
+                SEntMan.AddComponent<MonkeyAccentComponent>(hostUid);
+
+            Consume(SSpawnAtPosition(Infector, map.GridCoords), hostUid, reanimate: false);
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(FindForm(hostUid)).EntityPrototype?.ID, Is.EqualTo(form));
+        });
+    }
+
+    private enum BodyChange { Evolve, Convert, Reanimate }
+
+    [Test]
+    public async Task ANewBodyStillBurns([Values] bool burning, [Values(0, 1, 2)] int change)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            const float stacks = 3f;
+            var flammables = SEntMan.System<FlammableSystem>();
+            var bodyChange = (BodyChange)change;
+            var oldUid = SSpawnAtPosition(bodyChange == BodyChange.Convert ? Human : Combat, map.GridCoords);
+            flammables.SetFireStacks(oldUid, stacks);
+            if (burning)
+                flammables.Ignite(oldUid, oldUid);
+            Assert.That(SComp<FlammableComponent>(oldUid).OnFire, Is.EqualTo(burning));
+
+            EntityUid newUid;
+            if (bodyChange == BodyChange.Evolve)
+            {
+                newUid = Evolve(oldUid, Stalker);
+            }
+            else
+            {
+                SEntMan.System<MobStateSystem>().ChangeMobState(oldUid, MobState.Dead);
+                Consume(SSpawnAtPosition(Infector, map.GridCoords), oldUid, bodyChange == BodyChange.Reanimate);
+                newUid = FindForm(oldUid);
+            }
+
+            var flammableComponent = SComp<FlammableComponent>(newUid);
+            Assert.That(flammableComponent.OnFire, Is.EqualTo(burning), "The new body put the fire out.");
+            Assert.That(flammableComponent.FireStacks, Is.EqualTo(stacks));
+        });
     }
 
     [Test]

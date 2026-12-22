@@ -3,8 +3,10 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Server._KS14.NPC.Utility;
+using Content.Server.NPC.Systems;
 using Content.Shared.Mobs.Components;
 using Content.Shared._KS14.Flood.Infection;
+using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
@@ -21,28 +23,30 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
+    [Dependency] private NPCSystem _npcSystem = default!;
+    [Dependency] private IRobustRandom _random = default!;
 
     private readonly HashSet<Entity<MobStateComponent>> _corpseCandidates = new();
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    private TimeSpan _nextUpdate;
+    // Infectors released together should not all look around on the same tick.
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsFloodInfectorSeekComponent> entity, ref MapInitEvent args)
+        => entity.Comp.NextSeek = NpcThrottle.Spread(_gameTiming.CurTime, entity.Comp.Interval, _random);
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (!NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
-            return;
-        var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
-        while (query.MoveNext(out var uid, out var infectorComponent))
+        var query = EntityQueryEnumerator<KsFloodInfectorSeekComponent, KsFloodInfectorComponent>();
+        while (query.MoveNext(out var uid, out var seekComponent, out var infectorComponent))
         {
-            if (infectorComponent.Host == null && _formSystem.IsLiving(uid))
-                SeekHost((uid, infectorComponent));
+            if (NpcThrottle.TryConsume(ref seekComponent.NextSeek, _gameTiming.CurTime, seekComponent.Interval) &&
+                infectorComponent.Host == null)
+                SeekHost((uid, infectorComponent), seekComponent);
         }
     }
 
-    private void SeekHost(Entity<KsFloodInfectorComponent> entity)
+    private void SeekHost(Entity<KsFloodInfectorComponent> entity, KsFloodInfectorSeekComponent seekComponent)
     {
         if (_gameTiming.CurTime < entity.Comp.NextBite || !_formSystem.CanAct(entity) ||
             !_formSystem.IsAutonomous(entity))
@@ -51,23 +55,37 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
         if (_infectorSystem.TryReanimate(entity))
             return;
 
+        // Its planner attacks a living enemy in reach, which comes before any corpse.
+        if (!HasEnemyInReach(entity, seekComponent) && TryLatchCorpse(entity, seekComponent))
+            return;
+
+        _swarmSystem.TryMerge(entity.Owner);
+    }
+
+    private bool HasEnemyInReach(EntityUid uid, KsFloodInfectorSeekComponent seekComponent)
+        => _npcSystem.TryGetNpc(uid, out var npcComponent) &&
+           npcComponent.Blackboard.TryGetValue<float>(seekComponent.EnemyReachKey, out var reach, EntityManager) &&
+           _coordinationSystem.HasReachableThreat(uid, reach);
+
+    private bool TryLatchCorpse(Entity<KsFloodInfectorComponent> entity, KsFloodInfectorSeekComponent seekComponent)
+    {
         // Pursue the hive assignment before trying any other nearby corpse.
         if (_coordinationSystem.TryGetAssignedCorpse(entity, out var assignedUid) &&
             _coordinationSystem.CanSeekCorpseFor(entity, assignedUid))
         {
             _infectorSystem.TryLatch(entity, assignedUid);
-            return;
+            return true;
         }
 
         // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
         _corpseCandidates.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.CorpseSearchRange, _corpseCandidates);
+        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, seekComponent.CorpseSearchRange, _corpseCandidates);
         foreach (var (corpseUid, _) in _corpseCandidates)
         {
             if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && _infectorSystem.TryLatch(entity, corpseUid))
-                return;
+                return true;
         }
 
-        _swarmSystem.TryMerge(entity.Owner);
+        return false;
     }
 }

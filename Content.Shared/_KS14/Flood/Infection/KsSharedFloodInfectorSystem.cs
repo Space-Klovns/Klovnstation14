@@ -12,6 +12,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Containers;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood.Infection;
@@ -31,6 +32,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
     [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
@@ -45,12 +47,13 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
             args.Cancelled = true;
     }
 
-    // The melee HTN's first task when buckled is to unbuckle itself. A latched infector must stay attached until
-    // resistance, death or cleanup.
+    // Only a player may let go. The melee HTN's first task when buckled is to unbuckle itself, and an autonomous
+    // infector must stay attached until resistance, death or cleanup.
     [SubscribeLocalEvent]
     private void OnHostUnstrapAttempt(Entity<KsFloodHostComponent> entity, ref UnstrapAttemptEvent args)
     {
-        if (args.Buckle.Owner == entity.Comp.Infector)
+        if (args.Buckle.Owner == entity.Comp.Infector &&
+            (args.User != entity.Comp.Infector || !_actorQuery.HasComp(entity.Comp.Infector)))
             args.Cancelled = true;
     }
 

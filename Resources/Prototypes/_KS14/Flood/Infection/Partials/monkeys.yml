@@ -1,0 +1,12 @@
+# Upstream's two monkeys share no parent of their own.
+- type: !PartialOnly entity
+  id: MobMonkey
+  components:
+  - type: KsFloodHostForm
+    form: KsFloodCombatMonkey
+
+- type: !PartialOnly entity
+  id: MobBaseSyndicateMonkey
+  components:
+  - type: KsFloodHostForm
+    form: KsFloodCombatMonkey

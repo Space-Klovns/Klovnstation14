@@ -1,6 +1,8 @@
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Hands.Systems;
 using Content.Server.Inventory;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Implants;
@@ -22,6 +24,7 @@ namespace Content.Server._KS14.Flood.Forms;
 public sealed partial class KsFloodBodySystem : EntitySystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
+    [Dependency] private FlammableSystem _flammableSystem = default!;
     [Dependency] private HandsSystem _handsSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
@@ -33,9 +36,10 @@ public sealed partial class KsFloodBodySystem : EntitySystem
     [Dependency] private SharedStorageSystem _storageSystem = default!;
     [Dependency] private SharedSubdermalImplantSystem _implantSystem = default!;
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
+    [Dependency] private EntityQuery<FlammableComponent> _flammableQuery = default!;
 
     /// <summary>
-    /// Swaps a body for a new form, which takes over its mind and implants. Everything it wore or held is dropped.
+    /// Swaps a body for a new form, which takes over its mind, implants and fire. Everything it wore or held is dropped.
     /// </summary>
     /// <param name="prepare">Sets up the new body before the mind moves in. The old one still exists.</param>
     /// <returns>The new form.</returns>
@@ -54,6 +58,7 @@ public sealed partial class KsFloodBodySystem : EntitySystem
             _handsSystem.TryDrop(original, item, checkActionBlocker: false);
 
         TransferImplants(original, next);
+        CarryFire(original, next);
         prepare((next, nextForm));
 
         if (_mindSystem.TryGetMind(original, out var mindId, out var mind))
@@ -96,6 +101,18 @@ public sealed partial class KsFloodBodySystem : EntitySystem
 
         var scale = (float)health.Value / (float)previousHealth.Value;
         _damageableSystem.SetDamage(next, _damageableSystem.GetPositiveDamage((original, damageableComponent)) * scale);
+    }
+
+    // A new body is no way to put out a fire.
+    private void CarryFire(EntityUid original, EntityUid next)
+    {
+        if (!_flammableQuery.TryComp(original, out var previousFlammable) ||
+            !_flammableQuery.TryComp(next, out var flammableComponent))
+            return;
+
+        _flammableSystem.SetFireStacks(next, previousFlammable.FireStacks, flammableComponent);
+        if (previousFlammable.OnFire)
+            _flammableSystem.Ignite(next, original, flammableComponent);
     }
 
     private void TransferImplants(EntityUid original, EntityUid next)

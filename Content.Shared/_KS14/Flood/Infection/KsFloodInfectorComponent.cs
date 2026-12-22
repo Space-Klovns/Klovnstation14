@@ -38,16 +38,16 @@ public sealed partial class KsFloodInfectorComponent : Component
     public TimeSpan? ConvertAt;
 
     /// <summary>
+    /// Whether its player already knows that the hive has no room for what this host would become.
+    /// </summary>
+    [DataField]
+    public bool ToldHiveFull;
+
+    /// <summary>
     /// How close a body must be to latch onto it.
     /// </summary>
     [DataField]
     public float LatchRange = 1.5f;
-
-    /// <summary>
-    /// How close a corpse must be for an autonomous infector to latch onto it without having been assigned it.
-    /// </summary>
-    [DataField]
-    public float CorpseSearchRange = 1.4f;
 
     /// <summary>
     /// How long after coming off a host it can latch again.
@@ -108,12 +108,6 @@ public sealed partial class KsFloodInfectorComponent : Component
     /// </summary>
     [DataField, Access(typeof(KsSharedFloodInfectorSystem), Other = AccessPermissions.ReadExecute)]
     public Dictionary<ProtoId<SpeciesPrototype>, EntProtoId> SpeciesForms = new();
-
-    /// <summary>
-    /// What monkeys turn into.
-    /// </summary>
-    [DataField(required: true)]
-    public EntProtoId MonkeyForm;
 
     /// <summary>
     /// What any other humanoid turns into.

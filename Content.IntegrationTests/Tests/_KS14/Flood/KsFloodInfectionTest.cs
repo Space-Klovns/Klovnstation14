@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
@@ -15,6 +16,7 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Implants;
+using Content.Shared.Jittering;
 using Content.Shared.Implants.Components;
 using Content.Shared.Radio.Components;
 using Content.Shared.Storage;
@@ -346,5 +348,112 @@ public sealed class KsFloodInfectionTest : GameTest
             Assert.That(damage.GetPositiveDamage((swarm, SComp<DamageableComponent>(swarm))).GetTotal(), Is.EqualTo(FixedPoint2.Zero));
             Assert.That(SEntMan.System<MobStateSystem>().IsAlive(swarm), Is.True);
         });
+    }
+
+    [Test]
+    public async Task AiInfectorLetsGoWhileTheHiveIsFull()
+    {
+        var map = await Pair.CreateTestMap();
+        var hive = SEntMan.System<KsFloodHiveSystem>();
+        EntityUid corpse = default;
+        EntityUid infector = default;
+        var oldCap = 0;
+        await Server.WaitPost(() =>
+        {
+            corpse = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+            infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse));
+            Assert.That(SEntMan.HasComponent<JitteringComponent>(corpse), Is.True, "The corpse lies still.");
+#pragma warning disable RA0002 // Fill the hive, and skip most of the conversion.
+            oldCap = hive.GetState().PopulationCap;
+            hive.GetState().PopulationCap = 0;
+            SComp<KsFloodInfectorComponent>(infector).ConvertAt = Server.Timing.CurTime;
+#pragma warning restore RA0002
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null, "It stayed on a corpse it can't convert.");
+            Assert.That(SEntMan.HasComponent<JitteringComponent>(corpse), Is.False, "The corpse went on jittering.");
+        });
+
+        var pause = (int)((SComp<KsFloodInfectorComponent>(infector).LatchCooldown.TotalSeconds + 1) * Server.Timing.TickRate);
+        await Pair.RunTicksSync(pause);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null, "It went back to a corpse it can't convert.");
+#pragma warning disable RA0002
+            hive.GetState().PopulationCap = oldCap;
+#pragma warning restore RA0002
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse), "It ignores the corpse now that there is room."));
+    }
+
+    [Test]
+    public async Task AiInfectorLeavesACorpseWhileAnEnemyIsBesideIt()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid enemy = default;
+        EntityUid corpse = default;
+        EntityUid infector = default;
+        await Server.WaitPost(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            enemy = SSpawnAtPosition(Human, center);
+            corpse = SSpawnAtPosition(Human, center);
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+            infector = SSpawnAtPosition(Infector, center);
+            // Only what it does by itself, without its planner attacking the enemy.
+            SEntMan.System<NPCSystem>().SleepNPC(infector);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null, "It latched onto a corpse beside a living enemy.");
+            SEntMan.DeleteEntity(enemy);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Server.WaitAssertion(() => Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse)));
+    }
+
+    [Test]
+    public async Task BitesKeepToTheirInterval()
+    {
+        var map = await Pair.CreateTestMap();
+        var interval = TimeSpan.FromSeconds(0.1);
+        const int bites = 6;
+        EntityUid human = default;
+        await Server.WaitAssertion(() =>
+        {
+            human = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
+            var infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
+            SEntMan.RemoveComponent<HTNComponent>(infector);
+            var infectorComponent = SComp<KsFloodInfectorComponent>(infector);
+#pragma warning disable RA0002
+            infectorComponent.BiteInterval = interval;
+            infectorComponent.BiteDamage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1 } };
+#pragma warning restore RA0002
+            Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch((infector, infectorComponent), human), Is.True);
+        });
+
+        // Each bite may land a tick late.
+        await Pair.RunTicksSync((int)(bites * (interval.TotalSeconds * Server.Timing.TickRate + 1)) + 1);
+        await Server.WaitAssertion(() =>
+            Assert.That((float)SEntMan.System<DamageableSystem>()
+                    .GetPositiveDamage((human, SComp<DamageableComponent>(human))).DamageDict["Blunt"],
+                Is.GreaterThanOrEqualTo(bites), "Bites came late."));
     }
 }

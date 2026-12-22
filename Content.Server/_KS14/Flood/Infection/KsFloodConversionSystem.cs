@@ -1,6 +1,5 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
-using Content.Server.Speech.Components;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
@@ -29,7 +28,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private EntityQuery<HumanoidProfileComponent> _humanoidQuery = default!;
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
-    [Dependency] private EntityQuery<MonkeyAccentComponent> _monkeyQuery = default!;
+    [Dependency] private EntityQuery<KsFloodHostFormComponent> _hostFormQuery = default!;
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
 
@@ -107,12 +106,12 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
 
     private EntProtoId GetConvertedForm(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
+        if (_hostFormQuery.TryComp(hostUid, out var hostFormComponent))
+            return hostFormComponent.Form;
+
         var isHumanoid = _humanoidQuery.TryComp(hostUid, out var humanoidComponent);
         if (isHumanoid && entity.Comp.SpeciesForms.TryGetValue(humanoidComponent!.Species, out var speciesForm))
             return speciesForm;
-
-        if (_monkeyQuery.HasComp(hostUid))
-            return entity.Comp.MonkeyForm;
 
         return isHumanoid ? entity.Comp.HumanoidForm : entity.Comp.AnimalForm;
     }

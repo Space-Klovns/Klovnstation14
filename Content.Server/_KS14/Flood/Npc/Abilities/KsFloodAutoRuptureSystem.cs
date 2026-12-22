@@ -1,4 +1,3 @@
-using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Carrier;
@@ -8,7 +7,6 @@ using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
-using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
 
@@ -17,7 +15,6 @@ namespace Content.Server._KS14.Flood.Npc.Abilities;
 /// </summary>
 public sealed partial class KsFloodAutoRuptureSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private KsFloodCarrierSystem _carrierSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
@@ -26,16 +23,11 @@ public sealed partial class KsFloodAutoRuptureSystem : EntitySystem
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    private TimeSpan _nextUpdate;
-
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (!NpcThrottle.TryConsume(ref _nextUpdate, _gameTiming.CurTime, UpdateInterval))
-            return;
+        // Every tick, or a target could run past unharmed.
         var query = EntityQueryEnumerator<KsFloodAutoRuptureComponent, KsFloodCarrierComponent>();
         while (query.MoveNext(out var uid, out var autoRuptureComponent, out var carrierComponent))
         {

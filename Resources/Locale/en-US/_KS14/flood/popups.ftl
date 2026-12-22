@@ -1,6 +1,7 @@
 ks-flood-lost = The overseer has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
 ks-flood-recovered = Your voice returns to the chorus. A constructor can become the next overseer.
 ks-flood-latched = An infector has latched onto you! Use Shake off infector to dislodge it.
+ks-flood-conversion-held = The hive can't sustain another form. You can wait for room, or unbuckle to let go of this body.
 ks-flood-warning = The growth shudders. Something is about to emerge!
 ks-flood-spores-swelling = The spore cluster swells underfoot!
 ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
