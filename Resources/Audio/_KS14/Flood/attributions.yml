@@ -1,4 +1,4 @@
 - files: ["bite.ogg", "burst.ogg", "join.ogg"]
   license: "CC-BY-SA-3.0"
-  copyright: "HaloSpaceStation13 via SurfShack13 PR 404, converted to mono. From flood_idle_combat.melee1.ogg, infector_die1.ogg and flood_infect_gravemind.ogg."
+  copyright: "By HaloSpaceStation13 contributors (Cael_Aislinn, X0-11, Kendel Vendettie, lambsie11, YourPalHolidays, BDpuffy420), from https://github.com/HaloSpaceStation/HaloSpaceStation13/tree/bbb7a8406c16e818e081e049e96afd0e6576016e, taken via SurfShack13 and converted to mono. From flood_idle_combat.melee1.ogg, infector_die1.ogg and flood_infect_gravemind.ogg. The original author is unconfirmed: the file names resemble Halo game asset names."
   source: "https://github.com/305MISTERWORLDWIDE/SurfShack13/tree/1a09c8f49a888534bf20d723862a4330e9fc5b7f/sound/flood"

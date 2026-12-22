@@ -12,7 +12,9 @@
   </Box>
   Attack to latch on. A living host takes repeated bites and can use [bold]Shake off infector[/bold]. Converting a corpse takes several uninterrupted seconds. Reviving the victim resets that countdown. You can travel between unwelded vents on the same pipe network from the vent’s context menu.
 
-  Humanoids and monkeys become combat forms, with appearances based on their species. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. AI prefers effective melee weapons, then grenades, then guns over fists. Flood can pry normal doors using the context menu; idle combat forms may attack windows. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit.
+  Humanoids and monkeys become combat forms, with appearances based on their species. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. AI prefers effective melee weapons, then grenades, then guns over fists. Flood can pry normal doors using the context menu; idle combat forms may attack windows. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit. A merged swarm spends only one of its members on each conversion or reanimation.
+
+  A converted player keeps playing in the new form. If you control an infector and the new body has no one in it, you take it over.
 
   ## Building the hive
   <Box>
@@ -20,18 +22,18 @@
     <GuideEntityEmbed Entity="KsFloodCarrier"/>
     <GuideEntityEmbed Entity="KsFloodGrowth"/>
   </Box>
-  Evolve a combat form into a constructor to grow carpet, barriers, doors and spore traps beneath you. Constructors can also spawn infectors. Flood heal on carpet. A cluster swells when a crew member steps on it. Get clear before the swarm emerges.
+  Evolve a combat form into a constructor to grow carpet, barriers, doors and spore traps beneath you. Constructors can also spawn infectors. Combat forms and constructors can reshape themselves into carriers. Flood heal on carpet. A cluster swells when a crew member steps on it. Get clear before the swarm emerges.
 
-  The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, combat forms can evolve into a faster stalker at stage one or a tougher vanguard at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
+  The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, a basic combat form that has not yet evolved can become a faster stalker at stage one or a tougher vanguard at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
 
-  A carrier bursts when it strikes, dies or uses its release action. If you control it, you become an infector. A growth releases carriers periodically. [bold]II[/bold] means production is paused. Examine it for the reason. Move allied units away if the nest is crowded.
+  A carrier bursts when it strikes, dies or uses its release action. One without a player also bursts when it gets close to prey. A carrier that is gibbed or destroyed outright releases nothing. If you control it when it bursts, you become an infector. A growth releases carriers periodically. [bold]II[/bold] means production is paused. Examine it for the reason. Move allied units away if the nest is crowded.
 
   ## Leading the hive
   <GuideEntityEmbed Entity="KsFloodOverseer"/>
-  Stand on carpet and toggle overseer view. Use movement keys to scout across connected carpet. Your body remains behind and needs protection. Use [bold]Direct the hive[/bold] on a floor to rally nearby AI, or on a crew member to attack. Toggle again to return.
+  Stand on carpet and toggle overseer view. Use movement keys to scout across connected carpet. Your body remains behind and needs protection. While you are looking, your abilities act where the view is, not where your body stands. Use [bold]Direct the hive[/bold] on a floor to rally nearby AI, or on a crew member to attack. Toggle again to return.
 
-  The overseer can grow nests and create constructors and infectors. Edit the directive in Hive status to coordinate the team. If the overseer dies, the chorus falls silent and the Flood move sluggishly for several minutes. A constructor can assume leadership when the chorus returns.
+  The overseer can grow nests and create constructors and infectors. Edit the directive in Hive status to coordinate the team. If the overseer dies or is destroyed, the chorus falls silent and the Flood move sluggishly for several minutes. A constructor can assume leadership when the chorus returns.
 
   ## Fighting the Flood
-  Keep bodies away from infectors. Burn carpet and growths, weld vents and watch for swelling clusters. A growth gives a warning before it releases a carrier.
+  Keep bodies away from infectors. Burn carpet and growths, weld vents and watch for swelling clusters. Fire is twice as harmful to the Flood. A growth gives a warning before it releases a carrier.
 </Document>
