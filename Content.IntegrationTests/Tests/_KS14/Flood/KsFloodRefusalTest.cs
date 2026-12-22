@@ -18,6 +18,8 @@ using Content.Shared.Gravity;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
+using KsFloodViewSystem = Content.Client._KS14.Flood.Overseer.KsFloodViewSystem;
 using Content.Shared.Pointing;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -140,14 +142,123 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
             await Client.WaitAssertion(AssertClientLeft);
         }
 
-        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View, Is.Null));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).Viewing, Is.False));
+    }
+
+    [Test]
+    public async Task ClientEntersTheViewWithoutWaiting()
+    {
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await RunTicks(15);
+
+        await PredictAction(ev => ev is KsFloodViewActionEvent, _ => AssertClientEntered());
+        for (var i = 0; i < 15; i++)
+        {
+            await RunTicks(1);
+            await Client.WaitAssertion(AssertClientEntered);
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            var overseerComponent = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer);
+            Assert.That(overseerComponent.Viewing, Is.True);
+            Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.EqualTo(overseerComponent.View));
+        });
+    }
+
+    private void AssertClientEntered()
+    {
+        var overseerComponent = CEntMan.GetComponent<KsFloodOverseerComponent>(CPlayer);
+        Assert.That(overseerComponent.Viewing, Is.True);
+        Assert.That(CEntMan.GetComponent<EyeComponent>(CPlayer).Target, Is.EqualTo(overseerComponent.View));
+        Assert.That(CEntMan.GetComponent<RelayInputMoverComponent>(CPlayer).RelayEntity, Is.EqualTo(overseerComponent.View));
+        Assert.That(CEntMan.System<KsFloodViewSystem>().IsIdle(overseerComponent.View!.Value), Is.False);
+    }
+
+    [Test]
+    public async Task CameraGlidesToTheTileItsViewStepsTo()
+    {
+        await Server.WaitPost(() =>
+        {
+            var maps = SEntMan.System<SharedMapSystem>();
+            var grid = MapData.Grid;
+            var tile = maps.TileIndicesFor(grid.Owner, grid.Comp, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            foreach (var indices in new[] { tile, tile + new Vector2i(1, 0) })
+            {
+                maps.SetTile(grid.Owner, grid.Comp, indices, MapData.Tile.Tile);
+                SEntMan.SpawnAtPosition("KsFloodCarpet", maps.GridTileToLocal(grid.Owner, grid.Comp, indices));
+            }
+        });
+        await RunTicks(15);
+        await RequestAction(ev => ev is KsFloodViewActionEvent);
+
+        await Client.WaitAssertion(() =>
+        {
+            var viewSystem = CEntMan.System<KsFloodViewSystem>();
+            var viewUid = CEntMan.GetComponent<KsFloodOverseerComponent>(CPlayer).View!.Value;
+            var transformComponent = CEntMan.GetComponent<TransformComponent>(viewUid);
+            var delay = (float)CEntMan.GetComponent<KsFloodViewComponent>(viewUid).StepDelay.TotalSeconds;
+            viewSystem.FrameUpdate(0f);
+            var start = transformComponent.LocalPosition.X;
+
+            CEntMan.GetComponent<InputMoverComponent>(viewUid).HeldMoveButtons = MoveButtons.Right;
+            viewSystem.Update(0f);
+            var moved = transformComponent.LocalPosition.X - start;
+            Assert.That(moved, Is.GreaterThan(0.5f), "precondition: the view stepped");
+
+            viewSystem.FrameUpdate(0f);
+            Assert.That(GetEyeOffset(), Is.EqualTo(-moved).Within(0.01f), "The camera left with the view.");
+            viewSystem.FrameUpdate(delay / 2f);
+            Assert.That(GetEyeOffset(), Is.GreaterThan(-moved + 0.1f).And.LessThan(-0.1f), "The camera is not between the tiles.");
+            viewSystem.FrameUpdate(delay * 2f);
+            Assert.That(GetEyeOffset(), Is.Zero.Within(0.01f), "The camera did not arrive.");
+        });
+    }
+
+    private float GetEyeOffset()
+    {
+        var eyeComponent = CEntMan.GetComponent<EyeComponent>(CPlayer);
+        CEntMan.System<SharedContentEyeSystem>().UpdateEyeOffset((CPlayer, eyeComponent));
+        return eyeComponent.Offset.X;
+    }
+
+    [Test]
+    public async Task ViewIsDeletedWithItsOverseer([Values] bool viewing, [Values] bool wholeEntity)
+    {
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await RunTicks(15);
+        if (viewing)
+            await RequestAction(ev => ev is KsFloodViewActionEvent);
+
+        EntityUid viewUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseerComponent = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer);
+            Assert.That(overseerComponent.Viewing, Is.EqualTo(viewing));
+            viewUid = overseerComponent.View!.Value;
+            Assert.That(SEntMan.EntityExists(viewUid), Is.True);
+            if (wholeEntity)
+                SEntMan.QueueDeleteEntity(SPlayer);
+            else
+                SEntMan.RemoveComponent<KsFloodOverseerComponent>(SPlayer);
+        });
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(viewUid), Is.False);
+            if (wholeEntity)
+                return;
+
+            Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.Null);
+            Assert.That(SEntMan.HasComponent<RelayInputMoverComponent>(SPlayer), Is.False);
+        });
     }
 
     private void AssertClientLeft()
     {
         Assert.That(CEntMan.GetComponent<EyeComponent>(CPlayer).Target, Is.Null);
         Assert.That(CEntMan.HasComponent<RelayInputMoverComponent>(CPlayer), Is.False);
-        Assert.That(CEntMan.GetComponent<KsFloodOverseerComponent>(CPlayer).View, Is.Null);
+        Assert.That(CEntMan.GetComponent<KsFloodOverseerComponent>(CPlayer).Viewing, Is.False);
     }
 
     /// <summary>

@@ -22,6 +22,7 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodViewSystem _viewSystem = default!;
 
     public KsFloodOrderOverlay()
     {
@@ -40,7 +41,7 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
         var viewQuery = _entityManager.EntityQueryEnumerator<KsFloodViewComponent>();
         while (viewQuery.MoveNext(out var viewUid, out _))
         {
-            if (!_entityManager.HasComponent<KsFloodScoutComponent>(viewUid))
+            if (MarksView(viewUid))
                 AddMarker(args, viewUid, matrix, ViewMarker, Color.LightGreen);
         }
 
@@ -52,6 +53,12 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
 
         return Visible.Count > 0;
     }
+
+    /// <summary>
+    /// Whether a view is marked: scouts are not in the hive yet, and an idle view is only its overseer's body.
+    /// </summary>
+    public bool MarksView(EntityUid viewUid)
+        => !_entityManager.HasComponent<KsFloodScoutComponent>(viewUid) && !_viewSystem.IsIdle(viewUid);
 
     private void AddMarker(in OverlayDrawArgs args, EntityUid uid, Matrix3x2 matrix, string label, Color color)
     {

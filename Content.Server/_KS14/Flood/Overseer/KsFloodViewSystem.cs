@@ -1,7 +1,9 @@
+using System.Numerics;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Flood.Overseer;
@@ -19,28 +21,23 @@ public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
         var overseerQuery = EntityQueryEnumerator<KsFloodOverseerComponent>();
         while (overseerQuery.MoveNext(out var uid, out var overseerComponent))
         {
-            if (overseerComponent.View is not { } viewUid || EntityManager.IsQueuedForDeletion(uid) ||
+            if (!overseerComponent.Viewing || EntityManager.IsQueuedForDeletion(uid) ||
                 !_mobStateSystem.IsAlive(uid))
                 continue;
 
-            if (TerminatingOrDeleted(viewUid) || !CarpetSystem.IsOnCarpet(viewUid) || !CarpetSystem.IsOnCarpet(uid) ||
+            if (overseerComponent.View is not { } viewUid || TerminatingOrDeleted(viewUid) ||
+                !CarpetSystem.IsOnCarpet(viewUid) || !CarpetSystem.IsOnCarpet(uid) ||
                 _containerSystem.IsEntityOrParentInContainer(uid))
                 EndView((uid, overseerComponent));
         }
     }
 
-    /// <inheritdoc/>
-    protected override bool StartView(Entity<KsFloodOverseerComponent> entity)
+    // Kept from the start, so that the client has it to move to before the server answers.
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsFloodOverseerComponent> entity, ref MapInitEvent args)
     {
-        if (!HasComp<ActorComponent>(entity) || !HasComp<EyeComponent>(entity))
-            return false;
-
-        var viewUid = SpawnAtPosition(entity.Comp.ViewPrototype, Transform(entity).Coordinates);
-        entity.Comp.View = viewUid;
+        entity.Comp.View = SpawnAttachedTo(entity.Comp.ViewPrototype, new EntityCoordinates(entity, Vector2.Zero));
         Dirty(entity);
-        EyeSystem.SetTarget(entity, viewUid);
-        MoverController.SetRelay(entity, viewUid);
-        return true;
     }
 
     [SubscribeLocalEvent]
@@ -58,6 +55,8 @@ public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
     private void OnShutdown(Entity<KsFloodOverseerComponent> entity, ref ComponentShutdown args)
     {
         // Removing the component, and not only its entity, must release the camera.
-        EndView(entity, dirty: false);
+        EndView(entity);
+        if (!TerminatingOrDeleted(entity.Comp.View))
+            QueueDel(entity.Comp.View);
     }
 }

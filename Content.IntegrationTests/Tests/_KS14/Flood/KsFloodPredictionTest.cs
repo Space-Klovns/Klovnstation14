@@ -21,6 +21,7 @@ using Content.Shared._KS14.Flood.Infection;
 using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
@@ -200,16 +201,16 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
     {
         await RequestView();
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View, Is.Null));
+            Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).Viewing, Is.False));
 
         await RequestAction(action => action is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" });
         await RequestView();
         EntityUid eye = default;
         await Server.WaitAssertion(() =>
         {
-            var view = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View;
-            Assert.That(view, Is.Not.Null);
-            eye = view!.Value;
+            var overseerComponent = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer);
+            Assert.That(overseerComponent.Viewing, Is.True);
+            eye = overseerComponent.View!.Value;
             Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.EqualTo(eye));
             Assert.That(SEntMan.GetComponent<RelayInputMoverComponent>(SPlayer).RelayEntity, Is.EqualTo(eye));
             var query = SEntMan.EntityQueryEnumerator<KsFloodCarpetComponent>();
@@ -220,7 +221,7 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
         await RunTicks(Server.Timing.TickRate);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.EntityExists(eye), Is.False);
+            Assert.That(SEntMan.System<Content.Server._KS14.Flood.Overseer.KsFloodViewSystem>().IsIdle(eye), Is.True);
             Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.Null);
             Assert.That(SEntMan.HasComponent<RelayInputMoverComponent>(SPlayer), Is.False);
         });
@@ -277,6 +278,39 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
     }
 
+    /// <summary>
+    /// The second tap begins and ends before the view may step again.
+    /// </summary>
+    [Test]
+    public async Task AKeyTappedBetweenTwoStepsStillSteps()
+    {
+        Vector2 start = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var transformComponent = SEntMan.GetComponent<TransformComponent>(SPlayer);
+            var centre = mapSystem.TileIndicesFor(MapData.Grid.Owner, MapData.Grid.Comp, transformComponent.Coordinates);
+            for (var x = 0; x <= 4; x++)
+                mapSystem.SetTile(MapData.Grid.Owner, MapData.Grid.Comp, centre + new Vector2i(x, 0), MapData.Tile.Tile);
+            start = mapSystem.GridTileToLocal(MapData.Grid.Owner, MapData.Grid.Comp, centre).Position;
+        });
+        await RunTicks(10);
+
+        for (var i = 0; i < 2; i++)
+        {
+            await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+            await RunTicks(1);
+            await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
+            await RunTicks(1);
+        }
+
+        await RunTicks(20);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<TransformComponent>(SPlayer).LocalPosition.X, Is.EqualTo(start.X + 2f).Within(0.01f)));
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.GetComponent<TransformComponent>(CPlayer).LocalPosition.X, Is.EqualTo(start.X + 2f).Within(0.01f)));
+    }
+
     [Test]
     public async Task PlacementRequiresAStationAndTransfersTheScout()
     {
@@ -306,6 +340,38 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
         await Client.WaitAssertion(() =>
             Assert.That(ClientSession.AttachedEntity, Is.EqualTo(CEntMan.GetEntity(leader))));
+    }
+}
+
+[TestOf(typeof(KsSharedFloodViewSystem))]
+public sealed class KsFloodIdleViewTest : KsFloodActionTest
+{
+    protected override string PlayerPrototype => "KsFloodConstructor";
+
+    private static readonly EntProtoId Overseer = "KsFloodOverseer";
+    private static readonly EntProtoId View = "KsFloodView";
+
+    [Test]
+    public async Task OtherFormsAreNotShownAnIdleView()
+    {
+        NetEntity idle = default;
+        NetEntity used = default;
+        await Server.WaitPost(() =>
+        {
+            var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            var overseerUid = SEntMan.SpawnAtPosition(Overseer, position);
+            idle = SEntMan.GetNetEntity(SEntMan.GetComponent<KsFloodOverseerComponent>(overseerUid).View!.Value);
+            used = SEntMan.GetNetEntity(SEntMan.SpawnAtPosition(View, position));
+        });
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var overlay = Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
+                .GetOverlay<Content.Client._KS14.Flood.Overseer.KsFloodOrderOverlay>();
+            Assert.That(overlay.MarksView(CEntMan.GetEntity(used)), Is.True);
+            Assert.That(overlay.MarksView(CEntMan.GetEntity(idle)), Is.False);
+        });
     }
 }
 

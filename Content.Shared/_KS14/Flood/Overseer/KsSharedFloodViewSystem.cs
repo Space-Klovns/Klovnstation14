@@ -4,8 +4,11 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Buckle;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood.Overseer;
@@ -24,6 +27,8 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
+    [Dependency] private EntityQuery<KsFloodViewComponent> _viewQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnViewAction(Entity<KsFloodOverseerComponent> entity, ref KsFloodViewActionEvent args)
@@ -31,7 +36,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         if (args.Handled || args.Performer != entity.Owner || !_formSystem.IsActive(entity.Owner))
             return;
 
-        if (entity.Comp.View != null)
+        if (entity.Comp.Viewing)
         {
             args.Handled = true;
             EndView(entity);
@@ -45,32 +50,86 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Moves an overseer's camera and controls to a new view. The client only predicts the action's cooldown: its own
-    /// copy of the view would be recreated with every state, and the camera would jump with it.
+    /// Whether a view is carried by an overseer that is not looking through it. Works on every client, which only
+    /// knows <see cref="KsFloodOverseerComponent.Viewing"/> of its own player.
     /// </summary>
-    protected virtual bool StartView(Entity<KsFloodOverseerComponent> entity) => true;
+    public bool IsIdle(EntityUid viewUid)
+        => _overseerQuery.HasComp(Transform(viewUid).ParentUid);
 
     /// <summary>
-    /// Returns an overseer's camera and controls to its body, and deletes the view.
+    /// Moves an overseer's camera and controls to its view, which starts at its body.
     /// </summary>
-    public void EndView(Entity<KsFloodOverseerComponent> entity, bool dirty = true)
+    private bool StartView(Entity<KsFloodOverseerComponent> entity)
     {
-        if (entity.Comp.View is not { } viewUid)
+        if (entity.Comp.View is not { } viewUid || TerminatingOrDeleted(viewUid) ||
+            !HasComp<ActorComponent>(entity) || !TryComp<EyeComponent>(entity, out var eyeComponent))
+            return false;
+
+        TransformSystem.SetCoordinates(viewUid, Transform(viewUid), Transform(entity).Coordinates, rotation: Angle.Zero);
+        EyeSystem.SetTarget(entity, viewUid, eyeComponent);
+        MoverController.SetRelay(entity, viewUid);
+        entity.Comp.Viewing = true;
+        Dirty(entity);
+        return true;
+    }
+
+    /// <summary>
+    /// Returns an overseer's camera and controls to its body, and its view with them.
+    /// </summary>
+    public void EndView(Entity<KsFloodOverseerComponent> entity)
+    {
+        if (!entity.Comp.Viewing)
             return;
 
-        entity.Comp.View = null;
-        if (!TerminatingOrDeleted(entity))
-        {
-            if (TryComp<EyeComponent>(entity, out var eyeComponent) && eyeComponent.Target == viewUid)
-                EyeSystem.SetTarget(entity, null, eyeComponent);
-            if (TryComp<RelayInputMoverComponent>(entity, out var relayComponent) && relayComponent.RelayEntity == viewUid)
-                RemComp<RelayInputMoverComponent>(entity);
-            if (dirty)
-                Dirty(entity);
-        }
+        entity.Comp.Viewing = false;
+        if (TerminatingOrDeleted(entity))
+            return;
 
-        if (!TerminatingOrDeleted(viewUid))
-            PredictedQueueDel(viewUid);
+        var viewUid = entity.Comp.View;
+        if (TryComp<EyeComponent>(entity, out var eyeComponent) && eyeComponent.Target == viewUid)
+            EyeSystem.SetTarget(entity, null, eyeComponent);
+        if (TryComp<RelayInputMoverComponent>(entity, out var relayComponent) && relayComponent.RelayEntity == viewUid)
+            RemComp<RelayInputMoverComponent>(entity);
+
+        // A component that is being removed has no state to send.
+        if (entity.Comp.Running)
+            Dirty(entity);
+
+        if (TerminatingOrDeleted(viewUid) || !_viewQuery.TryComp(viewUid, out var viewComponent))
+            return;
+
+        TransformSystem.SetCoordinates(viewUid.Value, new EntityCoordinates(entity, Vector2.Zero));
+        viewComponent.PendingStep = MoveButtons.None;
+        Dirty(viewUid.Value, viewComponent);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMoveInput(Entity<KsFloodViewComponent> entity, ref MoveInputEvent args)
+    {
+        // A state brings its own pending step.
+        if (_gameTiming.ApplyingState)
+            return;
+
+        var heldButtons = args.Entity.Comp.HeldMoveButtons & MoveButtons.AnyDirection;
+        if ((heldButtons & ~args.OldMovement) == MoveButtons.None)
+            return;
+
+        entity.Comp.PendingStep = heldButtons;
+        Dirty(entity);
+    }
+
+    private static Vector2 GetDirection(MoveButtons buttons)
+    {
+        var direction = Vector2.Zero;
+        if ((buttons & MoveButtons.Left) != 0)
+            direction.X -= 1;
+        if ((buttons & MoveButtons.Right) != 0)
+            direction.X += 1;
+        if ((buttons & MoveButtons.Down) != 0)
+            direction.Y -= 1;
+        if ((buttons & MoveButtons.Up) != 0)
+            direction.Y += 1;
+        return direction;
     }
 
     /// <summary>
@@ -87,12 +146,19 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         while (query.MoveNext(out var uid, out var viewComponent, out var moverComponent, out var transformComponent))
         {
             if (!StepsView(uid) || _gameTiming.CurTime < viewComponent.NextStep || !moverComponent.CanMove ||
-                !moverComponent.HasDirectionalMovement || transformComponent.GridUid is not { } gridUid ||
+                IsIdle(uid) || transformComponent.GridUid is not { } gridUid ||
                 !_gridQuery.TryComp(gridUid, out var gridComponent))
                 continue;
 
-            var (walk, sprint) = MoverController.GetVelocityInput(moverComponent);
-            var direction = moverComponent.RelativeRotation.RotateVec(walk + sprint);
+            var buttons = moverComponent.HeldMoveButtons;
+            if (viewComponent.PendingStep != MoveButtons.None)
+            {
+                buttons = viewComponent.PendingStep;
+                viewComponent.PendingStep = MoveButtons.None;
+                Dirty(uid, viewComponent);
+            }
+
+            var direction = moverComponent.RelativeRotation.RotateVec(GetDirection(buttons));
             if (direction.LengthSquared() < 0.01f)
                 continue;
 
@@ -126,7 +192,9 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
                     continue;
             }
 
-            TransformSystem.SetCoordinates(uid, MapSystem.GridTileToLocal(gridUid, gridComponent, tile + step));
+            // Not SetCoordinates: on the client that leaves the interpolation of an older state running, which
+            // would then put the view back where the server last had it.
+            TransformSystem.SetLocalPosition(uid, MapSystem.GridTileToLocal(gridUid, gridComponent, tile + step).Position, transformComponent);
             viewComponent.NextStep = _gameTiming.CurTime + viewComponent.StepDelay;
             Dirty(uid, viewComponent);
         }

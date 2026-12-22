@@ -12,10 +12,16 @@ public sealed partial class KsFloodOverseerComponent : Component
     public override bool SendOnlyToOwner => true;
 
     /// <summary>
-    /// The view the overseer is currently looking through.
+    /// The overseer's view. It lasts as long as the overseer, which carries it while not <see cref="Viewing"/>.
     /// </summary>
     [DataField, AutoNetworkedField]
     public EntityUid? View;
+
+    /// <summary>
+    /// Whether the overseer is looking through its <see cref="View"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public bool Viewing;
 
     /// <summary>
     /// The view an overseer looks through.

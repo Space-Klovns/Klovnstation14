@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Overseer;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -27,6 +28,7 @@ public sealed class KsFloodExposureTest : GameTest
     private const string Scout = "KsFloodScout";
     private const string Ghost = "MobObserver";
 
+    private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId View = "KsFloodView";
     private static readonly EntProtoId ScoutView = "KsFloodScout";
     private static readonly EntProtoId RallyMarker = "KsFloodRallyMarker";
@@ -95,6 +97,29 @@ public sealed class KsFloodExposureTest : GameTest
     {
         await SetUpViewer(viewer);
         await AssertHiddenEntitiesSent(sent);
+    }
+
+    [Test]
+    [TestCase(Human, false)]
+    [TestCase(Form, true)]
+    public async Task ViewCarriedByAnOverseerIsHiddenToo(string viewer, bool sent)
+    {
+        await SetUpViewer(viewer);
+        NetEntity overseer = default;
+        NetEntity view = default;
+        await Server.WaitPost(() =>
+        {
+            var overseerUid = SSpawnAtPosition(Overseer, _center);
+            overseer = SEntMan.GetNetEntity(overseerUid);
+            view = SEntMan.GetNetEntity(SComp<KsFloodOverseerComponent>(overseerUid).View!.Value);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.TryGetEntity(overseer, out _), Is.True, "precondition: the viewer is sent the overseer");
+            Assert.That(CEntMan.TryGetEntity(view, out _), Is.EqualTo(sent));
+        });
     }
 
     [Test]

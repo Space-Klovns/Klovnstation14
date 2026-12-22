@@ -1,3 +1,4 @@
+using Content.Shared.Movement.Systems;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
@@ -15,6 +16,13 @@ public sealed partial class KsFloodViewComponent : Component
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextStep;
+
+    /// <summary>
+    /// The directions held when one was last pressed, until the view steps that way.
+    /// Without it, a key tapped between two steps would do nothing.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public MoveButtons PendingStep;
 
     /// <summary>
     /// Shortest time between two steps.

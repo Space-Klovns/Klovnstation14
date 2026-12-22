@@ -3,6 +3,7 @@
 - type: entity
   abstract: true
   id: KsBaseFloodHidden
+  save: false # belongs to a mob or an order, and neither is saved
   components:
   - type: Visibility
     layer: 16 # VisibilityFlags.KsFlood

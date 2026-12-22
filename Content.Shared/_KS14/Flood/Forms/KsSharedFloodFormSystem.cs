@@ -100,7 +100,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     {
         // An overseer looking through its view does not see its body.
         var sourceUid = _overseerQuery.TryComp(uid, out var overseerComponent) &&
-                        overseerComponent.View is { } viewUid && !TerminatingOrDeleted(viewUid)
+                        overseerComponent is { Viewing: true, View: { } viewUid } && !TerminatingOrDeleted(viewUid)
             ? viewUid
             : uid;
         _popupSystem.PopupEntity(reason, sourceUid, uid);
@@ -116,7 +116,8 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
         if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return false;
 
-        if (!_overseerQuery.TryComp(entity.Owner, out var overseerComponent) || overseerComponent.View is not { } viewUid)
+        if (!_overseerQuery.TryComp(entity.Owner, out var overseerComponent) ||
+            overseerComponent is not { Viewing: true, View: { } viewUid })
             return true;
 
         originUid = viewUid;
