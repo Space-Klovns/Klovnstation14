@@ -1,4 +1,4 @@
-# Pulse mags and their bolts, for the AR2. Ported from Battlefield14 PR #509.
+# The AR2's pulse mags and the bolts they fire. Sprites from Battlefield14 (see their meta.json).
 
 - type: entity
   parent: BaseBullet

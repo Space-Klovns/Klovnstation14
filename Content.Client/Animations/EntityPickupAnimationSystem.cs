@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Content.Client._KS14.Animations; // KS14
 using Robust.Client.Animations;
 using Robust.Client.GameObjects;
 using Robust.Shared.Animations;
@@ -17,6 +18,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
     [Dependency] private MetaDataSystem _metaData = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private TransformSystem _transform = default!;
+    [Dependency] private KsPickupAnimationSystem _ksPickupAnimation = default!; // KS14
 
     public override void Initialize()
     {
@@ -45,10 +47,9 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         if (IsPaused(uid, metadata))
             return;
 
-        // <BF14> - shrink, tilt, ease and fade instead of a straight 125ms slide, see EntityPickupAnimationSystem.BF14.cs
-        AnimateFancyPickup(uid, metadata, initial, final, initialAngle);
-        // </BF14>
-        /* BF14 - replaced by AnimateFancyPickup
+        // KS14 start: KsPickupAnimationSystem's flight in place of the straight slide
+        _ksPickupAnimation.Animate(uid, metadata, initial, final, initialAngle);
+        /*
         var animatableClone = Spawn("clientsideclone", initial);
         EnsureComp<EntityPickupAnimationComponent>(animatableClone);
         var val = metadata.EntityName;
@@ -89,5 +90,6 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
             }
         }, "fancy_pickup_anim");
         */
+        // KS14 end
     }
 }

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
+using Content.Shared._KS14.Storage.Rustle; // KS14
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -52,6 +53,7 @@ namespace Content.Shared.Storage.EntitySystems;
 public abstract partial class SharedStorageSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private SharedKsStorageRustleSystem _ksStorageRustle = default!; // KS14
     [Dependency] protected IRobustRandom Random = default!;
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
 
@@ -458,7 +460,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (!silent && !_tag.HasTag(entity, storageComp.SilentStorageUserTag))
         {
             Audio.PlayPredicted(storageComp.StorageOpenSound, uid, entity);
-            AnimateStorage((uid, storageComp), entity); // BF14 - rustle animation
+            _ksStorageRustle.Rustle(uid, entity); // KS14
 
             if (useDelay != null)
                 UseDelay.TryResetDelay((uid, useDelay), id: OpenUiUseDelayID);
@@ -717,7 +719,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
             if (!_tag.HasTag(args.User, component.SilentStorageUserTag))
             {
                 Audio.PlayPredicted(component.StorageInsertSound, uid, args.User, _audioParams);
-                AnimateStorage((uid, component), args.User); // BF14 - rustle animation
+                _ksStorageRustle.Rustle(uid, args.User); // KS14
             }
             EntityManager.RaiseSharedEvent(new AnimateInsertingEntitiesEvent(
                 GetNetEntity(uid),
@@ -760,7 +762,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 LogImpact.Low,
                 $"{ToPrettyString(player):player} is attempting to take {ToPrettyString(item):item} out of {ToPrettyString(storage):storage}");
 
-            /* BF14 - split so the storage rustles even when no remove sound plays
+            // KS14 start: split, so the storage rustles even when it plays no sound
+            /*
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && storage.Comp.StorageRemoveSound != null
                 && !HasComp<EmitSoundOnPickupComponent>(item) // KS14: item pickup sound takes over when available
@@ -769,7 +772,6 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
             }
             */
-            // <BF14>
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && !_tag.HasTag(player, storage.Comp.SilentStorageUserTag))
             {
@@ -779,9 +781,9 @@ public abstract partial class SharedStorageSystem : EntitySystem
                     Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
                 }
 
-                AnimateStorage(storage, player);
+                _ksStorageRustle.Rustle(storage, player);
             }
-            // </BF14>
+            // KS14 end
 
             return;
         }
@@ -1040,7 +1042,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 || !_tag.HasTag(user.Value, targetComp.SilentStorageUserTag)))
         {
             Audio.PlayPredicted(sourceComp.StorageInsertSound, target, user, _audioParams);
-            AnimateStorage((target, targetComp), user); // BF14 - rustle animation
+            _ksStorageRustle.Rustle(target, user); // KS14
         }
     }
 
@@ -1228,7 +1230,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
             if (canPlaySound)
             {
                 Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
-                AnimateStorage((uid, storageComp), user); // BF14 - rustle animation
+                _ksStorageRustle.Rustle(uid, user); // KS14
             }
 
             return true;
@@ -1261,7 +1263,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (canPlaySound)
         {
             Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
-            AnimateStorage((uid, storageComp), user); // BF14 - rustle animation
+            _ksStorageRustle.Rustle(uid, user); // KS14
         }
 
         return true;

@@ -1,5 +1,5 @@
 #nullable enable
-using Content.Client._Battlefield14.Storage;
+using Content.Client._KS14.Storage.Rustle;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
@@ -14,15 +14,15 @@ namespace Content.IntegrationTests.Tests._KS14.Storage;
 
 /// <summary>
 ///     Something put into a storage makes it squash on a client watching, unless the storage is set not to or the player
-///         has turned the squish down to nothing (Battlefield14's storage rustle, with Klovnstation's setting).
+///         has turned the squish down to nothing.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(StorageAnimationSystem))]
+[TestOf(typeof(KsStorageRustleSystem))]
 public sealed class KsStorageAnimationTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private const string RustleKey = "storage-rustle";
+    private const string RustleKey = KsStorageRustleSystem.AnimationKey;
 
     /// <summary>
     ///     How long to watch the client for the squash after something goes in.
@@ -43,8 +43,7 @@ public sealed class KsStorageAnimationTest : GameTest
   parent: ClothingBackpack
   id: KsTestStillStorage
   components:
-  - type: Storage
-    animated: false
+  - type: KsStorageStill
 
 - type: entity
   parent: BaseItem
@@ -96,7 +95,7 @@ public sealed class KsStorageAnimationTest : GameTest
     [Test]
     public async Task StorageSetNotToSquashStaysStill()
     {
-        Assert.That(await InsertAndCheckRustle(_stillStorage), Is.False, "a storage with animated: false squashed");
+        Assert.That(await InsertAndCheckRustle(_stillStorage), Is.False, "a storage set to keep still squashed");
     }
 
     [Test]

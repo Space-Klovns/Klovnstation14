@@ -1,5 +1,5 @@
-# Ported from Battlefield14 PR #509. Its magazine is a pulse mag, a battery: not BaseWeaponRifle, whose
-#     ChamberMagazineAmmoProvider would fight the MagazineAmmoProvider.
+# A pulse rifle. Sprites and sounds from Battlefield14 (see their meta.json and attributions.yml). Its magazine is a pulse
+#     mag, a battery, so it is not a BaseWeaponRifle, whose ChamberMagazineAmmoProvider would fight the MagazineAmmoProvider.
 
 - type: entity
   parent: [ BaseItem, BaseSyndicateContraband ]
