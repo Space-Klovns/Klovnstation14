@@ -55,6 +55,8 @@
         5.0
       FloodGrenadeMinimum: !type:Single
         3.0
+      FloodGrenadeClearance: !type:Single # of other forms around the target
+        4.0
   - type: KsFloodForm
     form: Combat
     revivesAs: KsFloodCombat

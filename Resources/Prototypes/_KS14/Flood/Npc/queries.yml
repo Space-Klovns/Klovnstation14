@@ -19,10 +19,7 @@
 - type: utilityQuery
   id: KsFloodWeapons
   query:
-  - !type:ComponentQuery
-    components:
-    - type: Item
-  - !type:RemoveAnchoredFilter
+  - !type:KsFloodWeaponUpgradesQuery
   considerations:
   - !type:KsFloodWeaponCon
     curve: !type:QuadraticCurve
@@ -34,6 +31,8 @@
       slope: -0.2
       exponent: 1
       yOffset: 1
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
 
 - type: utilityQuery
   id: KsFloodWindows

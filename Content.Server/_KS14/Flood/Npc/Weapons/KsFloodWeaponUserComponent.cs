@@ -20,4 +20,28 @@ public sealed partial class KsFloodWeaponUserComponent : Component
     /// </summary>
     [DataField]
     public float PickupRange = 1.5f;
+
+    /// <summary>
+    /// How close a living hostile in sight must be for the form to be in a fight.
+    /// </summary>
+    [DataField]
+    public float FightRange = 5f;
+
+    /// <summary>
+    /// How far it goes for a weapon while in a fight.
+    /// </summary>
+    [DataField]
+    public float FightingSearchRange = 3f;
+
+    /// <summary>
+    /// How long it ignores a weapon it could not get to.
+    /// </summary>
+    [DataField]
+    public TimeSpan IgnoreDuration = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Weapons it could not get to, and when it may try each again.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, TimeSpan> IgnoredWeapons = new();
 }

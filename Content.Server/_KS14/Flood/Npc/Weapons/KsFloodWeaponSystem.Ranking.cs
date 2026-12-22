@@ -8,6 +8,7 @@ using Content.Shared.Trigger.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared.Wieldable.Components;
 
 namespace Content.Server._KS14.Flood.Npc.Weapons;
 
@@ -65,15 +66,39 @@ public sealed partial class KsFloodWeaponSystem
     /// </summary>
     public float WeaponUpgradeScore(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
     {
-        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
-            TerminatingOrDeleted(itemUid) || EntityManager.IsQueuedForDeletion(itemUid) ||
-            _containerSystem.IsEntityOrParentInContainer(itemUid) || Transform(itemUid).Anchored)
+        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return 0f;
 
-        var rank = WeaponRank((entity.Owner, entity.Comp), itemUid);
-        if (rank <= HeldWeaponRank(entity))
-            return 0f;
+        return IsUpgrade((entity.Owner, entity.Comp), itemUid, HeldWeaponRank(entity), HoldsWielded(entity.Owner))
+            ? WeaponScore(entity, itemUid)
+            : 0f;
+    }
 
-        return (float)rank / (float)KsFloodWeaponRank.Gun;
+    /// <summary>
+    /// Scores an item by its rank alone, whatever is held.
+    /// </summary>
+    public float WeaponScore(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
+        => _weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false)
+            ? (float)WeaponRank((entity.Owner, entity.Comp), itemUid) / (float)KsFloodWeaponRank.Gun
+            : 0f;
+
+    private bool IsUpgrade(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid, KsFloodWeaponRank heldRank, bool holdsWielded)
+    {
+        var rank = WeaponRank(entity, itemUid);
+
+        // Wielding drops what the other hand holds, so a grenade would be picked up and dropped over and over.
+        return rank > heldRank && !(rank == KsFloodWeaponRank.Grenade && holdsWielded) &&
+               !Transform(itemUid).Anchored && !_containerSystem.IsEntityOrParentInContainer(itemUid);
+    }
+
+    private bool HoldsWielded(EntityUid uid)
+    {
+        foreach (var itemUid in _handsSystem.EnumerateHeld(uid))
+        {
+            if (TryComp<WieldableComponent>(itemUid, out var wieldableComponent) && wieldableComponent.Wielded)
+                return true;
+        }
+
+        return false;
     }
 }

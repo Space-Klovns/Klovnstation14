@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
@@ -31,6 +32,8 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId Window = "Window";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Grenade = "ExGrenade";
+    private static readonly EntProtoId FireAxe = "FireAxe";
+    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId Human = "MobHuman";
 
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
@@ -182,6 +185,117 @@ public sealed class KsFloodAiTest : GameTest
     }
 
     [Test]
+    public async Task FormHoldingAGrenadeStillUsesItsMeleeWeapon()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid human = default;
+        await Server.WaitAssertion(() =>
+        {
+            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            human = SSpawnAtPosition(Human, At(map, 3, 2));
+            var handsSystem = SEntMan.System<SharedHandsSystem>();
+            Assert.That(handsSystem.TryPickupAnyHand(form, SSpawnAtPosition(FireAxe, At(map, 2, 2))), Is.True);
+            var grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            Assert.That(handsSystem.TryPickupAnyHand(form, grenade), Is.True);
+            Assert.That(handsSystem.IsHolding(form, grenade, out var hand), Is.True);
+            handsSystem.TrySetActiveHand(form, hand);
+        });
+
+        await RunUntil(300, () => SlashDamage(human) > 0);
+        await Server.WaitAssertion(() =>
+            Assert.That(SlashDamage(human), Is.GreaterThan(0), "The form should have used its axe, not stood there with a grenade."));
+    }
+
+    [Test]
+    public async Task GrenadesAreNotThrownIntoOtherForms()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid form = default;
+        EntityUid grenade = default;
+        EntityUid human = default;
+        await Server.WaitAssertion(() =>
+        {
+            form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            human = SSpawnAtPosition(Human, At(map, 7, 2));
+            SEntMan.EnsureComponent<GodmodeComponent>(human);
+            SEntMan.System<NPCSystem>().SleepNPC(SSpawnAtPosition(Combat, At(map, 8, 2)));
+            grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(form, grenade), Is.True);
+        });
+
+        var thrown = false;
+        var reached = false;
+        await RunUntil(600, () =>
+        {
+            thrown |= SEntMan.Deleted(grenade) || SEntMan.HasComponent<NpcThrownGrenadeComponent>(grenade);
+            reached |= Distance(form, human) < 2f;
+            return thrown || reached;
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(thrown, Is.False, "The grenade was thrown at an enemy with another form beside it.");
+            Assert.That(reached, Is.True, "The form should have closed in instead.");
+        });
+    }
+
+    [Test]
+    public async Task FightingComesBeforeADistantWeapon()
+    {
+        var map = await CreateRoom(14, 5);
+        await Pair.RunTicksSync(60); // a path to the pistol needs the new floor's navigation data
+        EntityUid form = default;
+        EntityUid pistol = default;
+        EntityUid human = default;
+        await Server.WaitPost(() =>
+        {
+            form = SSpawnAtPosition(Combat, At(map, 4, 2));
+            human = SSpawnAtPosition(Human, At(map, 1, 2));
+            SEntMan.EnsureComponent<GodmodeComponent>(human);
+            pistol = SSpawnAtPosition(Pistol, At(map, 11, 2));
+        });
+
+        var armed = false;
+        var reached = false;
+        await RunUntil(600, () =>
+        {
+            armed |= SEntMan.System<SharedHandsSystem>().IsHolding(form, pistol);
+            reached |= Distance(form, human) < 1.5f;
+            return armed || reached;
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(armed, Is.False, "The form turned its back on an enemy to fetch a distant weapon.");
+            Assert.That(reached, Is.True, "The form should have gone for the enemy.");
+        });
+    }
+
+    [Test]
+    public async Task UnreachableWeaponDoesNotHideAReachableOne()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid form = default;
+        EntityUid axe = default;
+        await Server.WaitPost(() =>
+        {
+            // The pistol is in plain sight across a gap in the floor.
+            map.Grid.Comp.CanSplit = false;
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = 7; x < 10; x++)
+            for (var y = 0; y < 5; y++)
+                mapSystem.SetTile(map.Grid, new Vector2i(x, y), Tile.Empty);
+
+            form = SSpawnAtPosition(Combat, At(map, 5, 2));
+            SSpawnAtPosition(Pistol, At(map, 11, 2));
+            axe = SSpawnAtPosition(FireAxe, At(map, 1, 2));
+        });
+
+        await RunUntil(600, () => SEntMan.System<SharedHandsSystem>().IsHolding(form, axe));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(form, axe), Is.True,
+                "A gun it cannot get to kept the form from the axe behind it."));
+    }
+
+    [Test]
     public async Task IdleConstructorConvertsOrdinaryButNotReinforcedWalls()
     {
         var map = await CreateRoom(7, 5);
@@ -244,6 +358,14 @@ public sealed class KsFloodAiTest : GameTest
 
     private void ClearWindowRoll(EntityUid uid)
         => SEntMan.System<NpcGenericCooldownSystem>().SetCooldown(uid, WindowRollCooldown.GetHashCode(), TimeSpan.Zero);
+
+    private float Distance(EntityUid uid, EntityUid otherUid)
+        => (SEntMan.System<SharedTransformSystem>().GetWorldPosition(uid) -
+            SEntMan.System<SharedTransformSystem>().GetWorldPosition(otherUid)).Length();
+
+    private float SlashDamage(EntityUid uid)
+        => (float)SEntMan.System<DamageableSystem>().GetPositiveDamage((uid, SComp<DamageableComponent>(uid)))
+            .DamageDict.GetValueOrDefault("Slash");
 
     private bool IsDamaged(EntityUid uid)
         => SEntMan.Deleted(uid) ||

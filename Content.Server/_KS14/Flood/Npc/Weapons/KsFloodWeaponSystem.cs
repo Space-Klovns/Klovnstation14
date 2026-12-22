@@ -21,7 +21,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodWeaponUserComponent> _weaponUserQuery = default!;
 
     /// <summary>
-    /// Whether it holds an empty gun it could drop, or its best weapon is not the active one.
+    /// Whether it holds an empty gun it could drop, or the wrong hand is active.
     /// </summary>
     public bool NeedsReadying(Entity<KsFloodWeaponUserComponent?> entity)
     {
@@ -36,13 +36,11 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
                 return true;
         }
 
-        var rank = HeldWeaponRank(entity);
-        return rank != KsFloodWeaponRank.None && (_handsSystem.GetActiveItem(entity.Owner) is not { } activeUid ||
-                                  WeaponRank(weaponUser, activeUid) != rank);
+        return GetHandToReady(weaponUser) != null;
     }
 
     /// <summary>
-    /// Drops empty guns and keeps the highest-ranked weapon active, not simply the last hand used.
+    /// Drops empty guns and makes the best gun or melee weapon active, not simply the last hand used.
     /// </summary>
     public void ReadyBestWeapon(Entity<KsFloodWeaponUserComponent?> entity)
     {
@@ -56,18 +54,58 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
                 _handsSystem.TryDrop(entity.Owner, itemUid);
         }
 
-        var rank = HeldWeaponRank(entity);
-        if (rank == KsFloodWeaponRank.None)
-            return;
+        if (GetHandToReady(weaponUser) is { } hand)
+            _handsSystem.TrySetActiveHand(entity.Owner, hand);
+    }
+
+    /// <summary>
+    /// The hand to make active, or null if the right one is. Grenades are thrown from any hand, and one in the active
+    /// hand stops melee attacks, so an empty hand is better than that.
+    /// </summary>
+    private string? GetHandToReady(Entity<KsFloodWeaponUserComponent> entity)
+    {
+        var activeUid = _handsSystem.GetActiveItem(entity.Owner);
+        var activeRank = activeUid is { } activeItemUid ? WeaponRank(entity, activeItemUid) : KsFloodWeaponRank.None;
+        var bestRank = activeRank == KsFloodWeaponRank.Grenade ? KsFloodWeaponRank.None : activeRank;
+        string? bestHand = null;
 
         foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
         {
-            if (WeaponRank(weaponUser, itemUid) == rank && _handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
-            {
-                _handsSystem.TrySetActiveHand(entity.Owner, hand);
-                break;
-            }
+            var rank = WeaponRank(entity, itemUid);
+            if (rank == KsFloodWeaponRank.Grenade || rank <= bestRank ||
+                !_handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
+                continue;
+
+            bestRank = rank;
+            bestHand = hand;
         }
+
+        if (bestRank == KsFloodWeaponRank.None && activeRank == KsFloodWeaponRank.Grenade &&
+            _handsSystem.TryGetEmptyHand(entity.Owner, out var emptyHand))
+            return emptyHand;
+
+        return bestHand;
+    }
+
+    /// <summary>
+    /// Finds a grenade it holds, in any hand.
+    /// </summary>
+    public bool TryGetHeldGrenade(Entity<KsFloodWeaponUserComponent?> entity, out EntityUid grenadeUid)
+    {
+        grenadeUid = default;
+        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
+            return false;
+
+        foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
+        {
+            if (WeaponRank((entity.Owner, entity.Comp), itemUid) != KsFloodWeaponRank.Grenade)
+                continue;
+
+            grenadeUid = itemUid;
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>
