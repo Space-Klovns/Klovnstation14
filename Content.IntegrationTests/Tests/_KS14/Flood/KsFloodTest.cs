@@ -669,6 +669,44 @@ public sealed class KsFloodRecoveryTest : GameTest
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
 
     [Test]
+    public async Task DeletingLoneOverseerDoesNotCreateHive()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var hive = SEntMan.System<KsFloodHiveSystem>();
+            Assert.That(hive.TryGetHive(out _), Is.False);
+            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
+            SEntMan.DeleteEntity(overseer);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out _), Is.False));
+    }
+
+    [Test]
+    public async Task DeletingOverseerWithSurvivorsStartsRecovery()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid survivor = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(Overseer, map.GridCoords);
+            survivor = SSpawnAtPosition(Constructor, map.GridCoords);
+            Assert.That(SComp<KsFloodFormComponent>(survivor).Silenced, Is.False);
+            SEntMan.DeleteEntity(overseer);
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out _), Is.True);
+            Assert.That(SComp<KsFloodFormComponent>(survivor).Silenced, Is.True);
+        });
+    }
+
+    [Test]
     public async Task OverseerDeathBlocksNewlySpawnedSuccessor()
     {
         var map = await Pair.CreateTestMap();

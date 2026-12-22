@@ -28,10 +28,23 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
 
         _nextUpdate = _gameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodBiomassComponent>();
-        while (query.MoveNext(out var uid, out _))
+        while (query.MoveNext(out var uid, out var biomassComponent))
         {
-            if (!IsSupported(uid))
+            if (EntityManager.IsQueuedForDeletion(uid))
+                continue;
+
+            // Allow the transform and grid to settle before destroying tissue that has lost support.
+            // This also avoids spawning and deleting a loose structure in the same network state.
+            if (IsSupported(uid))
+            {
+                biomassComponent.WasUnsupported = false;
+                continue;
+            }
+
+            if (biomassComponent.WasUnsupported)
                 QueueDel(uid);
+            else
+                biomassComponent.WasUnsupported = true;
         }
     }
 

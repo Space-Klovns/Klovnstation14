@@ -119,7 +119,10 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         return remaining;
     }
 
-    private bool TryGetHive(out Entity<KsFloodHiveComponent> hive)
+    /// <summary>
+    /// Finds existing round state without creating a new hive.
+    /// </summary>
+    public bool TryGetHive(out Entity<KsFloodHiveComponent> hive)
     {
         var query = EntityQueryEnumerator<KsFloodHiveComponent>();
         while (query.MoveNext(out var uid, out var hiveComponent))
