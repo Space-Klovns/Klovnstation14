@@ -8,12 +8,27 @@
     - !type:HTNCompoundTask
       task: MeleeAttackOrderedTargetCompound
 
+# Unlike MoveToCoordinatesCompound, keeps the destination until it is reached, so that a form that has to leave a blast or
+# ready a weapon on the way still goes there afterwards.
+- type: htnCompound
+  id: KsFloodRally
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FollowTarget
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:SetNullOperator
+        key: FollowTarget
+
 - type: htnCompound
   id: KsFloodOrderedAttack
   branches:
   - tasks:
     - !type:HTNCompoundTask
-      task: MoveToCoordinatesCompound
+      task: KsFloodRally
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedTargetAttack

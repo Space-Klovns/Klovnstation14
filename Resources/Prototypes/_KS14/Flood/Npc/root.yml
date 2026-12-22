@@ -68,7 +68,7 @@
       operator: !type:KsFloodReadyWeaponOperator
   - tasks:
     - !type:HTNCompoundTask
-      task: MoveToCoordinatesCompound
+      task: KsFloodRally
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodFindWeapon

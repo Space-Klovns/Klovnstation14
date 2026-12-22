@@ -33,6 +33,11 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     // Producing a constructor adds the very component being enumerated, so work from a snapshot.
     private readonly List<Entity<KsFloodAbilityUserComponent>> _due = new();
 
+    // A newly made form waits like one that has just used an ability.
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsFloodAbilityUserComponent> entity, ref MapInitEvent args)
+        => entity.Comp.NextUse = _gameTiming.CurTime + entity.Comp.UseInterval;
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);

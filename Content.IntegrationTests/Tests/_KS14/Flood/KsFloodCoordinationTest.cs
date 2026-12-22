@@ -59,7 +59,7 @@ public sealed class KsFloodCoordinationTest : GameTest
             flood.CoordinateHive();
             Assert.That(bBoard.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var actualOrder, SEntMan), Is.True);
             Assert.That(actualOrder, Is.EqualTo(ordered));
-            Assert.That(bBoard.ContainsKey(KsFloodCoordinationSystem.FocusKey, SEntMan), Is.False, "A manual order outranks automatic focus.");
+            Assert.That(bBoard.GetValueOrDefault<EntityUid>(KsFloodCoordinationSystem.FocusKey, SEntMan), Is.EqualTo(ordered), "A manual order outranks automatic focus.");
         });
     }
 

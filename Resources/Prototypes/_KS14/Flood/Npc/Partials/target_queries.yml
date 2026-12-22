@@ -5,6 +5,7 @@
   id: NearbyMeleeTargets
   considerations:
   - !type:KsPreferredTargetCon
+    nearRange: 1.5 # in melee reach, an enemy is not walked away from
     curve: !type:BoolCurve
       lowScore: 1.5625e-8 # 0.05^6
 
@@ -12,5 +13,6 @@
   id: NearbyGunTargets
   considerations:
   - !type:KsPreferredTargetCon
+    nearRange: 1.5 # in melee reach, an enemy is not walked away from
     curve: !type:BoolCurve
       lowScore: 3.90625e-11 # 0.05^8

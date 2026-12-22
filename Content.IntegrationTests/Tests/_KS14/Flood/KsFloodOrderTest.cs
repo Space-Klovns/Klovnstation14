@@ -1,0 +1,372 @@
+using System.Linq;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Pair;
+using Content.Server.Gravity;
+using Content.Server.NPC;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Npc.Abilities;
+using Content.Server._KS14.Flood.Npc.Coordination;
+using Content.Shared.Damage.Components;
+using Content.Shared.Gravity;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.NPC.Prototypes;
+using Content.Shared.NPC.Systems;
+using Content.Shared.Pointing;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Overseer;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.Flood;
+
+[TestFixture]
+[TestOf(typeof(KsFloodCoordinationSystem))]
+public sealed class KsFloodOrderTest : GameTest
+{
+    public override PoolSettings PoolSettings => PsDisconnected;
+
+    private const string TestOverseer = "KsTestFloodOrderOverseer";
+
+    // Short orders, and no forms or constructors of its own getting in the way.
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: KsFloodOverseer
+  id: {TestOverseer}
+  components:
+  - type: KsFloodOverseer
+    orderDuration: 20
+    orderTargetMemory: 3
+  - type: KsFloodAbilityUser
+    useInterval: 10000
+";
+
+    private readonly EntProtoId _overseer = TestOverseer;
+
+    private static readonly EntProtoId LiveOverseer = "KsFloodOverseer";
+    private static readonly EntProtoId Combat = "KsFloodCombat";
+    private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Growth = "KsFloodGrowth";
+    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private static readonly ProtoId<NpcFactionPrototype> FloodFaction = "KsFlood";
+
+    [Test]
+    public async Task OrderedTargetOutranksANearerEnemy()
+    {
+        var map = await CreateRoom(12, 5);
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
+            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            SSpawnAtPosition(Human, At(map, 3, 2));
+            var ordered = SSpawnAtPosition(Human, At(map, 8, 2));
+            var board = SComp<HTNComponent>(form).Blackboard;
+            var utilitySystem = SEntMan.System<NPCUtilitySystem>();
+
+            PointAt(overseer, ordered);
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
+
+            for (var pass = 0; pass < 2; pass++)
+            {
+                Assert.That(utilitySystem.GetEntities(board, "NearbyGunTargets").GetHighest(), Is.EqualTo(ordered),
+                    $"Guns should be for the ordered target, hive passes: {pass}.");
+                Assert.That(utilitySystem.GetEntities(board, "NearbyMeleeTargets").GetHighest(), Is.EqualTo(ordered),
+                    $"So should fists and grenades, hive passes: {pass}.");
+                SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
+            }
+        });
+    }
+
+    [Test]
+    public async Task AttackOrderStopsAWalkToAWeapon()
+    {
+        var map = await CreateRoom(14, 10);
+        EntityUid overseer = default;
+        EntityUid form = default;
+        EntityUid pistol = default;
+        EntityUid human = default;
+        await Server.WaitPost(() =>
+        {
+            overseer = SSpawnAtPosition(_overseer, At(map, 0, 9));
+            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            pistol = SSpawnAtPosition(Pistol, At(map, 6, 1));
+        });
+
+        await RunUntil(600, () => X(form) > 2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(X(form), Is.GreaterThan(2f), "The form never set off for the pistol.");
+            human = SSpawnAtPosition(Human, At(map, 2, 8));
+            SEntMan.EnsureComponent<GodmodeComponent>(human);
+            PointAt(overseer, human);
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
+        });
+
+        var armed = false;
+        var reached = false;
+        await RunUntil(900, () =>
+        {
+            armed |= SEntMan.System<SharedHandsSystem>().IsHolding(form, pistol);
+            reached |= Distance(form, SComp<TransformComponent>(human).Coordinates) < 1.5f;
+            return armed || reached;
+        });
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(armed, Is.False, "A form ordered to attack should not first fetch a weapon.");
+            Assert.That(reached, Is.True, "The form should have gone to its ordered target.");
+        });
+    }
+
+    [Test]
+    public async Task AttackOrderEndsOnceItsTargetIsLongOutOfSight()
+    {
+        var map = await CreateRoom(8, 6);
+        var elsewhere = await Pair.CreateTestMap();
+        EntityUid form = default;
+        EntityUid human = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
+            SSpawnAtPosition(Growth, At(map, 2, 3));
+            form = SSpawnAtPosition(Combat, At(map, 3, 3));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            human = SSpawnAtPosition(Human, At(map, 6, 3));
+            PointAt(overseer, human);
+        });
+
+        // Well past the 3 seconds it remembers a target it cannot see, and short of the 20 an order lasts.
+        await RunSeconds(8);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "A target in sight keeps the order.");
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(human, elsewhere.GridCoords);
+        });
+
+        await RunSeconds(8);
+        await Server.WaitAssertion(() => AssertOrderOver(form));
+    }
+
+    [Test]
+    public async Task RallyOrderThatCannotBeFinishedEnds()
+    {
+        var map = await CreateRoom(12, 6);
+        EntityUid form = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
+            SSpawnAtPosition(Growth, At(map, 2, 3));
+            form = SSpawnAtPosition(Combat, At(map, 3, 3));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            Rally(overseer, At(map, 10, 3));
+        });
+
+        await RunSeconds(10);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order should still stand."));
+
+        await RunSeconds(14);
+        await Server.WaitAssertion(() => AssertOrderOver(form));
+    }
+
+    [TestCase(1, true)]
+    [TestCase(3, false)]
+    public async Task EnemyInMeleeReachIsNotPassedOverForTheFocus(int tiles, bool picked)
+    {
+        var map = await CreateRoom(12, 5);
+        await Server.WaitAssertion(() =>
+        {
+            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            var near = SSpawnAtPosition(Human, At(map, 2 + tiles, 2));
+            var focus = SSpawnAtPosition(Human, At(map, 9, 2));
+            var board = SComp<HTNComponent>(form).Blackboard;
+            board.SetValue(KsFloodCoordinationSystem.FocusKey, focus);
+            var utilitySystem = SEntMan.System<NPCUtilitySystem>();
+
+            var expected = picked ? near : focus;
+            Assert.That(utilitySystem.GetEntities(board, "NearbyGunTargets").GetHighest(), Is.EqualTo(expected));
+            Assert.That(utilitySystem.GetEntities(board, "NearbyMeleeTargets").GetHighest(), Is.EqualTo(expected));
+        });
+    }
+
+    [Test]
+    public async Task RallyOrderSurvivesAnInterruptedPlan()
+    {
+        var map = await CreateRoom(14, 6);
+        EntityUid form = default;
+        EntityCoordinates destination = default;
+        await Server.WaitPost(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
+            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            destination = At(map, 11, 1);
+            Rally(overseer, destination);
+        });
+
+        await RunUntil(600, () => X(form) > 3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(X(form), Is.InRange(3f, 8f), "The form should be on its way.");
+            var htnSystem = SEntMan.System<HTNSystem>();
+            htnSystem.SetHTNEnabled((form, SComp<HTNComponent>(form)), false);
+            Assert.That(HasDestination(form), Is.True, "An interrupted form forgot where it was going.");
+            htnSystem.SetHTNEnabled((form, SComp<HTNComponent>(form)), true);
+        });
+
+        await RunUntil(900, () => !HasDestination(form));
+        await Server.WaitAssertion(() =>
+            Assert.That(Distance(form, destination), Is.LessThan(2f), "The form should have arrived."));
+    }
+
+    [Test]
+    public async Task SecondRallyOrderRedirectsAWalkingForm()
+    {
+        var map = await CreateRoom(14, 10);
+        EntityUid overseer = default;
+        EntityUid form = default;
+        EntityCoordinates second = default;
+        await Server.WaitPost(() =>
+        {
+            overseer = SSpawnAtPosition(_overseer, At(map, 0, 9));
+            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            Rally(overseer, At(map, 11, 1));
+        });
+
+        await RunUntil(600, () => X(form) > 3f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(X(form), Is.InRange(3f, 8f), "The form should be on its way.");
+            second = At(map, 4, 8);
+            Rally(overseer, second);
+        });
+
+        await RunUntil(900, () => !HasDestination(form));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(HasDestination(form), Is.False, "The form never arrived.");
+            Assert.That(Distance(form, second), Is.LessThan(2f), "The second order was lost.");
+        });
+    }
+
+    [Test]
+    public async Task NewFormsWaitBeforeUsingAbilities()
+    {
+        var map = await CreateRoom(9, 9);
+        EntityUid overseer = default;
+        await Server.WaitPost(() => overseer = SSpawnAtPosition(LiveOverseer, At(map, 4, 4)));
+        var interval = 0f;
+        await Server.WaitPost(() => interval = (float)SComp<KsFloodAbilityUserComponent>(overseer).UseInterval.TotalSeconds);
+
+        await RunSeconds(interval * 0.8f);
+        await Server.WaitAssertion(() =>
+            Assert.That(CountConstructors(), Is.Zero, "A new form should wait before using an ability."));
+
+        await RunSeconds(interval * 0.2f + 2f);
+        await Server.WaitAssertion(() =>
+            Assert.That(CountConstructors(), Is.GreaterThan(0), "It should then use one."));
+    }
+
+    [Test]
+    public async Task FactionsThatStartFightsAreAtWarWithTheFlood()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var factionSystem = SEntMan.System<NpcFactionSystem>();
+            var protoManager = Server.ProtoMan;
+            Assert.Multiple(() =>
+            {
+                foreach (var factionId in protoManager.Index(FloodFaction).Hostile)
+                {
+                    var faction = protoManager.Index(factionId);
+                    // One with no enemies never starts a fight.
+                    if (faction.Hostile.Count == 0)
+                        continue;
+
+                    Assert.That(factionSystem.IsFactionHostile(faction.ID, FloodFaction.Id), Is.True,
+                        $"{faction.ID} does not fight back against the Flood.");
+                    Assert.That(faction.Hostile.Any(other => other != FloodFaction), Is.True,
+                        $"{faction.ID} lost its other enemies.");
+                }
+            });
+        });
+    }
+
+    private void AssertOrderOver(EntityUid form)
+    {
+        var board = SComp<HTNComponent>(form).Blackboard;
+        Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.False, "The order should have ended.");
+        Assert.That(board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, SEntMan), Is.False);
+        Assert.That(board.ContainsKey(NPCBlackboard.FollowTarget, SEntMan), Is.False);
+        Assert.That(board.ContainsKey(KsFloodCoordinationSystem.FocusKey, SEntMan), Is.False);
+        Assert.That(SComp<KsFloodAssignmentComponent>(form).GuardPosition, Is.Not.Null, "The hive should have it back.");
+    }
+
+    private int CountConstructors()
+    {
+        var count = 0;
+        var query = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var formComponent))
+        {
+            if (formComponent.Form == KsFloodFormKind.Constructor)
+                count++;
+        }
+
+        return count;
+    }
+
+    // As a player pointing at an enemy.
+    private void PointAt(EntityUid overseer, EntityUid target)
+    {
+        var ev = new AfterPointedAtEvent(target);
+        SEntMan.EventBus.RaiseLocalEvent(overseer, ref ev);
+    }
+
+    // As a player using the order action on a tile.
+    private void Rally(EntityUid overseer, EntityCoordinates target)
+        => SEntMan.EventBus.RaiseLocalEvent(overseer, (object)new KsFloodOrderActionEvent { Performer = overseer, Target = target });
+
+    private bool HasDestination(EntityUid uid)
+        => SComp<HTNComponent>(uid).Blackboard.ContainsKey(NPCBlackboard.FollowTarget, SEntMan);
+
+    private float X(EntityUid uid)
+        => SComp<TransformComponent>(uid).LocalPosition.X;
+
+    private float Distance(EntityUid uid, EntityCoordinates coordinates)
+        => (SComp<TransformComponent>(uid).LocalPosition - coordinates.Position).Length();
+
+    private async Task<TestMapData> CreateRoom(int width, int height)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = 0; x < width; x++)
+            for (var y = 0; y < height; y++)
+                mapSystem.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
+
+            // Without gravity mobs drift.
+            var gravityComponent = SEntMan.EnsureComponent<GravityComponent>(map.Grid.Owner);
+            SEntMan.System<GravitySystem>().EnableGravity(map.Grid.Owner, gravityComponent);
+        });
+        return map;
+    }
+
+    private EntityCoordinates At(TestMapData map, int x, int y)
+        => SEntMan.System<SharedMapSystem>().GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
+
+    // Ticks the server until the condition holds, checked on the server thread between ticks.
+    private async Task RunUntil(int maxTicks, Func<bool> condition)
+    {
+        var met = false;
+        for (var tick = 0; tick < maxTicks && !met; tick++)
+        {
+            await Server.WaitRunTicks(1);
+            await Server.WaitPost(() => met = condition());
+        }
+    }
+}

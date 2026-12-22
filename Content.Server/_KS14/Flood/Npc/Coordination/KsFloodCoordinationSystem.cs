@@ -122,7 +122,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
                 continue;
 
             var board = npcComponent.Blackboard;
-            DropFallenOrder(board);
+            UpdateOrder(uid, board);
 
             if (!CanBeAssigned(uid, board))
             {
@@ -178,13 +178,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             _guardAnchors.Add(uid);
     }
 
-    private void DropFallenOrder(NPCBlackboard board)
-    {
-        if (board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var orderedUid, EntityManager) &&
-            (TerminatingOrDeleted(orderedUid) || !_formSystem.IsLiving(orderedUid)))
-            board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
-    }
-
     private bool CanBeAssigned(EntityUid uid, NPCBlackboard board)
         => _formSystem.IsAutonomous(uid) && _formSystem.IsLiving(uid) &&
            !_buckleSystem.IsBuckled(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
@@ -233,9 +226,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     }
 
     /// <summary>
-    /// Withdraws everything the hive asked of a form, as when it is given an order.
+    /// Withdraws everything the hive asked of a form. One ordered to attack focuses on its target instead, or a gun or
+    /// grenade would go to whoever is nearest.
     /// </summary>
-    public void ClearAssignment(EntityUid uid, NPCBlackboard board)
+    private void ClearAssignment(EntityUid uid, NPCBlackboard board)
     {
         if (TryComp<KsFloodAssignmentComponent>(uid, out var assignmentComponent))
         {
@@ -245,7 +239,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             assignmentComponent.GuardAnchor = null;
         }
 
-        SetKey<EntityUid>(uid, board, FocusKey, null);
+        EntityUid? orderedUid = board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, EntityManager)
+            ? targetUid
+            : null;
+        SetKey(uid, board, FocusKey, orderedUid);
         SetKey<EntityUid>(uid, board, CorpseClaimKey, null);
         SetKey<EntityCoordinates>(uid, board, GuardPositionKey, null);
     }

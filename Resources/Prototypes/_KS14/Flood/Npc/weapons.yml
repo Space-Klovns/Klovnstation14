@@ -13,6 +13,9 @@
         key: FloodWeapon
         keyCoordinates: FloodWeaponCoordinates
     - !type:HTNPrimitiveTask
+      preconditions: # an order to attack comes first
+      - !type:KeyNotExistsPrecondition
+        key: CurrentOrderedTarget
       operator: !type:MoveToOperator
         targetKey: FloodWeaponCoordinates
         rangeKey: InteractRange

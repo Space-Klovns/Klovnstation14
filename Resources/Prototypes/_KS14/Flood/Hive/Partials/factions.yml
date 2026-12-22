@@ -1,0 +1,76 @@
+# The other factions' side of KsFlood's hostility (see faction.yml): both sides must list the other. Passive and
+# SimpleNeutral are left out: their mobs do not start fights.
+- type: !PartialOnly npcFaction
+  id: NanoTrasen
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Syndicate
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: PetsNT
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Xeno
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Zombie
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Dragon
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: KsNanoTrasenOperative
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: KsRedacted
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: KsContractor
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: KsRogueMachine
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: SimpleHostile
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Revolutionary
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: AllHostile
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Wizard
+  hostile:
+  - KsFlood
+
+- type: !PartialOnly npcFaction
+  id: Xenoborg
+  hostile:
+  - KsFlood

@@ -36,6 +36,18 @@ public sealed partial class KsFloodOverseerComponent : Component
     public float CommandRange = 35f;
 
     /// <summary>
+    /// How long forms try to carry out an order before they go back to what the hive needs.
+    /// </summary>
+    [DataField]
+    public TimeSpan OrderDuration = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// How long a form ordered to attack keeps to it while its target is out of its sight.
+    /// </summary>
+    [DataField]
+    public TimeSpan OrderTargetMemory = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     /// How close to the ordered tile's center an enemy must be to be attacked.
     /// </summary>
     [DataField]

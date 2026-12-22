@@ -1,8 +1,6 @@
-using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc.Coordination;
-using Content.Server._KS14.NPC.Systems;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Buckle;
@@ -29,7 +27,6 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
-    [Dependency] private NpcSensorSystem _sensorSystem = default!;
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyAllies = new();
 
@@ -66,18 +63,10 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
                 continue;
 
             if (enemyUid is { } victimUid)
-            {
-                npcComponent.Blackboard.Remove<EntityCoordinates>(NPCBlackboard.FollowTarget);
-                _npcSystem.SetBlackboard(allyUid, NPCBlackboard.CurrentOrderedTarget, victimUid);
-            }
+                _coordinationSystem.OrderAttack(allyUid, npcComponent.Blackboard, overseer.Comp, victimUid);
             else
-            {
-                npcComponent.Blackboard.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
-                _npcSystem.SetBlackboard(allyUid, NPCBlackboard.FollowTarget, target);
-            }
+                _coordinationSystem.OrderRally(allyUid, npcComponent.Blackboard, overseer.Comp, target);
 
-            _coordinationSystem.ClearAssignment(allyUid, npcComponent.Blackboard);
-            _sensorSystem.RequestReplan(allyUid);
             directed = true;
         }
 
