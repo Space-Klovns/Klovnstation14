@@ -147,7 +147,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         var count = 0;
         foreach (var form in _nearbyForms)
         {
-            if (!EntityManager.IsQueuedForDeletion(form) && _mobStateSystem.IsAlive(form) &&
+            if (_formSystem.IsLiving(form) &&
                 ++count >= entity.Comp.CrowdLimit)
                 return true;
         }

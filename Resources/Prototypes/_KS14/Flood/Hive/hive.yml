@@ -7,16 +7,20 @@
   save: false
   components:
   - type: KsFloodHive
+    alertSender: ks-flood-alert-sender
     stages:
     - carpet: 20
       infectedHosts: 2
       announcement: ks-flood-alert-1
+      announcementColor: Orange
     - carpet: 60
       infectedHosts: 5
       announcement: ks-flood-alert-2
+      announcementColor: Orange
     - carpet: 150
       infectedHosts: 12
       announcement: ks-flood-alert-3
+      announcementColor: Orange
 
 - type: entity
   parent: BaseAction

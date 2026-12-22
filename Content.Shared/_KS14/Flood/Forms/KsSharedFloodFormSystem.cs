@@ -37,11 +37,16 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     }
 
     /// <summary>
+    /// Whether something is alive and not about to be deleted.
+    /// </summary>
+    public bool IsLiving(EntityUid uid)
+        => MobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid);
+
+    /// <summary>
     /// Whether a form is alive and free enough to use any ability.
     /// </summary>
     public bool IsActive(EntityUid uid)
-        => MobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
-           !ContainerSystem.IsEntityOrParentInContainer(uid);
+        => IsLiving(uid) && !ContainerSystem.IsEntityOrParentInContainer(uid);
 
     /// <summary>
     /// Whether something is <see cref="IsActive"/> and free to move and interact. What it does by itself bypasses
@@ -66,7 +71,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
         if (!IsActive(entity.Owner))
         {
             // Only confinement is worth telling a player who is still alive.
-            if (MobStateSystem.IsAlive(entity.Owner) && !EntityManager.IsQueuedForDeletion(entity.Owner))
+            if (IsLiving(entity.Owner))
                 Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-confined"));
 
             return false;

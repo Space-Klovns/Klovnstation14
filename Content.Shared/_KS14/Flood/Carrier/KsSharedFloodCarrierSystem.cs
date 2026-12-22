@@ -28,7 +28,7 @@ public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
     private void OnMeleeHit(Entity<KsFloodCarrierComponent> entity, ref MeleeHitEvent args)
     {
         if (!args.IsHit || args.Handled || args.User != entity.Owner || args.HitEntities.Count == 0 ||
-            !MobStateSystem.IsAlive(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
+            !_formSystem.IsLiving(entity.Owner))
             return;
 
         args.Handled = true;

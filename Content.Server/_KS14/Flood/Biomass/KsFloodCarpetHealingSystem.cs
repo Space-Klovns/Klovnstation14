@@ -1,6 +1,6 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Shared.Buckle;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Standing;
 using Robust.Shared.Containers;
 using Robust.Shared.Timing;
@@ -15,7 +15,7 @@ public sealed partial class KsFloodCarpetHealingSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private StandingStateSystem _standingStateSystem = default!;
@@ -35,7 +35,7 @@ public sealed partial class KsFloodCarpetHealingSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodCarpetHealingComponent>();
         while (query.MoveNext(out var uid, out var healingComponent))
         {
-            if (!EntityManager.IsQueuedForDeletion(uid) && _mobStateSystem.IsAlive(uid))
+            if (_formSystem.IsLiving(uid))
                 TryHeal((uid, healingComponent));
         }
     }

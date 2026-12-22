@@ -50,7 +50,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
 
         foreach (var entity in _due)
         {
-            if (EntityManager.IsQueuedForDeletion(entity) || !_mobStateSystem.IsAlive(entity) ||
+            if (!_formSystem.IsLiving(entity) ||
                 _containerSystem.IsEntityOrParentInContainer(entity.Owner))
                 continue;
 

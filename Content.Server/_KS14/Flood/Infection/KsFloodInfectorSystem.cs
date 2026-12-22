@@ -51,7 +51,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
         while (query.MoveNext(out var uid, out var infectorComponent))
         {
-            if (EntityManager.IsQueuedForDeletion(uid) || !MobStateSystem.IsAlive(uid))
+            if (!_formSystem.IsLiving(uid))
                 continue;
 
             if (infectorComponent.Host is { } hostUid)

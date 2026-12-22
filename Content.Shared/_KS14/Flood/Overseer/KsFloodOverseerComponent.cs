@@ -36,12 +36,6 @@ public sealed partial class KsFloodOverseerComponent : Component
     public float CommandRange = 35f;
 
     /// <summary>
-    /// How far around an ordered tile to look for an enemy to attack.
-    /// </summary>
-    [DataField]
-    public float EnemySearchRange = 0.6f;
-
-    /// <summary>
     /// How close to the ordered tile's center an enemy must be to be attacked.
     /// </summary>
     [DataField]

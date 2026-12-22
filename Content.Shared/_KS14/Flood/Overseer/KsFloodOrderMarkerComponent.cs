@@ -9,8 +9,14 @@ namespace Content.Shared._KS14.Flood.Overseer;
 public sealed partial class KsFloodOrderMarkerComponent : Component
 {
     /// <summary>
-    /// Whether this marks an attack rather than a rally.
+    /// The glyph drawn over the marked tile.
     /// </summary>
-    [DataField]
-    public bool Attack;
+    [DataField(required: true)]
+    public string Label = string.Empty;
+
+    /// <summary>
+    /// The color of <see cref="Label"/>.
+    /// </summary>
+    [DataField(required: true)]
+    public Color Color;
 }

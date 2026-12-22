@@ -31,8 +31,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [Dependency] private StatusEffectsSystem _statusEffectsSystem = default!;
     [Dependency] private EntityQuery<IntrinsicRadioTransmitterComponent> _radioTransmitterQuery = default!;
 
-    private static readonly EntProtoId CombatPrototype = "KsFloodCombat";
-    private static readonly EntProtoId ScoutPrototype = "KsFloodScout";
     private static readonly EntProtoId RecoilStatusEffect = "KsFloodRecoil";
     private static readonly EntProtoId SeveredStatusEffect = "KsFloodSevered";
     private static readonly ProtoId<RadioChannelPrototype> ChorusChannel = "KsFlood";
@@ -68,7 +66,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
-            if (formComponent.Silenced && IsLiving(uid))
+            if (formComponent.Silenced && _formSystem.IsLiving(uid))
                 Recover((uid, formComponent));
         }
     }
@@ -92,7 +90,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         var overseerQuery = EntityQueryEnumerator<KsFloodOverseerComponent>();
         while (overseerQuery.MoveNext(out var overseerUid, out _))
         {
-            if (_mobStateSystem.IsAlive(overseerUid))
+            if (_formSystem.IsLiving(overseerUid))
                 return false;
         }
 
@@ -104,14 +102,13 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     /// </summary>
     public void LoseOverseer()
     {
-        var hive = _hiveSystem.EnsureHive();
-        hive.Comp.RecoverAt = _gameTiming.CurTime + hive.Comp.RecoveryTime;
+        var hive = _hiveSystem.StartRecovery();
 
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
             // The overseer whose loss this is may still be in the middle of being deleted.
-            if (!IsLiving(uid) || TerminatingOrDeleted(uid))
+            if (!_formSystem.IsLiving(uid) || TerminatingOrDeleted(uid))
                 continue;
 
             _statusEffectsSystem.TryUpdateStatusEffectDuration(uid, RecoilStatusEffect, hive.Comp.RecoilTime);
@@ -164,18 +161,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         _pendingLostOverseerMaps.Add(mapUid);
     }
 
-    private bool HasLivingForms()
-    {
-        var query = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (query.MoveNext(out var uid, out _))
-        {
-            if (!TerminatingOrDeleted(uid) && IsLiving(uid))
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// A constructor may have claimed leadership while the ghost raffle ran. The winner still joins the hive, but
     /// not as a second overseer.
@@ -183,8 +168,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [SubscribeLocalEvent(before: [typeof(GhostRoleSystem)])]
     private void OnTakeScoutRole(Entity<KsFloodScoutRoleComponent> entity, ref TakeGhostRoleEvent args)
     {
-        if (TryComp<GhostRoleMobSpawnerComponent>(entity, out var spawnerComponent))
-            spawnerComponent.Prototype = CanLead() ? ScoutPrototype : CombatPrototype;
+        if (!CanLead() && TryComp<GhostRoleMobSpawnerComponent>(entity, out var spawnerComponent))
+            spawnerComponent.Prototype = entity.Comp.FollowerPrototype;
     }
 
     private void Recover(Entity<KsFloodFormComponent> entity)
@@ -196,9 +181,18 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-recovered"), entity, entity);
     }
 
+    private bool HasLivingForms()
+    {
+        var query = EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (!TerminatingOrDeleted(uid) && _formSystem.IsLiving(uid))
+                return true;
+        }
+
+        return false;
+    }
+
     private bool IsRecovering()
         => _gameTiming.CurTime < _hiveSystem.GetState().RecoverAt;
-
-    private bool IsLiving(EntityUid uid)
-        => _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid);
 }

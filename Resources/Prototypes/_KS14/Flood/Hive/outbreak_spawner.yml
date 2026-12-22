@@ -20,3 +20,4 @@
     raffle:
       settings: default
   - type: KsFloodScoutRole
+    followerPrototype: KsFloodCombat

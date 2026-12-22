@@ -6,7 +6,7 @@
         <RichTextLabel Name="Progress"/>
         <RichTextLabel Name="NextStage"/>
         <RichTextLabel Name="Counts"/>
-        <RichTextLabel Name="Evolution"/>
+        <RichTextLabel Name="EvolutionTree"/>
         <Label Text="{Loc 'ks-flood-directive'}" StyleClasses="LabelKeyText"/>
         <RichTextLabel Name="Directive"/>
         <BoxContainer Name="Editor" Orientation="Horizontal" SeparationOverride="6" Visible="False">

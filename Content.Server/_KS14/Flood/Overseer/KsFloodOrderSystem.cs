@@ -53,39 +53,8 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
         EntityUid originUid,
         EntityCoordinates target,
         EntityUid? enemyUid)
-        => IssueOrder(overseer, originUid, target, enemyUid ?? FindEnemy(overseer, target));
-
-    private Entity<ActionComponent>? FindOrderAction(EntityUid uid)
     {
-        foreach (var action in _actionsSystem.GetActions(uid))
-        {
-            if (_actionsSystem.GetEvent(action.Owner) is KsFloodOrderActionEvent)
-                return action;
-        }
-
-        return null;
-    }
-
-    private EntityUid? FindEnemy(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target)
-    {
-        _enemyCandidates.Clear();
-        _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySearchRange, _enemyCandidates);
-        foreach (var (candidateUid, _) in _enemyCandidates)
-        {
-            if (IsEnemy(candidateUid) &&
-                _transformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
-                return candidateUid;
-        }
-
-        return null;
-    }
-
-    private bool IsEnemy(EntityUid uid)
-        => HasComp<HumanoidProfileComponent>(uid) && !HasComp<KsFloodFormComponent>(uid) &&
-           _mobStateSystem.IsAlive(uid) && !_containerSystem.IsEntityOrParentInContainer(uid);
-
-    private void IssueOrder(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target, EntityUid? enemyUid)
-    {
+        enemyUid ??= FindEnemy(overseer, target);
         var directed = false;
         _nearbyAllies.Clear();
         _entityLookupSystem.GetEntitiesInRange(Transform(originUid).Coordinates, overseer.Comp.CommandRange, _nearbyAllies);
@@ -120,4 +89,33 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 
         SpawnAtPosition(enemyUid == null ? overseer.Comp.RallyMarkerPrototype : overseer.Comp.AttackMarkerPrototype, target);
     }
+
+    private Entity<ActionComponent>? FindOrderAction(EntityUid uid)
+    {
+        foreach (var action in _actionsSystem.GetActions(uid))
+        {
+            if (_actionsSystem.GetEvent(action.Owner) is KsFloodOrderActionEvent)
+                return action;
+        }
+
+        return null;
+    }
+
+    private EntityUid? FindEnemy(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target)
+    {
+        _enemyCandidates.Clear();
+        _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySnapRange, _enemyCandidates);
+        foreach (var (candidateUid, _) in _enemyCandidates)
+        {
+            if (IsEnemy(candidateUid) &&
+                _transformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
+                return candidateUid;
+        }
+
+        return null;
+    }
+
+    private bool IsEnemy(EntityUid uid)
+        => HasComp<HumanoidProfileComponent>(uid) && !HasComp<KsFloodFormComponent>(uid) &&
+           _mobStateSystem.IsAlive(uid) && !_containerSystem.IsEntityOrParentInContainer(uid);
 }

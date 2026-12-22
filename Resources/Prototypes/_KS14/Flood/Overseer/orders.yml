@@ -8,6 +8,8 @@
   - type: TimedDespawn
     lifetime: 5
   - type: KsFloodOrderMarker
+    label: ○
+    color: Yellow
 
 - type: entity
   parent: KsFloodRallyMarker
@@ -16,7 +18,8 @@
   description: A victim the hive has been told to hunt.
   components:
   - type: KsFloodOrderMarker
-    attack: true
+    label: ×
+    color: Red
 
 - type: entity
   parent: BaseAction

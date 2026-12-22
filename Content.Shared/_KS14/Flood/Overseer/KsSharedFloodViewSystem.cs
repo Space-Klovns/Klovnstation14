@@ -25,7 +25,6 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
-    // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
     private void OnViewAction(Entity<KsFloodOverseerComponent> entity, ref KsFloodViewActionEvent args)
     {

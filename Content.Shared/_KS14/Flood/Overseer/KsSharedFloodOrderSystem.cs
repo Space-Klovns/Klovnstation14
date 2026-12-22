@@ -15,7 +15,6 @@ public abstract partial class KsSharedFloodOrderSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
-    // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
     private void OnOrderAction(Entity<KsFloodOverseerComponent> entity, ref KsFloodOrderActionEvent args)
     {

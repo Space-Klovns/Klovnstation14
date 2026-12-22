@@ -9,6 +9,10 @@ using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared.Actions;
+using Content.Shared.Actions.Components;
+using Content.Shared.Localizations;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Robust.Client.Graphics;
@@ -29,6 +33,8 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
 
     private readonly EntProtoId _formless = "KsFloodHivePanelFormless";
+    private static readonly EntProtoId RallyMarker = "KsFloodRallyMarker";
+    private static readonly EntProtoId AttackMarker = "KsFloodAttackMarker";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -208,6 +214,45 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     }
 
     [Test]
+    public async Task PanelListsEveryEvolutionAFormIsGranted()
+    {
+        await SetOpen(true);
+        await Client.WaitAssertion(() =>
+        {
+            var factory = Client.EntMan.ComponentFactory;
+            var localizationManager = Client.ResolveDependency<ContentLocalizationManager>();
+            var text = Window().FindControl<RichTextLabel>("EvolutionTree").GetMessage() ?? string.Empty;
+            var targets = 0;
+            foreach (var prototype in Client.ProtoMan.EnumeratePrototypes<EntityPrototype>())
+            {
+                if (!prototype.TryComp<KsFloodFormComponent>(out _, factory) ||
+                    !prototype.TryComp<ActionGrantComponent>(out var actionGrantComponent, factory))
+                    continue;
+
+                foreach (var actionId in actionGrantComponent.Actions)
+                {
+                    if (!Client.ProtoMan.Index(actionId).TryComp<InstantActionComponent>(out var actionComponent, factory) ||
+                        actionComponent.Event is not KsFloodEvolveActionEvent evolveEvent)
+                        continue;
+
+                    targets++;
+                    var name = localizationManager.GetLocalizedPrototypeName(Client.ProtoMan.Index(evolveEvent.Prototype));
+                    Assert.That(text, Does.Contain(name), $"The panel leaves out an evolution of {prototype.ID}.");
+                }
+            }
+
+            Assert.That(targets, Is.Not.Zero);
+        });
+    }
+
+    private string MarkerLabel(EntProtoId markerId)
+    {
+        Assert.That(Client.ProtoMan.Index(markerId).TryComp<KsFloodOrderMarkerComponent>(out var markerComponent,
+            Client.EntMan.ComponentFactory));
+        return markerComponent.Label;
+    }
+
+    [Test]
     public async Task OverlayFontHasEveryMarker()
     {
         await Client.WaitAssertion(() =>
@@ -216,7 +261,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
                 Client.ResolveDependency<IResourceCache>().GetResource<FontResource>(KsFloodLabelOverlay.FontPath), 11);
             string[] markers =
             [
-                KsFloodOrderOverlay.ViewMarker, KsFloodOrderOverlay.RallyMarker, KsFloodOrderOverlay.AttackMarker,
+                KsFloodOrderOverlay.ViewMarker, MarkerLabel(RallyMarker), MarkerLabel(AttackMarker),
                 KsFloodGrowthTimerOverlay.HeldTimer,
             ];
             foreach (var rune in string.Concat(markers).EnumerateRunes())

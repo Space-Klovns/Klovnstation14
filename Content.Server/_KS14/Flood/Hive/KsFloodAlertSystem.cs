@@ -11,8 +11,6 @@ public sealed partial class KsFloodAlertSystem : EntitySystem
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private EntityQuery<KsFloodStationAlertComponent> _stationAlertQuery = default!;
 
-    private static readonly LocId Sender = "ks-flood-alert-sender";
-
     [SubscribeLocalEvent]
     private void OnKsFloodHiveCensus(ref KsFloodHiveCensusEvent args)
     {
@@ -28,8 +26,8 @@ public sealed partial class KsFloodAlertSystem : EntitySystem
             _chatSystem.DispatchStationAnnouncement(
                 stationUid,
                 Loc.GetString(state.Stages[stage - 1].Announcement),
-                Loc.GetString(Sender),
-                colorOverride: Color.Orange);
+                Loc.GetString(state.AlertSender),
+                colorOverride: state.Stages[stage - 1].AnnouncementColor);
         }
     }
 }

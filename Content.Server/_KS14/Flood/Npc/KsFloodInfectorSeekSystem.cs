@@ -3,7 +3,6 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Mobs.Components;
-using Content.Shared.Mobs.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc;
@@ -20,7 +19,6 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
 
     private readonly HashSet<Entity<MobStateComponent>> _corpseCandidates = new();
 
@@ -39,7 +37,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
         while (query.MoveNext(out var uid, out var infectorComponent))
         {
-            if (infectorComponent.Host == null && !EntityManager.IsQueuedForDeletion(uid) && _mobStateSystem.IsAlive(uid))
+            if (infectorComponent.Host == null && _formSystem.IsLiving(uid))
                 SeekHost((uid, infectorComponent));
         }
     }

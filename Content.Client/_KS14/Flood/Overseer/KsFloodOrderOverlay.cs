@@ -18,16 +18,6 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
     /// </summary>
     public const string ViewMarker = "◊";
 
-    /// <summary>
-    /// Marks a rally order.
-    /// </summary>
-    public const string RallyMarker = "○";
-
-    /// <summary>
-    /// Marks an attack order.
-    /// </summary>
-    public const string AttackMarker = "×";
-
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -57,8 +47,7 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
         var orderQuery = _entityManager.EntityQueryEnumerator<KsFloodOrderMarkerComponent>();
         while (orderQuery.MoveNext(out var markerUid, out var markerComponent))
         {
-            AddMarker(args, markerUid, matrix, markerComponent.Attack ? AttackMarker : RallyMarker,
-                markerComponent.Attack ? Color.Red : Color.Yellow);
+            AddMarker(args, markerUid, matrix, markerComponent.Label, markerComponent.Color);
         }
 
         return Visible.Count > 0;

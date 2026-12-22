@@ -72,7 +72,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     private void OnMeleeHit(Entity<KsFloodInfectorComponent> entity, ref MeleeHitEvent args)
     {
         if (!args.IsHit || args.Handled || args.User != entity.Owner || args.HitEntities.Count == 0 ||
-            !MobStateSystem.IsAlive(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
+            !_formSystem.IsLiving(entity.Owner))
             return;
 
         if (entity.Comp.Host != null)

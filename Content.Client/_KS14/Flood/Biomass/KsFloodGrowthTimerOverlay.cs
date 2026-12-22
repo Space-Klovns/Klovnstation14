@@ -25,8 +25,6 @@ public sealed partial class KsFloodGrowthTimerOverlay : KsFloodLabelOverlay
     [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
 
-    private readonly Dictionary<int, string> _labels = new();
-
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
         Visible.Clear();
@@ -54,10 +52,7 @@ public sealed partial class KsFloodGrowthTimerOverlay : KsFloodLabelOverlay
             }
 
             var seconds = _growthSystem.GetSecondsLeft((uid, growthComponent));
-            if (!_labels.TryGetValue(seconds, out var label))
-                _labels[seconds] = label = seconds.ToString();
-
-            Visible.Add((position, label, growthComponent.Warned ? Color.Yellow : Color.LightGreen));
+            Visible.Add((position, seconds.ToString(), growthComponent.Warned ? Color.Yellow : Color.LightGreen));
         }
 
         return Visible.Count > 0;

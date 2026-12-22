@@ -4,7 +4,6 @@ using Content.Server.Station.Systems;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
-using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -19,11 +18,10 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private StationSystem _stationSystem = default!;
 
     private static readonly EntProtoId<KsFloodHiveComponent> HivePrototype = "KsFloodHive";
-    private static readonly TimeSpan CensusInterval = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan CensusInterval = TimeSpan.FromSeconds(1);
 
     private TimeSpan _nextCensus;
 
@@ -64,10 +62,34 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         => EnsureHive().Comp.OutbreakStarted = true;
 
     /// <summary>
-    /// Records one converted host.
+    /// Records one converted host, and counts the hive again in case that reaches a new stage.
     /// </summary>
     public void AddInfectedHost()
-        => EnsureHive().Comp.InfectedHosts++;
+    {
+        EnsureHive().Comp.InfectedHosts++;
+        RequestCensus();
+    }
+
+    /// <summary>
+    /// Replaces the overseer's directive, and starts the cooldown on the next change.
+    /// </summary>
+    public void SetDirective(string directive)
+    {
+        var hive = EnsureHive();
+        hive.Comp.Directive = directive;
+        hive.Comp.NextDirective = _gameTiming.CurTime + hive.Comp.DirectiveCooldown;
+        RequestCensus();
+    }
+
+    /// <summary>
+    /// Starts the hive's recovery from losing its overseer, or starts it over.
+    /// </summary>
+    public Entity<KsFloodHiveComponent> StartRecovery()
+    {
+        var hive = EnsureHive();
+        hive.Comp.RecoverAt = _gameTiming.CurTime + hive.Comp.RecoveryTime;
+        return hive;
+    }
 
     /// <summary>
     /// Counts the hive on the next tick rather than at the end of the interval.
@@ -123,7 +145,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
-            if ((formComponent.Form == KsFloodFormKind.Infector) != infectors || !IsLiving(uid) ||
+            if ((formComponent.Form == KsFloodFormKind.Infector) != infectors || !_formSystem.IsLiving(uid) ||
                 !_formSystem.IsAutonomous(uid))
                 continue;
 
@@ -154,9 +176,6 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         return false;
     }
 
-    private bool IsLiving(EntityUid uid)
-        => _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid);
-
     private void TakeCensus()
     {
         var (living, units, infectors) = CountForms();
@@ -184,7 +203,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
-            if (!IsLiving(uid))
+            if (!_formSystem.IsLiving(uid))
                 continue;
 
             living += _swarmSystem.GetMembers(uid);

@@ -7,7 +7,7 @@ namespace Content.Server._KS14.Flood.Hive;
 /// </summary>
 /// <seealso cref="KsFloodHiveSystem.GetState"/>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsFloodHiveSystem), typeof(KsFloodLeadershipSystem), typeof(KsFloodHiveUiSystem))]
+[Access(typeof(KsFloodHiveSystem))]
 public sealed partial class KsFloodHiveComponent : Component
 {
     /// <summary>
@@ -39,6 +39,12 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public int PopulationCap = 30;
+
+    /// <summary>
+    /// Who the announcement of a new stage is signed by.
+    /// </summary>
+    [DataField(required: true)]
+    public LocId AlertSender;
 
     /// <summary>
     /// When the hive recovers from losing its overseer. No form can lead before then.
@@ -106,4 +112,10 @@ public sealed partial class KsFloodStage
     /// </summary>
     [DataField(required: true)]
     public LocId Announcement;
+
+    /// <summary>
+    /// The color of <see cref="Announcement"/>.
+    /// </summary>
+    [DataField(required: true)]
+    public Color AnnouncementColor;
 }

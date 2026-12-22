@@ -23,6 +23,9 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
+    private KsFloodHiveCensusEvent? _lastCensus;
+    private TimeSpan _lastCensusTime;
+
     [SubscribeLocalEvent]
     private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
     {
@@ -38,24 +41,30 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
             return;
         }
 
-        var hive = _hiveSystem.EnsureHive();
-        hive.Comp.Directive = args.Text.Trim();
-        hive.Comp.NextDirective = _gameTiming.CurTime + hive.Comp.DirectiveCooldown;
+        var directive = args.Text.Trim();
+        _hiveSystem.SetDirective(directive);
         _adminLogger.Add(LogType.Chat, LogImpact.Low,
-            $"{ToPrettyString(entity.Owner):actor} set the Flood directive to: {hive.Comp.Directive}");
-        _hiveSystem.RequestCensus();
+            $"{ToPrettyString(entity.Owner):actor} set the Flood directive to: {directive}");
     }
 
     [SubscribeLocalEvent]
     private void OnReportRequest(Entity<KsFloodFormComponent> entity, ref KsFloodReportRequestMessage args)
     {
-        if (args.Actor == entity.Owner)
+        if (args.Actor != entity.Owner || !IsViewing(entity))
+            return;
+
+        // The last count answers, so that opening a panel does not make the hive count itself again.
+        if (_lastCensus is { } census && _gameTiming.CurTime - _lastCensusTime < KsFloodHiveSystem.CensusInterval)
+            _userInterfaceSystem.ServerSendUiMessage(entity.Owner, KsFloodUiKey.Hive, CreateReport(census), entity.Owner);
+        else
             _hiveSystem.RequestCensus();
     }
 
     [SubscribeLocalEvent]
     private void OnKsFloodHiveCensus(ref KsFloodHiveCensusEvent args)
     {
+        _lastCensus = args;
+        _lastCensusTime = _gameTiming.CurTime;
         KsFloodReportMessage? report = null;
         var query = EntityQueryEnumerator<ActorComponent, KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out _, out _))

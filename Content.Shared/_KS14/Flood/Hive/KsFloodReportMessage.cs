@@ -3,37 +3,6 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._KS14.Flood.Hive;
 
 /// <summary>
-/// UI key of the hive window.
-/// </summary>
-[Serializable, NetSerializable]
-public enum KsFloodUiKey : byte
-{
-    Hive,
-}
-
-/// <summary>
-/// Sent by a hive panel that has just opened, so that it is not blank until the next count of the hive.
-/// </summary>
-[Serializable, NetSerializable]
-public sealed class KsFloodReportRequestMessage : BoundUserInterfaceMessage;
-
-/// <summary>
-/// Sent by an overseer's hive panel to replace the directive every member reads.
-/// </summary>
-[Serializable, NetSerializable]
-public sealed class KsFloodDirectiveMessage(string text) : BoundUserInterfaceMessage
-{
-    /// <summary>
-    /// The longest directive the server accepts, in characters.
-    /// </summary>
-    public const int MaxLength = 160;
-    /// <summary>
-    /// The directive the player typed.
-    /// </summary>
-    public string Text = text;
-}
-
-/// <summary>
 /// The state of the hive, sent to one viewer of the hive panel. A BUI state would also reach other players who
 /// can see the viewer's body.
 /// </summary>

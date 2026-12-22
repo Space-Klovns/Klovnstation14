@@ -176,12 +176,12 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private void DropFallenOrder(NPCBlackboard board)
     {
         if (board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var orderedUid, EntityManager) &&
-            (TerminatingOrDeleted(orderedUid) || EntityManager.IsQueuedForDeletion(orderedUid) || !_mobStateSystem.IsAlive(orderedUid)))
+            (TerminatingOrDeleted(orderedUid) || !_formSystem.IsLiving(orderedUid)))
             board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
     }
 
     private bool CanBeAssigned(EntityUid uid, NPCBlackboard board)
-        => _formSystem.IsAutonomous(uid) && _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
+        => _formSystem.IsAutonomous(uid) && _formSystem.IsLiving(uid) &&
            !_buckleSystem.IsBuckled(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
            !board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, EntityManager) &&
            !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager);
@@ -202,8 +202,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     }
 
     private bool IsVisibleThreat(Entity<KsFloodAssignmentComponent> entity, EntityUid targetUid)
-        => !TerminatingOrDeleted(targetUid) && !EntityManager.IsQueuedForDeletion(targetUid) &&
-           !HasComp<KsFloodFormComponent>(targetUid) && _mobStateSystem.IsAlive(targetUid) &&
+        => !TerminatingOrDeleted(targetUid) && _formSystem.IsLiving(targetUid) &&
+           !HasComp<KsFloodFormComponent>(targetUid) &&
            !_containerSystem.IsEntityOrParentInContainer(targetUid) &&
            _factionSystem.IsEntityHostile((entity.Owner, null, null), targetUid) &&
            _lineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(entity.Owner), _transformSystem.GetMapCoordinates(targetUid), entity.Comp.Radius);

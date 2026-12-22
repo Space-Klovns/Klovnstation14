@@ -21,7 +21,6 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MobThresholdSystem _mobThresholdSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -34,7 +33,7 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDamageChanged(Entity<KsFloodSwarmComponent> entity, ref DamageChangedEvent args)
     {
-        if (_mobStateSystem.IsAlive(entity.Owner) && !EntityManager.IsQueuedForDeletion(entity.Owner))
+        if (_formSystem.IsLiving(entity.Owner))
             Trim(entity);
     }
 
