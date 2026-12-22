@@ -12,6 +12,21 @@ namespace Content.IntegrationTests.Tests.DoAfter;
 /// </summary>
 public sealed class DoAfterCancellationTests : InteractionTest
 {
+    // KS14 start: the crowbar pries floor tiles at once (ToolTileCompatible delay 0), so the tile tests pry with a
+    //   crowbar that still takes a second, to keep testing that a cancelled pry does nothing
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: Crowbar
+  id: KsTestSlowCrowbar
+  components:
+  - type: ToolTileCompatible
+    delay: 1
+";
+
+    private const string KsSlowPry = "KsTestSlowCrowbar";
+    // KS14 end
+
     [Test]
     public async Task CancelWallDeconstruct()
     {
@@ -37,10 +52,15 @@ public sealed class DoAfterCancellationTests : InteractionTest
 
         // Repeat for screwdriver interaction.
         AssertExists();
+        // KS14 start: the screwdriver is instant (ToolComponent.KsInstant), so there is no DoAfter to cancel
+        /*
         await InteractUsing(Screw, awaitDoAfters: false);
         await CancelDoAfters();
         AssertExists();
-        await InteractUsing(Screw);
+        */
+        await InteractUsing(Screw, awaitDoAfters: false);
+        Assert.That(ActiveDoAfters, Is.Empty);
+        // KS14 end
         AssertDeleted();
     }
 
@@ -65,11 +85,11 @@ public sealed class DoAfterCancellationTests : InteractionTest
     public async Task CancelTilePry()
     {
         await SetTile(Floor);
-        await InteractUsing(Pry, awaitDoAfters: false);
+        await InteractUsing(KsSlowPry /* KS14: was Pry */, awaitDoAfters: false);
         await CancelDoAfters();
         await AssertTile(Floor);
 
-        await InteractUsing(Pry);
+        await InteractUsing(KsSlowPry /* KS14: was Pry */);
         await AssertTile(Plating);
     }
 
@@ -77,7 +97,7 @@ public sealed class DoAfterCancellationTests : InteractionTest
     public async Task CancelRepeatedTilePry()
     {
         await SetTile(Floor);
-        await InteractUsing(Pry, awaitDoAfters: false);
+        await InteractUsing(KsSlowPry /* KS14: was Pry */, awaitDoAfters: false);
         await RunTicks(1);
         Assert.That(ActiveDoAfters.Count(), Is.EqualTo(1));
         await AssertTile(Floor);
@@ -88,7 +108,7 @@ public sealed class DoAfterCancellationTests : InteractionTest
         await AssertTile(Floor);
 
         // Third do after will work fine
-        await InteractUsing(Pry);
+        await InteractUsing(KsSlowPry /* KS14: was Pry */);
         Assert.That(ActiveDoAfters.Count(), Is.EqualTo(0));
         await AssertTile(Plating);
     }

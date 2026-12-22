@@ -24,6 +24,11 @@ public sealed class KsStorageAnimationTest : GameTest
 
     private const string RustleKey = "storage-rustle";
 
+    /// <summary>
+    ///     How long to watch the client for the squash after something goes in.
+    /// </summary>
+    private const int RustleWatchTicks = 10;
+
     private readonly EntProtoId _storage = "KsTestRustlingStorage";
     private readonly EntProtoId _stillStorage = "KsTestStillStorage";
     private readonly EntProtoId _item = "KsTestRustleItem";
@@ -53,6 +58,12 @@ public sealed class KsStorageAnimationTest : GameTest
 
         await Server.WaitPost(() =>
         {
+            // A player looking on, so the squash event (sent to the storage's PVS) reaches the client whatever an
+            //     earlier test left the pooled player attached to
+            var viewerUid = SEntMan.SpawnAtPosition(null, new EntityCoordinates(testMap.Grid, 1.5f, 0.5f));
+            SEntMan.EnsureComponent<EyeComponent>(viewerUid);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, viewerUid);
+
             storageUid = SEntMan.SpawnAtPosition(storageProto, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
         });
         await Pair.RunTicksSync(5);
@@ -62,13 +73,17 @@ public sealed class KsStorageAnimationTest : GameTest
             var itemUid = SEntMan.SpawnAtPosition(_item, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             Assert.That(SEntMan.System<SharedStorageSystem>().Insert(storageUid, itemUid, out _), "the item did not go in");
         });
-        await Pair.RunTicksSync(2);
-
+        // The squash comes to a watching client as a network event, which takes a few ticks to arrive, and lasts
+        //     0.25 s, so watch for it tick by tick rather than look once
         var rustling = false;
-        await Client.WaitPost(() =>
+        for (var tick = 0; tick < RustleWatchTicks && !rustling; tick++)
         {
-            rustling = CEntMan.System<AnimationPlayerSystem>().HasRunningAnimation(ToClientUid(storageUid), RustleKey);
-        });
+            await Pair.RunTicksSync(1);
+            await Client.WaitPost(() =>
+            {
+                rustling = CEntMan.System<AnimationPlayerSystem>().HasRunningAnimation(ToClientUid(storageUid), RustleKey);
+            });
+        }
         return rustling;
     }
 

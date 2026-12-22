@@ -86,11 +86,10 @@ public sealed partial class EntityPickupAnimationSystem
     /// </summary>
     private void AnimateFancyPickup(EntityUid uid, MetaDataComponent metadata, EntityCoordinates initial, Vector2 final, Angle initialAngle)
     {
+        // KS14: nothing to show for an item without a sprite. Not an error: same-tile pickups now come here too
+        //     (StorageSystem no longer skips them), and the integration tests pick up sprite-less items in place.
         if (!TryComp(uid, out SpriteComponent? sprite0))
-        {
-            Log.Error($"{ToPrettyString(uid)} couldn't be animated for pickup since it doesn't have a {nameof(SpriteComponent)}!");
             return;
-        }
 
         var start = initial.Position;
         var end = final;
