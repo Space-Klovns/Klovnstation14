@@ -18,14 +18,16 @@ public sealed partial class ExplosionPrototype
     public EntityWhitelist? KsNotSpared;
 
     /// <summary>
-    ///     Joules put at once into the temperature of each thing it sets alight, per fire stack it gives. Most explosions
-    ///         heat nothing themselves and leave it to the fire they start.
+    ///     Joules put at once into the temperature of each thing it reaches, per fire stack it gives
+    ///         (<see cref="FireStacks"/>), whether or not that thing can burn. Most explosions heat nothing themselves and
+    ///         leave it to the fire they start.
     /// </summary>
     [DataField]
     public float KsBodyHeatPerFireStack;
 
     /// <summary>
-    ///     Joules put at once into each solution of each thing it sets alight, per fire stack it gives, puddles included.
+    ///     Joules put at once into each solution of each thing it reaches, puddles included, per fire stack it gives
+    ///         (<see cref="FireStacks"/>).
     /// </summary>
     [DataField]
     public float KsSolutionHeatPerFireStack;

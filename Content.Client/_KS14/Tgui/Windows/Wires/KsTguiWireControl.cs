@@ -14,7 +14,7 @@ namespace Content.Client._KS14.Tgui.Windows.Wires;
 ///     One wire on the wire panel, laid out, drawn and clicked as the stock panel's: the wire with two contacts over its ends and
 ///         its letter under them. Clicking the wire cuts or mends it, clicking a contact pulses it. On top of the stock: the
 ///         wire brightens under the mouse, a cut splits it at the middle and the halves spring apart with copper strands at the
-///         loose ends, and the contacts flash when pulsed.
+///         loose ends, and the contacts flash when clicked.
 /// </summary>
 public sealed class KsTguiWireControl : Control
 {
@@ -30,7 +30,7 @@ public sealed class KsTguiWireControl : Control
 
     private const float HoverBrighten = 0.15f;
 
-    private static readonly TimeSpan LiftDuration = TimeSpan.FromSeconds(0.1);
+    private static readonly TimeSpan HighlightDuration = TimeSpan.FromSeconds(0.1);
     private static readonly TimeSpan SnipDuration = TimeSpan.FromSeconds(0.25);
     private static readonly TimeSpan FlashDuration = TimeSpan.FromSeconds(0.3);
 
@@ -122,13 +122,13 @@ public sealed class KsTguiWireControl : Control
     {
         base.FrameUpdate(args);
 
-        var liftTarget = _hovered ? 1f : 0f;
-        if (!MathHelper.CloseTo(_wire.Lift, liftTarget))
+        var highlightTarget = _hovered ? 1f : 0f;
+        if (!MathHelper.CloseTo(_wire.Highlight, highlightTarget))
         {
-            var step = args.DeltaSeconds / (float) LiftDuration.TotalSeconds;
-            _wire.Lift = _wire.Lift < liftTarget
-                ? MathF.Min(liftTarget, _wire.Lift + step)
-                : MathF.Max(liftTarget, _wire.Lift - step);
+            var step = args.DeltaSeconds / (float) HighlightDuration.TotalSeconds;
+            _wire.Highlight = _wire.Highlight < highlightTarget
+                ? MathF.Min(highlightTarget, _wire.Highlight + step)
+                : MathF.Max(highlightTarget, _wire.Highlight - step);
         }
 
         var snip = (float) SnipDuration.TotalSeconds;
@@ -208,7 +208,15 @@ public sealed class KsTguiWireControl : Control
         // The stock panel's copper.
         private static readonly Color Copper = Color.Orange;
         private const float StrandLength = 3f;
-        private static readonly float[] StrandAngles = [-0.5f, 0f, 0.5f];
+
+        // The strands of the top half's loose end, fanned about straight down (away from its contact); the bottom half's
+        //     are these turned round.
+        private static readonly Vector2[] StrandDirections =
+        [
+            new Angle(-0.5).RotateVec(Vector2.UnitY),
+            Vector2.UnitY,
+            new Angle(0.5).RotateVec(Vector2.UnitY),
+        ];
 
         private static readonly UIBox2 TopHalf = new(0f, 0f, KsTguiWireGeometry.TextureWidth, KsTguiWireGeometry.Middle);
         private static readonly UIBox2 BottomHalf = new(0f, KsTguiWireGeometry.Middle, KsTguiWireGeometry.TextureWidth, KsTguiWireGeometry.TextureHeight);
@@ -219,7 +227,11 @@ public sealed class KsTguiWireControl : Control
         private readonly Texture _texture;
 
         public float CutProgress;
-        public float Lift;
+
+        /// <summary>
+        ///     How far the hover brightening is faded in, 0 to 1.
+        /// </summary>
+        public float Highlight;
 
         public WireRender(Color color, KsTguiWireShape shape, IResourceCache resourceCache)
         {
@@ -235,8 +247,9 @@ public sealed class KsTguiWireControl : Control
 
             var original = handle.GetTransform();
             var toScreen = KsTguiWireGeometry.TextureToWire(_shape) * Matrix3x2.CreateScale(UIScale) * original;
-            var color = Color.InterpolateBetween(_color, Color.White, HoverBrighten * Lift);
+            var color = Color.InterpolateBetween(_color, Color.White, HoverBrighten * Highlight);
 
+            // A mend's overshoot past 0 is drawn whole too: its halves would only push into each other.
             if (CutProgress <= 0f)
             {
                 handle.SetTransform(toScreen);
@@ -259,13 +272,12 @@ public sealed class KsTguiWireControl : Control
             // In the half's own space the loose end is where the squiggle crosses the middle row; the strands fan away from
             //     the contact end, growing as the halves part.
             var end = new Vector2(KsTguiWireGeometry.CrossingX(_shape.Type), KsTguiWireGeometry.Middle);
-            var away = top ? Vector2.UnitY : -Vector2.UnitY;
-            var length = StrandLength * Math.Clamp(CutProgress, 0f, 1f);
-            foreach (var angle in StrandAngles)
+            var away = top ? 1f : -1f;
+            var length = away * StrandLength * Math.Clamp(CutProgress, 0f, 1f);
+            var root = end - new Vector2(0f, away);
+            foreach (var direction in StrandDirections)
             {
-                var (sin, cos) = MathF.SinCos(angle);
-                var strand = new Vector2(away.X * cos - away.Y * sin, away.X * sin + away.Y * cos);
-                handle.DrawLine(end - away, end + strand * length, Copper);
+                handle.DrawLine(root, end + direction * length, Copper);
             }
         }
     }

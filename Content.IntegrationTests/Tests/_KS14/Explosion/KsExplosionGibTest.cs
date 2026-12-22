@@ -3,6 +3,8 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared.Explosion;
 using Content.Shared.Explosion.Components;
+using Content.Shared.Prototypes;
+using Content.Shared.Trigger.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -23,8 +25,8 @@ public sealed class KsExplosionGibTest : GameTest
 
     private readonly ProtoId<ExplosionPrototype> _gibbingExplosion = "KsTestGibbingExplosion";
     private readonly ProtoId<ExplosionPrototype> _plainExplosion = "KsTestNonGibbingExplosion";
-    private readonly EntProtoId _mob = "MobHuman";
-    private readonly EntProtoId _minibomb = "SyndieMiniBomb";
+    private static readonly EntProtoId Mob = "MobHuman";
+    private static readonly EntProtoId Minibomb = "SyndieMiniBomb";
 
     // Hardly any damage, so only the gib could take a body apart.
     [TestPrototypes]
@@ -68,8 +70,8 @@ public sealed class KsExplosionGibTest : GameTest
                     mapSystem.SetTile(testMap.Grid.Owner, testMap.Grid.Comp, new Vector2i(x, y), testMap.Tile.Tile);
             }
 
-            centreUid = server.EntMan.SpawnAtPosition(_mob, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            outerUid = server.EntMan.SpawnAtPosition(_mob, new EntityCoordinates(testMap.Grid, 3.5f, 0.5f));
+            centreUid = server.EntMan.SpawnAtPosition(Mob, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            outerUid = server.EntMan.SpawnAtPosition(Mob, new EntityCoordinates(testMap.Grid, 3.5f, 0.5f));
 
             var epicenter = server.System<SharedTransformSystem>().ToMapCoordinates(new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             server.System<ExplosionSystem>().QueueExplosion(epicenter, gibbing ? _gibbingExplosion : _plainExplosion,
@@ -88,10 +90,18 @@ public sealed class KsExplosionGibTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     The syndicate minibomb gibs through the partial in <c>_KS14/Explosion/Partials/syndicate_minibomb.yml</c>, and
+    ///         keeps the rest of what upstream gave it: a partial that replaced the prototype would leave it no timer.
+    /// </summary>
     [Test]
     public void SyndicateMinibombGibs()
     {
-        Assert.That(SProtoMan.Index(_minibomb).TryGetComponent<ExplosiveComponent>(out var explosive, Server.EntMan.ComponentFactory));
-        Assert.That(SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).KsGibRadius, Is.GreaterThan(0f));
+        var factory = Server.EntMan.ComponentFactory;
+        var minibomb = SProtoMan.Index(Minibomb);
+        Assert.That(minibomb.TryGetComponent<ExplosiveComponent>(out var explosive, factory));
+        Assert.That(SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).KsGibRadius, Is.GreaterThan(0f),
+            "the syndicate minibomb's blast gibs nothing");
+        Assert.That(minibomb.HasComponent<TimerTriggerComponent>(componentFactory: factory), "the minibomb lost upstream's timer");
     }
 }

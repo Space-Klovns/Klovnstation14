@@ -1,0 +1,46 @@
+# Instant tools: screwdrivers and the power drill finish every use at once (ToolComponent.KsInstant), and prying tools
+#     pry floors and anything but a powered airlock at once (PryingComponent.KsInstantUnpowered). Crowbars and jaws can
+#     also hold a door open (PryingComponent.KsCanHoldDoors, KsDoorHoldOpenSystem).
+
+- type: !PartialOnly entity
+  id: Screwdriver
+  components:
+  - type: Tool
+    ksInstant: true
+
+- type: !PartialOnly entity
+  id: PowerDrill
+  components:
+  - type: Tool
+    ksInstant: true
+
+# Inherited by every crowbar.
+- type: !PartialOnly entity
+  id: BaseCrowbar
+  components:
+  - type: Tool
+    ksOperatingSound: # plays through a long use
+      path: /Audio/_KS14/Items/Tools/crowbar_prying.ogg
+  - type: ToolTileCompatible
+    delay: 0
+  - type: Prying
+    ksInstantUnpowered: true
+    ksCanHoldDoors: true
+
+# Inherited by the syndicate jaws of death.
+- type: !PartialOnly entity
+  id: JawsOfLife
+  components:
+  - type: ToolTileCompatible
+    delay: 0 # upstream 0.5
+  - type: Prying
+    ksInstantUnpowered: true
+    ksCanHoldDoors: true
+
+- type: !PartialOnly entity
+  id: FireAxe
+  components:
+  - type: ToolTileCompatible
+    delay: 0
+  - type: Prying
+    ksInstantUnpowered: true

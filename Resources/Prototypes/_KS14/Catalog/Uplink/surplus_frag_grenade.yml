@@ -1,5 +1,5 @@
 - type: listing
-  id: UplinkGrenadeFragSurplus
+  id: KsUplinkGrenadeFragSurplus
   name: uplink-ks-surplus-frag-grenade-name
   description: uplink-ks-surplus-frag-grenade-desc
   productEntity: KsGrenadeFragSurplus

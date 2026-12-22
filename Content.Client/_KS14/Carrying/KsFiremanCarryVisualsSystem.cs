@@ -29,6 +29,14 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
     [Dependency] private EntityQuery<KsBeingCarriedComponent> _carriedQuery = default!;
     [Dependency] private EntityQuery<KsScreenFacingDrawDepthComponent> _screenFacingQuery = default!;
 
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // The lift is set each frame, so it must be in before the frame's displacements are added to the sprite.
+        UpdatesBefore.Add(typeof(KsSpriteFrameOffsetApplySystem));
+    }
+
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsBeingCarriedComponent> carried, ref ComponentStartup args)
     {
@@ -37,7 +45,7 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
 
     // Raised as the carried component shuts down, so the depth contributor below already gives nothing.
     [SubscribeLocalEvent]
-    private void OnCarryEnded(Entity<KsBeingCarriedComponent> carried, ref KsCarryEndedEvent args)
+    private void OnKsCarryEnded(Entity<KsBeingCarriedComponent> carried, ref KsCarryEndedEvent args)
     {
         if (TerminatingOrDeleted(carried.Owner))
             return;
@@ -54,14 +62,26 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnCarrierTurned(Entity<KsCarryingComponent> carrier, ref KsScreenFacingChangedEvent args)
+    private void OnCarrierKsScreenFacingChanged(Entity<KsCarryingComponent> carrier, ref KsScreenFacingChangedEvent args)
+    {
+        RefreshCarried(carrier);
+    }
+
+    // The carrier's own depth moved (climbing onto a table, say): lay the carried body's again against it.
+    [SubscribeLocalEvent]
+    private void OnCarrierKsDrawDepthChanged(Entity<KsCarryingComponent> carrier, ref KsDrawDepthChangedEvent args)
+    {
+        RefreshCarried(carrier);
+    }
+
+    private void RefreshCarried(Entity<KsCarryingComponent> carrier)
     {
         if (_carriedQuery.HasComp(carrier.Comp.Carried))
             _drawDepthSystem.Refresh(carrier.Comp.Carried);
     }
 
     [SubscribeLocalEvent]
-    private void OnGetDrawDepth(Entity<KsBeingCarriedComponent> carried, ref KsGetDrawDepthEvent args)
+    private void OnKsGetDrawDepth(Entity<KsBeingCarriedComponent> carried, ref KsGetDrawDepthEvent args)
     {
         // Still there while it shuts down, and no longer carried.
         if (carried.Comp.LifeStage > ComponentLifeStage.Running ||

@@ -1,22 +1,24 @@
 using System.Collections.Generic;
 using System.Numerics;
 using System.Reflection;
-using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Windows.Wires;
 using Content.Client.Wires.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Wires;
-using Robust.Shared.Maths;
-using Robust.Shared.GameObjects;
 using Robust.Client.UserInterface;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
 /// <summary>
-///     The wires BUI opens the tgui window under both themes; its wires raise the stock panel's actions, follow later states
-///         without being rebuilt, and are drawn from geometry that splits cleanly when cut.
+///     The wires BUI opens the tgui window under both themes; clicks on its wires raise the stock panel's actions, the wires
+///         follow later states without being rebuilt (and are rebuilt for other wires), and are drawn from geometry that
+///         splits cleanly when cut.
 /// </summary>
 [TestOf(typeof(KsTguiWiresWindow))]
 public sealed class KsTguiWiresWindowTest : GameTest
@@ -24,6 +26,13 @@ public sealed class KsTguiWiresWindowTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    // Where a click lands on a wire, as the stock panel lays it out: the top contact is 0-20, the wire 20-60, the bottom
+    //     contact 60-80, and the wire control is 20 wide.
+    private const float ClickX = 10f;
+    private const float TopContactY = 10f;
+    private const float WireY = 40f;
+    private const float BottomContactY = 70f;
 
     private static WiresBoundUserInterfaceState State(bool firstCut)
     {
@@ -35,7 +44,7 @@ public sealed class KsTguiWiresWindowTest : GameTest
 
     [TestCase(true)]
     [TestCase(false)]
-    public async Task BuiPicksWindowByTheme(bool tgui)
+    public async Task BuiOpensTheTguiWindowUnderBothThemes(bool tgui)
     {
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
         await Pair.RunTicksSync(2);
@@ -43,68 +52,75 @@ public sealed class KsTguiWiresWindowTest : GameTest
         WiresBoundUserInterface bui = null;
         await Client.WaitPost(() =>
         {
-            var entityManager = Client.EntMan;
-            var owner = entityManager.Spawn(null, new Robust.Shared.Map.MapCoordinates(0f, 0f, Robust.Shared.Map.MapId.Nullspace));
+            var owner = Client.EntMan.Spawn(null, new MapCoordinates(0f, 0f, MapId.Nullspace));
             bui = new WiresBoundUserInterface(owner, WiresUiKey.Key);
             typeof(BoundUserInterface).GetMethod("Open", Any)!.Invoke(bui, null);
             typeof(BoundUserInterface).GetMethod("UpdateState", Any)!.Invoke(bui, [State(firstCut: false)]);
         });
         await Pair.RunTicksSync(3);
 
+        var wires = new List<KsTguiWireControl>();
+        var actions = new List<(int, WiresAction)>();
         await Client.WaitAssertion(() =>
         {
-            var tguiWindow = (KsTguiWiresWindow)typeof(WiresBoundUserInterface).GetField("_ksTguiMenu", Any)!.GetValue(bui);
-            var stockWindow = (WiresMenu)typeof(WiresBoundUserInterface).GetField("_menu", Any)!.GetValue(bui);
-            Assert.That(tguiWindow != null, Is.True);
-            Assert.That(stockWindow != null, Is.False);
-            Assert.That(tguiWindow.Title, Is.EqualTo("Airlock"), "the board's name is the title");
+            var window = (KsTguiWiresWindow) typeof(WiresBoundUserInterface).GetField("_ksTguiMenu", Any)!.GetValue(bui);
+            var stockWindow = (WiresMenu) typeof(WiresBoundUserInterface).GetField("_menu", Any)!.GetValue(bui);
+            Assert.That(window, Is.Not.Null);
+            Assert.That(stockWindow, Is.Null);
+            Assert.That(window.Title, Is.EqualTo("Airlock"), "the board's name is the title");
 
-            var actions = new List<(int, WiresAction)>();
-            tguiWindow.OnAction += (id, action) => actions.Add((id, action));
-
-            // Clicking the wire cuts or mends it, clicking its contacts pulses it.
-            var wires = new List<KsTguiWireControl>();
-            Collect(tguiWindow, wires);
+            Collect(window, wires);
             Assert.That(wires, Has.Count.EqualTo(2));
-            foreach (var wire in wires)
-            {
-                Raise(wire, nameof(KsTguiWireControl.WireClicked));
-                Raise(wire, nameof(KsTguiWireControl.ContactsClicked));
-            }
-
-            Assert.That(actions, Is.EqualTo(new List<(int, WiresAction)>
-            {
-                (4, WiresAction.Cut), (4, WiresAction.Pulse), (7, WiresAction.Mend), (7, WiresAction.Pulse),
-            }));
 
             var lights = new List<KsTguiStatusLight>();
-            Collect(tguiWindow, lights);
+            Collect(window, lights);
             Assert.That(lights, Has.Count.EqualTo(1), "the status light is shown");
 
+            window.OnAction += (id, action) => actions.Add((id, action));
+        });
+
+        // Clicking the wire cuts or mends it, clicking either contact pulses it, at the stock panel's heights.
+        foreach (var wire in wires)
+        {
+            await Click(wire, WireY);
+            await Click(wire, TopContactY);
+            await Click(wire, BottomContactY);
+        }
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(actions, Is.EqualTo(new List<(int, WiresAction)>
+            {
+                (4, WiresAction.Cut), (4, WiresAction.Pulse), (4, WiresAction.Pulse),
+                (7, WiresAction.Mend), (7, WiresAction.Pulse), (7, WiresAction.Pulse),
+            }));
             bui.Dispose();
         });
     }
 
     /// <summary>
     ///     A new state with the same wires updates the wires in place, which is what lets a cut spring apart rather than
-    ///         the cable being redrawn already cut.
+    ///         the cable being redrawn already cut; a click on the wire then asks for the opposite of what it did before.
     /// </summary>
     [Test]
     public async Task ALaterStateKeepsTheWiresAndSpringsTheCut()
     {
         KsTguiWiresWindow window = null;
-        List<KsTguiWireControl> before = new();
+        var before = new List<KsTguiWireControl>();
+        var actions = new List<(int, WiresAction)>();
         await Client.WaitPost(() =>
         {
             window = new KsTguiWiresWindow();
             window.OpenCentered();
             window.Populate(State(firstCut: false));
+            window.OnAction += (id, action) => actions.Add((id, action));
             Collect(window, before);
         });
         await Pair.RunTicksSync(2);
 
         await Client.WaitAssertion(() =>
         {
+            Assert.That(before, Has.Count.EqualTo(2));
             Assert.That(before[0].CutProgress, Is.EqualTo(0f), "a whole wire is drawn whole");
             Assert.That(before[1].CutProgress, Is.EqualTo(1f), "a wire cut before the window opened is drawn cut, not snipped");
 
@@ -117,11 +133,51 @@ public sealed class KsTguiWiresWindowTest : GameTest
             Assert.That(after[0].CutProgress, Is.LessThan(1f), "the cut is still to spring apart");
         });
 
-        // Long enough for any snip to settle, whatever the frame time.
-        await Pair.RunTicksSync(60);
+        await Click(before[0], WireY);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(actions, Is.EqualTo(new List<(int, WiresAction)> { (4, WiresAction.Mend) }),
+                "the kept wire follows the new state");
+        });
+
+        // A second of ticks: four times the snip's quarter of a second.
+        await Pair.RunTicksSync(Server.CfgMan.GetCVar(Robust.Shared.CVars.NetTickrate));
         await Client.WaitAssertion(() =>
         {
             Assert.That(before[0].CutProgress, Is.EqualTo(1f).Within(0.001f), "the snip settles fully cut");
+            window.Close();
+        });
+    }
+
+    /// <summary>
+    ///     A state whose wires differ (here only in one wire's colour) builds the wires again, and drops the old lights.
+    /// </summary>
+    [Test]
+    public async Task OtherWiresAreRebuilt()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var window = new KsTguiWiresWindow();
+            window.OpenCentered();
+            window.Populate(State(firstCut: false));
+            var before = new List<KsTguiWireControl>();
+            Collect(window, before);
+
+            window.Populate(new WiresBoundUserInterfaceState(
+                [new ClientWire(4, false, WireColor.Green, WireLetter.α), new ClientWire(7, true, WireColor.Blue, WireLetter.β)],
+                [], "Airlock", null, 1));
+            var after = new List<KsTguiWireControl>();
+            Collect(window, after);
+
+            Assert.That(after, Has.Count.EqualTo(2));
+            foreach (var wire in after)
+            {
+                Assert.That(before, Does.Not.Contain(wire), "the wires are built again");
+            }
+
+            var lights = new List<KsTguiStatusLight>();
+            Collect(window, lights);
+            Assert.That(lights, Is.Empty, "the old state's light is gone");
             window.Close();
         });
     }
@@ -165,10 +221,12 @@ public sealed class KsTguiWiresWindowTest : GameTest
         Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, 0.35f), Is.EqualTo(0.5f).Within(0.001f), "fades, not pops");
     }
 
-    private static void Raise(Control control, string eventName)
+    private async Task Click(Control control, float y)
     {
-        var handler = (System.Delegate)control.GetType().GetField(eventName, Any)!.GetValue(control);
-        handler!.DynamicInvoke();
+        var position = new Vector2(ClickX, y);
+        var args = new GUIBoundKeyEventArgs(EngineKeyFunctions.UIClick, BoundKeyState.Down,
+            new ScreenCoordinates(control.GlobalPixelPosition + position, default), true, position, position);
+        await Client.DoGuiEvent(control, args);
     }
 
     private static void Collect<T>(Control control, List<T> found) where T : Control

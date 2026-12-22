@@ -5,6 +5,11 @@ namespace Content.Shared.Tools.Systems;
 public abstract partial class SharedToolSystem
 {
     /// <summary>
+    ///     KS14: how long a use has to take for <see cref="ToolComponent.KsOperatingSound"/> to play.
+    /// </summary>
+    public static readonly TimeSpan KsOperatingSoundMinimumDelay = TimeSpan.FromSeconds(4);
+
+    /// <summary>
     ///     KS14: plays the tool's <see cref="ToolComponent.UseSound"/> on <paramref name="soundSourceUid"/> as a
     ///         <see cref="UseTool"/> do-after starts, for a tool with <see cref="ToolComponent.KsSoundOnStart"/>.
     /// </summary>
@@ -21,11 +26,6 @@ public abstract partial class SharedToolSystem
 
         _audioSystem.PlayPvs(useSound, soundSourceUid);
     }
-
-    /// <summary>
-    ///     KS14: how long a use has to take for <see cref="ToolComponent.KsOperatingSound"/> to play
-    /// </summary>
-    public static readonly TimeSpan KsOperatingSoundMinimumDelay = TimeSpan.FromSeconds(4);
 
     /// <summary>
     ///     KS14: plays the tool's <see cref="ToolComponent.KsOperatingSound"/> on <paramref name="soundSourceUid"/> as a

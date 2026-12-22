@@ -10,7 +10,8 @@ using static Robust.Client.Animations.AnimationTrackProperty;
 
 namespace Content.Client._KS14.Storage.Rustle;
 
-public sealed partial class KsStorageRustleSystem : SharedKsStorageRustleSystem
+/// <inheritdoc/>
+public sealed partial class KsStorageRustleSystem : KsSharedStorageRustleSystem
 {
     [Dependency] private AnimationPlayerSystem _animationPlayer = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
@@ -22,19 +23,25 @@ public sealed partial class KsStorageRustleSystem : SharedKsStorageRustleSystem
     ///     The sprite's scale at the bottom of the squash, at a <see cref="KsCCVars.StorageSquish"/> of 1: a little wider and
     ///         shorter. A lower setting squashes it less, in proportion.
     /// </summary>
-    public static readonly Vector2 FullSquash = new(1.035f, 0.95f);
+    private static readonly Vector2 FullSquash = new(1.035f, 0.95f);
 
     private const float SquashSeconds = 0.1f;
     private const float SpringSeconds = 0.15f;
+
+    /// <summary>
+    ///     <see cref="KsCCVars.StorageSquish"/>, kept between 0 and 1.
+    /// </summary>
+    private float _squish;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        SubscribeNetworkEvent<KsStorageRustleEvent>(OnRustle);
+        Subs.CVar(_configurationManager, KsCCVars.StorageSquish, squish => _squish = Math.Clamp(squish, 0f, 1f), invokeImmediately: true);
     }
 
-    private void OnRustle(KsStorageRustleEvent ev)
+    [SubscribeNetworkEvent]
+    private void OnKsStorageRustle(KsStorageRustleEvent ev)
     {
         Squash(GetEntity(ev.Storage));
     }
@@ -47,8 +54,7 @@ public sealed partial class KsStorageRustleSystem : SharedKsStorageRustleSystem
 
     private void Squash(EntityUid storage)
     {
-        var squish = Math.Clamp(_configurationManager.GetCVar(KsCCVars.StorageSquish), 0f, 1f);
-        if (squish <= 0f || !TryComp(storage, out SpriteComponent? sprite))
+        if (_squish <= 0f || !TryComp(storage, out SpriteComponent? sprite))
             return;
 
         // A squash already playing is left to finish, as it springs back to the scale it started from: one started over it
@@ -57,13 +63,13 @@ public sealed partial class KsStorageRustleSystem : SharedKsStorageRustleSystem
         if (_animationPlayer.HasRunningAnimation(player, AnimationKey))
             return;
 
-        _animationPlayer.Play((storage, player), BuildAnimation(sprite.Scale, squish), AnimationKey);
+        _animationPlayer.Play((storage, player), BuildAnimation(sprite.Scale, _squish), AnimationKey);
     }
 
     /// <summary>
     ///     The squash for a sprite at <paramref name="resting"/> scale, <paramref name="squish"/> of the full one.
     /// </summary>
-    public static Animation BuildAnimation(Vector2 resting, float squish)
+    private static Animation BuildAnimation(Vector2 resting, float squish)
     {
         return new Animation
         {

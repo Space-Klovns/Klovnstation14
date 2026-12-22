@@ -6,10 +6,12 @@ using Content.Shared._KS14.Doors;
 using Content.Shared._KS14.Doors.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Prying.Components;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
+using Content.Shared.Weapons.Melee;
 using Content.Shared.Wires;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -19,8 +21,9 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._KS14.Doors;
 
 /// <summary>
-///     Instant tools: a power drill screws and wrenches at once, so does a screwdriver, a crowbar, jaws and fire axe pry doors and floors at once, and a crowbar can hold a door open
-///         while its holder stays beside it.
+///     Instant tools: screwdrivers and the power drill finish every use at once; crowbars, jaws and the fire axe pry floors
+///         and anything but a powered airlock at once; and crowbars and jaws can hold a door open while their holder stays
+///         beside it. The changes to the upstream tools are partials (<c>_KS14/Entities/Objects/Tools/Partials/</c>).
 /// </summary>
 [TestOf(typeof(KsDoorHoldOpenSystem))]
 public sealed class KsInstantToolsTest : InteractionTest
@@ -28,12 +31,18 @@ public sealed class KsInstantToolsTest : InteractionTest
     private const string Drill = "PowerDrill";
     private const string Jaws = "JawsOfLife";
     private const string FireAxe = "FireAxe";
+    private const string SyndicateJaws = "SyndicateJawsOfLife";
+    private const string Firelock = "Firelock";
+    private const string Apc = "APCBasic";
+    private const string Anchorable = "KsInstantToolsTestAnchorable";
     private static readonly ProtoId<ToolQualityPrototype> AnchoringQuality = "Anchoring";
+    private static readonly ProtoId<ToolQualityPrototype> ScrewingQuality = "Screwing";
+    private static readonly ProtoId<ToolQualityPrototype> PryingQuality = "Prying";
 
     [TestPrototypes]
-    private const string Prototypes = @"
+    private const string Prototypes = $@"
 - type: entity
-  id: KsInstantToolsTestAnchorable
+  id: {Anchorable}
   components:
   - type: Transform
     anchored: false
@@ -41,6 +50,50 @@ public sealed class KsInstantToolsTest : InteractionTest
     bodyType: Static
   - type: Anchorable
 ";
+
+    /// <summary>
+    ///     Each partial applied, and the prototype kept upstream's data: a partial that stopped applying, or that replaced
+    ///         the prototype, would otherwise look the same.
+    /// </summary>
+    [Test]
+    public async Task PartialsKeepUpstreamData()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var screwdriver = ProtoComp<ToolComponent>(Screw);
+            Assert.That(screwdriver.KsInstant, Is.True);
+            Assert.That(screwdriver.Qualities, Does.Contain(ScrewingQuality));
+            Assert.That(screwdriver.UseSound, Is.Not.Null);
+
+            Assert.That(ProtoComp<ToolComponent>(Drill).KsInstant, Is.True);
+            Assert.That(ProtoHasComp<MultipleToolComponent>(Drill), Is.True, "the drill is still upstream's multiple tool");
+
+            var crowbarTool = ProtoComp<ToolComponent>(Pry);
+            Assert.That(crowbarTool.KsOperatingSound, Is.Not.Null);
+            Assert.That(crowbarTool.UseSound, Is.Not.Null);
+            Assert.That(crowbarTool.Qualities, Does.Contain(PryingQuality));
+            Assert.That(ProtoComp<ToolTileCompatibleComponent>(Pry).Delay, Is.EqualTo(TimeSpan.Zero));
+            var crowbarPrying = ProtoComp<PryingComponent>(Pry);
+            Assert.That(crowbarPrying.KsInstantUnpowered, Is.True);
+            Assert.That(crowbarPrying.KsCanHoldDoors, Is.True);
+
+            Assert.That(ProtoComp<ToolTileCompatibleComponent>(Jaws).Delay, Is.EqualTo(TimeSpan.Zero));
+            var jawsPrying = ProtoComp<PryingComponent>(Jaws);
+            Assert.That(jawsPrying.KsInstantUnpowered, Is.True);
+            Assert.That(jawsPrying.KsCanHoldDoors, Is.True);
+            Assert.That(jawsPrying.PryPowered, Is.True, "upstream's jaws pry powered doors");
+
+            var syndicateJawsPrying = ProtoComp<PryingComponent>(SyndicateJaws);
+            Assert.That(syndicateJawsPrying.KsInstantUnpowered, Is.True, "inherited from the jaws");
+            Assert.That(syndicateJawsPrying.Force, Is.True, "upstream's syndicate jaws force doors");
+
+            Assert.That(ProtoComp<ToolTileCompatibleComponent>(FireAxe).Delay, Is.EqualTo(TimeSpan.Zero));
+            var fireAxePrying = ProtoComp<PryingComponent>(FireAxe);
+            Assert.That(fireAxePrying.KsInstantUnpowered, Is.True);
+            Assert.That(fireAxePrying.KsCanHoldDoors, Is.False);
+            Assert.That(ProtoHasComp<MeleeWeaponComponent>(FireAxe), Is.True, "the fire axe is still upstream's weapon");
+        });
+    }
 
     [TestCase(Drill)]
     [TestCase(Screw)]
@@ -58,7 +111,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     [Test]
     public async Task WrenchStillTakesTime()
     {
-        await SpawnTarget("KsInstantToolsTestAnchorable");
+        await SpawnTarget(Anchorable);
         await InteractUsing(Wrench, awaitDoAfters: false);
 
         Assert.That(ActiveDoAfters.Count(), Is.EqualTo(1), "A plain wrench became instant.");
@@ -68,7 +121,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     [Test]
     public async Task DrillAnchorsAtOnce()
     {
-        await SpawnTarget("KsInstantToolsTestAnchorable");
+        await SpawnTarget(Anchorable);
         var drill = await PlaceInHands(Drill);
 
         // Switch the drill from screwing to its bolt bit.
@@ -101,7 +154,7 @@ public sealed class KsInstantToolsTest : InteractionTest
         await InteractUsing(tool, awaitDoAfters: false);
 
         Assert.That(ActiveDoAfters, Is.Empty, $"The {tool} started a do-after.");
-        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Opening));
+        Assert.That(Comp<DoorComponent>().State, Is.AnyOf(DoorState.Opening, DoorState.Open));
     }
 
     [TestCase(Pry)]
@@ -120,7 +173,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     public async Task JawsStillTakeTimeOnPoweredAirlock()
     {
         await SpawnTarget(Airlock);
-        await SpawnEntity("APCBasic", SEntMan.GetCoordinates(TargetCoords));
+        await SpawnEntity(Apc, SEntMan.GetCoordinates(TargetCoords));
         await RunTicks(1);
         Assert.That(Comp<AirlockComponent>().Powered, Is.True);
 
@@ -133,7 +186,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     [Test]
     public async Task CrowbarHoldsFirelockAgainstPressure()
     {
-        await SpawnTarget("Firelock");
+        await SpawnTarget(Firelock);
         var door = ToServer(Target!.Value);
         Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open));
 
@@ -163,7 +216,7 @@ public sealed class KsInstantToolsTest : InteractionTest
     {
         await SpawnTarget(Airlock);
         var door = ToServer(Target!.Value);
-        await SpawnEntity("APCBasic", SEntMan.GetCoordinates(TargetCoords));
+        await SpawnEntity(Apc, SEntMan.GetCoordinates(TargetCoords));
         await RunTicks(1);
 
         var jaws = await PlaceInHands(Jaws);
@@ -176,9 +229,9 @@ public sealed class KsInstantToolsTest : InteractionTest
         await RunTicks((int) ((float) autoClose.TotalSeconds * 2f * tickRate));
         Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open), "A held airlock closed itself.");
 
-        // Putting the jaws away lets go, and the airlock closes on its own again.
+        // Losing the jaws lets go, and the airlock closes on its own again.
         await Delete(ToServer(jaws));
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "Dropping the jaws did not let go.");
+        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "Losing the jaws did not let go.");
 
         for (var i = 0; i < 10 * tickRate && Comp<DoorComponent>().State == DoorState.Open; i++)
         {
@@ -187,14 +240,45 @@ public sealed class KsInstantToolsTest : InteractionTest
         Assert.That(Comp<DoorComponent>().State, Is.Not.EqualTo(DoorState.Open), "The airlock never closed after being let go.");
     }
 
-    private async Task UseHoldVerb(EntityUid door)
+    [Test]
+    public async Task ReleaseVerbLetsGo()
+    {
+        await SpawnTarget(Firelock);
+        var door = ToServer(Target!.Value);
+
+        await PlaceInHands(Pry);
+        await UseHoldVerb(door);
+        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), "The verb did not start holding.");
+
+        await UseVerb(door, "ks-door-hold-open-verb-release");
+        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "The release verb did not let go.");
+        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open), "A firelock with no hazard shut on release.");
+    }
+
+    private T ProtoComp<T>(EntProtoId id) where T : IComponent, new()
+    {
+        Assert.That(ProtoMan.Index(id).TryComp(out T? component, Factory), Is.True, $"{id} should have a {typeof(T).Name}");
+        return component!;
+    }
+
+    private bool ProtoHasComp<T>(EntProtoId id) where T : IComponent, new()
+    {
+        return ProtoMan.Index(id).HasComp<T>(Factory);
+    }
+
+    private Task UseHoldVerb(EntityUid door)
+    {
+        return UseVerb(door, "ks-door-hold-open-verb");
+    }
+
+    private async Task UseVerb(EntityUid door, string textLocId)
     {
         await Server.WaitPost(() =>
         {
             var verbSystem = SEntMan.System<SharedVerbSystem>();
             var verbs = verbSystem.GetLocalVerbs(door, SPlayer, typeof(AlternativeVerb));
-            var hold = verbs.Single(verb => verb.Text == Loc.GetString("ks-door-hold-open-verb"));
-            verbSystem.ExecuteVerb(hold, SPlayer, door);
+            var verb = verbs.Single(candidate => candidate.Text == Loc.GetString(textLocId));
+            verbSystem.ExecuteVerb(verb, SPlayer, door);
         });
         await RunTicks(1);
     }

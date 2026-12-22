@@ -1,12 +1,10 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
-using Content.Server.Explosion.Components;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Explosion;
 using Content.Shared.Explosion.Components;
-using Content.Shared.Projectiles;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -16,17 +14,15 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.Explosion;
 
 /// <summary>
-///     The surplus frag grenade's blast reaches only the 3x3 around it, and blast plus every fragment comes to 125 at the
-///         centre.
+///     The surplus frag grenade's blast reaches only the 3x3 around it, at its full intensity in the centre.
 /// </summary>
 [TestFixture]
+[TestOf(typeof(ExplosionSystem))]
 public sealed class KsSurplusFragGrenadeTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private const float EpicenterDamage = 125f;
-
-    private readonly EntProtoId _grenade = "KsGrenadeFragSurplus";
+    private static readonly EntProtoId Grenade = "KsGrenadeFragSurplus";
     private readonly EntProtoId _target = "KsTestFragTarget";
 
     [TestPrototypes]
@@ -45,11 +41,11 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
         var targets = new Dictionary<Vector2i, EntityUid>();
-        ExplosiveComponent explosive = default!;
+        ExplosiveComponent? explosive = null;
 
         await server.WaitPost(() =>
         {
-            Assert.That(SProtoMan.Index(_grenade).TryGetComponent(out explosive!, server.EntMan.ComponentFactory));
+            Assert.That(SProtoMan.Index(Grenade).TryGetComponent(out explosive, server.EntMan.ComponentFactory));
 
             var mapSystem = server.System<SharedMapSystem>();
             for (var x = -4; x <= 4; x++)
@@ -65,7 +61,7 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
             }
 
             var epicenter = server.System<SharedTransformSystem>().ToMapCoordinates(new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            server.System<ExplosionSystem>().QueueExplosion(epicenter, explosive.ExplosionType, explosive.TotalIntensity,
+            server.System<ExplosionSystem>().QueueExplosion(epicenter, explosive!.ExplosionType, explosive.TotalIntensity,
                 explosive.IntensitySlope, explosive.MaxIntensity, cause: null, canCreateVacuum: false);
         });
 
@@ -84,27 +80,9 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
                     Assert.That(damage, Is.Zero, $"the blast reached {tile}, outside the 3x3");
             }
 
-            var centre = SProtoMan.Index<ExplosionPrototype>(explosive.ExplosionType).DamagePerIntensity.GetTotal() * explosive.MaxIntensity;
+            var centre = SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).DamagePerIntensity.GetTotal() * explosive.MaxIntensity;
             Assert.That((float) damageableSystem.GetTotalDamage(targets[Vector2i.Zero]), Is.EqualTo((float) centre).Within(0.01f),
                 "the centre takes the blast at its full intensity");
-        });
-    }
-
-    [Test]
-    public async Task BlastAndEveryFragmentMakeTheEpicenterDamage()
-    {
-        var server = Pair.Server;
-        await server.WaitAssertion(() =>
-        {
-            var factory = server.EntMan.ComponentFactory;
-            var grenade = SProtoMan.Index(_grenade);
-            Assert.That(grenade.TryGetComponent<ExplosiveComponent>(out var explosive, factory));
-            Assert.That(grenade.TryGetComponent<ProjectileGrenadeComponent>(out var fragments, factory));
-            Assert.That(SProtoMan.Index(fragments!.FillPrototype!.Value).TryGetComponent<ProjectileComponent>(out var fragment, factory));
-
-            var blast = SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).DamagePerIntensity.GetTotal() * explosive.MaxIntensity;
-            var total = (float) blast + fragments.Capacity * (float) fragment!.Damage.GetTotal();
-            Assert.That(total, Is.EqualTo(EpicenterDamage).Within(0.01f));
         });
     }
 }

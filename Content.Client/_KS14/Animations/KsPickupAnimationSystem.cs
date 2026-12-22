@@ -27,7 +27,7 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
     /// <summary>
     ///     The stock pickup animation's key, which the copy keeps.
     /// </summary>
-    public const string AnimationKey = "fancy_pickup_anim";
+    private const string AnimationKey = "fancy_pickup_anim";
 
     private static readonly EntProtoId CopyPrototype = "clientsideclone";
 
@@ -74,9 +74,9 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
     ///     Plays the pickup of <paramref name="item"/>, from <paramref name="from"/> to <paramref name="to"/> (a position on
     ///         <paramref name="from"/>'s parent), starting at <paramref name="rotation"/>. An item with no sprite shows nothing.
     /// </summary>
-    public void Animate(EntityUid item, MetaDataComponent metadata, EntityCoordinates from, Vector2 to, Angle rotation)
+    public void Animate(Entity<MetaDataComponent> item, EntityCoordinates from, Vector2 to, Angle rotation)
     {
-        if (!TryComp(item, out SpriteComponent? itemSprite))
+        if (!TryComp(item.Owner, out SpriteComponent? itemSprite))
             return;
 
         var start = from.Position;
@@ -92,11 +92,11 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
         var copy = SpawnAttachedTo(CopyPrototype, from.WithPosition(start));
         EnsureComp<EntityPickupAnimationComponent>(copy); // deleted when its animation completes
         EnsureComp<TimedDespawnComponent>(copy).Lifetime = FlightSeconds + FadeSeconds + LingerSeconds;
-        _metaData.SetEntityName(copy, metadata.EntityName);
+        _metaData.SetEntityName(copy, item.Comp.EntityName);
         _transform.SetLocalRotationNoLerp(copy, rotation);
 
         var copySprite = Comp<SpriteComponent>(copy);
-        _sprite.CopySprite((item, itemSprite), (copy, copySprite));
+        _sprite.CopySprite((item.Owner, itemSprite), (copy, copySprite));
         _sprite.SetVisible((copy, copySprite), true);
         _sprite.SetScale((copy, copySprite), itemSprite.Scale * SetOffScale);
 
@@ -108,7 +108,7 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
     ///     The animation of a copy of a sprite with the given scale, rotation and colour, flying from <paramref name="start"/>
     ///         to <paramref name="end"/> and tilting by <paramref name="tilt"/> on the way.
     /// </summary>
-    public static Animation BuildAnimation(Vector2 start, Vector2 end, Vector2 scale, Angle rotation, Angle tilt, Color color)
+    private static Animation BuildAnimation(Vector2 start, Vector2 end, Vector2 scale, Angle rotation, Angle tilt, Color color)
     {
         return new Animation
         {

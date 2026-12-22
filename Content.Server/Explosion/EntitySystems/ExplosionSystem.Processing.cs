@@ -484,8 +484,10 @@ public sealed partial class ExplosionSystem
             }
         }
 
-        if (KsTryGibAtCentre(uid, epicenter, id)) // KS14: some explosions gib whoever is where they went off
+        // KS14 start: some explosions gib whoever is where they went off
+        if (KsTryGibAtCentre(uid, epicenter, id))
             return;
+        // KS14 end
 
         // ignite entities with the flammable component
         if (fireStacksOnIgnite != null)

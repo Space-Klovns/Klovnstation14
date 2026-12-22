@@ -9,3 +9,4 @@ ent-KsGrenadeFragSurplus = списанная осколочная гранат�
     .desc = Старая осколочная граната со дна чьего-то ящика. Начинка почти вся рассыпалась в пыль.
     .gender = female
 ent-KsPelletClusterSurplus = шрапнель (осколок, ржавый)
+    .gender = female

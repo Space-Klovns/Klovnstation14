@@ -1,5 +1,4 @@
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
-using Content.Shared._KS14.Storage.Rustle; // KS14
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -53,7 +52,7 @@ namespace Content.Shared.Storage.EntitySystems;
 public abstract partial class SharedStorageSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
-    [Dependency] private SharedKsStorageRustleSystem _ksStorageRustle = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Storage.Rustle.KsSharedStorageRustleSystem _ksStorageRustle = default!; // KS14
     [Dependency] protected IRobustRandom Random = default!;
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
 
@@ -775,8 +774,9 @@ public abstract partial class SharedStorageSystem : EntitySystem
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && !_tag.HasTag(player, storage.Comp.SilentStorageUserTag))
             {
+                // The item's own pickup sound takes over when it has one
                 if (storage.Comp.StorageRemoveSound != null
-                    && !HasComp<EmitSoundOnPickupComponent>(item)) // KS14: item pickup sound takes over when available
+                    && !HasComp<EmitSoundOnPickupComponent>(item))
                 {
                     Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
                 }

@@ -613,8 +613,8 @@
       - !type:GibBehavior
         recursive: false
   - type: FireVisuals
-    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
-    normalState: generic_fire # KS14: was Mouse_burning
+    sprite: Mobs/Effects/onfire.rsi
+    normalState: Mouse_burning
   - type: Strippable
   - type: UserInterface
     interfaces:
@@ -1421,9 +1421,8 @@
       sprite: Effects/creampie.rsi
       state: creampie_monkey
   - type: FireVisuals
-    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
-    normalState: monkey_small_fire # KS14: was Monkey_burning
-    alternateState: monkey_big_fire # KS14
+    sprite: Mobs/Effects/onfire.rsi
+    normalState: Monkey_burning
   - type: InteractionPopup
     successChance: 0.9
     interactSuccessString: petting-success-monkey
@@ -1900,8 +1899,8 @@
   - type: BadFood
   - type: NonSpreaderZombie
   - type: FireVisuals
-    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
-    normalState: generic_fire # KS14: was Mouse_burning
+    sprite: Mobs/Effects/onfire.rsi
+    normalState: Mouse_burning
   - type: FoodSequenceElement
     entries:
       Taco: RatTaco
@@ -3590,8 +3589,8 @@
     price: 60
   - type: NonSpreaderZombie
   - type: FireVisuals
-    sprite: _KS14/Mobs/Effects/onfire.rsi # KS14: tg's fire
-    normalState: generic_fire # KS14: was Mouse_burning
+    sprite: Mobs/Effects/onfire.rsi
+    normalState: Mouse_burning
   - type: Destructible
     thresholds:
     - trigger:

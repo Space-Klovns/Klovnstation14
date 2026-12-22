@@ -30,7 +30,7 @@ public static class KsTguiWireGeometry
     /// <summary>
     ///     How far a fully cut half tilts away from the other.
     /// </summary>
-    public static readonly float MaxTilt = MathHelper.DegreesToRadians(12f);
+    public static readonly Angle MaxTilt = Angle.FromDegrees(12);
 
     /// <summary>
     ///     How far a fully cut half pulls back towards its contact.
@@ -58,7 +58,7 @@ public static class KsTguiWireGeometry
     {
         var pivot = new Vector2(TextureWidth / 2f, top ? 0f : TextureHeight);
         var side = top ? -1f : 1f;
-        return Matrix3x2.CreateRotation(side * MaxTilt * progress, pivot)
+        return Matrix3x2.CreateRotation(side * (float) MaxTilt.Theta * progress, pivot)
                * Matrix3x2.CreateTranslation(0f, side * CutGap * progress);
     }
 

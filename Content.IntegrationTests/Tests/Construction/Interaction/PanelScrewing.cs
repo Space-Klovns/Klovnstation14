@@ -7,6 +7,20 @@ namespace Content.IntegrationTests.Tests.Construction.Interaction;
 
 public sealed class PanelScrewing : InteractionTest
 {
+    // KS14 start: the screwdriver is instant (ToolComponent.KsInstant), so the interrupted do-afters use a slow copy
+    private const string KsSlowScrew = "KsPanelScrewingSlowScrewdriver";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: {Screw}
+  id: {KsSlowScrew}
+  components:
+  - type: Tool
+    ksInstant: false
+";
+    // KS14 end
+
     // Test wires panel on both airlocks & tcomms servers. These both use the same component, but comms may have
     // conflicting interactions due to encryption key removal interactions.
     [Test]
@@ -24,28 +38,17 @@ public sealed class PanelScrewing : InteractionTest
         await InteractUsing(Screw);
         Assert.That(comp.Open, Is.False);
 
-        // KS14 start: the screwdriver is instant (ToolComponent.KsInstant), so there is no DoAfter to interrupt. Each use
-        //   toggles the panel straight away instead.
-        /*
         // Interrupted DoAfters
-        await InteractUsing(Screw, awaitDoAfters: false);
+        await InteractUsing(KsSlowScrew /* KS14: was Screw */, awaitDoAfters: false);
         await CancelDoAfters();
         Assert.That(comp.Open, Is.False);
-        await InteractUsing(Screw);
+        await InteractUsing(KsSlowScrew /* KS14: was Screw */);
         Assert.That(comp.Open, Is.True);
-        await InteractUsing(Screw, awaitDoAfters: false);
+        await InteractUsing(KsSlowScrew /* KS14: was Screw */, awaitDoAfters: false);
         await CancelDoAfters();
         Assert.That(comp.Open, Is.True);
-        await InteractUsing(Screw);
+        await InteractUsing(KsSlowScrew /* KS14: was Screw */);
         Assert.That(comp.Open, Is.False);
-        */
-        await InteractUsing(Screw, awaitDoAfters: false);
-        Assert.That(ActiveDoAfters, Is.Empty);
-        Assert.That(comp.Open, Is.True);
-        await InteractUsing(Screw, awaitDoAfters: false);
-        Assert.That(ActiveDoAfters, Is.Empty);
-        Assert.That(comp.Open, Is.False);
-        // KS14 end
     }
 }
 

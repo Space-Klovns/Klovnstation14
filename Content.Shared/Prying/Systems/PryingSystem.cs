@@ -1,5 +1,4 @@
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
-using Content.Shared._KS14.Doors; // KS14
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Alert;
@@ -26,7 +25,7 @@ public sealed partial class PryingSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private AlertsSystem _alerts = default!;
-    [Dependency] private KsDoorHoldOpenSystem _ksDoorHoldOpen = default!; // KS14
+    [Dependency] private Content.Shared._KS14.Doors.KsDoorHoldOpenSystem _ksDoorHoldOpen = default!; // KS14: hold-open verb
 
     public override void Initialize()
     {
@@ -67,7 +66,7 @@ public sealed partial class PryingSystem : EntitySystem
 
     private void OnDoorAltVerb(EntityUid uid, DoorComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
-        _ksDoorHoldOpen.AddVerbs((uid, component), args); // KS14: hold the door open with a crowbar
+        _ksDoorHoldOpen.AddVerbs((uid, component), args); // KS14: hold-open verb, added from here as this system owns the door's alternative verbs
 
         if (!args.CanInteract || !args.CanAccess)
             return;
@@ -86,7 +85,7 @@ public sealed partial class PryingSystem : EntitySystem
     /// <summary>
     /// Attempt to pry an entity.
     /// </summary>
-    public bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id, EntityUid tool, bool ksHoldOpen = false /* KS14 */)
+    public bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id, EntityUid tool, bool ksHoldOpen = false /* KS14: added */)
     {
         id = null;
 
@@ -106,7 +105,7 @@ public sealed partial class PryingSystem : EntitySystem
             return true;
         }
 
-        StartPry(target, user, tool, comp.SpeedModifier, out id, comp, ksHoldOpen /* KS14 */);
+        StartPry(target, user, tool, comp.SpeedModifier, out id, comp.KsInstantUnpowered, ksHoldOpen /* KS14: added both */);
 
         return true;
     }
@@ -155,24 +154,22 @@ public sealed partial class PryingSystem : EntitySystem
         return !canev.Cancelled;
     }
 
-    private bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id, PryingComponent? ksComp = null, bool ksHoldOpen = false /* KS14 */)
+    private bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id, bool ksInstantUnpowered = false, bool ksHoldOpen = false /* KS14: added both */)
     {
         var modEv = new GetPryTimeModifierEvent(user);
 
         RaiseLocalEvent(target, ref modEv);
-
-        // KS14 start: crowbars pry anything but a powered airlock at once
-        var delay = modEv.BaseTime * modEv.PryTimeModifier / toolModifier;
-        if (ksComp is { KsInstantUnpowered: true } && !(TryComp<AirlockComponent>(target, out var airlock) && airlock.Powered))
-            delay = TimeSpan.Zero;
-        // KS14 end
-
-        var doAfterArgs = new DoAfterArgs(EntityManager, user, delay /* KS14: was modEv.BaseTime * modEv.PryTimeModifier / toolModifier */, new DoorPryDoAfterEvent { KsHoldOpen = ksHoldOpen } /* KS14: KsHoldOpen */, target, target, tool)
+        var doAfterArgs = new DoAfterArgs(EntityManager, user, modEv.BaseTime * modEv.PryTimeModifier / toolModifier, new DoorPryDoAfterEvent { KsHoldOpen = ksHoldOpen } /* KS14: added KsHoldOpen */, target, target, tool)
         {
             BreakOnDamage = true,
             BreakOnMove = true,
             NeedHand = tool != user,
         };
+
+        // KS14 start: PryingComponent.KsInstantUnpowered pries anything but a powered airlock at once
+        if (ksInstantUnpowered && !(TryComp<AirlockComponent>(target, out var airlock) && airlock.Powered))
+            doAfterArgs.Delay = TimeSpan.Zero;
+        // KS14 end
 
         if (tool != user && tool != null)
         {

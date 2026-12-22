@@ -3,7 +3,7 @@ using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Storage.Rustle;
 
-public sealed class KsStorageRustleSystem : SharedKsStorageRustleSystem
+public sealed class KsStorageRustleSystem : KsSharedStorageRustleSystem
 {
     protected override void Play(EntityUid storage, EntityUid? user)
     {

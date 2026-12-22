@@ -19,6 +19,12 @@ uplink-ks-pistol-deagle-desc = A huge .50 AE handgun with a loaded 7-round magaz
 uplink-ks-magazine-50ae-name = Desert Eagle magazine (.50 AE)
 uplink-ks-magazine-50ae-desc = A loaded 7-round .50 AE magazine for the Desert Eagle. The only way to get more .50 AE.
 
+uplink-ks-clown-car-name = Clown Car Crate
+uplink-ks-clown-car-desc = A crate containing a clown car and a full clown costume duffel bag. Honk responsibly.
+
+uplink-ks-chainsaw-name = Chainsaw
+uplink-ks-chainsaw-desc = A very large chainsaw that cuts through half of any armour. Hold it out to saw through whatever is in front of you, or hold its wide swing and drag across to sweep everything in between for double damage.
+
 uplink-ks-surplus-frag-grenade-name = Surplus frag grenade
 uplink-ks-surplus-frag-grenade-desc = Old stock frag grenade. Its blast only reaches the tiles around it and it throws a handful of weak fragments, but it costs next to nothing.
 

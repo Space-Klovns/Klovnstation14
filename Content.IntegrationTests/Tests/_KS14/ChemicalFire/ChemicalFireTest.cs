@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Tests.Helpers;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Decals;
@@ -14,13 +15,12 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Decals;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids;
-using Robust.Shared.Configuration;
-using Robust.Shared.Timing;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.ChemicalFire;
 
@@ -280,7 +280,7 @@ public sealed class ChemicalFireTest : GameTest
         EntityUid serverFire = default;
 
         // The client well ahead of the server, past the margin the server refreshes the fire by.
-        await client.WaitPost(() => client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.NetPredictTickBias, predictedAheadTicks));
+        await OverrideCVar(Side.Client, CVars.NetPredictTickBias, predictedAheadTicks);
 
         await server.WaitPost(() =>
         {

@@ -41,11 +41,8 @@
     fillPrototype: KsPelletClusterSurplus
     capacity: 8
   - type: Explosive
-    explosionType: Default
     maxIntensity: 3
-    intensitySlope: 2
     totalIntensity: 18 # the 3x3 around it and no further
-    canCreateVacuum: false
   - type: StaticPrice
     price: 100
 
@@ -56,7 +53,6 @@
   name: pellet (fragment, corroded)
   components:
   - type: Projectile
-    deleteOnCollide: false
     damage:
       types:
         Piercing: 10

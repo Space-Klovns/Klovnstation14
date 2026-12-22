@@ -27,9 +27,11 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
     private readonly KsTguiSection _statusSection;
     private readonly GridContainer _statusGrid;
 
-    // The wires shown, by id, in order: a state with the same wires only updates them, so a cut can spring apart.
-    private readonly List<int> _wireIds = new();
+    // The wires shown, in order, and the seed that bent them: a state with the same wires only updates them, so a cut can
+    //     spring apart.
+    private readonly List<(int Id, WireColor Color, WireLetter Letter)> _shownWires = new();
     private readonly List<KsTguiWireControl> _wires = new();
+    private int _shownSeed;
 
     public event Action<int, WiresAction>? OnAction;
 
@@ -85,7 +87,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
             ? null
             : Loc.GetString("ks-tgui-wires-serial", ("serial", state.SerialNumber));
 
-        if (SameWires(state.WiresList))
+        if (SameWires(state))
         {
             for (var i = 0; i < _wires.Count; i++)
             {
@@ -109,14 +111,15 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
         _statusSection.Visible = state.Statuses.Length > 0;
     }
 
-    private bool SameWires(ClientWire[] wires)
+    private bool SameWires(WiresBoundUserInterfaceState state)
     {
-        if (wires.Length != _wireIds.Count)
+        var wires = state.WiresList;
+        if (state.WireSeed != _shownSeed || wires.Length != _shownWires.Count)
             return false;
 
         for (var i = 0; i < wires.Length; i++)
         {
-            if (wires[i].Id != _wireIds[i])
+            if (_shownWires[i] != (wires[i].Id, wires[i].Color, wires[i].Letter))
                 return false;
         }
 
@@ -126,8 +129,9 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
     private void BuildWires(WiresBoundUserInterfaceState state)
     {
         _wiresBox.RemoveAllChildren();
-        _wireIds.Clear();
+        _shownWires.Clear();
         _wires.Clear();
+        _shownSeed = state.WireSeed;
 
         // Seeded by the board, so each wire hangs the same way every time the panel is opened.
         var random = new Random(state.WireSeed);
@@ -138,7 +142,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
                 VerticalAlignment = VAlignment.Bottom,
             };
             _wiresBox.AddChild(control);
-            _wireIds.Add(wire.Id);
+            _shownWires.Add((wire.Id, wire.Color, wire.Letter));
             _wires.Add(control);
 
             var wireId = wire.Id;

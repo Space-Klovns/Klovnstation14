@@ -21,9 +21,6 @@ public sealed class KsExplosionThrowsItemsTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    // Matches ExplosionSystem's cap: about a hard throw by hand.
-    private const float MaxItemThrowSpeed = 10f;
-
     private readonly EntProtoId _item = "KsTestBlastThrownItem";
     private readonly ProtoId<ExplosionPrototype> _explosion = "KsTestItemThrowExplosion";
 
@@ -80,6 +77,6 @@ public sealed class KsExplosionThrowsItemsTest : GameTest
         }
 
         Assert.That(fastest, Is.GreaterThan(0f), "the blast did not throw the item");
-        Assert.That(fastest, Is.LessThanOrEqualTo(MaxItemThrowSpeed + 0.01f), "the blast threw the item faster than a hard throw by hand");
+        Assert.That(fastest, Is.LessThanOrEqualTo(ExplosionSystem.KsMaxItemThrowSpeed + 0.01f), "the blast threw the item faster than a hard throw by hand");
     }
 }

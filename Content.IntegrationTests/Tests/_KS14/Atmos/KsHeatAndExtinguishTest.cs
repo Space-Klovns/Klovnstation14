@@ -34,7 +34,7 @@ public sealed class KsHeatAndExtinguishTest : GameTest
     private readonly ProtoId<ExplosionPrototype> _hotExplosion = "KsTestHotExplosion";
     private readonly EntProtoId _heated = "KsTestHeatedThing";
     private readonly EntProtoId _burner = "KsTestBurner";
-    private readonly EntProtoId _beaker = "Beaker";
+    private static readonly EntProtoId Beaker = "Beaker";
     private static readonly ProtoId<ReagentPrototype> Water = "Water";
 
     [TestPrototypes]
@@ -113,7 +113,7 @@ public sealed class KsHeatAndExtinguishTest : GameTest
             // One of each in the blast and one of each far from it, so anything else that warms or cools them cancels out.
             EntityUid SpawnBeaker(EntityCoordinates coordinates)
             {
-                var uid = server.EntMan.SpawnAtPosition(_beaker, coordinates);
+                var uid = server.EntMan.SpawnAtPosition(Beaker, coordinates);
                 Assert.That(solutionContainerSystem.TryGetSolution(uid, SolutionName, out var solutionEntity, out _));
                 solutionContainerSystem.TryAddReagent(solutionEntity!.Value, Water.Id, FixedPoint2.New(10), out _);
                 return uid;
