@@ -1,6 +1,7 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Humanoid;
+using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.StepTrigger.Systems;
@@ -16,6 +17,7 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
 {
     [Dependency] protected IGameTiming GameTiming = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<HumanoidProfileComponent> _humanoidQuery = default!;
@@ -64,6 +66,7 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
 
         entity.Comp.BurstAt = GameTiming.CurTime + entity.Comp.SwellTime;
         Dirty(entity);
+        _jitteringSystem.AddJitter(entity, entity.Comp.SwellJitterAmplitude, entity.Comp.SwellJitterFrequency);
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-spores-swelling"), entity);
     }
 }

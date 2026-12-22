@@ -63,6 +63,11 @@ public sealed partial class KsFloodGrowthComponent : Component
     public float WarningJitterFrequency = 5f;
 
     /// <summary>
+    /// When the server next looks for a reason to hold the growth. Not saved: it may look again at once.
+    /// </summary>
+    public TimeSpan NextHoldCheck;
+
+    /// <summary>
     /// The living carriers it released.
     /// </summary>
     [DataField]

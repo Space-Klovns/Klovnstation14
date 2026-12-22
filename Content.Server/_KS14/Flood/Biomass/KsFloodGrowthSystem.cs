@@ -26,20 +26,15 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
+    // The hold check asks the physics world and counts every form, so it is not made every tick.
+    private static readonly TimeSpan HoldCheckInterval = TimeSpan.FromSeconds(0.5);
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
-
-    private TimeSpan _nextUpdate;
 
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
 
-        if (GameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = GameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodGrowthComponent>();
         while (query.MoveNext(out var uid, out var growthComponent))
         {
@@ -68,7 +63,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     {
         // There is no player when the state is for a replay, which records everything.
         if (args.Player is { } player)
-            args.Cancelled = player.AttachedEntity is not { } viewerUid || !_formSystem.CanSeeHiveInfo(viewerUid);
+            args.Cancelled |= player.AttachedEntity is not { } viewerUid || !_formSystem.CanSeeHiveInfo(viewerUid);
     }
 
     /// <summary>
@@ -116,16 +111,23 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
 
     private void UpdateSpawn(Entity<KsFloodGrowthComponent> entity)
     {
-        if (GameTiming.CurTime < entity.Comp.NextSpawn - entity.Comp.WarningTime)
+        var now = GameTiming.CurTime;
+        var warningStart = entity.Comp.NextSpawn - entity.Comp.WarningTime;
+        // A warning or a carrier that is due does not wait for the next check, but never comes without one.
+        var due = entity.Comp.Warned
+            ? now >= entity.Comp.NextSpawn
+            : entity.Comp.Hold == KsFloodSpawnHold.None && now >= warningStart;
+        if (!due && now < entity.Comp.NextHoldCheck)
             return;
 
+        entity.Comp.NextHoldCheck = now + HoldCheckInterval;
         entity.Comp.Offspring.RemoveAll(uid => TerminatingOrDeleted(uid) || _mobStateSystem.IsDead(uid));
         var hold = GetHold(entity);
-        if (hold != KsFloodSpawnHold.None)
-            Hold(entity, hold);
+        if (hold != KsFloodSpawnHold.None || now < warningStart)
+            SetHold(entity, hold);
         else if (!entity.Comp.Warned)
             Warn(entity);
-        else if (GameTiming.CurTime >= entity.Comp.NextSpawn)
+        else if (now >= entity.Comp.NextSpawn)
             SpawnOffspring(entity);
     }
 
@@ -156,9 +158,10 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     }
 
     /// <summary>
-    /// Stops the displayed countdown. The networked deadline stays put, so that a long hold costs no updates.
+    /// Stops the displayed countdown, or shows it again. The networked deadline stays put, so that a long hold costs no
+    /// updates, and a hold that lifts before the warning is due leaves the next carrier where it was.
     /// </summary>
-    private void Hold(Entity<KsFloodGrowthComponent> entity, KsFloodSpawnHold hold)
+    private void SetHold(Entity<KsFloodGrowthComponent> entity, KsFloodSpawnHold hold)
     {
         if (entity.Comp.Hold == hold)
             return;

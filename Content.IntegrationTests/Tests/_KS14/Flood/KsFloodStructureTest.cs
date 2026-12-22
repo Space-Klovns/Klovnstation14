@@ -5,6 +5,8 @@ using Content.Shared.Actions;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Content.Shared.Doors;
+using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared.RCD.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -71,6 +73,28 @@ public sealed class KsFloodStructureTest : GameTest
         {
             Assert.That(SEntMan.EntityExists(growth), Is.False);
             Assert.That(SEntMan.EntityExists(carpet), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task NoLivingStructureCanBeDeconstructedByAnRcd()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var structures = 0;
+            foreach (var prototype in SProtoMan.EnumeratePrototypes<EntityPrototype>())
+            {
+                if (prototype.Abstract || !prototype.TryGetComponent<KsFloodBiomassComponent>(out _, SEntMan.ComponentFactory))
+                    continue;
+
+                structures++;
+                Assert.That(prototype.TryGetComponent<RCDDeconstructableComponent>(out var rcd, SEntMan.ComponentFactory) &&
+                            rcd.Deconstructable,
+                    Is.False,
+                    $"An RCD can remove {prototype.ID}");
+            }
+
+            Assert.That(structures, Is.GreaterThan(0));
         });
     }
 

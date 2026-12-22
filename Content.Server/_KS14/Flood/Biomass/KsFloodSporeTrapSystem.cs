@@ -26,14 +26,16 @@ public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSyste
     }
 
     /// <summary>
-    /// Releases the trap's infectors. If the hive is full the trap stays, and can be set off again.
+    /// Releases the trap's infectors. If the hive is full the trap swells on, and tries again until there is room.
     /// </summary>
     private void Burst(Entity<KsFloodSporeTrapComponent> entity)
     {
-        entity.Comp.BurstAt = null;
-        Dirty(entity);
         if (_releaseSystem.ReleaseInfectors(entity, entity.Comp.InfectorPrototype, entity.Comp.Infectors) == 0)
+        {
+            entity.Comp.BurstAt = GameTiming.CurTime + entity.Comp.SwellTime;
+            Dirty(entity);
             return;
+        }
 
         _audioSystem.PlayPvs(entity.Comp.BurstSound, Transform(entity).Coordinates);
         QueueDel(entity);

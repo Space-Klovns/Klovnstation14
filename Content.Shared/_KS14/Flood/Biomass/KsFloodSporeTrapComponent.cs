@@ -25,6 +25,18 @@ public sealed partial class KsFloodSporeTrapComponent : Component
     public TimeSpan SwellTime = TimeSpan.FromSeconds(2);
 
     /// <summary>
+    /// How far the trap shakes while it swells.
+    /// </summary>
+    [DataField]
+    public float SwellJitterAmplitude = 2f;
+
+    /// <summary>
+    /// How fast the trap shakes while it swells.
+    /// </summary>
+    [DataField]
+    public float SwellJitterFrequency = 5f;
+
+    /// <summary>
     /// What the trap releases.
     /// </summary>
     [DataField(required: true)]

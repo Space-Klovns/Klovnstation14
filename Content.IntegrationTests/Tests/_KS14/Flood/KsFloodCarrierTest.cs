@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.NPC.HTN;
@@ -8,6 +9,7 @@ using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Actions;
+using Content.Shared.Jittering;
 using Content.Shared.StepTrigger.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -88,6 +90,79 @@ public sealed class KsFloodCarrierTest : GameTest
         {
             Assert.That(SEntMan.EntityExists(trap), Is.False);
             Assert.That(CountInfectors(), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task ASwollenSporeTrapWaitsForRoomInTheHive()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid trap = default;
+        var fillers = new List<EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            for (var i = 0; i < 30; i++)
+                fillers.Add(SSpawnAtPosition(Infector, center));
+
+            trap = SSpawnAtPosition(Spores, center);
+            var step = new StepTriggeredOnEvent(trap, SSpawnAtPosition(Human, center));
+            SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
+            Assert.That(SEntMan.HasComponent<JitteringComponent>(trap), Is.True, "A swelling trap does not shake");
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(trap), Is.True);
+            foreach (var filler in fillers)
+                SEntMan.DeleteEntity(filler);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(trap), Is.False, "The trap did not burst once there was room");
+            Assert.That(CountInfectors(), Is.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public async Task AHeldNestSaysSoLongBeforeItsWarningAndKeepsItsDeadline()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid nest = default;
+        var crowd = new List<EntityUid>();
+        var deadline = TimeSpan.Zero;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            nest = SSpawnAtPosition(Growth, center);
+            deadline = SComp<KsFloodGrowthComponent>(nest).NextSpawn;
+            for (var i = 0; i < SComp<KsFloodGrowthComponent>(nest).CrowdLimit; i++)
+            {
+                crowd.Add(SSpawnAtPosition(Constructor, center));
+                SEntMan.RemoveComponent<HTNComponent>(crowd[i]);
+            }
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.Hold, Is.EqualTo(KsFloodSpawnHold.Crowded), "The hold was not found early");
+            Assert.That(growth.NextSpawn, Is.EqualTo(deadline));
+            foreach (var form in crowd)
+                SEntMan.DeleteEntity(form);
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            var growth = SComp<KsFloodGrowthComponent>(nest);
+            Assert.That(growth.Hold, Is.EqualTo(KsFloodSpawnHold.None));
+            Assert.That(growth.Warned, Is.False);
+            Assert.That(growth.NextSpawn, Is.EqualTo(deadline));
         });
     }
 
