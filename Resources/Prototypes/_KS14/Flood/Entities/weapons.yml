@@ -1,0 +1,20 @@
+- type: entity
+  parent: BaseWeaponLauncher
+  id: KsFloodLauncher
+  name: Flood rocket launcher
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Launchers/rocket.rsi
+    state: base
+  - type: Clothing
+    sprite: Objects/Weapons/Guns/Launchers/rocket.rsi
+  - type: Gun
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/rpgfire.ogg
+  - type: BasicEntityAmmoProvider
+    proto: BulletWeakRocket
+    capacity: 1
+    count: 1
+  - type: RechargeBasicEntityAmmo
+    rechargeCooldown: 12
+  - type: AmmoCounter

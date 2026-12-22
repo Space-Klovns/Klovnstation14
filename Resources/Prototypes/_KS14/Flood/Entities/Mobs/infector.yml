@@ -1,0 +1,86 @@
+- type: entity
+  parent: KsFloodBase
+  id: KsFloodInfector
+  name: Flood infector
+  components:
+  - type: KsFloodForm
+    form: Infector
+  - type: HTN
+    rootTask:
+      task: KsFloodInfectorAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      FloodLatchRange: !type:Single
+        1.25
+      FloodLatchWait: !type:Single
+        0.5
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionReanimate
+  - type: Sprite
+    sprite: _KS14/Flood/infector.rsi
+    layers:
+    - state: static
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+    - state: static
+      map:
+      - swarmSecond
+      offset: "0.25,-0.1875"
+      visible: false
+    - state: static
+      map:
+      - swarmThird
+      offset: "-0.25,-0.1875"
+      visible: false
+    - state: static
+      map:
+      - swarmFourth
+      offset: "0.25,0.1875"
+      visible: false
+  - type: GenericVisualizer
+    visuals:
+      enum.KsFloodVisuals.Second:
+        swarmSecond:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodVisuals.Third:
+        swarmThird:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodVisuals.Fourth:
+        swarmFourth:
+          True: { visible: true }
+          False: { visible: false }
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      5: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 5
+    baseSprintSpeed: 5
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 5
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.18
+        density: 50
+        mask:
+        - SmallMobMask
+        layer:
+        - SmallMobLayer

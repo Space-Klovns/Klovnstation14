@@ -1,0 +1,41 @@
+- type: entity
+  parent: [KsFloodBase, KsFloodPlayableBase]
+  id: KsFloodOverseer
+  name: Flood overseer
+  components:
+  - type: KsFloodForm
+    form: Overseer
+  - type: Sprite
+    sprite: _KS14/Flood/builder.rsi
+    layers:
+    - state: designator
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: designator
+      Dead:
+        Base: designator_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 10
+  - type: GhostRole
+    name: ent-KsFloodOverseer
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionGrowth
+    - KsFloodActionFloor
+    - KsFloodActionSpawnConstructor
+    - KsFloodActionInfectorsFast
+    - KsFloodActionView
+    - KsFloodActionOrder

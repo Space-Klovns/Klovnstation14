@@ -1,0 +1,71 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionConstructor
+  name: Evolve into a constructor
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Constructor
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionCarrier
+  name: Evolve into a carrier
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/carrier.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Carrier
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionOverseer
+  name: Become the overseer
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Overseer
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionStalker
+  name: Evolve stalker
+  description: Requires the hive to reach stage 1 and a biomass tile.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/combat_human.rsi
+      state: nudist
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Stalker
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionVanguard
+  name: Evolve vanguard
+  description: Requires the hive to reach stage 2 and a biomass tile.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/combat_human.rsi
+      state: nudist
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Vanguard

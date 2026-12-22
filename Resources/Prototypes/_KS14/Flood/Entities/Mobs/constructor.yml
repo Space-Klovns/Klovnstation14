@@ -1,0 +1,43 @@
+- type: entity
+  parent: [KsFloodBase, KsFloodPlayableBase]
+  id: KsFloodConstructor
+  name: Flood constructor
+  components:
+  - type: KsFloodForm
+    form: Constructor
+  - type: Sprite
+    sprite: _KS14/Flood/builder.rsi
+    layers:
+    - state: constructor
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: constructor
+      Dead:
+        Base: constructor_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      175: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 10
+  - type: GhostRole
+    name: ent-KsFloodConstructor
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionFloor
+    - KsFloodActionWall
+    - KsFloodActionDoor
+    - KsFloodActionMembrane
+    - KsFloodActionSpores
+    - KsFloodActionInfectors
+    - KsFloodActionCarrier
+    - KsFloodActionOverseer

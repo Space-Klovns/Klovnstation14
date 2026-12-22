@@ -68,7 +68,7 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Infector = "KsFloodInfector";
-    private static readonly EntProtoId Role = "MindRoleKsFlood";
+    private static readonly EntProtoId Role = "KsMindRoleFlood";
     private static readonly SoundSpecifier Bite = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg");
     private static readonly SoundSpecifier Burst = new SoundPathSpecifier("/Audio/_KS14/Flood/burst.ogg");
     private static readonly SoundSpecifier Join = new SoundPathSpecifier("/Audio/_KS14/Flood/join.ogg");

@@ -1,0 +1,113 @@
+- type: entity
+  abstract: true
+  parent: KsFloodBase
+  id: KsFloodCombatBase
+  name: Flood combat form
+  components:
+  - type: KsFloodForm
+    form: Combat
+  - type: HTN
+    rootTask:
+      task: KsFloodArmedAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      KsMeleeThreshold: !type:Single
+        15
+      FloodGrenadeWait: !type:Single
+        0.5
+      FloodGrenadeRange: !type:Single
+        5.0
+      FloodGrenadeMinimum: !type:Single
+        3.0
+  - type: NpcAvoidsTileDanger
+    dangers:
+    - Blast
+    - Flash
+  - type: Sprite
+    sprite: _KS14/Flood/combat_human.rsi
+    layers:
+    - state: nudist
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: nudist
+      Dead:
+        Base: nudist_dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 4
+    baseSprintSpeed: 4
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
+  - type: ComplexInteraction
+  - type: Hands
+    startingHands:
+      right:
+        location: Right
+      left:
+        location: Left
+
+- type: entity
+  abstract: true
+  parent: [KsFloodCombatBase, KsFloodPlayableBase]
+  id: KsFloodCombatPlayable
+  components:
+  - type: GhostRole
+    name: ent-KsFloodCombat
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodCombat
+  components:
+  - type: ActionGrant
+    actions:
+    - KsFloodActionConstructor
+    - KsFloodActionCarrier
+    - KsFloodActionStalker
+    - KsFloodActionVanguard
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodStalker
+  name: Flood stalker
+  components:
+  - type: Sprite
+    color: "#A6D19A"
+    scale: 0.9,0.9
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      120: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 5
+    baseSprintSpeed: 5
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodVanguard
+  name: Flood vanguard
+  components:
+  - type: Sprite
+    color: "#C4AA6B"
+    scale: 1.15,1.15
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      240: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3

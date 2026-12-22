@@ -8,7 +8,7 @@
   },
   "states": [
     {
-      "name": "flood_wall_gif",
+      "name": "wall",
       "delays": [
         [
           0.1,

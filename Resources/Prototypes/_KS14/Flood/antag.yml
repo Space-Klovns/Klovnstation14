@@ -1,0 +1,34 @@
+- type: antag
+  id: KsFlood
+  name: ks-flood-name
+  objective: ks-flood-goal
+  antagonist: true
+  setPreference: false
+
+- type: entity
+  parent: BaseMindRoleAntag
+  id: KsMindRoleFlood
+  name: Flood antagonist
+  components:
+  - type: MindRole
+    antagPrototype: KsFlood
+    roleType: TeamAntagonist
+  - type: KsFloodRole
+
+- type: entity
+  parent: BaseObjective
+  id: KsFloodSpreadObjective
+  name: Spread the Flood
+  components:
+  - type: Objective
+    issuer: ks-flood-name
+    difficulty: 1
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: NumberObjective
+    min: 5
+    max: 5
+    title: ks-flood-spread-title
+    description: ks-flood-spread-description
+  - type: KsFloodSpreadCondition

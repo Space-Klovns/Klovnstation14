@@ -1,0 +1,47 @@
+- type: utilityQuery
+  id: KsFloodNearbyCorpses
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: MobState
+    - type: Body
+  considerations:
+  - !type:KsFloodCorpseCon
+    curve: !type:BoolCurve
+  - !type:TargetIsVisibleCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodWeapons
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: Item
+  - !type:RemoveAnchoredFilter
+  considerations:
+  - !type:KsFloodWeaponCon
+    curve: !type:QuadraticCurve
+      slope: 1
+      exponent: 1
+  - !type:TargetAccessibleCon
+    curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodWindows
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: Damageable
+  considerations:
+  - !type:KsFloodWindowCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve

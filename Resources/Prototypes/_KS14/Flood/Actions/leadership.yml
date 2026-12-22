@@ -1,0 +1,78 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionInfectors
+  name: Spawn an infector
+  components:
+  - type: Action
+    useDelay: 45
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Infectors
+
+- type: entity
+  parent: KsFloodActionInfectors
+  id: KsFloodActionInfectorsFast
+  components:
+  - type: Action
+    useDelay: 30
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionSpawnConstructor
+  name: Spawn a constructor
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: constructor
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Builders
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionView
+  name: Toggle overseer view
+  components:
+  - type: Action
+    useDelay: 0.5
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: View
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionOrder
+  name: Direct the hive
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: TargetAction
+    range: -1
+    checkCanAccess: false
+  - type: WorldTargetAction
+    event: !type:KsFloodOrderEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionPlace
+  name: Spawn overseer
+  components:
+  - type: Action
+    checkCanInteract: false
+    checkConsciousness: false
+    icon:
+      sprite: _KS14/Flood/builder.rsi
+      state: designator
+  - type: InstantAction
+    event: !type:KsFloodPlaceEvent

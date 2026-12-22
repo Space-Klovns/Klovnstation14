@@ -1,0 +1,223 @@
+- type: htnCompound
+  id: KsFloodAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+# Infectors retain manual rally orders, but can also pursue unattended corpses.
+- type: htnCompound
+  id: KsFloodInfectorAssault
+  branches:
+  - preconditions:
+    - !type:BuckledPrecondition
+      isBuckled: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodLatchWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: true
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodNearbyCorpses
+        key: FloodCorpse
+        keyCoordinates: FloodCorpseCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodCorpseCoordinates
+        rangeKey: FloodLatchRange
+        requireLosForRangeCheck: true
+      recheckPreconditions: true
+      preconditions:
+      - !type:BuckledPrecondition
+        isBuckled: false
+      - !type:KsFloodCorpsePrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodOrderedAttack
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MoveToCoordinatesCompound
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: OrderedTargets
+    - !type:HTNCompoundTask
+      task: MeleeAttackOrderedTargetCompound
+
+- type: htnCompound
+  id: KsFloodArmedAssault
+  branches:
+  # Temporary grenade retreat takes priority over rallying or fighting.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodGrenadeRetreat
+        rangeKey: MovementRangeClose
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodGrenadePrecondition
+      - !type:KeyExistsPrecondition
+        key: FloodGrenadeRetreat
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodGrenadeWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodGrenadePrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodFindWeapon
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+    tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 2
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: FloodGrenadeMinimum
+        invert: true
+      operator: !type:MoveToOperator
+        targetKey: TargetCoordinates
+        rangeKey: FloodGrenadeRange
+        requireLosForRangeCheck: true
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: FloodGrenadeWait
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 2
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: RangedCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodIdleWindow
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+# Only seek an upgrade; keep weapons separate from the combat target key.
+- type: htnCompound
+  id: KsFloodFindWeapon
+  branches:
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: 3
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWeapons
+        key: FloodWeapon
+        keyCoordinates: FloodWeaponCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWeaponCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: true
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodPickupOperator
+
+- type: htnCompound
+  id: KsFloodIdleWindow
+  branches:
+  - preconditions:
+    - !type:KsFloodIdleWindowPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWindows
+        key: FloodWindow
+        keyCoordinates: FloodWindowCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWindowCoordinates
+        rangeKey: MeleeRange
+        shutdownState: PlanFinished
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:MeleeOperator
+        targetKey: FloodWindow
+      recheckPreconditions: true
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: FloodWindow
+        rangeKey: MeleeRange
+
+# Hold distinct, server-selected guard posts only when not fighting or
+# following an overseer's command. Combat and grenade retreat retain priority.
+- type: htnCompound
+  id: KsFloodDefend
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: FloodGuardPosition
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: FloodGuardPosition
+        rangeKey: MovementRangeClose

@@ -1,0 +1,33 @@
+- type: entity
+  parent: KsFloodBase
+  id: KsFloodJuggernaut
+  name: Flood juggernaut
+  components:
+  - type: KsFloodForm
+    form: Juggernaut
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+  - type: Sprite
+    sprite: _KS14/Flood/juggernaut.rsi
+    layers:
+    - state: movement_state
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: movement_state
+      Dead:
+        Base: death_state
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      500: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 35

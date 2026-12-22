@@ -1,0 +1,24 @@
+- type: entity
+  parent: KsFloodCombatBase
+  id: KsFloodArmed
+  suffix: Armed
+  components:
+  - type: KsFloodForm
+    weapon: WeaponPistolMk58
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionConstructor
+    - KsFloodActionCarrier
+
+# Admin variant. Uses the station's weak rocket and ammo recharge system.
+- type: entity
+  parent: KsFloodCombatBase
+  id: KsFloodRocket
+  suffix: Rocket
+  components:
+  - type: KsFloodForm
+    weapon: KsFloodLauncher
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive

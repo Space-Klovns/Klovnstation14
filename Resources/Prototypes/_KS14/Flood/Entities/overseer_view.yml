@@ -1,0 +1,31 @@
+- type: entity
+  id: KsFloodView
+  categories: [HideSpawnMenu, DoNotMap]
+  name: Flood overseer view
+  components:
+  - type: Eye
+  # Like the station AI eye, the relayed mover needs a non-static body.
+  # No MobMover or collision fixture: the Flood tile-step system owns movement.
+  - type: Physics
+    bodyType: KinematicController
+    bodyStatus: InAir
+    canCollide: false
+  - type: InputMover
+  - type: KsFloodView
+
+- type: entity
+  id: KsFloodRallyMarker
+  categories: [HideSpawnMenu, DoNotMap]
+  name: Flood rally point
+  components:
+  - type: KsFloodOrderMarker
+  - type: TimedDespawn
+    lifetime: 5
+
+- type: entity
+  parent: KsFloodRallyMarker
+  id: KsFloodAttackMarker
+  name: Flood attack order
+  components:
+  - type: KsFloodOrderMarker
+    attack: true

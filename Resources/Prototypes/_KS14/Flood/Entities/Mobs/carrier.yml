@@ -1,0 +1,36 @@
+- type: entity
+  parent: [KsFloodBase, KsFloodPlayableBase]
+  id: KsFloodCarrier
+  name: Flood carrier
+  components:
+  - type: KsFloodForm
+    form: Carrier
+  - type: Sprite
+    sprite: _KS14/Flood/carrier.rsi
+    layers:
+    - state: static
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: static
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 5
+  - type: GhostRole
+    name: ent-KsFloodCarrier
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+    - KsFloodActionRupture

@@ -1,0 +1,51 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionHive
+  name: Hive status
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/biomass.rsi
+      state: pulsating
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Hive
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodResist
+  name: Shake off infector
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodResistEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionRupture
+  name: Release the swarm
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/carrier.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Rupture
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionReanimate
+  name: Reanimate combat form
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: dead
+  - type: InstantAction
+    event: !type:KsFloodActionEvent
+      ability: Reanimate
