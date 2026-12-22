@@ -27,7 +27,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodCoordinationSystem))]
 public sealed class KsFloodOrderTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private const string TestOverseer = "KsTestFloodOrderOverseer";
 

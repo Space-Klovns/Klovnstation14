@@ -11,6 +11,9 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodLeadershipSystem))]
 public sealed class KsFloodLeadershipTest : GameTest
 {
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
     private readonly EntProtoId _combatPrototype = "KsFloodCombat";
     private readonly EntProtoId _severedPrototype = "KsFloodSevered";
 

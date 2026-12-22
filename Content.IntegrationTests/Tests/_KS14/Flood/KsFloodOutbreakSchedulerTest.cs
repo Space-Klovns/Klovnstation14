@@ -15,7 +15,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestFixture]
 public sealed class KsFloodOutbreakSchedulerTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Flood = "KsFloodOutbreak";
     private static readonly EntProtoId Dynamic = "DynamicRule";

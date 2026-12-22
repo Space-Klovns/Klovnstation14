@@ -318,6 +318,10 @@ public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
 {
     protected override string PlayerPrototype => "MobHuman";
 
+    // Far enough that the client's guess of when its own key press took effect has been corrected by the server
+    // before it gets there. A step it only finds while replaying an old tick shows no popup.
+    private const int TrapDistance = 3;
+
     [Test]
     public async Task VictimIsWarnedOnceBeforeTheServerAnswers()
     {
@@ -331,19 +335,19 @@ public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
         {
             var grid = MapData.Grid;
             var tile = MapSystem.TileIndicesFor(grid, grid.Comp, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
-            for (var x = 1; x <= 3; x++)
+            for (var x = 1; x <= TrapDistance + 1; x++)
                 MapSystem.SetTile(grid, tile + new Vector2i(x, 0), MapData.Tile.Tile);
             // Without gravity the walking mob would go nowhere.
             var gravityComponent = SEntMan.EnsureComponent<GravityComponent>(grid);
             SEntMan.System<GravitySystem>().EnableGravity(grid, gravityComponent);
-            trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(1, 0)));
+            trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(TrapDistance, 0)));
         });
         await RunTicks(15);
 
         await SetMovementKey(DirectionFlag.East, BoundKeyState.Down);
         var warned = false;
         var swelling = false;
-        for (var i = 0; i < Server.Timing.TickRate && !warned && !swelling; i++)
+        for (var i = 0; i < Server.Timing.TickRate * 2 && !warned && !swelling; i++)
         {
             await RunTicks(1);
             await Client.WaitPost(() => warned = CountPopups("ks-flood-spores-swelling") > 0);

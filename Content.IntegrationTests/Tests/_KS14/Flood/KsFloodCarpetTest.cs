@@ -18,7 +18,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodSpreadSystem))]
 public sealed class KsFloodCarpetTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly ProtoId<ContentTileDefinition> Lattice = "Lattice";
     private static readonly Vector2i NextTile = new(1, 0);
@@ -28,6 +29,7 @@ public sealed class KsFloodCarpetTest : GameTest
 
     private readonly EntProtoId _seed = "KsFloodCarpetTestSeed";
     private readonly EntProtoId _blocker = "KsFloodCarpetTestBlocker";
+    private static readonly EntProtoId _growth = "KsFloodGrowth";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -147,18 +149,27 @@ public sealed class KsFloodCarpetTest : GameTest
     }
 
     [Test]
-    public async Task BiomassDiesWithoutSupport([Values] bool unanchor)
+    public async Task BiomassDiesWithoutSupport([Values] bool unanchor, [Values] bool structureOnCarpet)
     {
         var map = await Pair.CreateTestMap();
         EntityUid carpetUid = default;
-        await Server.WaitPost(() => carpetUid = SSpawnAtPosition(_seed, map.GridCoords));
+        EntityUid? structureUid = null;
+        await Server.WaitPost(() =>
+        {
+            carpetUid = SSpawnAtPosition(_seed, map.GridCoords);
+            if (structureOnCarpet)
+                structureUid = SSpawnAtPosition(_growth, map.GridCoords);
+        });
         await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(carpetUid), Is.True);
+            // What the test takes the support from: the structure standing on the carpet, if there is one.
+            var subjectUid = structureUid ?? carpetUid;
+            Assert.That(SComp<TransformComponent>(subjectUid).Anchored, Is.True);
             if (unanchor)
             {
-                SEntMan.System<SharedTransformSystem>().Unanchor(carpetUid);
+                SEntMan.System<SharedTransformSystem>().Unanchor(subjectUid);
                 return;
             }
 
@@ -167,7 +178,13 @@ public sealed class KsFloodCarpetTest : GameTest
             SEntMan.System<SharedMapSystem>().SetTile(map.Grid, Vector2i.Zero, new Tile(lattice.TileId));
         });
         await Pair.RunTicksSync(SupportCheckTicks);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(carpetUid), Is.False));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(structureUid ?? carpetUid), Is.False);
+            // Losing the floor takes both; unanchoring takes only what was unanchored.
+            if (!unanchor)
+                Assert.That(SEntMan.EntityExists(carpetUid), Is.False);
+        });
     }
 
     [Test]

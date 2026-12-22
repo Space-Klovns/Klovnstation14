@@ -14,6 +14,9 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodAlertSystem))]
 public sealed class KsFloodAlertTest : GameTest
 {
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
     private static readonly EntProtoId Carpet = "KsFloodCarpet";
 
     private const string StationMapId = "KsFloodAlertTestStationMap";

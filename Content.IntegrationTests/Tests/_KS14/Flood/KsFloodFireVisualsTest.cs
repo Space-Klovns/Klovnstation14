@@ -20,7 +20,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(FireVisualizerSystem))]
 public sealed class KsFloodFireVisualsTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true };
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     [Test]
     public async Task FormsBurnWithTheirOwnStates()

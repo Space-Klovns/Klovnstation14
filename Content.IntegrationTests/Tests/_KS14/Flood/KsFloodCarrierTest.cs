@@ -5,6 +5,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Carrier;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Npc.Abilities;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Carrier;
@@ -22,7 +23,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodCarrierSystem))]
 public sealed class KsFloodCarrierTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
@@ -51,31 +53,37 @@ public sealed class KsFloodCarrierTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
-            for (var i = 0; i < 29; i++)
+            var cap = SEntMan.System<KsFloodHiveSystem>().GetState().PopulationCap;
+            for (var i = 0; i < cap - 1; i++)
                 SSpawnAtPosition(Infector, center);
 
             var carrier = SSpawnAtPosition(Carrier, center);
             var release = new KsFloodRuptureActionEvent { Performer = carrier };
             SEntMan.EventBus.RaiseLocalEvent(carrier, release);
             Assert.That(release.Handled, Is.True);
-            Assert.That(CountInfectors(), Is.EqualTo(30));
+            Assert.That(CountInfectors(), Is.EqualTo(cap));
 
             var repeat = new KsFloodRuptureActionEvent { Performer = carrier };
             SEntMan.EventBus.RaiseLocalEvent(carrier, repeat);
             Assert.That(repeat.Handled, Is.False);
-            Assert.That(CountInfectors(), Is.EqualTo(30));
+            Assert.That(CountInfectors(), Is.EqualTo(cap));
         });
     }
 
     [Test]
-    public async Task SporesWarnBeforeReleasingFourInfectors()
+    public async Task SporesWarnBeforeReleasingInfectors()
     {
         var map = await Pair.CreateTestMap();
         EntityUid trap = default;
+        var swellSeconds = 0f;
+        var released = 0;
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
             trap = SSpawnAtPosition(Spores, center);
+            var trapComponent = SComp<KsFloodSporeTrapComponent>(trap);
+            swellSeconds = (float)trapComponent.SwellTime.TotalSeconds;
+            released = trapComponent.Infectors;
             var human = SSpawnAtPosition(Human, center);
             var attempt = new StepTriggerAttemptEvent { Source = trap, Tripper = human };
             SEntMan.EventBus.RaiseLocalEvent(trap, ref attempt);
@@ -85,13 +93,13 @@ public sealed class KsFloodCarrierTest : GameTest
             Assert.That(SComp<KsFloodSporeTrapComponent>(trap).BurstAt, Is.Not.Null);
         });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate);
+        await Pair.RunSeconds(swellSeconds / 2);
         await Server.WaitAssertion(() => Assert.That(CountInfectors(), Is.Zero));
-        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+        await Pair.RunSeconds(swellSeconds / 2 + 1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(trap), Is.False);
-            Assert.That(CountInfectors(), Is.EqualTo(4));
+            Assert.That(CountInfectors(), Is.EqualTo(released));
         });
     }
 
@@ -101,19 +109,25 @@ public sealed class KsFloodCarrierTest : GameTest
         var map = await Pair.CreateTestMap();
         EntityUid trap = default;
         var fillers = new List<EntityUid>();
+        var swellSeconds = 0f;
+        var released = 0;
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
-            for (var i = 0; i < 30; i++)
+            var cap = SEntMan.System<KsFloodHiveSystem>().GetState().PopulationCap;
+            for (var i = 0; i < cap; i++)
                 fillers.Add(SSpawnAtPosition(Infector, center));
 
             trap = SSpawnAtPosition(Spores, center);
+            var trapComponent = SComp<KsFloodSporeTrapComponent>(trap);
+            swellSeconds = (float)trapComponent.SwellTime.TotalSeconds;
+            released = trapComponent.Infectors;
             var step = new StepTriggeredOnEvent(trap, SSpawnAtPosition(Human, center));
             SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
             Assert.That(SEntMan.HasComponent<JitteringComponent>(trap), Is.True, "A swelling trap does not shake");
         });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Pair.RunSeconds(swellSeconds + 1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(trap), Is.True);
@@ -121,11 +135,11 @@ public sealed class KsFloodCarrierTest : GameTest
                 SEntMan.DeleteEntity(filler);
         });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Pair.RunSeconds(swellSeconds + 1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(trap), Is.False, "The trap did not burst once there was room");
-            Assert.That(CountInfectors(), Is.EqualTo(4));
+            Assert.That(CountInfectors(), Is.EqualTo(released));
         });
     }
 
@@ -169,7 +183,7 @@ public sealed class KsFloodCarrierTest : GameTest
     }
 
     [Test]
-    public async Task CrowdingInterruptsTheCarrierWarning()
+    public async Task CrowdingInterruptsTheNestWarning()
     {
         var map = await Pair.CreateTestMap();
         var growths = SEntMan.System<KsFloodGrowthSystem>();
@@ -180,12 +194,12 @@ public sealed class KsFloodCarrierTest : GameTest
         {
             nest = SSpawnAtPosition(Growth, center);
             var growth = SComp<KsFloodGrowthComponent>(nest);
-            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.EqualTo(120));
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.EqualTo((int)growth.SpawnInterval.TotalSeconds));
 #pragma warning disable RA0002 // Skip most of the countdown.
             growth.NextSpawn = Server.Timing.CurTime + TimeSpan.FromSeconds(1);
             growth.Warned = true;
 #pragma warning restore RA0002
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < growth.CrowdLimit; i++)
             {
                 last = SSpawnAtPosition(Constructor, center);
                 SEntMan.RemoveComponent<HTNComponent>(last);
@@ -208,7 +222,8 @@ public sealed class KsFloodCarrierTest : GameTest
             var growth = SComp<KsFloodGrowthComponent>(nest);
             Assert.That(growth.Hold, Is.EqualTo(KsFloodSpawnHold.None));
             Assert.That(growth.Warned, Is.True);
-            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(9, 10));
+            var warningSeconds = (int)growth.WarningTime.TotalSeconds;
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(warningSeconds - 1, warningSeconds));
             Assert.That(growth.Offspring, Is.Empty);
 
             // Advance just the nest to the end of the replacement warning.
@@ -224,7 +239,8 @@ public sealed class KsFloodCarrierTest : GameTest
             Assert.That(growth.Offspring, Has.Count.EqualTo(1));
             Assert.That(SComp<KsFloodFormComponent>(growth.Offspring[0]).Form, Is.EqualTo(KsFloodFormKind.Carrier));
             Assert.That(growth.Warned, Is.False);
-            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(119, 120));
+            var intervalSeconds = (int)growth.SpawnInterval.TotalSeconds;
+            Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(intervalSeconds - 1, intervalSeconds));
         });
     }
 

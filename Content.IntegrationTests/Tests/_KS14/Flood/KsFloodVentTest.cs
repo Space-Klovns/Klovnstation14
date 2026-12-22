@@ -20,6 +20,9 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodVentSystem))]
 public sealed class KsFloodVentTest : GameTest
 {
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Vent = "GasVentPump";

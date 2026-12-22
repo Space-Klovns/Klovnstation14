@@ -34,7 +34,8 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestFixture]
 public sealed class KsFloodBodyTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Combat = "KsFloodCombat";
@@ -352,7 +353,7 @@ public sealed class KsFloodBodyTest : GameTest
 [TestFixture]
 public sealed class KsFloodOverseerRemovalTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true };
 
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";

@@ -16,9 +16,9 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodBiomassSystem))]
 public sealed class KsFloodStructureTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly EntProtoId Door = "KsFloodDoor";
@@ -48,32 +48,6 @@ public sealed class KsFloodStructureTest : GameTest
         await Pair.RunTicksSync(Server.Timing.TickRate);
         await Server.WaitAssertion(() =>
             Assert.That(transform.InRange(SComp<TransformComponent>(view).Coordinates, second, 0.1f), Is.True));
-    }
-
-    [Test]
-    public async Task BiomassIsRemovedWhenItsSupportingFloorDisappears()
-    {
-        var map = await Pair.CreateTestMap();
-        var maps = SEntMan.System<SharedMapSystem>();
-        EntityUid growth = default;
-        EntityUid carpet = default;
-        await Server.WaitAssertion(() =>
-        {
-            var tile = new Vector2i(1, 0);
-            maps.SetTile(map.Grid, tile, map.Tile.Tile);
-            var center = maps.GridTileToLocal(map.Grid, map.Grid.Comp, tile);
-            carpet = SSpawnAtPosition("KsFloodCarpet", center);
-            growth = SSpawnAtPosition(Growth, center);
-            Assert.That(SEntMan.GetComponent<TransformComponent>(growth).Anchored, Is.True);
-            maps.SetTile(map.Grid, tile, Tile.Empty);
-        });
-
-        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.EntityExists(growth), Is.False);
-            Assert.That(SEntMan.EntityExists(carpet), Is.False);
-        });
     }
 
     [Test]

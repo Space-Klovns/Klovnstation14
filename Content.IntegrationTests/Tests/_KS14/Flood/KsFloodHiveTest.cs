@@ -15,19 +15,29 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodHiveSystem))]
 public sealed class KsFloodHiveTest : GameTest
 {
-    public override PoolSettings PoolSettings => PsDisconnected;
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Scout = "KsFloodScout";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
 
-    [TestCase(0, 0, 0)]
-    [TestCase(20, 0, 1)]
-    [TestCase(0, 5, 2)]
-    [TestCase(150, 0, 3)]
-    [TestCase(0, 12, 3)]
-    public async Task InfestationMilestones(int biomass, int infections, int stage)
+    [Test]
+    public async Task InfestationMilestones()
         => await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.System<KsFloodHiveSystem>().GetStage(biomass, infections), Is.EqualTo(stage)));
+        {
+            var hive = SEntMan.System<KsFloodHiveSystem>();
+            var stages = hive.GetState().Stages;
+            Assert.That(stages, Is.Not.Empty);
+            Assert.That(hive.GetStage(0, 0), Is.Zero);
+            for (var i = 0; i < stages.Count; i++)
+            {
+                // Either measure reaches a stage on its own.
+                Assert.That(hive.GetStage(stages[i].Carpet, 0), Is.EqualTo(i + 1));
+                Assert.That(hive.GetStage(stages[i].Carpet - 1, 0), Is.EqualTo(i));
+                Assert.That(hive.GetStage(0, stages[i].InfectedHosts), Is.EqualTo(i + 1));
+                Assert.That(hive.GetStage(0, stages[i].InfectedHosts - 1), Is.EqualTo(i));
+            }
+        });
 
     [Test]
     public async Task ScoutReservesLeadershipUntilRemoved()
@@ -69,7 +79,7 @@ public sealed class KsFloodHiveTest : GameTest
 [TestOf(typeof(KsFloodEvolutionSystem))]
 public sealed class KsFloodRecoveryTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true, Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true };
 
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";

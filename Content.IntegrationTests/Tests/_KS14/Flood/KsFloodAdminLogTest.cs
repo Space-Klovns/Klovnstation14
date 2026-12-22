@@ -13,11 +13,13 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(KsFloodHiveUiSystem))]
 public sealed class KsFloodAdminLogTest : GameTest
 {
+    // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new()
     {
         AdminLogsEnabled = true,
         DummyTicker = false,
         Connected = true,
+        Dirty = true,
     };
 
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
