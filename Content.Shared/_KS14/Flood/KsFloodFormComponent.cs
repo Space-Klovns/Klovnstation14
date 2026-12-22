@@ -15,9 +15,6 @@ public sealed partial class KsFloodFormComponent : Component
     [DataField(required: true)]
     public FloodForm Form;
 
-    [DataField, AutoNetworkedField]
-    public EntityUid? View;
-
     [DataField]
     public EntProtoId? Weapon;
 

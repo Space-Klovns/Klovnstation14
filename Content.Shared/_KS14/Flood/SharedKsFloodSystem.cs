@@ -1,9 +1,9 @@
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Actions;
 using Content.Shared.Buckle;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Maps;
 using Robust.Shared.Containers;
 
 namespace Content.Shared._KS14.Flood;
@@ -20,14 +20,13 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
     [Dependency] protected MobStateSystem State = default!;
     [Dependency] protected SharedBuckleSystem Buckle = default!;
     [Dependency] protected SharedContainerSystem Containers = default!;
-    [Dependency] protected SharedMapSystem MapSystem = default!;
-    [Dependency] protected TurfSystem _turf = default!;
+    [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnAbility(EntityUid uid, KsFloodFormComponent form, KsFloodActionEvent args)
     {
         if (args.Handled || args.Performer != uid || !CanUseAbilities(uid) ||
-            args.Ability != FloodAbility.View && !TryGetAbilityOrigin((uid, form), out _))
+            !TryGetAbilityOrigin((uid, form), out _))
             return;
 
         var builder = form.Form == FloodForm.Constructor;
@@ -35,7 +34,6 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
         args.Handled = args.Ability switch
         {
             FloodAbility.Hive => _hiveUi.TryToggleUi(uid, KsFloodUiKey.Hive, uid),
-            FloodAbility.View when leader && CanToggleView(uid, form) => TryChangeHive(uid, args.Ability),
             FloodAbility.Stalker or FloodAbility.Vanguard when form.Form == FloodForm.Combat && CarpetSystem.IsOnCarpet(uid) => TryChangeHive(uid, args.Ability),
             FloodAbility.Constructor when form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
             FloodAbility.Carrier when builder || form.Form == FloodForm.Combat => TryChangeHive(uid, args.Ability),
@@ -62,7 +60,7 @@ public abstract partial class SharedKsFloodSystem : EntitySystem
         if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return false;
 
-        if (entity.Comp.View is not { } viewUid)
+        if (!_overseerQuery.TryComp(entity.Owner, out var overseerComponent) || overseerComponent.View is not { } viewUid)
             return true;
 
         originUid = viewUid;

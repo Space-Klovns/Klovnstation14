@@ -5,6 +5,7 @@
   components:
   - type: KsFloodForm
     form: Overseer
+  - type: KsFloodOverseer
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder
   - type: KsFloodAutoBuilder

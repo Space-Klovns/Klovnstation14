@@ -9,6 +9,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Buckle;
@@ -588,7 +589,7 @@ public sealed class KsFloodTest : GameTest
             SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
             Assert.That(promote.Handled, Is.False);
 
-            var place = new KsFloodPlaceEvent { Performer = scout };
+            var place = new KsFloodPlaceActionEvent { Performer = scout };
             SEntMan.EventBus.RaiseLocalEvent(scout, place);
             Assert.That(place.Handled, Is.False, "An unoccupied scout cannot place an overseer.");
 

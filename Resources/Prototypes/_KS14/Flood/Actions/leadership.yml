@@ -44,8 +44,7 @@
       sprite: _KS14/Flood/builder.rsi
       state: designator
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: View
+    event: !type:KsFloodViewActionEvent
 
 - type: entity
   parent: BaseAction
@@ -61,7 +60,7 @@
     range: -1
     checkCanAccess: false
   - type: WorldTargetAction
-    event: !type:KsFloodOrderEvent
+    event: !type:KsFloodOrderActionEvent
 
 - type: entity
   parent: BaseAction
@@ -75,4 +74,4 @@
       sprite: _KS14/Flood/builder.rsi
       state: designator
   - type: InstantAction
-    event: !type:KsFloodPlaceEvent
+    event: !type:KsFloodPlaceActionEvent

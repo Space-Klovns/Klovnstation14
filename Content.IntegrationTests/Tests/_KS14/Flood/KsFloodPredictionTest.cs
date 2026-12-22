@@ -13,6 +13,7 @@ using Content.Shared.Station.Components;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
@@ -192,19 +193,22 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
     private Task Request(FloodAbility ability)
         => RequestAction(action => action is KsFloodActionEvent ev && ev.Ability == ability);
 
+    private Task RequestView()
+        => RequestAction(action => action is KsFloodViewActionEvent);
+
     [Test]
     public async Task ViewNeedsCarpetAndReturnsControlWhenItBurns()
     {
-        await Request(FloodAbility.View);
+        await RequestView();
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(SPlayer).View, Is.Null));
+            Assert.That(SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View, Is.Null));
 
         await RequestAction(action => action is KsFloodBuildActionEvent { Prototype.Id: "KsFloodFloor" });
-        await Request(FloodAbility.View);
+        await RequestView();
         EntityUid eye = default;
         await Server.WaitAssertion(() =>
         {
-            var view = SEntMan.GetComponent<KsFloodFormComponent>(SPlayer).View;
+            var view = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).View;
             Assert.That(view, Is.Not.Null);
             eye = view!.Value;
             Assert.That(SEntMan.GetComponent<EyeComponent>(SPlayer).Target, Is.EqualTo(eye));
@@ -248,14 +252,14 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
             minds.TransferTo(minds.CreateMind(ServerSession.UserId), SPlayer);
         });
 
-        await RequestAction(action => action is KsFloodPlaceEvent);
+        await RequestAction(action => action is KsFloodPlaceActionEvent);
         await Server.WaitAssertion(() =>
         {
             Assert.That(ServerSession.AttachedEntity, Is.EqualTo(SPlayer));
             SEntMan.AddComponent<StationMemberComponent>(MapData.GridCoords.EntityId).Station = MapData.MapUid;
         });
 
-        await RequestAction(action => action is KsFloodPlaceEvent);
+        await RequestAction(action => action is KsFloodPlaceActionEvent);
         NetEntity leader = default;
         await Server.WaitAssertion(() =>
         {

@@ -2,18 +2,19 @@ using System.Numerics;
 using Content.Client._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Overseer;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 
-namespace Content.Client._KS14.Flood;
+namespace Content.Client._KS14.Flood.Overseer;
 
 /// <summary>
-/// Draw the server deadline in the current viewport. No population queries
-/// or per-second network updates are needed for the countdown.
+/// Draws growth countdowns, and for Flood viewers the overseer views and order markers.
+/// The countdown follows the server deadline, so it needs no per-second network updates.
 /// </summary>
-public sealed partial class KsFloodGrowthOverlay : Overlay
+public sealed partial class KsFloodOverlay : Overlay
 {
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IPlayerManager _players = default!;
