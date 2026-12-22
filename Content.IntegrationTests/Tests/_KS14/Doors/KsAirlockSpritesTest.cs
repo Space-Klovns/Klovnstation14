@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client.Wires.Visualizers;
 using Content.Client._KS14.Doors;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Doors;
@@ -34,6 +35,8 @@ public sealed class KsAirlockSpritesTest : GameTest
 
     private readonly EntProtoId _longOpeningAirlock = "AirlockShuttle";
     private readonly EntProtoId _litWhenOpenAirlock = "KsAirlockDestiny";
+    private readonly EntProtoId _airlock = "Airlock";
+    private readonly EntProtoId _firelock = "Firelock";
 
     private readonly ProtoId<PaintableGroupCategoryPrototype> _airlockCategory = "Airlocks";
     private readonly ProtoId<PaintableGroupPrototype> _upstreamGroup = "AirlockStandard";
@@ -215,6 +218,62 @@ public sealed class KsAirlockSpritesTest : GameTest
                 var airlockComponent = CEntMan.GetComponent<AirlockComponent>(clientUid);
                 Assert.That(layer!.Visible, $"The lights are off {when}");
                 Assert.That(layer.State.Name, Is.EqualTo(airlockComponent.OpenSpriteState), when);
+            });
+        }
+    }
+
+    /// <summary>
+    ///     The open maintenance panel slides with the door and stays where it ended up, rather than hanging where it
+    ///     was on the closed door.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task MaintenancePanelFollowsTheDoor(bool firelock)
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var testMap = await Pair.CreateTestMap();
+
+        var uid = EntityUid.Invalid;
+        await server.WaitPost(() =>
+        {
+            uid = SEntMan.SpawnEntity(firelock ? _firelock : _airlock, testMap.GridCoords);
+            server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
+        });
+        await Pair.RunTicksSync(5);
+
+        var doorSystem = server.System<SharedDoorSystem>();
+        if (firelock)
+        {
+            // Firelocks start open.
+            await AssertPanelState("panel_open_door", "while open");
+            await server.WaitPost(() => doorSystem.StartClosing(uid));
+            await Pair.RunTicksSync(Ticks(SEntMan.GetComponent<DoorComponent>(uid).ClosingAnimationTime));
+        }
+
+        await AssertPanelState("panel_open", "while closed");
+
+        await server.WaitPost(() => doorSystem.StartOpening(uid));
+        await Pair.RunTicksSync(5);
+        await AssertPanelState("panel_opening", "while opening");
+
+        await Pair.RunTicksSync(Ticks(SEntMan.GetComponent<DoorComponent>(uid).OpeningAnimationTime));
+        await AssertPanelState("panel_open_door", "once it has opened");
+        return;
+
+        int Ticks(TimeSpan time)
+        {
+            return (int)((time.TotalSeconds + 0.5) * server.ResolveDependency<IGameTiming>().TickRate);
+        }
+
+        async Task AssertPanelState(string expected, string when)
+        {
+            await client.WaitAssertion(() =>
+            {
+                var clientUid = ToClientUid(uid);
+                var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
+                Assert.That(client.System<SpriteSystem>().TryGetLayer((clientUid, spriteComponent), WiresVisualLayers.MaintenancePanel, out var layer, logMissing: true));
+                Assert.That(layer!.State.Name, Is.EqualTo(expected), when);
             });
         }
     }

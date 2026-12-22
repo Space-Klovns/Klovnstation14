@@ -267,6 +267,7 @@ def convert_door(base: str, source: dict[str, list[np.ndarray]]) -> Door:
             "panel_open": source["panel_open"],
             "panel_opening": wires,
             "panel_closing": wires[::-1],
+            "panel_open_door": [wires[-1]],  # what an open door shows: where the wires ended up
             "sparks": lit_closed("spark"),
             "welded": weld,
         })

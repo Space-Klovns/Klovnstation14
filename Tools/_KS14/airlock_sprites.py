@@ -624,6 +624,40 @@ def glide(state: State, delays: list[float], clock: list[int] | None) -> State:
     return result
 
 
+def ride(panel: np.ndarray, transitions: list[Transition], delays: list[float], kind: str) -> State:
+    """
+    Draws the open maintenance panel's animation for a door the source art has none for: the panel stays on the left
+    half of the door, stepping when it does. `panel` is the panel on the closed door.
+    """
+    shifts = [getattr(transition.motion, "shift_a", 0) for transition in transitions]
+
+    def moves(index: int, start: int) -> list[np.ndarray]:
+        """The frames from pose `index`, where the panel is `start` pixels along, up to the next pose."""
+        steps = transitions[index].steps
+        sign = 1 if kind == "opening" else -1
+        return [shift(panel, 0, -(start + sign * round(shifts[index] * step / steps))) for step in range(steps)]
+
+    out_frames, out_delays = [], []
+    position = 0 if kind == "opening" else sum(shifts)
+    if kind == "closing":
+        lead = moves(0, position)[1:]
+        position -= shifts[0]
+    for index, delay in enumerate(delays):
+        if kind == "opening":
+            sequence = moves(index, position)
+            position += shifts[index]
+        else:
+            sequence = lead if index == 0 else []
+            if index + 1 < len(delays):
+                sequence += moves(index + 1, position)
+                position -= shifts[index + 1]
+            else:
+                sequence += [shift(panel, 0, -position)]
+        out_frames += sequence
+        out_delays += split_delay(delay, len(sequence))
+    return merge_identical(out_frames, out_delays)
+
+
 def door_poses(states: dict[str, State], kind: str) -> list[np.ndarray]:
     open_pose = states["open"].frames[0]
     return states[kind].frames + [open_pose] if kind == "opening" else [open_pose] + states[kind].frames
@@ -702,6 +736,21 @@ def build_family(family: Family, report: list[str]):
             own = fit_transitions(poses, family.motion)  # an overlay has no door frame
             effects[name] = smooth(state, delays, open_pose, kind, own, follower=False)
             report.append(f"{family.effects} {name}: {len(state.frames)} frames against the door's {len(base.frames)}")
+
+    for kind in ("opening", "closing"):
+        name = f"panel_{kind}"
+        if name not in effects and "panel_open" in effects:
+            delays = scaled(representative[kind].delays, family.limit_for(name))
+            effects[name] = ride(effects["panel_open"].frames[0], transitions[kind], delays, kind)
+            report.append(f"{family.effects} {name}: drawn from the door's movement, the source has none")
+
+    # What an open door shows: where the panel ended up, not where it is on a closed door.
+    if "panel_opening" in effects:
+        opened = effects["panel_opening"].frames[-1]
+        if not representative.get("panel_opening"):
+            total = sum(getattr(transition.motion, "shift_a", 0) for transition in transitions["opening"])
+            opened = shift(effects["panel_open"].frames[0], 0, -total)
+        effects["panel_open_door"] = State([opened], None, {})
 
     effects_meta = dict(loaded[family.doors[0]][0])
     return doors, (effects_meta, effects)
@@ -827,7 +876,7 @@ def main():
                 verify(f"{door} {name}", original[name], states[name], family.limit_for(name))
         original = load(family.doors[0])[1]
         for name in FOLLOWS:
-            if name in effects and len(original[name].frames) > 1:
+            if name in original and name in effects and len(original[name].frames) > 1:
                 verify(f"{family.effects} {name}", original[name], effects[name], family.limit_for(name))
 
     if OUTPUT.exists():

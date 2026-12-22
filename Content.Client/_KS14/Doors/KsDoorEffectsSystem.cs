@@ -1,3 +1,4 @@
+using Content.Client.Wires.Visualizers;
 using Content.Shared._KS14.Doors;
 using Robust.Client.GameObjects;
 using Robust.Shared.Utility;
@@ -11,6 +12,11 @@ namespace Content.Client._KS14.Doors;
 /// </summary>
 public sealed partial class KsDoorEffectsSystem : EntitySystem
 {
+    /// <summary>
+    ///     The maintenance panel as an open door shows it. The plain "panel_open" is where it sits on a closed door.
+    /// </summary>
+    public const string OpenDoorPanelState = "panel_open_door";
+
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
@@ -24,6 +30,16 @@ public sealed partial class KsDoorEffectsSystem : EntitySystem
     private void OnStartup(Entity<KsDoorEffectsComponent> entity, ref ComponentStartup args)
     {
         Refresh(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Whether this door's panel art has <see cref="OpenDoorPanelState"/>, as the fork's effects RSIs do.
+    /// </summary>
+    public bool HasOpenDoorPanel(Entity<SpriteComponent?> entity)
+    {
+        return _spriteQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) &&
+               _spriteSystem.TryGetLayer(entity, WiresVisualLayers.MaintenancePanel, out var layer, logMissing: false) &&
+               layer.ActualRsi?.TryGetState(OpenDoorPanelState, out _) == true;
     }
 
     /// <summary>

@@ -20,6 +20,16 @@ output by hand.
   are pointed at theirs by `KsDoorEffectsSystem`, on startup and on repainting. This is why a door prototype only has
   to name its door RSI. `KsDoorEffectsSystem` only replaces layers whose RSI is in one of its `EffectsDirectories`.
 
+## The maintenance panel
+
+The open panel is its own layer, so it has to be told to move. An effects RSI has `panel_open` (on a closed door),
+`panel_opening`, `panel_closing` and `panel_open_door`: what is left of the panel on an open door, often nothing. The
+client uses the last one only if the RSI has it (`KsDoorEffectsSystem.HasOpenDoorPanel`). Upstream shows `panel_open`
+on open doors, which leaves it hanging in the doorway, and never moves a firelock's panel.
+
+Where the source has no sliding panel (labs), the script slides it with the left door half (`ride`). `FirelockEdge`
+has its own art and is untouched.
+
 ## Rebuilding from upstream art
 
 Needs Pillow and numpy.
@@ -107,7 +117,7 @@ picture and subtract to get the overlays. Copying states across by name gives wr
 ## Adding a third art set
 
 Give it its own folder and mapping file (never inside a folder another script deletes), add its effects folder to
-`EffectsDirectories` in `KsDoorEffectsSystem` and to `SpriteDirectories` in `KsAirlockSpritesTest`.
+`EffectsDirectories` in `KsDoorEffectsSystem`, give its effects RSIs a `panel_open_door` state, and to `SpriteDirectories` in `KsAirlockSpritesTest`.
 
 ## Tests
 
@@ -121,4 +131,4 @@ upstream merge shows up. No test can tell whether an animation looks right.
 ## Merging upstream
 
 Upstream's airlock and firelock prototypes are edited in place with `# KS14` markers, so a change there conflicts
-instead of being silently overridden. `DoorSystem` and `AirlockSystem` on the client carry small marked edits too.
+instead of being silently overridden. `DoorSystem`, `AirlockSystem` and `FirelockSystem` on the client carry small marked edits too.

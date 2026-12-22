@@ -143,6 +143,9 @@
           0.4
         ]
       ]
+    },
+    {
+      "name": "panel_open_door"
     }
   ]
 }

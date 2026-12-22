@@ -131,6 +131,9 @@
       ]
     },
     {
+      "name": "panel_open_door"
+    },
+    {
       "name": "sparks",
       "delays": [
         [
