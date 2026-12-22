@@ -1,4 +1,4 @@
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Player;
@@ -19,7 +19,7 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
     {
-        if (args.Actor != entity.Owner || entity.Comp.Form != FloodForm.Overseer || !IsViewing(entity) ||
+        if (args.Actor != entity.Owner || entity.Comp.Form != KsFloodFormKind.Overseer || !IsViewing(entity) ||
             _gameTiming.CurTime < _hiveSystem.GetState().NextDirective || !IsValidDirective(args.Text))
             return;
 

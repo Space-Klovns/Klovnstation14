@@ -1,8 +1,9 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
@@ -22,7 +23,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcGrenadeSystem _grenadeSystem = default!;
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
@@ -58,7 +59,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
 
     private void UpdateCombat(Entity<KsFloodWeaponUserComponent> entity)
     {
-        if (!_floodSystem.IsAutonomous(entity) || !_npcSystem.TryGetNpc(entity, out var npcComponent) ||
+        if (!_formSystem.IsAutonomous(entity) || !_npcSystem.TryGetNpc(entity, out var npcComponent) ||
             _containerSystem.IsEntityOrParentInContainer(entity) || !_actionBlockerSystem.CanInteract(entity, null))
             return;
 

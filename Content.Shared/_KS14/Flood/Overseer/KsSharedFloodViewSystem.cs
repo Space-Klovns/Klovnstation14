@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Forms;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Buckle;
@@ -18,7 +19,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] protected SharedMoverController MoverController = default!;
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] protected KsSharedFloodCarpetSystem CarpetSystem = default!;
-    [Dependency] private SharedKsFloodSystem _floodSystem = default!;
+    [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
@@ -34,7 +35,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnViewAction(EntityUid uid, KsFloodOverseerComponent component, KsFloodViewActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_floodSystem.CanUseAbilities(uid))
+        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid))
             return;
 
         if (component.View == null &&

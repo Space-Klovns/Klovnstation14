@@ -1,6 +1,7 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server.Station.Systems;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
@@ -15,7 +16,7 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodHiveSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private StationSystem _stationSystem = default!;
@@ -106,8 +107,8 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var formComponent))
         {
-            if ((formComponent.Form == FloodForm.Infector) != infectors || !IsLiving(uid) ||
-                !_floodSystem.IsAutonomous(uid))
+            if ((formComponent.Form == KsFloodFormKind.Infector) != infectors || !IsLiving(uid) ||
+                !_formSystem.IsAutonomous(uid))
                 continue;
 
             remaining -= _swarmSystem.GetMembers(uid);
@@ -168,10 +169,10 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
                 continue;
 
             living += _swarmSystem.GetMembers(uid);
-            if (!_floodSystem.IsAutonomous(uid))
+            if (!_formSystem.IsAutonomous(uid))
                 continue;
 
-            if (formComponent.Form == FloodForm.Infector)
+            if (formComponent.Form == KsFloodFormKind.Infector)
                 infectors += _swarmSystem.GetMembers(uid);
             else
                 units += _swarmSystem.GetMembers(uid);

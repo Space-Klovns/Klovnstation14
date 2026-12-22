@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Flood.Forms;
+
 namespace Content.Shared._KS14.Flood.Infection;
 
 /// <summary>
@@ -5,13 +7,13 @@ namespace Content.Shared._KS14.Flood.Infection;
 /// </summary>
 public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
 {
-    [Dependency] private SharedKsFloodSystem _floodSystem = default!;
+    [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
 
     // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
     private void OnRuptureAction(EntityUid uid, KsFloodCarrierComponent component, KsFloodRuptureActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_floodSystem.CanUseAbilities(uid))
+        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid))
             return;
 
         args.Handled = true;

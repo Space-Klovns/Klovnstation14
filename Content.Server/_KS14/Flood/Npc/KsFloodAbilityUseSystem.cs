@@ -1,4 +1,5 @@
-using Content.Shared._KS14.Flood;
+using Content.Server._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Mobs.Systems;
@@ -15,7 +16,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -50,7 +51,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
                 continue;
 
             entity.Comp.NextUse = _gameTiming.CurTime + entity.Comp.UseInterval;
-            if (_floodSystem.IsAutonomous(entity))
+            if (_formSystem.IsAutonomous(entity))
                 UseAbilities(entity);
 
             entity.Comp.ProductionStarted = true;
@@ -63,19 +64,18 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
         foreach (var action in _actionsSystem.GetActions(entity))
         {
             if (!_actionsSystem.ValidAction(action) ||
-                _actionsSystem.GetEvent(action.Owner) is not KsFloodActionEvent actionEvent ||
-                actionEvent.Ability is not (FloodAbility.Infectors or FloodAbility.Builders))
+                _actionsSystem.GetEvent(action.Owner) is not KsFloodSpawnActionEvent spawnEvent)
                 continue;
 
-            if (actionEvent.Ability == FloodAbility.Builders && !NeedsBuilder(entity))
+            if (!spawnEvent.Infector && !NeedsBuilder(entity))
                 continue;
 
             // A fresh AI waits one production cycle. Ghosts taking over the same body inherit the remaining
             // delay on the granted action.
-            if (actionEvent.Ability == FloodAbility.Infectors && !entity.Comp.ProductionStarted)
+            if (spawnEvent.Infector && !entity.Comp.ProductionStarted)
                 _actionsSystem.StartUseDelay((action, action));
             else if (canAct)
-                _actionsSystem.PerformAction(entity.Owner, action, actionEvent, predicted: false);
+                _actionsSystem.PerformAction(entity.Owner, action, spawnEvent, predicted: false);
         }
     }
 
@@ -84,7 +84,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
         var count = 0;
         foreach (var otherUid in _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.BuilderRange))
         {
-            if (TryComp<KsFloodFormComponent>(otherUid, out var formComponent) && formComponent.Form == FloodForm.Constructor &&
+            if (TryComp<KsFloodFormComponent>(otherUid, out var formComponent) && formComponent.Form == KsFloodFormKind.Constructor &&
                 _mobStateSystem.IsAlive(otherUid) && ++count >= entity.Comp.NearbyBuilderLimit)
                 return false;
         }

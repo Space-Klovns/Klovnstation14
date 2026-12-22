@@ -12,7 +12,7 @@ using Content.Shared.Mind;
 using Content.Shared.Station.Components;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
@@ -50,7 +50,7 @@ public abstract class KsFloodActionTest : InteractionTest
     }
 }
 
-[TestOf(typeof(SharedKsFloodSystem))]
+[TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodPredictionTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodConstructor";
@@ -185,13 +185,10 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
     }
 }
 
-[TestOf(typeof(SharedKsFloodSystem))]
+[TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodOverseerTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodOverseer";
-
-    private Task Request(FloodAbility ability)
-        => RequestAction(action => action is KsFloodActionEvent ev && ev.Ability == ability);
 
     private Task RequestView()
         => RequestAction(action => action is KsFloodViewActionEvent);
@@ -230,7 +227,7 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
     [Test]
     public async Task HivePanelOpensOnBothPeers()
     {
-        await Request(FloodAbility.Hive);
+        await RequestAction(action => action is KsFloodHiveActionEvent);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<SharedUserInterfaceSystem>().IsUiOpen(SPlayer, KsFloodUiKey.Hive, SPlayer), Is.True));
         await Client.WaitAssertion(() =>
@@ -238,7 +235,7 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
     }
 }
 
-[TestOf(typeof(SharedKsFloodSystem))]
+[TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodScoutTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodScout";
@@ -265,7 +262,7 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         {
             Assert.That(SEntMan.EntityExists(SPlayer), Is.False);
             var body = ServerSession.AttachedEntity!.Value;
-            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(body).Form, Is.EqualTo(FloodForm.Overseer));
+            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(body).Form, Is.EqualTo(KsFloodFormKind.Overseer));
             leader = SEntMan.GetNetEntity(body);
             var query = SEntMan.EntityQueryEnumerator<KsFloodCarpetComponent>();
             Assert.That(query.MoveNext(out _, out _), Is.True);
@@ -275,7 +272,7 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
     }
 }
 
-[TestOf(typeof(SharedKsFloodSystem))]
+[TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodHostPredictionTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "MobHuman";

@@ -8,8 +8,7 @@
       sprite: _KS14/Flood/biomass.rsi
       state: pulsating
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Hive
+    event: !type:KsFloodHiveActionEvent
 
 - type: entity
   parent: BaseAction

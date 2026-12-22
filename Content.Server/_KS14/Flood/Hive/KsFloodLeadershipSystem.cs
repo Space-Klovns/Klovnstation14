@@ -1,9 +1,12 @@
+using Content.Server._KS14.Flood.Forms;
+using Content.Server._KS14.Flood.Overseer;
 using Content.Server.Ghost.Roles;
 using Content.Server.Ghost.Roles.Components;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Ghost.Roles.Components;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
@@ -21,7 +24,9 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodLeadershipSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodViewSystem _viewSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -75,7 +80,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         var formQuery = EntityQueryEnumerator<KsFloodFormComponent>();
         while (formQuery.MoveNext(out var formUid, out var formComponent))
         {
-            if (formComponent.Form == FloodForm.Overseer && _mobStateSystem.IsAlive(formUid))
+            if (formComponent.Form == KsFloodFormKind.Overseer && _mobStateSystem.IsAlive(formUid))
                 return false;
         }
 
@@ -110,8 +115,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         if (entity.Comp.Silenced || !IsRecovering())
             return;
 
-        entity.Comp.Silenced = true;
-        Dirty(entity);
+        _formSystem.SetSilenced(entity, true);
         if (_radioTransmitterQuery.TryComp(entity, out var transmitterComponent))
             transmitterComponent.Channels.Remove(ChorusChannel);
 
@@ -122,6 +126,19 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             state.RecoverAt - _gameTiming.CurTime,
             state.SeveredSpeedModifier);
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-lost"), entity, entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnMobStateChanged(Entity<KsFloodFormComponent> entity, ref MobStateChangedEvent args)
+    {
+        if (entity.Comp.Form != KsFloodFormKind.Overseer || args.NewMobState != MobState.Dead ||
+            EntityManager.IsQueuedForDeletion(entity))
+            return;
+
+        if (TryComp<KsFloodOverseerComponent>(entity, out var overseerComponent))
+            _viewSystem.EndView((entity.Owner, overseerComponent));
+
+        LoseOverseer();
     }
 
     /// <summary>
@@ -137,8 +154,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
 
     private void Recover(Entity<KsFloodFormComponent> entity)
     {
-        entity.Comp.Silenced = false;
-        Dirty(entity);
+        _formSystem.SetSilenced(entity, false);
         if (_radioTransmitterQuery.TryComp(entity, out var transmitterComponent))
             transmitterComponent.Channels.Add(ChorusChannel);
 

@@ -1,6 +1,7 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc;
 using Content.Shared._KS14.Examine;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
@@ -36,7 +37,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -238,7 +239,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     /// </summary>
     private void SeekHost(Entity<KsFloodInfectorComponent> entity)
     {
-        if (_gameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !_floodSystem.IsAutonomous(entity) ||
+        if (_gameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !_formSystem.IsAutonomous(entity) ||
             TryReanimate(entity))
             return;
 

@@ -1,4 +1,4 @@
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.Interaction;
 using Content.Shared.Maps;
@@ -44,7 +44,7 @@ public sealed partial class KsFloodCoordinationSystem
                 continue;
 
             var isLeader = TryComp<KsFloodFormComponent>(candidateUid, out var formComponent) &&
-                           formComponent.Form == FloodForm.Overseer && _mobStateSystem.IsAlive(candidateUid);
+                           formComponent.Form == KsFloodFormKind.Overseer && _mobStateSystem.IsAlive(candidateUid);
             if (!isLeader && !HasComp<KsFloodGrowthComponent>(candidateUid))
                 continue;
 

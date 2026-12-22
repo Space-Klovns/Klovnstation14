@@ -9,8 +9,10 @@
       sprite: _KS14/Flood/builder.rsi
       state: constructor
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Constructor
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodConstructor
+      forms:
+      - Combat
 
 - type: entity
   parent: BaseAction
@@ -23,8 +25,11 @@
       sprite: _KS14/Flood/carrier.rsi
       state: static
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Carrier
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodCarrier
+      forms:
+      - Combat
+      - Constructor
 
 - type: entity
   parent: BaseAction
@@ -37,8 +42,11 @@
       sprite: _KS14/Flood/builder.rsi
       state: designator
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Overseer
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodOverseer
+      forms:
+      - Constructor
+      needsLeadership: true
 
 - type: entity
   parent: BaseAction
@@ -52,8 +60,13 @@
       sprite: _KS14/Flood/combat_human.rsi
       state: nudist
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Stalker
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodStalker
+      forms:
+      - Combat
+      minimumStage: 1
+      needsCarpet: true
+      needsBasicForm: true
 
 - type: entity
   parent: BaseAction
@@ -67,5 +80,10 @@
       sprite: _KS14/Flood/combat_human.rsi
       state: nudist
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Vanguard
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodVanguard
+      forms:
+      - Combat
+      minimumStage: 2
+      needsCarpet: true
+      needsBasicForm: true

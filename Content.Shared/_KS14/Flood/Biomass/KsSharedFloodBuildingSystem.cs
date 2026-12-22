@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Forms;
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared.Actions;
 using Content.Shared.Doors.Components;
@@ -18,7 +19,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsSharedFloodSporeTrapSystem _sporeTrapSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
-    [Dependency] private SharedKsFloodSystem _floodSystem = default!;
+    [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
@@ -113,8 +114,8 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnBuildAction(EntityUid uid, KsFloodBuilderComponent component, KsFloodBuildActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_floodSystem.CanUseAbilities(uid) ||
-            !_floodSystem.TryGetAbilityOrigin(uid, out var originUid))
+        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid) ||
+            !_formSystem.TryGetAbilityOrigin(uid, out var originUid))
             return;
 
         args.Handled = TryBuild(originUid, args.Prototype.Id);

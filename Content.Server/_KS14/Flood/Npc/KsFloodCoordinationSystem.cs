@@ -1,9 +1,10 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Buckle;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
@@ -22,7 +23,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodWeaponSystem _weaponSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcFactionSystem _factionSystem = default!;
@@ -100,13 +101,13 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
                 continue;
             }
 
-            if (formComponent.Form == FloodForm.Infector)
+            if (formComponent.Form == KsFloodFormKind.Infector)
             {
                 _corpseSeekers.Add(((uid, EnsureComp<KsFloodAssignmentComponent>(uid)), board));
                 continue;
             }
 
-            if (formComponent.Form is not (FloodForm.Combat or FloodForm.Juggernaut or FloodForm.Carrier))
+            if (formComponent.Form is not (KsFloodFormKind.Combat or KsFloodFormKind.Juggernaut or KsFloodFormKind.Carrier))
                 continue;
 
             var assignmentComponent = EnsureComp<KsFloodAssignmentComponent>(uid);
@@ -123,7 +124,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     }
 
     private bool CanBeAssigned(EntityUid uid, NPCBlackboard board)
-        => _floodSystem.IsAutonomous(uid) && _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
+        => _formSystem.IsAutonomous(uid) && _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
            !_buckleSystem.IsBuckled(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
            !board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, EntityManager) &&
            !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager) && !_weaponSystem.IsEvadingGrenade(uid);
@@ -164,7 +165,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         SetKey(entity, board, FocusKey, focusUid);
 
         // Carriers are expendable assault units, not sentries.
-        var guardPosition = focusUid == null && Comp<KsFloodFormComponent>(entity).Form != FloodForm.Carrier
+        var guardPosition = focusUid == null && Comp<KsFloodFormComponent>(entity).Form != KsFloodFormKind.Carrier
             ? FindGuardPosition(entity)
             : null;
         entity.Comp.GuardPosition = guardPosition;

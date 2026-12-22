@@ -9,8 +9,12 @@
       sprite: _KS14/Flood/infector.rsi
       state: static
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Infectors
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodInfector
+      forms:
+      - Constructor
+      - Overseer
+      infector: true
 
 - type: entity
   parent: KsFloodActionInfectors
@@ -30,8 +34,10 @@
       sprite: _KS14/Flood/builder.rsi
       state: constructor
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Builders
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodConstructor
+      forms:
+      - Overseer
 
 - type: entity
   parent: BaseAction

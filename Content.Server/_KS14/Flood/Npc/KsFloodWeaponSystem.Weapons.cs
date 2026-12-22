@@ -124,7 +124,7 @@ public sealed partial class KsFloodWeaponSystem
     public bool TryPickupUpgrade(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
     {
         if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
-            !_floodSystem.IsAutonomous(entity) || WeaponUpgradeScore(entity, itemUid) <= 0 ||
+            !_formSystem.IsAutonomous(entity) || WeaponUpgradeScore(entity, itemUid) <= 0 ||
             !_interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange))
             return false;
 

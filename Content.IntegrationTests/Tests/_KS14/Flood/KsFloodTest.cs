@@ -1,14 +1,14 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
-using Content.Server._KS14.Flood;
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.Flood.Npc;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Biomass;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Infection;
@@ -42,7 +42,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
 [TestFixture]
-[TestOf(typeof(KsFloodSystem))]
+[TestOf(typeof(KsFloodEvolutionSystem))]
 public sealed class KsFloodTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
@@ -64,7 +64,7 @@ public sealed class KsFloodTest : GameTest
         var query = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out var form))
         {
-            if (form.Form == FloodForm.Infector && !SEntMan.IsQueuedForDeletion(uid))
+            if (form.Form == KsFloodFormKind.Infector && !SEntMan.IsQueuedForDeletion(uid))
                 total += SEntMan.System<KsFloodSwarmSystem>().GetMembers(uid);
         }
 
@@ -501,7 +501,7 @@ public sealed class KsFloodTest : GameTest
         {
             var growth = SComp<KsFloodGrowthComponent>(nest);
             Assert.That(growth.Offspring, Has.Count.EqualTo(1));
-            Assert.That(SComp<KsFloodFormComponent>(growth.Offspring[0]).Form, Is.EqualTo(FloodForm.Carrier));
+            Assert.That(SComp<KsFloodFormComponent>(growth.Offspring[0]).Form, Is.EqualTo(KsFloodFormKind.Carrier));
             Assert.That(growth.Warned, Is.False);
             Assert.That(growths.GetSecondsLeft((nest, growth)), Is.InRange(119, 120));
         });
@@ -585,7 +585,7 @@ public sealed class KsFloodTest : GameTest
         {
             var scout = SSpawnAtPosition(Scout, map.GridCoords);
             var candidate = SSpawnAtPosition(Constructor, map.GridCoords);
-            var promote = new KsFloodActionEvent { Performer = candidate, Ability = FloodAbility.Overseer };
+            var promote = KsFloodTest.CreatePromotion(candidate);
             SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
             Assert.That(promote.Handled, Is.False);
 
@@ -679,7 +679,7 @@ public sealed class KsFloodTest : GameTest
             Assert.That(SEntMan.EntityExists(infector), Is.False);
             var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
             Assert.That(forms.MoveNext(out var converted, out var combat), Is.True);
-            Assert.That(combat!.Form, Is.EqualTo(FloodForm.Combat));
+            Assert.That(combat!.Form, Is.EqualTo(KsFloodFormKind.Combat));
             Assert.That(SComp<SubdermalImplantComponent>(radio).ImplantedEntity, Is.EqualTo(converted));
             Assert.That(SComp<SubdermalImplantComponent>(storage).ImplantedEntity, Is.EqualTo(converted));
             Assert.That(SComp<ActiveRadioComponent>(converted).Channels.Contains("Syndicate"), Is.True);
@@ -732,12 +732,23 @@ public sealed class KsFloodTest : GameTest
             Assert.That(SEntMan.System<MobStateSystem>().IsAlive(swarm), Is.True);
         });
     }
+
+    internal static KsFloodEvolveActionEvent CreatePromotion(EntityUid candidateUid)
+    {
+        return new KsFloodEvolveActionEvent
+        {
+            Performer = candidateUid,
+            Prototype = "KsFloodOverseer",
+            Forms = [KsFloodFormKind.Constructor],
+            NeedsLeadership = true,
+        };
+    }
 }
 
 // Killing an overseer sets a round-wide four-minute lockout. Discard the
 // pair so a later test never inherits that round's leadership state.
 [TestFixture]
-[TestOf(typeof(KsFloodSystem))]
+[TestOf(typeof(KsFloodEvolutionSystem))]
 public sealed class KsFloodRecoveryTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Fresh = true, Dirty = true };
@@ -759,7 +770,7 @@ public sealed class KsFloodRecoveryTest : GameTest
 
             var candidate = SSpawnAtPosition(Constructor, map.GridCoords);
             Assert.That(SComp<KsFloodFormComponent>(candidate).Silenced, Is.True);
-            var promote = new KsFloodActionEvent { Performer = candidate, Ability = FloodAbility.Overseer };
+            var promote = KsFloodTest.CreatePromotion(candidate);
             SEntMan.EventBus.RaiseLocalEvent(candidate, promote);
             Assert.That(promote.Handled, Is.False);
             Assert.That(SEntMan.IsQueuedForDeletion(candidate), Is.False);

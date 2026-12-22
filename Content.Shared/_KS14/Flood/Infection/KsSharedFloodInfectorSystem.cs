@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Actions;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
@@ -16,7 +17,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] protected EntityQuery<BuckleComponent> BuckleQuery = default!;
     [Dependency] protected EntityQuery<KsFloodHostComponent> HostQuery = default!;
     [Dependency] protected EntityQuery<StrapComponent> StrapQuery = default!;
-    [Dependency] private SharedKsFloodSystem _floodSystem = default!;
+    [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
 
     [SubscribeLocalEvent]
     private void OnHostStrapAttempt(Entity<KsFloodHostComponent> entity, ref StrapAttemptEvent args)
@@ -51,7 +52,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnReanimateAction(EntityUid uid, KsFloodInfectorComponent component, KsFloodReanimateActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_floodSystem.CanUseAbilities(uid) || BuckleSystem.IsBuckled(uid))
+        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid) || BuckleSystem.IsBuckled(uid))
             return;
 
         args.Handled = TryReanimate((uid, component));

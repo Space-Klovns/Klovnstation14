@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Forms;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.Actions;
 using Content.Shared._KS14.Flood.Biomass;
@@ -18,7 +19,7 @@ public sealed partial class KsFloodAutoBuildSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -35,8 +36,8 @@ public sealed partial class KsFloodAutoBuildSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodAutoBuilderComponent>();
         while (query.MoveNext(out var uid, out var builderComponent))
         {
-            if (_gameTiming.CurTime >= builderComponent.NextSpread && _floodSystem.CanUseAbilities(uid) &&
-                _floodSystem.IsAutonomous(uid) && _actionBlockerSystem.CanInteract(uid, null))
+            if (_gameTiming.CurTime >= builderComponent.NextSpread && _formSystem.IsActive(uid) &&
+                _formSystem.IsAutonomous(uid) && _actionBlockerSystem.CanInteract(uid, null))
                 Spread((uid, builderComponent));
         }
     }

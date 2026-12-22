@@ -1,6 +1,7 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction;
@@ -22,7 +23,7 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -46,7 +47,7 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
         while (query.MoveNext(out var uid, out var carrierComponent))
         {
             Entity<KsFloodCarrierComponent> carrier = (uid, carrierComponent);
-            if (_floodSystem.CanUseAbilities(uid) && _floodSystem.IsAutonomous(uid) && IsTargetInReach(carrier) &&
+            if (_formSystem.IsActive(uid) && _formSystem.IsAutonomous(uid) && IsTargetInReach(carrier) &&
                 _actionBlockerSystem.CanInteract(uid, null))
                 Rupture(carrier);
         }

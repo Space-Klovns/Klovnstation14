@@ -87,6 +87,6 @@ public sealed partial class KsFloodCoordinationSystem
 
     private bool CanKeepClaim(EntityUid claimantUid)
         => !TerminatingOrDeleted(claimantUid) && !EntityManager.IsQueuedForDeletion(claimantUid) &&
-           _floodSystem.IsAutonomous(claimantUid) && _mobStateSystem.IsAlive(claimantUid) &&
+           _formSystem.IsAutonomous(claimantUid) && _mobStateSystem.IsAlive(claimantUid) &&
            !_buckleSystem.IsBuckled(claimantUid) && _npcSystem.TryGetNpc(claimantUid, out _);
 }

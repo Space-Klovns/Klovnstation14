@@ -1,6 +1,7 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server.Speech.Components;
-using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Humanoid;
 using Content.Shared.Interaction;
@@ -17,8 +18,9 @@ namespace Content.Server._KS14.Flood.Infection;
 public sealed partial class KsFloodConversionSystem : EntitySystem
 {
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodEvolutionSystem _evolutionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -41,7 +43,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     /// </summary>
     public void Convert(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
-        _floodSystem.Replace(hostUid, GetConvertedForm(entity, hostUid), fromCorpse: true);
+        _evolutionSystem.Replace(hostUid, GetConvertedForm(entity, hostUid), fromCorpse: true);
         _hiveSystem.AddInfectedHost();
         QueueDel(entity);
     }
@@ -58,7 +60,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
             if (!CanReanimate(entity, corpse))
                 continue;
 
-            _floodSystem.Replace(corpse, GetReanimatedForm(entity, corpse), fromCorpse: true, revived: true);
+            _evolutionSystem.Replace(corpse, GetReanimatedForm(entity, corpse), fromCorpse: true, revived: true);
             QueueDel(entity);
             return true;
         }
@@ -68,11 +70,11 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
 
     private bool CanReanimate(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodFormComponent> corpse)
     {
-        return corpse.Comp is { Form: FloodForm.Combat, Reanimated: false } && _mobStateSystem.IsDead(corpse) &&
+        return corpse.Comp is { Form: KsFloodFormKind.Combat, Reanimated: false } && _mobStateSystem.IsDead(corpse) &&
                !EntityManager.IsQueuedForDeletion(corpse) && !_hostQuery.HasComp(corpse) &&
                !_containerSystem.IsEntityOrParentInContainer(corpse) &&
                _interactionSystem.InRangeUnobstructed(entity.Owner, corpse.Owner, entity.Comp.ReanimateRange) &&
-               (!_floodSystem.IsAutonomous(corpse) || _hiveSystem.CanSpawn(infectors: false));
+               (!_formSystem.IsAutonomous(corpse) || _hiveSystem.CanSpawn(infectors: false));
     }
 
     private EntProtoId GetConvertedForm(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)

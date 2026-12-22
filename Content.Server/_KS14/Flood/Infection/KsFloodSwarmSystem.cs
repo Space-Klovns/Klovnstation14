@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Damage.Components;
@@ -19,7 +20,7 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
-    [Dependency] private KsFloodSystem _floodSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MobThresholdSystem _mobThresholdSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
@@ -122,7 +123,7 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     {
         return entity.Comp.Members < entity.Comp.MaxMembers && entity.Comp.NextMerge <= _gameTiming.CurTime &&
                _infectorQuery.TryComp(entity, out var infectorComponent) && infectorComponent.Host == null &&
-               infectorComponent.NextBite <= _gameTiming.CurTime && _floodSystem.IsAutonomous(entity) &&
+               infectorComponent.NextBite <= _gameTiming.CurTime && _formSystem.IsAutonomous(entity) &&
                _infectorSystem.CanAct(entity);
     }
 
