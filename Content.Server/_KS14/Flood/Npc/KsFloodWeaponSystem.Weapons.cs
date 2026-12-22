@@ -1,21 +1,18 @@
 using Content.Server._KS14.NPC.Grenades;
-using Content.Shared.Damage;
-using Content.Shared.Damage.Prototypes;
+using Content.Server._KS14.NPC.Melee;
 using Content.Shared.Item;
-using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Tag;
 using Content.Shared.Throwing;
 using Content.Shared.Trigger.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
-using Content.Shared.Wieldable.Components;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Npc;
 
 public sealed partial class KsFloodWeaponSystem
 {
+    [Dependency] private KsNpcMeleeWeaponSystem _meleeWeaponSystem = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private TagSystem _tagSystem = default!;
 
@@ -24,10 +21,6 @@ public sealed partial class KsFloodWeaponSystem
     private const int GunRank = 1;
     private const int GrenadeRank = 2;
     private const int MeleeRank = 3;
-
-    /// <summary>The damage types that make something a weapon.</summary>
-    private static readonly HashSet<ProtoId<DamageTypePrototype>> AttackDamageTypes =
-        ["Blunt", "Slash", "Piercing", "Heat", "Shock", "Cold"];
 
     /// <summary>
     /// The highest rank among the weapons held.
@@ -60,37 +53,9 @@ public sealed partial class KsFloodWeaponSystem
         if (!TryComp<MeleeWeaponComponent>(itemUid, out var meleeComponent))
             return NoRank;
 
-        return EffectiveMeleeDamage(EntityManager, itemUid, meleeComponent) > entity.Comp.MinimumMeleeDamage
+        return _meleeWeaponSystem.IsWorthHolding(entity.Owner, (itemUid, meleeComponent))
             ? MeleeRank
             : NoRank;
-    }
-
-    /// <summary>
-    /// What a melee weapon can deal once switched on and wielded.
-    /// </summary>
-    public static float EffectiveMeleeDamage(IEntityManager entityManager, EntityUid itemUid, MeleeWeaponComponent meleeComponent)
-    {
-        var damage = AttackDamage(meleeComponent.Damage);
-        if (entityManager.TryGetComponent<ItemToggleMeleeWeaponComponent>(itemUid, out var toggleComponent) &&
-            toggleComponent.ActivatedDamage is { } activatedDamage)
-            damage = Math.Max(damage, AttackDamage(activatedDamage));
-
-        if (entityManager.TryGetComponent<IncreaseDamageOnWieldComponent>(itemUid, out var wieldComponent))
-            damage += AttackDamage(wieldComponent.BonusDamage);
-
-        return damage;
-    }
-
-    private static float AttackDamage(DamageSpecifier damage)
-    {
-        var total = 0f;
-        foreach (var (type, value) in damage.DamageDict)
-        {
-            if (AttackDamageTypes.Contains(type))
-                total += (float)value;
-        }
-
-        return total;
     }
 
     /// <summary>

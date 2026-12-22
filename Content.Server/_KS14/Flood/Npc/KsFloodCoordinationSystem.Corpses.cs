@@ -9,15 +9,15 @@ public sealed partial class KsFloodCoordinationSystem
     {
         EntityUid? bestUid = null;
         var bestScore = float.PositiveInfinity;
-        var origin = Transform(entity).Coordinates;
-        var position = _transformSystem.ToMapCoordinates(origin);
-        foreach (var targetUid in _entityLookupSystem.GetEntitiesInRange(origin, entity.Comp.Radius))
+        var position = _transformSystem.GetMapCoordinates(entity.Owner);
+        foreach (var targetUid in _corpses)
         {
-            if (!_infectorSystem.IsAvailableCorpse(targetUid) || _claimedCorpses.Contains(targetUid))
+            if (_claimedCorpses.Contains(targetUid))
                 continue;
 
             var corpse = _transformSystem.GetMapCoordinates(targetUid);
-            if (!_lineOfSightSystem.InLineOfSight(position, corpse, entity.Comp.Radius))
+            if (!position.InRange(corpse, entity.Comp.Radius) ||
+                !_lineOfSightSystem.InLineOfSight(position, corpse, entity.Comp.Radius))
                 continue;
 
             // Humanoid corpses become combat forms that can use weapons. Others still do when no human is near.

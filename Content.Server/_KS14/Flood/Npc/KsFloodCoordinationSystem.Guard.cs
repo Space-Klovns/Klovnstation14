@@ -87,9 +87,10 @@ public sealed partial class KsFloodCoordinationSystem
     {
         EntityUid? anchorUid = null;
         var bestScore = float.PositiveInfinity;
-        foreach (var candidateUid in _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.Radius))
+        foreach (var candidateUid in _guardAnchors)
         {
-            if (!IsGuardAnchor(entity, gridUid, candidateUid))
+            if (!IsGuardAnchor(entity, gridUid, candidateUid) ||
+                !_transformSystem.InRange(entity.Owner, candidateUid, entity.Comp.Radius))
                 continue;
 
             var distance = (_transformSystem.GetMapCoordinates(entity.Owner).Position -

@@ -7,6 +7,8 @@
   - type: KsFloodForm
     form: Combat
   - type: KsFloodWeaponUser
+  - type: KsNpcPickyMelee
+    minimumDamage: 15
   - type: HTN
     rootTask:
       task: KsFloodArmedAssault
@@ -16,10 +18,8 @@
         true
       NavInteract: !type:Bool
         true
-      KsMeleeThreshold: !type:Single
-        15
-      FloodGrenadeWait: !type:Single
-        0.5
+      FloodGrenadeMaximum: !type:Single
+        7.0
       FloodGrenadeRange: !type:Single
         5.0
       FloodGrenadeMinimum: !type:Single

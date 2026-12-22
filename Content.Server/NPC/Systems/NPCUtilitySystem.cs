@@ -66,6 +66,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
     [Dependency] private SystemCollectionHookManager _collectionHook = default!; // KS14: ANK
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!; // KS14: ANK
     [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
+    [Dependency] private Content.Server._KS14.NPC.Melee.KsNpcMeleeWeaponSystem _ksNpcMeleeWeaponSystem = default!; // KS14
     private readonly List<System.Numerics.Vector2> _ksSearchCentres = new(); // KS14
 
     public override void Initialize()
@@ -145,12 +146,14 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         var results = new Dictionary<EntityUid, float>();
         var highestScore = 0f;
 
+        blackboard.TryGetValue<EntityUid>(KsPreferredTargetKey, out var ksPreferredUid, EntityManager); // KS14
+
         foreach (var ent in ents)
         {
             if (results.Count > weh.Limit)
                 break;
 
-            var score = KsFloodTargetWeight(blackboard, proto, ent); // KS14: Flood focus, otherwise 1
+            var score = !ksPreferredUid.IsValid() || ent == ksPreferredUid ? 1f : KsUnpreferredWeight; // KS14: 1f -> less for all but a preferred target
 
             foreach (var con in weh.Considerations)
             {
@@ -399,8 +402,8 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                     if (TryComp<MeleeWeaponComponent>(targetUid, out var melee))
                     {
                         // KS14 start: optional minimum damage for NPCs with strong natural attacks.
-                        if (blackboard.TryGetValue<float>("KsMeleeThreshold", out var threshold, EntityManager))
-                            return KsMeleeScore(targetUid, melee, threshold);
+                        if (_ksNpcMeleeWeaponSystem.TryScorePickup(owner, (targetUid, melee), out var ksScore))
+                            return ksScore;
                         // KS14 end
                         return melee.Damage.GetTotal().Float() * melee.AttackRate / 100f;
                     }

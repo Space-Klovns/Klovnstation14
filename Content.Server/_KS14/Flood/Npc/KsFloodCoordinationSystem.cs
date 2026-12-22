@@ -4,7 +4,9 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Buckle;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
@@ -21,7 +23,6 @@ namespace Content.Server._KS14.Flood.Npc;
 public sealed partial class KsFloodCoordinationSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
@@ -33,7 +34,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    public const string FocusKey = "FloodSharedFocus";
+    public const string FocusKey = NPCUtilitySystem.KsPreferredTargetKey;
     public const string CorpseClaimKey = "FloodAssignedCorpse";
     public const string GuardPositionKey = "FloodGuardPosition";
 
@@ -47,6 +48,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private readonly Dictionary<EntityUid, int> _threatVotes = new();
     private readonly HashSet<EntityUid> _nearbyThreats = new();
     private readonly HashSet<EntityUid> _claimedCorpses = new();
+
+    // Gathered once per pass: looking around each form would also go through every carpet tile of a nest.
+    private readonly List<EntityUid> _corpses = new();
+    private readonly List<EntityUid> _guardAnchors = new();
 
     public override void Update(float frameTime)
     {
@@ -72,6 +77,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _guardCounts.Clear();
 
         GatherForms();
+        GatherCorpses();
+        GatherGuardAnchors();
 
         // Stable iteration and tie-breaks stop NPCs constantly exchanging targets or guard posts.
         _corpseSeekers.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
@@ -120,6 +127,39 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             _fighters.Add(((uid, assignmentComponent), board));
             VoteForThreats((uid, assignmentComponent));
         }
+    }
+
+    private void GatherCorpses()
+    {
+        _corpses.Clear();
+        if (_corpseSeekers.Count == 0)
+            return;
+
+        var query = EntityQueryEnumerator<MobStateComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (_infectorSystem.IsAvailableCorpse(uid))
+                _corpses.Add(uid);
+        }
+    }
+
+    // Overseers and nests, which idle fighters stand guard over.
+    private void GatherGuardAnchors()
+    {
+        _guardAnchors.Clear();
+        if (_fighters.Count == 0)
+            return;
+
+        var formQuery = EntityQueryEnumerator<KsFloodFormComponent>();
+        while (formQuery.MoveNext(out var uid, out _))
+        {
+            if (IsLeader(uid))
+                _guardAnchors.Add(uid);
+        }
+
+        var growthQuery = EntityQueryEnumerator<KsFloodGrowthComponent>();
+        while (growthQuery.MoveNext(out var uid, out _))
+            _guardAnchors.Add(uid);
     }
 
     private void DropFallenOrder(NPCBlackboard board)

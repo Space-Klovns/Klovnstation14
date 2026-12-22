@@ -7,10 +7,12 @@ using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Combat.Melee;
+using Content.Server.NPC.Systems;
 using Content.Server.Gravity;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gravity;
+using Content.Shared.Hands.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -29,6 +31,7 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId Window = "Window";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Grenade = "ExGrenade";
+    private static readonly EntProtoId Human = "MobHuman";
 
     private const string WindowRollCooldown = "KsFloodWindowRoll";
 
@@ -141,6 +144,36 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(SComp<KsFloodAssignmentComponent>(guard).GuardPosition, Is.EqualTo(post), "The post was taken over.");
             Assert.That(SComp<KsFloodAssignmentComponent>(passer).GuardPosition, Is.Not.Null.And.Not.EqualTo(post));
         });
+    }
+
+    [Test]
+    public async Task GrenadesAreOnlyThrownByThePlanner()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid form = default;
+        EntityUid grenade = default;
+        await Server.WaitAssertion(() =>
+        {
+            form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            var target = SSpawnAtPosition(Human, At(map, 7, 2));
+            // Asleep, with a target left over from an earlier plan.
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            SComp<HTNComponent>(form).Blackboard.SetValue("Target", target);
+
+            grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(form, grenade), Is.True);
+        });
+
+        await RunUntil(90, () => false);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(form, grenade), Is.True,
+                "A form that is not planning should not throw."));
+
+        await Server.WaitPost(() => SEntMan.System<NPCSystem>().WakeNPC(form));
+        await RunUntil(300, () => SEntMan.Deleted(grenade) || !SEntMan.System<SharedHandsSystem>().IsHolding(form, grenade));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<NpcThrownGrenadeComponent>(grenade), Is.True,
+                "A planning form should throw its grenade at an enemy in range."));
     }
 
     private async Task<TestMapData> CreateRoom(int width, int height)

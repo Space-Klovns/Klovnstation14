@@ -1,90 +1,69 @@
 using Content.Server._KS14.Flood.Forms;
-using Content.Server._KS14.NPC.Grenades;
-using Content.Server._KS14.NPC.Systems;
-using Content.Server.NPC;
-using Content.Server.NPC.Systems;
-using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Mobs.Systems;
-using Content.Shared.Trigger.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Containers;
-using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc;
 
 /// <summary>
-/// HTN finds upgrades and approaches a target; this keeps the best held weapon active and uses the NPC grenade
-/// throw.
+/// Ranks what a form holds, picks up upgrades and readies the best weapon. HTN decides when, and throws the
+/// grenades itself.
 /// </summary>
 public sealed partial class KsFloodWeaponSystem : EntitySystem
 {
-    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
-    [Dependency] private NpcGrenadeSystem _grenadeSystem = default!;
-    [Dependency] private NpcSensorSystem _sensorSystem = default!;
-    [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private EntityQuery<KsFloodWeaponUserComponent> _weaponUserQuery = default!;
 
-    private const string TargetKey = "Target";
-
-    private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
-
-    private TimeSpan _nextUpdate;
-
-    public override void Update(float frameTime)
+    /// <summary>
+    /// Whether it holds an empty gun it could drop, or its best weapon is not the active one.
+    /// </summary>
+    public bool NeedsReadying(Entity<KsFloodWeaponUserComponent?> entity)
     {
-        base.Update(frameTime);
+        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
+            _containerSystem.IsEntityOrParentInContainer(entity.Owner) || !_actionBlockerSystem.CanInteract(entity.Owner, null))
+            return false;
 
-        if (_gameTiming.CurTime < _nextUpdate)
-            return;
-
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
-        var query = EntityQueryEnumerator<KsFloodWeaponUserComponent>();
-        while (query.MoveNext(out var uid, out var weaponUserComponent))
+        var weaponUser = (entity.Owner, entity.Comp);
+        foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
         {
-            if (_gameTiming.CurTime >= weaponUserComponent.NextCheck && !EntityManager.IsQueuedForDeletion(uid) &&
-                _mobStateSystem.IsAlive(uid))
-                UpdateCombat((uid, weaponUserComponent));
+            if (IsSpentGun(weaponUser, itemUid) && _handsSystem.CanDrop(entity.Owner, itemUid))
+                return true;
         }
+
+        var rank = HeldWeaponRank(entity);
+        return rank != NoRank && (_handsSystem.GetActiveItem(entity.Owner) is not { } activeUid ||
+                                  WeaponRank(weaponUser, activeUid) != rank);
     }
 
-    private void UpdateCombat(Entity<KsFloodWeaponUserComponent> entity)
+    /// <summary>
+    /// Drops empty guns and keeps the highest-ranked weapon active, not simply the last hand used.
+    /// </summary>
+    public void ReadyBestWeapon(Entity<KsFloodWeaponUserComponent?> entity)
     {
-        if (!_formSystem.IsAutonomous(entity) || !_npcSystem.TryGetNpc(entity, out var npcComponent) ||
-            _containerSystem.IsEntityOrParentInContainer(entity) || !_actionBlockerSystem.CanInteract(entity, null))
+        if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return;
 
-        entity.Comp.NextCheck = _gameTiming.CurTime + entity.Comp.CheckInterval;
-        ReadyBestWeapon(entity);
-        TryThrowGrenade(entity, npcComponent.Blackboard);
-    }
-
-    // Keep the highest-ranked weapon active, not simply the last hand used.
-    private void ReadyBestWeapon(Entity<KsFloodWeaponUserComponent> entity)
-    {
+        var weaponUser = (entity.Owner, entity.Comp);
         foreach (var itemUid in new List<EntityUid>(_handsSystem.EnumerateHeld(entity.Owner)))
         {
-            if (HasComp<GunComponent>(itemUid) && WeaponRank(entity, itemUid) == NoRank)
+            if (IsSpentGun(weaponUser, itemUid))
                 _handsSystem.TryDrop(entity.Owner, itemUid);
         }
 
-        var rank = HeldWeaponRank(entity.AsNullable());
+        var rank = HeldWeaponRank(entity);
         if (rank == NoRank)
             return;
 
         foreach (var itemUid in _handsSystem.EnumerateHeld(entity.Owner))
         {
-            if (WeaponRank(entity, itemUid) == rank && _handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
+            if (WeaponRank(weaponUser, itemUid) == rank && _handsSystem.IsHolding(entity.Owner, itemUid, out var hand))
             {
                 _handsSystem.TrySetActiveHand(entity.Owner, hand);
                 break;
@@ -92,47 +71,6 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
         }
     }
 
-    // Melee weapons take precedence over explosives. A grenade takes precedence over a gun, but only when
-    // there is a safe throw available.
-    private void TryThrowGrenade(Entity<KsFloodWeaponUserComponent> entity, NPCBlackboard board)
-    {
-        if (HeldWeaponRank(entity.AsNullable()) == MeleeRank || HasPrimedGrenade(entity) ||
-            !board.TryGetValue<EntityUid>(TargetKey, out var enemyUid, EntityManager) ||
-            !_mobStateSystem.IsAlive(enemyUid) || HasComp<KsFloodFormComponent>(enemyUid) ||
-            !_interactionSystem.InRangeUnobstructed(entity.Owner, enemyUid, entity.Comp.ThrowMaxRange) ||
-            _transformSystem.InRange(entity.Owner, enemyUid, entity.Comp.ThrowMinRange))
-            return;
-
-        var target = Transform(enemyUid).Coordinates;
-        var grenades = new List<EntityUid>(_handsSystem.EnumerateHeld(entity.Owner));
-        grenades.AddRange(_entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.GrenadeSearchRange));
-        foreach (var itemUid in grenades)
-        {
-            // NpcGrenadeSystem handles hand selection, the throw, the fuse and restoring the previous weapon.
-            if (!CanReachGrenade(entity, itemUid) || !_grenadeSystem.TryThrow(entity, itemUid, target))
-                continue;
-
-            _sensorSystem.RequestReplan(entity);
-            return;
-        }
-    }
-
-    // One at a time: it is busy getting away from the last one.
-    private bool HasPrimedGrenade(EntityUid uid)
-    {
-        var query = EntityQueryEnumerator<NpcThrownGrenadeComponent, ActiveTimerTriggerComponent>();
-        while (query.MoveNext(out var thrownComponent, out _))
-        {
-            if (thrownComponent.ThrowerUid == uid)
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool CanReachGrenade(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)
-        => WeaponRank(entity, itemUid) == GrenadeRank &&
-           (_handsSystem.IsHolding(entity.Owner, itemUid) ||
-            !_containerSystem.IsEntityOrParentInContainer(itemUid) && !Transform(itemUid).Anchored &&
-            _interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange));
+    private bool IsSpentGun(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)
+        => HasComp<GunComponent>(itemUid) && WeaponRank(entity, itemUid) == NoRank;
 }
