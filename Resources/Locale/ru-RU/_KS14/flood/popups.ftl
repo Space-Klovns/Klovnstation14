@@ -22,3 +22,9 @@ ks-flood-refused-reanimate = Рядом нет павшей боевой фор�
 ks-flood-refused-range = Слишком далеко, чтобы направить туда улей.
 ks-flood-refused-unheard = Рядом нет форм, которые могли бы подчиниться.
 ks-flood-directive-cooldown = Улей только что услышал вашу прошлую директиву. Повторите чуть позже.
+ks-flood-directive-unable = Вы сейчас не в состоянии направлять улей.
+ks-flood-place-deadline = Чтобы пустить корни, у вас осталось { $seconds } { $seconds ->
+    [one] секунда
+    [few] секунды
+   *[many] секунд
+}, иначе возможность возглавить улей будет упущена.

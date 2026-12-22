@@ -19,6 +19,8 @@
   - type: KsFloodView
     carpetOnly: false
   - type: KsFloodScout
+    placeTime: 300 # seconds
+    placeWarningTime: 60
 
 - type: entity
   parent: BaseAction

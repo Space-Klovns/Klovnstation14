@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server.Gravity;
@@ -317,6 +318,29 @@ public sealed class KsFloodOrderTest : GameTest
         }
 
         return count;
+    }
+
+    // Mirrored, so that whichever side is looked up first cannot pass for the closest.
+    [TestCase(1f)]
+    [TestCase(-1f)]
+    public async Task OrderOnATileAttacksTheClosestEnemy(float side)
+    {
+        var map = await CreateRoom(12, 5);
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
+            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            var target = At(map, 8, 2);
+            var closest = SSpawnAtPosition(Human, target.Offset(new Vector2(0.1f * side, 0f)));
+            SSpawnAtPosition(Human, target.Offset(new Vector2(-0.6f * side, 0f)));
+
+            Rally(overseer, target);
+
+            Assert.That(SComp<HTNComponent>(form).Blackboard.TryGetValue<EntityUid>(
+                NPCBlackboard.CurrentOrderedTarget, out var targetUid, SEntMan), Is.True, "The order was not taken.");
+            Assert.That(targetUid, Is.EqualTo(closest));
+        });
     }
 
     // As a player pointing at an enemy.

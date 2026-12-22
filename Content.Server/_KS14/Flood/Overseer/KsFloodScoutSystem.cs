@@ -6,11 +6,12 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Interaction;
+using Content.Shared.Examine;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
+using Content.Shared.Popups;
 using Content.Shared.Station.Components;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -28,10 +29,11 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
     [Dependency] private KsFloodLeadershipSystem _leadershipSystem = default!;
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private KsSharedFloodCarpetSystem _carpetSystem = default!;
+    [Dependency] private ExamineSystemShared _examineSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
-    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     private readonly HashSet<Entity<MobStateComponent>> _exposureCandidates = new();
@@ -44,10 +46,35 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
         while (query.MoveNext(out var uid, out var scoutComponent))
         {
             if (HasComp<ActorComponent>(uid))
+            {
                 scoutComponent.AbandonAt = null;
+                UpdatePlacementDeadline((uid, scoutComponent));
+            }
             else if ((scoutComponent.AbandonAt ??= _gameTiming.CurTime + scoutComponent.AbandonDelay) <= _gameTiming.CurTime)
                 QueueDel(uid);
         }
+    }
+
+    // Runs from when a player first has the scout, and leaving and coming back does not restart it.
+    private void UpdatePlacementDeadline(Entity<KsFloodScoutComponent> entity)
+    {
+        var deadline = entity.Comp.PlaceBy ??= _gameTiming.CurTime + entity.Comp.PlaceTime;
+        var remaining = deadline - _gameTiming.CurTime;
+        if (remaining <= TimeSpan.Zero)
+        {
+            QueueDel(entity);
+            return;
+        }
+
+        if (entity.Comp.PlaceWarned || remaining > entity.Comp.PlaceWarningTime)
+            return;
+
+        entity.Comp.PlaceWarned = true;
+        _popupSystem.PopupEntity(
+            KsPopupMessage.Create("ks-flood-place-deadline", ("seconds", (int)Math.Ceiling(remaining.TotalSeconds))),
+            entity,
+            entity,
+            PopupType.LargeCaution);
     }
 
     protected override bool PlaceOverseer(Entity<KsFloodScoutComponent> entity)
@@ -115,7 +142,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
                 continue;
 
             if (_transformSystem.InRange(coordinates, Transform(otherUid).Coordinates, entity.Comp.ExposureRange) ||
-                _interactionSystem.InRangeUnobstructed(entity.Owner, otherUid, entity.Comp.ExposureSightRange))
+                _examineSystem.InRangeUnOccluded(entity.Owner, otherUid, entity.Comp.ExposureSightRange))
                 return true;
         }
 

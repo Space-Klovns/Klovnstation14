@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc.Coordination;
@@ -94,14 +95,20 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     {
         _enemyCandidates.Clear();
         _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySnapRange, _enemyCandidates);
+        var targetPosition = _transformSystem.ToMapCoordinates(target).Position;
+        EntityUid? closestUid = null;
+        var closestDistance = overseer.Comp.EnemySnapRange;
         foreach (var (candidateUid, _) in _enemyCandidates)
         {
-            if (IsEnemy(candidateUid) &&
-                _transformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
-                return candidateUid;
+            var distance = Vector2.Distance(targetPosition, _transformSystem.GetWorldPosition(candidateUid));
+            if (distance > closestDistance || !IsEnemy(candidateUid))
+                continue;
+
+            closestUid = candidateUid;
+            closestDistance = distance;
         }
 
-        return null;
+        return closestUid;
     }
 
     private bool IsEnemy(EntityUid uid)

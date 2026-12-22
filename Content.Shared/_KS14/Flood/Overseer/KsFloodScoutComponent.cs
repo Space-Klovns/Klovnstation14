@@ -23,6 +23,30 @@ public sealed partial class KsFloodScoutComponent : Component
     public TimeSpan AbandonDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>
+    /// When a scout that has not become the overseer is deleted. Set once a player has it.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? PlaceBy;
+
+    /// <summary>
+    /// How long a player has to place the overseer.
+    /// </summary>
+    [DataField]
+    public TimeSpan PlaceTime = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How long before <see cref="PlaceBy"/> the player is warned.
+    /// </summary>
+    [DataField]
+    public TimeSpan PlaceWarningTime = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Whether the player has been warned.
+    /// </summary>
+    [DataField]
+    public bool PlaceWarned;
+
+    /// <summary>
     /// The body the hive starts with once the scout places it.
     /// </summary>
     [DataField]

@@ -15,6 +15,8 @@ using Content.Shared.Actions.Components;
 using Content.Shared.Localizations;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Stunnable;
+using Robust.Shared.Containers;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
@@ -197,6 +199,40 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-directive-cooldown");
             Assert.That(CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text),
                 Has.Some.StartsWith(expected), "A directive dropped by the cooldown should say so.");
+        });
+    }
+
+    [Test]
+    public async Task DirectiveFromAnOverseerUnableToActIsAnswered()
+    {
+        await SetOpen(true);
+        await Server.WaitPost(() => SEntMan.EnsureComponent<StunnedComponent>(SPlayer));
+        await RunTicks(5);
+        await Client.WaitPost(() => CEntMan.System<SharedUserInterfaceSystem>().ClientSendUiMessage(
+            ClientSession!.AttachedEntity!.Value, KsFloodUiKey.Hive, new KsFloodDirectiveMessage("rise")));
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-directive-unable");
+            Assert.That(CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text),
+                Has.Some.StartsWith(expected), "A refused directive should say so.");
+        });
+    }
+
+    [Test]
+    public async Task PanelOpensFromInsideAContainer()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            var holderUid = SEntMan.SpawnEntity(null, SEntMan.GetCoordinates(PlayerCoords));
+            var container = containerSystem.EnsureContainer<Robust.Shared.Containers.Container>(holderUid, "holder");
+            Assert.That(containerSystem.Insert(SPlayer, container), Is.True);
+
+            var hiveAction = new KsFloodHiveActionEvent { Performer = SPlayer };
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, (object)hiveAction);
+            Assert.That(hiveAction.Handled, Is.True);
         });
     }
 

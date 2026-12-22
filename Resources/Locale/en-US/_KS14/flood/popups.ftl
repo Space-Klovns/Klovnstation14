@@ -22,3 +22,8 @@ ks-flood-refused-reanimate = No fallen combat form in reach can be revived now.
 ks-flood-refused-range = That is too far away to direct the hive.
 ks-flood-refused-unheard = No form is close enough to obey.
 ks-flood-directive-cooldown = The hive has only just heard your last directive. Try again in a moment.
+ks-flood-directive-unable = You are in no state to direct the hive.
+ks-flood-place-deadline = You have { $seconds } { $seconds ->
+    [one] second
+   *[other] seconds
+} left to take root, or your chance to lead passes.

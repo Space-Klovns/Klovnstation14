@@ -36,7 +36,8 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnHiveAction(Entity<KsFloodFormComponent> entity, ref KsFloodHiveActionEvent args)
     {
-        if (args.Handled || args.Performer != entity.Owner || !TryUseAbility(entity.AsNullable(), out _))
+        // The panel is only information, so it needs none of what an ability does.
+        if (args.Handled || args.Performer != entity.Owner)
             return;
 
         args.Handled = _userInterfaceSystem.TryToggleUi(entity.Owner, KsFloodUiKey.Hive, entity.Owner);

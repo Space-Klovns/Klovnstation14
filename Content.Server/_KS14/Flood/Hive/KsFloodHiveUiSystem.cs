@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Overseer;
@@ -5,7 +6,6 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
-using Content.Shared.Popups;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -19,8 +19,8 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
     private KsFloodHiveCensusEvent? _lastCensus;
@@ -30,14 +30,19 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
     {
         if (args.Actor != entity.Owner || !HasComp<KsFloodOverseerComponent>(entity) || !IsViewing(entity) ||
-            // The panel skips input validation, so that dead members get reports.
-            !_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner) ||
             !IsValidDirective(args.Text))
             return;
 
+        // The panel skips input validation, so that dead members get reports.
+        if (!_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner))
+        {
+            _formSystem.Refuse(entity, KsPopupMessage.Create("ks-flood-directive-unable"));
+            return;
+        }
+
         if (_gameTiming.CurTime < _hiveSystem.GetState().NextDirective)
         {
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-directive-cooldown"), entity, entity);
+            _formSystem.Refuse(entity, KsPopupMessage.Create("ks-flood-directive-cooldown"));
             return;
         }
 

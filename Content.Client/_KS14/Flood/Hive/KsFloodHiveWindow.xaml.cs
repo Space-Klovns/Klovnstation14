@@ -69,7 +69,8 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
             ("units", report.Units), ("infectors", report.Infectors), ("cap", report.PopulationCap)));
         EvolutionTree.SetMessage(DescribeEvolutions(report.Stage));
         Directive.SetMessage(report.Directive.Length == 0 ? Loc.GetString("ks-flood-goal") : report.Directive);
-        if (!_initialized)
+        // The first report may come after the player has started typing.
+        if (!_initialized && Input.Text.Length == 0)
             Input.Text = report.Directive;
         _initialized = true;
     }

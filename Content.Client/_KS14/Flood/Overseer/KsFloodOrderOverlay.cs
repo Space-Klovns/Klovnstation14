@@ -1,6 +1,6 @@
 using System.Numerics;
+using Content.Client._KS14.Flood.Forms;
 using Content.Client._KS14.Flood.Labels;
-using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
@@ -21,6 +21,7 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
 
     public KsFloodOrderOverlay()
     {
@@ -32,8 +33,7 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
     {
         Visible.Clear();
         if (args.ViewportControl == null || args.Viewport.Eye == null || args.MapId == MapId.Nullspace ||
-            _playerManager.LocalEntity is not { } viewerUid ||
-            !_entityManager.HasComponent<KsFloodFormComponent>(viewerUid))
+            _playerManager.LocalEntity is not { } viewerUid || !_formSystem.CanSeeHiveInfo(viewerUid))
             return false;
 
         var matrix = args.ViewportControl.GetWorldToScreenMatrix();
