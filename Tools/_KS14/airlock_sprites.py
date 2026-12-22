@@ -16,6 +16,10 @@ that the first closing frame is preceded by the steps from the "open" sprite to 
 door's animation time, which the game would cut off, is compressed to fit. Some opening animations are given a
 longer time in their prototypes instead.
 
+Some things are deliberately left as the original art has them: door frames and other parts that don't move with the
+panels only change on original frames (see Family.jamb), and where the art jumps backwards to the "open" sprite in a
+way no slide explains, the jump stays. A hole in a door's frame is filled from the "open" sprite.
+
 Rerun after upstream changes the source art. The output folder is replaced.
 
 Usage:
@@ -50,6 +54,9 @@ MAX_SHIFT = 8
 # DoorComponent.OpeningAnimationTime's default; firelocks override it in firelock.yml.
 DEFAULT_LIMIT = 0.8
 
+# Doors whose art draws the closed door in other colours than the moving and open ones. The closed colours are kept.
+RECOLOURED = {"Standard/hatch_syndicate"}
+
 # Effect state -> the door animation whose panels it sits on.
 FOLLOWS = {
     "opening_unlit": "opening",
@@ -71,6 +78,12 @@ class Family:
     limit: float = DEFAULT_LIMIT
     opening_limit: float | None = None
     framed: bool = False  # the panels slide behind a fixed frame, which is what the "open" sprite shows
+    # How wide a border on the left, top, right and bottom is never moved and only changes on the original frames: the
+    # door's frame, or parts that do not move the way the rest of the door does.
+    jamb: tuple[int, int, int, int] | None = None
+    # Take the in-betweens' colours from the more open of the two frames, for art that shades the panels' edges
+    # according to how far apart they are.
+    shade_from_open: bool = False
 
     def limit_for(self, name: str) -> float:
         if FOLLOWS.get(name, name) == "opening" and self.opening_limit is not None:
@@ -90,16 +103,20 @@ FAMILIES = [
     ]),
     Family("airlock-effects-glass", "columns", ["Glass/glass"]),
     Family("airlock-effects-clockwork", "columns", ["Standard/clockwork_pinion", "Glass/clockwork_pinion"]),
-    Family("airlock-effects-mining", "columns", ["Standard/mining", "Glass/mining"]),
+    # Its toothed bars at the top and bottom split vertically while the middle slides apart.
+    Family("airlock-effects-mining", "columns", ["Standard/mining", "Glass/mining"], jamb=(0, 4, 0, 4)),
     Family("airlock-effects-highsec", "columns", ["highsec/highsec"]),
-    Family("airlock-effects-labs", "columns", ["Standard/labs"]),
+    # Its lamps are mounted at the left edge, where the panel slides past them.
+    Family("airlock-effects-labs", "columns", ["Standard/labs"], jamb=(3, 0, 0, 0), shade_from_open=True),
     Family("airlock-effects-external", "rows", ["Standard/external", "Glass/external"], framed=True,
-           opening_limit=1.0),
-    Family("airlock-effects-firelock", "rows", ["Standard/firelock"], limit=0.6, framed=True, opening_limit=1.2),
-    Family("airlock-effects-firelock-glass", "rows", ["Glass/firelock"], limit=0.6, framed=True, opening_limit=1.2),
+           opening_limit=1.0, jamb=(4, 3, 4, 3)),
+    Family("airlock-effects-firelock", "rows", ["Standard/firelock"], limit=0.6, framed=True, opening_limit=1.2,
+           jamb=(4, 1, 4, 1)),
+    Family("airlock-effects-firelock-glass", "rows", ["Glass/firelock"], limit=0.6, framed=True, opening_limit=1.2,
+           jamb=(4, 1, 4, 1)),
     Family("airlock-effects-shuttle", "rows", [
         "Standard/shuttle", "Standard/shuttle_syndicate", "Standard/shuttle_xenoborg",
-        "Glass/shuttle", "Glass/shuttle_syndicate"], framed=True, opening_limit=1.6),
+        "Glass/shuttle", "Glass/shuttle_syndicate"], framed=True, opening_limit=1.6, jamb=(3, 3, 3, 3), shade_from_open=True),
     Family("airlock-effects-hatch", "quadrants", ["Standard/hatch"]),
     Family("airlock-effects-hatch-maint", "quadrants", ["Standard/hatch_maint", "Standard/hatch_syndicate"]),
     Family("airlock-effects-xenoborg", "quadrants", ["Standard/xenoborg"]),
@@ -144,6 +161,59 @@ def load(door: str) -> tuple[dict, dict[str, State]]:
     return meta, states
 
 
+def jamb_mask(jamb: tuple[int, int, int, int] | None) -> np.ndarray:
+    mask = np.zeros((SIZE, SIZE), bool)
+    if jamb:
+        left, top, right, bottom = jamb
+        mask[:, :left] = mask[:top, :] = mask[:, SIZE - right:] = mask[SIZE - bottom:, :] = True
+    return mask
+
+
+def recolour(states: dict[str, State]):
+    """
+    Repaints "open", "opening" and "closing" in the colours of "closed", learnt from the first opening frame, which
+    draws the same door.
+    """
+    closed, first = states["closed"].frames[0], states["opening"].frames[0]
+    if ((closed[..., 3] > 0) != (first[..., 3] > 0)).any():
+        raise SystemExit("cannot recolour: the first opening frame is not the closed door")
+    opaque = closed[..., 3] > 0
+    table = {tuple(old): tuple(new) for old, new in zip(first[opaque].tolist(), closed[opaque].tolist())}
+    known = np.array(list(table))
+
+    def repaint(frame: np.ndarray) -> np.ndarray:
+        out = frame.copy()
+        for colour in {tuple(pixel) for pixel in frame[frame[..., 3] > 0].tolist()}:
+            # A colour the closed door lacks goes with the nearest one it has, if any is close.
+            distances = np.abs(known - colour).sum(1)
+            if colour not in table and distances.min() > 24:
+                continue
+            replacement = table.get(colour, table.get(tuple(known[distances.argmin()].tolist())))
+            out[(frame == colour).all(-1)] = replacement
+        return out
+
+    for name in ("open", "opening", "closing"):
+        states[name].frames = [repaint(frame) for frame in states[name].frames]
+
+
+def load_repaired(door: str, family: Family) -> tuple[dict, dict[str, State]]:
+    """
+    As `load`, with the source art's mistakes mended: holes in a door's frame are filled from the "open" sprite, and
+    doors in RECOLOURED are repainted.
+    """
+    meta, states = load(door)
+    if door in RECOLOURED:
+        recolour(states)
+    jamb = jamb_mask(family.jamb)
+    if family.framed and jamb.any():
+        open_pose = states["open"].frames[0]
+        for name in ("opening", "closing", "closed"):
+            states[name].frames = [
+                np.where((jamb & (frame[..., 3] == 0) & (open_pose[..., 3] > 0))[..., None], open_pose, frame)
+                for frame in states[name].frames]
+    return meta, states
+
+
 # --- Motion ---------------------------------------------------------------------------------------------------------
 
 def opacity(frame: np.ndarray) -> int:
@@ -169,15 +239,21 @@ class Halves:
         self.shift_a, self.shift_b, self.seams, self.static = shift_a, shift_b, seams, static
         self.steps = max(shift_a, shift_b)
 
-    def apply(self, image: np.ndarray, static_source: np.ndarray, fraction: float) -> np.ndarray:
-        moving = np.where(self.static[..., None], 0, image)
+    def apply(self, image: np.ndarray, static_source: np.ndarray, fraction: float,
+              static: np.ndarray | None = None, lights: list | None = None) -> np.ndarray:
+        static = self.static if static is None else static
+        moving = np.where(static[..., None], 0, image)
         left_side = np.arange(SIZE)[None, :] < self.seams[:, None]
+        for ys, xs in lights or ():
+            # A small light the seam runs through still belongs to one panel.
+            if xs.max() - xs.min() < 3:
+                left_side[ys, xs] = xs.mean() < self.seams[ys].mean()
         left = np.where(left_side[..., None], moving, 0)
         right = np.where(left_side[..., None], 0, moving)
         a = shift(left, 0, -round(self.shift_a * fraction))
         b = shift(right, 0, round(self.shift_b * fraction))
         out = np.where(b[..., 3:] > 0, b, a)
-        return np.where(self.static[..., None], static_source, out).astype(np.uint8)
+        return np.where(static[..., None], static_source, out).astype(np.uint8)
 
     @staticmethod
     def fit(closed: np.ndarray, opened: np.ndarray, static: np.ndarray) -> "Halves":
@@ -209,9 +285,15 @@ class Transposed:
         self.inner = inner
         self.steps = inner.steps
 
-    def apply(self, image, static_source, fraction):
+    @property
+    def static(self):
+        return self.inner.static.T
+
+    def apply(self, image, static_source, fraction, static=None, lights=None):
         swap = lambda a: a.transpose(1, 0, 2)
-        return swap(self.inner.apply(swap(image), swap(static_source), fraction))
+        return swap(self.inner.apply(swap(image), swap(static_source), fraction,
+                                     None if static is None else static.T,
+                                     [(xs, ys) for ys, xs in lights or ()]))
 
     @staticmethod
     def fit(closed, opened, static):
@@ -227,15 +309,16 @@ class Quadrants:
         self.shifts, self.static = shifts, static
         self.steps = max(max(dy, dx) for dy, dx in shifts)
 
-    def apply(self, image, static_source, fraction):
-        moving = np.where(self.static[..., None], 0, image)
+    def apply(self, image, static_source, fraction, static=None, lights=None):
+        static = self.static if static is None else static
+        moving = np.where(static[..., None], 0, image)
         out = np.zeros_like(image)
         for (y, x, sign_y, sign_x), (dy, dx) in zip(self.CORNERS, self.shifts):
             quadrant = np.zeros_like(image)
             quadrant[y:y + 16, x:x + 16] = moving[y:y + 16, x:x + 16]
             moved = shift(quadrant, sign_y * round(dy * fraction), sign_x * round(dx * fraction))
             out = np.where(moved[..., 3:] > 0, moved, out)
-        return np.where(self.static[..., None], static_source, out).astype(np.uint8)
+        return np.where(static[..., None], static_source, out).astype(np.uint8)
 
     @staticmethod
     def fit(closed, opened, static):
@@ -259,8 +342,9 @@ class Wipe:
 
     def __init__(self, order: np.ndarray, steps: int):
         self.order, self.steps = order, steps
+        self.static = np.zeros((SIZE, SIZE), bool)
 
-    def apply(self, image, static_source, fraction):
+    def apply(self, image, static_source, fraction, static=None, lights=None):
         removed = (self.order > 0) & (self.order <= round(self.steps * fraction))
         return np.where(removed[..., None], 0, image).astype(np.uint8)
 
@@ -303,7 +387,8 @@ class Transition:
         return max(1, self.motion.steps)
 
 
-def fit_transitions(poses: list[np.ndarray], motion: str, frame: np.ndarray | None = None) -> list[Transition]:
+def fit_transitions(poses: list[np.ndarray], motion: str, frame: np.ndarray | None = None,
+                    jamb: np.ndarray | None = None) -> list[Transition]:
     """`frame` is the sprite of a fixed door frame; without one, only pixels that never change are held still."""
     stack = np.stack(poses)
     still = (stack == stack[0]).all((0, 3)) & (stack[0, ..., 3] > 0)
@@ -315,6 +400,8 @@ def fit_transitions(poses: list[np.ndarray], motion: str, frame: np.ndarray | No
         forward = opacity(first) >= opacity(second)
         closed, opened = (first, second) if forward else (second, first)
         static = still if frame is None else still | ((closed == frame).all(-1) & (frame[..., 3] > 0))
+        if jamb is not None:
+            static = static | jamb
         fitted = FITTERS[motion](closed, opened, static)
         error = mismatch(fitted.apply(closed, closed, 1.0), opened) / max(1, opacity(closed))
         if mismatch(closed, opened) == 0:
@@ -326,16 +413,97 @@ def fit_transitions(poses: list[np.ndarray], motion: str, frame: np.ndarray | No
     return result
 
 
-def between(poses: list[np.ndarray], index: int, transition: Transition, step: int) -> np.ndarray:
+def hold_if_backwards(transitions: list[Transition], poses: list[np.ndarray], kind: str):
+    """
+    Where the source art goes against the animation between its end and the "open" sprite, and not by a clean slide,
+    there is nothing sensible to put in between: leave the jump as it is.
+    """
+    index = len(transitions) - 1 if kind == "opening" else 0
+    transition = transitions[index]
+    backwards = transition.forward != (kind == "opening")
+    first, second = poses[index], poses[index + 1]
+    closed, opened = (first, second) if transition.forward else (second, first)
+    if backwards and mismatch(transition.motion.apply(closed, closed, 1.0), opened):
+        transition.motion = Wipe(np.zeros((SIZE, SIZE), int), 0)
+
+
+def between(poses: list[np.ndarray], index: int, transition: Transition, step: int,
+            jamb: np.ndarray | None = None, shade_from_open: bool = False) -> np.ndarray:
     """The frame `step` pixels of the way from pose `index` to the next one."""
     fraction = step / transition.steps
     if transition.forward:
         source = poses[index]
     else:
         source, fraction = poses[index + 1], 1 - fraction
+    opened = poses[index + 1] if transition.forward else poses[index]  # the more open of the two
     out = transition.motion.apply(source, source, fraction)
+    if shade_from_open and not isinstance(transition.motion, Wipe):
+        # The more open frame, slid back together.
+        back = transition.motion.apply(opened, opened, fraction - 1)
+        usable = (back[..., 3] > 0) & (out[..., 3] > 0) & ~transition.motion.static
+        out = np.where(usable[..., None], back, out)
+    if jamb is not None:
+        # The frame shows what the last original frame had.
+        out = np.where(jamb[..., None], poses[index], out)
     holes = transition.solid & (out[..., 3] == 0)
-    return np.where(holes[..., None], source, out).astype(np.uint8)
+    return np.where(holes[..., None], opened, out).astype(np.uint8)
+
+
+def unmoved(first: np.ndarray, second: np.ndarray) -> np.ndarray:
+    """The overlay pixels that look the same before and after, give or take a rounding of the glow."""
+    close = (np.abs(first.astype(np.int16) - second.astype(np.int16)) <= 6).all(-1)
+    return close & (first[..., 3] > 0)
+
+
+def moving_lights(source: np.ndarray, still: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """
+    The rows and columns of every light (a connected patch of solid pixels) that is moving at all. Such a light is moved
+    whole: one that slides less than its own length overlaps itself, and moving only the rest would leave a gap.
+    """
+    solid = source[..., 3] >= 200
+    seen = np.zeros((SIZE, SIZE), bool)
+    out = []
+    for start in zip(*np.nonzero(solid)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        light, pending = [], [start]
+        while pending:
+            y, x = pending.pop()
+            light.append((y, x))
+            for near in ((y + dy, x + dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                if 0 <= near[0] < SIZE and 0 <= near[1] < SIZE and solid[near] and not seen[near]:
+                    seen[near] = True
+                    pending.append(near)
+        ys, xs = np.array(light).T
+        if not still[ys, xs].all():
+            out.append((ys, xs))
+    return out
+
+
+def follow(source: np.ndarray, transition: Transition, fraction: float, still: np.ndarray,
+           framed: bool) -> np.ndarray:
+    """
+    Moves an overlay with the panels under it. What the door holds still says nothing about the overlay: only the
+    overlay's own unchanging pixels (`still`) stay put, such as lights mounted on the frame.
+    """
+    lights = moving_lights(source, still)
+    still = still.copy()
+    for ys, xs in lights:
+        still[ys, xs] = False
+    out = transition.motion.apply(source, source, fraction, static=still, lights=lights)
+    # A light passes over whatever faint glow stays behind.
+    mask = np.zeros((SIZE, SIZE), bool)
+    for ys, xs in lights:
+        mask[ys, xs] = True
+    alone = np.where(mask[..., None], source, 0).astype(np.uint8)
+    alone = transition.motion.apply(alone, alone, fraction, static=np.zeros_like(mask), lights=lights)
+    out = np.where(alone[..., 3:] >= 200, alone, out).astype(np.uint8)
+    if framed:
+        # Sliding behind the door frame.
+        behind = transition.motion.static & (source[..., 3] == 0) & ~still
+        out = np.where(behind[..., None], 0, out).astype(np.uint8)
+    return out
 
 
 # --- Animations -----------------------------------------------------------------------------------------------------
@@ -362,12 +530,23 @@ def scaled(delays: list[float], limit: float) -> list[float]:
 
 
 def smooth(state: State, delays: list[float], open_pose: np.ndarray | None, kind: str,
-           transitions: list[Transition], follower: bool) -> State:
+           transitions: list[Transition], follower: bool, framed: bool = False,
+           jamb: np.ndarray | None = None, shade_from_open: bool = False) -> State:
     """
     Subdivides a state's frames. `transitions` run over the door's poses: opening frames then "open", or "open" then
     closing frames. A follower is an overlay, which has no "open" pose of its own and holds or slides its end frame.
     """
     frames, out_frames, out_delays = state.frames, [], []
+
+    def step_between(poses, index, transition, step):
+        if not follower:
+            return between(poses, index, transition, step, jamb, shade_from_open)
+        fraction = step / transition.steps
+        still = unmoved(poses[index], poses[index + 1])
+        if transition.forward:
+            return follow(poses[index], transition, fraction, still, framed)
+        return follow(poses[index + 1], transition, 1 - fraction, still, framed)
+
     if kind == "opening":
         final = open_pose
         if follower:
@@ -378,14 +557,15 @@ def smooth(state: State, delays: list[float], open_pose: np.ndarray | None, kind
             if index + 1 < len(poses):
                 transition = transitions[index]
                 steps = transition.steps
-                sequence = [poses[index]] + [between(poses, index, transition, step) for step in range(1, steps)]
+                sequence = [poses[index]] + [step_between(poses, index, transition, step) for step in range(1, steps)]
             else:
                 transition = transitions[index]
                 steps = transition.steps
+                # An overlay has no "open" frame: slide its last one the way the panels go.
+                still = unmoved(frames[index - 1], frames[index])
+                sign = 1 if transition.forward else -1
                 sequence = [frames[index]] + [
-                    transition.motion.apply(frames[index], frames[index],
-                                            (step / steps) if transition.forward else -(step / steps))
-                    for step in range(1, steps)]
+                    follow(frames[index], transition, sign * step / steps, still, framed) for step in range(1, steps)]
             out_frames += sequence
             out_delays += split_delay(delay, len(sequence))
     else:
@@ -397,12 +577,48 @@ def smooth(state: State, delays: list[float], open_pose: np.ndarray | None, kind
                 if follower:
                     sequence += [frames[0]] * (lead.steps - 1)
                 else:
-                    sequence += [between([open_pose, frames[0]], 0, lead, step) for step in range(1, lead.steps)]
+                    sequence += [between([open_pose, frames[0]], 0, lead, step, jamb, shade_from_open)
+                                 for step in range(1, lead.steps)]
             sequence.append(frames[index])
             if index + 1 < len(frames):
-                sequence += [between(frames, index, rest[index], step) for step in range(1, rest[index].steps)]
+                sequence += [step_between(frames, index, rest[index], step) for step in range(1, rest[index].steps)]
             out_frames += sequence
             out_delays += split_delay(delay, len(sequence))
+    result = merge_identical(out_frames, out_delays)
+    result.extra = state.extra
+    return result
+
+
+def glide(state: State, delays: list[float], clock: list[int] | None) -> State:
+    """
+    Smooths the open maintenance panel by its own movement, which is not always the door's: between two of its frames
+    it is shifted as one piece, or held if no shift accounts for the change. `clock` is how many steps the door takes
+    between the same two frames, so that a panel on the door moves when the door does.
+    """
+    out_frames, out_delays = [], []
+    for index, (frame, delay) in enumerate(zip(state.frames, delays)):
+        sequence = [frame]
+        if index + 1 < len(state.frames):
+            following = state.frames[index + 1]
+            ys, xs = np.nonzero((frame[..., 3] > 0) | (following[..., 3] > 0))
+            # It slides out of sight at the edge of where it is drawn.
+            window = np.zeros((SIZE, SIZE), bool)
+            if len(ys):
+                window[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+
+            def moved(dy: int, dx: int, fraction: float) -> np.ndarray:
+                shifted = shift(frame, round(dy * fraction), round(dx * fraction))
+                return np.where(window[..., None], shifted, 0).astype(np.uint8)
+
+            reach = range(-MAX_SHIFT, MAX_SHIFT + 1)
+            left, _, dy, dx = min((mismatch(moved(dy, dx, 1.0), following), abs(dy) + abs(dx), dy, dx)
+                                  for dy in reach for dx in reach)
+            shifts = max(abs(dy), abs(dx))
+            steps = clock[index] if clock else shifts
+            if shifts and left <= 0.5 * mismatch(frame, following):
+                sequence += [moved(dy, dx, step / steps) for step in range(1, steps)]
+        out_frames += sequence
+        out_delays += split_delay(delay, len(sequence))
     result = merge_identical(out_frames, out_delays)
     result.extra = state.extra
     return result
@@ -414,7 +630,7 @@ def door_poses(states: dict[str, State], kind: str) -> list[np.ndarray]:
 
 
 def build_family(family: Family, report: list[str]):
-    loaded = {door: load(door) for door in family.doors}
+    loaded = {door: load_repaired(door, family) for door in family.doors}
     representative = loaded[family.doors[0]][1]
 
     # Overlays must be the same across the family, or they can't share an RSI.
@@ -428,8 +644,12 @@ def build_family(family: Family, report: list[str]):
                 raise SystemExit(f"{door}: {name} differs from {family.doors[0]}; give it its own family")
 
     frame = representative["open"].frames[0] if family.framed else None
-    transitions = {kind: fit_transitions(door_poses(representative, kind), family.motion, frame)
-                   for kind in ("opening", "closing")}
+    jamb = jamb_mask(family.jamb) if family.jamb else None
+    transitions = {}
+    for kind in ("opening", "closing"):
+        poses = door_poses(representative, kind)
+        transitions[kind] = fit_transitions(poses, family.motion, frame, jamb)
+        hold_if_backwards(transitions[kind], poses, kind)
     for kind, list_ in transitions.items():
         rough = [f"{index}:{t.error:.0%}" for index, t in enumerate(list_) if t.error > 0.15]
         report.append(f"{family.effects} {kind}: steps {[t.steps for t in list_]}"
@@ -450,7 +670,8 @@ def build_family(family: Family, report: list[str]):
                 report.append(f"{family.effects} {name}: {sum(state.delays):.2f}s compressed to {limit}s")
             if len(state.frames) != len(representative[name].frames):
                 raise SystemExit(f"{door}: {name} has a different frame count from {family.doors[0]}")
-            own[name] = smooth(state, delays, states["open"].frames[0], name, transitions[name], follower=False)
+            own[name] = smooth(state, delays, states["open"].frames[0], name, transitions[name], follower=False,
+                               jamb=jamb, shade_from_open=family.shade_from_open)
         doors[door] = (meta, own)
 
     effects = {}
@@ -463,8 +684,17 @@ def build_family(family: Family, report: list[str]):
             continue
         base = representative[kind]
         delays = scaled(state.delays, family.limit_for(name))
+        if name.startswith("panel_"):
+            clock = None
+            if len(state.frames) == len(base.frames):
+                # Closing transitions start with the one from the "open" sprite.
+                first = 0 if kind == "opening" else 1
+                clock = [transition.steps for transition in transitions[kind][first:]]
+            effects[name] = glide(state, delays, clock)
+            continue
         if len(state.frames) == len(base.frames):
-            effects[name] = smooth(state, delays, None, kind, transitions[kind], follower=True)
+            effects[name] = smooth(state, delays, None, kind, transitions[kind], follower=True,
+                                   framed=family.framed)
         else:
             # Its own timing, which never matched the door: smooth it by its own movement.
             open_pose = state.frames[-1] if kind == "opening" else state.frames[0]
@@ -568,6 +798,7 @@ def preview(path: Path, door: str, old: dict[str, State], new: dict[str, State],
         return image
 
     for name, length in (("closed", 0.4), ("opening", 0.8), ("open", 0.6), ("closing", 0.8)):
+        length = max(length, sum(new[name].delays or []))  # some openings run longer
         for index in range(round(length / tick)):
             sheet = Image.new("RGBA", (SIZE * 2 + 2, SIZE), (0, 0, 0, 255))
             sheet.paste(draw(old, old, name, index * tick), (0, 0))
@@ -591,7 +822,7 @@ def main():
     built = [(family, *build_family(family, report)) for family in FAMILIES]
     for family, doors, (_, effects) in built:
         for door, (_, states) in doors.items():
-            original = load(door)[1]
+            original = load_repaired(door, family)[1]
             for name in ("opening", "closing"):
                 verify(f"{door} {name}", original[name], states[name], family.limit_for(name))
         original = load(family.doors[0])[1]

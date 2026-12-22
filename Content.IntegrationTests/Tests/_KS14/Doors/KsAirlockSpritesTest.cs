@@ -7,6 +7,8 @@ using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Doors;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Power.EntitySystems;
+using Content.Shared.SprayPainter.Prototypes;
 using Robust.Client.GameObjects;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.ContentPack;
@@ -21,13 +23,21 @@ namespace Content.IntegrationTests.Tests._KS14.Doors;
 public sealed class KsAirlockSpritesTest : GameTest
 {
     private const string UpstreamDirectory = "/Textures/Structures/Doors/Airlocks/";
-    private const string EffectsDirectory = "/Textures/_KS14/Structures/Doors/Airlocks/Effects/";
+    /// <summary>
+    ///     Where the fork's door sprites are, each with its overlays in an <c>Effects</c> folder.
+    /// </summary>
+    private static readonly string[] SpriteDirectories =
+    [
+        "/Textures/_KS14/Structures/Doors/Airlocks/",
+        "/Textures/_KS14/Structures/Doors/Destiny/",
+    ];
 
-    private readonly EntProtoId _plainGlassAirlock = "AirlockGlass";
     private readonly EntProtoId _longOpeningAirlock = "AirlockShuttle";
+    private readonly EntProtoId _litWhenOpenAirlock = "KsAirlockDestiny";
 
-    private static readonly ResPath PaintedDoorRsi =
-        new("/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi");
+    private readonly ProtoId<PaintableGroupCategoryPrototype> _airlockCategory = "Airlocks";
+    private readonly ProtoId<PaintableGroupPrototype> _upstreamGroup = "AirlockStandard";
+    private readonly ProtoId<PaintableGroupPrototype> _destinyGroup = "KsAirlockDestiny";
 
     public override PoolSettings PoolSettings => new() { Connected = true };
 
@@ -134,7 +144,9 @@ public sealed class KsAirlockSpritesTest : GameTest
     ///     Spray painting only changes the door's RSI, so the effects have to be pointed again.
     /// </summary>
     [Test]
-    public async Task ChangingTheDoorSpriteChangesTheEffects()
+    [TestCase("AirlockGlass", "/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi")]
+    [TestCase("KsAirlockDestiny", "/Textures/_KS14/Structures/Doors/Destiny/Standard/command_alt.rsi")]
+    public async Task ChangingTheDoorSpriteChangesTheEffects(string airlock, string paintedDoorRsi)
     {
         var client = Pair.Client;
         var prototypeManager = client.ResolveDependency<IPrototypeManager>();
@@ -142,18 +154,83 @@ public sealed class KsAirlockSpritesTest : GameTest
 
         await client.WaitAssertion(() =>
         {
-            var uid = CSpawn(_plainGlassAirlock);
+            var uid = CSpawn(airlock);
             var before = EffectsPaths(uid).Single();
 
-            var paintedRsi = resourceCache.GetResource<RSIResource>(PaintedDoorRsi).RSI;
+            var paintedRsi = resourceCache.GetResource<RSIResource>(paintedDoorRsi).RSI;
             client.System<SpriteSystem>().SetBaseRsi(uid, paintedRsi);
             client.System<KsDoorEffectsSystem>().Refresh(uid);
 
-            AssertOwnEffects(prototypeManager, uid, _plainGlassAirlock);
+            AssertOwnEffects(prototypeManager, uid, airlock);
             Assert.That(EffectsPaths(uid).Single(), Is.Not.EqualTo(before),
                 "This test needs two styles with different effects");
 
             CEntMan.DeleteEntity(uid);
+        });
+    }
+
+    /// <summary>
+    ///     A door whose lights stay on while it is open shows them still, not the closing animation's.
+    /// </summary>
+    [Test]
+    public async Task OpenDoorShowsItsOpenLights()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var testMap = await Pair.CreateTestMap();
+
+        var uid = EntityUid.Invalid;
+        await server.WaitPost(() =>
+        {
+            uid = SEntMan.SpawnEntity(_litWhenOpenAirlock, testMap.GridCoords);
+            server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
+        });
+        await Pair.RunTicksSync(5);
+
+        var tickRate = server.ResolveDependency<IGameTiming>().TickRate;
+        var doorComponent = SEntMan.GetComponent<DoorComponent>(uid);
+        var openingTicks = (int)((doorComponent.OpeningAnimationTime.TotalSeconds + 0.2) * tickRate);
+
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartOpening(uid));
+        await Pair.RunTicksSync(openingTicks);
+
+        await AssertShowsOpenLights("once it has opened");
+
+        // Anything that changes the door's appearance sets its layers again.
+        await server.WaitPost(() => server.System<SharedAppearanceSystem>().SetData(uid, DoorVisuals.BoltLights, true));
+        await Pair.RunTicksSync(5);
+        await AssertShowsOpenLights("after its appearance changed");
+        return;
+
+        async Task AssertShowsOpenLights(string when)
+        {
+            await client.WaitAssertion(() =>
+            {
+                var clientUid = ToClientUid(uid);
+                var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientUid);
+                var spriteSystem = client.System<SpriteSystem>();
+                Assert.That(CEntMan.GetComponent<DoorComponent>(clientUid).State, Is.EqualTo(DoorState.Open));
+
+                Assert.That(spriteSystem.TryGetLayer((clientUid, spriteComponent), DoorVisualLayers.BaseUnlit, out var layer, logMissing: true));
+                var airlockComponent = CEntMan.GetComponent<AirlockComponent>(clientUid);
+                Assert.That(layer!.Visible, $"The lights are off {when}");
+                Assert.That(layer.State.Name, Is.EqualTo(airlockComponent.OpenSpriteState), when);
+            });
+        }
+    }
+
+    /// <summary>
+    ///     The Destiny styles are added to the spray painter by a partial prototype.
+    /// </summary>
+    [Test]
+    public async Task SprayPainterOffersBothAirlockSets()
+    {
+        var server = Pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var groups = server.ResolveDependency<IPrototypeManager>().Index(_airlockCategory).Groups;
+            Assert.That(groups, Does.Contain(_upstreamGroup));
+            Assert.That(groups, Does.Contain(_destinyGroup));
         });
     }
 
@@ -163,7 +240,7 @@ public sealed class KsAirlockSpritesTest : GameTest
     private void AssertAnimationsFit(EntityUid uid, string prototypeId)
     {
         var rsi = CEntMan.GetComponent<SpriteComponent>(uid).BaseRSI!;
-        if (!rsi.Path.ToString().Contains("_KS14/Structures/Doors/Airlocks/"))
+        if (!IsForkSprite(rsi.Path))
             return;
 
         var doorComponent = CEntMan.GetComponent<DoorComponent>(uid);
@@ -181,11 +258,16 @@ public sealed class KsAirlockSpritesTest : GameTest
         }
     }
 
+    private static bool IsForkSprite(ResPath path)
+    {
+        return SpriteDirectories.Any(directory => path.ToString().StartsWith(directory));
+    }
+
     private IEnumerable<ResPath> EffectsPaths(EntityUid uid)
     {
         return CEntMan.GetComponent<SpriteComponent>(uid).AllLayers
             .Select(layer => layer.Rsi?.Path)
-            .Where(path => path?.ToString().StartsWith(EffectsDirectory) == true)
+            .Where(path => path is { } layerPath && IsForkSprite(layerPath) && layerPath.Directory.Filename == "Effects")
             .Select(path => path!.Value)
             .Distinct();
     }
@@ -204,7 +286,7 @@ public sealed class KsAirlockSpritesTest : GameTest
             .SingleOrDefault(effects => effects.Doors.Contains(doorPath));
 
         // A door with its own overlays, outside the fork's airlock sprites.
-        if (!doorPath.ToString().Contains("_KS14/Structures/Doors/Airlocks/"))
+        if (!IsForkSprite(doorPath))
         {
             Assert.That(EffectsPaths(uid), Is.Empty, $"{prototypeId} inherits another door's overlays");
             return;
@@ -212,7 +294,8 @@ public sealed class KsAirlockSpritesTest : GameTest
 
         if (mapping == null)
         {
-            Assert.Fail($"{prototypeId}: {doorPath} has no ksDoorEffects entry, see Tools/_KS14/airlock_sprites.py");
+            Assert.Fail($"{prototypeId}: {doorPath} has no ksDoorEffects entry, see airlock_sprites.py and " +
+                        "destiny_doors.py in Tools/_KS14");
             return;
         }
 

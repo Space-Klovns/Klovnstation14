@@ -14,7 +14,11 @@ public sealed partial class KsDoorEffectsSystem : EntitySystem
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
 
-    private static readonly ResPath EffectsDirectory = new("/Textures/_KS14/Structures/Doors/Airlocks/Effects");
+    private static readonly ResPath[] EffectsDirectories =
+    [
+        new("/Textures/_KS14/Structures/Doors/Airlocks/Effects"),
+        new("/Textures/_KS14/Structures/Doors/Destiny/Effects"),
+    ];
 
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsDoorEffectsComponent> entity, ref ComponentStartup args)
@@ -38,7 +42,7 @@ public sealed partial class KsDoorEffectsSystem : EntitySystem
             // Setting an RSI restarts the layer's animation, so only layers that have to change are touched.
             if (layer.Rsi is { } layerRsi &&
                 layerRsi.Path != effectsPath &&
-                layerRsi.Path.Directory == EffectsDirectory)
+                Array.IndexOf(EffectsDirectories, layerRsi.Path.Directory) >= 0)
                 _spriteSystem.LayerSetRsi(entity, index, effectsPath);
 
             index++;
