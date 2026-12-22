@@ -4,7 +4,7 @@ Port of the gameplay design in [Surf Shack 13 PR #404](https://github.com/peppyr
 
 ## Round flow and counterplay
 
-- The station event becomes eligible after 30 minutes with at least 30 players. A ghost-role scout chooses a clear station floor away from crew before establishing the overseer.
+- The rare high-threat midround event is eligible after 45 minutes with at least 40 players, once per round and not during evacuation. It is available in the basic moderate-antagonist event pool (weight 1) and Dynamic's midround antagonist pool (weight 1, threat budget cost 200, comparable to the zombie outbreak). A ghost-role scout chooses a clear station floor away from crew before establishing the overseer.
 - An infector must latch onto a host. Living hosts take bites every two seconds and can shake it off; a dead host must remain attached for twelve seconds. Revival resets the conversion timer. Crew can recover bodies, kill the infector, weld vents and burn growth.
 - Humanoid and monkey hosts become combat forms with species-specific tint and size variants; other eligible organic hosts become carriers. The existing mind and implants transfer and equipment is dropped rather than destroyed. Combat forms begin unarmed; armed and rocket variants and juggernauts are admin-spawnable.
 - Carriers rupture into infectors; a controlled carrier transfers its mind to an infector. Constructors build biomass, barriers and local spore traps, produce infectors, and can evolve into carriers or the overseer. Only constructors can become the successor overseer.

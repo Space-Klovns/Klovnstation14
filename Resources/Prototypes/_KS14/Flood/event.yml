@@ -6,10 +6,14 @@
   description: A parasitic infestation takes root aboard the station.
   components:
   - type: StationEvent
-    earliestStart: 30
-    minimumPlayers: 30
-    weight: 2
+    earliestStart: 45
+    minimumPlayers: 40
+    weight: 1 # rare, comparable to the zombie outbreak
+    maxOccurrences: 1
+    occursDuringRoundEnd: false
     duration: 50
+  - type: DynamicRuleCost
+    cost: 200 # major station-wide threat
   - type: VentCrittersRule
     specialEntries:
     - id: KsFloodSpawn
