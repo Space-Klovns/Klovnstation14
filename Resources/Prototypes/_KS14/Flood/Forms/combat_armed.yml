@@ -8,8 +8,13 @@
     actions:
     - KsFloodActionEvolveConstructor
     - KsFloodActionEvolveCarrier
-  - type: KsFloodForm
-    weapon: WeaponPistolMk58
+  - type: Loadout
+    prototypes: [ KsFloodArmedGear ]
+
+- type: startingGear
+  id: KsFloodArmedGear
+  inhand:
+  - WeaponPistolMk58
 
 # Admin variant.
 - type: entity
@@ -18,8 +23,13 @@
   suffix: Rocket
   description: A combat form hauling a launcher it has not forgotten how to fire.
   components:
-  - type: KsFloodForm
-    weapon: KsFloodLauncher
+  - type: Loadout
+    prototypes: [ KsFloodRocketGear ]
+
+- type: startingGear
+  id: KsFloodRocketGear
+  inhand:
+  - KsFloodLauncher
 
 # Fires the station's weak rocket and recharges its own ammo.
 - type: entity

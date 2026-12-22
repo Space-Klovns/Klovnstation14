@@ -56,7 +56,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
             return;
 
         // Its planner attacks a living enemy in reach, which comes before any corpse.
-        if (!HasEnemyInReach(entity, seekComponent) && TryLatchCorpse(entity, seekComponent))
+        if (!HasEnemyInReach(entity, seekComponent) && TryLatchCorpse(entity))
             return;
 
         _swarmSystem.TryMerge(entity.Owner);
@@ -67,7 +67,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
            npcComponent.Blackboard.TryGetValue<float>(seekComponent.EnemyReachKey, out var reach, EntityManager) &&
            _coordinationSystem.HasReachableThreat(uid, reach);
 
-    private bool TryLatchCorpse(Entity<KsFloodInfectorComponent> entity, KsFloodInfectorSeekComponent seekComponent)
+    private bool TryLatchCorpse(Entity<KsFloodInfectorComponent> entity)
     {
         // Pursue the hive assignment before trying any other nearby corpse.
         if (_coordinationSystem.TryGetAssignedCorpse(entity, out var assignedUid) &&
@@ -79,7 +79,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
 
         // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
         _corpseCandidates.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, seekComponent.CorpseSearchRange, _corpseCandidates);
+        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.LatchRange, _corpseCandidates);
         foreach (var (corpseUid, _) in _corpseCandidates)
         {
             if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && _infectorSystem.TryLatch(entity, corpseUid))

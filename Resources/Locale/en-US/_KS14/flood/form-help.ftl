@@ -1,7 +1,7 @@
 ks-flood-help-overseer = Stand on carpet to scout. Direct the hive targets a crew member or rallies nearby units at a floor tile. Your body can still be attacked.
 ks-flood-help-constructor = Grow carpet underfoot and shape the nest. You can become a carrier or replace a fallen overseer once the chorus returns.
 ks-flood-help-carrier = Approach a target and release your swarm. You will take control of an infector.
-ks-flood-help-infector = Attack to latch on. Only a corpse can be converted. Use Reanimate on fallen combat forms or use a vent’s context menu to travel.
+ks-flood-help-infector = Attack to latch on. Only a corpse can be converted. Click the buckled alert to let go. Use Reanimate on fallen combat forms or use a vent’s context menu to travel.
 ks-flood-help-combat = Pick up station weapons, guard infectors and evolve when the hive needs a builder or carrier.
 ks-flood-help-juggernaut = Break through defended passages and shield the swarm.
 ks-flood-help-stalker = Use your speed to flank isolated crew. You are fragile, so retreat onto carpet to heal.

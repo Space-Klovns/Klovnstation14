@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Hive;
@@ -15,6 +16,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Implants;
 using Content.Shared.Jittering;
 using Content.Shared.Implants.Components;
@@ -180,6 +182,66 @@ public sealed class KsFloodInfectionTest : GameTest
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(human), Is.False);
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task HostIsOnlyToldToResistOnceItIsUp()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var human = SSpawnAtPosition(Human, center);
+            var infector = SSpawnAtPosition(Infector, center);
+            var states = SEntMan.System<MobStateSystem>();
+            states.ChangeMobState(human, MobState.Critical);
+            var infectors = SEntMan.System<KsFloodInfectorSystem>();
+            Assert.That(infectors.TryLatch((infector, SComp<KsFloodInfectorComponent>(infector)), human), Is.True);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Null,
+                "a host in critical condition can't use the action");
+
+            states.ChangeMobState(human, MobState.Alive);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
+        });
+    }
+
+    [Test]
+    public async Task HostFallingIntoCritDoesNotDelayTheNextBite()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid human = default;
+        KsFloodInfectorComponent component = default!;
+        TimeSpan nextBite = default;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            human = SSpawnAtPosition(Human, center);
+            var infector = SSpawnAtPosition(Infector, center);
+            component = SComp<KsFloodInfectorComponent>(infector);
+            Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch((infector, component), human), Is.True);
+            nextBite = component.NextBite;
+        });
+
+        await Pair.RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Critical);
+            Assert.That(component.NextBite, Is.EqualTo(nextBite), "the bite timer restarted");
+        });
+    }
+
+    [TestCase("KsFloodArmed", "WeaponPistolMk58")]
+    [TestCase("KsFloodRocket", "KsFloodLauncher")]
+    public async Task ArmedFormsStartWithTheirWeaponInHand(string form, string weapon)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var armed = SEntMan.SpawnAtPosition(form, map.GridCoords);
+            var held = SEntMan.System<SharedHandsSystem>().EnumerateHeld(armed)
+                .Select(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID);
+            Assert.That(held, Is.EquivalentTo(new[] { weapon }));
         });
     }
 

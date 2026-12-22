@@ -232,17 +232,18 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         }
 
         entity.Comp.Host = targetUid;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
         StartFeeding(entity, (targetUid, hostComponent), MobStateSystem.IsDead(targetUid));
         return true;
     }
 
     /// <summary>
-    /// Starts over on a host that was just latched onto, or that died or revived: a corpse is converted, a living
-    /// host gets to resist.
+    /// Starts over on a host that was just latched onto, or whose state changed: a corpse is converted, and a host
+    /// that is up gets to resist.
     /// </summary>
     private void StartFeeding(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host, bool isDead)
     {
-        if (!isDead && host.Comp.ResistAction == null)
+        if (MobStateSystem.IsAlive(host) && host.Comp.ResistAction == null)
         {
             host.Comp.ResistAction = ActionsSystem.AddAction(host, entity.Comp.ResistAction);
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), host, host);
@@ -256,7 +257,6 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
                 entity.Comp.ConversionJitterAmplitude, entity.Comp.ConversionJitterFrequency);
         }
 
-        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
         Dirty(entity);
     }
 

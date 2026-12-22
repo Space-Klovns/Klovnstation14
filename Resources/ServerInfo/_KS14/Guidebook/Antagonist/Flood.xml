@@ -10,7 +10,7 @@
     <GuideEntityEmbed Entity="KsFloodInfector"/>
     <GuideEntityEmbed Entity="KsFloodCombat"/>
   </Box>
-  Attack to latch on. A living host takes repeated bites and can use [bold]Shake off infector[/bold]. Converting a corpse takes several uninterrupted seconds. Reviving the victim resets that countdown. You can travel between unwelded vents on the same pipe network from the vent’s context menu.
+  Attack to latch on. A living host takes repeated bites and can use [bold]Shake off infector[/bold]. A player infector can also let go of its host by clicking its buckled alert. Converting a corpse takes several uninterrupted seconds. Reviving the victim resets that countdown. You can travel between unwelded vents on the same pipe network from the vent’s context menu.
 
   Humanoids and monkeys become combat forms, with appearances based on their species. Other suitable animals become carriers. A combat form starts with empty hands and can pick up station weapons. AI prefers loaded guns, then grenades, then effective melee weapons over fists. Flood can pry normal doors using the context menu; idle combat forms may attack windows. An infector can sacrifice itself to reanimate a fallen combat form once. Reanimation gives no infection credit. A merged swarm spends only one of its members on each conversion or reanimation.
 

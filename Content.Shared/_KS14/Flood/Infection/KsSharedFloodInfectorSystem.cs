@@ -140,7 +140,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     public abstract bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid);
 
     /// <summary>
-    /// Spends the infector to revive a fallen combat form in range. The client only predicts the cooldown.
+    /// Spends the infector to revive a fallen combat form in range. The client only predicts whether there is one to revive.
     /// </summary>
     public abstract bool TryReanimate(Entity<KsFloodInfectorComponent> entity);
 

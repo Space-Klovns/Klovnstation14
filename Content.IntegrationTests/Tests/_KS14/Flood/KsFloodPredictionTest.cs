@@ -310,6 +310,36 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
 }
 
 [TestOf(typeof(KsSharedFloodFormSystem))]
+public sealed class KsFloodSilencePrivacyTest : KsFloodActionTest
+{
+    protected override string PlayerPrototype => "KsFloodConstructor";
+
+    [Test]
+    public async Task OnlyThePlayerOfAFormLearnsThatItIsSilenced()
+    {
+        EntityUid other = default;
+        NetEntity networkOther = default;
+        await Server.WaitAssertion(() =>
+        {
+            var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            other = SEntMan.SpawnAtPosition("KsFloodConstructor", position);
+            networkOther = SEntMan.GetNetEntity(other);
+            var forms = SEntMan.System<Content.Server._KS14.Flood.Forms.KsFloodFormSystem>();
+            forms.SetSilenced((SPlayer, SEntMan.GetComponent<KsFloodFormComponent>(SPlayer)), true);
+            forms.SetSilenced((other, SEntMan.GetComponent<KsFloodFormComponent>(other)), true);
+        });
+
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.GetComponent<KsFloodFormComponent>(CPlayer).Silenced, Is.True);
+            Assert.That(CEntMan.GetComponent<KsFloodFormComponent>(CEntMan.GetEntity(networkOther)).Silenced, Is.False,
+                "another form's state was sent");
+        });
+    }
+}
+
+[TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodHostPredictionTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "MobHuman";

@@ -22,12 +22,6 @@ public sealed partial class KsFloodInfectorSeekComponent : Component
     public TimeSpan NextSeek;
 
     /// <summary>
-    /// How close a corpse must be to latch onto it without having been assigned it.
-    /// </summary>
-    [DataField]
-    public float CorpseSearchRange = 1.4f;
-
-    /// <summary>
     /// The NPC blackboard key for how close a living enemy must be to come before a corpse.
     /// </summary>
     [DataField]

@@ -10,6 +10,9 @@ namespace Content.Shared._KS14.Flood.Forms;
 [Access(typeof(KsSharedFloodFormSystem))]
 public sealed partial class KsFloodFormComponent : Component
 {
+    /// <inheritdoc/>
+    public override bool SendOnlyToOwner => true;
+
     /// <summary>
     /// Which form this body is.
     /// </summary>
@@ -21,12 +24,6 @@ public sealed partial class KsFloodFormComponent : Component
     /// </summary>
     [DataField(required: true)]
     public LocId HiveHelp;
-
-    /// <summary>
-    /// The weapon this form starts with in its hands.
-    /// </summary>
-    [DataField]
-    public EntProtoId? Weapon;
 
     /// <summary>
     /// What this body rises as when an infector revives it. Null if it can't be revived.

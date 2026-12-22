@@ -1,10 +1,12 @@
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
 using Content.Shared.Ghost;
+using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Robust.Shared.Containers;
@@ -21,10 +23,13 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] protected SharedContainerSystem ContainerSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
+    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
+    [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
 
     [SubscribeLocalEvent]
@@ -35,6 +40,8 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
 
         args.Handled = _userInterfaceSystem.TryToggleUi(entity.Owner, KsFloodUiKey.Hive, entity.Owner);
     }
+
+    private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
 
     /// <summary>
     /// Whether something is alive and not about to be deleted.
@@ -122,6 +129,25 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     {
         entity.Comp.Silenced = silenced;
         Dirty(entity);
+    }
+
+    /// <summary>
+    /// Gets the dead forms in reach that are of a kind that can rise again. Only the server knows whether one has
+    /// already used up its reanimation, or whether the hive has room for it.
+    /// </summary>
+    public void GetFallenFormsInReach(EntityUid uid, float range, List<Entity<KsFloodFormComponent>> fallenForms)
+    {
+        fallenForms.Clear();
+        _nearbyForms.Clear();
+        _entityLookupSystem.GetEntitiesInRange(Transform(uid).Coordinates, range, _nearbyForms);
+        foreach (var corpse in _nearbyForms)
+        {
+            if (corpse.Comp.RevivesAs != null && MobStateSystem.IsDead(corpse) &&
+                !EntityManager.IsQueuedForDeletion(corpse) && !_hostQuery.HasComp(corpse) &&
+                !ContainerSystem.IsEntityOrParentInContainer(corpse) &&
+                _interactionSystem.InRangeUnobstructed(uid, corpse.Owner, range))
+                fallenForms.Add(corpse);
+        }
     }
 
     /// <summary>
