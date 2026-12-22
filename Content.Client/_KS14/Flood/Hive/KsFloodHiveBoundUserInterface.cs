@@ -18,15 +18,15 @@ public sealed partial class KsFloodHiveBoundUserInterface(EntityUid owner, Enum 
         if (EntMan.TryGetComponent<KsFloodFormComponent>(Owner, out var formComponent))
             _window.SetForm((Owner, formComponent));
 
-        _window.Submitted += text => SendMessage(new KsFloodDirectiveMessage(text));
-        // Asked from here, as a report sent before this window exists would be lost.
-        SendMessage(new KsFloodReportRequestMessage());
+        _window.Submitted += text => SendPredictedMessage(new KsFloodDirectiveMessage(text));
+        Update();
     }
 
-    protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+    public override void Update()
     {
-        base.ReceiveMessage(message);
-        if (message is KsFloodReportMessage report)
+        base.Update();
+        if (EntMan.TryGetComponent<KsFloodHiveStatusComponent>(Owner, out var statusComponent) &&
+            statusComponent.Report is { } report)
             _window?.ShowReport(report);
     }
 }

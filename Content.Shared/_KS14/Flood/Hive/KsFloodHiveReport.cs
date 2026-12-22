@@ -3,11 +3,10 @@ using Robust.Shared.Serialization;
 namespace Content.Shared._KS14.Flood.Hive;
 
 /// <summary>
-/// The state of the hive, sent to one viewer of the hive panel. A BUI state would also reach other players who
-/// can see the viewer's body.
+/// The state of the hive, as its members know it.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsFloodReportMessage : BoundUserInterfaceMessage
+public record struct KsFloodHiveReport
 {
     /// <summary>Hosts converted so far this round.</summary>
     public int Infected;
@@ -40,5 +39,8 @@ public sealed class KsFloodReportMessage : BoundUserInterfaceMessage
     public int NextStageInfections;
 
     /// <summary>The overseer's directive, or empty when none was set.</summary>
-    public string Directive = string.Empty;
+    public string Directive;
+
+    /// <summary>The least time between two changes of <see cref="Directive"/>.</summary>
+    public TimeSpan DirectiveCooldown;
 }

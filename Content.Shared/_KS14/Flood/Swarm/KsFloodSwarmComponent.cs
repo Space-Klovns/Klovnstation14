@@ -1,20 +1,21 @@
+using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Server._KS14.Flood.Swarm;
+namespace Content.Shared._KS14.Flood.Swarm;
 
 /// <summary>
 /// An infector that merges with others into one body, which loses members as it is wounded.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsFloodSwarmSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(KsSharedFloodSwarmSystem))]
 public sealed partial class KsFloodSwarmComponent : Component
 {
     /// <summary>
     /// How many infectors it consists of. This is runtime state, saved with the map: setting it in a prototype
     /// changes neither the health nor the sprite, which only follow it as infectors merge and die.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public int Members = 1;
 
     /// <summary>

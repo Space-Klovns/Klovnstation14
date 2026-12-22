@@ -1,16 +1,12 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
-using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.Examine;
 using Content.Shared.Jittering;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Robust.Shared.Audio.Systems;
-using Robust.Shared.GameStates;
-using Robust.Shared.Player;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
@@ -55,51 +51,6 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
         entity.Comp.NextSpawn = GameTiming.CurTime + entity.Comp.SpawnInterval;
         entity.Comp.NextLay = GameTiming.CurTime + entity.Comp.CarpetLaying.Interval;
         Dirty(entity);
-    }
-
-    /// <summary>
-    /// Keeps the countdown from modified clients of players who are not shown it.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnGetStateAttempt(Entity<KsFloodGrowthComponent> entity, ref ComponentGetStateAttemptEvent args)
-    {
-        // There is no player when the state is for a replay, which records everything.
-        if (args.Player is { } player)
-            args.Cancelled |= player.AttachedEntity is not { } viewerUid || !_formSystem.CanSeeHiveInfo(viewerUid);
-    }
-
-    /// <summary>
-    /// Sends the countdowns that were kept from a player until they took over a form or a ghost.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnPlayerAttached(PlayerAttachedEvent args)
-    {
-        if (!_formSystem.CanSeeHiveInfo(args.Entity))
-            return;
-
-        var query = AllEntityQuery<KsFloodGrowthComponent>();
-        while (query.MoveNext(out var uid, out var growthComponent))
-        {
-            Dirty(uid, growthComponent);
-        }
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExamined(Entity<KsFloodGrowthComponent> entity, ref ExaminedEvent args)
-    {
-        if (!_formSystem.CanSeeHiveInfo(args.Examiner))
-            return;
-
-        using (args.PushKsGroup(nameof(KsFloodGrowthComponent), KsExaminePriority.State))
-        {
-            args.PushMarkup(entity.Comp.Hold switch
-            {
-                KsFloodSpawnHold.Offspring => Loc.GetString("ks-flood-hold-offspring"),
-                KsFloodSpawnHold.Population => Loc.GetString("ks-flood-hold-population"),
-                KsFloodSpawnHold.Crowded => Loc.GetString("ks-flood-hold-crowded"),
-                _ => Loc.GetString("ks-flood-countdown", ("seconds", GetSecondsLeft(entity))),
-            });
-        }
     }
 
     private void UpdateCarpet(Entity<KsFloodGrowthComponent> entity)

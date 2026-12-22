@@ -1,9 +1,7 @@
 using Content.Server._KS14.Flood.Forms;
-using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -15,7 +13,7 @@ namespace Content.Server._KS14.Flood.Swarm;
 /// <summary>
 /// Merges infectors into swarms, and takes members off a swarm as it is wounded.
 /// </summary>
-public sealed partial class KsFloodSwarmSystem : EntitySystem
+public sealed partial class KsFloodSwarmSystem : KsSharedFloodSwarmSystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
@@ -41,17 +39,6 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     private void OnMapInit(Entity<KsFloodSwarmComponent> entity, ref MapInitEvent args)
     {
         entity.Comp.NextMerge = _gameTiming.CurTime + entity.Comp.MergeInterval;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnExamined(Entity<KsFloodSwarmComponent> entity, ref ExaminedEvent args)
-    {
-        if (entity.Comp.Members <= 1)
-            return;
-
-        // One above State, so that the count comes before what the infector is doing.
-        using (args.PushKsGroup(nameof(KsFloodSwarmComponent), KsExaminePriority.State + 1))
-            args.PushMarkup(Loc.GetString("ks-flood-swarm-count", ("count", entity.Comp.Members)));
     }
 
     /// <summary>
@@ -163,8 +150,10 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
         SpawnRemains(entity.AsNullable());
     }
 
+    // Every change of Members ends here.
     private void UpdateAppearance(Entity<KsFloodSwarmComponent> entity)
     {
+        Dirty(entity);
         _appearanceSystem.SetData(entity, KsFloodSwarmVisuals.Second, entity.Comp.Members >= 2);
         _appearanceSystem.SetData(entity, KsFloodSwarmVisuals.Third, entity.Comp.Members >= 3);
         _appearanceSystem.SetData(entity, KsFloodSwarmVisuals.Fourth, entity.Comp.Members >= 4);

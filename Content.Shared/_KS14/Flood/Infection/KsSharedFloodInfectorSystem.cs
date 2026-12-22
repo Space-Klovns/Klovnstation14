@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.VentCrawling;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
@@ -5,6 +6,7 @@ using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
+using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Mech.Components;
 using Content.Shared.Mobs.Components;
@@ -40,6 +42,35 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private EntityQuery<MechComponent> _mechQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<SiliconLawBoundComponent> _siliconQuery = default!;
+
+    [SubscribeLocalEvent]
+    private void OnExamined(Entity<KsFloodInfectorComponent> entity, ref ExaminedEvent args)
+    {
+        // Not Host, which only the infector's own player is sent.
+        if (!LatchSystem.TryGetHost(entity, out var hostUid) || TerminatingOrDeleted(hostUid))
+            return;
+
+        using (args.PushKsGroup(nameof(KsFloodInfectorComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString(MobStateSystem.IsDead(hostUid)
+                ? "ks-flood-examine-converting"
+                : "ks-flood-examine-feeding"));
+        }
+    }
+
+    [SubscribeLocalEvent]
+    private void OnHostExamined(Entity<KsFloodHostComponent> entity, ref ExaminedEvent args)
+    {
+        if (TerminatingOrDeleted(entity.Comp.Infector) || !LatchSystem.IsLatched(entity.Comp.Infector))
+            return;
+
+        using (args.PushKsGroup(nameof(KsFloodHostComponent), KsExaminePriority.State))
+        {
+            args.PushMarkup(Loc.GetString(MobStateSystem.IsDead(entity)
+                ? "ks-flood-examine-host-dead"
+                : "ks-flood-examine-host-living"));
+        }
+    }
 
     [SubscribeLocalEvent]
     private void OnCanEnterVent(Entity<KsFloodInfectorComponent> entity, ref KsCanEnterVentEvent args)

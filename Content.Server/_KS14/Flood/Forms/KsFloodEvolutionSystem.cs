@@ -44,11 +44,12 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
     protected override void Evolve(EntityUid uid, KsFloodEvolveActionEvent args)
     {
         var previousForm = _formQuery.CompOrNull(uid);
+        var wasSpent = _formSystem.IsSpent(uid);
         // Left where it happens: the old body is about to be deleted.
         _audioSystem.PlayPvs(args.Sound, Transform(uid).Coordinates);
         _bodySystem.Replace(uid, args.Prototype, next =>
         {
-            _formSystem.SetReanimated(next, previousForm is { Reanimated: true });
+            _formSystem.SetReanimated(next, wasSpent);
 
             // An evolving body only hands on a name that it was given, not the one of the form it is leaving.
             if (_nameModifierSystem.GetBaseName(uid) != Prototype(uid)?.Name)

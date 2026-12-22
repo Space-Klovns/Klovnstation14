@@ -43,7 +43,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
                 UpdatePlacementDeadline((uid, scoutComponent));
             }
             else if ((scoutComponent.AbandonAt ??= _gameTiming.CurTime + scoutComponent.AbandonDelay) <= _gameTiming.CurTime)
-                QueueDel(uid);
+                PlaceForThem((uid, scoutComponent));
         }
     }
 
@@ -70,7 +70,8 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
     }
 
     /// <summary>
-    /// Time is up, so the overseer takes root where the picker says. The scout is deleted if the hive can no longer
+    /// Time is up, or the scout was left without a player, so the overseer takes root where the picker says. A mind the
+    /// scout still has goes with it; otherwise a ghost can take it over. The scout is deleted if the hive can no longer
     /// take a leader or there is no station, and tries again later if no place will do.
     /// </summary>
     private void PlaceForThem(Entity<KsFloodScoutComponent> entity)
@@ -82,13 +83,15 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
         }
 
         var settings = GetSiteSettings(entity.Comp);
-        entity.Comp.PlaceBy = _gameTiming.CurTime + settings.RetryInterval;
-        if (!_mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent) ||
-            !_spawnSiteSystem.TryPick(grid, settings, out var pick))
+        entity.Comp.PlaceBy = entity.Comp.AbandonAt = _gameTiming.CurTime + settings.RetryInterval;
+        if (!_spawnSiteSystem.TryPick(grid, settings, out var pick))
             return;
 
+        Entity<MindComponent>? mind = _mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent)
+            ? (mindUid, mindComponent)
+            : null;
         _transformSystem.SetCoordinates(entity, pick.Coordinates);
-        if (TryTakeRoot(entity, (mindUid, mindComponent), grid, _mapSystem.TileIndicesFor(grid, grid, pick.Coordinates)) is { } bodyUid)
+        if (TryTakeRoot(entity, mind, grid, _mapSystem.TileIndicesFor(grid, grid, pick.Coordinates)) is { } bodyUid)
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-placed-for-you"), bodyUid, bodyUid, PopupType.Large);
     }
 
@@ -114,7 +117,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
     // Laying the carpet changes the floor, so it only happens once nothing else stands in the way.
     private EntityUid? TryTakeRoot(
         Entity<KsFloodScoutComponent> entity,
-        Entity<MindComponent> mind,
+        Entity<MindComponent>? mind,
         Entity<MapGridComponent> grid,
         Vector2i tile)
     {
@@ -123,7 +126,9 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
             return null;
 
         var bodyUid = SpawnAtPosition(entity.Comp.OverseerPrototype, _mapSystem.GridTileToLocal(grid, grid, tile));
-        _mindSystem.TransferTo(mind, bodyUid, mind: mind.Comp);
+        if (mind is { } mindEntity)
+            _mindSystem.TransferTo(mindEntity, bodyUid, mind: mindEntity.Comp);
+
         QueueDel(uid);
         return bodyUid;
     }

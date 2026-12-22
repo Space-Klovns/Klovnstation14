@@ -6,6 +6,7 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Swarm;
+using Content.Shared._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.ActionBlocker;
@@ -135,7 +136,7 @@ public sealed class KsFloodInfectionTest : GameTest
             var forms = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
             while (forms.MoveNext(out var uid, out var form))
             {
-                if (!form.Reanimated)
+                if (!SEntMan.HasComponent<KsFloodSpentComponent>(uid))
                     continue;
                 found = true;
                 Assert.That(states.IsAlive(uid), Is.True);

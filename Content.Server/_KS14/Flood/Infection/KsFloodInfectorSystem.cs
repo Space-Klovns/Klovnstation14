@@ -1,11 +1,9 @@
 using Content.Server._KS14.Flood.Carrier;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Swarm;
-using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Examine;
 using Content.Shared.Mobs;
 using Content.Shared.Popups;
 
@@ -64,34 +62,6 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [SubscribeLocalEvent]
     private void OnShutdown(Entity<KsFloodInfectorComponent> entity, ref ComponentShutdown args)
         => Detach(entity);
-
-    [SubscribeLocalEvent]
-    private void OnExamined(Entity<KsFloodInfectorComponent> entity, ref ExaminedEvent args)
-    {
-        if (entity.Comp.Host is not { } hostUid || TerminatingOrDeleted(hostUid) || !LatchSystem.IsLatched(entity))
-            return;
-
-        using (args.PushKsGroup(nameof(KsFloodInfectorComponent), KsExaminePriority.State))
-        {
-            args.PushMarkup(Loc.GetString(MobStateSystem.IsDead(hostUid)
-                ? "ks-flood-examine-converting"
-                : "ks-flood-examine-feeding"));
-        }
-    }
-
-    [SubscribeLocalEvent]
-    private void OnHostExamined(Entity<KsFloodHostComponent> entity, ref ExaminedEvent args)
-    {
-        if (TerminatingOrDeleted(entity.Comp.Infector) || !LatchSystem.IsLatched(entity.Comp.Infector))
-            return;
-
-        using (args.PushKsGroup(nameof(KsFloodHostComponent), KsExaminePriority.State))
-        {
-            args.PushMarkup(Loc.GetString(MobStateSystem.IsDead(entity)
-                ? "ks-flood-examine-host-dead"
-                : "ks-flood-examine-host-living"));
-        }
-    }
 
     #endregion
 

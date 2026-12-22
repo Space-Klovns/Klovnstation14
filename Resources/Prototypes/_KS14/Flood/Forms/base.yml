@@ -17,6 +17,7 @@
       path: /Audio/_KS14/Flood/bite.ogg
       params:
         variation: 0.125
+  - type: KsFloodHiveStatus
   - type: GuideHelp
     guides:
     - KsFloodGuide
@@ -24,7 +25,7 @@
     interfaces:
       enum.KsFloodUiKey.Hive:
         type: KsFloodHiveBoundUserInterface
-        # The client validates the server's reports too, and would drop them once the viewer is dead.
+        # Dead members keep the window, and the directive checks for itself whether its sender can act.
         requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh

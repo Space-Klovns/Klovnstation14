@@ -2,9 +2,11 @@ using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Buckle;
+using Content.Shared.Examine;
 using Content.Shared.Ghost;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
@@ -33,6 +35,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<KsFloodLookComponent> _lookQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
+    [Dependency] private EntityQuery<KsFloodSpentComponent> _spentQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnHiveAction(Entity<KsFloodFormComponent> entity, ref KsFloodHiveActionEvent args)
@@ -45,6 +48,16 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     }
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
+
+    [SubscribeLocalEvent]
+    private void OnSpentExamined(Entity<KsFloodSpentComponent> entity, ref ExaminedEvent args)
+    {
+        if (!CanSeeHiveInfo(args.Examiner))
+            return;
+
+        using (args.PushKsGroup(nameof(KsFloodSpentComponent), KsExaminePriority.State))
+            args.PushMarkup(Loc.GetString("ks-flood-spent"));
+    }
 
     /// <summary>
     /// Whether something is alive and not about to be deleted.
@@ -142,8 +155,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     }
 
     /// <summary>
-    /// Gets the dead forms in reach that are of a kind that can rise again. Only the server knows whether one has
-    /// already used up its reanimation, or whether the hive has room for it.
+    /// Gets the dead forms in reach that can rise again. Only the server knows whether the hive has room for one.
     /// </summary>
     public void GetFallenFormsInReach(EntityUid uid, float range, List<Entity<KsFloodFormComponent>> fallenForms)
     {
@@ -153,7 +165,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
         foreach (var corpse in _nearbyForms)
         {
             if (corpse.Comp.RevivesAs != null && MobStateSystem.IsDead(corpse) &&
-                !EntityManager.IsQueuedForDeletion(corpse) && !_hostQuery.HasComp(corpse) &&
+                !EntityManager.IsQueuedForDeletion(corpse) && !_hostQuery.HasComp(corpse) && !IsSpent(corpse) &&
                 !ContainerSystem.IsEntityOrParentInContainer(corpse) &&
                 _interactionSystem.InRangeUnobstructed(uid, corpse.Owner, range))
                 fallenForms.Add(corpse);
@@ -164,7 +176,18 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     /// Sets whether a body has used up its one reanimation.
     /// </summary>
     public void SetReanimated(Entity<KsFloodFormComponent> entity, bool reanimated)
-        => entity.Comp.Reanimated = reanimated;
+    {
+        if (reanimated)
+            EnsureComp<KsFloodSpentComponent>(entity);
+        else
+            RemComp<KsFloodSpentComponent>(entity);
+    }
+
+    /// <summary>
+    /// Whether a body has used up its one reanimation. A client only knows if <see cref="CanSeeHiveInfo"/>.
+    /// </summary>
+    public bool IsSpent(EntityUid uid)
+        => _spentQuery.HasComp(uid);
 
     /// <summary>
     /// Sets <see cref="KsFloodFormComponent.HostBonus"/>.

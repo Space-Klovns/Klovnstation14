@@ -47,6 +47,19 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         => _latchedQuery.TryComp(uid, out var latchedComponent) && latchedComponent.LifeStage <= ComponentLifeStage.Running;
 
     /// <summary>
+    /// Finds what the infector is attached to.
+    /// </summary>
+    public bool TryGetHost(EntityUid infectorUid, out EntityUid hostUid)
+    {
+        hostUid = default;
+        if (!IsLatched(infectorUid))
+            return false;
+
+        hostUid = _latchedQuery.Comp(infectorUid).Host;
+        return true;
+    }
+
+    /// <summary>
     /// Whether the infector is attached to this host.
     /// </summary>
     public bool IsLatchedTo(EntityUid infectorUid, EntityUid hostUid)

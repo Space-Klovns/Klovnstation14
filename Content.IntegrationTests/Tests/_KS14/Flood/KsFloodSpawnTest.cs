@@ -11,7 +11,6 @@ using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Mind;
 using Content.Shared.Station;
-using Content.Shared.Station.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -109,7 +108,10 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
         {
             KsSpawnTestRoom.Lay(SEntMan, MapData.Grid, MapData.Tile.Tile, 12, 3);
             KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, MapData.Grid);
-            SEntMan.EnsureComponent<StationMemberComponent>(MapData.Grid);
+            // A real station: the census announces to whatever station the carpet is on.
+            SEntMan.System<StationSystem>().InitializeNewStation(
+                new StationConfig { StationPrototype = "StandardNanotrasenStation" },
+                new[] { MapData.Grid.Owner });
             var mindSystem = SEntMan.System<SharedMindSystem>();
             if (!mindSystem.TryGetMind(SPlayer, out _, out _))
                 mindSystem.TransferTo(mindSystem.CreateMind(ServerSession.UserId), SPlayer);
@@ -147,6 +149,44 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
         {
             Assert.That(SEntMan.EntityExists(scoutUid), Is.False);
             Assert.That(SEntMan.AllEntities<KsFloodOverseerComponent>().Count(), Is.EqualTo(1));
+        });
+    }
+
+    // Disconnecting leaves the mind on the scout; ghosting takes it away.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnAbandonedScoutIsPlaced(bool ghosted)
+    {
+        await Build();
+        var scoutUid = SPlayer;
+        var mindUid = EntityUid.Invalid;
+        var delay = TimeSpan.Zero;
+        await Server.WaitPost(() =>
+        {
+            var mindSystem = SEntMan.System<SharedMindSystem>();
+            Assert.That(mindSystem.TryGetMind(scoutUid, out mindUid, out _));
+            if (ghosted)
+                mindSystem.TransferTo(mindUid, null);
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+            var scoutComponent = SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid);
+            delay = TimeSpan.FromSeconds(3);
+#pragma warning disable RA0002 // The minute itself is tuning.
+            scoutComponent.AbandonDelay = delay;
+            scoutComponent.AbandonAt = null;
+#pragma warning restore RA0002
+        });
+
+        await RunSeconds((float)delay.TotalSeconds + 2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(scoutUid), Is.False);
+            var overseers = SEntMan.AllEntities<KsFloodOverseerComponent>().ToList();
+            Assert.That(overseers, Has.Count.EqualTo(1), "The outbreak was lost with its scout.");
+            if (ghosted)
+                Assert.That(SEntMan.HasComponent<GhostTakeoverAvailableComponent>(overseers[0]), Is.True);
+            else
+                Assert.That(SEntMan.System<SharedMindSystem>().GetMind(overseers[0]), Is.EqualTo(mindUid));
         });
     }
 }

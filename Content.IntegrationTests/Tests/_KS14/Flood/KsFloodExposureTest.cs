@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Overseer;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
@@ -34,6 +35,7 @@ public sealed class KsFloodExposureTest : GameTest
     private static readonly EntProtoId RallyMarker = "KsFloodRallyMarker";
     private static readonly EntProtoId AttackMarker = "KsFloodAttackMarker";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
+    private static readonly EntProtoId Body = "KsFloodCombat";
 
     // Only exists in the test prototypes below.
     private readonly EntProtoId _control = "KsTestFloodExposureControl";
@@ -146,13 +148,52 @@ public sealed class KsFloodExposureTest : GameTest
         TimeSpan GetSentDeadline()
             => CEntMan.GetComponent<KsFloodGrowthComponent>(CEntMan.GetEntity(growthNetEntity)).NextSpawn;
 
+        var spentNetEntity = await SpawnSpentBody();
+        bool WasSentSpent()
+            => CEntMan.HasComponent<KsFloodSpentComponent>(CEntMan.GetEntity(spentNetEntity));
+
         await Client.WaitAssertion(() =>
-            Assert.That(GetSentDeadline(), Is.EqualTo(TimeSpan.Zero), "crew were sent the countdown"));
+        {
+            Assert.That(GetSentDeadline(), Is.EqualTo(TimeSpan.Zero), "crew were sent the countdown");
+            Assert.That(WasSentSpent(), Is.False, "crew were told that the body is spent");
+        });
 
         await AttachTo(viewer);
         var deadline = SComp<KsFloodGrowthComponent>(growthUid).NextSpawn;
         Assert.That(deadline, Is.GreaterThan(TimeSpan.Zero), "precondition: the growth has a deadline");
         await Client.WaitAssertion(() =>
-            Assert.That(GetSentDeadline(), Is.EqualTo(deadline), "the countdown was not sent after the player changed bodies"));
+        {
+            Assert.That(GetSentDeadline(), Is.EqualTo(deadline), "the countdown was not sent after the player changed bodies");
+            Assert.That(WasSentSpent(), Is.True, "the spent marker was not sent after the player changed bodies");
+        });
+    }
+
+    [Test]
+    public async Task HiveInfoIsSentWhenThePlayersBodyBecomesAForm()
+    {
+        await SetUpViewer(Human);
+        var spentNetEntity = await SpawnSpentBody();
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.HasComponent<KsFloodSpentComponent>(CEntMan.GetEntity(spentNetEntity)), Is.False,
+                "crew were told that the body is spent"));
+
+        await Server.WaitPost(() => SEntMan.EnsureComponent<KsFloodFormComponent>(ServerSession.AttachedEntity!.Value));
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.HasComponent<KsFloodSpentComponent>(CEntMan.GetEntity(spentNetEntity)), Is.True));
+    }
+
+    private async Task<NetEntity> SpawnSpentBody()
+    {
+        NetEntity netEntity = default;
+        await Server.WaitPost(() =>
+        {
+            var bodyUid = SSpawnAtPosition(Body, _center);
+            SEntMan.System<KsFloodFormSystem>().SetReanimated((bodyUid, SComp<KsFloodFormComponent>(bodyUid)), true);
+            netEntity = SEntMan.GetNetEntity(bodyUid);
+        });
+        await Pair.RunTicksSync(10);
+        return netEntity;
     }
 }

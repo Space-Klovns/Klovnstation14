@@ -54,9 +54,9 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     }
 
     /// <summary>
-    /// Fills the window with the server's report on the hive.
+    /// Fills the window with what the body knows about the hive.
     /// </summary>
-    public void ShowReport(KsFloodReportMessage report)
+    public void ShowReport(KsFloodHiveReport report)
     {
         Progress.SetMessage(Loc.GetString("ks-flood-progress", ("infected", report.Infected), ("biomass", report.Biomass), ("stage", report.Stage)));
         NextStage.SetMessage(report.NextStageCarpet == 0 && report.NextStageInfections == 0

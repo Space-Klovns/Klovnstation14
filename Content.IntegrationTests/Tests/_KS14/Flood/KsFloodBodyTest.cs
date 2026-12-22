@@ -6,6 +6,7 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server._KS14.Flood.Swarm;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Speech.Components;
+using Content.Shared._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
@@ -267,7 +268,7 @@ public sealed class KsFloodBodyTest : GameTest
             var wounds = damage.GetPositiveDamage((stalkerUid, SComp<DamageableComponent>(stalkerUid))).GetTotal();
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(formComponent.Reanimated, Is.True, "Evolving let the body be reanimated again.");
+                Assert.That(SEntMan.HasComponent<KsFloodSpentComponent>(stalkerUid), Is.True, "Evolving let the body be reanimated again.");
                 Assert.That(SEntMan.System<NameModifierSystem>().GetBaseName(stalkerUid), Is.EqualTo("Ivan"));
                 Assert.That(thresholds.GetThresholdForState(stalkerUid, MobState.Dead), Is.EqualTo(expected),
                     "The converted player's extra health was lost.");

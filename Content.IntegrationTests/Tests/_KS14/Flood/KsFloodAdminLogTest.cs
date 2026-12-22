@@ -10,7 +10,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
 [TestFixture]
-[TestOf(typeof(KsFloodHiveUiSystem))]
+[TestOf(typeof(KsSharedFloodHiveStatusSystem))]
 public sealed class KsFloodAdminLogTest : GameTest
 {
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.

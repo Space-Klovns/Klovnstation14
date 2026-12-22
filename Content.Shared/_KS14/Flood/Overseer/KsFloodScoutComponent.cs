@@ -11,13 +11,13 @@ namespace Content.Shared._KS14.Flood.Overseer;
 public sealed partial class KsFloodScoutComponent : Component
 {
     /// <summary>
-    /// When a scout without a player is deleted.
+    /// When the overseer is placed for a scout without a player.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan? AbandonAt;
 
     /// <summary>
-    /// How long a scout can be without a player before it is deleted.
+    /// How long a scout can be without a player before the overseer is placed for it.
     /// </summary>
     [DataField]
     public TimeSpan AbandonDelay = TimeSpan.FromMinutes(1);

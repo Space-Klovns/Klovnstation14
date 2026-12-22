@@ -7,6 +7,7 @@ using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Actions;
@@ -101,9 +102,16 @@ public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
         await RunTicks(15);
         await Client.WaitAssertion(() => Assert.That(CountPopups("ks-flood-refused-carpet"), Is.EqualTo(1)));
 
-        // Only the server knows the hive's stage.
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        // The player's body has been told the hive's stage, so its client refuses that too.
+        await Server.WaitPost(() =>
+        {
+            SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.System<KsFloodHiveSystem>().RequestCensus();
+        });
         await RunTicks(15);
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.GetComponent<KsFloodHiveStatusComponent>(CPlayer).Report, Is.Not.Null,
+                "precondition: the client has the report"));
         var stage = 0;
         await Server.WaitPost(() =>
         {
@@ -111,7 +119,9 @@ public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
             stage = actions.GetActions(SPlayer).Select(a => actions.GetEvent(a.Owner)).OfType<KsFloodEvolveActionEvent>()
                 .Single(ev => ev.Prototype.Id == "KsFloodStalker").MinimumStage;
         });
-        await RequestAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsFloodStalker" });
+        await PredictAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsFloodStalker" }, _ =>
+            Assert.That(CountPopups("ks-flood-refused-stage", ("stage", stage)), Is.EqualTo(1)));
+        await RunTicks(15);
         await Client.WaitAssertion(() =>
             Assert.That(CountPopups("ks-flood-refused-stage", ("stage", stage)), Is.EqualTo(1)));
         await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(SPlayer), Is.True));

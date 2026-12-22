@@ -23,7 +23,7 @@ Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 
 Every Flood sound is made with `KsFloodSounds`, or `variation: 0.125` in YAML, so that it varies noticeably in pitch. Forms and structures answer a hit with wet squelches and a puff of spores (`KsImpactSurface` material `KsFloodFlesh`, shots only), and forms bleed ichor. Order cues go only to the overseer and the Flood players around it.
 
-Where an outbreak starts is chosen, not rolled: `_KS14/SpawnPicker` finds a place crew can reach but are not watching, so the start is fair on any map without mapping. Security and command are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout still chooses where to place the overseer, under the same rules at shorter range, and it is placed for them when time runs out.
+Where an outbreak starts is chosen, not rolled: `_KS14/SpawnPicker` finds a place crew can reach but are not watching, so the start is fair on any map without mapping. Security and command are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout still chooses where to place the overseer, under the same rules at shorter range, and it is placed for them when time runs out, or when the scout has been without a player for a while; with no mind left to move into it, a ghost can take it over.
 
 ## Why it works this way
 
@@ -33,7 +33,7 @@ Where an outbreak starts is chosen, not rolled: `_KS14/SpawnPicker` finds a plac
 - **Players keep a body.** A player whose infector form is consumed takes over an empty new body.
 - **Only a normal death ruptures a carrier.** Gibbing or destroying it outright releases nothing, deliberately.
 - **Abilities are predicted where possible**, with a reason shown on refusal. The client only predicts cooldowns for evolving and spawning: it never replaces a player or their mind, and hive-wide checks such as population limits stay on the server.
-- **Hive information is kept from players outside the hive.**
+- **Hive information is kept from players outside the hive.** The hive entity stays on the server. A member's own player holds a copy of its numbers and directive (`KsFloodHiveStatusComponent`), so the window is predicted; growth countdowns and spent bodies go to the Flood and ghosts (`KsFloodHiveInfoSystem`). Latches and swarm sizes go to everyone, as anyone can examine them. A growth shows its countdown by swelling, only to those who have it.
 - **AI is separate from the abilities.** AI coordination is advisory; a player-controlled form decides its own actions.
 - **AI prefers guns, then grenades, then strong melee weapons**, and falls back on its natural attacks.
 - **Only idle AI constructors convert walls**, and only ordinary station walls. Reinforced walls are immune.

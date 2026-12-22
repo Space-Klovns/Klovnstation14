@@ -32,12 +32,6 @@ public sealed partial class KsFloodFormComponent : Component
     public EntProtoId? RevivesAs;
 
     /// <summary>
-    /// Whether this body has used up the one time that it can be reanimated.
-    /// </summary>
-    [DataField]
-    public bool Reanimated;
-
-    /// <summary>
     /// Whether this body belongs to a converted player and has the extra health. Evolving keeps it.
     /// </summary>
     [DataField]

@@ -1,6 +1,5 @@
 using System.Linq;
 using System.Text;
-using Content.Client._KS14.Flood.Biomass;
 using Content.Client._KS14.Flood.Hive;
 using Content.Client._KS14.Flood.Labels;
 using Content.Client._KS14.Flood.Overseer;
@@ -24,12 +23,13 @@ using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Localization;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
 [TestFixture]
-[TestOf(typeof(KsFloodHiveUiSystem))]
+[TestOf(typeof(KsSharedFloodHiveStatusSystem))]
 public sealed class KsFloodHiveUiTest : InteractionTest
 {
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
@@ -73,18 +73,16 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     [Test]
     public async Task PanelShowsTheHiveAsSoonAsItOpens()
     {
-        await SetOpen(true);
+        await Server.WaitPost(() => SEntMan.System<KsFloodHiveSystem>().RequestCensus());
+        await RunTicks(10);
+        await Server.WaitPost(() => SEntMan.System<SharedUserInterfaceSystem>().OpenUi(SPlayer, KsFloodUiKey.Hive, SPlayer));
 
-        // Wait for a count, so that the next periodic one is most of an interval away.
-        for (var attempt = 0; attempt < 100 && Counts().Length == 0; attempt++)
+        var windows = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsFloodHiveWindow>();
+        for (var attempt = 0; attempt < 100 && !windows.Any(); attempt++)
             await RunTicks(1);
 
-        Assert.That(Counts(), Is.Not.Empty, "The panel got no report at all.");
-
-        await SetOpen(false);
-        await SetOpen(true);
         await Client.WaitAssertion(() =>
-            Assert.That(Counts(), Is.Not.Empty, "A hive panel should not be blank until the next census."));
+            Assert.That(Counts(), Is.Not.Empty, "The panel was blank when it opened."));
     }
 
     [Test]
@@ -180,26 +178,49 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     }
 
     [Test]
-    public async Task DirectiveWithinTheCooldownIsAnswered()
+    public async Task DirectiveIsPredictedAndTheCooldownAnswered()
     {
-        await SetOpen(true);
-        await Client.WaitPost(() =>
-        {
-            var userInterfaceSystem = CEntMan.System<SharedUserInterfaceSystem>();
-            var playerUid = ClientSession!.AttachedEntity!.Value;
-            foreach (var text in new[] { "first", "second" })
-                userInterfaceSystem.ClientSendUiMessage(playerUid, KsFloodUiKey.Hive, new KsFloodDirectiveMessage(text));
-        });
+        await Server.WaitPost(() => SEntMan.System<KsFloodHiveSystem>().RequestCensus());
         await RunTicks(10);
+        await SetOpen(true);
+
+        foreach (var text in new[] { "first", "second" })
+        {
+            await Client.WaitPost(() => Window().FindControl<LineEdit>("Input").Text = text);
+            await PressSubmit();
+        }
+
+        // No ticks have run since, so the server has had neither.
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().Directive, Is.Not.EqualTo("first")));
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Window().FindControl<RichTextLabel>("Directive").GetMessage(), Is.EqualTo("first"));
+            Assert.That(CountCooldownPopups(), Is.EqualTo(1), "A directive dropped by the cooldown should say so.");
+        });
+        await RunTicks(15);
 
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().Directive, Is.EqualTo("first")));
-        await Client.WaitAssertion(() =>
+        await Client.WaitAssertion(() => Assert.That(CountCooldownPopups(), Is.EqualTo(1)));
+    }
+
+    private int CountCooldownPopups()
+    {
+        var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-directive-cooldown");
+        return CEntMan.System<PopupSystem>().WorldLabels.Where(label => label.Text.StartsWith(expected)).Sum(label => label.Repeats);
+    }
+
+    private async Task PressSubmit()
+    {
+        var button = Window().FindControl<Button>("Submit");
+        foreach (var state in new[] { BoundKeyState.Down, BoundKeyState.Up })
         {
-            var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-directive-cooldown");
-            Assert.That(CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text),
-                Has.Some.StartsWith(expected), "A directive dropped by the cooldown should say so.");
-        });
+            var position = new ScreenCoordinates(button.GlobalPixelPosition + button.PixelSize / 2,
+                button.Window?.Id ?? default);
+            await Client.DoGuiEvent(button, new GUIBoundKeyEventArgs(EngineKeyFunctions.UIClick, state, position, default,
+                position.Position / button.UIScale - button.GlobalPosition, position.Position - button.GlobalPixelPosition));
+        }
     }
 
     [Test]
@@ -298,7 +319,6 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             string[] markers =
             [
                 KsFloodOrderOverlay.ViewMarker, MarkerLabel(RallyMarker), MarkerLabel(AttackMarker),
-                KsFloodGrowthTimerOverlay.HeldTimer,
             ];
             foreach (var rune in string.Concat(markers).EnumerateRunes())
             {
