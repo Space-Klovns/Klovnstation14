@@ -82,7 +82,7 @@
       operator: !type:KsFloodReadyWeaponOperator
   - tasks:
     - !type:HTNCompoundTask
-      task: KsFloodOrderedAttack
+      task: MoveToCoordinatesCompound
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodFindWeapon
@@ -91,7 +91,7 @@
       minimum: 3
     tasks:
     - !type:HTNCompoundTask
-      task: MeleeCombatCompound
+      task: RangedCombatCompound
   - preconditions:
     - !type:KsFloodWeaponPrecondition
       minimum: 2
@@ -101,13 +101,9 @@
     tasks:
     - !type:HTNCompoundTask
       task: KsFloodGrenadeAttack
-  - preconditions:
-    - !type:KsFloodWeaponPrecondition
-      minimum: 2
-      invert: true
-    tasks:
+  - tasks:
     - !type:HTNCompoundTask
-      task: RangedCombatCompound
+      task: KsFloodOrderedAttack
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
@@ -288,3 +284,30 @@
       - !type:CoordinatesInRangePrecondition
         targetKey: FloodGuardPosition
         rangeKey: MovementRangeClose
+
+# Constructors can convert existing ordinary walls only when they have no orders or combat task.
+- type: htnCompound
+  id: KsFloodConstructorAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodConvertibleWalls
+        key: FloodWallTarget
+        keyCoordinates: FloodWallCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FloodWallCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: false
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodConvertWallOperator
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound

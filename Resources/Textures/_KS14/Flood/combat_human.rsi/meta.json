@@ -1,7 +1,7 @@
 {
   "version": 1,
   "license": "CC-BY-SA-3.0",
-  "copyright": "Taken from SurfShack13 at https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/icons/mob/flood/flood_combat_human.dmi",
+  "copyright": "Taken from SurfShack13 at https://github.com/305MISTERWORLDWIDE/SurfShack13/blob/1a09c8f49a888534bf20d723862a4330e9fc5b7f/icons/mob/flood/flood_combat_human.dmi; abomination states originally from HaloSpaceStation13 (https://github.com/HaloSpaceStation/HaloSpaceStation13/blob/alpha/code/modules/halo/flood/flood_combat_human.dmi).",
   "size": {
     "x": 32,
     "y": 32
@@ -13,6 +13,13 @@
     },
     {
       "name": "nudist_dead"
+    },
+    {
+      "name": "abomination",
+      "directions": 4
+    },
+    {
+      "name": "abomination_dead"
     }
   ]
 }
