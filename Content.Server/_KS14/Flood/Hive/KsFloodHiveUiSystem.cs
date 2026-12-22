@@ -1,5 +1,6 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
@@ -25,7 +26,7 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
     {
-        if (args.Actor != entity.Owner || entity.Comp.Form != KsFloodFormKind.Overseer || !IsViewing(entity) ||
+        if (args.Actor != entity.Owner || !HasComp<KsFloodOverseerComponent>(entity) || !IsViewing(entity) ||
             // The panel skips input validation, so that dead members get reports.
             !_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner) ||
             !IsValidDirective(args.Text))

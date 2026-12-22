@@ -1,6 +1,8 @@
 using System.Linq;
 using System.Text;
+using Content.Client._KS14.Flood.Biomass;
 using Content.Client._KS14.Flood.Hive;
+using Content.Client._KS14.Flood.Labels;
 using Content.Client._KS14.Flood.Overseer;
 using Content.Client.Popups;
 using Content.IntegrationTests.Tests.Interaction;
@@ -211,11 +213,11 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             var font = new VectorFont(
-                Client.ResolveDependency<IResourceCache>().GetResource<FontResource>(KsFloodOverlay.FontPath), 11);
+                Client.ResolveDependency<IResourceCache>().GetResource<FontResource>(KsFloodLabelOverlay.FontPath), 11);
             string[] markers =
             [
-                KsFloodOverlay.ViewMarker, KsFloodOverlay.RallyMarker, KsFloodOverlay.AttackMarker,
-                KsFloodOverlay.HeldTimer,
+                KsFloodOrderOverlay.ViewMarker, KsFloodOrderOverlay.RallyMarker, KsFloodOrderOverlay.AttackMarker,
+                KsFloodGrowthTimerOverlay.HeldTimer,
             ];
             foreach (var rune in string.Concat(markers).EnumerateRunes())
             {

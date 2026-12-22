@@ -3,7 +3,6 @@ using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Buckle;
-using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Robust.Shared.Map.Components;
@@ -12,7 +11,7 @@ using Robust.Shared.Timing;
 namespace Content.Shared._KS14.Flood.Overseer;
 
 /// <summary>
-/// Moves overseer and scout views, and handles their actions.
+/// Moves overseer and scout views, and handles the overseer's view action.
 /// </summary>
 public abstract partial class KsSharedFloodViewSystem : EntitySystem
 {
@@ -25,13 +24,6 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
-
-    [SubscribeLocalEvent]
-    private void OnViewInteract(Entity<KsFloodViewComponent> entity, ref InteractionAttemptEvent args)
-    {
-        if (entity.Comp.Scouting)
-            args.Cancelled = true;
-    }
 
     // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
@@ -51,13 +43,6 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-carpet"));
         else
             args.Handled = StartView(entity);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnPlaceAction(Entity<KsFloodViewComponent> entity, ref KsFloodPlaceActionEvent args)
-    {
-        if (entity.Comp.Scouting && !args.Handled && args.Performer == entity.Owner && !EntityManager.IsQueuedForDeletion(entity.Owner))
-            args.Handled = PlaceOverseer(entity);
     }
 
     /// <summary>
@@ -90,11 +75,6 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Crew outside the client's PVS still count, so only the server can approve a site.
-    /// </summary>
-    protected virtual bool PlaceOverseer(Entity<KsFloodViewComponent> entity) => false;
-
-    /// <summary>
     /// Whether this side steps a view. A client only predicts its own: another player's would run ahead of the server.
     /// </summary>
     protected virtual bool StepsView(EntityUid viewUid) => true;
@@ -123,7 +103,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
             if (step == default)
                 continue;
 
-            if (viewComponent.Scouting)
+            if (!viewComponent.CarpetOnly)
             {
                 if (!MapSystem.TryGetTileRef(gridUid, gridComponent, tile + step, out var next) || next.Tile.IsEmpty)
                     continue;

@@ -17,7 +17,8 @@
     actions:
     - KsFloodActionPlace
   - type: KsFloodView
-    scouting: true
+    carpetOnly: false
+  - type: KsFloodScout
 
 - type: entity
   parent: BaseAction

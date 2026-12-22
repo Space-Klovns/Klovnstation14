@@ -1,6 +1,7 @@
 using Content.Server.NPC;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Interaction;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
@@ -72,8 +73,7 @@ public sealed partial class KsFloodCoordinationSystem
     }
 
     private bool IsLeader(EntityUid uid)
-        => TryComp<KsFloodFormComponent>(uid, out var formComponent) &&
-           formComponent.Form == KsFloodFormKind.Overseer && _mobStateSystem.IsAlive(uid);
+        => HasComp<KsFloodOverseerComponent>(uid) && _mobStateSystem.IsAlive(uid);
 
     private bool IsGuardAnchor(Entity<KsFloodAssignmentComponent> entity, EntityUid gridUid, EntityUid anchorUid)
         => !TerminatingOrDeleted(anchorUid) && !EntityManager.IsQueuedForDeletion(anchorUid) &&

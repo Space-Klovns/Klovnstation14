@@ -1,5 +1,4 @@
 using Content.Server._KS14.Flood.Forms;
-using Content.Server._KS14.Flood.Overseer;
 using Content.Server.Ghost.Roles;
 using Content.Server.Ghost.Roles.Components;
 using Content.Shared._KS14.Flood.Forms;
@@ -26,7 +25,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
-    [Dependency] private KsFloodViewSystem _viewSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -84,17 +82,17 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         if (IsRecovering())
             return false;
 
-        var viewQuery = EntityQueryEnumerator<KsFloodViewComponent>();
-        while (viewQuery.MoveNext(out var viewUid, out var viewComponent))
+        var scoutQuery = EntityQueryEnumerator<KsFloodScoutComponent>();
+        while (scoutQuery.MoveNext(out var scoutUid, out _))
         {
-            if (viewComponent.Scouting && viewUid != claimantUid && !EntityManager.IsQueuedForDeletion(viewUid))
+            if (scoutUid != claimantUid && !EntityManager.IsQueuedForDeletion(scoutUid))
                 return false;
         }
 
-        var formQuery = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (formQuery.MoveNext(out var formUid, out var formComponent))
+        var overseerQuery = EntityQueryEnumerator<KsFloodOverseerComponent>();
+        while (overseerQuery.MoveNext(out var overseerUid, out _))
         {
-            if (formComponent.Form == KsFloodFormKind.Overseer && _mobStateSystem.IsAlive(formUid))
+            if (_mobStateSystem.IsAlive(overseerUid))
                 return false;
         }
 
@@ -149,22 +147,17 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMobStateChanged(Entity<KsFloodFormComponent> entity, ref MobStateChangedEvent args)
     {
-        if (entity.Comp.Form != KsFloodFormKind.Overseer || args.NewMobState != MobState.Dead)
-            return;
-
-        if (TryComp<KsFloodOverseerComponent>(entity, out var overseerComponent))
-            _viewSystem.EndView((entity.Owner, overseerComponent));
-
-        LoseOverseer();
+        if (args.NewMobState == MobState.Dead && HasComp<KsFloodOverseerComponent>(entity))
+            LoseOverseer();
     }
 
     // An overseer gibbed or deleted while alive never dies, and must still cost the hive. One that is already dead
     // has been paid for. Not on shutdown: by then the entity has left its map.
     [SubscribeLocalEvent]
-    private void OnTerminating(Entity<KsFloodFormComponent> entity, ref EntityTerminatingEvent args)
+    private void OnTerminating(Entity<KsFloodOverseerComponent> entity, ref EntityTerminatingEvent args)
     {
         // A map being deleted takes its overseer with it, above all in round cleanup, which must not spawn a hive.
-        if (entity.Comp.Form != KsFloodFormKind.Overseer || _mobStateSystem.IsDead(entity) ||
+        if (_mobStateSystem.IsDead(entity) ||
             Transform(entity).MapUid is not { } mapUid || TerminatingOrDeleted(mapUid))
             return;
 
