@@ -1,6 +1,5 @@
 using Content.Client.UserInterface.Controls;
 using Content.Client._KS14.Tgui;
-using Robust.Client.Graphics;
 using Content.Shared.Actions.Components;
 using Robust.Shared.Prototypes;
 using Content.Shared._KS14.Flood.Forms;
@@ -28,9 +27,8 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
         RobustXamlLoader.Load(this);
         IoCManager.InjectDependencies(this);
         KsTheme = KsTguiWindowTheme.Flood;
-        // Keep the Flood palette even under the alternative Baron UI style.
-        HiveBackground.PanelOverride = new StyleBoxFlat(KsTguiThemePalette.Flood.Base);
         Input.IsValid = value => value.Length <= KsFloodDirectiveMessage.MaxLength;
+        Input.OnTextEntered += args => Submitted?.Invoke(args.Text);
         Submit.OnPressed += _ => Submitted?.Invoke(Input.Text);
     }
 
@@ -53,7 +51,7 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
             KsFloodFormKind.Infector => Loc.GetString("ks-flood-help-infector"),
             KsFloodFormKind.Juggernaut => Loc.GetString("ks-flood-help-juggernaut"),
             _ => Loc.GetString("ks-flood-help-combat"),
-        }, Color.FromHex("#F7DC4B"));
+        });
     }
 
     public void ShowReport(KsFloodReportMessage report)

@@ -141,7 +141,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
     private void TakeCensus()
     {
         var (living, units, infectors) = CountForms();
-        var stationCarpet = new Dictionary<EntityUid, KsFloodStationCarpet>();
+        var stationCarpet = new Dictionary<EntityUid, EntityUid>();
         var carpet = CountCarpet(stationCarpet);
         RaiseStage(carpet);
 
@@ -181,7 +181,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         return (living, units, infectors);
     }
 
-    private int CountCarpet(Dictionary<EntityUid, KsFloodStationCarpet> stationCarpet)
+    private int CountCarpet(Dictionary<EntityUid, EntityUid> stationCarpet)
     {
         var total = 0;
         var query = EntityQueryEnumerator<KsFloodCarpetComponent, TransformComponent>();
@@ -191,11 +191,8 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
                 continue;
 
             total++;
-            if (_stationSystem.GetOwningStation(uid, transformComponent) is not { } stationUid)
-                continue;
-
-            var count = stationCarpet.GetValueOrDefault(stationUid).Count + 1;
-            stationCarpet[stationUid] = new KsFloodStationCarpet(uid, count);
+            if (_stationSystem.GetOwningStation(uid, transformComponent) is { } stationUid)
+                stationCarpet.TryAdd(stationUid, uid);
         }
 
         return total;

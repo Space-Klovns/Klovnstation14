@@ -9,6 +9,12 @@ public enum KsFloodUiKey : byte
 }
 
 /// <summary>
+/// Sent by a hive panel that has just opened, so that it is not blank until the next count of the hive.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsFloodReportRequestMessage : BoundUserInterfaceMessage;
+
+/// <summary>
 /// Sent by an overseer's hive panel to replace the directive every member reads.
 /// </summary>
 [Serializable, NetSerializable]

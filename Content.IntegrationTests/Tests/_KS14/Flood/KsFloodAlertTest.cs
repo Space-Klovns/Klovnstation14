@@ -1,0 +1,74 @@
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Flood.Hive;
+using Content.Shared.Maps;
+using Content.Server.Station.Systems;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.Flood;
+
+[TestFixture]
+[TestOf(typeof(KsFloodAlertSystem))]
+public sealed class KsFloodAlertTest : GameTest
+{
+    private static readonly EntProtoId Carpet = "KsFloodFloor";
+
+    private const string StationMapId = "KsFloodAlertTestStationMap";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: [ BaseStation, BaseStationAlertLevels ]
+  id: KsFloodAlertTestStation
+  categories: [ HideSpawnMenu ]
+
+- type: gameMap
+  id: {StationMapId}
+  minPlayers: 0
+  mapName: {StationMapId}
+  mapPath: /Maps/Test/empty.yml
+  stations:
+    Station:
+      mapNameTemplate: {StationMapId}
+      stationProto: KsFloodAlertTestStation
+      components: []
+";
+
+    [Test]
+    public async Task StationWithAnyCarpetIsToldTheHiveWideStage()
+    {
+        var stationMap = await Pair.CreateTestMap();
+        var wildMap = await Pair.CreateTestMap();
+        EntityUid stationUid = default;
+        await Server.WaitPost(() =>
+        {
+            var stationConfig = SProtoMan.Index<GameMapPrototype>(StationMapId).Stations["Station"];
+            stationUid = SEntMan.System<StationSystem>()
+                .InitializeNewStation(stationConfig, [stationMap.Grid.Owner], "Test Station");
+
+            SSpawnAtPosition(Carpet, stationMap.GridCoords);
+
+            // The carpet that reaches the first stage grows away from any station.
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var needed = SEntMan.System<KsFloodHiveSystem>().GetState().Stages[0].Carpet;
+            for (var i = 0; i < needed; i++)
+            {
+                var tile = new Vector2i(i, 0);
+                mapSystem.SetTile(wildMap.Grid, tile, wildMap.Tile.Tile);
+                SSpawnAtPosition(Carpet, mapSystem.GridTileToLocal(wildMap.Grid, wildMap.Grid.Comp, tile));
+            }
+        });
+
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.TryGetComponent<KsFloodStationAlertComponent>(stationUid, out var alert), Is.True,
+                "A station with any carpet should get the hive's alert.");
+            Assert.That(alert!.AnnouncedStage, Is.EqualTo(SEntMan.System<KsFloodHiveSystem>().GetState().Stage));
+        });
+    }
+}

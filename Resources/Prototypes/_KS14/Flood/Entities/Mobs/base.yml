@@ -10,6 +10,8 @@
     interfaces:
       enum.KsFloodUiKey.Hive:
         type: KsFloodHiveBoundUserInterface
+        # The client validates the server's reports too, and would drop them once the viewer is dead.
+        requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh
   - type: FireVisuals

@@ -6,15 +6,18 @@ namespace Content.Client._KS14.Flood.Hive;
 
 public sealed partial class KsFloodHiveBoundUserInterface(EntityUid owner, Enum uiKey) : BoundUserInterface(owner, uiKey)
 {
-    [Dependency] private IEntityManager _entities = default!;
     private KsFloodHiveWindow? _window;
 
     protected override void Open()
     {
         base.Open();
         _window = this.CreateWindow<KsFloodHiveWindow>();
-        _window.SetForm(_entities.GetComponent<KsFloodFormComponent>(Owner).Form);
+        if (EntMan.TryGetComponent<KsFloodFormComponent>(Owner, out var formComponent))
+            _window.SetForm(formComponent.Form);
+
         _window.Submitted += text => SendMessage(new KsFloodDirectiveMessage(text));
+        // Asked from here, as a report sent before this window exists would be lost.
+        SendMessage(new KsFloodReportRequestMessage());
     }
 
     protected override void ReceiveMessage(BoundUserInterfaceMessage message)

@@ -1,28 +1,30 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Database;
-using Content.Shared.Mobs.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Hive;
 
 /// <summary>
-/// Keeps open hive panels up to date, and takes the overseer's directive from them.
+/// Keeps open hive panels up to date, those of dead members included, and takes the overseer's directive from them.
 /// </summary>
 public sealed partial class KsFloodHiveUiSystem : EntitySystem
 {
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
     [SubscribeLocalEvent]
     private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
     {
         if (args.Actor != entity.Owner || entity.Comp.Form != KsFloodFormKind.Overseer || !IsViewing(entity) ||
+            // The panel skips input validation, so that dead members get reports.
+            !_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner) ||
             _gameTiming.CurTime < _hiveSystem.GetState().NextDirective || !IsValidDirective(args.Text))
             return;
 
@@ -32,6 +34,13 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
         _adminLogger.Add(LogType.Chat, LogImpact.Low,
             $"{ToPrettyString(entity.Owner):actor} set the Flood directive to: {hive.Comp.Directive}");
         _hiveSystem.RequestCensus();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnReportRequest(Entity<KsFloodFormComponent> entity, ref KsFloodReportRequestMessage args)
+    {
+        if (args.Actor == entity.Owner)
+            _hiveSystem.RequestCensus();
     }
 
     [SubscribeLocalEvent]
@@ -50,7 +59,7 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     }
 
     private bool IsViewing(EntityUid uid)
-        => !EntityManager.IsQueuedForDeletion(uid) && _mobStateSystem.IsAlive(uid) &&
+        => !EntityManager.IsQueuedForDeletion(uid) &&
            _userInterfaceSystem.IsUiOpen(uid, KsFloodUiKey.Hive, uid);
 
     // The text comes from a client, which can send null whatever the field's type says.

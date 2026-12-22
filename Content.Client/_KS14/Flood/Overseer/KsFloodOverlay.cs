@@ -6,7 +6,9 @@ using Content.Shared._KS14.Flood.Overseer;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
+using Robust.Client.UserInterface;
 using Robust.Shared.Map;
+using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Flood.Overseer;
 
@@ -16,11 +18,18 @@ namespace Content.Client._KS14.Flood.Overseer;
 /// </summary>
 public sealed partial class KsFloodOverlay : Overlay
 {
+    public const string ViewMarker = "◊";
+    public const string RallyMarker = "○";
+    public const string AttackMarker = "×";
+    public const string HeldTimer = "II";
+    public static readonly ResPath FontPath = new("/Fonts/NotoSans/NotoSans-Regular.ttf");
+
     [Dependency] private IEntityManager _entities = default!;
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
     [Dependency] private IResourceCache _resources = default!;
+    [Dependency] private IUserInterfaceManager _userInterfaceManager = default!;
 
     private readonly List<(Vector2 Position, string Label, Color Color)> _visible = [];
     private readonly Dictionary<int, string> _labels = new();
@@ -48,7 +57,7 @@ public sealed partial class KsFloodOverlay : Overlay
             var position = Vector2.Transform(point.Position, matrix);
             if (growth.Hold != KsFloodSpawnHold.None)
             {
-                _visible.Add((position, "II", Color.Orange));
+                _visible.Add((position, HeldTimer, Color.Orange));
                 continue;
             }
 
@@ -65,12 +74,12 @@ public sealed partial class KsFloodOverlay : Overlay
             while (eyes.MoveNext(out var eye, out var view))
             {
                 if (!view.Scouting)
-                    AddMarker(args, eye, matrix, "◇", Color.LightGreen);
+                    AddMarker(args, eye, matrix, ViewMarker, Color.LightGreen);
             }
 
             var orders = _entities.EntityQueryEnumerator<KsFloodOrderMarkerComponent>();
             while (orders.MoveNext(out var marker, out var order))
-                AddMarker(args, marker, matrix, order.Attack ? "×" : "◎", order.Attack ? Color.Red : Color.Yellow);
+                AddMarker(args, marker, matrix, order.Attack ? AttackMarker : RallyMarker, order.Attack ? Color.Red : Color.Yellow);
         }
 
         return _visible.Count > 0;
@@ -80,19 +89,20 @@ public sealed partial class KsFloodOverlay : Overlay
     {
         var point = _transform.GetMapCoordinates(uid);
         if (point.MapId == args.MapId && args.WorldBounds.Contains(point.Position))
-            _visible.Add((Vector2.Transform(point.Position, matrix) + new Vector2(0, 20), label, color));
+            _visible.Add((Vector2.Transform(point.Position, matrix) + new Vector2(0, 20) * _userInterfaceManager.RootControl.UIScale, label, color));
     }
 
     protected override void Draw(in OverlayDrawArgs args)
     {
-        _font ??= new VectorFont(_resources.GetResource<FontResource>("/Fonts/NotoSans/NotoSans-Regular.ttf"), 11);
+        _font ??= new VectorFont(_resources.GetResource<FontResource>(FontPath), 11);
         var handle = args.ScreenHandle;
+        var uiScale = _userInterfaceManager.RootControl.UIScale;
         foreach (var (position, label, color) in _visible)
         {
-            var size = handle.GetDimensions(_font, label, 1f);
-            var start = position - new Vector2(size.X / 2f, size.Y + 14f);
-            handle.DrawString(_font, start + Vector2.One, label, Color.Black);
-            handle.DrawString(_font, start, label, color);
+            var size = handle.GetDimensions(_font, label, uiScale);
+            var start = position - new Vector2(size.X / 2f, size.Y + 14f * uiScale);
+            handle.DrawString(_font, start + Vector2.One * uiScale, label, uiScale, Color.Black);
+            handle.DrawString(_font, start, label, uiScale, color);
         }
     }
 }
