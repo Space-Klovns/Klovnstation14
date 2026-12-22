@@ -23,6 +23,22 @@
       operator: !type:SetNullOperator
         key: FollowTarget
 
+# For an ordered target out of sight: go to where it was ordered or last seen. Once there, the form carries on as usual
+# until it shows.
+- type: htnCompound
+  id: KsFloodOrderedApproach
+  branches:
+  - preconditions:
+    - !type:CoordinatesNotInRangePrecondition
+      targetKey: KsFloodOrderedCoordinates
+      rangeKey: MeleeRange
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodOrderedCoordinates
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+
 - type: htnCompound
   id: KsFloodOrderedAttack
   branches:
@@ -32,3 +48,6 @@
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedTargetAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedApproach

@@ -72,6 +72,14 @@
     openTimeTwo: 0.2
     openingAnimationTime: 1.2
     closingAnimationTime: 1.2
+    openSound:
+      collection: KsFloodDoorSlosh
+      params:
+        pitch: 0.45
+    closeSound:
+      collection: KsFloodDoorSlosh
+      params:
+        pitch: 0.45
   - type: Occluder
   - type: BlockWeather
   - type: KsFloodDoor

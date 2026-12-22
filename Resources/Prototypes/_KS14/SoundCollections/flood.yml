@@ -1,0 +1,8 @@
+- type: soundCollection
+  id: KsFloodDoorSlosh
+  files:
+  - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh1.ogg
+  - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh2.ogg
+  - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh3.ogg
+  - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh4.ogg
+  - /Audio/_KS14/Handling/reagent_containers/default/default_liquid_slosh5.ogg

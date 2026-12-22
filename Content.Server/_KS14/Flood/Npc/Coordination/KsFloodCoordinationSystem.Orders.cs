@@ -1,24 +1,33 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared._KS14.Planet;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 public sealed partial class KsFloodCoordinationSystem
 {
+    [Dependency] private KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private HTNSystem _htnSystem = default!;
     [Dependency] private EntityQuery<KsFloodOrderedComponent> _orderedQuery = default!;
     [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
 
     /// <summary>
+    /// Blackboard key for where an attack order's target was when ordered, or last seen since.
+    /// </summary>
+    public const string OrderedCoordinatesKey = "KsFloodOrderedCoordinates";
+
+    /// <summary>
     /// Has an autonomous form attack someone, in place of whatever it was asked to do before.
     /// </summary>
-    public void OrderAttack(EntityUid uid, NPCBlackboard board, KsFloodOverseerComponent overseerComponent, EntityUid targetUid)
+    public void OrderAttack(EntityUid uid, NPCBlackboard board, KsFloodOverseerComponent overseerComponent, EntityUid targetUid, EntityCoordinates coordinates)
     {
         AbandonPlan(uid);
         board.Remove<EntityCoordinates>(NPCBlackboard.FollowTarget);
         _npcSystem.SetBlackboard(uid, NPCBlackboard.CurrentOrderedTarget, targetUid);
+        // Held relative to the grid or map, so that it does not follow anything the target is riding.
+        _npcSystem.SetBlackboard(uid, OrderedCoordinatesKey, _transformSystem.GetMoverCoordinates(coordinates));
         StartOrder(uid, board, overseerComponent);
     }
 
@@ -29,6 +38,7 @@ public sealed partial class KsFloodCoordinationSystem
     {
         AbandonPlan(uid);
         board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
+        board.Remove<EntityCoordinates>(OrderedCoordinatesKey);
         _npcSystem.SetBlackboard(uid, NPCBlackboard.FollowTarget, coordinates);
         StartOrder(uid, board, overseerComponent);
     }
@@ -46,7 +56,7 @@ public sealed partial class KsFloodCoordinationSystem
         var orderedComponent = EnsureComp<KsFloodOrderedComponent>(uid);
         orderedComponent.ExpiresAt = _gameTiming.CurTime + overseerComponent.OrderDuration;
         orderedComponent.TargetMemory = overseerComponent.OrderTargetMemory;
-        orderedComponent.LosesTargetAt = _gameTiming.CurTime + orderedComponent.TargetMemory;
+        orderedComponent.LosesTargetAt = null;
 
         ClearAssignment(uid, board);
         _sensorSystem.RequestReplan(uid);
@@ -61,6 +71,7 @@ public sealed partial class KsFloodCoordinationSystem
         RemComp<KsFloodOrderedComponent>(uid);
         board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
         board.Remove<EntityCoordinates>(NPCBlackboard.FollowTarget);
+        board.Remove<EntityCoordinates>(OrderedCoordinatesKey);
         ClearAssignment(uid, board);
         _sensorSystem.RequestReplan(uid);
     }
@@ -79,8 +90,21 @@ public sealed partial class KsFloodCoordinationSystem
 
         var visionRadius = board.GetValueOrDefault<float>(board.GetVisionRadiusKey(EntityManager), EntityManager);
         if (_lineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(entity.Owner), _transformSystem.GetMapCoordinates(targetUid), visionRadius))
+        {
             entity.Comp.LosesTargetAt = _gameTiming.CurTime + entity.Comp.TargetMemory;
+            board.SetValue(OrderedCoordinatesKey, _transformSystem.GetMoverCoordinates(targetUid));
+        }
+        else if (entity.Comp.LosesTargetAt == null && HasReachedOrderedCoordinates(entity.Owner, board))
+        {
+            entity.Comp.LosesTargetAt = _gameTiming.CurTime + entity.Comp.TargetMemory;
+        }
 
-        return _gameTiming.CurTime < entity.Comp.LosesTargetAt;
+        return entity.Comp.LosesTargetAt is not { } losesTargetAt || _gameTiming.CurTime < losesTargetAt;
     }
+
+    // As near as KsFloodOrderedApproach walks.
+    private bool HasReachedOrderedCoordinates(EntityUid uid, NPCBlackboard board)
+        => board.TryGetValue<EntityCoordinates>(OrderedCoordinatesKey, out var coordinates, EntityManager) &&
+           _planetWrapSystem.InRange(Transform(uid).Coordinates, coordinates,
+               board.GetValueOrDefault<float>("MeleeRange", EntityManager));
 }

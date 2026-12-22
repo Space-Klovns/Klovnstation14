@@ -15,10 +15,11 @@ public sealed partial class KsFloodOrderedComponent : Component
     public TimeSpan ExpiresAt;
 
     /// <summary>
-    /// When the form gives up on an attack order, unless it sees its target again first.
+    /// When the form gives up on an attack order, unless it sees its target again first. Null until it has seen the
+    /// target or reached where the target was.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan LosesTargetAt;
+    public TimeSpan? LosesTargetAt;
 
     /// <summary>
     /// How long the form remembers a target that is out of its sight.

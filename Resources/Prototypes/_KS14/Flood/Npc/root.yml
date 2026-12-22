@@ -107,6 +107,9 @@
       task: KsFloodOrderedTargetAttack
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodOrderedApproach
+  - tasks:
+    - !type:HTNCompoundTask
       task: MeleeCombatCompound
   - tasks:
     - !type:HTNCompoundTask

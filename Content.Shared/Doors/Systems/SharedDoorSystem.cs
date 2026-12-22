@@ -372,10 +372,12 @@ public abstract partial class SharedDoorSystem : EntitySystem
         // KS14: wrapped in `playSounds`
         if (playSounds)
         {
+            // KS14: these params replace the specifier's own, so carry its pitch over
+            var audioParams = AudioParams.Default.WithVolume(-5).WithPitchScale(door.OpenSound?.Params.Pitch ?? 1f);
             if (predicted)
-                Audio.PlayPredicted(door.OpenSound, uid, user, AudioParams.Default.WithVolume(-5));
+                Audio.PlayPredicted(door.OpenSound, uid, user, audioParams /* KS14: was inline */);
             else if (_net.IsServer)
-                Audio.PlayPvs(door.OpenSound, uid, AudioParams.Default.WithVolume(-5));
+                Audio.PlayPvs(door.OpenSound, uid, audioParams /* KS14: was inline */);
         }
 
         if (lastState == DoorState.Emagging && TryComp<DoorBoltComponent>(uid, out var doorBoltComponent))
@@ -472,10 +474,12 @@ public abstract partial class SharedDoorSystem : EntitySystem
         // KS14: wrapped in `playSounds`
         if (playSounds)
         {
+            // KS14: these params replace the specifier's own, so carry its pitch over
+            var audioParams = AudioParams.Default.WithVolume(-5).WithPitchScale(door.CloseSound?.Params.Pitch ?? 1f);
             if (predicted)
-                Audio.PlayPredicted(door.CloseSound, uid, user, AudioParams.Default.WithVolume(-5));
+                Audio.PlayPredicted(door.CloseSound, uid, user, audioParams /* KS14: was inline */);
             else if (_net.IsServer)
-                Audio.PlayPvs(door.CloseSound, uid, AudioParams.Default.WithVolume(-5));
+                Audio.PlayPvs(door.CloseSound, uid, audioParams /* KS14: was inline */);
         }
     }
 

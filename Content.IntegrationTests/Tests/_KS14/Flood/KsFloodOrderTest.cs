@@ -53,6 +53,7 @@ public sealed class KsFloodOrderTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private static readonly EntProtoId Wall = "WallSolid";
     private static readonly ProtoId<NpcFactionPrototype> FloodFaction = "KsFlood";
 
     [Test]
@@ -151,6 +152,46 @@ public sealed class KsFloodOrderTest : GameTest
 
         await RunSeconds(8);
         await Server.WaitAssertion(() => AssertOrderOver(form));
+    }
+
+    // The target slips off after the order, and the form must go to where it was rather than to where it is now. The walk
+    // there outlasts the memory of an unseen target, which only starts to run out on arriving.
+    [Test]
+    public async Task AttackOrderOnAnUnseenTargetWalksToWhereItWasOrdered()
+    {
+        var map = await CreateRoom(16, 9);
+        EntityUid form = default;
+        EntityCoordinates ordered = default;
+        EntityCoordinates fledTo = default;
+        await Server.WaitAssertion(() =>
+        {
+            // Two walls with their gaps at opposite ends, so that the form sees neither spot from where it starts.
+            for (var y = 0; y < 7; y++)
+                SSpawnAtPosition(Wall, At(map, 4, y));
+
+            for (var y = 0; y < 9; y++)
+                SSpawnAtPosition(Wall, At(map, 12, y));
+
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 8));
+            form = SSpawnAtPosition(Combat, At(map, 1, 1));
+            ordered = At(map, 8, 1);
+            fledTo = At(map, 14, 1);
+            var human = SSpawnAtPosition(Human, ordered);
+            // The room has no air, and an order ends with its target.
+            SEntMan.EnsureComponent<GodmodeComponent>(human);
+            PointAt(overseer, human);
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(human, fledTo);
+        });
+
+        await RunUntil(1200, () => Distance(form, ordered) < 1.5f);
+        await Server.WaitAssertion(() =>
+            Assert.That(Distance(form, ordered), Is.LessThan(1.5f), "The form never went to where it was ordered."));
+
+        // Past the 3 seconds it remembers the target, and short of the 20 an order lasts.
+        await RunSeconds(6);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.False, "The order never ran out."));
     }
 
     [Test]

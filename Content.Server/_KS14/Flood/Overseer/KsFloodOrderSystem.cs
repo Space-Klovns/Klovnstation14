@@ -64,7 +64,7 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
                 continue;
 
             if (enemyUid is { } victimUid)
-                _coordinationSystem.OrderAttack(allyUid, npcComponent.Blackboard, overseer.Comp, victimUid);
+                _coordinationSystem.OrderAttack(allyUid, npcComponent.Blackboard, overseer.Comp, victimUid, target);
             else
                 _coordinationSystem.OrderRally(allyUid, npcComponent.Blackboard, overseer.Comp, target);
 
