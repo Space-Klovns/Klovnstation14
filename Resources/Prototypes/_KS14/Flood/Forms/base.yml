@@ -26,6 +26,7 @@
         requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh
+  - type: KsFloodCarpetHealing
   - type: MobState
     allowedStates:
     - Alive

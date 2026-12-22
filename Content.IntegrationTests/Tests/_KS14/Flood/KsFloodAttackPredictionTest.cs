@@ -1,5 +1,6 @@
 #nullable enable
 using System.Numerics;
+using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Systems;

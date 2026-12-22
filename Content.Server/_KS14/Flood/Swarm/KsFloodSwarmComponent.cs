@@ -1,7 +1,7 @@
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Swarm;
 
 /// <summary>
 /// An infector that merges with others into one body, which loses members as it is wounded.

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Client._KS14.Flood.Biomass;
+using Content.Client._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Overseer;
@@ -47,6 +48,7 @@ public sealed partial class KsFloodOverlay : Overlay
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private IResourceCache _resources = default!;
     [Dependency] private IUserInterfaceManager _userInterfaceManager = default!;
 
@@ -58,7 +60,7 @@ public sealed partial class KsFloodOverlay : Overlay
     {
         _visible.Clear();
         if (args.ViewportControl == null || args.Viewport.Eye == null || args.MapId == MapId.Nullspace ||
-            _players.LocalEntity is not { } viewer || !_growthSystem.CanSeeTimer(viewer))
+            _players.LocalEntity is not { } viewer || !_formSystem.CanSeeHiveInfo(viewer))
             return false;
 
         var matrix = args.ViewportControl.GetWorldToScreenMatrix();

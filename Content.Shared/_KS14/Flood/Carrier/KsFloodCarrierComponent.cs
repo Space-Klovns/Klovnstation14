@@ -1,6 +1,6 @@
 using Content.Shared.Destructible.Thresholds;
 
-namespace Content.Shared._KS14.Flood.Infection;
+namespace Content.Shared._KS14.Flood.Carrier;
 
 /// <summary>
 /// A form that ruptures into a swarm of infectors, on attacking, on dying or at will.
@@ -20,16 +20,4 @@ public sealed partial class KsFloodCarrierComponent : Component
     /// </summary>
     [DataField]
     public int ScatterRadius = 2;
-
-    /// <summary>
-    /// How close its target must be for an autonomous carrier to rupture.
-    /// </summary>
-    [DataField]
-    public float AutoRuptureRange = 3f;
-
-    /// <summary>
-    /// The NPC blackboard key holding the target an autonomous carrier ruptures next to.
-    /// </summary>
-    [DataField]
-    public string TargetKey = "Target";
 }

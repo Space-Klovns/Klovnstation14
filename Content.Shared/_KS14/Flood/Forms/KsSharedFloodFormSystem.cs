@@ -2,6 +2,9 @@ using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.ActionBlocker;
+using Content.Shared.Buckle;
+using Content.Shared.Ghost;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Robust.Shared.Containers;
@@ -16,8 +19,12 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] protected KsSharedFloodCarpetSystem CarpetSystem = default!;
     [Dependency] protected MobStateSystem MobStateSystem = default!;
     [Dependency] protected SharedContainerSystem ContainerSystem = default!;
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
+    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
+    [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
+    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
 
     [SubscribeLocalEvent]
@@ -37,17 +44,31 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
            !ContainerSystem.IsEntityOrParentInContainer(uid);
 
     /// <summary>
+    /// Whether something is <see cref="IsActive"/> and free to move and interact. What it does by itself bypasses
+    /// the action dispatcher, but must obey the same restrictions.
+    /// </summary>
+    public bool CanAct(EntityUid uid)
+        => !TerminatingOrDeleted(uid) && IsActive(uid) && !_buckleSystem.IsBuckled(uid) &&
+           _actionBlockerSystem.CanInteract(uid, null);
+
+    /// <summary>
+    /// Whether someone may know what only the hive does, such as countdowns: the Flood and ghosts do.
+    /// </summary>
+    public bool CanSeeHiveInfo(EntityUid viewerUid)
+        => _formQuery.HasComp(viewerUid) || _ghostQuery.HasComp(viewerUid);
+
+    /// <summary>
     /// Finds where a form's abilities take effect, or tells its player why it cannot use any.
     /// </summary>
     public bool TryUseAbility(Entity<KsFloodFormComponent?> entity, out EntityUid originUid)
     {
         originUid = entity.Owner;
-        if (!MobStateSystem.IsAlive(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
-            return false;
-
-        if (ContainerSystem.IsEntityOrParentInContainer(entity.Owner))
+        if (!IsActive(entity.Owner))
         {
-            Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-confined"));
+            // Only confinement is worth telling a player who is still alive.
+            if (MobStateSystem.IsAlive(entity.Owner) && !EntityManager.IsQueuedForDeletion(entity.Owner))
+                Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-confined"));
+
             return false;
         }
 

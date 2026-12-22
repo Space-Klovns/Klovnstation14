@@ -82,16 +82,14 @@ public sealed partial class FireVisualizerSystem : VisualizerSystem<FireVisualsC
             return;
         }
 
-        // KS14 start: burning corpses have a state of their own
-        if (component.DeadState != null
-            && AppearanceSystem.TryGetData<Content.Shared.Mobs.MobState>(uid, Content.Shared.Mobs.MobStateVisuals.State, out var mobState, appearance)
-            && mobState == Content.Shared.Mobs.MobState.Dead)
-            SpriteSystem.LayerSetRsiState((uid, sprite), index, component.DeadState);
-        else // KS14 end
+        // KS14: moved to KsGetFireState, as burning corpses have a state of their own
+        /*
         if (fireStacks > component.FireStackAlternateState && !string.IsNullOrEmpty(component.AlternateState))
             SpriteSystem.LayerSetRsiState((uid, sprite), index, component.AlternateState);
         else
             SpriteSystem.LayerSetRsiState((uid, sprite), index, component.NormalState);
+        */
+        SpriteSystem.LayerSetRsiState((uid, sprite), index, KsGetFireState(uid, component, fireStacks, appearance)); // KS14
 
         if (component.CurrentDisplacement != fireDisplacement)
         {

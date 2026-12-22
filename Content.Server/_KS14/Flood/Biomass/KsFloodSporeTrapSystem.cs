@@ -1,4 +1,4 @@
-using Content.Server._KS14.Flood.Infection;
+using Content.Server._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Biomass;
 using Robust.Shared.Audio.Systems;
 

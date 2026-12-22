@@ -46,7 +46,7 @@
   - type: FireVisuals
     normalState: vanguard_small
     alternateState: vanguard_big
-    deadState: vanguard_dead
+    ksDeadState: vanguard_dead
   - type: MobThresholds
     thresholds:
       0: Alive

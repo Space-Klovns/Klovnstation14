@@ -24,7 +24,7 @@ public sealed partial class FireVisualsComponent : Component
     /// State shown while the mob is dead, however many fire stacks it has. Null keeps the living states.
     /// </summary>
     [DataField]
-    public string? DeadState;
+    public string? KsDeadState;
     // KS14 end
 
     [DataField("sprite")]

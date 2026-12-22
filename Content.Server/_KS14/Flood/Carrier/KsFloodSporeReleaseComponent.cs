@@ -2,7 +2,7 @@ using Content.Shared.Chemistry.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Carrier;
 
 /// <summary>
 /// The cloud of spores that a Flood form lets out when it bursts.

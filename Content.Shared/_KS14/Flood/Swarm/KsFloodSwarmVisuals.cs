@@ -1,6 +1,6 @@
 using Robust.Shared.Serialization;
 
-namespace Content.Shared._KS14.Flood.Infection;
+namespace Content.Shared._KS14.Flood.Swarm;
 
 /// <summary>
 /// Whether a swarm shows its second, third and fourth member. Larger swarms look like four.

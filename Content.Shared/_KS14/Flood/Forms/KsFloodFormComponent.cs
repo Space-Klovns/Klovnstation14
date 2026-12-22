@@ -1,14 +1,12 @@
-using Content.Shared.FixedPoint;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared._KS14.Flood.Forms;
 
 /// <summary>
 /// A member of the Flood.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 [Access(typeof(KsSharedFloodFormSystem))]
 public sealed partial class KsFloodFormComponent : Component
 {
@@ -47,24 +45,6 @@ public sealed partial class KsFloodFormComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public bool Silenced;
-
-    /// <summary>
-    /// How much damage standing on carpet heals each <see cref="HealInterval"/>.
-    /// </summary>
-    [DataField]
-    public FixedPoint2 CarpetHealing = 2.5;
-
-    /// <summary>
-    /// How often carpet heals.
-    /// </summary>
-    [DataField]
-    public TimeSpan HealInterval = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// When carpet next heals this form.
-    /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextHeal;
 
     /// <summary>
     /// What a player's death threshold is multiplied by when a newly converted host turns into this form.

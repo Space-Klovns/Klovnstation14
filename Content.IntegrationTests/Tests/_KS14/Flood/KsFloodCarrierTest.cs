@@ -1,11 +1,12 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
 using Content.Server._KS14.Flood.Biomass;
+using Content.Server._KS14.Flood.Carrier;
+using Content.Server._KS14.Flood.Swarm;
+using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
-using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Actions;
 using Content.Shared.StepTrigger.Systems;
 using Robust.Shared.GameObjects;

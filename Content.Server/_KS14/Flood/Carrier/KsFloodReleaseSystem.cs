@@ -9,7 +9,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Carrier;
 
 /// <summary>
 /// Releases infectors and spores from whatever bursts.

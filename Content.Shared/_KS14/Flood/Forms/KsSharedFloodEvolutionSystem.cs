@@ -1,5 +1,4 @@
 using Content.Shared._KS14.Flood.Biomass;
-using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
 
 namespace Content.Shared._KS14.Flood.Forms;
@@ -74,10 +73,10 @@ public abstract partial class KsSharedFloodEvolutionSystem : EntitySystem
     /// <summary>
     /// Replaces the body. The client only predicts the cooldown: it must never replace a player or their mind.
     /// </summary>
-    protected virtual void Evolve(EntityUid uid, KsFloodEvolveActionEvent args) { }
+    protected abstract void Evolve(EntityUid uid, KsFloodEvolveActionEvent args);
 
     /// <summary>
     /// Produces a form at the origin. The client only predicts the cooldown.
     /// </summary>
-    protected virtual void Spawn(EntityUid originUid, KsFloodSpawnActionEvent args) { }
+    protected abstract void Spawn(EntityUid originUid, KsFloodSpawnActionEvent args);
 }

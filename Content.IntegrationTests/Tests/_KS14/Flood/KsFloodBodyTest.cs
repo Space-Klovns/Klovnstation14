@@ -3,6 +3,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
+using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
@@ -20,6 +21,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
+using System.Collections.Generic;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -58,6 +60,33 @@ public sealed class KsFloodBodyTest : GameTest
 
         Assert.Fail("No new Flood form was made.");
         return default;
+    }
+
+    /// <summary>
+    /// Has a combat form take an evolve action, and returns the body that it made.
+    /// </summary>
+    private EntityUid Evolve(EntityUid uid, EntProtoId prototype)
+    {
+        var previous = FormUids();
+        var ev = new KsFloodEvolveActionEvent
+        {
+            Performer = uid,
+            Prototype = prototype,
+            Forms = new() { KsFloodFormKind.Combat },
+        };
+        SEntMan.EventBus.RaiseLocalEvent(uid, ev);
+        Assert.That(ev.Handled, Is.True);
+        return FormUids().Except(previous).Single();
+    }
+
+    private List<EntityUid> FormUids()
+    {
+        var uids = new List<EntityUid>();
+        var query = SEntMan.EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out _))
+            uids.Add(uid);
+
+        return uids;
     }
 
     [TestCase(false)]
@@ -150,7 +179,6 @@ public sealed class KsFloodBodyTest : GameTest
         var map = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
         {
-            var evolution = SEntMan.System<KsFloodEvolutionSystem>();
             var thresholds = SEntMan.System<MobThresholdSystem>();
             var damage = SEntMan.System<DamageableSystem>();
             var metaData = SEntMan.System<MetaDataSystem>();
@@ -158,7 +186,8 @@ public sealed class KsFloodBodyTest : GameTest
             var hostUid = SSpawnAtPosition(Human, map.GridCoords);
             metaData.SetEntityName(hostUid, "Ivan");
             GiveMind(hostUid);
-            var combatUid = evolution.Replace(hostUid, Combat, fromCorpse: true);
+            Consume(SSpawnAtPosition(Infector, map.GridCoords), hostUid, reanimate: false);
+            var combatUid = FindForm(hostUid);
             SEntMan.System<KsFloodFormSystem>().SetReanimated((combatUid, SComp<KsFloodFormComponent>(combatUid)), true);
             var health = thresholds.GetThresholdForState(combatUid, MobState.Dead);
             damage.SetDamage(combatUid, new DamageSpecifier { DamageDict = { ["Blunt"] = health * 0.5f } });
@@ -166,7 +195,7 @@ public sealed class KsFloodBodyTest : GameTest
             var freshUid = SSpawnAtPosition(Stalker, map.GridCoords);
             var expected = thresholds.GetThresholdForState(freshUid, MobState.Dead) *
                            SComp<KsFloodFormComponent>(freshUid).ConvertedHealthMultiplier;
-            var stalkerUid = evolution.Replace(combatUid, Stalker);
+            var stalkerUid = Evolve(combatUid, Stalker);
 
             var formComponent = SComp<KsFloodFormComponent>(stalkerUid);
             var wounds = damage.GetPositiveDamage((stalkerUid, SComp<DamageableComponent>(stalkerUid))).GetTotal();
@@ -188,7 +217,7 @@ public sealed class KsFloodBodyTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var combatUid = SSpawnAtPosition(Combat, map.GridCoords);
-            var constructorUid = SEntMan.System<KsFloodEvolutionSystem>().Replace(combatUid, Constructor);
+            var constructorUid = Evolve(combatUid, Constructor);
             var actions = SEntMan.System<SharedActionsSystem>();
             var production = actions.GetActions(constructorUid)
                 .Where(action => actions.GetEvent(action.Owner) is KsFloodSpawnActionEvent)

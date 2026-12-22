@@ -19,7 +19,7 @@
   - type: FireVisuals
     normalState: constructor_small
     alternateState: constructor_big
-    deadState: constructor_dead
+    ksDeadState: constructor_dead
   - type: MobThresholds
     thresholds:
       0: Alive

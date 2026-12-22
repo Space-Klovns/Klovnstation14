@@ -1,6 +1,7 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server.Speech.Components;
+using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Humanoid;
@@ -21,7 +22,7 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
-    [Dependency] private KsFloodEvolutionSystem _evolutionSystem = default!;
+    [Dependency] private KsFloodBodySystem _bodySystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -44,7 +45,14 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     /// </summary>
     public void Convert(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
     {
-        var formUid = _evolutionSystem.Replace(hostUid, GetConvertedForm(entity, hostUid), fromCorpse: true);
+        var formUid = _bodySystem.Replace(hostUid, GetConvertedForm(entity, hostUid), next =>
+        {
+            _bodySystem.CarryName(hostUid, next);
+
+            // Only newly infected hosts with a mind get the source's health bonus.
+            if (_mindSystem.TryGetMind(hostUid, out _, out _))
+                _bodySystem.GiveHostBonus(next);
+        });
         _hiveSystem.AddInfectedHost();
         SpendInfector(entity, formUid);
     }
@@ -61,7 +69,11 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
             if (!CanReanimate(entity, corpse))
                 continue;
 
-            var formUid = _evolutionSystem.Replace(corpse, GetReanimatedForm(entity, corpse), fromCorpse: true, revived: true);
+            var formUid = _bodySystem.Replace(corpse, GetReanimatedForm(entity, corpse), next =>
+            {
+                _formSystem.SetReanimated(next, true);
+                _bodySystem.CarryName(corpse, next);
+            });
             SpendInfector(entity, formUid);
             return true;
         }

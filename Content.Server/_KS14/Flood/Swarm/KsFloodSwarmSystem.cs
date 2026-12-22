@@ -7,9 +7,10 @@ using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared._KS14.Flood.Swarm;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Swarm;
 
 /// <summary>
 /// Merges infectors into swarms, and takes members off a swarm as it is wounded.
@@ -19,7 +20,6 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MobThresholdSystem _mobThresholdSystem = default!;
@@ -121,7 +121,7 @@ public sealed partial class KsFloodSwarmSystem : EntitySystem
         return entity.Comp.Members < entity.Comp.MaxMembers && entity.Comp.NextMerge <= _gameTiming.CurTime &&
                _infectorQuery.TryComp(entity, out var infectorComponent) && infectorComponent.Host == null &&
                infectorComponent.NextBite <= _gameTiming.CurTime && _formSystem.IsAutonomous(entity) &&
-               _infectorSystem.CanAct(entity);
+               _formSystem.CanAct(entity);
     }
 
     private void Merge(Entity<KsFloodSwarmComponent> entity, Entity<KsFloodSwarmComponent> other)

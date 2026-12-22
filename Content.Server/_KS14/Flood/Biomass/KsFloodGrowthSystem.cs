@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Biomass;
@@ -17,6 +18,7 @@ namespace Content.Server._KS14.Flood.Biomass;
 /// </summary>
 public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
 {
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodCarpetSystem _carpetSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
@@ -66,7 +68,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     {
         // There is no player when the state is for a replay, which records everything.
         if (args.Player is { } player)
-            args.Cancelled = player.AttachedEntity is not { } viewerUid || !CanSeeTimer(viewerUid);
+            args.Cancelled = player.AttachedEntity is not { } viewerUid || !_formSystem.CanSeeHiveInfo(viewerUid);
     }
 
     /// <summary>
@@ -75,7 +77,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     [SubscribeLocalEvent]
     private void OnPlayerAttached(PlayerAttachedEvent args)
     {
-        if (!CanSeeTimer(args.Entity))
+        if (!_formSystem.CanSeeHiveInfo(args.Entity))
             return;
 
         var query = AllEntityQuery<KsFloodGrowthComponent>();
@@ -88,7 +90,7 @@ public sealed partial class KsFloodGrowthSystem : KsSharedFloodGrowthSystem
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsFloodGrowthComponent> entity, ref ExaminedEvent args)
     {
-        if (!CanSeeTimer(args.Examiner))
+        if (!_formSystem.CanSeeHiveInfo(args.Examiner))
             return;
 
         using (args.PushKsGroup(nameof(KsFloodGrowthComponent), KsExaminePriority.State))

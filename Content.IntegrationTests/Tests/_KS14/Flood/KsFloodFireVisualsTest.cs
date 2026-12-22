@@ -62,7 +62,7 @@ public sealed class KsFloodFireVisualsTest : GameTest
         // The carrier bursts on death, leaving no corpse to burn.
         await Server.WaitPost(() => mobs.RemoveAll(uid => SEntMan.Deleted(uid)));
         Assert.That(mobs, Is.Not.Empty);
-        await AssertFireStates(mobs, component => component.DeadState ?? component.AlternateState);
+        await AssertFireStates(mobs, component => component.KsDeadState ?? component.AlternateState);
     }
 
     private async Task AssertFireStates(List<EntityUid> mobs, Func<FireVisualsComponent, string?> expected)
@@ -83,7 +83,7 @@ public sealed class KsFloodFireVisualsTest : GameTest
                 using (Assert.EnterMultipleScope())
                 {
                     Assert.That(rsi.Path.ToString(), Does.Contain("_KS14/Flood/onfire"), name);
-                    foreach (var state in new[] { component.NormalState, component.AlternateState, component.DeadState })
+                    foreach (var state in new[] { component.NormalState, component.AlternateState, component.KsDeadState })
                     {
                         if (state != null)
                             Assert.That(rsi.TryGetState(state, out _), $"{name}: no state {state}");
@@ -91,7 +91,7 @@ public sealed class KsFloodFireVisualsTest : GameTest
 
                     var lyingSprite = CEntMan.GetComponent<Content.Client.DamageState.DamageStateVisualsComponent>(uid).States;
                     var hasLyingSprite = !lyingSprite[MobState.Alive].Values.SequenceEqual(lyingSprite[MobState.Dead].Values);
-                    Assert.That(component.DeadState != null, Is.EqualTo(hasLyingSprite), $"{name}: dead flames");
+                    Assert.That(component.KsDeadState != null, Is.EqualTo(hasLyingSprite), $"{name}: dead flames");
                     Assert.That(layer.Visible, name);
                     Assert.That(layer.State.Name, Is.EqualTo(expected(component)), name);
                     // A tint on the whole sprite would colour the flames too.

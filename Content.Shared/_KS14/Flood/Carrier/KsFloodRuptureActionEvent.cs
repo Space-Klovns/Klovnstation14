@@ -1,6 +1,6 @@
 using Content.Shared.Actions;
 
-namespace Content.Shared._KS14.Flood.Infection;
+namespace Content.Shared._KS14.Flood.Carrier;
 
 /// <summary>
 /// Ruptures the carrier that performs it.

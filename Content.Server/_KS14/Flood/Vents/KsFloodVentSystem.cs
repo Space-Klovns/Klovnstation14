@@ -2,21 +2,20 @@ using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
 using Content.Server.Pinpointer;
+using Content.Server._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared.ActionBlocker;
-using Content.Shared.Buckle;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Physics;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
-using Robust.Shared.Containers;
+using Content.Shared._KS14.Flood.Vents;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Vents;
 
 /// <summary>
 /// Lets forms crawl between vents of one pipe network. The server owns both the topology check and the final
@@ -25,12 +24,10 @@ namespace Content.Server._KS14.Flood.Infection;
 public sealed partial class KsFloodVentSystem : EntitySystem
 {
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NavMapSystem _navMapSystem = default!;
     [Dependency] private NodeContainerSystem _nodeContainerSystem = default!;
-    [Dependency] private SharedBuckleSystem _buckleSystem = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -129,9 +126,7 @@ public sealed partial class KsFloodVentSystem : EntitySystem
     private bool CanEnter(Entity<KsFloodVentCrawlerComponent?> entity, EntityUid ventUid)
     {
         return _crawlerQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) && IsOpenVent(ventUid) &&
-               !TerminatingOrDeleted(entity) && !EntityManager.IsQueuedForDeletion(entity) &&
-               _mobStateSystem.IsAlive(entity) && !_buckleSystem.IsBuckled(entity) &&
-               !_containerSystem.IsEntityOrParentInContainer(entity) &&
+               _formSystem.CanAct(entity) &&
                !(_infectorQuery.TryComp(entity, out var infectorComponent) && infectorComponent.Host != null) &&
                _actionBlockerSystem.CanInteract(entity, ventUid) &&
                _interactionSystem.InRangeUnobstructed(entity.Owner, ventUid, entity.Comp.EnterRange);

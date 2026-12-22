@@ -9,6 +9,9 @@ namespace Content.Shared._KS14.Gibbing;
 [RegisterComponent]
 public sealed partial class KsGibEffectComponent : Component
 {
+    /// <summary>
+    /// The effect spawned at the place of the gibbed entity.
+    /// </summary>
     [DataField(required: true)]
     public EntProtoId Effect;
 }

@@ -2,7 +2,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Weapons.Melee.Events;
 
-namespace Content.Shared._KS14.Flood.Infection;
+namespace Content.Shared._KS14.Flood.Carrier;
 
 /// <summary>
 /// Has carriers rupture at will or on attacking. Only the server ruptures the carrier; the client predicts the
@@ -38,5 +38,5 @@ public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
     /// <summary>
     /// Destroys the carrier, releasing its infectors and spores.
     /// </summary>
-    protected virtual void Rupture(Entity<KsFloodCarrierComponent> entity) { }
+    public abstract void Rupture(Entity<KsFloodCarrierComponent> entity);
 }

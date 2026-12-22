@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Server._KS14.Flood.Vents;
 
 /// <summary>
 /// A form that can crawl from one vent to another on the same pipe network.

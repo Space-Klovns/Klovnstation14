@@ -1,7 +1,6 @@
-using Content.Shared.Mobs.Components;
-using System.Collections.Generic;
+using Content.Server._KS14.Flood.Carrier;
 using Content.Server._KS14.Flood.Forms;
-using Content.Server._KS14.Flood.Npc;
+using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
@@ -22,19 +21,15 @@ namespace Content.Server._KS14.Flood.Infection;
 public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 {
     [Dependency] private DamageableSystem _damageableSystem = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
-
-    private readonly HashSet<Entity<MobStateComponent>> _corpseCandidates = new();
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -61,8 +56,6 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
             if (infectorComponent.Host is { } hostUid)
                 Feed((uid, infectorComponent), hostUid);
-            else
-                SeekHost((uid, infectorComponent));
         }
     }
 
@@ -165,45 +158,15 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     #endregion
 
     /// <inheritdoc/>
-    protected override bool TryReanimate(Entity<KsFloodInfectorComponent> entity)
+    public override bool TryReanimate(Entity<KsFloodInfectorComponent> entity)
     {
-        if (!CanAct(entity) || !_conversionSystem.TryReanimate(entity))
+        if (!_formSystem.CanAct(entity) || !_conversionSystem.TryReanimate(entity))
             return false;
 
         // What is left of a swarm pauses as it does after letting go of a host.
         entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.LatchCooldown;
         Dirty(entity);
         return true;
-    }
-
-    /// <summary>
-    /// Has an autonomous infector use whatever is in reach: a fallen combat form, a corpse, or another swarm.
-    /// Controlled infectors choose their own victim.
-    /// </summary>
-    private void SeekHost(Entity<KsFloodInfectorComponent> entity)
-    {
-        if (GameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !_formSystem.IsAutonomous(entity) ||
-            TryReanimate(entity))
-            return;
-
-        // Pursue the hive assignment before trying any other nearby corpse.
-        if (_coordinationSystem.TryGetAssignedCorpse(entity, out var assignedUid) &&
-            _coordinationSystem.CanSeekCorpseFor(entity, assignedUid))
-        {
-            TryLatch(entity, assignedUid);
-            return;
-        }
-
-        // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
-        _corpseCandidates.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.CorpseSearchRange, _corpseCandidates);
-        foreach (var (corpseUid, _) in _corpseCandidates)
-        {
-            if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && TryLatch(entity, corpseUid))
-                return;
-        }
-
-        _swarmSystem.TryMerge(entity.Owner);
     }
 
     private void Feed(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid)
@@ -243,7 +206,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     }
 
     /// <inheritdoc/>
-    protected override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
+    public override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
     {
         if (!CanLatch(entity, targetUid))
             return false;

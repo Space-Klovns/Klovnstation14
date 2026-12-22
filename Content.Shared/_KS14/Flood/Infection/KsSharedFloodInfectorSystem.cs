@@ -1,6 +1,5 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
@@ -29,7 +28,6 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] protected EntityQuery<KsFloodHostComponent> HostQuery = default!;
     [Dependency] protected EntityQuery<StrapComponent> StrapQuery = default!;
     [Dependency] protected IGameTiming GameTiming = default!;
-    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -108,15 +106,6 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether an infector is alive and free to move and interact. What it does by itself bypasses the action
-    /// dispatcher, but must obey the same restrictions.
-    /// </summary>
-    public bool CanAct(EntityUid uid)
-        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
-           MobStateSystem.IsAlive(uid) && !BuckleSystem.IsBuckled(uid) &&
-           !_containerSystem.IsEntityOrParentInContainer(uid) && _actionBlockerSystem.CanInteract(uid, null);
-
-    /// <summary>
     /// Whether an infector could latch onto a corpse. Shared by the planner and the latch itself, so that they agree
     /// about which corpses are available.
     /// </summary>
@@ -139,18 +128,18 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     /// Whether the infector can latch onto the target now.
     /// </summary>
     protected bool CanLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
-        => GameTiming.CurTime >= entity.Comp.NextBite && CanAct(entity) && IsAvailableHost(targetUid) &&
+        => GameTiming.CurTime >= entity.Comp.NextBite && _formSystem.CanAct(entity) && IsAvailableHost(targetUid) &&
            _interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.LatchRange);
 
     /// <summary>
     /// Latches the infector onto the target. The client only predicts whether it can.
     /// </summary>
-    protected abstract bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid);
+    public abstract bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid);
 
     /// <summary>
     /// Spends the infector to revive a fallen combat form in range. The client only predicts the cooldown.
     /// </summary>
-    protected abstract bool TryReanimate(Entity<KsFloodInfectorComponent> entity);
+    public abstract bool TryReanimate(Entity<KsFloodInfectorComponent> entity);
 
     /// <summary>
     /// Whether the infector is physically attached to the host.

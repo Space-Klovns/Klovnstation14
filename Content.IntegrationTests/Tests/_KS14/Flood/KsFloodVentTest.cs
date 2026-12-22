@@ -1,11 +1,11 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
-using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
-using Content.Shared._KS14.Flood.Infection;
+using Content.Server._KS14.Flood.Vents;
 using Content.Shared.DoAfter;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
+using Content.Shared._KS14.Flood.Vents;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
