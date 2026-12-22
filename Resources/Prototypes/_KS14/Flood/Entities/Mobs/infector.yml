@@ -2,6 +2,7 @@
   parent: KsFloodSporousBase
   id: KsFloodInfector
   name: Flood infector
+  description: A skittering sac of tendrils hunting for a body to claim.
   components:
   - type: KsFloodForm
     form: Infector

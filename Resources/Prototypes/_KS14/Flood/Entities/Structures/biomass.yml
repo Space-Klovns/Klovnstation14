@@ -76,6 +76,7 @@
   parent: KsFloodFloorTissue
   id: KsFloodFloor
   name: Flood carpet
+  description: A pulsing layer of biomass that nourishes the Flood.
   components:
   - type: KsFloodCarpet
   - type: Sprite
@@ -101,6 +102,7 @@
   parent: KsFloodFloorTissue
   id: KsFloodGrowth
   name: Flood growth
+  description: A heaving mound of flesh that breeds carriers.
   components:
   - type: KsFloodGrowth
   - type: Sprite
@@ -112,6 +114,7 @@
   parent: KsFloodFloorTissue
   id: KsFloodSpores
   name: Flood spore cluster
+  description: A knot of taut sacs waiting for a careless step.
   components:
   - type: KsFloodSporeTrap
   - type: StepTrigger
@@ -134,6 +137,7 @@
   parent: KsFloodBlockingTissue
   id: KsFloodWall
   name: Flood wall
+  description: A thick barrier of knotted, hardened flesh.
   components:
   - type: Sprite
     sprite: _KS14/Flood/wall.rsi
@@ -153,6 +157,7 @@
   parent: KsFloodBlockingTissue
   id: KsFloodMembrane
   name: Flood membrane
+  description: A thin, translucent sheet of living tissue.
   components:
   - type: Sprite
     sprite: _KS14/Flood/membrane.rsi
@@ -171,6 +176,7 @@
   parent: [KsFloodTissue, BaseMaterialDoor]
   id: KsFloodDoor
   name: Flood door
+  description: A fleshy curtain that parts and closes like a mouth.
   components:
   - type: Door
     bumpOpen: true

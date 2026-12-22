@@ -79,7 +79,6 @@
   id: KsFloodPlayableBase
   components:
   - type: GhostRole
-    description: ks-flood-goal
     rules: ks-flood-rules
     mindRoles:
     - KsMindRoleFlood

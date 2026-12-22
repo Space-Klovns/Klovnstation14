@@ -4,6 +4,7 @@
   categories: [ HideSpawnMenu ]
   name: Flood hive
   save: false
+  description: The shared mind of the Flood.
   components:
   - type: KsFloodHive
     stages:

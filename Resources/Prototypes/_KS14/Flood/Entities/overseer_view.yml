@@ -12,6 +12,7 @@
   id: KsFloodView
   categories: [HideSpawnMenu, DoNotMap]
   name: Flood overseer view
+  description: The wandering sight of the hive.
   components:
   - type: Eye
   # Like the station AI eye, the relayed mover needs a non-static body.
@@ -28,6 +29,7 @@
   id: KsFloodRallyMarker
   categories: [HideSpawnMenu, DoNotMap]
   name: Flood rally point
+  description: A place where the hive has been told to gather.
   components:
   - type: KsFloodOrderMarker
   - type: TimedDespawn
@@ -37,6 +39,7 @@
   parent: KsFloodRallyMarker
   id: KsFloodAttackMarker
   name: Flood attack order
+  description: A victim the hive has been told to hunt.
   components:
   - type: KsFloodOrderMarker
     attack: true

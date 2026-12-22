@@ -2,6 +2,7 @@
   parent: BaseAction
   id: KsFloodActionFloor
   name: Infest floor
+  description: Spread living biomass across the floor.
   components:
   - type: Action
     useDelay: 5
@@ -16,6 +17,7 @@
   parent: BaseAction
   id: KsFloodActionGrowth
   name: Grow a carrier nest
+  description: Raise a fleshy growth that breeds carriers.
   components:
   - type: Action
     useDelay: 90
@@ -31,6 +33,7 @@
   parent: BaseAction
   id: KsFloodActionWall
   name: Grow a wall
+  description: Raise a barrier of hardened flesh.
   components:
   - type: Action
     useDelay: 15
@@ -45,6 +48,7 @@
   parent: BaseAction
   id: KsFloodActionDoor
   name: Grow a door
+  description: Grow a fleshy doorway that parts for the hive.
   components:
   - type: Action
     useDelay: 15
@@ -59,6 +63,7 @@
   parent: BaseAction
   id: KsFloodActionMembrane
   name: Grow a membrane
+  description: Stretch a thin, translucent sheet of flesh across a passage.
   components:
   - type: Action
     useDelay: 15
@@ -73,6 +78,7 @@
   parent: BaseAction
   id: KsFloodActionSpores
   name: Plant spores
+  description: Seed a cluster of spores that lies in wait for the unwary.
   components:
   - type: Action
     useDelay: 180

@@ -2,6 +2,7 @@
   parent: BaseWeaponLauncher
   id: KsFloodLauncher
   name: Flood rocket launcher
+  description: A launcher slick with the residue of its new owners.
   components:
   - type: Sprite
     sprite: Objects/Weapons/Guns/Launchers/rocket.rsi

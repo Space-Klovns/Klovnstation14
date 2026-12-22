@@ -2,6 +2,7 @@
   parent: [KsFloodBase, KsFloodPlayableBase]
   id: KsFloodOverseer
   name: Flood overseer
+  description: A rooted mind that sees through the biomass and leads the hive.
   components:
   - type: KsFloodForm
     form: Overseer
@@ -34,7 +35,8 @@
       types:
         Blunt: 10
   - type: GhostRole
-    name: ent-KsFloodOverseer
+    name: ks-flood-ghost-role-overseer-name
+    description: ks-flood-ghost-role-overseer-description
   - type: ActionGrant
     actions:
     - KsFloodActionHive

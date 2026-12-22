@@ -2,6 +2,7 @@
   parent: StatusEffectSlowdown
   id: KsFloodSevered
   name: severed Flood chorus
+  description: The chorus has fallen silent, leaving the body sluggish and lost.
 
 # Simple space mobs are immune to ordinary stuns. Only the hive's own
 # psychic recoil bypasses that immunity.
@@ -9,6 +10,7 @@
   parent: MobStatusEffectDebuff
   id: KsFloodRecoil
   name: hive recoil
+  description: The hive reels from the loss of its overseer.
   components:
   - type: StatusEffect
     whitelist:

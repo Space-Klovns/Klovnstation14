@@ -8,6 +8,10 @@ ks-flood-help-combat = Pick up station weapons, guard infectors and evolve when 
 ks-flood-help-juggernaut = Break through defended passages and shield the swarm.
 ks-flood-progress = Hosts infected: { $infected } · Infested floor tiles: { $biomass } · Hive stage: { $stage }
 ks-flood-census = Living units { $living } · Growths { $growing } · AI forms { $units }/{ $cap } · AI infectors { $infectors }/{ $cap }
-ks-flood-evolution-tree = Combat → Constructor / Carrier / Stalker ({ $stalker }) / Vanguard ({ $vanguard }). Constructor → Overseer / Carrier. Advanced evolutions require carpet.
-ks-flood-evolution-unlocked = unlocked
-ks-flood-evolution-locked = locked
+ks-flood-evolution-tree = Combat → Constructor / Carrier / Stalker ({ $stalker ->
+    [true] unlocked
+   *[false] locked
+}) / Vanguard ({ $vanguard ->
+    [true] unlocked
+   *[false] locked
+}). Constructor → Overseer / Carrier. Advanced evolutions require carpet.

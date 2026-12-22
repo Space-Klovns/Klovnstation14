@@ -65,7 +65,8 @@
   id: KsFloodCombatPlayable
   components:
   - type: GhostRole
-    name: ent-KsFloodCombat
+    name: ks-flood-ghost-role-combat-name
+    description: ks-flood-ghost-role-combat-description
   - type: ActionGrant
     actions:
     - KsFloodActionHive
@@ -73,6 +74,7 @@
 - type: entity
   parent: KsFloodCombatPlayable
   id: KsFloodCombat
+  description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
   components:
   - type: KsFloodBasicForm
   - type: ActionGrant
@@ -86,7 +88,11 @@
   parent: KsFloodCombatPlayable
   id: KsFloodStalker
   name: Flood stalker
+  description: A lean, wiry combat form that runs its prey down.
   components:
+  - type: GhostRole
+    name: ks-flood-ghost-role-stalker-name
+    description: ks-flood-ghost-role-stalker-description
   - type: Sprite
     color: "#A6D19A"
     scale: 0.9,0.9
@@ -102,7 +108,11 @@
   parent: KsFloodCombatPlayable
   id: KsFloodVanguard
   name: Flood vanguard
+  description: A bloated, heavy combat form that shields the hive with its bulk.
   components:
+  - type: GhostRole
+    name: ks-flood-ghost-role-vanguard-name
+    description: ks-flood-ghost-role-vanguard-description
   - type: Sprite
     color: "#C4AA6B"
     scale: 1.15,1.15

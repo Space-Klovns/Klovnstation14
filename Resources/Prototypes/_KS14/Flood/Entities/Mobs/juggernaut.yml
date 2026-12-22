@@ -2,6 +2,7 @@
   parent: KsFloodBase
   id: KsFloodJuggernaut
   name: Flood juggernaut
+  description: A mountain of fused corpses that smashes its way forward.
   components:
   - type: KsFloodForm
     form: Juggernaut

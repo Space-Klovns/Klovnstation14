@@ -9,6 +9,7 @@
   parent: BaseMindRoleAntag
   id: KsMindRoleFlood
   name: Flood antagonist
+  description: A member of the Flood hive.
   components:
   - type: MindRole
     antagPrototype: KsFlood
@@ -19,6 +20,7 @@
   parent: BaseObjective
   id: KsFloodSpreadObjective
   name: Spread the Flood
+  description: Claim new hosts for the hive.
   components:
   - type: Objective
     issuer: ks-flood-name

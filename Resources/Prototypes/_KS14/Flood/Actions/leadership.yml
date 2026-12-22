@@ -2,6 +2,7 @@
   parent: BaseAction
   id: KsFloodActionInfectors
   name: Spawn an infector
+  description: Bud off a small parasite to seek out hosts.
   components:
   - type: Action
     useDelay: 45
@@ -27,6 +28,7 @@
   parent: BaseAction
   id: KsFloodActionSpawnConstructor
   name: Spawn a constructor
+  description: Shape a new builder to tend the nest.
   components:
   - type: Action
     useDelay: 180
@@ -43,6 +45,7 @@
   parent: BaseAction
   id: KsFloodActionView
   name: Toggle overseer view
+  description: Send your sight out across the biomass while your body stays behind, or call it back.
   components:
   - type: Action
     useDelay: 0.5
@@ -56,6 +59,7 @@
   parent: BaseAction
   id: KsFloodActionOrder
   name: Direct the hive
+  description: Point the hive toward a gathering place or a victim.
   components:
   - type: Action
     useDelay: 1
@@ -72,6 +76,7 @@
   parent: BaseAction
   id: KsFloodActionPlace
   name: Spawn overseer
+  description: Begin the outbreak here, well away from the crew and their eyes.
   components:
   - type: Action
     checkCanInteract: false

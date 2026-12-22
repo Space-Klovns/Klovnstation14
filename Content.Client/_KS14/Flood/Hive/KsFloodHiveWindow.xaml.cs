@@ -60,8 +60,8 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
         Counts.SetMessage(Loc.GetString("ks-flood-census", ("living", report.Living), ("growing", report.Growing),
             ("units", report.Units), ("infectors", report.Infectors), ("cap", report.PopulationCap)));
         Evolution.SetMessage(Loc.GetString("ks-flood-evolution-tree",
-            ("stalker", Loc.GetString(report.Stage >= GetMinimumStage(StalkerAction) ? "ks-flood-evolution-unlocked" : "ks-flood-evolution-locked")),
-            ("vanguard", Loc.GetString(report.Stage >= GetMinimumStage(VanguardAction) ? "ks-flood-evolution-unlocked" : "ks-flood-evolution-locked"))));
+            ("stalker", report.Stage >= GetMinimumStage(StalkerAction)),
+            ("vanguard", report.Stage >= GetMinimumStage(VanguardAction))));
         Directive.SetMessage(report.Directive.Length == 0 ? Loc.GetString("ks-flood-goal") : report.Directive);
         if (!_initialized)
             Input.Text = report.Directive;

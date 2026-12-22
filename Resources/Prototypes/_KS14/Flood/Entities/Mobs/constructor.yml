@@ -2,6 +2,7 @@
   parent: [KsFloodBase, KsFloodPlayableBase]
   id: KsFloodConstructor
   name: Flood constructor
+  description: A misshapen form that shapes flesh into the walls of the nest.
   components:
   - type: KsFloodForm
     form: Constructor
@@ -33,7 +34,8 @@
       types:
         Blunt: 10
   - type: GhostRole
-    name: ent-KsFloodConstructor
+    name: ks-flood-ghost-role-constructor-name
+    description: ks-flood-ghost-role-constructor-description
   - type: ActionGrant
     actions:
     - KsFloodActionHive

@@ -2,6 +2,7 @@
   parent: [KsFloodSporousBase, KsFloodPlayableBase]
   id: KsFloodCarrier
   name: Flood carrier
+  description: A swollen, lumbering sac teeming with parasites.
   components:
   - type: KsFloodForm
     form: Carrier
@@ -30,7 +31,8 @@
       types:
         Blunt: 5
   - type: GhostRole
-    name: ent-KsFloodCarrier
+    name: ks-flood-ghost-role-carrier-name
+    description: ks-flood-ghost-role-carrier-description
   - type: ActionGrant
     actions:
     - KsFloodActionHive

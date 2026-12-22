@@ -1,5 +1,10 @@
 # Resources\Prototypes\_KS14\Flood\event.yml
 ent-KsFloodOutbreak = Вспышка Потопа
-ent-KsFloodSpawn = Точка появления Потопа
+    .desc = На станции пускает корни паразитическое заражение.
+    .gender = female
+ent-KsFloodSpawn = точка появления Потопа
+    .desc = Место, где может начаться вспышка.
+    .gender = female
 ent-KsFloodScout = разведчик Потопа
-    .desc = Выберите место для появления улья.
+    .desc = Бесплотное присутствие, выбирающее, где улей пустит корни.
+    .gender = male

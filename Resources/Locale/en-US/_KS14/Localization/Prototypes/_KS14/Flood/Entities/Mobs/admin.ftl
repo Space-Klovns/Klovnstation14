@@ -1,7 +1,7 @@
 # Resources\Prototypes\_KS14\Flood\Entities\Mobs\admin.yml
 ent-KsFloodArmed = Flood combat form
     .suffix = Armed
-    .desc = { "" }
+    .desc = A combat form still clutching the weapons of its former life.
 ent-KsFloodRocket = Flood combat form
     .suffix = Rocket
-    .desc = { "" }
+    .desc = A combat form hauling a launcher it has not forgotten how to fire.

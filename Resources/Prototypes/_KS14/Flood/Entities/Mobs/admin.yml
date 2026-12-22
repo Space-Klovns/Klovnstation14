@@ -2,6 +2,7 @@
   parent: KsFloodCombatBase
   id: KsFloodArmed
   suffix: Armed
+  description: A combat form still clutching the weapons of its former life.
   components:
   - type: KsFloodForm
     weapon: WeaponPistolMk58
@@ -16,6 +17,7 @@
   parent: KsFloodCombatBase
   id: KsFloodRocket
   suffix: Rocket
+  description: A combat form hauling a launcher it has not forgotten how to fire.
   components:
   - type: KsFloodForm
     weapon: KsFloodLauncher

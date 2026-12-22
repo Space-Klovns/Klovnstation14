@@ -3,6 +3,7 @@
   parent: BaseStationEventShortDelay
   id: KsFloodOutbreak
   name: Flood outbreak
+  description: A parasitic infestation takes root aboard the station.
   components:
   - type: StationEvent
     earliestStart: 30
@@ -18,6 +19,7 @@
   parent: MarkerBase
   id: KsFloodSpawn
   name: Flood outbreak spawn
+  description: A place where an outbreak can begin.
   components:
   - type: GhostRole
     name: ks-flood-name
@@ -41,6 +43,7 @@
   id: KsFloodScout
   categories: [HideSpawnMenu, DoNotMap]
   name: Flood outbreak scout
+  description: A disembodied presence choosing where the hive takes root.
   components:
   - type: KsFloodView
     scouting: true

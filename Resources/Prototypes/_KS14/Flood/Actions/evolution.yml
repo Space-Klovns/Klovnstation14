@@ -2,6 +2,7 @@
   parent: BaseAction
   id: KsFloodActionConstructor
   name: Evolve into a constructor
+  description: Reshape this body into a builder of the nest.
   components:
   - type: Action
     useDelay: 30
@@ -18,6 +19,7 @@
   parent: BaseAction
   id: KsFloodActionCarrier
   name: Evolve into a carrier
+  description: Swell this body into a living vessel for the swarm.
   components:
   - type: Action
     useDelay: 30
@@ -35,6 +37,7 @@
   parent: BaseAction
   id: KsFloodActionOverseer
   name: Become the overseer
+  description: Take up the leadership of a hive that has lost its overseer.
   components:
   - type: Action
     useDelay: 30
@@ -52,7 +55,7 @@
   parent: BaseAction
   id: KsFloodActionStalker
   name: Evolve stalker
-  description: Requires the hive to reach stage 1 and a biomass tile.
+  description: Once the hive has grown, shed bulk on its biomass to become a swift hunter.
   components:
   - type: Action
     useDelay: 1
@@ -72,7 +75,7 @@
   parent: BaseAction
   id: KsFloodActionVanguard
   name: Evolve vanguard
-  description: Requires the hive to reach stage 2 and a biomass tile.
+  description: Once the hive has matured, feed on its biomass to become a hulking defender.
   components:
   - type: Action
     useDelay: 1
