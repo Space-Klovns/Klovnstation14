@@ -4,6 +4,7 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.NameModifier.EntitySystems;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Flood.Forms;
 
@@ -19,6 +20,8 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
     [Dependency] private NameModifierSystem _nameModifierSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
     /// <inheritdoc/>
@@ -62,7 +65,14 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
 
     /// <inheritdoc/>
     protected override void Spawn(EntityUid originUid, KsFloodSpawnActionEvent args)
-        => _audioSystem.PlayPvs(args.Sound, SpawnAtPosition(args.Prototype, Transform(originUid).Coordinates));
+    {
+        // The origin may be a view, anywhere within its tile. The new form starts at its centre.
+        var coordinates = Transform(originUid).Coordinates;
+        if (_transformSystem.GetGrid(coordinates) is { } gridUid && TryComp<MapGridComponent>(gridUid, out var gridComponent))
+            coordinates = _mapSystem.GridTileToLocal(gridUid, gridComponent, _mapSystem.TileIndicesFor(gridUid, gridComponent, coordinates));
+
+        _audioSystem.PlayPvs(args.Sound, SpawnAtPosition(args.Prototype, coordinates));
+    }
 
     private void StartProductionCooldowns(EntityUid uid)
     {

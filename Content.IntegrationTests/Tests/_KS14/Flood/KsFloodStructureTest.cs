@@ -47,7 +47,12 @@ public sealed class KsFloodStructureTest : GameTest
         });
         await Pair.RunTicksSync(Server.Timing.TickRate);
         await Server.WaitAssertion(() =>
-            Assert.That(transform.InRange(SComp<TransformComponent>(view).Coordinates, second, 0.1f), Is.True));
+        {
+            var position = SComp<TransformComponent>(view).LocalPosition;
+            Assert.That(maps.TileIndicesFor(map.Grid, map.Grid.Comp, SComp<TransformComponent>(view).Coordinates),
+                Is.EqualTo(new Vector2i(1, 0)));
+            Assert.That(position.X, Is.GreaterThan(second.Position.X), "it goes on to the edge of the last carpet");
+        });
     }
 
     [Test]

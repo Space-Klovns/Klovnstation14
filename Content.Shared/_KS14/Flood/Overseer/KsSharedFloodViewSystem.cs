@@ -3,8 +3,8 @@ using System.Numerics;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Actions;
 using Content.Shared.Movement.Components;
-using Content.Shared.Movement.Events;
 using Content.Shared.Movement.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -24,6 +24,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] protected KsSharedFloodCarpetSystem CarpetSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
@@ -74,6 +75,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         MoverController.SetRelay(entity, viewUid);
         entity.Comp.Viewing = true;
         Dirty(entity);
+        SetViewToggled(entity, true);
         return true;
     }
 
@@ -89,6 +91,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         if (TerminatingOrDeleted(entity))
             return;
 
+        SetViewToggled(entity, false);
         var viewUid = entity.Comp.View;
         if (TryComp<EyeComponent>(entity, out var eyeComponent) && eyeComponent.Target == viewUid)
             EyeSystem.SetTarget(entity, null, eyeComponent);
@@ -99,108 +102,92 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         if (entity.Comp.Running)
             Dirty(entity);
 
-        if (TerminatingOrDeleted(viewUid) || !_viewQuery.TryComp(viewUid, out var viewComponent))
+        if (TerminatingOrDeleted(viewUid) || !_viewQuery.HasComp(viewUid))
             return;
 
         TransformSystem.SetCoordinates(viewUid.Value, new EntityCoordinates(entity, Vector2.Zero));
-        viewComponent.PendingStep = MoveButtons.None;
-        Dirty(viewUid.Value, viewComponent);
     }
 
-    [SubscribeLocalEvent]
-    private void OnMoveInput(Entity<KsFloodViewComponent> entity, ref MoveInputEvent args)
+    private void SetViewToggled(EntityUid uid, bool toggled)
     {
-        // A state brings its own pending step.
-        if (_gameTiming.ApplyingState)
-            return;
-
-        var heldButtons = args.Entity.Comp.HeldMoveButtons & MoveButtons.AnyDirection;
-        if ((heldButtons & ~args.OldMovement) == MoveButtons.None)
-            return;
-
-        entity.Comp.PendingStep = heldButtons;
-        Dirty(entity);
-    }
-
-    private static Vector2 GetDirection(MoveButtons buttons)
-    {
-        var direction = Vector2.Zero;
-        if ((buttons & MoveButtons.Left) != 0)
-            direction.X -= 1;
-        if ((buttons & MoveButtons.Right) != 0)
-            direction.X += 1;
-        if ((buttons & MoveButtons.Down) != 0)
-            direction.Y -= 1;
-        if ((buttons & MoveButtons.Up) != 0)
-            direction.Y += 1;
-        return direction;
+        foreach (var action in _actionsSystem.GetActions(uid))
+        {
+            if (_actionsSystem.GetEvent(action.Owner) is KsFloodViewActionEvent)
+                _actionsSystem.SetToggled((action, action), toggled);
+        }
     }
 
     /// <summary>
-    /// Whether this side steps a view. A client only predicts its own: another player's would run ahead of the server.
+    /// Whether this side moves a view. A client only predicts its own: another player's would run ahead of the server.
     /// </summary>
     protected virtual bool StepsView(EntityUid viewUid) => true;
 
-    // The body stays behind. Only the relayed mover takes tile steps, so a
-    // predicted input cannot slide across a gap in the infestation.
+    // The body stays behind. The view is moved here rather than by the mover controller, which would push it past
+    // the edge of the carpet and will not move a body in the air.
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
         var query = EntityQueryEnumerator<KsFloodViewComponent, InputMoverComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var viewComponent, out var moverComponent, out var transformComponent))
         {
-            if (!StepsView(uid) || _gameTiming.CurTime < viewComponent.NextStep || !moverComponent.CanMove ||
-                IsIdle(uid) || transformComponent.GridUid is not { } gridUid ||
-                !_gridQuery.TryComp(gridUid, out var gridComponent))
+            if (!StepsView(uid) || !moverComponent.CanMove || IsIdle(uid) ||
+                transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
                 continue;
 
-            var buttons = moverComponent.HeldMoveButtons;
-            if (viewComponent.PendingStep != MoveButtons.None)
-            {
-                buttons = viewComponent.PendingStep;
-                viewComponent.PendingStep = MoveButtons.None;
-                Dirty(uid, viewComponent);
-            }
-
-            var direction = moverComponent.RelativeRotation.RotateVec(GetDirection(buttons));
-            if (direction.LengthSquared() < 0.01f)
+            // Weighted by how much of the tick each key was held, so a tap within one tick still moves.
+            var (walking, sprinting) = MoverController.GetVelocityInput(moverComponent);
+            var velocity = walking * viewComponent.WalkSpeed + sprinting * viewComponent.Speed;
+            if (velocity == Vector2.Zero)
                 continue;
 
-            direction = Vector2.Normalize(direction);
-            var tile = MapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
-            var step = new Vector2i((int)MathF.Round(direction.X), (int)MathF.Round(direction.Y));
-            if (step == default)
+            var displacement = moverComponent.RelativeRotation.RotateVec(velocity) * frameTime * gridComponent.TileSize;
+            var position = transformComponent.LocalPosition;
+            var moved = Slide((gridUid, gridComponent), viewComponent, position, displacement);
+            if (moved == position)
                 continue;
-
-            if (!viewComponent.CarpetOnly)
-            {
-                if (!MapSystem.TryGetTileRef(gridUid, gridComponent, tile + step, out var next) || next.Tile.IsEmpty)
-                    continue;
-            }
-            else
-            {
-                // Never jump a corner where carpet patches only touch diagonally.
-                // If the requested diagonal is blocked, keep moving on the
-                // carpet along one of the held directions.
-                if (step.X != 0 && step.Y != 0)
-                {
-                    var xStep = new Vector2i(step.X, 0);
-                    var yStep = new Vector2i(0, step.Y);
-                    var xCarpet = CarpetSystem.HasCarpet((gridUid, gridComponent), tile + xStep);
-                    var yCarpet = CarpetSystem.HasCarpet((gridUid, gridComponent), tile + yStep);
-                    if (!CarpetSystem.HasCarpet((gridUid, gridComponent), tile + step) || !xCarpet && !yCarpet)
-                        step = xCarpet ? xStep : yCarpet ? yStep : default;
-                }
-
-                if (step == default || !CarpetSystem.HasCarpet((gridUid, gridComponent), tile + step))
-                    continue;
-            }
 
             // Not SetCoordinates: on the client that leaves the interpolation of an older state running, which
             // would then put the view back where the server last had it.
-            TransformSystem.SetLocalPosition(uid, MapSystem.GridTileToLocal(gridUid, gridComponent, tile + step).Position, transformComponent);
-            viewComponent.NextStep = _gameTiming.CurTime + viewComponent.StepDelay;
-            Dirty(uid, viewComponent);
+            TransformSystem.SetLocalPosition(uid, moved, transformComponent);
         }
     }
+
+    /// <summary>
+    /// Moves a position over the tiles that the view may enter. Each axis moves by itself, so that it slides along
+    /// an edge, and never crosses between two patches that only touch at a corner.
+    /// </summary>
+    private Vector2 Slide(Entity<MapGridComponent> grid, KsFloodViewComponent viewComponent, Vector2 position, Vector2 displacement)
+    {
+        // No part is longer than half a tile, so that no speed skips one.
+        var tileSize = (float)grid.Comp.TileSize;
+        var parts = Math.Max(1, (int)MathF.Ceiling(displacement.Length() / (tileSize / 2f)));
+        var part = displacement / parts;
+        for (var i = 0; i < parts; i++)
+        {
+            position = MoveAxis(grid, viewComponent, position, new Vector2(part.X, 0f));
+            position = MoveAxis(grid, viewComponent, position, new Vector2(0f, part.Y));
+        }
+
+        return position;
+    }
+
+    private Vector2 MoveAxis(Entity<MapGridComponent> grid, KsFloodViewComponent viewComponent, Vector2 position, Vector2 part)
+    {
+        var tileSize = (float)grid.Comp.TileSize;
+        var tile = (position / tileSize).Floored();
+        var next = position + part;
+        var nextTile = (next / tileSize).Floored();
+        if (nextTile == tile || CanEnter(grid, viewComponent, nextTile))
+            return next;
+
+        var margin = new Vector2(viewComponent.EdgeMargin);
+        var clamped = Vector2.Clamp(next, (Vector2)tile * tileSize + margin, (Vector2)(tile + Vector2i.One) * tileSize - margin);
+        // Only the axis that is moving: the other one may already be nearer an edge than the margin.
+        return part.X != 0f ? new Vector2(clamped.X, position.Y) : new Vector2(position.X, clamped.Y);
+    }
+
+    private bool CanEnter(Entity<MapGridComponent> grid, KsFloodViewComponent viewComponent, Vector2i tile)
+        => viewComponent.CarpetOnly
+            ? CarpetSystem.HasCarpet(grid, tile)
+            : MapSystem.TryGetTileRef(grid.Owner, grid.Comp, tile, out var tileRef) && !tileRef.Tile.IsEmpty;
 }

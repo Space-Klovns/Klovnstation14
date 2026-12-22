@@ -32,7 +32,7 @@
     checkCanInteract: false
     checkConsciousness: false
     icon:
-      sprite: _KS14/Flood/overseer.rsi
-      state: alive
+      sprite: _KS14/Flood/actions.rsi
+      state: place
   - type: InstantAction
     event: !type:KsFloodPlaceActionEvent

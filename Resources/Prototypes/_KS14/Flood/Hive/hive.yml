@@ -30,7 +30,7 @@
   components:
   - type: Action
     icon:
-      sprite: _KS14/Flood/biomass.rsi
-      state: growth
+      sprite: _KS14/Flood/actions.rsi
+      state: hive
   - type: InstantAction
     event: !type:KsFloodHiveActionEvent

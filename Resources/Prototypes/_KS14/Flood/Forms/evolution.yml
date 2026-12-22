@@ -7,8 +7,8 @@
   - type: Action
     useDelay: 30
     icon:
-      sprite: _KS14/Flood/constructor.rsi
-      state: alive
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_constructor
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodConstructor
@@ -22,8 +22,8 @@
   - type: Action
     useDelay: 30
     icon:
-      sprite: _KS14/Flood/carrier.rsi
-      state: static
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_carrier
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodCarrier
@@ -37,8 +37,8 @@
   - type: Action
     useDelay: 1
     icon:
-      sprite: _KS14/Flood/combat.rsi
-      state: combat
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_stalker
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodStalker
@@ -54,8 +54,8 @@
   - type: Action
     useDelay: 1
     icon:
-      sprite: _KS14/Flood/combat.rsi
-      state: vanguard
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_vanguard
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodVanguard
@@ -71,8 +71,8 @@
   - type: Action
     useDelay: 30
     icon:
-      sprite: _KS14/Flood/overseer.rsi
-      state: alive
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_overseer
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodOverseer

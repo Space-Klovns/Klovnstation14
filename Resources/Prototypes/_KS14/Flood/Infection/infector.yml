@@ -137,8 +137,8 @@
   components:
   - type: Action
     icon:
-      sprite: _KS14/Flood/infector.rsi
-      state: dead
+      sprite: _KS14/Flood/combat.rsi
+      state: combat_dead
   - type: InstantAction
     event: !type:KsFloodReanimateActionEvent
 
@@ -150,7 +150,7 @@
   components:
   - type: Action
     icon:
-      sprite: _KS14/Flood/infector.rsi
-      state: static
+      sprite: _KS14/Flood/actions.rsi
+      state: shake_off
   - type: InstantAction
     event: !type:KsFloodResistActionEvent

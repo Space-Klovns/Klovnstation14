@@ -16,7 +16,6 @@ using Content.Shared.Gravity;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Components;
-using Content.Shared.Movement.Systems;
 using KsFloodViewSystem = Content.Client._KS14.Flood.Overseer.KsFloodViewSystem;
 using Content.Shared.Pointing;
 using Robust.Shared;
@@ -175,53 +174,6 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
         Assert.That(CEntMan.GetComponent<EyeComponent>(CPlayer).Target, Is.EqualTo(overseerComponent.View));
         Assert.That(CEntMan.GetComponent<RelayInputMoverComponent>(CPlayer).RelayEntity, Is.EqualTo(overseerComponent.View));
         Assert.That(CEntMan.System<KsFloodViewSystem>().IsIdle(overseerComponent.View!.Value), Is.False);
-    }
-
-    [Test]
-    public async Task CameraGlidesToTheTileItsViewStepsTo()
-    {
-        await Server.WaitPost(() =>
-        {
-            var maps = SEntMan.System<SharedMapSystem>();
-            var grid = MapData.Grid;
-            var tile = maps.TileIndicesFor(grid.Owner, grid.Comp, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
-            foreach (var indices in new[] { tile, tile + new Vector2i(1, 0) })
-            {
-                maps.SetTile(grid.Owner, grid.Comp, indices, MapData.Tile.Tile);
-                SEntMan.SpawnAtPosition("KsFloodCarpet", maps.GridTileToLocal(grid.Owner, grid.Comp, indices));
-            }
-        });
-        await RunTicks(15);
-        await RequestAction(ev => ev is KsFloodViewActionEvent);
-
-        await Client.WaitAssertion(() =>
-        {
-            var viewSystem = CEntMan.System<KsFloodViewSystem>();
-            var viewUid = CEntMan.GetComponent<KsFloodOverseerComponent>(CPlayer).View!.Value;
-            var transformComponent = CEntMan.GetComponent<TransformComponent>(viewUid);
-            var delay = (float)CEntMan.GetComponent<KsFloodViewComponent>(viewUid).StepDelay.TotalSeconds;
-            viewSystem.FrameUpdate(0f);
-            var start = transformComponent.LocalPosition.X;
-
-            CEntMan.GetComponent<InputMoverComponent>(viewUid).HeldMoveButtons = MoveButtons.Right;
-            viewSystem.Update(0f);
-            var moved = transformComponent.LocalPosition.X - start;
-            Assert.That(moved, Is.GreaterThan(0.5f), "precondition: the view stepped");
-
-            viewSystem.FrameUpdate(0f);
-            Assert.That(GetEyeOffset(), Is.EqualTo(-moved).Within(0.01f), "The camera left with the view.");
-            viewSystem.FrameUpdate(delay / 2f);
-            Assert.That(GetEyeOffset(), Is.GreaterThan(-moved + 0.1f).And.LessThan(-0.1f), "The camera is not between the tiles.");
-            viewSystem.FrameUpdate(delay * 2f);
-            Assert.That(GetEyeOffset(), Is.Zero.Within(0.01f), "The camera did not arrive.");
-        });
-    }
-
-    private float GetEyeOffset()
-    {
-        var eyeComponent = CEntMan.GetComponent<EyeComponent>(CPlayer);
-        CEntMan.System<SharedContentEyeSystem>().UpdateEyeOffset((CPlayer, eyeComponent));
-        return eyeComponent.Offset.X;
     }
 
     [Test]

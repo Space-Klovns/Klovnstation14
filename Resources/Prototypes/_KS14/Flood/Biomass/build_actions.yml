@@ -114,7 +114,7 @@
     useDelay: 15
     icon:
       sprite: _KS14/Flood/door.rsi
-      state: closed
+      state: open
   - type: TargetAction
     range: -1 # Checked from where the builder builds, which for an overseer is not its body.
     checkCanAccess: false

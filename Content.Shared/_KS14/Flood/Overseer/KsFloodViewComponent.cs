@@ -1,37 +1,33 @@
-using Content.Shared.Movement.Systems;
 using Robust.Shared.GameStates;
-using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared._KS14.Flood.Overseer;
 
 /// <summary>
-/// A camera that moves tile by tile: an overseer's view, or a scout's (<see cref="KsFloodScoutComponent"/>).
+/// A camera that moves freely over the biomass: an overseer's view, or a scout's (<see cref="KsFloodScoutComponent"/>).
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause,
- Access(typeof(KsSharedFloodViewSystem))]
+[RegisterComponent, NetworkedComponent, Access(typeof(KsSharedFloodViewSystem))]
 public sealed partial class KsFloodViewComponent : Component
 {
     /// <summary>
-    /// When the view may next step.
-    /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
-    public TimeSpan NextStep;
-
-    /// <summary>
-    /// The directions held when one was last pressed, until the view steps that way.
-    /// Without it, a key tapped between two steps would do nothing.
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public MoveButtons PendingStep;
-
-    /// <summary>
-    /// Shortest time between two steps.
+    /// Tiles per second.
     /// </summary>
     [DataField]
-    public TimeSpan StepDelay = TimeSpan.FromSeconds(0.15);
+    public float Speed = 6f;
 
     /// <summary>
-    /// Whether the view only steps onto carpet. If not, it steps onto any floor.
+    /// Tiles per second while the walk key is held.
+    /// </summary>
+    [DataField]
+    public float WalkSpeed = 3f;
+
+    /// <summary>
+    /// How far inside its tile the view is held when it may not enter the next one.
+    /// </summary>
+    [DataField]
+    public float EdgeMargin = 0.05f;
+
+    /// <summary>
+    /// Whether the view only moves over carpet. If not, it moves over any floor.
     /// </summary>
     [DataField]
     public bool CarpetOnly = true;

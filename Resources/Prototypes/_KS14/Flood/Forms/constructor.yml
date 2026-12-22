@@ -46,7 +46,7 @@
     - KsFloodActionSporeTrap
     - KsFloodActionSpawnInfector
     - KsFloodActionEvolveCarrier
-    - KsFloodActionEvolveOverseer
+  - type: KsFloodSuccessor
   - type: KsFloodForm
     form: Constructor
     hiveHelp: ks-flood-help-constructor

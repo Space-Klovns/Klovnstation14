@@ -290,7 +290,8 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
             foreach (var uid in new[] { ownUid, otherUid })
                 CEntMan.GetComponent<InputMoverComponent>(uid).HeldMoveButtons = MoveButtons.Right;
 
-            CEntMan.System<Content.Client._KS14.Flood.Overseer.KsFloodViewSystem>().Update(0f);
+            CEntMan.System<Content.Client._KS14.Flood.Overseer.KsFloodViewSystem>()
+                .Update((float)CTiming.TickPeriod.TotalSeconds);
 
             Assert.That(CEntMan.GetComponent<TransformComponent>(ownUid).LocalPosition, Is.Not.EqualTo(ownStart));
             Assert.That(CEntMan.GetComponent<TransformComponent>(otherUid).LocalPosition, Is.EqualTo(otherStart),
@@ -298,11 +299,8 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
     }
 
-    /// <summary>
-    /// The second tap begins and ends before the view may step again.
-    /// </summary>
     [Test]
-    public async Task AKeyTappedBetweenTwoStepsStillSteps()
+    public async Task ViewMovesFreelyAndATapWithinOneTickMoves()
     {
         Vector2 start = default;
         await Server.WaitPost(() =>
@@ -316,19 +314,19 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
         await RunTicks(10);
 
-        for (var i = 0; i < 2; i++)
-        {
-            await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
-            await RunTicks(1);
-            await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
-            await RunTicks(1);
-        }
-
+        await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Down);
+        await RunTicks(1);
+        await SetKey(EngineKeyFunctions.MoveRight, BoundKeyState.Up);
         await RunTicks(20);
+
+        float moved = default;
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.GetComponent<TransformComponent>(SPlayer).LocalPosition.X, Is.EqualTo(start.X + 2f).Within(0.01f)));
+        {
+            moved = SEntMan.GetComponent<TransformComponent>(SPlayer).LocalPosition.X - start.X;
+            Assert.That(moved, Is.GreaterThan(0f).And.LessThan(0.9f), "A tap should move the view less than a tile.");
+        });
         await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.GetComponent<TransformComponent>(CPlayer).LocalPosition.X, Is.EqualTo(start.X + 2f).Within(0.01f)));
+            Assert.That(CEntMan.GetComponent<TransformComponent>(CPlayer).LocalPosition.X, Is.EqualTo(start.X + moved).Within(0.01f)));
     }
 
     [Test]

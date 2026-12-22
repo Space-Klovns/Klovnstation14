@@ -54,7 +54,7 @@
   - type: Action
     useDelay: 1
     icon:
-      sprite: _KS14/Flood/carrier.rsi
-      state: static
+      sprite: _KS14/Flood/actions.rsi
+      state: release
   - type: InstantAction
     event: !type:KsFloodRuptureActionEvent

@@ -26,6 +26,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodSpawnSiteSystem _spawnSiteSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodSuccessionSystem _successionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
@@ -61,6 +62,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             return;
 
         _nextUpdate = _gameTiming.CurTime + UpdateInterval;
+        // Before the return below: recovery takes the offer away.
+        _successionSystem.Refresh();
         if (IsRecovering())
             return;
 
@@ -115,6 +118,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             _statusEffectsSystem.TryUpdateStatusEffectDuration(uid, RecoilStatusEffect, hive.Comp.RecoilTime);
             SilenceIfRecovering((uid, formComponent));
         }
+
+        _successionSystem.Refresh();
     }
 
     /// <summary>

@@ -30,8 +30,8 @@
   - type: Action
     useDelay: 1
     icon:
-      sprite: _KS14/Flood/infector.rsi
-      state: static
+      sprite: _KS14/Flood/actions.rsi
+      state: direct
   - type: TargetAction
     range: -1
     checkCanAccess: false

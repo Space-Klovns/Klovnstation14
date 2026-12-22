@@ -34,3 +34,4 @@ ks-flood-place-deadline = You have { $seconds } { $seconds ->
     [one] second
    *[other] seconds
 } left to take root, or a place will be chosen for you.
+ks-flood-succession-open = The hive has no overseer. You can take its place.
