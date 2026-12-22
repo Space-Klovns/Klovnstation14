@@ -21,6 +21,10 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [ViewVariables]
     public EntityCoordinates? GuardPosition;
 
+    /// <summary>The overseer or growth that <see cref="GuardPosition"/> guards.</summary>
+    [ViewVariables]
+    public EntityUid? GuardAnchor;
+
     /// <summary>How far away threats, corpses and things worth guarding are considered.</summary>
     [DataField]
     public float Radius = 8f;

@@ -8,6 +8,7 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Trigger.Components;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.Timing;
@@ -16,7 +17,7 @@ namespace Content.Server._KS14.Flood.Npc;
 
 /// <summary>
 /// HTN finds upgrades and approaches a target; this keeps the best held weapon active and uses the NPC grenade
-/// throw and retreat logic.
+/// throw.
 /// </summary>
 public sealed partial class KsFloodWeaponSystem : EntitySystem
 {
@@ -64,22 +65,8 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
             return;
 
         entity.Comp.NextCheck = _gameTiming.CurTime + entity.Comp.CheckInterval;
-        var board = npcComponent.Blackboard;
-        if (entity.Comp.LastThrownGrenade is { } previousUid)
-        {
-            if (IsEvadingGrenade(entity.AsNullable()))
-            {
-                UpdateGrenadeRetreat(entity, previousUid, board);
-                return;
-            }
-
-            entity.Comp.LastThrownGrenade = null;
-            board.Remove<Robust.Shared.Map.EntityCoordinates>(GrenadeRetreatKey);
-            _sensorSystem.RequestReplan(entity);
-        }
-
         ReadyBestWeapon(entity);
-        TryThrowGrenade(entity, board);
+        TryThrowGrenade(entity, npcComponent.Blackboard);
     }
 
     // Keep the highest-ranked weapon active, not simply the last hand used.
@@ -109,7 +96,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
     // there is a safe throw available.
     private void TryThrowGrenade(Entity<KsFloodWeaponUserComponent> entity, NPCBlackboard board)
     {
-        if (HeldWeaponRank(entity.AsNullable()) == MeleeRank ||
+        if (HeldWeaponRank(entity.AsNullable()) == MeleeRank || HasPrimedGrenade(entity) ||
             !board.TryGetValue<EntityUid>(TargetKey, out var enemyUid, EntityManager) ||
             !_mobStateSystem.IsAlive(enemyUid) || HasComp<KsFloodFormComponent>(enemyUid) ||
             !_interactionSystem.InRangeUnobstructed(entity.Owner, enemyUid, entity.Comp.ThrowMaxRange) ||
@@ -125,11 +112,22 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
             if (!CanReachGrenade(entity, itemUid) || !_grenadeSystem.TryThrow(entity, itemUid, target))
                 continue;
 
-            NoteThrownGrenade(entity.AsNullable(), itemUid);
-            UpdateGrenadeRetreat(entity, itemUid, board);
             _sensorSystem.RequestReplan(entity);
             return;
         }
+    }
+
+    // One at a time: it is busy getting away from the last one.
+    private bool HasPrimedGrenade(EntityUid uid)
+    {
+        var query = EntityQueryEnumerator<NpcThrownGrenadeComponent, ActiveTimerTriggerComponent>();
+        while (query.MoveNext(out var thrownComponent, out _))
+        {
+            if (thrownComponent.ThrowerUid == uid)
+                return true;
+        }
+
+        return false;
     }
 
     private bool CanReachGrenade(Entity<KsFloodWeaponUserComponent> entity, EntityUid itemUid)

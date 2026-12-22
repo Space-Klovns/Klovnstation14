@@ -24,7 +24,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private KsFloodWeaponSystem _weaponSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcFactionSystem _factionSystem = default!;
     [Dependency] private NpcLineOfSightSystem _lineOfSightSystem = default!;
@@ -81,7 +80,14 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
         _fighters.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
         foreach (var (entity, board) in _fighters)
-            AssignFighter(entity, board);
+            AssignFocus(entity, board);
+
+        // Held posts are claimed before new ones are handed out, so nobody takes one from under another.
+        foreach (var (entity, _) in _fighters)
+            KeepGuardPost(entity);
+
+        foreach (var (entity, board) in _fighters)
+            AssignGuardPost(entity, board);
     }
 
     private void GatherForms()
@@ -127,7 +133,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         => _formSystem.IsAutonomous(uid) && _mobStateSystem.IsAlive(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
            !_buckleSystem.IsBuckled(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
            !board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, EntityManager) &&
-           !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager) && !_weaponSystem.IsEvadingGrenade(uid);
+           !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager);
 
     private void VoteForThreats(Entity<KsFloodAssignmentComponent> entity)
     {
@@ -147,7 +153,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
            _factionSystem.IsEntityHostile((entity.Owner, null, null), targetUid) &&
            _lineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(entity.Owner), _transformSystem.GetMapCoordinates(targetUid), entity.Comp.Radius);
 
-    private void AssignFighter(Entity<KsFloodAssignmentComponent> entity, NPCBlackboard board)
+    private void AssignFocus(Entity<KsFloodAssignmentComponent> entity, NPCBlackboard board)
     {
         EntityUid? focusUid = null;
         var votes = 0;
@@ -163,13 +169,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
         entity.Comp.Focus = focusUid;
         SetKey(entity, board, FocusKey, focusUid);
-
-        // Carriers are expendable assault units, not sentries.
-        var guardPosition = focusUid == null && Comp<KsFloodFormComponent>(entity).Form != KsFloodFormKind.Carrier
-            ? FindGuardPosition(entity)
-            : null;
-        entity.Comp.GuardPosition = guardPosition;
-        SetKey(entity, board, GuardPositionKey, guardPosition);
     }
 
     /// <summary>
@@ -182,6 +181,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             assignmentComponent.Focus = null;
             assignmentComponent.Corpse = null;
             assignmentComponent.GuardPosition = null;
+            assignmentComponent.GuardAnchor = null;
         }
 
         SetKey<EntityUid>(uid, board, FocusKey, null);

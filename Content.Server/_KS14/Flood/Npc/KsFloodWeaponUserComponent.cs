@@ -1,4 +1,3 @@
-using Content.Server._KS14.NPC.Dangers;
 using Content.Shared.Tag;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
@@ -16,10 +15,6 @@ public sealed partial class KsFloodWeaponUserComponent : Component
 
     [DataField]
     public TimeSpan CheckInterval = TimeSpan.FromSeconds(1);
-
-    /// <summary>The grenade it is currently keeping away from.</summary>
-    [ViewVariables]
-    public EntityUid? LastThrownGrenade;
 
     /// <summary>A melee weapon must deal more than this to be worth holding.</summary>
     [DataField]
@@ -48,18 +43,4 @@ public sealed partial class KsFloodWeaponUserComponent : Component
 
     [DataField]
     public float UpgradeDistancePenalty = 0.2f;
-
-    /// <summary>How far from its own grenade it tries to get.</summary>
-    [DataField]
-    public float GrenadeClearance = 6f;
-
-    [DataField]
-    public int RetreatSearchTiles = 7;
-
-    /// <summary>A retreat destination must be in clear reach up to this far.</summary>
-    [DataField]
-    public float RetreatSightRange = 10f;
-
-    [DataField]
-    public NpcTileDangerKind GrenadeDanger = NpcTileDangerKind.Blast | NpcTileDangerKind.Flash;
 }

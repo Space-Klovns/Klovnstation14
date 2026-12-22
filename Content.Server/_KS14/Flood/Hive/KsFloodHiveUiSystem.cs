@@ -1,5 +1,7 @@
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared.Administration.Logs;
+using Content.Shared.Database;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
@@ -12,6 +14,7 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodHiveUiSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
@@ -26,6 +29,8 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
         var hive = _hiveSystem.EnsureHive();
         hive.Comp.Directive = args.Text.Trim();
         hive.Comp.NextDirective = _gameTiming.CurTime + hive.Comp.DirectiveCooldown;
+        _adminLogger.Add(LogType.Chat, LogImpact.Low,
+            $"{ToPrettyString(entity.Owner):actor} set the Flood directive to: {hive.Comp.Directive}");
         _hiveSystem.RequestCensus();
     }
 
