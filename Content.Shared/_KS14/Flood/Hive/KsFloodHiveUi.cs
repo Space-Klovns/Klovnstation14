@@ -55,6 +55,10 @@ public sealed class KsFloodReportMessage : BoundUserInterfaceMessage
     /// <summary>The highest infestation stage reached.</summary>
     public int Stage;
 
+    /// <summary>Either threshold advances the hive. Both are zero at the final stage.</summary>
+    public int NextStageCarpet;
+    public int NextStageInfections;
+
     /// <summary>The overseer's directive, or empty when none was set.</summary>
     public string Directive = string.Empty;
 }

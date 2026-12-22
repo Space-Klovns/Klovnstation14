@@ -32,15 +32,14 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
         Submit.OnPressed += _ => Submitted?.Invoke(Input.Text);
     }
 
-    private int GetMinimumStage(EntProtoId action)
+    private KsFloodEvolveActionEvent? GetEvolution(EntProtoId action)
     {
-        return _prototypeManager.Index(action).TryComp<InstantActionComponent>(out var actionComponent, _componentFactory) &&
-               actionComponent.Event is KsFloodEvolveActionEvent evolveEvent
-            ? evolveEvent.MinimumStage
-            : 0;
+        return _prototypeManager.Index(action).TryComp<InstantActionComponent>(out var actionComponent, _componentFactory)
+            ? actionComponent.Event as KsFloodEvolveActionEvent
+            : null;
     }
 
-    public void SetForm(KsFloodFormKind form)
+    public void SetForm(KsFloodFormKind form, string? prototypeId)
     {
         Editor.Visible = form == KsFloodFormKind.Overseer;
         Role.SetMessage(form switch
@@ -50,6 +49,10 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
             KsFloodFormKind.Carrier => Loc.GetString("ks-flood-help-carrier"),
             KsFloodFormKind.Infector => Loc.GetString("ks-flood-help-infector"),
             KsFloodFormKind.Juggernaut => Loc.GetString("ks-flood-help-juggernaut"),
+            KsFloodFormKind.Combat when prototypeId != null && prototypeId == GetEvolution(StalkerAction)?.Prototype.Id
+                => Loc.GetString("ks-flood-help-stalker"),
+            KsFloodFormKind.Combat when prototypeId != null && prototypeId == GetEvolution(VanguardAction)?.Prototype.Id
+                => Loc.GetString("ks-flood-help-vanguard"),
             _ => Loc.GetString("ks-flood-help-combat"),
         });
     }
@@ -57,11 +60,17 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     public void ShowReport(KsFloodReportMessage report)
     {
         Progress.SetMessage(Loc.GetString("ks-flood-progress", ("infected", report.Infected), ("biomass", report.Biomass), ("stage", report.Stage)));
+        NextStage.SetMessage(report.NextStageCarpet == 0 && report.NextStageInfections == 0
+            ? Loc.GetString("ks-flood-stage-complete")
+            : Loc.GetString("ks-flood-stage-remaining",
+                ("stage", report.Stage + 1),
+                ("tiles", Math.Max(0, report.NextStageCarpet - report.Biomass)),
+                ("hosts", Math.Max(0, report.NextStageInfections - report.Infected))));
         Counts.SetMessage(Loc.GetString("ks-flood-census", ("living", report.Living), ("growing", report.Growing),
             ("units", report.Units), ("infectors", report.Infectors), ("cap", report.PopulationCap)));
         Evolution.SetMessage(Loc.GetString("ks-flood-evolution-tree",
-            ("stalker", report.Stage >= GetMinimumStage(StalkerAction)),
-            ("vanguard", report.Stage >= GetMinimumStage(VanguardAction))));
+            ("stalker", report.Stage >= GetEvolution(StalkerAction)?.MinimumStage),
+            ("vanguard", report.Stage >= GetEvolution(VanguardAction)?.MinimumStage)));
         Directive.SetMessage(report.Directive.Length == 0 ? Loc.GetString("ks-flood-goal") : report.Directive);
         if (!_initialized)
             Input.Text = report.Directive;

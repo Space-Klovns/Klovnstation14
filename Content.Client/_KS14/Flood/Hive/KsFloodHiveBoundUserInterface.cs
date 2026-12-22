@@ -13,7 +13,7 @@ public sealed partial class KsFloodHiveBoundUserInterface(EntityUid owner, Enum 
         base.Open();
         _window = this.CreateWindow<KsFloodHiveWindow>();
         if (EntMan.TryGetComponent<KsFloodFormComponent>(Owner, out var formComponent))
-            _window.SetForm(formComponent.Form);
+            _window.SetForm(formComponent.Form, EntMan.GetComponent<MetaDataComponent>(Owner).EntityPrototype?.ID);
 
         _window.Submitted += text => SendMessage(new KsFloodDirectiveMessage(text));
         // Asked from here, as a report sent before this window exists would be lost.

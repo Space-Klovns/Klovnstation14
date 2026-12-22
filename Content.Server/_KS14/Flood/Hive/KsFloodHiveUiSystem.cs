@@ -89,6 +89,8 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
     private KsFloodReportMessage CreateReport(in KsFloodHiveCensusEvent census)
     {
         var state = _hiveSystem.GetState();
+        // Stage is the highest stage reached, even if the crew has since burned carpet.
+        var next = state.Stage < state.Stages.Count ? state.Stages[state.Stage] : null;
         return new KsFloodReportMessage
         {
             Infected = state.InfectedHosts,
@@ -99,6 +101,8 @@ public sealed partial class KsFloodHiveUiSystem : EntitySystem
             PopulationCap = state.PopulationCap,
             Biomass = census.Carpet,
             Stage = state.Stage,
+            NextStageCarpet = next?.Carpet ?? 0,
+            NextStageInfections = next?.InfectedHosts ?? 0,
             Directive = state.Directive,
         };
     }
