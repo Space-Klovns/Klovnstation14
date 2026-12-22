@@ -1,5 +1,6 @@
-using Content.Shared._KS14.Flood.Forms;
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.Doors.Components;
 using Content.Shared.Maps;
@@ -27,6 +28,10 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodCarpetComponent> _carpetQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+
+    private static readonly LocId BadFloor = "ks-flood-refused-floor";
+    private static readonly LocId Crowded = "ks-flood-refused-crowded";
+    private static readonly LocId Occupied = "ks-flood-refused-occupied";
 
     /// <summary>
     /// Offsets to the tiles that carpet spreads to from one tile.
@@ -59,14 +64,24 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         EntProtoId prototype,
         Vector2i offset,
         [NotNullWhen(true)] out EntityUid? builtUid)
+        => TryBuild(sourceUid, prototype, offset, out builtUid, out _);
+
+    private bool TryBuild(
+        EntityUid sourceUid,
+        EntProtoId prototype,
+        Vector2i offset,
+        [NotNullWhen(true)] out EntityUid? builtUid,
+        [NotNullWhen(false)] out LocId? refusal)
     {
         builtUid = null;
+        refusal = BadFloor;
         var transformComponent = Transform(sourceUid);
         if (transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return false;
 
         var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates) + offset;
-        if (!CanBuild((gridUid, gridComponent), tile, prototype, out var needsCarpet))
+        refusal = GetBuildRefusal((gridUid, gridComponent), tile, prototype, out var needsCarpet);
+        if (refusal != null)
             return false;
 
         // Like mime walls, these anchored entities must be recreated on re-prediction. The engine removes the local
@@ -79,48 +94,53 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         return true;
     }
 
-    private bool CanBuild(Entity<MapGridComponent> grid, Vector2i tile, EntProtoId prototype, out bool needsCarpet)
+    /// <summary>
+    /// Why a structure does not fit on a tile, or null if it does.
+    /// </summary>
+    private LocId? GetBuildRefusal(Entity<MapGridComponent> grid, Vector2i tile, EntProtoId prototype, out bool needsCarpet)
     {
         needsCarpet = false;
         if (!_mapSystem.TryGetTileRef(grid, grid.Comp, tile, out var tileRef) || tileRef.Tile.IsEmpty ||
             _turfSystem.IsSpace(tileRef))
-            return false;
+            return BadFloor;
 
         var entityPrototype = ProtoMan.Index(prototype);
         if (entityPrototype.TryComp<KsFloodSporeTrapComponent>(out var sporeTrapComponent, Factory) &&
             _sporeTrapSystem.IsCrowded(grid, tile, sporeTrapComponent))
-            return false;
+            return Crowded;
 
         var isCarpet = entityPrototype.HasComp<KsFloodCarpetComponent>(Factory);
         needsCarpet = !isCarpet;
         foreach (var anchoredUid in _mapSystem.GetAnchoredEntities(grid, grid.Comp, tile))
         {
             if (BlocksGrowth(anchoredUid))
-                return false;
+                return Occupied;
 
             if (!_biomassQuery.HasComp(anchoredUid))
                 continue;
 
             if (isCarpet || !_carpetQuery.HasComp(anchoredUid))
-                return false;
+                return Occupied;
 
             needsCarpet = false;
         }
 
-        return true;
+        return null;
     }
 
     // By-value class events cannot use Entity<T> handlers (RA0054).
     [SubscribeLocalEvent]
     private void OnBuildAction(EntityUid uid, KsFloodBuilderComponent component, KsFloodBuildActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid) ||
-            !_formSystem.TryGetAbilityOrigin(uid, out var originUid))
+        if (args.Handled || args.Performer != uid || !_formSystem.TryUseAbility(uid, out var originUid))
             return;
 
         // A refused structure costs nothing, so the carpet around it is not laid on its own.
-        if (!TryBuild(originUid, args.Prototype.Id))
+        if (!TryBuild(originUid, args.Prototype.Id, default, out _, out var refusal))
+        {
+            _formSystem.Refuse(uid, KsPopupMessage.Create(refusal.Value));
             return;
+        }
 
         args.Handled = true;
         if (args.CarpetAround)

@@ -5,10 +5,14 @@ using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Actions;
+using Content.Shared.Actions.Components;
 using Content.Shared.Buckle;
 using Content.Shared.Humanoid;
-using Content.Shared.Interaction;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Pointing;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Flood.Overseer;
@@ -18,45 +22,68 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 {
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
-    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
 
+    // Pointing at an enemy is a shortcut for the order action, and shares its cooldown.
     [SubscribeLocalEvent]
     private void OnPoint(Entity<KsFloodOverseerComponent> entity, ref AfterPointedAtEvent args)
     {
-        if (_formSystem.IsActive(entity) &&
-            _formSystem.TryGetAbilityOrigin(entity.Owner, out var originUid) &&
-            HasComp<HumanoidProfileComponent>(args.Pointed) && !MobStateSystem.IsDead(args.Pointed) &&
-            _interactionSystem.InRangeUnobstructed(originUid, args.Pointed, entity.Comp.OrderRange))
-            IssueOrder(entity, originUid, Transform(args.Pointed).Coordinates, args.Pointed);
+        if (!IsEnemy(args.Pointed) || FindOrderAction(entity) is not { } action ||
+            _actionsSystem.IsCooldownActive(action.Comp) ||
+            !TryIssueOrder(entity, Transform(args.Pointed).Coordinates, args.Pointed))
+            return;
+
+        _actionsSystem.StartUseDelay(action.AsNullable());
     }
 
-    protected override void OrderTile(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target)
+    /// <inheritdoc/>
+    protected override void OrderTile(
+        Entity<KsFloodOverseerComponent> overseer,
+        EntityUid originUid,
+        EntityCoordinates target,
+        EntityUid? enemyUid)
+        => IssueOrder(overseer, originUid, target, enemyUid ?? FindEnemy(overseer, target));
+
+    private Entity<ActionComponent>? FindOrderAction(EntityUid uid)
     {
-        EntityUid? enemyUid = null;
-        foreach (var candidateUid in _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySearchRange))
+        foreach (var action in _actionsSystem.GetActions(uid))
         {
-            if (HasComp<HumanoidProfileComponent>(candidateUid) && !HasComp<KsFloodFormComponent>(candidateUid) &&
-                MobStateSystem.IsAlive(candidateUid) && !ContainerSystem.IsEntityOrParentInContainer(candidateUid) &&
-                TransformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
-            {
-                enemyUid = candidateUid;
-                break;
-            }
+            if (_actionsSystem.GetEvent(action.Owner) is KsFloodOrderActionEvent)
+                return action;
         }
 
-        IssueOrder(overseer, originUid, target, enemyUid);
+        return null;
     }
+
+    private EntityUid? FindEnemy(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target)
+    {
+        foreach (var candidateUid in _entityLookupSystem.GetEntitiesInRange(target, overseer.Comp.EnemySearchRange))
+        {
+            if (IsEnemy(candidateUid) &&
+                _transformSystem.InRange(target, Transform(candidateUid).Coordinates, overseer.Comp.EnemySnapRange))
+                return candidateUid;
+        }
+
+        return null;
+    }
+
+    private bool IsEnemy(EntityUid uid)
+        => HasComp<HumanoidProfileComponent>(uid) && !HasComp<KsFloodFormComponent>(uid) &&
+           _mobStateSystem.IsAlive(uid) && !_containerSystem.IsEntityOrParentInContainer(uid);
 
     private void IssueOrder(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target, EntityUid? enemyUid)
     {
         var directed = false;
         foreach (var allyUid in _entityLookupSystem.GetEntitiesInRange(Transform(originUid).Coordinates, overseer.Comp.CommandRange))
         {
-            if (!HasComp<KsFloodFormComponent>(allyUid) || !MobStateSystem.IsAlive(allyUid) ||
+            if (!HasComp<KsFloodFormComponent>(allyUid) || !_mobStateSystem.IsAlive(allyUid) ||
                 !_formSystem.IsAutonomous(allyUid) || _buckleSystem.IsBuckled(allyUid) ||
                 !_npcSystem.TryGetNpc(allyUid, out var npcComponent))
                 continue;
@@ -77,7 +104,12 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
             directed = true;
         }
 
-        if (directed)
-            SpawnAtPosition(enemyUid == null ? overseer.Comp.RallyMarkerPrototype : overseer.Comp.AttackMarkerPrototype, target);
+        if (!directed)
+        {
+            _formSystem.Refuse(overseer, KsPopupMessage.Create("ks-flood-refused-unheard"));
+            return;
+        }
+
+        SpawnAtPosition(enemyUid == null ? overseer.Comp.RallyMarkerPrototype : overseer.Comp.AttackMarkerPrototype, target);
     }
 }

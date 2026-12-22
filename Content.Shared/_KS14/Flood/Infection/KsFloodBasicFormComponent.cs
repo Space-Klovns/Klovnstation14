@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Flood.Infection;
+namespace Content.Shared._KS14.Flood.Infection;
 
 /// <summary>
 /// Marks the combat forms that hosts turn into, as opposed to what those evolve into. Only they can evolve into a

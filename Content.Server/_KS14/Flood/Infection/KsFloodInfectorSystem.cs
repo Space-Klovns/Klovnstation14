@@ -1,27 +1,16 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc;
 using Content.Shared._KS14.Examine;
-using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
-using Content.Shared.ActionBlocker;
 using Content.Shared.Actions.Components;
-using Content.Shared.Body;
-using Content.Shared.Body.Components;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
-using Content.Shared.Interaction;
 using Content.Shared.Jittering;
-using Content.Shared.Mech.Components;
 using Content.Shared.Mobs;
-using Content.Shared.Mobs.Components;
 using Content.Shared.Popups;
-using Content.Shared.Silicons.Laws.Components;
-using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Audio.Systems;
-using Robust.Shared.Containers;
-using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Infection;
 
@@ -30,28 +19,18 @@ namespace Content.Server._KS14.Flood.Infection;
 /// </summary>
 public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 {
-    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
-    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedJitteringSystem _jitteringSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
-    [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
-    [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
-    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
-    [Dependency] private EntityQuery<MechComponent> _mechQuery = default!;
-    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
-    [Dependency] private EntityQuery<SiliconLawBoundComponent> _siliconQuery = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -66,10 +45,10 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     {
         base.Update(frameTime);
 
-        if (_gameTiming.CurTime < _nextUpdate)
+        if (GameTiming.CurTime < _nextUpdate)
             return;
 
-        _nextUpdate = _gameTiming.CurTime + UpdateInterval;
+        _nextUpdate = GameTiming.CurTime + UpdateInterval;
         var query = EntityQueryEnumerator<KsFloodInfectorComponent>();
         while (query.MoveNext(out var uid, out var infectorComponent))
         {
@@ -83,57 +62,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         }
     }
 
-    /// <summary>
-    /// Whether an infector is alive and free to move and interact. What it does by itself bypasses the action
-    /// dispatcher, but must obey the same restrictions.
-    /// </summary>
-    public bool CanAct(EntityUid uid)
-        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
-           MobStateSystem.IsAlive(uid) && !BuckleSystem.IsBuckled(uid) &&
-           !_containerSystem.IsEntityOrParentInContainer(uid) && _actionBlockerSystem.CanInteract(uid, null);
-
-    /// <summary>
-    /// Whether an infector could latch onto a corpse. Shared by the planner and the latch itself, so that they agree
-    /// about which corpses are available.
-    /// </summary>
-    public bool IsAvailableCorpse(EntityUid uid)
-        => IsAvailableHost(uid) && MobStateSystem.IsDead(uid);
-
-    private bool IsAvailableHost(EntityUid uid)
-        => CanBeHost(uid) && !StrapQuery.HasComp(uid) && !HostQuery.HasComp(uid);
-
-    private bool CanBeHost(EntityUid uid)
-        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
-           _mobStateQuery.HasComp(uid) && _bodyQuery.HasComp(uid) && _bloodstreamQuery.HasComp(uid) &&
-           !_siliconQuery.HasComp(uid) && !_mechQuery.HasComp(uid) && !_formQuery.HasComp(uid) &&
-           !_containerSystem.IsEntityOrParentInContainer(uid);
-
     #region Events
 
     // By-value class events cannot use Entity<T> handlers (RA0054).
-    [SubscribeLocalEvent]
-    private void OnMeleeHit(EntityUid uid, KsFloodInfectorComponent component, MeleeHitEvent args)
-    {
-        if (!args.IsHit || args.Handled || args.User != uid || args.HitEntities.Count == 0 ||
-            !MobStateSystem.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
-            return;
-
-        if (component.Host != null)
-        {
-            args.Handled = true;
-            return;
-        }
-
-        foreach (var targetUid in args.HitEntities)
-        {
-            if (!TryLatch((uid, component), targetUid))
-                continue;
-
-            args.Handled = true;
-            return;
-        }
-    }
-
     [SubscribeLocalEvent]
     private void OnMobStateChanged(EntityUid uid, KsFloodInfectorComponent component, MobStateChangedEvent args)
     {
@@ -163,7 +94,8 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
         entity.Comp.Host = null;
         entity.Comp.ConvertAt = null;
-        entity.Comp.NextBite = _gameTiming.CurTime + entity.Comp.LatchCooldown;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.LatchCooldown;
+        Dirty(entity);
         ClearHost(args.Strap.Owner, entity);
     }
 
@@ -236,7 +168,8 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             return false;
 
         // What is left of a swarm pauses as it does after letting go of a host.
-        entity.Comp.NextBite = _gameTiming.CurTime + entity.Comp.LatchCooldown;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.LatchCooldown;
+        Dirty(entity);
         return true;
     }
 
@@ -246,7 +179,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     /// </summary>
     private void SeekHost(Entity<KsFloodInfectorComponent> entity)
     {
-        if (_gameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !_formSystem.IsAutonomous(entity) ||
+        if (GameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !_formSystem.IsAutonomous(entity) ||
             TryReanimate(entity))
             return;
 
@@ -284,10 +217,10 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
                 entity.Comp.ConversionJitterAmplitude, entity.Comp.ConversionJitterFrequency);
         }
 
-        if (_gameTiming.CurTime >= entity.Comp.NextBite)
+        if (GameTiming.CurTime >= entity.Comp.NextBite)
             Bite(entity, hostUid, isDead);
 
-        if (!isDead || entity.Comp.ConvertAt is not { } convertAt || _gameTiming.CurTime < convertAt ||
+        if (!isDead || entity.Comp.ConvertAt is not { } convertAt || GameTiming.CurTime < convertAt ||
             !_conversionSystem.CanConvert(hostUid))
             return;
 
@@ -297,16 +230,17 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     private void Bite(Entity<KsFloodInfectorComponent> entity, EntityUid hostUid, bool isDead)
     {
-        entity.Comp.NextBite = _gameTiming.CurTime + entity.Comp.BiteInterval;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
+        Dirty(entity);
         _audioSystem.PlayPvs(entity.Comp.BiteSound, hostUid);
         if (!isDead)
             _damageableSystem.TryChangeDamage(hostUid, entity.Comp.BiteDamage, origin: entity);
     }
 
-    private bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
+    /// <inheritdoc/>
+    protected override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
     {
-        if (_gameTiming.CurTime < entity.Comp.NextBite || !CanAct(entity) || !IsAvailableHost(targetUid) ||
-            !_interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.LatchRange))
+        if (!CanLatch(entity, targetUid))
             return false;
 
         var hostComponent = EnsureComp<KsFloodHostComponent>(targetUid);
@@ -336,8 +270,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), host, host);
         }
 
-        entity.Comp.NextBite = _gameTiming.CurTime + entity.Comp.BiteInterval;
-        entity.Comp.ConvertAt = isDead ? _gameTiming.CurTime + entity.Comp.ConversionTime : null;
+        entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
+        entity.Comp.ConvertAt = isDead ? GameTiming.CurTime + entity.Comp.ConversionTime : null;
+        Dirty(entity);
     }
 
     private void Detach(Entity<KsFloodInfectorComponent> entity)
@@ -351,6 +286,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             ClearHost(hostUid, entity);
         entity.Comp.Host = null;
         entity.Comp.ConvertAt = null;
+        Dirty(entity);
     }
 
     private void ClearHost(EntityUid hostUid, EntityUid infectorUid)

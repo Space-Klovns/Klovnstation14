@@ -6,3 +6,18 @@ ks-flood-spores-swelling = The spore cluster swells underfoot!
 ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
 ks-flood-blocked = Choose an unobstructed station floor.
 ks-flood-exposed = Someone is too close or can see this tile. Find a secluded spot.
+
+# Why an ability did nothing
+ks-flood-refused-confined = You can't do that from in here.
+ks-flood-refused-view = The carpet under you or your view is gone.
+ks-flood-refused-held = You can't do that while held in place.
+ks-flood-refused-carpet = You have to be on Flood carpet.
+ks-flood-refused-evolved = This body can't evolve any further that way.
+ks-flood-refused-stage = The infestation must reach stage { $stage } first.
+ks-flood-refused-full = The hive can't sustain any more forms.
+ks-flood-refused-floor = There is no solid floor there.
+ks-flood-refused-crowded = There are too many spore clusters nearby.
+ks-flood-refused-occupied = Something is already in the way there.
+ks-flood-refused-reanimate = No fallen combat form in reach can be revived now.
+ks-flood-refused-range = That is too far away to direct the hive.
+ks-flood-refused-unheard = No form is close enough to obey.

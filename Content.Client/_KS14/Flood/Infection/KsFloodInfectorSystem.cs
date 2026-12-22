@@ -17,5 +17,9 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     }
 
     /// <inheritdoc/>
-    protected override bool TryReanimate(Entity<KsFloodInfectorComponent> entity) => true;
+    protected override bool TryReanimate(Entity<KsFloodInfectorComponent> entity) => CanAct(entity);
+
+    /// <inheritdoc/>
+    protected override bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
+        => CanLatch(entity, targetUid);
 }

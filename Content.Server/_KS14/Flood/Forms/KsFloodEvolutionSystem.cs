@@ -3,6 +3,7 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server.Hands.Systems;
 using Content.Server.Inventory;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
@@ -39,29 +40,31 @@ public sealed partial class KsFloodEvolutionSystem : KsSharedFloodEvolutionSyste
     [Dependency] private SharedStorageSystem _storageSystem = default!;
     [Dependency] private SharedSubdermalImplantSystem _implantSystem = default!;
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
-    [Dependency] private EntityQuery<KsFloodBasicFormComponent> _basicFormQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
 
-    protected override bool TryEvolve(EntityUid uid, KsFloodEvolveActionEvent args)
+    /// <inheritdoc/>
+    protected override KsPopupMessage? GetEvolveRefusal(Entity<KsFloodFormComponent> entity, KsFloodEvolveActionEvent args)
     {
-        // No direct promotion of admin variants or repeat evolution to heal.
-        if (args.NeedsBasicForm && !_basicFormQuery.HasComp(uid) ||
-            _hiveSystem.GetState().Stage < args.MinimumStage ||
-            args.NeedsLeadership && !_leadershipSystem.CanLead())
-            return false;
+        if (base.GetEvolveRefusal(entity, args) is { } reason)
+            return reason;
 
-        Replace(uid, args.Prototype);
-        return true;
+        if (_hiveSystem.GetState().Stage < args.MinimumStage)
+            return KsPopupMessage.Create("ks-flood-refused-stage", ("stage", args.MinimumStage));
+
+        return args.NeedsLeadership && !_leadershipSystem.CanLead() ? KsPopupMessage.Create("ks-flood-reserved") : null;
     }
 
-    protected override bool TrySpawn(EntityUid originUid, KsFloodSpawnActionEvent args)
-    {
-        if (!_hiveSystem.CanSpawn(infectors: args.Infector))
-            return false;
+    /// <inheritdoc/>
+    protected override KsPopupMessage? GetSpawnRefusal(KsFloodSpawnActionEvent args)
+        => _hiveSystem.CanSpawn(infectors: args.Infector) ? null : KsPopupMessage.Create("ks-flood-refused-full");
 
-        SpawnAtPosition(args.Prototype, Transform(originUid).Coordinates);
-        return true;
-    }
+    /// <inheritdoc/>
+    protected override void Evolve(EntityUid uid, KsFloodEvolveActionEvent args)
+        => Replace(uid, args.Prototype);
+
+    /// <inheritdoc/>
+    protected override void Spawn(EntityUid originUid, KsFloodSpawnActionEvent args)
+        => SpawnAtPosition(args.Prototype, Transform(originUid).Coordinates);
 
     /// <summary>
     /// Swaps a body for a new form, which takes over its mind and implants. Everything it wore or held is dropped.

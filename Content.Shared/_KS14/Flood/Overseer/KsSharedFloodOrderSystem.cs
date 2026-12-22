@@ -1,6 +1,5 @@
-using Content.Shared._KS14.Flood.Biomass;
-using Content.Shared.Mobs.Systems;
-using Robust.Shared.Containers;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -11,39 +10,51 @@ namespace Content.Shared._KS14.Flood.Overseer;
 /// </summary>
 public abstract partial class KsSharedFloodOrderSystem : EntitySystem
 {
-    [Dependency] protected MobStateSystem MobStateSystem = default!;
-    [Dependency] protected SharedContainerSystem ContainerSystem = default!;
-    [Dependency] protected SharedTransformSystem TransformSystem = default!;
+    [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private KsSharedFloodCarpetSystem _carpetSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     // Action events are classes raised by value, so their handlers cannot take an Entity<T>.
     [SubscribeLocalEvent]
     private void OnOrderAction(EntityUid uid, KsFloodOverseerComponent component, KsFloodOrderActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !MobStateSystem.IsAlive(uid) ||
-            !args.Target.IsValid(EntityManager) || ContainerSystem.IsEntityOrParentInContainer(uid))
-            return;
+        if (!args.Handled && args.Performer == uid && args.Target.IsValid(EntityManager))
+            args.Handled = TryIssueOrder((uid, component), args.Target);
+    }
 
-        var originUid = component.View ?? uid;
-        if (TerminatingOrDeleted(originUid) ||
-            component.View != null && (!_carpetSystem.IsOnCarpet(uid) || !_carpetSystem.IsOnCarpet(originUid)))
-            return;
+    /// <summary>
+    /// Sends the hive to a tile, however the overseer picked it, or tells its player why it cannot.
+    /// </summary>
+    /// <param name="overseer">Who gives the order.</param>
+    /// <param name="target">Anywhere on the tile.</param>
+    /// <param name="enemyUid">Who to attack there. If null, any enemy near the middle of the tile.</param>
+    protected bool TryIssueOrder(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target, EntityUid? enemyUid = null)
+    {
+        if (!_formSystem.TryUseAbility(overseer.Owner, out var originUid))
+            return false;
 
         var transformComponent = Transform(originUid);
+        if (!_transformSystem.InRange(transformComponent.Coordinates, target, overseer.Comp.OrderRange))
+        {
+            _formSystem.Refuse(overseer, KsPopupMessage.Create("ks-flood-refused-range"));
+            return false;
+        }
+
         if (transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent) ||
-            !TransformSystem.InRange(transformComponent.Coordinates, args.Target, component.OrderRange) ||
-            !_mapSystem.TryGetTileRef(gridUid, gridComponent, args.Target, out var tile) || tile.Tile.IsEmpty)
-            return;
+            !_mapSystem.TryGetTileRef(gridUid, gridComponent, target, out var tile) || tile.Tile.IsEmpty)
+        {
+            _formSystem.Refuse(overseer, KsPopupMessage.Create("ks-flood-refused-floor"));
+            return false;
+        }
 
         // Resolve the order to a fixed tile, even if the click hit a moving item.
-        args.Handled = true;
-        OrderTile((uid, component), originUid, _mapSystem.GridTileToLocal(gridUid, gridComponent, tile.GridIndices));
+        OrderTile(overseer, originUid, _mapSystem.GridTileToLocal(gridUid, gridComponent, tile.GridIndices), enemyUid);
+        return true;
     }
 
     /// <summary>
     /// Carries out an accepted order. Only the server knows which forms are around.
     /// </summary>
-    protected virtual void OrderTile(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target) { }
+    protected virtual void OrderTile(Entity<KsFloodOverseerComponent> overseer, EntityUid originUid, EntityCoordinates target, EntityUid? enemyUid) { }
 }

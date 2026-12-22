@@ -1,6 +1,7 @@
-using Content.Shared._KS14.Flood.Forms;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Buckle;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Movement.Components;
@@ -15,6 +16,7 @@ namespace Content.Shared._KS14.Flood.Overseer;
 /// </summary>
 public abstract partial class KsSharedFloodViewSystem : EntitySystem
 {
+    [Dependency] protected SharedEyeSystem EyeSystem = default!;
     [Dependency] protected SharedMapSystem MapSystem = default!;
     [Dependency] protected SharedMoverController MoverController = default!;
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
@@ -38,11 +40,17 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
         if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid))
             return;
 
-        if (component.View == null &&
-            (HasComp<RelayInputMoverComponent>(uid) || _buckleSystem.IsBuckled(uid) || !CarpetSystem.IsOnCarpet(uid)))
-            return;
-
-        args.Handled = ToggleView((uid, component));
+        if (component.View != null)
+        {
+            args.Handled = true;
+            EndView((uid, component));
+        }
+        else if (HasComp<RelayInputMoverComponent>(uid) || _buckleSystem.IsBuckled(uid))
+            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-held"));
+        else if (!CarpetSystem.IsOnCarpet(uid))
+            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-carpet"));
+        else
+            args.Handled = StartView((uid, component));
     }
 
     [SubscribeLocalEvent]
@@ -53,9 +61,33 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     }
 
     /// <summary>
-    /// The client only predicts the action's cooldown.
+    /// Moves an overseer's camera and controls to a new view. The client only predicts the action's cooldown: its own
+    /// copy of the view would be recreated with every state, and the camera would jump with it.
     /// </summary>
-    protected virtual bool ToggleView(Entity<KsFloodOverseerComponent> entity) => true;
+    protected virtual bool StartView(Entity<KsFloodOverseerComponent> entity) => true;
+
+    /// <summary>
+    /// Returns an overseer's camera and controls to its body, and deletes the view.
+    /// </summary>
+    public void EndView(Entity<KsFloodOverseerComponent> entity, bool dirty = true)
+    {
+        if (entity.Comp.View is not { } viewUid)
+            return;
+
+        entity.Comp.View = null;
+        if (!TerminatingOrDeleted(entity))
+        {
+            if (TryComp<EyeComponent>(entity, out var eyeComponent) && eyeComponent.Target == viewUid)
+                EyeSystem.SetTarget(entity, null, eyeComponent);
+            if (TryComp<RelayInputMoverComponent>(entity, out var relayComponent) && relayComponent.RelayEntity == viewUid)
+                RemComp<RelayInputMoverComponent>(entity);
+            if (dirty)
+                Dirty(entity);
+        }
+
+        if (!TerminatingOrDeleted(viewUid))
+            PredictedQueueDel(viewUid);
+    }
 
     /// <summary>
     /// Crew outside the client's PVS still count, so only the server can approve a site.

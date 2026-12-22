@@ -9,7 +9,6 @@ using Content.Shared.Maps;
 using Content.Shared.Mind;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Movement.Components;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.Station.Components;
@@ -23,7 +22,6 @@ namespace Content.Server._KS14.Flood.Overseer;
 /// <inheritdoc/>
 public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
 {
-    [Dependency] private SharedEyeSystem _eyeSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -64,46 +62,18 @@ public sealed partial class KsFloodViewSystem : KsSharedFloodViewSystem
         }
     }
 
-    protected override bool ToggleView(Entity<KsFloodOverseerComponent> entity)
+    /// <inheritdoc/>
+    protected override bool StartView(Entity<KsFloodOverseerComponent> entity)
     {
-        if (entity.Comp.View != null)
-        {
-            EndView(entity);
-            return true;
-        }
-
         if (!HasComp<ActorComponent>(entity) || !HasComp<EyeComponent>(entity))
             return false;
 
         var viewUid = SpawnAtPosition(entity.Comp.ViewPrototype, Transform(entity).Coordinates);
         entity.Comp.View = viewUid;
         Dirty(entity);
-        _eyeSystem.SetTarget(entity, viewUid);
+        EyeSystem.SetTarget(entity, viewUid);
         MoverController.SetRelay(entity, viewUid);
         return true;
-    }
-
-    /// <summary>
-    /// Returns an overseer's camera and controls to its body, and deletes the view.
-    /// </summary>
-    public void EndView(Entity<KsFloodOverseerComponent> entity, bool dirty = true)
-    {
-        if (entity.Comp.View is not { } viewUid)
-            return;
-
-        entity.Comp.View = null;
-        if (!TerminatingOrDeleted(entity))
-        {
-            if (TryComp<EyeComponent>(entity, out var eyeComponent) && eyeComponent.Target == viewUid)
-                _eyeSystem.SetTarget(entity, null, eyeComponent);
-            if (TryComp<RelayInputMoverComponent>(entity, out var relayComponent) && relayComponent.RelayEntity == viewUid)
-                RemComp<RelayInputMoverComponent>(entity);
-            if (dirty)
-                Dirty(entity);
-        }
-
-        if (!TerminatingOrDeleted(viewUid))
-            QueueDel(viewUid);
     }
 
     [SubscribeLocalEvent]

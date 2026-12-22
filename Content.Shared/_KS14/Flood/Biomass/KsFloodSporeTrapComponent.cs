@@ -1,4 +1,5 @@
 using Robust.Shared.Audio;
+using Robust.Shared.GameStates;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Shared._KS14.Flood.Biomass;
@@ -6,14 +7,14 @@ namespace Content.Shared._KS14.Flood.Biomass;
 /// <summary>
 /// Swells when a living humanoid steps on it, then bursts into infectors.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 [Access(typeof(KsSharedFloodSporeTrapSystem))]
 public sealed partial class KsFloodSporeTrapComponent : Component
 {
     /// <summary>
     /// When the trap bursts, or null while nobody has set it off.
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan? BurstAt;
 
     /// <summary>

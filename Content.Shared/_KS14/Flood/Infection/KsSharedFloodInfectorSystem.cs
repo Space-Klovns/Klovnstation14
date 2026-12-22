@@ -1,13 +1,24 @@
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
+using Content.Shared.Body;
+using Content.Shared.Body.Components;
 using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
+using Content.Shared.Interaction;
+using Content.Shared.Mech.Components;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Silicons.Laws.Components;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Containers;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood.Infection;
 
 /// <summary>
-/// Keeps infectors on their hosts, and takes the actions that shake them off or reanimate the fallen.
+/// Decides what infectors can latch onto, keeps them on their hosts, and takes the actions that shake them off or reanimate the fallen.
 /// </summary>
 public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
 {
@@ -17,7 +28,17 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] protected EntityQuery<BuckleComponent> BuckleQuery = default!;
     [Dependency] protected EntityQuery<KsFloodHostComponent> HostQuery = default!;
     [Dependency] protected EntityQuery<StrapComponent> StrapQuery = default!;
+    [Dependency] protected IGameTiming GameTiming = default!;
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
+    [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
+    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
+    [Dependency] private EntityQuery<MechComponent> _mechQuery = default!;
+    [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
+    [Dependency] private EntityQuery<SiliconLawBoundComponent> _siliconQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnHostStrapAttempt(Entity<KsFloodHostComponent> entity, ref StrapAttemptEvent args)
@@ -49,14 +70,83 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
         BuckleSystem.Unbuckle(component.Infector, uid);
     }
 
+    // Handled on both sides, or the attacker's client shows an ordinary hit that the server never makes.
+    [SubscribeLocalEvent]
+    private void OnMeleeHit(EntityUid uid, KsFloodInfectorComponent component, MeleeHitEvent args)
+    {
+        if (!args.IsHit || args.Handled || args.User != uid || args.HitEntities.Count == 0 ||
+            !MobStateSystem.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
+            return;
+
+        if (component.Host != null)
+        {
+            args.Handled = true;
+            return;
+        }
+
+        foreach (var targetUid in args.HitEntities)
+        {
+            if (!TryLatch((uid, component), targetUid))
+                continue;
+
+            args.Handled = true;
+            return;
+        }
+    }
+
     [SubscribeLocalEvent]
     private void OnReanimateAction(EntityUid uid, KsFloodInfectorComponent component, KsFloodReanimateActionEvent args)
     {
-        if (args.Handled || args.Performer != uid || !_formSystem.IsActive(uid) || BuckleSystem.IsBuckled(uid))
+        if (args.Handled || args.Performer != uid || !_formSystem.TryUseAbility(uid, out _))
             return;
 
-        args.Handled = TryReanimate((uid, component));
+        if (BuckleSystem.IsBuckled(uid))
+            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-held"));
+        else if (TryReanimate((uid, component)))
+            args.Handled = true;
+        else
+            _formSystem.Refuse(uid, KsPopupMessage.Create("ks-flood-refused-reanimate"));
     }
+
+    /// <summary>
+    /// Whether an infector is alive and free to move and interact. What it does by itself bypasses the action
+    /// dispatcher, but must obey the same restrictions.
+    /// </summary>
+    public bool CanAct(EntityUid uid)
+        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
+           MobStateSystem.IsAlive(uid) && !BuckleSystem.IsBuckled(uid) &&
+           !_containerSystem.IsEntityOrParentInContainer(uid) && _actionBlockerSystem.CanInteract(uid, null);
+
+    /// <summary>
+    /// Whether an infector could latch onto a corpse. Shared by the planner and the latch itself, so that they agree
+    /// about which corpses are available.
+    /// </summary>
+    public bool IsAvailableCorpse(EntityUid uid)
+        => IsAvailableHost(uid) && MobStateSystem.IsDead(uid);
+
+    private bool IsAvailableHost(EntityUid uid)
+        => CanBeHost(uid) && !StrapQuery.HasComp(uid) && !HostQuery.HasComp(uid);
+
+    /// <summary>
+    /// Whether an infector could feed on a body, whatever else is on it.
+    /// </summary>
+    protected bool CanBeHost(EntityUid uid)
+        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
+           _mobStateQuery.HasComp(uid) && _bodyQuery.HasComp(uid) && _bloodstreamQuery.HasComp(uid) &&
+           !_siliconQuery.HasComp(uid) && !_mechQuery.HasComp(uid) && !_formQuery.HasComp(uid) &&
+           !_containerSystem.IsEntityOrParentInContainer(uid);
+
+    /// <summary>
+    /// Whether the infector can latch onto the target now.
+    /// </summary>
+    protected bool CanLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid)
+        => GameTiming.CurTime >= entity.Comp.NextBite && CanAct(entity) && IsAvailableHost(targetUid) &&
+           _interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.LatchRange);
+
+    /// <summary>
+    /// Latches the infector onto the target. The client only predicts whether it can.
+    /// </summary>
+    protected abstract bool TryLatch(Entity<KsFloodInfectorComponent> entity, EntityUid targetUid);
 
     /// <summary>
     /// Spends the infector to revive a fallen combat form in range. The client only predicts the cooldown.

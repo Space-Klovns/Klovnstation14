@@ -1,18 +1,23 @@
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Popups;
 using Content.Shared.StepTrigger.Systems;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood.Biomass;
 
 /// <summary>
-/// Decides who sets off spore traps, and how close together they may grow.
+/// Decides who sets off spore traps, makes them swell, and decides how close together they may grow.
 /// </summary>
 public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
 {
+    [Dependency] protected IGameTiming GameTiming = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<HumanoidProfileComponent> _humanoidQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodSporeTrapComponent> _sporeTrapQuery = default!;
@@ -49,5 +54,16 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
     {
         args.Continue |= _humanoidQuery.HasComp(args.Tripper) && !_formQuery.HasComp(args.Tripper) &&
                          _mobStateSystem.IsAlive(args.Tripper);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnStepTriggered(Entity<KsFloodSporeTrapComponent> entity, ref StepTriggeredOnEvent args)
+    {
+        if (entity.Comp.BurstAt != null)
+            return;
+
+        entity.Comp.BurstAt = GameTiming.CurTime + entity.Comp.SwellTime;
+        Dirty(entity);
+        _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-spores-swelling"), entity);
     }
 }

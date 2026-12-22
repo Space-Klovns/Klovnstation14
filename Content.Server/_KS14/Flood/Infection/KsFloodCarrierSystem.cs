@@ -7,8 +7,6 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
-using Content.Shared.Mobs.Systems;
-using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -24,7 +22,6 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
@@ -54,17 +51,6 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
     }
 
     // By-value class events cannot use Entity<T> handlers (RA0054).
-    [SubscribeLocalEvent]
-    private void OnMeleeHit(EntityUid uid, KsFloodCarrierComponent component, MeleeHitEvent args)
-    {
-        if (!args.IsHit || args.Handled || args.User != uid || args.HitEntities.Count == 0 ||
-            !_mobStateSystem.IsAlive(uid) || EntityManager.IsQueuedForDeletion(uid))
-            return;
-
-        args.Handled = true;
-        Rupture((uid, component));
-    }
-
     [SubscribeLocalEvent]
     private void OnMobStateChanged(EntityUid uid, KsFloodCarrierComponent component, MobStateChangedEvent args)
     {
@@ -96,7 +82,7 @@ public sealed partial class KsFloodCarrierSystem : KsSharedFloodCarrierSystem
         return _npcSystem.TryGetNpc(entity, out var npcComponent) &&
                npcComponent.Blackboard.TryGetValue<EntityUid>(TargetKey, out var targetUid, EntityManager) &&
                !TerminatingOrDeleted(targetUid) && !_formQuery.HasComp(targetUid) &&
-               _mobStateSystem.IsAlive(targetUid) &&
+               MobStateSystem.IsAlive(targetUid) &&
                _interactionSystem.InRangeUnobstructed(entity.Owner, targetUid, entity.Comp.AutoRuptureRange);
     }
 }

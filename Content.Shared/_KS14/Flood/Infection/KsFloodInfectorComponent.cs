@@ -1,6 +1,7 @@
 using Content.Shared.Damage;
 using Content.Shared.Humanoid.Prototypes;
 using Robust.Shared.Audio;
+using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
@@ -9,20 +10,25 @@ namespace Content.Shared._KS14.Flood.Infection;
 /// <summary>
 /// A form that latches onto bodies, kills them, and turns the corpses into new forms.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 [Access(typeof(KsSharedFloodInfectorSystem))]
 public sealed partial class KsFloodInfectorComponent : Component
 {
     /// <summary>
+    /// When it bites next is only its own player's business.
+    /// </summary>
+    public override bool SendOnlyToOwner => true;
+
+    /// <summary>
     /// The body it is latched onto.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public EntityUid? Host;
 
     /// <summary>
     /// When it can next bite its host, or latch if it has none.
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextBite;
 
     /// <summary>
