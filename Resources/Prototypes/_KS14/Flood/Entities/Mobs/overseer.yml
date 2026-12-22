@@ -5,6 +5,7 @@
   components:
   - type: KsFloodForm
     form: Overseer
+  - type: KsFloodAbilityUser
   - type: KsFloodBuilder
   - type: KsFloodAutoBuilder
     spreadTiles: 3

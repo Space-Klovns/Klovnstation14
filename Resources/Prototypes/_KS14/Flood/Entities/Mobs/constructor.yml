@@ -5,6 +5,7 @@
   components:
   - type: KsFloodForm
     form: Constructor
+  - type: KsFloodAbilityUser
   - type: KsFloodBuilder
     recovery: 2
   - type: KsFloodAutoBuilder

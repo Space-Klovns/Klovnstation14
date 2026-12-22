@@ -1,0 +1,51 @@
+using Robust.Shared.Map;
+
+namespace Content.Server._KS14.Flood.Npc;
+
+/// <summary>
+/// What the hive has asked an autonomous form to do, and how it chooses that for this form.
+/// Added to a form the first time the hive considers it.
+/// </summary>
+[RegisterComponent, Access(typeof(KsFloodCoordinationSystem))]
+public sealed partial class KsFloodAssignmentComponent : Component
+{
+    /// <summary>The enemy shared with nearby fighters.</summary>
+    [ViewVariables]
+    public EntityUid? Focus;
+
+    /// <summary>The corpse reserved for this infector.</summary>
+    [ViewVariables]
+    public EntityUid? Corpse;
+
+    /// <summary>Where this fighter waits while there is no enemy.</summary>
+    [ViewVariables]
+    public EntityCoordinates? GuardPosition;
+
+    /// <summary>How far away threats, corpses and things worth guarding are considered.</summary>
+    [DataField]
+    public float Radius = 8f;
+
+    /// <summary>Added to the squared distance of a corpse that is not humanoid, so humanoids are preferred.</summary>
+    [DataField]
+    public float NonHumanoidCorpsePenalty = 65f;
+
+    /// <summary>Taken off the squared distance of the corpse already assigned, so assignments stay put.</summary>
+    [DataField]
+    public float CurrentCorpseBonus = 4f;
+
+    /// <summary>Added to the squared distance of a growth, so an overseer is guarded first.</summary>
+    [DataField]
+    public float GrowthGuardPenalty = 65f;
+
+    /// <summary>How many forms may guard one overseer or growth.</summary>
+    [DataField]
+    public int MaxGuardsPerAnchor = 4;
+
+    /// <summary>How many tiles away from what it guards a form stands.</summary>
+    [DataField]
+    public int GuardRingTiles = 2;
+
+    /// <summary>How far a guard post may be from what it guards, along a clear line.</summary>
+    [DataField]
+    public float GuardSightRange = 3f;
+}

@@ -1,6 +1,6 @@
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
-using Content.Server._KS14.Flood;
+using Content.Server._KS14.Flood.Npc;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
@@ -14,7 +14,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
 [TestFixture]
-[TestOf(typeof(KsFloodSystem))]
+[TestOf(typeof(KsFloodCoordinationSystem))]
 public sealed class KsFloodCoordinationTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
@@ -44,12 +44,12 @@ public sealed class KsFloodCoordinationTest : GameTest
             var other = SSpawnAtPosition(Human, At(4, 4));
             var aBoard = SComp<HTNComponent>(a).Blackboard;
             var bBoard = SComp<HTNComponent>(b).Blackboard;
-            var flood = SEntMan.System<KsFloodSystem>();
+            var flood = SEntMan.System<KsFloodCoordinationSystem>();
             var utility = SEntMan.System<NPCUtilitySystem>();
 
             flood.CoordinateHive();
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodSystem.FocusKey, out var focusA, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodSystem.FocusKey, out var focusB, SEntMan), Is.True);
+            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.FocusKey, out var focusA, SEntMan), Is.True);
+            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.FocusKey, out var focusB, SEntMan), Is.True);
             Assert.That(focusA, Is.EqualTo(focusB), "Both fighters should engage the same enemy.");
             Assert.That(utility.GetEntities(aBoard, "NearbyMeleeTargets").GetHighest(), Is.EqualTo(focusA));
             Assert.That(utility.GetEntities(bBoard, "NearbyMeleeTargets").GetHighest(), Is.EqualTo(focusB));
@@ -59,7 +59,7 @@ public sealed class KsFloodCoordinationTest : GameTest
             flood.CoordinateHive();
             Assert.That(bBoard.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var actualOrder, SEntMan), Is.True);
             Assert.That(actualOrder, Is.EqualTo(ordered));
-            Assert.That(bBoard.ContainsKey(KsFloodSystem.FocusKey, SEntMan), Is.False, "A manual order outranks automatic focus.");
+            Assert.That(bBoard.ContainsKey(KsFloodCoordinationSystem.FocusKey, SEntMan), Is.False, "A manual order outranks automatic focus.");
         });
     }
 
@@ -81,20 +81,20 @@ public sealed class KsFloodCoordinationTest : GameTest
             var b = SSpawnAtPosition(Combat, At(4, 2));
             var aBoard = SComp<HTNComponent>(a).Blackboard;
             var bBoard = SComp<HTNComponent>(b).Blackboard;
-            var flood = SEntMan.System<KsFloodSystem>();
+            var flood = SEntMan.System<KsFloodCoordinationSystem>();
             flood.CoordinateHive();
 
-            Assert.That(aBoard.TryGetValue<EntityCoordinates>(KsFloodSystem.GuardPositionKey, out var first, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityCoordinates>(KsFloodSystem.GuardPositionKey, out var second, SEntMan), Is.True);
+            Assert.That(aBoard.TryGetValue<EntityCoordinates>(KsFloodCoordinationSystem.GuardPositionKey, out var first, SEntMan), Is.True);
+            Assert.That(bBoard.TryGetValue<EntityCoordinates>(KsFloodCoordinationSystem.GuardPositionKey, out var second, SEntMan), Is.True);
             Assert.That(first, Is.Not.EqualTo(second));
             Assert.That(first, Is.Not.EqualTo(At(3, 3)));
             Assert.That(second, Is.Not.EqualTo(At(3, 3)));
 
             var enemy = SSpawnAtPosition(Human, At(3, 5));
             flood.CoordinateHive();
-            Assert.That(aBoard.ContainsKey(KsFloodSystem.GuardPositionKey, SEntMan), Is.False);
-            Assert.That(bBoard.ContainsKey(KsFloodSystem.GuardPositionKey, SEntMan), Is.False);
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodSystem.FocusKey, out var target, SEntMan), Is.True);
+            Assert.That(aBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
+            Assert.That(bBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
+            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.FocusKey, out var target, SEntMan), Is.True);
             Assert.That(target, Is.EqualTo(enemy));
         });
     }
@@ -122,22 +122,22 @@ public sealed class KsFloodCoordinationTest : GameTest
             state.ChangeMobState(secondHuman, MobState.Dead);
             state.ChangeMobState(animal, MobState.Dead);
 
-            var flood = SEntMan.System<KsFloodSystem>();
+            var flood = SEntMan.System<KsFloodCoordinationSystem>();
             var utility = SEntMan.System<NPCUtilitySystem>();
             var aBoard = SComp<HTNComponent>(a).Blackboard;
             var bBoard = SComp<HTNComponent>(b).Blackboard;
             flood.CoordinateHive();
 
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodSystem.CorpseClaimKey, out var aCorpse, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodSystem.CorpseClaimKey, out var bCorpse, SEntMan), Is.True);
+            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var aCorpse, SEntMan), Is.True);
+            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var bCorpse, SEntMan), Is.True);
             Assert.That(new[] { aCorpse, bCorpse }, Is.EquivalentTo(new[] { firstHuman, secondHuman }));
             Assert.That(utility.GetEntities(aBoard, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(aCorpse));
             Assert.That(utility.GetEntities(bBoard, "KsFloodNearbyCorpses").GetHighest(), Is.EqualTo(bCorpse));
 
             state.ChangeMobState(aCorpse, MobState.Alive);
             flood.CoordinateHive();
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodSystem.CorpseClaimKey, out var newA, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodSystem.CorpseClaimKey, out var newB, SEntMan), Is.True);
+            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var newA, SEntMan), Is.True);
+            Assert.That(bBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.CorpseClaimKey, out var newB, SEntMan), Is.True);
             Assert.That(new[] { newA, newB }, Is.EquivalentTo(new[] { bCorpse, animal }));
         });
     }

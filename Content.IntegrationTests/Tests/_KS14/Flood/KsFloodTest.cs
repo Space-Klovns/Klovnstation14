@@ -4,6 +4,7 @@ using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Flood;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
+using Content.Server._KS14.Flood.Npc;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.Flood.Biomass;
@@ -100,7 +101,7 @@ public sealed class KsFloodTest : GameTest
     public async Task FloodPrioritizesMeleeThenGrenadesOverGuns()
     {
         var map = await Pair.CreateTestMap();
-        var flood = SEntMan.System<KsFloodSystem>();
+        var flood = SEntMan.System<KsFloodWeaponSystem>();
         await Server.WaitAssertion(() =>
         {
             var mob = SSpawnAtPosition(Combat, map.GridCoords);
@@ -165,10 +166,9 @@ public sealed class KsFloodTest : GameTest
             var combat = SSpawnAtPosition(Combat, center);
             var other = SSpawnAtPosition(Combat, center);
             var grenade = SSpawnAtPosition("ExGrenade", center);
-            var form = SComp<KsFloodFormComponent>(combat);
-            var system = SEntMan.System<KsFloodSystem>();
+            var system = SEntMan.System<KsFloodWeaponSystem>();
 
-            form.LastThrownGrenade = grenade;
+            system.NoteThrownGrenade(combat, grenade);
             Assert.That(system.IsEvadingGrenade(combat), Is.False, "An unprimed grenade is not a reason to retreat.");
             Assert.That(SEntMan.System<TriggerSystem>().ActivateTimerTrigger(grenade, combat), Is.True);
             Assert.That(system.IsEvadingGrenade(combat), Is.True);

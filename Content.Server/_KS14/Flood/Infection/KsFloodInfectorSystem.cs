@@ -1,5 +1,4 @@
-using Content.Server.NPC;
-using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Npc;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Infection;
@@ -38,7 +37,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodSystem _floodSystem = default!;
-    [Dependency] private NPCSystem _npcSystem = default!;
+    [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -244,9 +243,8 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             return;
 
         // Pursue the hive assignment before trying any other nearby corpse.
-        if (_npcSystem.TryGetNpc(entity, out var npcComponent) &&
-            npcComponent.Blackboard.TryGetValue<EntityUid>(KsFloodSystem.CorpseClaimKey, out var assignedUid, EntityManager) &&
-            _floodSystem.CanSeekCorpseFor(entity, assignedUid))
+        if (_coordinationSystem.TryGetAssignedCorpse(entity, out var assignedUid) &&
+            _coordinationSystem.CanSeekCorpseFor(entity, assignedUid))
         {
             TryLatch(entity, assignedUid);
             return;
@@ -255,7 +253,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
         foreach (var corpseUid in _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.CorpseSearchRange))
         {
-            if (_floodSystem.CanSeekCorpseFor(entity, corpseUid) && TryLatch(entity, corpseUid))
+            if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && TryLatch(entity, corpseUid))
                 return;
         }
 

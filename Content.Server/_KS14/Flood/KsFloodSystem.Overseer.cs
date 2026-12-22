@@ -171,7 +171,7 @@ public sealed partial class KsFloodSystem
                 _npc.SetBlackboard(ally, NPCBlackboard.FollowTarget, target);
             }
 
-            ClearCoordination(ally, npc.Blackboard);
+            _coordinationSystem.ClearAssignment(ally, npc.Blackboard);
             _sensors.RequestReplan(ally);
             directed = true;
         }

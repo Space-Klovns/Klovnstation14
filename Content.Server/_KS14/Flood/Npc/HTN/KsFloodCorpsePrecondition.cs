@@ -1,7 +1,7 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 
-namespace Content.Server._KS14.Flood;
+namespace Content.Server._KS14.Flood.Npc.HTN;
 
 /// <summary>
 /// Abort the approach if another infector has claimed the corpse, it was revived, or it was removed.
@@ -9,9 +9,12 @@ namespace Content.Server._KS14.Flood;
 public sealed partial class KsFloodCorpsePrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private KsFloodSystem _flood = default!;
+    [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
+
+    [DataField]
+    public string TargetKey = "FloodCorpse";
 
     public override bool IsMet(NPCBlackboard blackboard)
-        => blackboard.TryGetValue<EntityUid>("FloodCorpse", out var corpse, _entityManager) &&
-           _flood.CanPursueCorpse(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), corpse);
+        => blackboard.TryGetValue<EntityUid>(TargetKey, out var corpseUid, _entityManager) &&
+           _coordinationSystem.CanPursueCorpse(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), corpseUid);
 }

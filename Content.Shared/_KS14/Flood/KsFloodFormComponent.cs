@@ -29,14 +29,4 @@ public sealed partial class KsFloodFormComponent : Component
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextBuild;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextCombatCheck;
-
-    // Server-side AI bookkeeping, not predicted or sent to clients.
-    [ViewVariables]
-    public EntityUid? LastThrownGrenade;
-
-    [DataField]
-    public bool ProductionStarted;
 }

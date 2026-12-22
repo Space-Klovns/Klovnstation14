@@ -6,6 +6,7 @@
   components:
   - type: KsFloodForm
     form: Combat
+  - type: KsFloodWeaponUser
   - type: HTN
     rootTask:
       task: KsFloodArmedAssault

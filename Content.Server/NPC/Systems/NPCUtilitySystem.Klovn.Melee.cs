@@ -11,7 +11,7 @@ public sealed partial class NPCUtilitySystem
     private float KsFloodTargetWeight(NPCBlackboard board, string query, EntityUid target)
     {
         if (query is not ("NearbyMeleeTargets" or "NearbyGunTargets") ||
-            !board.TryGetValue<EntityUid>(Content.Server._KS14.Flood.KsFloodSystem.FocusKey, out var focus, EntityManager))
+            !board.TryGetValue<EntityUid>(Content.Server._KS14.Flood.Npc.KsFloodCoordinationSystem.FocusKey, out var focus, EntityManager))
             return 1f;
 
         return focus == target ? 1f : 0.05f;
@@ -24,7 +24,7 @@ public sealed partial class NPCUtilitySystem
         if (HasComp<GunComponent>(item))
             return 0f;
 
-        var damage = Content.Server._KS14.Flood.KsFloodSystem.EffectiveMeleeDamage(EntityManager, item, melee);
+        var damage = Content.Server._KS14.Flood.Npc.KsFloodWeaponSystem.EffectiveMeleeDamage(EntityManager, item, melee);
         return damage > threshold ? damage * melee.AttackRate / 100f : 0f;
     }
 }
