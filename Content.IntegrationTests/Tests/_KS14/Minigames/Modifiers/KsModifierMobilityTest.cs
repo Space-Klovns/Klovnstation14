@@ -187,7 +187,10 @@ public sealed class KsModifierMobilityTest : KsDeathmatchModifierTestBase
             Assert.That(SEntMan.GetComponent<TransformComponent>(clone).ParentUid, Is.EqualTo(locker),
                 "a body inside a container is not pulled out from under it");
             var teleport = SEntMan.GetComponent<KsModifierTeleportsComponent>(clone);
-            Assert.That(teleport.NextTeleport, Is.GreaterThan(Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().CurTime),
+            // Between ticks the clock already reads the next tick's time, so a teleport due on that tick is not late:
+            //      what counts is that it is after the last tick that ran, not stuck at a time already gone by.
+            var timing = Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>();
+            Assert.That(teleport.NextTeleport, Is.GreaterThan(timing.CurTime - timing.TickPeriod),
                 "a skipped teleport is rescheduled, not retried every tick");
         });
     }

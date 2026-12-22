@@ -1,3 +1,4 @@
+using Content.Server._KS14.Chat; // KS14
 using Content.Server._KS14.Language; // KS14
 using Content.Server._KS14.Translation; // KS14
 using Content.Server.Administration.Logs;
@@ -212,10 +213,14 @@ public sealed partial class RadioSystem : EntitySystem
         if (translation is { } endCtx)
             _translation.EndMessage(endCtx);
 
-        if (name != Name(messageSource))
-            _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Radio message from {ToPrettyString(messageSource):user} as {name} on {channel.LocalizedName}: {message}");
-        else
-            _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Radio message from {ToPrettyString(messageSource):user} on {channel.LocalizedName}: {message}");
+        // KS14: a body outside the round, such as a deathmatch clone, leaves no chat logs.
+        if (!HasComp<KsNoChatLogsComponent>(messageSource))
+        {
+            if (name != Name(messageSource))
+                _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Radio message from {ToPrettyString(messageSource):user} as {name} on {channel.LocalizedName}: {message}");
+            else
+                _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Radio message from {ToPrettyString(messageSource):user} on {channel.LocalizedName}: {message}");
+        }
 
         _replay.RecordServerMessage(chat);
         _messages.Remove(message);

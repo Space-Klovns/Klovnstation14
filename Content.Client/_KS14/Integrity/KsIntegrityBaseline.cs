@@ -81,9 +81,9 @@ internal static class KsIntegrityBaseline
     };
 
     /// <summary>
-    ///     Types of known patching libraries, by assembly-qualified name. None can resolve on an unmodified
-    ///         client: the engine refuses to start with the first of them loaded. <c>ksIntegritySignature</c>
-    ///         prototypes add to this list without a client update.
+    ///     Types of known patching libraries, by assembly-qualified name. None ships with the engine or this
+    ///         game, so none should resolve on an unmodified client. <c>ksIntegritySignature</c> prototypes add to
+    ///         this list without a client update.
     /// </summary>
     public static readonly string[] PatcherTypeNames =
     {

@@ -1,6 +1,7 @@
 using Content.Shared._KS14.Extraction.Ownership;
 using Content.Shared._KS14.Extraction.Scoring;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
@@ -20,6 +21,7 @@ public sealed partial class KsRaidTokenRedeemSystem : EntitySystem
 
     [Dependency] private KsRaidScoringSystem _scoringSystem = default!;
     [Dependency] private KsSharedRaidLootSystem _lootSystem = default!;
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private EntityQuery<KsRaidBodyComponent> _bodyQuery = default!;
 
@@ -36,7 +38,8 @@ public sealed partial class KsRaidTokenRedeemSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGetVerbs(Entity<KsRaidTokenRedeemComponent> token, ref GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanAccess || !args.CanInteract)
+        // As with using it in hand: a token on the floor or in a crate is not cashed in from where it lies.
+        if (!args.CanAccess || !args.CanInteract || !_handsSystem.IsHolding(args.User, token.Owner))
             return;
 
         var user = args.User;
@@ -68,8 +71,12 @@ public sealed partial class KsRaidTokenRedeemSystem : EntitySystem
 
         _scoringSystem.AddScrip(ledger, (userUid, bodyComponent), scrip);
 
-        // Named before the token is gone; the popup is deferred, so it carries the entity.
-        _popupSystem.PopupEntity(KsPopupMessage.Create(RedeemedMessage, ("item", token.Owner), ("scrip", scrip)), userUid, userUid);
+        // Named by its prototype, not the entity: the token is deleted this tick, and a client that formats the popup
+        //      after the deletion reaches it would drop a popup that names a deleted entity.
+        var itemName = MetaData(token.Owner).EntityPrototype is { } prototype
+            ? (object) new KsPopupPrototypeName(prototype.ID)
+            : Name(token.Owner);
+        _popupSystem.PopupEntity(KsPopupMessage.Create(RedeemedMessage, ("item", itemName), ("scrip", scrip)), userUid, userUid);
         _lootSystem.RemoveLootUnits(token.Owner, _lootSystem.GetLoot(token.Owner));
         QueueDel(token.Owner);
         return true;

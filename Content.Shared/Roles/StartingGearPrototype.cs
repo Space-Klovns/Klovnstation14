@@ -16,6 +16,7 @@ public sealed partial class StartingGearPrototype : IPrototype, IInheritingProto
     public string[]? Parents { get; private set; }
 
     /// <inheritdoc/>
+    [NeverPushInheritance] // KS14: without it, an abstract gear's children were abstract too, and never loaded
     [AbstractDataField]
     public bool Abstract { get; private set; }
 

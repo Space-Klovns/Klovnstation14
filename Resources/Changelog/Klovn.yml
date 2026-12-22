@@ -3761,3 +3761,25 @@ Entries:
       message: Fixed fun!
   id: 311
   time: '2026-12-19T12:25:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The exfil panel updates when you find an extraction point.
+    - type: Fix
+      message: The Redacted spawn with their gear again.
+  id: 312
+  time: '2026-12-20T17:15:48.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Explosion lights no longer stay lit after the explosion is over.
+  id: 313
+  time: '2026-12-20T17:18:06.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fire extinguishers push you again when you fire them in space, and push
+        small shuttles you stand on.
+  id: 314
+  time: '2026-12-20T17:19:23.0000000+00:00'

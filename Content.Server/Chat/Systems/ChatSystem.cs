@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
+using Content.Server._KS14.Chat; // KS14
 using Content.Server._KS14.Language; // KS14
 using Content.Server._KS14.Translation; // KS14
 using Content.Server.Chat.Managers;
@@ -477,7 +478,7 @@ public sealed partial class ChatSystem : SharedChatSystem
 
         // To avoid logging any messages sent by entities that are not players, like vendors, cloning, etc.
         // Also doesn't log if hideLog is true.
-        if (!HasComp<ActorComponent>(source) || hideLog)
+        if (!HasComp<ActorComponent>(source) || hideLog || KsHidesChatLogs(source) /* KS14 */)
             return;
 
         if (originalMessage == message)
@@ -617,7 +618,7 @@ public sealed partial class ChatSystem : SharedChatSystem
 
         var ev = new EntitySpokeEvent(source, message, channel, obfuscatedMessage, ksLanguage: ksLanguage /* KS14 */) { KsTranslationText = ksTranslationText }; // KS14: preserve text before accents
         RaiseLocalEvent(source, ev, true);
-        if (!hideLog)
+        if (!hideLog && !KsHidesChatLogs(source) /* KS14 */)
             if (originalMessage == message)
             {
                 if (name != Name(source))
@@ -665,12 +666,20 @@ public sealed partial class ChatSystem : SharedChatSystem
             return;
 
         SendInVoiceRange(ChatChannel.Emotes, action, wrappedMessage, source, range, author);
-        if (!hideLog)
+        if (!hideLog && !KsHidesChatLogs(source) /* KS14 */)
             if (name != Name(source))
                 _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Emote from {source} as {name}: {action}");
             else
                 _adminLogger.Add(LogType.Chat, LogImpact.Low, $"Emote from {source}: {action}");
     }
+
+    // KS14 start
+    /// <summary>Whether what <paramref name="source"/> says is kept out of the admin log, as for a deathmatch clone.</summary>
+    private bool KsHidesChatLogs(EntityUid source)
+    {
+        return HasComp<KsNoChatLogsComponent>(source);
+    }
+    // KS14 end
 
     // ReSharper disable once InconsistentNaming
     private void SendLOOC(EntityUid source, ICommonSession player, string message, bool hideChat)
