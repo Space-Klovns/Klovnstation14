@@ -15,6 +15,7 @@ using Content.Shared.Actions.Components;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Flood.Infection;
 using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
@@ -300,12 +301,12 @@ public sealed class KsFloodHostPredictionTest : KsFloodActionTest
             Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.True);
         });
 
-        await RequestAction(action => action is KsFloodResistEvent);
+        await RequestAction(action => action is KsFloodResistActionEvent);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodHostComponent>(SPlayer), Is.False);
             Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(infector), Is.False);
-            Assert.That(SEntMan.GetComponent<KsFloodFormComponent>(infector).Host, Is.Null);
+            Assert.That(SEntMan.GetComponent<KsFloodInfectorComponent>(infector).Host, Is.Null);
         });
 
         await Client.WaitAssertion(() =>
@@ -313,7 +314,7 @@ public sealed class KsFloodHostPredictionTest : KsFloodActionTest
             Assert.That(CEntMan.HasComponent<KsFloodHostComponent>(CPlayer), Is.False);
             Assert.That(CEntMan.System<SharedBuckleSystem>().IsBuckled(CEntMan.GetEntity(networkInfector)), Is.False);
             var actions = CEntMan.System<SharedActionsSystem>();
-            Assert.That(actions.GetActions(CPlayer).Any(a => actions.GetEvent(a.Owner) is KsFloodResistEvent), Is.False);
+            Assert.That(actions.GetActions(CPlayer).Any(a => actions.GetEvent(a.Owner) is KsFloodResistActionEvent), Is.False);
         });
     }
 }

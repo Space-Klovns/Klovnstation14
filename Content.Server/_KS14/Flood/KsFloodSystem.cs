@@ -5,13 +5,7 @@ using Content.Server.Hands.Systems;
 using Content.Server.Inventory;
 using Content.Server.NPC.Systems;
 using Content.Server.NPC;
-using Content.Server.Speech.Components;
-using Content.Shared.Body.Components;
-using Content.Shared.Actions.Components;
-using Content.Shared.Body;
-using Content.Shared.Buckle.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Damage;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Humanoid;
 using Content.Shared.Implants.Components;
@@ -19,21 +13,14 @@ using Content.Shared.Implants;
 using Content.Shared.Storage;
 using Content.Shared.Storage.EntitySystems;
 using Content.Shared.Interaction;
-using Content.Shared.Mech.Components;
 using Content.Shared.Mind;
-using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Mobs;
 using Content.Shared.Pointing;
 using Content.Shared.Popups;
-using Content.Shared.Silicons.Laws.Components;
-using Content.Shared.Weapons.Melee.Events;
 using Content.Shared._KS14.Flood;
-using Content.Shared._KS14.PopupLocalization;
-using Robust.Shared.Audio.Systems;
-using Robust.Shared.Audio;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood;
@@ -41,10 +28,10 @@ namespace Content.Server._KS14.Flood;
 public sealed partial class KsFloodSystem : SharedKsFloodSystem
 {
     [Dependency] private IGameTiming _time = default!;
-    [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private KsFloodLeadershipSystem _leadershipSystem = default!;
     [Dependency] private SharedInteractionSystem _interaction = default!;
@@ -55,20 +42,14 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     [Dependency] private MetaDataSystem _metadata = default!;
     [Dependency] private DamageableSystem _damage = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private SharedAudioSystem _audio = default!;
-    [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodBuildingSystem _buildingSystem = default!;
     [Dependency] private KsFloodGrowthSystem _growthSystem = default!;
     [Dependency] private NPCSystem _npc = default!;
 
-    private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly EntProtoId Carrier = "KsFloodCarrier";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Overseer = "KsFloodOverseer";
     private static readonly EntProtoId Infector = "KsFloodInfector";
-    private static readonly EntProtoId Resist = "KsFloodResist";
-    private static readonly SoundSpecifier Bite = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg");
-    private static readonly DamageSpecifier LatchDamage = new() { DamageDict = { ["Blunt"] = 10 } };
 
     private TimeSpan _nextUpdate;
 
@@ -76,7 +57,6 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     private void OnFormInit(EntityUid uid, KsFloodFormComponent form, MapInitEvent args)
     {
         _leadershipSystem.SilenceIfRecovering((uid, form));
-        form.NextMerge = _time.CurTime + TimeSpan.FromSeconds(3);
         // Starting hands are created at MapInit. Never leave a loose gun
         // behind if another component prevented the starting loadout.
         if (form.Weapon is not { } weapon)
@@ -98,306 +78,28 @@ public sealed partial class KsFloodSystem : SharedKsFloodSystem
     }
 
     [SubscribeLocalEvent]
-    private void OnHit(EntityUid uid, KsFloodFormComponent form, MeleeHitEvent args)
-    {
-        var ent = new Entity<KsFloodFormComponent>(uid, form);
-        if (!args.IsHit || args.Handled || args.User != ent.Owner || args.HitEntities.Count == 0 ||
-            !State.IsAlive(ent.Owner) || EntityManager.IsQueuedForDeletion(ent.Owner))
-            return;
-
-        if (ent.Comp.Form == FloodForm.Infector)
-        {
-            if (ent.Comp.Host != null)
-            {
-                args.Handled = true;
-                return;
-            }
-
-            foreach (var target in args.HitEntities)
-            {
-                if (TryLatch(ent, target))
-                {
-                    args.Handled = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    [SubscribeLocalEvent]
     private void OnDeath(EntityUid uid, KsFloodFormComponent form, MobStateChangedEvent args)
     {
-        var ent = new Entity<KsFloodFormComponent>(uid, form);
-        if (args.NewMobState != MobState.Dead || EntityManager.IsQueuedForDeletion(ent.Owner))
+        if (form.Form != FloodForm.Overseer || args.NewMobState != MobState.Dead ||
+            EntityManager.IsQueuedForDeletion(uid))
             return;
 
-        if (ent.Comp.Form == FloodForm.Overseer)
-        {
-            EndView(uid, form);
-            _leadershipSystem.LoseOverseer();
-        }
-        else if (ent.Comp.Form == FloodForm.Infector)
-        {
-            Detach(ent);
-            SpawnAtPosition(Remains, Transform(uid).Coordinates);
-            _releaseSystem.ReleaseSpores(uid);
-            QueueDel(uid);
-        }
+        EndView(uid, form);
+        _leadershipSystem.LoseOverseer();
     }
 
-    // Automatic scans bypass the player action dispatcher, but must obey
-    // the same life, containment, buckle and interaction restrictions.
-    private bool CanActAsInfector(EntityUid uid)
-        => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
-           State.IsAlive(uid) && !Buckle.IsBuckled(uid) &&
-           !Containers.IsEntityOrParentInContainer(uid) && _blocker.CanInteract(uid, null);
+    /// <summary>
+    /// Whether no player controls this body, nor owns it while disconnected.
+    /// </summary>
+    public bool IsAutonomous(EntityUid uid)
+        => !HasComp<ActorComponent>(uid) && !_mind.TryGetMind(uid, out _, out _);
 
-    private bool TryReanimate(EntityUid uid)
-    {
-        if (!CanActAsInfector(uid))
-            return false;
-
-        foreach (var corpse in _lookup.GetEntitiesInRange(Transform(uid).Coordinates, 2f))
-        {
-            if (!TryComp<KsFloodFormComponent>(corpse, out var form) || form.Form != FloodForm.Combat ||
-                form.Reanimated || !State.IsDead(corpse) || EntityManager.IsQueuedForDeletion(corpse) ||
-                HasComp<KsFloodHostComponent>(corpse) || Containers.IsEntityOrParentInContainer(corpse) ||
-                !_interaction.InRangeUnobstructed(uid, corpse, 2f) || IsAutonomous(corpse) && !_hiveSystem.CanSpawn(infectors: false))
-                continue;
-
-            Replace(corpse, IsBaseCombat(corpse) ? new EntProtoId(MetaData(corpse).EntityPrototype!.ID) : Combat, true, true);
-            QueueDel(uid);
-            return true;
-        }
-
-        return false;
-    }
-
-    private bool Eligible(EntityUid target)
-    {
-        if (TerminatingOrDeleted(target) || EntityManager.IsQueuedForDeletion(target) || Containers.IsEntityOrParentInContainer(target) ||
-            !HasComp<MobStateComponent>(target) || !HasComp<BodyComponent>(target) ||
-            !HasComp<BloodstreamComponent>(target) || HasComp<SiliconLawBoundComponent>(target) ||
-            HasComp<MechComponent>(target))
-            return false;
-
-        return !HasComp<KsFloodFormComponent>(target);
-    }
-
-    // Keep the planner and the actual latch scan in agreement about available corpses.
-    internal bool CanSeekCorpse(EntityUid target)
-        => Eligible(target) && State.IsDead(target) && !HasComp<StrapComponent>(target) && !HasComp<KsFloodHostComponent>(target);
-
-    private bool TryLatch(Entity<KsFloodFormComponent> ent, EntityUid target)
-    {
-        if (_time.CurTime < ent.Comp.NextBite || !CanActAsInfector(ent.Owner) ||
-            !Eligible(target) || HasComp<StrapComponent>(target) || HasComp<KsFloodHostComponent>(target) ||
-            !_interaction.InRangeUnobstructed(ent.Owner, target, 1.5f))
-            return false;
-
-        var host = EnsureComp<KsFloodHostComponent>(target);
-        host.Infector = ent.Owner;
-        Dirty(target, host);
-        EnsureComp<StrapComponent>(target);
-        if (!Buckle.TryBuckle(ent.Owner, null, target, popup: false))
-        {
-            ClearHost(target, ent.Owner);
-            return false;
-        }
-
-        ent.Comp.Host = target;
-        StartLatchPhase(target, host, ent.Comp, State.IsDead(target));
-        return true;
-    }
-
-    // Reset immediately, even when revival and death occur within one AI update.
-    [SubscribeLocalEvent]
-    private void OnHostState(EntityUid uid, KsFloodHostComponent host, MobStateChangedEvent args)
-    {
-        if (TryComp<KsFloodFormComponent>(host.Infector, out var form) && form.Host == uid && IsLatchedTo(host.Infector, uid))
-            StartLatchPhase(uid, host, form, args.NewMobState == MobState.Dead);
-    }
-
-    private void StartLatchPhase(EntityUid target, KsFloodHostComponent host, KsFloodFormComponent form, bool dead)
-    {
-        if (!dead && host.ResistAction == null)
-        {
-            host.ResistAction = _actions.AddAction(target, Resist);
-            _popup.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), target, target);
-        }
-
-        form.NextBite = _time.CurTime + TimeSpan.FromSeconds(2);
-        form.ConvertAt = dead ? _time.CurTime + TimeSpan.FromSeconds(12) : null;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnUnbuckled(Entity<KsFloodFormComponent> ent, ref UnbuckledEvent args)
-    {
-        if (ent.Comp.Host != args.Strap.Owner)
-            return;
-
-        ent.Comp.Host = null;
-        ent.Comp.ConvertAt = null;
-        ent.Comp.NextBite = _time.CurTime + TimeSpan.FromSeconds(3);
-        ClearHost(args.Strap.Owner, ent.Owner);
-    }
-
-    private void RemoveResistAction(EntityUid target, KsFloodHostComponent host)
-    {
-        if (host.ResistAction is not { } action)
-            return;
-
-        host.ResistAction = null;
-        if (TryComp<ActionComponent>(action, out var comp) && comp.AttachedEntity == target)
-            _actions.RemoveAction(target, action);
-    }
-
-    private void ClearHost(EntityUid target, EntityUid infector)
-    {
-        if (TerminatingOrDeleted(target) || !TryComp<KsFloodHostComponent>(target, out var host) ||
-            host.Infector != infector || host.LifeStage >= ComponentLifeStage.Stopping)
-            return;
-
-        RemoveResistAction(target, host);
-        RemCompDeferred<KsFloodHostComponent>(target);
-        RemCompDeferred<StrapComponent>(target);
-    }
-
-    // Admin removal of the host component must also remove the temporary
-    // strap and action. Termination is already handled by SharedBuckleSystem.
-    [SubscribeLocalEvent]
-    private void OnHostShutdown(Entity<KsFloodHostComponent> ent, ref ComponentShutdown args)
-    {
-        if (TerminatingOrDeleted(ent.Owner))
-            return;
-
-        RemoveResistAction(ent.Owner, ent.Comp);
-        if (TryComp<KsFloodFormComponent>(ent.Comp.Infector, out var form) && form.Host == ent.Owner)
-            Detach((ent.Comp.Infector, form));
-
-        if (TryComp<StrapComponent>(ent.Owner, out var strap) && strap.LifeStage < ComponentLifeStage.Stopping)
-            RemCompDeferred<StrapComponent>(ent.Owner);
-    }
-
-    private bool IsLatchedTo(EntityUid infector, EntityUid host)
-        => TryComp<BuckleComponent>(infector, out var buckle) && buckle.BuckledTo == host;
-
-    private void Detach(Entity<KsFloodFormComponent> ent)
-    {
-        if (ent.Comp.Host is not { } host)
-            return;
-
-        if (IsLatchedTo(ent.Owner, host))
-            Buckle.Unbuckle(ent.Owner, null);
-        if (ent.Comp.Host != null)
-            ClearHost(host, ent.Owner);
-        ent.Comp.Host = null;
-        ent.Comp.ConvertAt = null;
-    }
-
-    private void UpdateInfector(Entity<KsFloodFormComponent> ent, TimeSpan now)
-    {
-        TrimSwarm(ent.Owner, ent.Comp);
-        if (ent.Comp.Host is not { } host)
-        {
-            if (now < ent.Comp.NextBite || !CanActAsInfector(ent.Owner))
-                return;
-
-            // Controlled infectors choose their own victim or use Reanimate.
-            if (!IsAutonomous(ent.Owner) || TryReanimate(ent.Owner))
-                return;
-
-            // Pursue the hive assignment before trying any other nearby corpse.
-            if (_npc.TryGetNpc(ent.Owner, out var npc) &&
-                npc.Blackboard.TryGetValue<EntityUid>(CorpseClaimKey, out var assigned, EntityManager) &&
-                CanSeekCorpseFor(ent.Owner, assigned))
-            {
-                TryLatch(ent, assigned);
-                return;
-            }
-
-            // Hostile HTN targets living mobs. Seek unclaimed corpses separately.
-            foreach (var corpse in _lookup.GetEntitiesInRange(Transform(ent.Owner).Coordinates, 1.4f))
-            {
-                if (CanSeekCorpseFor(ent.Owner, corpse) && TryLatch(ent, corpse))
-                    return;
-            }
-
-            TryMerge(ent.Owner, ent.Comp, now);
-            return;
-        }
-
-        if (TerminatingOrDeleted(host) || !Eligible(host) || !IsLatchedTo(ent.Owner, host) ||
-            !TryComp<KsFloodHostComponent>(host, out var attached) || attached.Infector != ent.Owner)
-        {
-            Detach(ent);
-            return;
-        }
-
-        var dead = State.IsDead(host);
-        if (dead)
-            _jitter.DoJitter(host, TimeSpan.FromSeconds(0.6), true, 4f, 6f);
-
-        if (now >= ent.Comp.NextBite)
-        {
-            ent.Comp.NextBite = now + TimeSpan.FromSeconds(2);
-            _audio.PlayPvs(Bite, host);
-            if (!dead)
-                _damage.TryChangeDamage(host, LatchDamage, origin: ent.Owner);
-        }
-
-        if (!dead || ent.Comp.ConvertAt is not { } finish || now < finish)
-            return;
-
-        var humanoid = HasComp<HumanoidProfileComponent>(host) || HasComp<MonkeyAccentComponent>(host);
-        if (!_mind.TryGetMind(host, out _, out _) && !_hiveSystem.CanSpawn(infectors: false))
-            return;
-
-        Detach(ent);
-        Replace(host, humanoid ? CombatForHost(host) : Carrier, true);
-        _hiveSystem.AddInfectedHost();
-        QueueDel(ent.Owner);
-    }
-
-    private static readonly Dictionary<string, EntProtoId> HostCombatForms = new()
-    {
-        ["Reptilian"] = "KsFloodCombatReptilian",
-        ["Dwarf"] = "KsFloodCombatDwarf",
-        ["Moth"] = "KsFloodCombatMoth",
-        ["Arachnid"] = "KsFloodCombatArachnid",
-        ["Diona"] = "KsFloodCombatDiona",
-        ["SlimePerson"] = "KsFloodCombatSlimePerson",
-        ["Vulpkanin"] = "KsFloodCombatVulpkanin",
-        ["Vox"] = "KsFloodCombatVox",
-        ["Skeleton"] = "KsFloodCombatSkeleton",
-        ["Gingerbread"] = "KsFloodCombatGingerbread",
-        ["Monkey"] = "KsFloodCombatMonkey",
-    };
-
-    private EntProtoId CombatForHost(EntityUid host)
-    {
-        if (TryComp<HumanoidProfileComponent>(host, out var humanoid) &&
-            HostCombatForms.TryGetValue(humanoid.Species.Id, out var variant))
-            return variant;
-
-        return HasComp<MonkeyAccentComponent>(host) ? HostCombatForms["Monkey"] : Combat;
-    }
-
-    private bool IsBaseCombat(EntityUid uid)
-    {
-        var id = MetaData(uid).EntityPrototype?.ID;
-        if (id == Combat.Id)
-            return true;
-        foreach (var form in HostCombatForms.Values)
-        {
-            if (form.Id == id)
-                return true;
-        }
-
-        return false;
-    }
-
-    private void Replace(EntityUid original, EntProtoId prototype, bool fromCorpse = false, bool revived = false)
+    /// <summary>
+    /// Swaps a body for a new form, which takes over its mind and implants. Everything it wore or held is dropped.
+    /// </summary>
+    /// <param name="fromCorpse">Whether the new form keeps the body's name, and a player's extra health.</param>
+    /// <param name="revived">Whether this uses up the one time that a combat form can be reanimated.</param>
+    public void Replace(EntityUid original, EntProtoId prototype, bool fromCorpse = false, bool revived = false)
     {
         var next = SpawnAtPosition(prototype, Transform(original).Coordinates);
         Comp<KsFloodFormComponent>(next).Reanimated = revived;

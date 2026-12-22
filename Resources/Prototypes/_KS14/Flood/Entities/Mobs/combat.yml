@@ -73,6 +73,7 @@
   parent: KsFloodCombatPlayable
   id: KsFloodCombat
   components:
+  - type: KsFloodBasicForm
   - type: ActionGrant
     actions:
     - KsFloodActionConstructor

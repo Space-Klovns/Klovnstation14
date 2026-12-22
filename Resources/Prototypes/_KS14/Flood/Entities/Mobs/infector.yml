@@ -5,6 +5,23 @@
   components:
   - type: KsFloodForm
     form: Infector
+  - type: KsFloodInfector
+    biteDamage:
+      types:
+        Blunt: 10
+    speciesForms:
+      Arachnid: KsFloodCombatArachnid
+      Diona: KsFloodCombatDiona
+      Dwarf: KsFloodCombatDwarf
+      Gingerbread: KsFloodCombatGingerbread
+      Moth: KsFloodCombatMoth
+      Reptilian: KsFloodCombatReptilian
+      Skeleton: KsFloodCombatSkeleton
+      SlimePerson: KsFloodCombatSlimePerson
+      Vox: KsFloodCombatVox
+      Vulpkanin: KsFloodCombatVulpkanin
+  - type: KsFloodSwarm
+  - type: KsFloodVentCrawler
   - type: HTN
     rootTask:
       task: KsFloodInfectorAssault
@@ -45,15 +62,15 @@
       visible: false
   - type: GenericVisualizer
     visuals:
-      enum.KsFloodVisuals.Second:
+      enum.KsFloodSwarmVisuals.Second:
         swarmSecond:
           True: { visible: true }
           False: { visible: false }
-      enum.KsFloodVisuals.Third:
+      enum.KsFloodSwarmVisuals.Third:
         swarmThird:
           True: { visible: true }
           False: { visible: false }
-      enum.KsFloodVisuals.Fourth:
+      enum.KsFloodSwarmVisuals.Fourth:
         swarmFourth:
           True: { visible: true }
           False: { visible: false }

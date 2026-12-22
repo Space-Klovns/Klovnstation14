@@ -68,16 +68,8 @@ public sealed partial class KsFloodSystem
     [SubscribeLocalEvent]
     private void OnFormShutdown(Entity<KsFloodFormComponent> ent, ref ComponentShutdown args)
     {
-        // Removing the form (as well as deleting its entity) must release
-        // the host and camera. The buckle system owns terminating transforms.
+        // Removing the form, and not only its entity, must release the camera.
         EndView(ent.Owner, ent.Comp, dirty: false);
-        if (ent.Comp.Host is not { } host)
-            return;
-
-        if (TerminatingOrDeleted(ent.Owner))
-            ClearHost(host, ent.Owner);
-        else
-            Detach(ent);
     }
 
     private void UpdateScouts(TimeSpan now)

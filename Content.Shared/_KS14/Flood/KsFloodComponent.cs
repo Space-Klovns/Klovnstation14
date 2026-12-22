@@ -1,27 +1,16 @@
 using Content.Shared.Actions;
-using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Flood;
 
 public enum FloodAbility
 {
-    Constructor, Carrier, Overseer, Infectors, Builders, Reanimate, View, Hive, Stalker, Vanguard,
+    Constructor, Carrier, Overseer, Infectors, Builders, View, Hive, Stalker, Vanguard,
 }
 
 public sealed partial class KsFloodActionEvent : InstantActionEvent
 {
     [DataField(required: true)]
     public FloodAbility Ability;
-}
-
-public sealed partial class KsFloodResistEvent : InstantActionEvent;
-
-[Serializable, NetSerializable]
-public enum KsFloodVisuals : byte
-{
-    Second,
-    Third,
-    Fourth,
 }
 
 public sealed partial class KsFloodOrderEvent : WorldTargetActionEvent;

@@ -128,7 +128,7 @@ public sealed partial class KsFloodSystem
         var position = Transforms.ToMapCoordinates(origin);
         foreach (var target in _lookup.GetEntitiesInRange(origin, CoordinationRadius))
         {
-            if (!CanSeekCorpse(target) || _corpseClaims.ContainsKey(target))
+            if (!_infectorSystem.IsAvailableCorpse(target) || _corpseClaims.ContainsKey(target))
                 continue;
 
             var corpse = Transforms.GetMapCoordinates(target);
@@ -154,7 +154,7 @@ public sealed partial class KsFloodSystem
     }
 
     internal bool CanSeekCorpseFor(EntityUid infector, EntityUid corpse)
-        => CanSeekCorpse(corpse) && (!_corpseClaims.TryGetValue(corpse, out var claimant) || claimant == infector ||
+        => _infectorSystem.IsAvailableCorpse(corpse) && (!_corpseClaims.TryGetValue(corpse, out var claimant) || claimant == infector ||
             TerminatingOrDeleted(claimant) || EntityManager.IsQueuedForDeletion(claimant) ||
             !IsAutonomous(claimant) || !State.IsAlive(claimant) || Buckle.IsBuckled(claimant) ||
             !_npc.TryGetNpc(claimant, out var npc) ||

@@ -21,7 +21,7 @@
       sprite: _KS14/Flood/infector.rsi
       state: static
   - type: InstantAction
-    event: !type:KsFloodResistEvent
+    event: !type:KsFloodResistActionEvent
 
 - type: entity
   parent: BaseAction
@@ -46,5 +46,4 @@
       sprite: _KS14/Flood/infector.rsi
       state: dead
   - type: InstantAction
-    event: !type:KsFloodActionEvent
-      ability: Reanimate
+    event: !type:KsFloodReanimateActionEvent

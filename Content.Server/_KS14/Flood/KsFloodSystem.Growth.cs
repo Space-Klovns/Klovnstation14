@@ -1,13 +1,12 @@
 using Content.Shared.ActionBlocker;
 using Content.Shared.Standing;
-using Content.Shared.Jittering;
+using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood;
 
 namespace Content.Server._KS14.Flood;
 
 public sealed partial class KsFloodSystem
 {
-    [Dependency] private SharedJitteringSystem _jitter = default!;
     [Dependency] private ActionBlockerSystem _blocker = default!;
     [Dependency] private StandingStateSystem _standing = default!;
 
@@ -52,12 +51,10 @@ public sealed partial class KsFloodSystem
         {
             case FloodAbility.View:
                 return ToggleView(uid);
-            case FloodAbility.Reanimate:
-                return TryReanimate(uid);
             case FloodAbility.Stalker:
             case FloodAbility.Vanguard:
                 // No direct promotion of admin variants or repeat evolution to heal.
-                if (!IsBaseCombat(uid) || _hiveSystem.GetState().Stage < (ability == FloodAbility.Stalker ? 1 : 2) ||
+                if (!HasComp<KsFloodBasicFormComponent>(uid) || _hiveSystem.GetState().Stage < (ability == FloodAbility.Stalker ? 1 : 2) ||
                     !CarpetSystem.IsOnCarpet(uid))
                     return false;
                 Replace(uid, ability == FloodAbility.Stalker ? "KsFloodStalker" : "KsFloodVanguard");
@@ -119,9 +116,7 @@ public sealed partial class KsFloodSystem
                 !CarpetSystem.IsOnCarpet(uid) || Containers.IsEntityOrParentInContainer(uid)))
                 EndView(uid, form);
 
-            if (form.Form == FloodForm.Infector)
-                UpdateInfector((uid, form), now);
-            else if (form.Form == FloodForm.Combat)
+            if (form.Form == FloodForm.Combat)
                 UpdateCombat(uid, form, now);
 
             if (TerminatingOrDeleted(uid) || EntityManager.IsQueuedForDeletion(uid))
