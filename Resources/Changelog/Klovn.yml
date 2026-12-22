@@ -3587,3 +3587,199 @@ Entries:
         becoming 0 K.
   id: 305
   time: '2026-12-15T14:52:48.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Hold left-click with a chainsaw to keep it out and saw through whatever
+        is in front of you.
+    - type: Add
+      message: >-
+        Hold right-click with a chainsaw and drag to sweep across everything in
+        between for double damage.
+    - type: Add
+      message: >-
+        Small and tiny food or weapons can be attached in place of a hand or
+        foot, spears as a hand or a whole leg, and a chainsaw as either arm.
+        Item feet and legs slow you by 30%, spear legs hurt anyone lying down
+        you walk over, and gloves and shoes don't fit on them.
+    - type: Add
+      message: A food hand can be eaten or fed to someone, and is gone afterwards.
+    - type: Add
+      message: >-
+        Surgery now has a radial menu on alt-click, sorted by body part, with
+        tending options for the wounds the patient has.
+    - type: Add
+      message: >-
+        Hold something that fits and the surgery menu lets you insert it as the
+        body part you pick.
+    - type: Add
+      message: >-
+        Removing a limb or organ by surgery takes several steps (retract, saw,
+        sever), each announced as it starts, with its own sounds.
+    - type: Add
+      message: >-
+        Examining a patient mid-surgery shows the next tool, with a picture of
+        it.
+    - type: Add
+      message: >-
+        Surgical amputation hurts, makes the patient bleed and scream. Putting a
+        part back in its place heals that and stops the bleeding.
+    - type: Add
+      message: An open ribcage can be seen on an undressed patient.
+    - type: Add
+      message: >-
+        Walking about with an incision open can tear it and make it bleed; with
+        the ribcage open, it can knock you out.
+    - type: Add
+      message: >-
+        The health examine verb lists every limb you can see, and what is in its
+        place.
+    - type: Add
+      message: Traitors can buy a chainsaw from the uplink for 20 TC.
+    - type: Add
+      message: >-
+        Surgical tray! Simpler way to get tools in and out during a surgery, i
+        guess.
+    - type: Tweak
+      message: Chainsaws now get through half of armour against slash and blunt.
+    - type: Tweak
+      message: >-
+        Spears can now be used as hands/legs. Food or any "small" weapon can now
+        be used to replace hands/feet.
+    - type: Tweak
+      message: >-
+        Surgery needs the patient lying down with no suit on, plus no gloves for
+        hand work and no shoes for foot work.
+    - type: Tweak
+      message: >-
+        Hands and feet can be sawn off, not only cut, and an arm or leg can come
+        off with its hand or foot still on it.
+    - type: Tweak
+      message: Radial menus grow from the centre as they open.
+    - type: Tweak
+      message: Picking insert or tend from the surgery menu starts at once.
+    - type: Tweak
+      message: Rewrote the Surgery guidebook entry.
+    - type: Tweak
+      message: >-
+        Nerfed simpler topical count from 15->10. Buffed aloe cream to be 30 per
+        craft.
+    - type: Tweak
+      message: Nerfed suture speed from being 2.5->2 times faster than normal topicals.
+    - type: Tweak
+      message: More ghetto options for tools, esword, cables, more sharp stuff, etc.
+    - type: Tweak
+      message: Changed duffle bag sprites
+    - type: Fix
+      message: >-
+        Falling asleep on your feet makes a thud you hear too, not only people
+        around you.
+    - type: Fix
+      message: Falling asleep no longer leaves client warnings behind.
+  id: 306
+  time: '2026-12-18T14:25:28.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the clown car, a drivable vehicle that can kidnap clowns, store
+        banana peels, and eject its occupants.
+    - type: Add
+      message: Added a syndicate clown car crate and Clown-only uplink listing.
+    - type: Add
+      message: >-
+        Added horizontal squishing for downed and dead mobs run over by the
+        clown car, stacking up to a maximum.
+    - type: Tweak
+      message: Clown cars can now push loose chairs and smash anchored chairs.
+    - type: Fix
+      message: Mobs spawned on driven vehicles no longer get carried along with them.
+    - type: Fix
+      message: Clown cars can now squish mobs that are already dead.
+  id: 307
+  time: '2026-12-18T22:32:38.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Mappers get a Z-levels window to navigate, edit, save and load whole
+        z-level stacks, with a translucent preview of the levels above and
+        below.
+    - type: Add
+      message: Level up / Level down mapping keybinds (unbound by default).
+  id: 308
+  time: '2026-12-19T11:33:31.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added the ks_gunbalance admin/server command for gun time-to-kill and
+        price tables.
+    - type: Tweak
+      message: Extraction NT troopers and the Redacted now fire in bursts at range.
+  id: 309
+  time: '2026-12-19T11:35:07.0000000+00:00'
+- author: Deepseek
+  changes:
+    - type: Add
+      message: >-
+        Added TG plumbing sprites, liquid pumps for geysers, multi-layer
+        plumbing ducts and machines, and a fluid duct manifold.
+    - type: Add
+      message: >-
+        Fluid ducts now visibly join up with each other like gas pipes, and show
+        open ends.
+    - type: Remove
+      message: Geysers no longer connect directly to plumbing pipes; use a liquid pump.
+    - type: Tweak
+      message: >-
+        RPLD can place plumbing ducts and machines on three pipe layers;
+        atmospheric devices now have layer variants.
+    - type: Tweak
+      message: >-
+        Beakers and other containers no longer heat up or cool down in the air
+        while held or carried, except inside a closed locker.
+    - type: Fix
+      message: >-
+        Fixed RPD/RPLD placement ghosts showing red on valid spots, layered
+        ducts not rotating with the ghost, and pipes placed on rotated station
+        grids unanchoring themselves.
+    - type: Fix
+      message: Fixed flippable layered devices losing their layer when flipped.
+  id: 310
+  time: '2026-12-19T12:12:12.0000000+00:00'
+- author: 305MISTERWORLDWIDE
+  changes:
+    - type: Add
+      message: Added fun!
+    - type: Remove
+      message: Removed fun!
+    - type: Tweak
+      message: Changed fun!
+    - type: Fix
+      message: Fixed fun!
+  id: 311
+  time: '2026-12-19T12:25:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The exfil panel updates when you find an extraction point.
+    - type: Fix
+      message: The Redacted spawn with their gear again.
+  id: 312
+  time: '2026-12-20T17:15:48.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Explosion lights no longer stay lit after the explosion is over.
+  id: 313
+  time: '2026-12-20T17:18:06.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fire extinguishers push you again when you fire them in space, and push
+        small shuttles you stand on.
+  id: 314
+  time: '2026-12-20T17:19:23.0000000+00:00'

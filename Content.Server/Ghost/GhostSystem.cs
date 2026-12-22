@@ -245,6 +245,11 @@ namespace Content.Server.Ghost
 
         private void OnPlayerDetached(EntityUid uid, GhostComponent component, PlayerDetachedEvent args)
         {
+            // KS14 start: kept while its player is in a temporary body
+            if (HasComp<Content.Server._KS14.Minigames.TemporaryBody.KsParkedGhostComponent>(uid))
+                return;
+            // KS14 end
+
             DeleteEntity(uid);
         }
 

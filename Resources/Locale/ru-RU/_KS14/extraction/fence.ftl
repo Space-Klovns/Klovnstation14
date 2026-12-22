@@ -45,3 +45,14 @@ ks-extraction-fence-sold-bounty = Скупщик платит награду. { 
     [few] талона
    *[many] талонов
 }, из них { $bonus } — награда.
+
+# Content.Shared/_KS14/Extraction/Scoring/KsRaidTokenRedeemExamineSystem.cs
+ks-extraction-token-redeem-examine = Используйте в руке, чтобы обналичить сразу за { $percent }% стоимости, даже в рейде. Скупщик платит полностью.
+ks-extraction-token-redeem-verb = Обналичить жетон
+ks-extraction-token-redeemed = { CAPITALIZE(THE($item)) } обналичен на месте. { $scrip } { $scrip ->
+    [one] талон
+    [few] талона
+   *[many] талонов
+}.
+ks-extraction-token-redeem-nothing = За { THE($item) } никто ничего не даст.
+ks-extraction-token-redeem-closed = Сейчас никто ничего не покупает.

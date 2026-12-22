@@ -1,5 +1,6 @@
 # a pump plays the idle loop while running and moving nothing, the active loop while it moves gas (KsPumpSoundsSystem).
 # Its ambient sound only flags that gas moved, so range 0 keeps it from playing and doubling the active loop.
+# CreateVariants clones the upstream pump prototypes before partials run, so each layer variant needs the same partial.
 - type: !PartialOnly entity
   id: GasPressurePump
   components:
@@ -8,7 +9,35 @@
   - type: KsPumpSounds
 
 - type: !PartialOnly entity
+  id: GasPressurePumpAlt1
+  components:
+  - type: AmbientSound
+    range: 0
+  - type: KsPumpSounds
+
+- type: !PartialOnly entity
+  id: GasPressurePumpAlt2
+  components:
+  - type: AmbientSound
+    range: 0
+  - type: KsPumpSounds
+
+- type: !PartialOnly entity
   id: GasVolumePump
+  components:
+  - type: AmbientSound
+    range: 0
+  - type: KsPumpSounds
+
+- type: !PartialOnly entity
+  id: GasVolumePumpAlt1
+  components:
+  - type: AmbientSound
+    range: 0
+  - type: KsPumpSounds
+
+- type: !PartialOnly entity
+  id: GasVolumePumpAlt2
   components:
   - type: AmbientSound
     range: 0

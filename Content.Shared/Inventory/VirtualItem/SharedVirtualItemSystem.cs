@@ -31,6 +31,7 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
     [Dependency] private InventorySystem _inventorySystem = default!;
     [Dependency] private SharedHandsSystem _handsSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private Content.Shared._KS14.Klovnmed.OrganHeldItem.KsOrganHeldItemSystem _ksOrganHeldItem = default!; // KS14
 
     private static readonly EntProtoId VirtualItem = "VirtualItem";
 
@@ -76,6 +77,11 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
 
     private void OnGettingInteractedWithAttemptEvent(Entity<VirtualItemComponent> ent, ref GettingInteractedWithAttemptEvent args)
     {
+        // KS14 start: but food for a hand is eaten by using the hand
+        if (_ksOrganHeldItem.IsUsedInPlace(ent.Comp.BlockingEntity))
+            return;
+        // KS14 end
+
         // No interactions with a virtual item, please.
         args.Cancelled = true;
     }
@@ -84,6 +90,14 @@ public abstract partial class SharedVirtualItemSystem : EntitySystem
     {
         if (args.Handled)
             return;
+
+        // KS14 start: food for a hand is used from the hand, to feed someone with
+        if (_ksOrganHeldItem.IsUsedInPlace(ent.Comp.BlockingEntity))
+        {
+            args.Used = ent.Comp.BlockingEntity;
+            return;
+        }
+        // KS14 end
 
         // if the user is holding the real item the virtual item points to,
         // we allow them to use it in the interaction

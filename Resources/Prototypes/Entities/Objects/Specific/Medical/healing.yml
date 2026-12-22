@@ -57,7 +57,7 @@
         variation: 0.125
   - type: Stack
     stackType: Ointment
-    count: 15
+    count: 10 # KS14: 15 -> 10
   - type: StackPrice
     price: 5
   - type: EmitSoundOnPickup # KS14: pickup/drop sounds
@@ -160,7 +160,7 @@
         variation: 0.125
   - type: Stack
     stackType: Brutepack
-    count: 15
+    count: 10 # KS14: 15 -> 10
   - type: StackPrice
     price: 2
 
@@ -191,7 +191,7 @@
   - type: Healing
     damageContainers:
       - Biological
-    delay: 0.75 # KS14: halved delay
+    delay: 1 # KS14: changed delay
     damage:
       types:
         Blunt: -15 # KS14: -10 -> -15
@@ -257,7 +257,7 @@
         variation: 0.125
   - type: Stack
     stackType: Bloodpack
-    count: 15
+    count: 10 # KS14: 15 -> 10
   - type: StackPrice
     price: 5
 
@@ -348,7 +348,7 @@
         variation: 0.125
   - type: Stack
     stackType: Gauze
-    count: 15
+    count: 10 # KS14: 15 -> 10
   - type: StackPrice
     price: 2
 
@@ -373,7 +373,7 @@
     state: cream
   - type: Stack
     stackType: AloeCream
-    count: 20 # KS14: 20
+    count: 30 # KS14: 20 -> 30
   - type: Item
     storedRotation: 90
     storedOffset: 4, 0

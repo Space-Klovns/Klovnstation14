@@ -144,6 +144,8 @@ namespace Content.Server.Mapping
             else
                 _mapSystem.CreateMap(out mapId, runMapInit: false);
 
+            // KS14 start: shared with zlevel_mapping, in MappingSystem.Klovn.Setup.cs
+            /*
             // map successfully created. run misc helpful mapping commands
             if (player.AttachedEntity is { Valid: true } playerEntity &&
                 (EntityManager.GetComponent<MetaDataComponent>(playerEntity).EntityPrototype is not { } proto || proto != GameTicker.AdminObserverPrototypeName))
@@ -163,6 +165,14 @@ namespace Content.Server.Mapping
             shell.ExecuteCommand($"tp 0 0 {mapId}");
             shell.RemoteExecuteCommand("mappingclientsidesetup");
             DebugTools.Assert(_mapSystem.IsPaused(mapId));
+            */
+            _mappingSystem.StartMapping(
+                shell,
+                player,
+                grid?.Owner ?? _mapSystem.GetMapOrInvalid(mapId),
+                toLoad ?? (grid != null ? "NEWGRID" : "NEWMAP"),
+                mapId);
+            // KS14 end
 
             if (args.Length != 2)
                 shell.WriteLine(Loc.GetString("cmd-mapping-success", ("mapId", mapId)));

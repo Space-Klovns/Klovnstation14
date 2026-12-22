@@ -1,6 +1,6 @@
 - type: entity
   name: chainsaw
-  parent: BaseItem
+  parent: [ BaseItem, KsBaseBodyEntityHidesContents ] # KS14: Klovnmed: made an organ when attached as an arm, it holds the body's organs container
   id: Chainsaw
   description: A very large chainsaw. Usually you use this for cutting down trees... usually.
   components:
@@ -21,6 +21,11 @@
         Slash: 2
         Blunt: 2
         Structural: 4
+      # KS14 start
+      percentilePenetration:
+        Slash: 0.5
+        Blunt: 0.5
+      # KS14 end
     soundHit:
       path: /Audio/Weapons/chainsaw_rev.ogg
       params:
@@ -38,3 +43,8 @@
   - type: DisarmMalus
   - type: UseDelay
     delay: 1
+  - type: KsHoldOutMelee # KS14
+  - type: KsSweepCombo # KS14
+  - type: Tag # KS14: attaches in place of an arm, either side (ksItemLimbRule KsItemLimbChainsaw)
+    tags:
+    - KsChainsaw

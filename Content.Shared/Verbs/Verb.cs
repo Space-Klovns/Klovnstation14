@@ -12,7 +12,7 @@ namespace Content.Shared.Verbs
     ///     context-menu.
     /// </summary>
     [Serializable, NetSerializable, Virtual]
-    public class Verb : IComparable
+    public partial class Verb : IComparable // KS14:  KsHiddenInMenu
     {
         public static string DefaultTextStyleClass = "Verb";
 

@@ -2,7 +2,10 @@ using System.Numerics;
 using Content.Shared._Starlight.Plumbing;
 using Content.Shared._Starlight.Plumbing.Components;
 using Content.Client.SubFloor;
+using Content.Shared._KS14.Atmos.Piping; // KS14
+using Content.Shared._Starlight.Atmos; // KS14
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components; // KS14
 using Content.Shared.Atmos.Piping;
 using JetBrains.Annotations;
 using Robust.Client.GameObjects;
@@ -25,6 +28,8 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
     private static readonly Color MixingInletColor = new(0.35f, 0.9f, 0.35f);  // Vibrant Green
     private static readonly PlumbingConnectionLayer[] ConnectionLayers = Enum.GetValues<PlumbingConnectionLayer>();
 
+    [Dependency] private KsPipeNodePrototypeSystem _pipeNodePrototypeSystem = default!; // KS14
+
     private EntityQuery<TransformComponent> _xformQuery;
 
     public override void Initialize()
@@ -41,6 +46,9 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
         if (!TryComp(uid, out SpriteComponent? sprite))
             return;
 
+        var pipeLayerIndex = GetPipeLayerIndex(uid, component); // KS14: connector art is per pipe layer
+        var prototypeDirections = GetPrototypePlumbingDirections(uid); // KS14
+
         // Create one layer for each cardinal direction
         // The layer will swap between disconnected/connected sprites based on connection state
         // Insert at layer 0 so connectors render UNDER the plumbing machine sprite
@@ -54,14 +62,41 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
             _sprite.LayerMapSet((uid, sprite), layerName, 0);
 
             // Disconnected connectors are offset from center to show under big machine sprites.
-            _sprite.LayerSetRsi((uid, sprite), 0, component.Disconnected.RsiPath);
-            _sprite.LayerSetRsiState((uid, sprite), 0, component.Disconnected.RsiState);
+            _sprite.LayerSetRsi((uid, sprite), 0, component.Disconnected[pipeLayerIndex].RsiPath); // KS14: per pipe layer
+            _sprite.LayerSetRsiState((uid, sprite), 0, component.Disconnected[pipeLayerIndex].RsiState);
             _sprite.LayerSetDirOffset((uid, sprite), 0, ToOffset(layerKey));
-            _sprite.LayerSetVisible((uid, sprite), 0, false);
+            _sprite.LayerSetVisible((uid, sprite), 0, prototypeDirections.HasDirection((PipeDirection)layerKey)); // KS14: false -> show the prototype's stubs until the server's data arrives
             if (offset != Vector2.Zero)
                 _sprite.LayerSetOffset((uid, sprite), 0, offset);
         }
     }
+
+    // KS14 start: pick the connector art of the entity's pipe layer
+    private int GetPipeLayerIndex(EntityUid uid, PlumbingConnectorAppearanceComponent component)
+    {
+        var pipeLayerIndex = TryComp<AtmosPipeLayersComponent>(uid, out var pipeLayers) ? (int)pipeLayers.CurrentPipeLayer : 0;
+        return Math.Clamp(pipeLayerIndex, 0, Math.Min(component.Disconnected.Length, component.Connected.Length) - 1);
+    }
+
+    /// <summary>
+    ///     The sides the entity's prototype has a plumbing node on, unrotated. The client has no nodes, and the
+    ///     server's appearance data only arrives later (never, for a placement ghost or a predicted spawn).
+    /// </summary>
+    private PipeDirection GetPrototypePlumbingDirections(EntityUid uid)
+    {
+        var directions = PipeDirection.None;
+        if (MetaData(uid).EntityPrototype is not { } prototype)
+            return directions;
+
+        foreach (var node in _pipeNodePrototypeSystem.GetPrototypeNodes(prototype.ID))
+        {
+            if (node.Kind == PipeNodeKind.Plumbing)
+                directions |= node.Direction;
+        }
+
+        return directions;
+    }
+    // KS14 end
 
     private static Vector2 GetDirectionOffset(PlumbingConnectionLayer layer, float offset)
     {
@@ -81,8 +116,9 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
         // Hide if no nodes exists somehow
         if (!_appearance.TryGetData<int>(uid, PlumbingVisuals.NodeDirections, out var nodeDirectionsInt, args.Component))
         {
-            HideAllLayers(uid, args.Sprite);
+            // KS14 start: no server data yet (or ever, on a ghost): keep the prototype's stubs from init
             return;
+            // KS14 end
         }
 
         if (!_appearance.TryGetData<int>(uid, PlumbingVisuals.ConnectedDirections, out var connectedDirectionsInt, args.Component))
@@ -115,6 +151,8 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
         var mixingInletDirectionsLocal = mixingInletDirections.RotatePipeDirection(-localRotation);
 
 
+        var pipeLayerIndex = GetPipeLayerIndex(uid, component); // KS14: connector art is per pipe layer
+
         foreach (var layerKey in ConnectionLayers)
         {
             var dir = (PipeDirection)layerKey;
@@ -138,12 +176,12 @@ public sealed partial class PlumbingConnectorAppearanceSystem : EntitySystem
                     // Swap sprite based on connection state
                     if (isConnected)
                     {
-                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Connected.RsiState);
+                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Connected[pipeLayerIndex].RsiState);
                         _sprite.LayerSetOffset((uid, args.Sprite), layerKey2, Vector2.Zero);
                     }
                     else
                     {
-                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Disconnected.RsiState);
+                        _sprite.LayerSetRsiState((uid, args.Sprite), layerKey2, component.Disconnected[pipeLayerIndex].RsiState);
                         _sprite.LayerSetOffset((uid, args.Sprite), layerKey2, GetDirectionOffset(layerKey, component.Offset));
                     }
                     layer.Color = color;

@@ -25,6 +25,12 @@ public sealed record PlayerInfo(
 
     public bool IsPinned { get; set; }
 
+    // KS14 start: what the client integrity checks make of the player
+    public Content.Shared._KS14.Integrity.KsIntegrityStatus KsIntegrityStatus { get; init; }
+
+    public string KsIntegrityEvidence { get; init; } = string.Empty;
+    // KS14 end
+
     public string PlaytimeString => _playtimeString ??=
         OverallPlaytime?.ToString("%d':'hh':'mm") ?? Loc.GetString("generic-unknown-title");
 

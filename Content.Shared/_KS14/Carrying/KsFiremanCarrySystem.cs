@@ -1,13 +1,13 @@
 using System.Numerics;
 using Content.Shared._KS14.Grab;
 using Content.Shared._KS14.KsPopup;
-using Content.Shared._KS14.Resist;
-using Content.Shared.Throwing;
-using Content.Shared.Verbs;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Resist;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Alert;
+using Content.Shared.Buckle;
+using Content.Shared.CombatMode.Pacification;
 using Content.Shared.Database;
 using Content.Shared.DoAfter;
 using Content.Shared.DragDrop;
@@ -21,18 +21,16 @@ using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
-using Content.Shared.Buckle;
-using Content.Shared.CombatMode.Pacification;
 using Content.Shared.Pulling.Events;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Standing;
-using Content.Shared.Stunnable;
 using Content.Shared.Strip;
+using Content.Shared.Stunnable;
+using Content.Shared.Throwing;
+using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Carrying;
@@ -67,30 +65,25 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     /// </summary>
     private const int CarryVerbPriority = 10;
 
+    private static readonly LocId CarryVerb = "ks-carry-verb";
+
     private static readonly KsAudiencePopups StartPopups = new("ks-carry-start-user", "ks-carry-start-target", "ks-carry-start-others");
     private static readonly KsAudiencePopups FailPopups = new("ks-carry-fail-user", "ks-carry-fail-target", "ks-carry-fail-others");
     private static readonly KsAudiencePopups DonePopups = new("ks-carry-done-user", "ks-carry-done-target", "ks-carry-done-others");
     private static readonly KsAudiencePopups DropPopups = new("ks-carry-drop-user", "ks-carry-drop-target", "ks-carry-drop-others");
     private static readonly KsAudiencePopups EscapePopups = new("ks-carry-escape-user", "ks-carry-escape-target", "ks-carry-escape-others");
+    private static readonly KsAudiencePopups ThrowPopups = new("ks-carry-throw-user", "ks-carry-throw-target", "ks-carry-throw-others");
+
     /// <summary>
     ///     A throw of someone carried that <see cref="OnBeforeThrow"/> let through, until the throw itself is raised
     ///         later in the same call. One left over from a throw that never happened is told by its tick.
     /// </summary>
     private (EntityUid Thrower, EntityUid Carried, GameTick Tick)? _expectedThrow;
 
-    private static readonly KsAudiencePopups ThrowPopups = new("ks-carry-throw-user", "ks-carry-throw-target", "ks-carry-throw-others");
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        // Dragging someone onto yourself opens their pockets otherwise; a carry, when possible, comes first.
-        SubscribeLocalEvent<KsGrabbableComponent, CanDropDraggedEvent>(OnCanDropDragged, before: [typeof(SharedStrippableSystem)]);
-        SubscribeLocalEvent<KsGrabbableComponent, DragDropDraggedEvent>(OnDragDropDragged, before: [typeof(SharedStrippableSystem)]);
-    }
-
     #region Lifting
 
+    // Dragging someone onto yourself opens their pockets otherwise; a carry, when possible, comes first.
+    [SubscribeLocalEvent(before: [typeof(SharedStrippableSystem)])]
     private void OnCanDropDragged(Entity<KsGrabbableComponent> victim, ref CanDropDraggedEvent args)
     {
         if (args.Target != args.User || !CanCarry(args.User, victim, popup: false))
@@ -100,6 +93,7 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         args.Handled = true;
     }
 
+    [SubscribeLocalEvent(before: [typeof(SharedStrippableSystem)])]
     private void OnDragDropDragged(Entity<KsGrabbableComponent> victim, ref DragDropDraggedEvent args)
     {
         if (args.Handled || args.Target != args.User || !CanCarry(args.User, victim, popup: false))
@@ -118,11 +112,12 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         if (!args.CanAccess || !args.CanInteract || !CanCarry(args.User, uid, popup: false))
             return;
 
+        var victim = new Entity<KsGrabbableComponent>(uid, component);
         var user = args.User;
         args.Verbs.Add(new AlternativeVerb
         {
-            Text = Loc.GetString("ks-carry-verb"),
-            Act = () => TryStartCarry(user, uid),
+            Text = Loc.GetString(CarryVerb),
+            Act = () => TryStartCarry(user, victim.Owner),
             Priority = CarryVerbPriority,
         });
     }
@@ -141,8 +136,6 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
             BreakOnMove = true,
             BlockDuplicate = true,
             NeedHand = false,
-            // The lift stops the moment it stops being possible: they got up, a hand filled, one of them was put away.
-            ExtraCheck = () => CanCarry(carrier, victim, popup: false),
             AttemptFrequency = AttemptFrequency.EveryTick,
         };
 
@@ -153,6 +146,14 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         return true;
     }
 
+    // The lift stops the moment it stops being possible: they got up, a hand filled, one of them was put away.
+    [SubscribeLocalEvent]
+    private void OnCarryDoAfterAttempt(Entity<KsFiremanCarrierComponent> carrier, ref DoAfterAttemptEvent<KsFiremanCarryDoAfterEvent> args)
+    {
+        if (args.Event.Target is not { } victim || !CanCarry(carrier.Owner, victim, popup: false))
+            args.Cancel();
+    }
+
     [SubscribeLocalEvent]
     private void OnCarryDoAfter(EntityUid uid, KsFiremanCarrierComponent component, KsFiremanCarryDoAfterEvent args)
     {
@@ -160,13 +161,15 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
             return;
 
         args.Handled = true;
-        if (!CanCarry(uid, victim, popup: true))
+
+        var carrier = new Entity<KsFiremanCarrierComponent>(uid, component);
+        if (!CanCarry(carrier.Owner, victim, popup: true))
         {
-            PopupCarry(uid, victim, user: uid, FailPopups);
+            PopupCarry(carrier.Owner, victim, user: carrier.Owner, FailPopups);
             return;
         }
 
-        StartCarrying((uid, component), victim);
+        StartCarrying(carrier, victim);
     }
 
     /// <summary>
@@ -175,7 +178,8 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     /// </summary>
     public bool CanCarry(EntityUid carrier, EntityUid victim, bool popup)
     {
-        if (carrier == victim || !TryComp<KsFiremanCarrierComponent>(carrier, out var carrierComponent) ||
+        if (carrier == victim || TerminatingOrDeleted(carrier) || TerminatingOrDeleted(victim) ||
+            !TryComp<KsFiremanCarrierComponent>(carrier, out var carrierComponent) ||
             HasComp<KsCarryingComponent>(carrier) || HasComp<KsBeingCarriedComponent>(carrier) ||
             HasComp<KsBeingCarriedComponent>(victim))
         {
@@ -241,7 +245,8 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
 
         for (var i = 0; i < carrier.Comp.HandsNeeded; i++)
         {
-            _virtualItemSystem.TrySpawnVirtualItemInHand(victim, carrier, silent: true);
+            if (_virtualItemSystem.TrySpawnVirtualItemInHand(victim, carrier, out var virtualItem, silent: true))
+                EnsureComp<KsCarriedMobVirtualItemComponent>(virtualItem.Value);
         }
 
         _physicsSystem.SetCanCollide(victim, false);
@@ -274,17 +279,19 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnCarriedShutdown(EntityUid uid, KsBeingCarriedComponent component, ref ComponentShutdown args)
+    private void OnCarriedShutdown(Entity<KsBeingCarriedComponent> carried, ref ComponentShutdown args)
     {
+        var uid = carried.Owner;
+
         // Visuals listen for this rather than the shutdown, which only one system may subscribe to.
-        var ended = new KsCarryEndedEvent(component.Carrier);
+        var ended = new KsCarryEndedEvent(carried.Comp.Carrier);
         RaiseLocalEvent(uid, ref ended);
 
         // A removal arriving from the server brings the rest of the cleanup with it.
         if (_gameTiming.ApplyingState)
             return;
 
-        var carrier = component.Carrier;
+        var carrier = carried.Comp.Carrier;
         if (TryComp<KsCarryingComponent>(carrier, out var carrying) && carrying.Carried == uid &&
             carrying.LifeStage <= ComponentLifeStage.Running)
         {
@@ -330,10 +337,12 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCarrierVirtualItemDeleted(EntityUid uid, KsCarryingComponent component, VirtualItemDeletedEvent args)
     {
+        var carrier = new Entity<KsCarryingComponent>(uid, component);
+
         // Not while a state is applied: that takes the client's predicted hand item away only to put the server's
         // in its place, and nobody has let go.
-        if (args.BlockingEntity == component.Carried && !_gameTiming.ApplyingState)
-            StopCarrying(component.Carried);
+        if (args.BlockingEntity == carrier.Comp.Carried && !_gameTiming.ApplyingState)
+            StopCarrying(carrier.Comp.Carried);
     }
 
     [SubscribeLocalEvent]
@@ -343,19 +352,22 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
             return;
 
         args.Handled = true;
-        StopCarrying(component.Carried);
+        var carrier = new Entity<KsCarryingComponent>(uid, component);
+        StopCarrying(carrier.Comp.Carried);
     }
 
     [SubscribeLocalEvent]
     private void OnCarrierDowned(EntityUid uid, KsCarryingComponent component, DownedEvent args)
     {
-        StopCarrying(component.Carried);
+        var carrier = new Entity<KsCarryingComponent>(uid, component);
+        StopCarrying(carrier.Comp.Carried);
     }
 
     [SubscribeLocalEvent]
     private void OnCarrierInserted(EntityUid uid, KsCarryingComponent component, EntGotInsertedIntoContainerMessage args)
     {
-        StopCarrying(component.Carried);
+        var carrier = new Entity<KsCarryingComponent>(uid, component);
+        StopCarrying(carrier.Comp.Carried);
     }
 
     /// <summary>
@@ -369,13 +381,13 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
-    private void OnCarrierShutdown(EntityUid uid, KsCarryingComponent component, ref ComponentShutdown args)
+    private void OnCarrierShutdown(Entity<KsCarryingComponent> carrier, ref ComponentShutdown args)
     {
         if (_gameTiming.ApplyingState)
             return;
 
-        if (CompOrNull<KsBeingCarriedComponent>(component.Carried)?.Carrier == uid)
-            StopCarrying(component.Carried);
+        if (CompOrNull<KsBeingCarriedComponent>(carrier.Comp.Carried)?.Carrier == carrier.Owner)
+            StopCarrying(carrier.Comp.Carried);
     }
 
     [SubscribeLocalEvent]
@@ -434,18 +446,26 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnEscapeCarryDoAfterAttempt(Entity<KsBeingCarriedComponent> carried, ref DoAfterAttemptEvent<KsEscapeCarryDoAfterEvent> args)
+    {
+        if (!CanWriggle(carried.Owner))
+            args.Cancel();
+    }
+
+    [SubscribeLocalEvent]
     private void OnEscapeDoAfter(EntityUid uid, KsBeingCarriedComponent component, KsEscapeCarryDoAfterEvent args)
     {
         if (args.Cancelled || args.Handled)
             return;
 
         args.Handled = true;
-        if (!CanWriggle(uid))
+        var carried = new Entity<KsBeingCarriedComponent>(uid, component);
+        if (!CanWriggle(carried.Owner))
             return;
 
         _adminLogger.Add(LogType.Action, LogImpact.Low,
-            $"{ToPrettyString(uid):user} wriggled off {ToPrettyString(component.Carrier):target}'s back");
-        StopCarrying(uid);
+            $"{ToPrettyString(carried.Owner):user} wriggled off {ToPrettyString(carried.Comp.Carrier):target}'s back");
+        StopCarrying(carried.Owner);
     }
 
     /// <summary>
@@ -477,7 +497,6 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
             NeedHand = false,
             // Can't interact while knocked down and carried, so this checks the state that matters instead.
             RequireCanInteract = false,
-            ExtraCheck = () => CanWriggle(carried),
             AttemptFrequency = AttemptFrequency.EveryTick,
             // They ride on the carrier, so they move with them: only the carrier's own movement counts.
             BreakOnMove = false,
@@ -510,7 +529,7 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         // Dropping the hand afterwards puts them down, collision and all, just before they fly. That drop can still
         // fail, so what the throw costs and does waits for the throw itself (OnThrow).
         args.ItemUid = carried;
-        _expectedThrow = (carrier, carried, _gameTiming.CurTick);
+        _expectedThrow = (carrier.Owner, carried, _gameTiming.CurTick);
     }
 
     /// <summary>

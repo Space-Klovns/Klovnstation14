@@ -73,6 +73,7 @@ public sealed partial class AdminSystem : EntitySystem
         _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
         _adminManager.OnPermsChanged += OnAdminPermsChanged;
         _playTime.SessionPlayTimeUpdated += OnSessionPlayTimeUpdated;
+        KsInitializeIntegrity(); // KS14
 
         // Panic Bunker Settings
         Subs.CVar(_config, CCVars.PanicBunkerEnabled, OnPanicBunkerChanged, true);
@@ -197,6 +198,7 @@ public sealed partial class AdminSystem : EntitySystem
         _playerManager.PlayerStatusChanged -= OnPlayerStatusChanged;
         _adminManager.OnPermsChanged -= OnAdminPermsChanged;
         _playTime.SessionPlayTimeUpdated -= OnSessionPlayTimeUpdated;
+        KsShutdownIntegrity(); // KS14
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs e)
@@ -277,7 +279,13 @@ public sealed partial class AdminSystem : EntitySystem
             data.UserId,
             connected,
             _roundActivePlayers.Contains(data.UserId),
-            overallPlaytime);
+            overallPlaytime)
+        // KS14 start
+        {
+            KsIntegrityStatus = _ksIntegrityPolicy.GetStatus(data.UserId),
+            KsIntegrityEvidence = _ksIntegrityPolicy.GetEvidence(data.UserId),
+        };
+        // KS14 end
     }
 
     private void OnPanicBunkerChanged(bool enabled)

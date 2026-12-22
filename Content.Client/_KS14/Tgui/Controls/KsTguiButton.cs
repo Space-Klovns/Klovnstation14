@@ -528,6 +528,16 @@ public class KsTguiButton : Button
 
     private float IconWidth => MathF.Max(IconMinWidth, _icon.DesiredSize.X);
 
+    /// <summary>
+    ///     The width the label and icon of a button showing this text take, for a subclass that swaps its content and
+    ///         wants to hold the room of the widest.
+    /// </summary>
+    protected float ContentWidth(string? text, bool hasIcon)
+    {
+        var textWidth = string.IsNullOrEmpty(text) ? 0f : TextWidth(text);
+        return textWidth + (hasIcon ? 2f * IconMargin + IconMinWidth : 0f);
+    }
+
     protected override Vector2 MeasureOverride(Vector2 availableSize)
     {
         // First, so the label measures the text it will show.

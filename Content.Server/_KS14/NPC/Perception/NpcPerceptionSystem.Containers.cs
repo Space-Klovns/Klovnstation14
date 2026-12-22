@@ -30,7 +30,12 @@ public sealed partial class NpcPerceptionSystem
         float range)
     {
         // What it made of the hostile, from the sighting just ended: what its squad goes by while it is gone.
-        contact = contact with { ObserverWasMoving = IsAdvancing(entity.Owner), Traits = GetTraits(targetUid) };
+        contact = contact with
+        {
+            ObserverWasMoving = IsAdvancing(entity.Owner),
+            Traits = GetTraits(targetUid),
+            LostDistance = GetDistanceTo(observerMapCoordinates, contact.LastKnownCoordinates),
+        };
 
         if (TryGetStorageAround(targetUid, out var storageUid))
             return contact with { State = NpcContactState.Concealed, ContainerUid = storageUid };
@@ -51,6 +56,18 @@ public sealed partial class NpcPerceptionSystem
     private static NpcContact ToLost(NpcContact contact)
     {
         return contact with { State = NpcContactState.Lost, ContainerUid = null };
+    }
+
+    /// <summary>
+    ///     How far <paramref name="observerMapCoordinates"/> is from <paramref name="coordinates"/>; NaN on another map, or relative to
+    ///         a grid that is gone.
+    /// </summary>
+    private float GetDistanceTo(MapCoordinates observerMapCoordinates, EntityCoordinates coordinates)
+    {
+        var otherMapCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
+        return otherMapCoordinates.MapId == observerMapCoordinates.MapId
+            ? (otherMapCoordinates.Position - observerMapCoordinates.Position).Length()
+            : float.NaN;
     }
 
     /// <summary>

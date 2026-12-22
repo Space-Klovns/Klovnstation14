@@ -12,3 +12,15 @@ ks-extraction-watch-examine-time = Purge in [color=yellow]{ $minutes } min { $se
 ks-extraction-watch-examine-purge = [color=red]PURGE[/color] flashes on the dial.
 ks-extraction-watch-examine-garbled = The digits read [color=gray]{ $minutes }:{ $seconds }[/color], then something else, then nothing.
 ks-extraction-watch-examine-racing = The second hand is running away with itself.
+ks-raid-pinpointer-verb-mode = Set to: { $mode ->
+    [any] any exit
+   *[reliable] reliable exits
+}
+ks-raid-pinpointer-mode-set = The locator now looks for { $mode ->
+    [any] any extraction point.
+   *[reliable] reliable exits only.
+}
+ks-raid-pinpointer-mode-examine = It looks for [color=yellow]{ $mode ->
+    [any] any exit
+   *[reliable] reliable exits
+}[/color].

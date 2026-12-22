@@ -32,8 +32,10 @@ public sealed class KsReconnectReleasesOldWorldTest : GameTest
 
         // Widgets and overlays that only look their systems up again when they next draw or update get the chance to.
         await Pair.RunTicksSync(30);
-        // Not what this test is about, and the pair clears it on cleanup: see TestPair.Klovn.SpriteLeak.cs.
+        // Not what this test is about, and the pair clears them on cleanup: engine leaks content cannot reach, see
+        //      TestPair.Klovn.SpriteLeak.cs and TestPair.Klovn.ParallelJobLeak.cs.
         await Pair.ReleaseLeakedClientSprites();
+        await Pair.ReleaseIdleClientParallelJobs();
 
         GC.Collect();
         GC.WaitForPendingFinalizers();

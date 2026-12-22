@@ -277,6 +277,8 @@ namespace Content.Client.Options.UI.Tabs
             AddButton(ContentKeyFunctions.EditorFlipObject);
             AddButton(ContentKeyFunctions.EditorCopyObject);
             AddButton(ContentKeyFunctions.MappingEnablePick); // KS14: mapping editor overhaul port
+            AddButton(KsKeyFunctions.MappingLevelUp); // KS14
+            AddButton(KsKeyFunctions.MappingLevelDown); // KS14
 
             AddHeader("ui-options-header-dev");
             AddButton(EngineKeyFunctions.ShowDebugConsole);

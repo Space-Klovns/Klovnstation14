@@ -86,7 +86,7 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
         });
         await Pair.RunTicksSync(10);
 
-        var serverBeacons = new List<MapCoordinates>();
+        var serverBeacons = new List<KsRaidLiveBeacon>();
         Distance serverDistance = default;
         await Server.WaitPost(() =>
         {
@@ -171,7 +171,7 @@ public sealed class KsRaidPinpointerPredictionTest : GameTest
         });
         await Pair.RunTicksSync(10);
 
-        var serverBeacons = new List<MapCoordinates>();
+        var serverBeacons = new List<KsRaidLiveBeacon>();
         Distance serverDistance = default;
         await Server.WaitPost(() =>
         {

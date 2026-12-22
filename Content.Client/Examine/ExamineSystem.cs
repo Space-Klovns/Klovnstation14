@@ -101,8 +101,8 @@ namespace Content.Client.Examine
             if (examinerComp.CheckInRangeUnOccluded)
             {
                 // TODO fix this. This should be using the examiner's eye component, not eye manager.
-                var b = _eyeManager.GetWorldViewbounds();
-                if (!KsIsInView(b, _ksTransform.GetMapCoordinates(examiner), target)) // KS14
+                if (!Content.Client._KS14.Eye.KsEyeManagerExtensions.KsTryGetWorldViewbounds(_eyeManager, out var b) /* KS14: skip the frame the viewport's eye is stale, it asserts */
+                    || !KsIsInView(b, _ksTransform.GetMapCoordinates(examiner), target)) // KS14
                     return false;
             }
 
@@ -293,7 +293,7 @@ namespace Content.Client.Examine
                     continue;
 
                 var richLabel = new RichTextLabel() { Margin = new Thickness(4, 4, 0, 4) };
-                richLabel.SetMessage(message);
+                richLabel.SetMessage(message, Content.Client._KS14.UserInterface.RichText.KsToolStepTag.WithDefaultTags /* KS14: added, for construction tool steps */);
                 vBox.AddChild(richLabel);
                 break;
             }

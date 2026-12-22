@@ -32,6 +32,14 @@ public partial class PlumbingNode : Node, IRotatableNode, IPipeNode
     [DataField("pipeDirection")]
     public PipeDirection OriginalPipeDirection;
 
+    // KS14 start: layer-aware plumbing nodes
+    /// <summary>
+    ///     The *current* layer to which this plumbing node is assigned.
+    /// </summary>
+    [DataField("pipeLayer")]
+    public AtmosPipeLayer CurrentPipeLayer = AtmosPipeLayer.Primary;
+    // KS14 end
+
     /// <summary>
     ///     The *current* pipe directions (accounting for rotation)
     ///     Used to check if this pipe can connect to another pipe in a given direction.
@@ -198,6 +206,7 @@ public partial class PlumbingNode : Node, IRotatableNode, IPipeNode
         foreach (var pipe in PipesInDirection(pos, pipeDir, grid, nodeQuery, mapSystem))
         {
             if (pipe.NodeGroupID == NodeGroupID
+                && pipe.CurrentPipeLayer == CurrentPipeLayer /* KS14: same-layer plumbing */
                 && pipe.CurrentPipeDirection.HasDirection(pipeDir.GetOpposite()))
             {
                 yield return pipe;
@@ -231,7 +240,7 @@ public partial class PlumbingNode : Node, IRotatableNode, IPipeNode
     }
     // Starlight Start: RPD
     PipeDirection IPipeNode.Direction => OriginalPipeDirection;
-    AtmosPipeLayer IPipeNode.Layer => AtmosPipeLayer.Primary;
+    AtmosPipeLayer IPipeNode.Layer => CurrentPipeLayer; // KS14: was hardcoded Primary
     PipeNodeKind IPipeNode.Kind => PipeNodeKind.Plumbing;
     // Starlight End: RPD
 }

@@ -34,6 +34,7 @@ namespace Content.Server.MassMedia.Systems;
 
 public sealed partial class NewsSystem : SharedNewsSystem
 {
+    [Dependency] private Content.Shared._KS14.WordFilter.WordFilterSystem _ksWordFilterSystem = default!; // KS14
     [Dependency] private AccessReaderSystem _accessReaderSystem = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IAdminLogManager _adminLogger = default!;
@@ -168,6 +169,11 @@ public sealed partial class NewsSystem : SharedNewsSystem
 
         if (!CanUse(msg.Actor, ent.Owner))
             return;
+
+        // KS14 start: prohibited word filter
+        if (_ksWordFilterSystem.RejectProhibitedInput(msg.Actor, msg.Title, msg.Content))
+            return;
+        // KS14 end
 
         ent.Comp.PublishEnabled = false;
         ent.Comp.NextPublish = _timing.CurTime + TimeSpan.FromSeconds(ent.Comp.PublishCooldown);

@@ -32,27 +32,39 @@ public sealed partial class KsZLevelEnvironmentSystem : EntitySystem
     [Dependency] private EntityQuery<KsZLevelEnvironmentFollowerComponent> _followerQuery = default!;
 
     private readonly List<EntityUid> _followerUids = [];
+    private readonly List<Entity<KsZLevelComponent>> _stackEntities = [];
+
+    /// <inheritdoc cref="KsZLevelSystem.NoParallax"/>
+    public const string NoParallax = KsZLevelSystem.NoParallax;
 
     /// <summary>
-    ///     The parallax of a level built above another: one with no layers. The id of a parallax prototype, which is
-    ///         a client-only type, so it can't be a typed id here.
+    ///     Creates a new map directly above or below <paramref name="zLevelEntity"/> in its stack, with that map's
+    ///         environment. One built above has no parallax; one below keeps the one it copied.
     /// </summary>
-    public const string NoParallax = "Blank";
-
-    /// <summary>
-    ///     Creates a new map directly above <paramref name="zLevelEntity"/> in its stack, with that map's environment
-    ///         but no parallax.
-    /// </summary>
-    public EntityUid CreateZLevelAbove(Entity<KsZLevelComponent> zLevelEntity)
+    /// <param name="runMapInit">
+    ///     Whether the map is map-initialised, as a round's are. A map made while mapping is not, and is paused instead.
+    /// </param>
+    public EntityUid CreateZLevel(Entity<KsZLevelComponent> zLevelEntity, bool above, bool runMapInit)
     {
-        var newMapUid = _mapSystem.CreateMap(out _, runMapInit: true);
+        var newMapUid = _mapSystem.CreateMap(out _, runMapInit: runMapInit);
         var newZLevelComponent = EnsureComp<KsZLevelComponent>(newMapUid);
-        _zLevelSystem.AddZLevelDirectlyAbove(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
+
+        if (above)
+            _zLevelSystem.AddZLevelDirectlyAbove(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
+        else
+            _zLevelSystem.AddZLevelDirectlyUnder(zLevelEntity.AsNullable(), (newMapUid, newZLevelComponent));
 
         // Ambient light and day cycle included: the sky lights every level, not only the top one. That the level
         //      below is not lit by it twice is the client's doing, which carries down only what the two levels don't
         //      share (KsZLevelLightLeak.GetSharedAmbient).
         CopyEnvironment(zLevelEntity.Owner, newMapUid);
+
+        if (!above)
+        {
+            // It copied the backdrop of the level above, which is no longer the bottom.
+            SettleStackBackdrop(newMapUid);
+            return newMapUid;
+        }
 
         // Whatever the map below has: a backdrop up here would paint over the levels seen beneath it. Removing the
         //      component would not do, as a map without one is drawn with the default parallax, not with none.
@@ -181,6 +193,69 @@ public sealed partial class KsZLevelEnvironmentSystem : EntitySystem
         CopyWeather(fromMapUid, toMapUid);
 
         EnsureComp<KsZLevelEnvironmentFollowerComponent>(toMapUid).Source = GetEnvironmentSource(fromMapUid);
+    }
+
+    /// <summary>
+    ///     Gives <paramref name="mapUid"/>'s stack one backdrop, on its bottom level alone: on any level above it, a
+    ///         backdrop would paint over the levels seen beneath. Run after anything changes which level is the bottom.
+    /// </summary>
+    /// <param name="backdropMapUid">
+    ///     A map whose backdrop the bottom takes if the stack has none left, such as the old bottom just taken out of it.
+    /// </param>
+    public void SettleStackBackdrop(EntityUid mapUid, EntityUid? backdropMapUid = null)
+    {
+        if (!_zLevelSystem.TryGetStack(mapUid, _stackEntities) || _stackEntities.Count == 0)
+            return;
+
+        // Read before anything is blanked, as the backdrop may be on a level about to lose it.
+        string? backdrop = null;
+        if (backdropMapUid is { } givenUid && HasBackdrop(givenUid))
+            backdrop = GetBackdrop(givenUid);
+
+        for (var index = 1; index < _stackEntities.Count; index++)
+        {
+            var upperUid = _stackEntities[index].Owner;
+            if (!HasBackdrop(upperUid))
+                continue;
+
+            backdrop ??= GetBackdrop(upperUid);
+            SetBackdrop(upperUid, NoParallax);
+        }
+
+        var bottomUid = _stackEntities[0].Owner;
+        if (!HasBackdrop(bottomUid) && backdrop != null)
+            SetBackdrop(bottomUid, backdrop);
+    }
+
+    /// <summary>
+    ///     Gives <paramref name="toMapUid"/> the backdrop <paramref name="fromMapUid"/> has, if it has one.
+    /// </summary>
+    public void CopyBackdrop(EntityUid fromMapUid, EntityUid toMapUid)
+    {
+        if (HasBackdrop(fromMapUid))
+            SetBackdrop(toMapUid, GetBackdrop(fromMapUid));
+    }
+
+    /// <summary>
+    ///     The parallax a map is drawn with: a map without the component is drawn with the default one.
+    /// </summary>
+    private string GetBackdrop(EntityUid mapUid)
+    {
+        return TryComp<ParallaxComponent>(mapUid, out var parallaxComponent)
+            ? parallaxComponent.Parallax
+            : new ParallaxComponent().Parallax;
+    }
+
+    private void SetBackdrop(EntityUid mapUid, string parallax)
+    {
+        var parallaxComponent = EnsureComp<ParallaxComponent>(mapUid);
+        parallaxComponent.Parallax = parallax;
+        Dirty(mapUid, parallaxComponent);
+    }
+
+    private bool HasBackdrop(EntityUid mapUid)
+    {
+        return !TryComp<ParallaxComponent>(mapUid, out var parallaxComponent) || parallaxComponent.Parallax != NoParallax;
     }
 
     private void CopyIfPresent<T>(EntityUid fromMapUid, EntityUid toMapUid) where T : Component

@@ -218,6 +218,8 @@ public sealed class KsPlanetConsumersTest : GameTest
         var entMan = server.EntMan;
         var planets = server.System<KsPlanetSystem>();
         await OverrideCVar(Side.Server, CCVars.ArrivalsPlanet, true);
+        // The terminal only exists in the older, terminal-based arrivals.
+        await OverrideCVar(Side.Server, Content.Shared._KS14.CCVar.KsCCVars.ArrivalsOnDemand, false);
 
         // Turning arrivals on builds the terminal there and then, so on the game thread.
         await server.WaitPost(() => server.CfgMan.SetCVar(CCVars.ArrivalsShuttles, true));

@@ -108,6 +108,7 @@ public sealed partial class NpcPerceptionSystem
         return ToLost(contact with
         {
             ObserverWasMoving = IsAdvancing(entity.Owner),
+            LostDistance = GetDistanceTo(_transformSystem.GetMapCoordinates(entity.Owner), contact.LastKnownCoordinates),
             RevealedUntil = default,
             Traits = NpcContactTraits.None,
         });

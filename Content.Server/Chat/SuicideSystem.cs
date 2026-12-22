@@ -37,8 +37,8 @@ public sealed partial class SuicideSystem : EntitySystem
     {
         base.Initialize();
 
-        /* SubscribeLocalEvent<DamageableComponent, SuicideEvent>(OnDamageableSuicide); */ // KS14: removed, handled after the environment attempt in one ordered handler
-        SubscribeLocalEvent<MobStateComponent, SuicideEvent>(OnMobStateSuicide); // KS14: OnEnvironmentalSuicide, then OnDamageableSuicide
+        SubscribeLocalEvent<DamageableComponent, SuicideEvent>(OnDamageableSuicide);
+        /* SubscribeLocalEvent<MobStateComponent, SuicideEvent>(OnEnvironmentalSuicide); */ // KS14: removed, tried first by OnDamageableSuicide, as handlers on two components run in no set order
         SubscribeLocalEvent<MindContainerComponent, SuicideGhostEvent>(OnSuicideGhost);
     }
 
@@ -111,20 +111,11 @@ public sealed partial class SuicideSystem : EntitySystem
             args.Handled = true;
     }
 
-    // KS14 start: one ordered handler, since these two subscriptions had no order relative to each other and the
-    //     default damage could run before the held item or surrounding entity was tried.
-    private void OnMobStateSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
-    {
-        OnEnvironmentalSuicide(victim, ref args);
-        if (!args.Handled && TryComp<DamageableComponent>(victim.Owner, out var damageable))
-            OnDamageableSuicide((victim.Owner, damageable), ref args);
-    }
-    // KS14 end
-
     /// <summary>
     /// Raise event to attempt to use held item, or surrounding entities to attempt to commit suicide
     /// </summary>
-    private void OnEnvironmentalSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
+    // KS14: OnEnvironmentalSuicide -> TryEnvironmentalSuicide, not subscribed; OnDamageableSuicide calls it first
+    private void TryEnvironmentalSuicide(Entity<MobStateComponent> victim, ref SuicideEvent args)
     {
         if (args.Handled || _mobState.IsCritical(victim))
             return;
@@ -164,6 +155,11 @@ public sealed partial class SuicideSystem : EntitySystem
     /// </summary>
     private void OnDamageableSuicide(Entity<DamageableComponent> victim, ref SuicideEvent args)
     {
+        // KS14 start: a held item or something nearby comes before the default
+        if (TryComp<MobStateComponent>(victim, out var mobState))
+            TryEnvironmentalSuicide((victim, mobState), ref args);
+        // KS14 end
+
         if (args.Handled)
             return;
 

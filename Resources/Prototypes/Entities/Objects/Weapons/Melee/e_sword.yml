@@ -19,6 +19,10 @@
       malus: 0.6
     - type: Execution
       doAfterDuration: 4.0
+    - type: Tool # KS14: an improvised cautery while lit, slow as the welder
+      qualities:
+      - Cauterisation
+      speedModifier: 0.4
   - type: ItemToggleHot
   - type: ItemToggleSize
     activatedSize: Huge

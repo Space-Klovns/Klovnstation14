@@ -184,6 +184,10 @@
   - type: CablePlacer
     cablePrototypeID: CableApcExtension
     blockingWireType: Apc
+  - type: Tool # KS14: an improvised hemostat, slower than the real one
+    qualities:
+    - Clamping
+    speedModifier: 0.5
 
 - type: entity
   parent: CableApcStack

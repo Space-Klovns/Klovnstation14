@@ -31,6 +31,15 @@ public sealed partial class InitialBodySystem : EntitySystem
             ent.Comp.TotalCategories.Add(initialBodyPart.Category);
 
             var spawnedUid = Spawn(initialBodyPart.Entity);
+
+            // KS14 start: an item standing in for a part, as a chainsaw for an arm, is made into one first, as attaching it would
+            if (!HasComp<OrganComponent>(spawnedUid))
+            {
+                var startedEv = new _KS14.Klovnmed.OrganAttachmentOperation.KsOrganAttachmentStartedEvent(ent, initialBodyPart.Category);
+                RaiseLocalEvent(spawnedUid, ref startedEv);
+            }
+            // KS14 end
+
             _container.Insert(spawnedUid, _container.GetContainer(parent, _KS14.Klovnmed.BodyHierarchySystem.ConstContainerId));
 
             if (initialBodyPart.Children is not { } children)

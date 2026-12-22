@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Klovnmed.ItemLimb;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body;
 using Content.Shared.Popups;
@@ -16,9 +17,11 @@ public sealed partial class OrganRegenerationSystem : EntitySystem
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
 
     [Dependency] private EntityQuery<InitialBodyComponent> _initialBodyQuery = default!;
     [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
+    [Dependency] private EntityQuery<KsItemLimbComponent> _itemLimbQuery = default!;
 
     private static readonly LocId PopupLocId = "ks-klovnmed-organ-regen-popup";
 
@@ -62,7 +65,8 @@ public sealed partial class OrganRegenerationSystem : EntitySystem
 
     private void AddOrgan(in Entity<BodyComponent> bodyEntity, BaseContainer parentOrganContainer, InitialBodyPart datum, List<EntityUid> spawnedUidList, IReadOnlySet<ProtoId<OrganCategoryPrototype>>? categoryWhitelist, ref int? maxCount)
     {
-        if (!bodyEntity.Comp.PresentOrganCategories.ContainsKey(datum.Category) &&
+        // A limb something stands in for, as the foot under a spear leg, isn't missing.
+        if (!_bodyHierarchySystem.HasOrganOrStandIn((bodyEntity.Owner, bodyEntity.Comp), datum.Category) &&
             (categoryWhitelist is null || categoryWhitelist.Contains(datum.Category)))
         {
             var spawnedUid = PredictedSpawn(datum.Entity);
@@ -80,6 +84,7 @@ public sealed partial class OrganRegenerationSystem : EntitySystem
 
         if (datum.Children is not { } children ||
             !bodyEntity.Comp.PresentOrganCategories.TryGetValue(datum.Category, out var childParentUid) ||
+            _itemLimbQuery.HasComp(childParentUid) || // nothing grows on an item in place of a limb
             !_containerSystem.TryGetContainer(childParentUid, BodyHierarchySystem.ConstContainerId, out var childParentOrganContainer))
             return;
 

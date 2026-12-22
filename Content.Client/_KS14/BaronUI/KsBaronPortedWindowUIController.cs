@@ -84,6 +84,8 @@ public sealed partial class KsBaronPortedWindowUIController : UIController
 
     public static bool IsPorted(FancyWindow window)
     {
-        return window.GetType().Namespace?.StartsWith(PortedNamespace, StringComparison.Ordinal) == true;
+        // The minigames window is sized like a ported one (a stated height for tgui's title bar), though it is not under Tgui.Windows.
+        return window is Content.Client._KS14.Minigames.UI.KsMinigamesWindow
+               || window.GetType().Namespace?.StartsWith(PortedNamespace, StringComparison.Ordinal) == true;
     }
 }

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "license": "CC-BY-NC-SA-3.0",
+  "copyright": "Taken from goonstation at https://github.com/goonstation/goonstation/blob/af3f9276fc27f0932402f7f42fda1df4329257f5/icons/obj/vehicles.dmi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "clowncar_old",
+      "directions": 4
+    },
+    {
+      "name": "clowncar",
+      "directions": 4
+    }
+  ]
+}

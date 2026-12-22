@@ -51,6 +51,14 @@ public sealed partial class KsExtractionPointComponent : Component
     public LocId ExamineMessage = "ks-extraction-beacon-examine";
 
     /// <summary>
+    ///     What the point asks of whoever uses it (a toll, power, a crate), as a short label: null for a point that asks
+    ///         nothing, which is always usable while its raid is open. A point with a condition is not one to rely on:
+    ///         the beacon locator's "reliable" mode and the exfil panel tell the two apart by it.
+    /// </summary>
+    [DataField]
+    public LocId? Condition;
+
+    /// <summary>
     ///     The raid it stands in is open, as the server last saw it.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
@@ -61,6 +69,11 @@ public sealed partial class KsExtractionPointComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public bool Retired;
+
+    /// <summary>
+    ///     The point asks nothing of whoever uses it (<see cref="Condition"/> is null).
+    /// </summary>
+    public bool Reliable => Condition == null;
 }
 
 /// <summary>

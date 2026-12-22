@@ -13,7 +13,7 @@ namespace Content.Server._KS14.NPC.Fairness;
 ///         <item>Take cover with a line of fire to a hostile in sight, rather than walk in (<see cref="KsNpcSoloAction.Cover"/>).</item>
 ///         <item>Give ground to the next cover when the hostile closes within <see cref="KsNpcSoloSettings.FallBackRange"/>
 ///             (<see cref="KsNpcSoloAction.FallBack"/>).</item>
-///         <item>On losing sight, check the last-seen spot only if it is within <see cref="KsNpcSoloSettings.CheckRange"/>; if it
+///         <item>On losing sight, check the last-seen spot only if it was within <see cref="KsNpcSoloSettings.CheckRange"/> then; if it
 ///             is farther, set up watching the way in and wait (<see cref="KsNpcSoloAction.Ambush"/>), the hold being
 ///             <see cref="NpcRecoverySystem"/>'s as for any other hold.</item>
 ///     </list>
@@ -75,7 +75,8 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
     /// <summary>
     ///     Whether <paramref name="uid"/> is solo and has lost sight of a hostile, within
     ///         <see cref="KsNpcSoloSettings.LostMaxAge"/>, that was last seen farther than
-    ///         <see cref="KsNpcSoloSettings.CheckRange"/> from it (<paramref name="far"/>), or no farther (not <paramref name="far"/>).
+    ///         <see cref="KsNpcSoloSettings.CheckRange"/> from where it stood then (<paramref name="far"/>), or no farther (not
+    ///         <paramref name="far"/>; <see cref="NpcContact.LostDistance"/>).
     ///         False with no such hostile either way. Pure.
     /// </summary>
     public bool IsLostContactFar(EntityUid uid, bool far)
@@ -152,8 +153,13 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
     /// </summary>
     private bool IsLostContactFar(EntityUid uid, KsNpcSoloSettings settings, bool far)
     {
-        return _npcPerceptionSystem.TryGetLatestLostContact(uid, settings.LostMaxAge, out _, out var contact) &&
-               (GetDistance(uid, contact.LastKnownCoordinates) > settings.CheckRange) == far;
+        if (!_npcPerceptionSystem.TryGetLatestLostContact(uid, settings.LostMaxAge, out _, out var contact))
+            return false;
+
+        // Judged from where it stood when it lost sight: walking about afterwards (an idle wander) must not turn a far one,
+        //      which it is not to chase, into a near one it goes to look at. Now, for one it never saw itself.
+        var distance = float.IsNaN(contact.LostDistance) ? GetDistance(uid, contact.LastKnownCoordinates) : contact.LostDistance;
+        return (distance > settings.CheckRange) == far;
     }
 
     /// <summary>
@@ -178,10 +184,14 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         return pressed;
     }
 
+    /// <summary>
+    ///     How far <paramref name="uid"/> is from <paramref name="coordinates"/>; infinite on another map, or relative to an entity
+    ///         that is gone: contacts can name a hostile deleted since perception last updated, and planning reads them meanwhile.
+    /// </summary>
     private float GetDistance(EntityUid uid, EntityCoordinates coordinates)
     {
         var ownerCoordinates = _transformSystem.GetMapCoordinates(uid);
-        var otherCoordinates = _transformSystem.ToMapCoordinates(coordinates);
+        var otherCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
         return ownerCoordinates.MapId == otherCoordinates.MapId
             ? (ownerCoordinates.Position - otherCoordinates.Position).Length()
             : float.PositiveInfinity;

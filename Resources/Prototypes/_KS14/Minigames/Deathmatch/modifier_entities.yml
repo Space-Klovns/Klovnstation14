@@ -1,0 +1,35 @@
+# Entities the deathmatch modifiers spawn: the forcefield a body leaves in its wake, the mine of the minefield, and the
+#     weighted pool of monsters a monster drop pod delivers.
+
+- type: entity
+  parent: HolosignForcefield
+  id: KsMinigameForcefield
+  categories: [ HideSpawnMenu ]
+  name: force field
+  description: A shimmering wall left in someone's wake. It won't last.
+  components:
+  - type: TimedDespawn
+    lifetime: 3
+
+- type: entity
+  parent: LandMineExplosive
+  id: KsMinigameLandMine
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Explosive
+    explosionType: Default
+    maxIntensity: 6
+    intensitySlope: 3
+    totalIntensity: 30
+    canCreateVacuum: false
+
+- type: weightedRandomEntity
+  id: KsModifierMonsterPodMobs
+  weights:
+    MobCarp: 2
+    MobPurpleSnake: 2
+    MobTomatoKiller: 2
+    MobGiantSpiderAngry: 1
+    MobBearSpace: 1
+    MobKangarooSpace: 1
+    MobXeno: 1

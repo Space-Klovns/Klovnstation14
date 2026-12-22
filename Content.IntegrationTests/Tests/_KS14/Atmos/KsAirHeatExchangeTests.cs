@@ -15,6 +15,9 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Content.Shared.Maps;
+using Content.Shared.Storage.Components;
+using Content.Shared.Storage.EntitySystems;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -42,6 +45,15 @@ public sealed class KsAirHeatExchangeTests : GameTest
     solution: beaker
     radiatingArea: 0.5
 
+- type: entity
+  id: KsTestAirExchangeLocker
+  components:
+  - type: EntityStorage
+    airtight: true
+
+- type: entity
+  id: KsTestAirExchangeHolder
+
 - type: reagent
   id: KsTestAirExchangeInert
   name: reagent-name-nothing
@@ -51,6 +63,8 @@ public sealed class KsAirHeatExchangeTests : GameTest
 ";
 
     private readonly EntProtoId _beakerPrototype = "KsTestAirExchangeBeaker";
+    private readonly EntProtoId _lockerPrototype = "KsTestAirExchangeLocker";
+    private readonly EntProtoId _holderPrototype = "KsTestAirExchangeHolder";
     private static readonly EntProtoId WallPrototype = "WallSolid";
     private readonly ProtoId<ReagentPrototype> _inertReagent = "KsTestAirExchangeInert";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
@@ -258,6 +272,89 @@ public sealed class KsAirHeatExchangeTests : GameTest
                 Assert.That(heat, Is.LessThan(0f), "A warm beaker lost nothing to colder air.");
                 Assert.That((air.Temperature - MapAirTemperature) * airCapacity, Is.EqualTo(-heat).Within(MathF.Abs(heat) * 0.01f),
                     "The air didn't take what the beaker gave.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Held, worn or packed, a beaker is insulated by whatever holds it, and leaves the tile's air alone.
+    /// </summary>
+    [Test]
+    public async Task ABeakerInAContainerExchangesNothing()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+        Entity<SolutionComponent> beaker = default;
+
+        await server.WaitPost(() => server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner));
+        await server.WaitRunTicks(TicksPerSecond);
+
+        await server.WaitPost(() =>
+        {
+            beaker = SpawnBeaker(testMap.GridCoords);
+            var holderUid = server.EntMan.SpawnEntity(_holderPrototype, testMap.GridCoords);
+            var containerSystem = server.System<SharedContainerSystem>();
+            var container = containerSystem.EnsureContainer<ContainerSlot>(holderUid, "ks-test-hand");
+            Assert.That(containerSystem.Insert(beaker.Owner, container), "Could not put the beaker in the holder.");
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var air = atmosphereSystem.GetTileMixture(testMap.Grid.Owner, testMap.MapUid, testMap.Tile.GridIndices)!;
+            air.Temperature = MapAirTemperature;
+
+            var heat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(beaker.Owner,
+                beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(heat, Is.Zero, "A held beaker exchanged heat with the tile's air.");
+                Assert.That(air.Temperature, Is.EqualTo(MapAirTemperature), "A held beaker changed the tile's air.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Shut in an airtight locker, a beaker exchanges with the locker's own air, not the tile's.
+    /// </summary>
+    [Test]
+    public async Task ABeakerInALockerExchangesWithTheLockersAir()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+        Entity<SolutionComponent> beaker = default;
+        EntityUid lockerUid = default;
+
+        await server.WaitPost(() => server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner));
+        await server.WaitRunTicks(TicksPerSecond);
+
+        await server.WaitPost(() =>
+        {
+            beaker = SpawnBeaker(testMap.GridCoords);
+            lockerUid = server.EntMan.SpawnEntity(_lockerPrototype, testMap.GridCoords);
+            Assert.That(server.System<SharedEntityStorageSystem>().Insert(beaker.Owner, lockerUid), "Could not shut the beaker in the locker.");
+        });
+
+        await server.WaitAssertion(() =>
+        {
+            var tileAir = atmosphereSystem.GetTileMixture(testMap.Grid.Owner, testMap.MapUid, testMap.Tile.GridIndices)!;
+            var tileTemperature = tileAir.Temperature;
+            var lockerAir = server.EntMan.GetComponent<EntityStorageComponent>(lockerUid).Air;
+            lockerAir.Clear();
+            lockerAir.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
+            lockerAir.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
+            lockerAir.Temperature = MapAirTemperature;
+
+            var heat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(beaker.Owner,
+                beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(heat, Is.LessThan(0f), "A warm beaker lost nothing to the locker's colder air.");
+                Assert.That(lockerAir.Temperature, Is.GreaterThan(MapAirTemperature), "The locker's air didn't take what the beaker gave.");
+                Assert.That(tileAir.Temperature, Is.EqualTo(tileTemperature), "The beaker reached past the locker to the tile's air.");
             }
         });
     }

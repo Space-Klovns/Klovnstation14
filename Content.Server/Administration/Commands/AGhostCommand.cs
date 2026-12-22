@@ -84,6 +84,11 @@ public sealed partial class AGhostCommand : LocalizedCommands
             return;
         }
 
+        // KS14 start: a temporary body (minigame clone) is the mind's visit; leave it for the ghost first
+        _entities.System<Content.Server._KS14.Minigames.TemporaryBody.KsTemporaryBodySystem>()
+            .ReleaseMind(mindId, Content.Server._KS14.Minigames.TemporaryBody.KsTemporaryBodyReleaseReason.GhostAttempt);
+        // KS14 end
+
         if (mind.VisitingEntity != default && _entities.TryGetComponent<GhostComponent>(mind.VisitingEntity, out var oldGhostComponent))
         {
             mindSystem.UnVisit(mindId, mind);

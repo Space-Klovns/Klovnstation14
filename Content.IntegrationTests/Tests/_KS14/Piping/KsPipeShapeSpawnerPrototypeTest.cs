@@ -30,7 +30,6 @@ public sealed class KsPipeShapeSpawnerPrototypeTest : GameTest
         var server = Pair.Server;
         var protoMan = server.ProtoMan;
         var factory = server.EntMan.ComponentFactory;
-        var pipeLayersSystem = server.System<AtmosPipeLayersSystem>();
 
         await server.WaitAssertion(() =>
         {
@@ -118,7 +117,7 @@ public sealed class KsPipeShapeSpawnerPrototypeTest : GameTest
                 if (set.Layer != AtmosPipeLayer.Primary)
                 {
                     var canTakeLayer = shapePrototype.TryComp<AtmosPipeLayersComponent>(out var pipeLayers, factory)
-                                       && (pipeLayersSystem.TryGetAlternativePrototype(pipeLayers, set.Layer, out _)
+                                       && (server.ProtoMan.TryGetVariantCollection<EntityPrototype>(shapePrototype, out var variants) && (int)set.Layer < variants.Count
                                            || !pipeLayers.PipeLayersLocked && (int)set.Layer < pipeLayers.NumberOfPipeLayers);
                     Assert.That(canTakeLayer, $"{id}: {shapeId} can't be put on the {set.Layer} layer.");
                 }

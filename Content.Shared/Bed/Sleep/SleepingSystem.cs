@@ -42,6 +42,7 @@ public sealed partial class SleepingSystem : EntitySystem
     [Dependency] private SharedEmitSoundSystem _emitSound = default!;
     [Dependency] private StatusEffectsSystem _statusEffect = default!;
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private Content.Shared._KS14.Sleep.KsSleepFallSystem _ksSleepFall = default!; // KS14
 
     public static readonly EntProtoId SleepActionId = "ActionSleep";
     public static readonly EntProtoId WakeActionId = "ActionWake";
@@ -118,6 +119,8 @@ public sealed partial class SleepingSystem : EntitySystem
     {
         if (args.FellAsleep)
         {
+            _ksSleepFall.FallAsleep(ent); // KS14: falls with a thud everyone hears, themselves included
+
             // Just in case we're not using the sleeping status
             EnsureComp<StunnedComponent>(ent);
             EnsureComp<KnockedDownComponent>(ent);
@@ -160,6 +163,11 @@ public sealed partial class SleepingSystem : EntitySystem
 
     private void OnComponentRemoved(Entity<SleepingComponent> ent, ref ComponentRemove args)
     {
+        // KS14 start: a sleeper being deleted has nothing to wake, and the stun and snore it would remove may be gone already
+        if (TerminatingOrDeleted(ent))
+            return;
+        // KS14 end
+
         _actionsSystem.RemoveAction(ent.Owner, ent.Comp.WakeAction);
 
         var ev = new SleepStateChangedEvent(false);
