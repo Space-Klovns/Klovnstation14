@@ -90,7 +90,9 @@ stays lit on an idle door, closed or open. A light strip that is always visible 
 The panel is its own layer. An effects RSI has `panel_open` (on a closed door), `panel_opening`, `panel_closing` and
 `panel_open_door`: what is left of the panel on an open door, often nothing. The client uses the last one only if the
 RSI has it (`KsDoorEffectsSystem.HasOpenDoorPanel`). Upstream shows `panel_open` on open doors, which leaves it hanging
-in the doorway, and never moves a firelock's panel. `FirelockEdge` has its own art and is untouched.
+in the doorway, and never moves a firelock's panel. The frame the panel slides under
+hides it, loose wires from the side of the frame included, and a light on the frame cuts a hole in it: the panel layer
+is drawn above the light layers, and would block their glow. `FirelockEdge` has its own art and is untouched.
 
 ## Check the result by eye
 

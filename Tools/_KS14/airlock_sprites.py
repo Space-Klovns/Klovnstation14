@@ -592,14 +592,33 @@ def build(door: Door) -> tuple[dict, dict]:
         whole = max(drawn, key=lambda picture: int((picture[..., 3] > 0).sum())) \
             if int((drawn[0][..., 3] > 0).sum()) * 4 < int((drawn[-1][..., 3] > 0).sum()) else drawn[0]
         panel = shift(whole, *turn_offset(door, door.panel_at))
+        # A light on the door frame shines past the panel, which is drawn above it and would hide its glow.
+        lamps = np.zeros((SIZE, SIZE), bool)
+        for state, pictures in states.items():
+            if state.endswith("_unlit"):
+                for picture in pictures:
+                    lamps |= picture[..., 3] >= 200
+        lamps &= frame
+        clear = bool((lamps & (panel[..., 3] > 0)).any())
         index = owner(panel, masks)
+        # The frame the panel slides under. It hides whatever was not on it to begin with, loose wires that started on the
+        # side of the frame included.
+        left, top, right, bottom = door.border
+        under = np.zeros((SIZE, SIZE), bool)
+        if door.motion == "rows":
+            under[:top] = under[SIZE - bottom:] = True
+        else:
+            under[:, :left] = under[:, SIZE - right:] = True
+        under = turn(door, under)
         wires = []
         for _, offset in steps:
             # All of it moves as one, loose wires included. It goes under the frame where it was not on it to begin
             # with, and is gone once nothing of it is on the door any more.
             move = vectors(door, offset)[index]
-            hidden = frame & ~shift(frame & (panel[..., 3] > 0), *move)
+            drawn_on = panel[..., 3] > 0
+            hidden = frame & ~(shift(frame & drawn_on, *move) & ~(under & ~drawn_on))
             moved = np.where(hidden[..., None], 0, shift(panel, *move)).astype(np.uint8)
+            moved[lamps] = 0
             gone = (moved[..., 3] > 0).sum() < door.panel_gone * (panel[..., 3] > 0).sum()
             if gone or not ((moved[..., 3] > 0) & (panels.layers(offset)[index][..., 3] > 0)).any():
                 moved = np.zeros_like(moved)
@@ -608,10 +627,10 @@ def build(door: Door) -> tuple[dict, dict]:
         effects["panel_closing"] = (wires[::-1], door.closing)
         effects["panel_open_door"] = ([wires[-1]], None)
         # Upstream's own, which may blink, unless it had to be moved or mended.
-        if door.panel_at == (0, 0) and whole is drawn[0]:
+        if door.panel_at == (0, 0) and whole is drawn[0] and not clear:
             effects["panel_open"] = upstream_panel[first_name]
         else:
-            effects["panel_open"] = ([turn(door, panel)], None)
+            effects["panel_open"] = ([turn(door, np.where(lamps[..., None], 0, panel).astype(np.uint8))], None)
 
     return outputs, effects
 
