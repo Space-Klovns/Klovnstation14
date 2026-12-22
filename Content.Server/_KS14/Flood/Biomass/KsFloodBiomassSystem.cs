@@ -16,7 +16,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     // A structure that seems to have lost its support is only removed if it still has none a tick later. That lets
-    // its transform and grid settle, and keeps it from being spawned and deleted in the same network state.
+    // its transform and grid settle.
     private HashSet<EntityUid> _unsupported = new();
     private HashSet<EntityUid> _recheck = new();
 
@@ -48,8 +48,9 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<KsFloodBiomassComponent> entity, ref MapInitEvent args)
     {
+        // Placed on nothing, so there is nothing to settle: dying now keeps a client from ever holding it.
         if (!IsSupported(entity))
-            _unsupported.Add(entity);
+            QueueDel(entity);
     }
 
     [SubscribeLocalEvent]
