@@ -1,5 +1,6 @@
 // KS14: added in this fork
 using System.Diagnostics;
+using Content.Shared.NPC;
 using System.Linq;
 
 namespace Content.Server.NPC.Pathfinding;
@@ -23,6 +24,27 @@ public sealed partial class PathfindingSystem
     ///     The longest a single tick's path searches have taken, all of them together.
     /// </summary>
     public TimeSpan KsWorstSearchPass;
+
+    /// <summary>
+    ///     <see cref="PathPoly.IsEquivalent"/> for a poly just built: its grid, chunk and tile are the old one's.
+    /// </summary>
+    private static bool KsIsEquivalent(PathPoly existing, KsBufferedPoly built)
+    {
+        return existing.Data.IsEquivalent(built.Data) && existing.Box.Equals(built.Box);
+    }
+
+    /// <summary>
+    ///     Throws away a tile's polys and puts the ones just built in their place.
+    /// </summary>
+    private void KsReplaceTile(GridPathfindingChunk chunk, EntityUid gridUid, int tile, List<PathPoly> polys)
+    {
+        ClearTilePolys(polys);
+
+        foreach (var built in chunk.BufferPolygons[tile])
+        {
+            polys.Add(new PathPoly(gridUid, chunk.Origin, (byte) tile, built.Box, built.Data, new HashSet<PathPoly>()));
+        }
+    }
 
     private void KsRecordRebuild(int chunks, long start, long collected, long built, long cleared, long linked)
     {
@@ -105,6 +127,11 @@ public sealed partial class PathfindingSystem
         return true;
     }
 }
+
+/// <summary>
+///     A poly as just built from a tile, before it is known whether the tile's polys changed.
+/// </summary>
+internal readonly record struct KsBufferedPoly(Box2 Box, PathfindingData Data);
 
 /// <summary>
 ///     The time one rebuild of one grid's dirty chunks took, by stage.

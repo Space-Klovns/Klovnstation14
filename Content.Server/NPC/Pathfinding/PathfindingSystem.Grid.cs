@@ -185,7 +185,7 @@ public sealed partial class PathfindingSystem
                     if (index != it1)
                         return;
 
-                    ClearOldPolys(chunk);
+                    ClearOldPolys(chunk, uid /* KS14: added */);
                 });
             }
 
@@ -795,8 +795,7 @@ public sealed partial class PathfindingSystem
                         (Vector2)(poly.TopRight + Vector2i.One) / SubStep + polyOffset);
                     var polyData = points[x * SubStep + poly.Left, y * SubStep + poly.Bottom].Data;
 
-                    var neighbors = new HashSet<PathPoly>();
-                    tilePoly.Add(new PathPoly(grid, chunk.Origin, GetIndex(x, y), box, polyData, neighbors));
+                    tilePoly.Add(new KsBufferedPoly(box, polyData)); // KS14: a PathPoly is made only for a tile that changed, see ClearOldPolys
                 }
             }
         }
@@ -833,7 +832,7 @@ public sealed partial class PathfindingSystem
         poly.Neighbors.Clear();
     }
 
-    private void ClearOldPolys(GridPathfindingChunk chunk)
+    private void ClearOldPolys(GridPathfindingChunk chunk, EntityUid gridUid /* KS14: added */)
     {
         // Can't do this in BuildBreadcrumbs because it mutates neighbors
         // but also we need this entirely done before BuildNavmesh
@@ -858,7 +857,7 @@ public sealed partial class PathfindingSystem
                         var ePoly = existing[i];
                         var poly = polys[i];
 
-                        if (!ePoly.IsEquivalent(poly))
+                        if (!KsIsEquivalent(ePoly, poly)) // KS14: !ePoly.IsEquivalent(poly)
                         {
                             isEquivalent = false;
                             break;
@@ -871,8 +870,7 @@ public sealed partial class PathfindingSystem
                         continue;
                 }
 
-                ClearTilePolys(existing);
-                existing.AddRange(polys);
+                KsReplaceTile(chunk, gridUid, index, existing); // KS14: ClearTilePolys(existing); existing.AddRange(polys);
             }
         }
     }
