@@ -1,10 +1,12 @@
 """Draws the Flood's smoothing walls and windows.
 
-Reads the `membrane` state of `Resources/Textures/_KS14/Flood/membrane.rsi`, and the credits of `wall.rsi`. Writes:
+Reads the `membrane` state of `Resources/Textures/_KS14/Flood/membrane.rsi`, the credits of `wall.rsi`, and
+`flood_wall_grain.png` beside this script: the first frame of the flat, speckled `wall` state that `wall.rsi` had before
+it was redrawn, under the same credits. Its speckle is laid over the plain wall's flesh as grain. Writes:
 
 - `wall.rsi`: lumpy muscle with dark hollows, raw flecks in its folds and clusters of pale growth, framed by an olive lip.
   It redraws a sprite of Halo SpaceStation13 with the same subject and colours but more volume. The variants have other
-  muscles in their middle, and more, less or none of the growth.
+  muscles in their middle, and more, less or none of the growth. The flesh turns greener where it lies deep.
 - `reinforced_wall.rsi`: spore sacs that swell and puff, over a dark film with a net of threads and a few veins, a
   little like a leaf's, clasped by a toothed rim of bone. Drawn from scratch, as a slow loop.
 - `veined_flesh.rsi`: an earlier reinforced wall, cords of muscle under red veins that pulse. Not used by the Flood.
@@ -166,6 +168,9 @@ GROWTH = [(84, 69, 56), (116, 97, 81), (138, 118, 99), (156, 135, 114), (173, 15
 WALL_OUTLINE = (66, 57, 30)
 LIP = [(97, 87, 42), (119, 108, 52), (140, 127, 64)]  # The line inside the outline: in shadow, nicked, and lit.
 NICKS = (5, 15, 16, 26)  # Where along a side the lip is a step darker.
+GREEN = (-0.14, 0.05, -0.04)  # How the red, green and blue of the flesh change where it lies deepest.
+GRAIN_SOURCE = Path(__file__).with_name("flood_wall_grain.png")
+GRAIN_STRENGTH = 0.75  # How much of the old speckle shows in the plain wall, from 0 to 1.
 
 # The muscles of the plain wall, as (x, y, half the length, half the width, degrees). The first ones cross the border of
 # the tile and are the same in every variant.
@@ -194,7 +199,7 @@ KNOBS = [
 ]
 
 NOTE = " Smoothing states made from it by Tools/_KS14/generate_flood_walls.py of Klovnstation 14."
-WALL_NOTE = NOTE.replace("Smoothing states made from it", "Redrawn after it")
+WALL_NOTE = NOTE.replace("Smoothing states made from it", "Redrawn after it, with its speckle as grain,")
 
 
 def load_frames(rsi: str, state_name: str) -> tuple:
@@ -533,7 +538,7 @@ def flesh_height(x: float, y: float, muscles: list) -> float:
 
 
 def draw_flesh(x: int, y: int, muscles: list) -> tuple:
-    """The colours and brightness of a pixel of the plain wall's flesh."""
+    """The colours and brightness of a pixel of the plain wall's flesh, and how deep it lies, from 0 to 1."""
     height = flesh_height(x, y, muscles)
     right = flesh_height(x + 0.6, y, muscles) - flesh_height(x - 0.6, y, muscles)
     down = flesh_height(x, y + 0.6, muscles) - flesh_height(x, y - 0.6, muscles)
@@ -547,21 +552,52 @@ def draw_flesh(x: int, y: int, muscles: list) -> tuple:
 
     turn = 2 * math.pi / SIZE
     tinge = (math.sin(turn * (3 * x + y) + 0.7) + math.sin(turn * (x - 4 * y) + 2) + math.sin(turn * (4 * x + 3 * y) + 4))
+    depth = max(0.0, min(1.0, (2.4 - height) / 1.6))
     if 0.6 < height < 2.3 and tinge > 0.3 and value < 0.6:
-        return RAW, 0.15 + 1.1 * value
+        return RAW, 0.15 + 1.1 * value, depth
     value -= 0.11 * max(0.0, 1.7 - height)  # The hollows between muscles.
-    return (OLIVE if tinge < -1 and value > 0.35 else MEAT), value
+    return (OLIVE if tinge < -1 and value > 0.35 else MEAT), value, depth
+
+
+def load_grain() -> list:
+    """For each pixel, how far the old speckle's red, green and blue there are from its average.
+
+    The old sprite's frame and pale growth are no part of the speckle, so other parts of it are copied over them."""
+    image = read_png(GRAIN_SOURCE)
+
+    def speckle(x: int, y: int) -> bool:
+        red, _, blue = image[y][x][:3]
+        return min(x, y, SIZE - 1 - x, SIZE - 1 - y) > 2 and blue < 0.62 * red
+
+    # The growth has a shadow around it.
+    usable = [[speckle(x, y) and all(speckle(x + a, y + b) or min(x + a, y + b, SIZE - 1 - x - a, SIZE - 1 - y - b) <= 2
+                                     for a, b in ((-1, 0), (0, -1), (1, 0), (0, 1))) for x in range(SIZE)]
+              for y in range(SIZE)]
+    shifts = [(0, 0), (13, 17), (-11, 14), (17, -12), (7, 23), (-19, -9), (5, -15), (23, 5)]
+
+    def take(x: int, y: int) -> tuple:
+        return next(image[(y + b) % SIZE][(x + a) % SIZE][:3] for a, b in shifts if usable[(y + b) % SIZE][(x + a) % SIZE])
+
+    pixels = [[take(x, y) for x in range(SIZE)] for y in range(SIZE)]
+    mean = [sum(pixel[i] for row in pixels for pixel in row) / SIZE ** 2 for i in range(3)]
+    return [[tuple(pixel[i] / mean[i] - 1 for i in range(3)) for pixel in row] for row in pixels]
+
+
+def add_grain(colour: tuple, grain: tuple) -> tuple:
+    """Multiplies a colour by the speckle, without changing how bright the wall is on the whole."""
+    return tuple(min(255, max(0, round(channel * (1 + GRAIN_STRENGTH * grain[i])))) for i, channel in enumerate(colour))
 
 
 def wall_painter(variant: int):
     muscles = SHARED_MUSCLES + MUSCLES[variant]
     tile = [[draw_flesh(x, y, muscles) for x in range(SIZE)] for y in range(SIZE)]
+    grain = load_grain()
     heights = [[0.0] * SIZE for _ in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
             # The growth throws a shadow down and to the right.
             if any(math.hypot(x - knob_x - 1, y - knob_y - 1.2) < radius + 0.6 for knob_x, knob_y, radius in KNOBS[variant]):
-                tile[y][x] = MEAT, min(0.2, tile[y][x][1])
+                tile[y][x] = MEAT, min(0.2, tile[y][x][1]), 1.0
             for knob_x, knob_y, radius in KNOBS[variant]:
                 right, down = (x - knob_x) / radius, (y - knob_y) / radius
                 if right ** 2 + down ** 2 >= 1:
@@ -569,7 +605,7 @@ def wall_painter(variant: int):
                 out = math.sqrt(1 - right ** 2 - down ** 2)
                 if out * radius > heights[y][x]:
                     heights[y][x] = out * radius
-                    tile[y][x] = GROWTH, 0.15 + 0.8 * (right * LIGHT[0] + down * LIGHT[1] + out * LIGHT[2])
+                    tile[y][x] = GROWTH, 0.15 + 0.8 * (right * LIGHT[0] + down * LIGHT[1] + out * LIGHT[2]), 0.0
 
     def draw(x: int, y: int, distance: int) -> tuple:
         if distance == 0:
@@ -578,10 +614,14 @@ def wall_painter(variant: int):
             along = y if distance in (x, SIZE - 1 - x) else x
             step = (2 if distance in (x, y) else 0) - (along in NICKS)
             return (LIP[step] if step >= 0 else WALL_OUTLINE) + (255,)
-        colours, value = tile[y][x]
+        colours, value, depth = tile[y][x]
         if distance == 2 and colours is MEAT:
             value -= 0.1  # The lip stands out over it.
-        return pick(colours, value)
+        colour = pick(colours, value)
+        if colours is GROWTH:
+            return colour
+        green = tuple(min(255, round(channel * (1 + depth * change))) for channel, change in zip(colour, GREEN))
+        return add_grain(green, grain[y][x]) + (255,)
 
     return draw
 
