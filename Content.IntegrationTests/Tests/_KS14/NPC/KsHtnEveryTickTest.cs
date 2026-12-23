@@ -1,9 +1,13 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Threading;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Robust.Shared.CPUJob.JobQueues;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 
@@ -11,7 +15,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
 ///     <see cref="HTNSystem"/> runs every active NPC on every tick, however many there are and whether or not a new plan
-///         is being worked out for it.
+///         is being worked out for it, and the planner does not give up its turn after a task that answers at once.
 /// </summary>
 public sealed class KsHtnEveryTickTest : GameTest
 {
@@ -28,6 +32,19 @@ public sealed class KsHtnEveryTickTest : GameTest
     - !type:HTNPrimitiveTask
       operator: !type:WaitOperator
         key: KsHtnEveryTickTimer
+
+- type: htnCompound
+  id: KsHtnManyTasksRoot
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:NoOperator
 
 - type: entity
   id: KsHtnEveryTickMob
@@ -94,6 +111,33 @@ public sealed class KsHtnEveryTickTest : GameTest
                 Assert.That(passed, Is.EqualTo(ticks * tickSeconds).Within(tickSeconds / 2f),
                     $"NPC {i} was not run on every tick with the time that passed");
             }
+        });
+    }
+
+    /// <summary>
+    ///     A plan whose tasks all answer at once is worked out in one turn. Giving the turn up after each task made every
+    ///         NPC's plan wait behind a slice of every other NPC's.
+    /// </summary>
+    [Test]
+    public async Task TestPlanWithoutWaitingTasksTakesOneTurn()
+    {
+        var server = Pair.Server;
+        var protoManager = server.ResolveDependency<IPrototypeManager>();
+
+        await server.WaitAssertion(() =>
+        {
+            var job = new HTNPlanJob(
+                10,
+                protoManager,
+                new HTNCompoundTask { Task = "KsHtnManyTasksRoot" },
+                new NPCBlackboard(),
+                null,
+                CancellationToken.None);
+
+            job.Run();
+
+            Assert.That(job.Status, Is.EqualTo(JobStatus.Finished));
+            Assert.That(job.Result!.Tasks, Has.Count.EqualTo(4));
         });
     }
 }

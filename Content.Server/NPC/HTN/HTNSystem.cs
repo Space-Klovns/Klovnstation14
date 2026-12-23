@@ -23,7 +23,9 @@ public sealed partial class HTNSystem : EntitySystem
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private NPCUtilitySystem _utility = default!;
 
-    private readonly JobQueue _planQueue = new(0.004);
+    private const double KsPlanBudget = 0.004; // KS14
+
+    private readonly JobQueue _planQueue = new(KsPlanBudget /* KS14: named */);
 
     private readonly HashSet<ICommonSession> _subscribers = new();
 
@@ -489,7 +491,7 @@ public sealed partial class HTNSystem : EntitySystem
         var branchTraversal = component.Plan?.BranchTraversalRecord;
 
         var job = new HTNPlanJob(
-            0.02,
+            KsPlanBudget, // KS14: 0.02 -> the queue's budget, as a job no longer suspends between tasks
             ProtoMan,
             component.RootTask,
             component.Blackboard.ShallowClone(), branchTraversal, cancelToken.Token);

@@ -26,11 +26,14 @@ public abstract partial class HTNOperator
     /// <param name="cancelToken"></param>
     /// <returns>Whether the plan is still valid and the effects to apply to the blackboard.
     /// These get re-applied during execution and are up to the operator to use or discard.</returns>
-    public virtual async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
+    public virtual /* KS14: removed async */ Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        return (true, null);
+        return KsValidWithoutEffects; // KS14: (true, null) -> one completed task for every call
     }
+
+    private static readonly Task<(bool Valid, Dictionary<string, object>? Effects)> KsValidWithoutEffects =
+        Task.FromResult<(bool Valid, Dictionary<string, object>? Effects)>((true, null)); // KS14
 
     /// <summary>
     /// Called during the NPC's regular updates. If the logic requires coordination between NPCs (e.g. steering or combat)
