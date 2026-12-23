@@ -143,7 +143,7 @@ public static class KsRoundBenchmark
             cfg.SetCVar(CVars.NetPVS, true);
             foreach (var cvar in new CVarDef[]
                      {
-                         CCVars.NPCMaxUpdates, CCVars.MovementMobPushing, CCVars.AdminLogsQueueSendDelay,
+                         CCVars.MovementMobPushing, CCVars.AdminLogsQueueSendDelay,
                          CCVars.InteractionRateLimitCount, CCVars.InteractionRateLimitPeriod,
                          KsCCVars.AtmosPuddleVacuumDissipationRate, KsCCVars.AtmosPuddleExposedDissipationRate,
                      })
