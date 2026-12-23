@@ -1,14 +1,15 @@
 using Content.Shared.Actions.Components;
 using Robust.Shared.Audio;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Flood.Hive;
+namespace Content.Shared._KS14.Flood.Hive;
 
 /// <summary>
 /// May take over a hive that has no overseer: has the action for it only while that is possible, and is told when
-/// it becomes so.
+/// it becomes so. Shared so that the hive window can list the evolution.
 /// </summary>
-[RegisterComponent, Access(typeof(KsFloodSuccessionSystem))]
+[RegisterComponent, Access(typeof(KsSharedFloodSuccessionSystem))]
 public sealed partial class KsFloodSuccessorComponent : Component
 {
     [DataField]
@@ -27,11 +28,11 @@ public sealed partial class KsFloodSuccessorComponent : Component
     public bool Offered;
 
     /// <summary>
-    /// Whether a player has been told of the current offer.
+    /// The last player told of the current offer. Not saved: a user id means nothing in another round.
     /// </summary>
-    [DataField]
-    public bool Notified;
+    [ViewVariables]
+    public NetUserId? NotifiedUserId;
 
     [DataField]
-    public SoundSpecifier Sound = new SoundPathSpecifier("/Audio/_KS14/Flood/join.ogg");
+    public SoundSpecifier Sound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
 }

@@ -1,5 +1,6 @@
 using Content.Server._KS14.ChatLine;
 using Content.Server._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
 using Robust.Shared.Audio.Systems;
@@ -11,7 +12,7 @@ namespace Content.Server._KS14.Flood.Hive;
 /// Offers leadership to <see cref="KsFloodSuccessorComponent"/> while the hive can take a new overseer. Not
 /// predicted: only the server knows the whole hive.
 /// </summary>
-public sealed partial class KsFloodSuccessionSystem : EntitySystem
+public sealed partial class KsFloodSuccessionSystem : KsSharedFloodSuccessionSystem
 {
     [Dependency] private KsChatLineSystem _chatLineSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
@@ -39,7 +40,7 @@ public sealed partial class KsFloodSuccessionSystem : EntitySystem
         entity.Comp.Offered = offered;
         if (!offered)
         {
-            entity.Comp.Notified = false;
+            entity.Comp.NotifiedUserId = null;
             _actionsSystem.RemoveAction(entity.Owner, entity.Comp.ActionUid);
             return;
         }
@@ -51,10 +52,10 @@ public sealed partial class KsFloodSuccessionSystem : EntitySystem
 
     private void Notify(Entity<KsFloodSuccessorComponent> entity, ICommonSession session)
     {
-        if (!entity.Comp.Offered || entity.Comp.Notified)
+        if (!entity.Comp.Offered || entity.Comp.NotifiedUserId == session.UserId)
             return;
 
-        entity.Comp.Notified = true;
+        entity.Comp.NotifiedUserId = session.UserId;
         _chatLineSystem.Send(Filter.SinglePlayer(session), KsPopupMessage.Create("ks-flood-succession-open"));
         _audioSystem.PlayGlobal(entity.Comp.Sound, session);
     }

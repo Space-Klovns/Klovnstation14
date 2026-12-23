@@ -76,18 +76,25 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     }
 
     /// <summary>
-    /// Reads which forms can turn into which from the evolve actions that each form is granted.
+    /// Reads which forms can turn into which from the evolve actions that each form is granted, or offered as a
+    /// successor.
     /// </summary>
     private List<Evolution> FindEvolutions()
     {
         var evolutions = new List<Evolution>();
         foreach (var prototype in _prototypeManager.EnumeratePrototypes<EntityPrototype>().OrderBy(prototype => prototype.ID, StringComparer.Ordinal))
         {
-            if (!prototype.TryComp<KsFloodFormComponent>(out var formComponent, _componentFactory) ||
-                !prototype.TryComp<ActionGrantComponent>(out var actionGrantComponent, _componentFactory))
+            if (!prototype.TryComp<KsFloodFormComponent>(out var formComponent, _componentFactory))
                 continue;
 
-            foreach (var actionId in actionGrantComponent.Actions)
+            var actionIds = new List<EntProtoId>();
+            if (prototype.TryComp<ActionGrantComponent>(out var actionGrantComponent, _componentFactory))
+                actionIds.AddRange(actionGrantComponent.Actions);
+
+            if (prototype.TryComp<KsFloodSuccessorComponent>(out var successorComponent, _componentFactory))
+                actionIds.Add(successorComponent.Action);
+
+            foreach (var actionId in actionIds)
             {
                 if (!_prototypeManager.Index(actionId).TryComp<InstantActionComponent>(out var actionComponent, _componentFactory) ||
                     actionComponent.Event is not KsFloodEvolveActionEvent evolveEvent)

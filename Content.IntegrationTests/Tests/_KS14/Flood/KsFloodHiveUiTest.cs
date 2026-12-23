@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Content.Client._KS14.Flood.Hive;
@@ -282,11 +283,20 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             var targets = 0;
             foreach (var prototype in Client.ProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
-                if (!prototype.TryComp<KsFloodFormComponent>(out _, factory) ||
-                    !prototype.TryComp<ActionGrantComponent>(out var actionGrantComponent, factory))
+                if (!prototype.TryComp<KsFloodFormComponent>(out var formComponent, factory))
                     continue;
 
-                foreach (var actionId in actionGrantComponent.Actions)
+                var actionIds = new List<EntProtoId>();
+                if (prototype.TryComp<ActionGrantComponent>(out var actionGrantComponent, factory))
+                    actionIds.AddRange(actionGrantComponent.Actions);
+
+                if (prototype.TryComp<KsFloodSuccessorComponent>(out var successorComponent, factory))
+                    actionIds.Add(successorComponent.Action);
+
+                var form = formComponent.Form;
+                var source = Client.ResolveDependency<ILocalizationManager>()
+                    .GetString($"ks-flood-form-kind-{form.ToString().ToLowerInvariant()}");
+                foreach (var actionId in actionIds)
                 {
                     if (!Client.ProtoMan.Index(actionId).TryComp<InstantActionComponent>(out var actionComponent, factory) ||
                         actionComponent.Event is not KsFloodEvolveActionEvent evolveEvent)
@@ -294,7 +304,8 @@ public sealed class KsFloodHiveUiTest : InteractionTest
 
                     targets++;
                     var name = localizationManager.GetLocalizedPrototypeName(Client.ProtoMan.Index(evolveEvent.Prototype));
-                    Assert.That(text, Does.Contain(name), $"The panel leaves out an evolution of {prototype.ID}.");
+                    var row = text.Split('\n').SingleOrDefault(line => line.StartsWith(source));
+                    Assert.That(row, Does.Contain(name), $"The panel leaves out an evolution of {prototype.ID}.");
                 }
             }
 

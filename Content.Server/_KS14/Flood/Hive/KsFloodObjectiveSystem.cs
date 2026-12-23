@@ -1,6 +1,7 @@
 using Content.Server.GameTicking;
 using Content.Server.Objectives.Systems;
 using Content.Server.Roles;
+using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared.Mind;
@@ -26,7 +27,7 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
 
     private static readonly EntProtoId MindRole = "KsMindRoleFlood";
     private static readonly EntProtoId SpreadObjective = "KsFloodSpreadObjective";
-    private static readonly SoundSpecifier JoinSound = new SoundPathSpecifier("/Audio/_KS14/Flood/join.ogg");
+    private static readonly SoundSpecifier JoinSound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
 
     private readonly List<(EntityUid MindUid, EntityUid BodyUid)> _joining = new();
 

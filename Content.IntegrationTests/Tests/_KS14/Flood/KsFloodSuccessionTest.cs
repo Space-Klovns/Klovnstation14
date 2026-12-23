@@ -90,6 +90,23 @@ public sealed class KsFloodSuccessionTest : KsFloodActionTest
     }
 
     [Test]
+    public async Task ASecondPlayerInTheSameBodyIsTold()
+    {
+        await AssertOffered(true, "A hive without an overseer may be led.");
+        EntityUid otherUid = default;
+        await Server.WaitPost(() => otherUid = SEntMan.SpawnAtPosition(_constructorPrototype, SEntMan.GetCoordinates(PlayerCoords)));
+        var dummy = (await Server.AddDummySessions(1)).Single();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(dummy, otherUid));
+        await RunTicks(10);
+        await Server.RemoveDummySession(dummy);
+        await RunTicks(10);
+
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, otherUid));
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(Lines, Is.EqualTo(2), "The body's next player was not told."));
+    }
+
+    [Test]
     public async Task TwoClaimsInOneTickMakeOneOverseer()
     {
         await AssertOffered(true, "A hive without an overseer may be led.");
