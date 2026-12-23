@@ -323,6 +323,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
 
                     targets++;
                     var name = localizationManager.GetLocalizedPrototypeName(Client.ProtoMan.Index(evolveEvent.Prototype));
+                    name = char.ToUpperInvariant(name[0]) + name[1..];
                     var row = rows.SingleOrDefault(cells => cells[0] == source && cells[1] == name);
                     Assert.That(row, Is.Not.Null, $"The panel leaves out an evolution of {prototype.ID}.");
                     Assert.That(row[3] == carpetRequired, Is.EqualTo(evolveEvent.NeedsCarpet));

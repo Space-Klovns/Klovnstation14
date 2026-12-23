@@ -159,7 +159,7 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
 
             var row = new KsTguiTableRow { Candystripe = true };
             row.AddChild(new Label { Text = Loc.GetString($"ks-flood-form-kind-{evolution.Source.ToString().ToLowerInvariant()}") });
-            row.AddChild(new Label { Text = _contentLocalizationManager.GetLocalizedPrototypeName(_prototypeManager.Index(evolution.Target)) });
+            row.AddChild(new Label { Text = GetFormName(evolution.Target) });
             row.AddChild(stageLabel);
             row.AddChild(new Label
             {
@@ -169,6 +169,16 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
             });
             Evolutions.AddChild(row);
         }
+    }
+
+    /// <summary>
+    /// The name of a form's prototype with a capital, as the names in the first column have.
+    /// </summary>
+    private string GetFormName(EntProtoId form)
+    {
+        var name = _contentLocalizationManager.GetLocalizedPrototypeName(_prototypeManager.Index(form));
+        // Substrings because joining a char to a string goes through a span constructor the sandbox refuses.
+        return name.Length == 0 ? name : name.Substring(0, 1).ToUpperInvariant() + name.Substring(1);
     }
 
     private readonly record struct Evolution(KsFloodFormKind Source, EntProtoId Target, int MinimumStage, bool NeedsCarpet);
