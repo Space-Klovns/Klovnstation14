@@ -22,6 +22,18 @@ public sealed partial class KsFloodOrderedComponent : Component
     public TimeSpan? LosesTargetAt;
 
     /// <summary>
+    /// When the form leaves the place it was ordered to gather at. Null until it gets there.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? HoldsUntil;
+
+    /// <summary>
+    /// How long the form stays at the place it was ordered to gather at.
+    /// </summary>
+    [DataField]
+    public TimeSpan HoldDuration;
+
+    /// <summary>
     /// How long the form remembers a target that is out of its sight.
     /// </summary>
     [DataField]

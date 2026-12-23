@@ -179,7 +179,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         => _formSystem.IsAutonomous(uid) && _formSystem.IsLiving(uid) &&
            !_formSystem.IsHeld(uid) && !_containerSystem.IsEntityOrParentInContainer(uid) &&
            !board.ContainsKey(NPCBlackboard.CurrentOrderedTarget, EntityManager) &&
-           !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager);
+           !board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager) &&
+           !board.ContainsKey(HoldCoordinatesKey, EntityManager);
 
     private void VoteForThreats(Entity<KsFloodAssignmentComponent> entity)
     {

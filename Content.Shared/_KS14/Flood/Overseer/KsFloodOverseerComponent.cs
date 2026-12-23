@@ -64,6 +64,12 @@ public sealed partial class KsFloodOverseerComponent : Component
     public TimeSpan OrderDuration = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// How long forms ordered to gather somewhere stay there once they arrive. They still fight meanwhile.
+    /// </summary>
+    [DataField]
+    public TimeSpan OrderHoldDuration = TimeSpan.FromSeconds(30);
+
+    /// <summary>
     /// How long a form ordered to attack keeps to it while its target is out of its sight.
     /// </summary>
     [DataField]

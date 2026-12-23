@@ -23,6 +23,33 @@
       operator: !type:SetNullOperator
         key: FollowTarget
 
+# Stays where a rally order gathered. Ranked below fighting, so that a form can leave to fight back and then return.
+- type: htnCompound
+  id: KsFloodHold
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodHoldCoordinates
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+
 # For an ordered target out of sight: go to where it was ordered or last seen. Once there, the form carries on as usual
 # until it shows.
 - type: htnCompound

@@ -19,12 +19,18 @@ public sealed partial class KsFloodCoordinationSystem
     public const string OrderedCoordinatesKey = "KsFloodOrderedCoordinates";
 
     /// <summary>
+    /// Blackboard key for where a rally order gathers, kept while the form stays there.
+    /// </summary>
+    public const string HoldCoordinatesKey = "KsFloodHoldCoordinates";
+
+    /// <summary>
     /// Has an autonomous form attack someone, in place of whatever it was asked to do before.
     /// </summary>
     public void OrderAttack(EntityUid uid, NPCBlackboard board, KsFloodOverseerComponent overseerComponent, EntityUid targetUid, EntityCoordinates coordinates)
     {
         AbandonPlan(uid);
         board.Remove<EntityCoordinates>(NPCBlackboard.FollowTarget);
+        board.Remove<EntityCoordinates>(HoldCoordinatesKey);
         _npcSystem.SetBlackboard(uid, NPCBlackboard.CurrentOrderedTarget, targetUid);
         // Held relative to the grid or map, so that it does not follow anything the target is riding.
         _npcSystem.SetBlackboard(uid, OrderedCoordinatesKey, _transformSystem.GetMoverCoordinates(coordinates));
@@ -40,6 +46,7 @@ public sealed partial class KsFloodCoordinationSystem
         board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
         board.Remove<EntityCoordinates>(OrderedCoordinatesKey);
         _npcSystem.SetBlackboard(uid, NPCBlackboard.FollowTarget, coordinates);
+        _npcSystem.SetBlackboard(uid, HoldCoordinatesKey, coordinates);
         StartOrder(uid, board, overseerComponent);
     }
 
@@ -57,6 +64,8 @@ public sealed partial class KsFloodCoordinationSystem
         orderedComponent.ExpiresAt = _gameTiming.CurTime + overseerComponent.OrderDuration;
         orderedComponent.TargetMemory = overseerComponent.OrderTargetMemory;
         orderedComponent.LosesTargetAt = null;
+        orderedComponent.HoldDuration = overseerComponent.OrderHoldDuration;
+        orderedComponent.HoldsUntil = null;
 
         ClearAssignment(uid, board);
         _sensorSystem.RequestReplan(uid);
@@ -72,18 +81,28 @@ public sealed partial class KsFloodCoordinationSystem
         board.Remove<EntityUid>(NPCBlackboard.CurrentOrderedTarget);
         board.Remove<EntityCoordinates>(NPCBlackboard.FollowTarget);
         board.Remove<EntityCoordinates>(OrderedCoordinatesKey);
+        board.Remove<EntityCoordinates>(HoldCoordinatesKey);
         ClearAssignment(uid, board);
         _sensorSystem.RequestReplan(uid);
     }
 
     private bool IsOrderStanding(Entity<KsFloodOrderedComponent> entity, NPCBlackboard board)
     {
+        // Holding a place has its own time, however long the way there took.
+        if (entity.Comp.HoldsUntil is { } holdsUntil)
+            return _gameTiming.CurTime < holdsUntil;
+
         if (_gameTiming.CurTime >= entity.Comp.ExpiresAt)
             return false;
 
-        // A rally order's key is removed on arrival.
         if (!board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, EntityManager))
-            return board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager);
+        {
+            // A rally order's follow key is removed on arrival.
+            if (!board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager))
+                entity.Comp.HoldsUntil = _gameTiming.CurTime + entity.Comp.HoldDuration;
+
+            return true;
+        }
 
         if (!_formSystem.IsLiving(targetUid))
             return false;

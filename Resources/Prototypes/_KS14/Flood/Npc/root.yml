@@ -9,6 +9,9 @@
       task: MeleeCombatCompound
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNCompoundTask
       task: KsFloodDefend
   - tasks:
     - !type:HTNCompoundTask
@@ -46,6 +49,9 @@
         targetKey: LastKnownThreatCoordinates
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
@@ -113,6 +119,9 @@
       task: MeleeCombatCompound
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNCompoundTask
       task: KsFloodDefend
   - tasks:
     - !type:HTNCompoundTask
@@ -130,6 +139,9 @@
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
