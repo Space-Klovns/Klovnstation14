@@ -66,7 +66,6 @@ public sealed partial class NPCUtilitySystem : EntitySystem
     [Dependency] private SystemCollectionHookManager _collectionHook = default!; // KS14: ANK
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!; // KS14: ANK
     [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
-    [Dependency] private Content.Server._KS14.NPC.Melee.KsNpcMeleeWeaponSystem _ksNpcMeleeWeaponSystem = default!; // KS14
     private readonly List<System.Numerics.Vector2> _ksSearchCentres = new(); // KS14
 
     public override void Initialize()
@@ -400,7 +399,9 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                     if (TryComp<MeleeWeaponComponent>(targetUid, out var melee))
                     {
                         // KS14 start: optional minimum damage for NPCs with strong natural attacks.
-                        if (_ksNpcMeleeWeaponSystem.TryScorePickup(owner, (targetUid, melee), out var ksScore))
+                        var ksScoreEvent = new Content.Server._KS14.NPC.Melee.KsGetMeleePickupScoreEvent((targetUid, melee));
+                        RaiseLocalEvent(owner, ref ksScoreEvent);
+                        if (ksScoreEvent.Score is { } ksScore)
                             return ksScore;
                         // KS14 end
                         return melee.Damage.GetTotal().Float() * melee.AttackRate / 100f;

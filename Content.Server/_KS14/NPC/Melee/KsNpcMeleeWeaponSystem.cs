@@ -28,20 +28,15 @@ public sealed partial class KsNpcMeleeWeaponSystem : EntitySystem
         return EffectiveDamage(weapon, pickyComponent) > minimumDamage;
     }
 
-    /// <summary>
-    /// The score of a weapon to a picky NPC, 0 if it is not worth fetching. False for one that is not picky.
-    /// </summary>
-    public bool TryScorePickup(EntityUid uid, Entity<MeleeWeaponComponent> weapon, out float score)
+    [SubscribeLocalEvent]
+    private void OnKsGetMeleePickupScore(Entity<KsNpcPickyMeleeComponent> entity, ref KsGetMeleePickupScoreEvent args)
     {
-        score = 0f;
-        if (!_pickyQuery.TryComp(uid, out var pickyComponent))
-            return false;
+        var weapon = args.Weapon;
 
         // Scored before pathfinding, so that a weak tool cannot send the NPC into an endless pickup loop.
-        if (!HasComp<GunComponent>(weapon) && IsWorthHolding(uid, weapon))
-            score = EffectiveDamage(weapon, pickyComponent) * weapon.Comp.AttackRate / 100f;
-
-        return true;
+        args.Score = !HasComp<GunComponent>(weapon) && IsWorthHolding(entity.Owner, weapon)
+            ? EffectiveDamage(weapon, entity.Comp) * weapon.Comp.AttackRate / 100f
+            : 0f;
     }
 
     // What it can deal once switched on and wielded; the melee plan does either.
