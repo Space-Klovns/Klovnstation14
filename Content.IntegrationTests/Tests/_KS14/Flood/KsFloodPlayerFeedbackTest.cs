@@ -141,6 +141,10 @@ public sealed class KsFloodOverseerLostFeedbackTest : KsFloodNoticeTest
             Assert.Multiple(() =>
             {
                 Assert.That(HasPopup(Localized("ks-flood-overseer-dead"), PopupType.LargeCaution), Is.True, "No large popup.");
+                Assert.That(
+                    CEntMan.System<PopupSystem>().WorldLabels.Any(label => label.Text == Localized("ks-flood-lost")),
+                    Is.False,
+                    "Drawn over the large popup.");
                 Assert.That(LastLine, Does.Contain("#D45CFF"), "No chat line in its own colour.");
                 Assert.That(Hears(OverseerLostSound), Is.True, "No sound.");
             });

@@ -1,3 +1,4 @@
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.Flood.Infection;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
@@ -32,7 +33,7 @@ public sealed partial class KsFloodLatchedOverlaySystem : EntitySystem
     public override void Shutdown()
     {
         base.Shutdown();
-        _overlayManager.RemoveOverlay<KsFloodLatchedOverlay>();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsFloodLatchedOverlay>();
     }
 
     /// <summary>

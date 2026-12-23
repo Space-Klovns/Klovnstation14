@@ -61,7 +61,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MeleeSoundSystem _meleeSound = default!;
     [Dependency] protected MobStateSystem MobState = default!;
-    [Dependency] private Content.Shared._KS14.Flood.Forms.KsFloodKinSystem _ksFloodKinSystem = default!; // KS14
+    [Dependency] protected /* KS14: client drops kin before trimming its hits */ Content.Shared._KS14.Flood.Forms.KsFloodKinSystem _ksFloodKinSystem = default!; // KS14
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] protected SharedCombatModeSystem CombatMode = default!;
     [Dependency] protected SharedMapSystem Maps = default!;

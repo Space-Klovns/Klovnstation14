@@ -20,7 +20,9 @@ public sealed partial class MeleeWeaponSystem
         MeleeWeaponComponent weaponComponent)
     {
         if (clickedUid is { } targetUid && targetUid != entity.Owner && _ksMobStateQuery.HasComp(targetUid) &&
-            !_ksWhitelistSystem.IsWhitelistPass(entity.Comp.SwingAt, targetUid))
+            !_ksWhitelistSystem.IsWhitelistPass(entity.Comp.SwingAt, targetUid) &&
+            // A shove that cannot land spends the cooldown and does nothing.
+            InRange(entity, targetUid, weaponComponent.Range, session: null))
         {
             RaisePredictiveEvent(new DisarmAttackEvent(GetNetEntity(targetUid), GetNetCoordinates(coordinates)));
             return;
