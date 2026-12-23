@@ -66,9 +66,9 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
     private void OnCollisionChange(ref CollisionChangeEvent args)
     {
         // A door stays in the way of growth without collision, so opening one makes no room.
-        if (!args.CanCollide && !_buildingSystem.BlocksGrowth(args.BodyUid) &&
-            EntityManager.TransformQuery.TryComp(args.BodyUid, out var transformComponent) &&
-            transformComponent.Anchored)
+        // Anchored first: most bodies are loose, and this is every body in the game.
+        if (!args.CanCollide && EntityManager.TransformQuery.TryComp(args.BodyUid, out var transformComponent) &&
+            transformComponent.Anchored && !_buildingSystem.BlocksGrowth(args.BodyUid))
             WakeAround(transformComponent);
     }
 
