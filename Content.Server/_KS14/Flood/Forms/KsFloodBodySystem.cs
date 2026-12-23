@@ -5,6 +5,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Ghost;
 using Content.Shared.Implants;
 using Content.Shared.Implants.Components;
 using Content.Shared.Mind;
@@ -62,8 +63,12 @@ public sealed partial class KsFloodBodySystem : EntitySystem
         prepare((next, nextForm));
 
         if (_mindSystem.TryGetMind(original, out var mindId, out var mind))
+        {
             // A player who ghosted from the old body is only visiting the ghost, and is brought back into the new one.
-            _mindSystem.TransferTo(mindId, next, ghostCheckOverride: true, mind: mind);
+            // An aghosted admin stays where they are.
+            var isAdminGhost = TryComp<GhostComponent>(mind.VisitingEntity, out var ghostComponent) && ghostComponent.CanGhostInteract;
+            _mindSystem.TransferTo(mindId, next, ghostCheckOverride: !isAdminGhost, mind: mind);
+        }
 
         QueueDel(original);
         return next;

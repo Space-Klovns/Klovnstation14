@@ -16,6 +16,7 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Ghost;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -202,6 +203,26 @@ public sealed class KsFloodBodyTest : GameTest
             var formLook = SComp<KsFloodLookComponent>(formUid).Look;
             Assert.That(SEntMan.GetComponent<MetaDataComponent>(formUid).EntityPrototype?.ID, Is.EqualTo(Combat.Id));
             Assert.That((formLook.Color, formLook.Scale), Is.EqualTo((look.Color, look.Scale)));
+        });
+    }
+
+    [TestCase("MobObserver", true)]
+    [TestCase("AdminObserver", false)]
+    public async Task OnlyAnOrdinaryGhostIsBroughtIntoTheNewBody(string ghost, bool broughtBack)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var combatUid = SSpawnAtPosition(Combat, map.GridCoords);
+            var mind = GiveMind(combatUid);
+            var ghostUid = SSpawnAtPosition(ghost, map.GridCoords);
+            SEntMan.System<SharedMindSystem>().Visit(mind, ghostUid, mind.Comp);
+            SEntMan.System<SharedGhostSystem>().SetCanReturnToBody((ghostUid, SComp<GhostComponent>(ghostUid)), true);
+
+            var stalkerUid = Evolve(combatUid, Stalker);
+
+            Assert.That(mind.Comp.OwnedEntity, Is.EqualTo(stalkerUid));
+            Assert.That(mind.Comp.VisitingEntity, broughtBack ? Is.Null : Is.EqualTo(ghostUid));
         });
     }
 
