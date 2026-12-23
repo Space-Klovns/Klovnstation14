@@ -1,11 +1,16 @@
+using System.Numerics; // KS14
+using Content.Client.Clickable; // KS14
 using Content.Client.Gameplay;
+using Robust.Client.ComponentTrees; // KS14
 using Content.Shared.Sprite;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics; // KS14
 using Robust.Client.Input;
 using Robust.Client.Player;
 using Robust.Client.State;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Client.UserInterface;
+using Robust.Shared.Graphics; // KS14
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Physics;
@@ -35,6 +40,15 @@ public sealed partial class SpriteFadeSystem : EntitySystem
     private List<(MapCoordinates Point, bool ExcludeBoundingBox)> _points = new();
 
     private readonly HashSet<FadingSpriteComponent> _comps = new();
+
+    // KS14 start: only what can fade is click-tested, see KsFadeAt
+    [Dependency] private IEyeManager _ksEyeManager = default!;
+    [Dependency] private SpriteTreeSystem _ksSpriteTree = default!;
+    [Dependency] private ClickableSystem _ksClickable = default!;
+    [Dependency] private EntityQuery<ClickableComponent> _ksClickableQuery = default!;
+
+    private readonly List<Entity<SpriteComponent, TransformComponent>> _ksFound = new();
+    // KS14 end
 
     private const float TargetAlpha = 0.4f;
     private const float ChangeRate = 1f;
@@ -74,63 +88,100 @@ public sealed partial class SpriteFadeSystem : EntitySystem
             _points.Add((_transform.GetMapCoordinates(_playerManager.LocalEntity!.Value, xform: playerXform), false));
         }
 
-        if (_stateManager.CurrentState is GameplayState state && _spriteQuery.TryGetComponent(player, out var playerSprite))
+        if (_stateManager.CurrentState is GameplayState /* KS14: state no longer used */ && _spriteQuery.TryGetComponent(player, out var playerSprite))
         {
             foreach (var (mapPos, excludeBB) in _points)
             {
-                // Also want to handle large entities even if they may not be clickable.
-                foreach (var ent in state.GetClickableEntities(mapPos, excludeFaded: false))
+                // KS14 start: GetClickableEntities click-tested every sprite here, then all but a few were dropped
+                var eye = _ksEyeManager.CurrentEye;
+                KsFadeAt(mapPos, mapPos, eye, excludeBB, change, player.Value, playerSprite.DrawDepth);
+
+                // Past the edge of a wrapping planet, what is drawn stands one planet's width across, so look there
+                //      too, as GetClickableEntities does.
+                if (!Content.Client._KS14.Planet.KsPlanetWrapClick.TryWrap(EntityManager, mapPos, out var wrapped))
+                    continue;
+
+                var wrappedEye = new Robust.Shared.Graphics.Eye
                 {
-                    if (ent == player ||
-                        !_fadeQuery.HasComponent(ent) ||
-                        !_spriteQuery.TryGetComponent(ent, out var sprite) ||
-                        sprite.DrawDepth < playerSprite.DrawDepth)
-                    {
-                        continue;
-                    }
-
-                    // If it intersects a fixture ignore it.
-                    if (excludeBB && _fixturesQuery.TryComp(ent, out var body))
-                    {
-                        var transform = _physics.GetPhysicsTransform(ent);
-                        var collided = false;
-
-                        foreach (var fixture in body.Fixtures.Values)
-                        {
-                            if (!fixture.Hard)
-                                continue;
-
-                            if (_fixtures.TestPoint(fixture.Shape, transform, mapPos.Position))
-                            {
-                                collided = true;
-                                break;
-                            }
-                        }
-
-                        // Check next entity
-                        if (collided)
-                        {
-                            continue;
-                        }
-                    }
-
-                    if (!_fadingQuery.TryComp(ent, out var fading))
-                    {
-                        fading = AddComp<FadingSpriteComponent>(ent);
-                        fading.OriginalAlpha = sprite.Color.A;
-                    }
-
-                    _comps.Add(fading);
-                    var newColor = Math.Max(sprite.Color.A - change, TargetAlpha);
-
-                    if (!sprite.Color.A.Equals(newColor))
-                    {
-                        _sprite.SetColor((ent, sprite), sprite.Color.WithAlpha(newColor));
-                    }
-                }
+                    Position = new MapCoordinates(eye.Position.Position + (wrapped.Position - mapPos.Position), eye.Position.MapId),
+                    Rotation = eye.Rotation,
+                    Scale = eye.Scale,
+                };
+                KsFadeAt(wrapped, mapPos, wrappedEye, excludeBB, change, player.Value, playerSprite.DrawDepth);
+                // KS14 end
             }
         }
     }
+
+    // KS14 start: the body of the loop over GetClickableEntities, with the cheap tests before the click test
+    /// <param name="clickPos">Where to look for sprites.</param>
+    /// <param name="mapPos">The point itself, which differs from <paramref name="clickPos"/> across a planet's edge.</param>
+    private void KsFadeAt(MapCoordinates clickPos,
+        MapCoordinates mapPos,
+        IEye eye,
+        bool excludeBB,
+        float change,
+        EntityUid player,
+        int playerDrawDepth)
+    {
+        _ksFound.Clear();
+        _ksSpriteTree.QueryAabb(_ksFound, clickPos.MapId, Box2.CenteredAround(clickPos.Position, Vector2.One));
+
+        foreach (var found in _ksFound)
+        {
+            var ent = found.Owner;
+            var sprite = found.Comp1;
+
+            if (ent == player ||
+                !_fadeQuery.HasComponent(ent) ||
+                sprite.DrawDepth < playerDrawDepth ||
+                !_ksClickableQuery.TryGetComponent(ent, out var clickable) ||
+                !_ksClickable.CheckClick((ent, clickable, sprite, found.Comp2), clickPos.Position, eye, false, out _, out _, out _))
+            {
+                continue;
+            }
+
+            // If it intersects a fixture ignore it.
+            if (excludeBB && _fixturesQuery.TryComp(ent, out var body))
+            {
+                var transform = _physics.GetPhysicsTransform(ent);
+                var collided = false;
+
+                foreach (var fixture in body.Fixtures.Values)
+                {
+                    if (!fixture.Hard)
+                        continue;
+
+                    if (_fixtures.TestPoint(fixture.Shape, transform, mapPos.Position))
+                    {
+                        collided = true;
+                        break;
+                    }
+                }
+
+                // Check next entity
+                if (collided)
+                {
+                    continue;
+                }
+            }
+
+            if (!_fadingQuery.TryComp(ent, out var fading))
+            {
+                fading = AddComp<FadingSpriteComponent>(ent);
+                fading.OriginalAlpha = sprite.Color.A;
+            }
+
+            _comps.Add(fading);
+            var newColor = Math.Max(sprite.Color.A - change, TargetAlpha);
+
+            if (!sprite.Color.A.Equals(newColor))
+            {
+                _sprite.SetColor((ent, sprite), sprite.Color.WithAlpha(newColor));
+            }
+        }
+    }
+    // KS14 end
 
     /// <summary>
     ///     Bring sprites back up to their original alpha if they aren't in the fade set, and removes their fade component when done

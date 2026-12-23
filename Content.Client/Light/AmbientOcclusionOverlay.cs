@@ -36,8 +36,20 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
 
+    // KS14 start: the render target callback and what it reads, held here so no closure is allocated every frame
+    private readonly Action _ksDrawOccluders;
+    private DrawingHandleWorld _ksWorldHandle = default!;
+    private IClydeViewport _ksViewport = default!;
+    private IRenderTexture _ksTarget = default!;
+    private Robust.Shared.Map.MapId _ksMapId;
+    private Box2Rotated _ksWorldBounds;
+    private Box2 _ksWorldAabb;
+    private Vector2 _ksScale;
+    // KS14 end
+
     public AmbientOcclusionOverlay()
     {
+        _ksDrawOccluders = KsDrawOccluders; // KS14
         IoCManager.InjectDependencies(this);
         ZIndex = WorldSpaceBelowEntitiesZIndex.AmbientOcclusion.ToZIndex(); // KS14: AfterLightTargetOverlay.ContentZIndex + 1 -> WorldSpaceBelowEntitiesZIndex.AmbientOcclusion
         SubscribeCVars(); // KS14: cache cvars rather than reading them every frame
@@ -69,7 +81,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
         var maps = _entManager.System<SharedMapSystem>();
         var lookups = _entManager.System<EntityLookupSystem>();
-        var query = _entManager.System<OccluderSystem>();
+        /* var query = _entManager.System<OccluderSystem>(); */ // KS14: moved to KsDrawOccluders
         var xformSystem = _entManager.System<SharedTransformSystem>();
         var turfSystem = _entManager.System<TurfSystem>();
         var invMatrix = args.Viewport.GetWorldToLocalMatrix();
@@ -98,30 +110,16 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         */
 
         // Draw the texture data to the texture.
-        args.WorldHandle.RenderInRenderTarget(res.AOTarget,
-            () =>
-            {
-                worldHandle.UseShader(_proto.Index(UnshadedShader).Instance());
-                worldHandle.SetTransform(Matrix3x2.Identity);
-                var worldToTargetMatrix = res.AOTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
-
-                _cachedOccluders.Clear();
-                query.QueryAabb(_cachedOccluders, mapId, worldBounds);
-
-                foreach (var entry in _cachedOccluders)
-                {
-                    if (_entManager.HasComponent<Content.Client._KS14.Mapping.KsMappingHiddenComponent>(entry.Owner)) // KS14: hide mapping occluders with their sprites
-                        continue;
-                    DebugTools.Assert(entry.Comp1.Enabled);
-                    var matrix = xformSystem.GetWorldMatrix(entry.Comp2);
-                    var localToTargetMatrix = Matrix3x2.Multiply(matrix, worldToTargetMatrix);
-                    AppendAmbientOcclusionPolygon(worldHandle, entry.Comp1.Polygon, localToTargetMatrix);
-                }
-
-                FlushAmbientOcclusionPolygons(worldHandle);
-
-                DrawEntityAmbientOcclusion(worldHandle, mapId, worldAabb, worldToTargetMatrix, viewport.Eye!.Rotation, xformSystem); // KS14: items and structures
-            }, Color.Transparent);
+        // KS14 start: the lambda that was here is KsDrawOccluders, so no closure is allocated every frame
+        _ksWorldHandle = worldHandle;
+        _ksViewport = viewport;
+        _ksTarget = res.AOTarget;
+        _ksMapId = mapId;
+        _ksWorldBounds = worldBounds;
+        _ksWorldAabb = worldAabb;
+        _ksScale = scale;
+        worldHandle.RenderInRenderTarget(res.AOTarget, _ksDrawOccluders, Color.Transparent);
+        // KS14 end
 
         _clyde.BlurRenderTarget(viewport, res.AOTarget, res.AOBlurBuffer, viewport.Eye!, 14f);
 
@@ -187,6 +185,36 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         args.WorldHandle.SetTransform(Matrix3x2.Identity);
         args.WorldHandle.UseShader(null);
     }
+
+    // KS14 start: moved out of Draw
+    private void KsDrawOccluders()
+    {
+        var worldHandle = _ksWorldHandle;
+        var viewport = _ksViewport;
+        var xformSystem = _entManager.System<SharedTransformSystem>();
+
+        worldHandle.UseShader(_proto.Index(UnshadedShader).Instance());
+        worldHandle.SetTransform(Matrix3x2.Identity);
+        var worldToTargetMatrix = _ksTarget.GetWorldToLocalMatrix(viewport.Eye!, _ksScale);
+
+        _cachedOccluders.Clear();
+        _entManager.System<OccluderSystem>().QueryAabb(_cachedOccluders, _ksMapId, _ksWorldBounds);
+
+        foreach (var entry in _cachedOccluders)
+        {
+            if (_entManager.HasComponent<Content.Client._KS14.Mapping.KsMappingHiddenComponent>(entry.Owner)) // hide mapping occluders with their sprites
+                continue;
+            DebugTools.Assert(entry.Comp1.Enabled);
+            var matrix = xformSystem.GetWorldMatrix(entry.Comp2);
+            var localToTargetMatrix = Matrix3x2.Multiply(matrix, worldToTargetMatrix);
+            AppendAmbientOcclusionPolygon(worldHandle, entry.Comp1.Polygon, localToTargetMatrix);
+        }
+
+        FlushAmbientOcclusionPolygons(worldHandle);
+
+        DrawEntityAmbientOcclusion(worldHandle, _ksMapId, _ksWorldAabb, worldToTargetMatrix, viewport.Eye!.Rotation, xformSystem); // items and structures
+    }
+    // KS14 end
 
     protected override void DisposeBehavior()
     {

@@ -37,19 +37,35 @@ public abstract partial class SharedHandsSystem
 
     private void RefRelayEvent<T>(Entity<HandsComponent> entity, ref T args)
     {
-        var ev = CoreRelayEvent(entity, ref args);
-        args = ev.Args;
+        // KS14 start: no wrapper is made when nothing is held
+        if (CoreRelayEvent(entity, ref args) is { } ev)
+            args = ev.Args;
+        // KS14 end
     }
 
-    private HeldRelayedEvent<T> CoreRelayEvent<T>(Entity<HandsComponent> entity, ref T args)
+    // KS14 start: the hands are walked here, not through EnumerateHeld, and the wrapper made only for a held item, so
+    //      that an empty-handed relay, raised for every eye every frame, allocates nothing
+    private HeldRelayedEvent<T>? CoreRelayEvent<T>(Entity<HandsComponent> entity, ref T args)
     {
-        var ev = new HeldRelayedEvent<T>(args);
+        HeldRelayedEvent<T>? ev = null;
 
-        foreach (var held in EnumerateHeld(entity.AsNullable()))
+        // The active hand's item first, as EnumerateHeld has it.
+        if (TryGetActiveItem(entity.AsNullable(), out var activeHeld))
+            KsRelayToHeld(activeHeld.Value, args, ref ev);
+
+        foreach (var name in entity.Comp.SortedHands)
         {
-            RaiseLocalEvent(held, ref ev);
+            if (name != entity.Comp.ActiveHandId && TryGetHeldItem(entity.AsNullable(), name, out var held))
+                KsRelayToHeld(held.Value, args, ref ev);
         }
 
         return ev;
     }
+
+    private void KsRelayToHeld<T>(EntityUid held, T args, ref HeldRelayedEvent<T>? ev)
+    {
+        var relayed = ev ??= new HeldRelayedEvent<T>(args);
+        RaiseLocalEvent(held, ref relayed);
+    }
+    // KS14 end
 }

@@ -15,6 +15,7 @@ public sealed partial class GasTileOverlaySystem : SharedGasTileOverlaySystem
         base.Initialize();
         SubscribeNetworkEvent<GasOverlayUpdateEvent>(HandleGasOverlayUpdate);
         SubscribeLocalEvent<GasTileOverlayComponent, ComponentHandleState>(OnHandleState);
+        KsInitializeFades(); // KS14
     }
 
     private void OnHandleState(EntityUid gridUid, GasTileOverlayComponent comp, ref ComponentHandleState args)
@@ -52,6 +53,7 @@ public sealed partial class GasTileOverlaySystem : SharedGasTileOverlaySystem
 
         foreach (var (index, data) in modifiedChunks)
         {
+            KsBeginFade(comp.Chunks, data); // KS14: blend from the old data
             comp.Chunks[index] = data;
         }
     }
@@ -80,6 +82,7 @@ public sealed partial class GasTileOverlaySystem : SharedGasTileOverlaySystem
 
             foreach (var chunkData in gridData)
             {
+                KsBeginFade(comp.Chunks, chunkData); // KS14: blend from the old data
                 comp.Chunks[chunkData.Index] = chunkData;
             }
         }
