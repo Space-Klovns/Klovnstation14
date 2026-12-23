@@ -14,7 +14,11 @@ public sealed partial class FireVisualizerSystem
         if (component.KsDeadState != null &&
             AppearanceSystem.TryGetData<MobState>(uid, MobStateVisuals.State, out var mobState, appearance) &&
             mobState == MobState.Dead)
-            return component.KsDeadState;
+        {
+            return fireStacks > component.FireStackAlternateState && component.KsDeadAlternateState != null
+                ? component.KsDeadAlternateState
+                : component.KsDeadState;
+        }
 
         return fireStacks > component.FireStackAlternateState && !string.IsNullOrEmpty(component.AlternateState)
             ? component.AlternateState

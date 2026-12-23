@@ -436,7 +436,7 @@ public sealed class KsFloodInfectionTest : GameTest
             Assert.That(SEntMan.HasComponent<JitteringComponent>(corpse), Is.True, "The corpse lies still.");
 #pragma warning disable RA0002 // Fill the hive, and skip most of the conversion.
             oldCap = hive.GetState().PopulationCap;
-            hive.GetState().PopulationCap = 0;
+            hive.EnsureHive().Comp.PopulationCap = 0;
             SComp<KsFloodInfectorComponent>(infector).ConvertAt = Server.Timing.CurTime;
 #pragma warning restore RA0002
         });
@@ -454,7 +454,7 @@ public sealed class KsFloodInfectionTest : GameTest
         {
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null, "It went back to a corpse it can't convert.");
 #pragma warning disable RA0002
-            hive.GetState().PopulationCap = oldCap;
+            hive.EnsureHive().Comp.PopulationCap = oldCap;
 #pragma warning restore RA0002
         });
 

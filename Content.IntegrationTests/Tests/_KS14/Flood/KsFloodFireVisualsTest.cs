@@ -4,6 +4,7 @@ using System.Linq;
 using Content.Client.Atmos.Components;
 using Content.Client.Atmos.EntitySystems;
 using Content.IntegrationTests.Fixtures;
+using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Atmos;
@@ -57,14 +58,29 @@ public sealed class KsFloodFireVisualsTest : GameTest
 
         await Server.WaitPost(() =>
         {
+            // A carrier leaves no corpse, and the infectors it bursts into would take the others.
+            foreach (var uid in mobs.Where(uid => SEntMan.HasComponent<KsFloodCarrierComponent>(uid)).ToList())
+            {
+                SEntMan.DeleteEntity(uid);
+                mobs.Remove(uid);
+            }
+
             foreach (var uid in mobs)
                 SEntMan.System<MobStateSystem>().ChangeMobState(uid, MobState.Dead);
         });
         await Pair.RunTicksSync(5);
-        // The carrier bursts on death, leaving no corpse to burn.
+        // An infector is deleted as it dies.
         await Server.WaitPost(() => mobs.RemoveAll(uid => SEntMan.Deleted(uid)));
         Assert.That(mobs, Is.Not.Empty);
-        await AssertFireStates(mobs, component => component.KsDeadState ?? component.AlternateState);
+        await AssertFireStates(mobs, component => component.KsDeadAlternateState ?? component.AlternateState);
+
+        await Server.WaitPost(() =>
+        {
+            foreach (var uid in mobs)
+                SEntMan.System<SharedAppearanceSystem>().SetData(uid, FireVisuals.FireStacks, 1f);
+        });
+        await Pair.RunTicksSync(5);
+        await AssertFireStates(mobs, component => component.KsDeadState ?? component.NormalState);
     }
 
     private async Task AssertFireStates(List<EntityUid> mobs, Func<FireVisualsComponent, string?> expected)
@@ -85,7 +101,7 @@ public sealed class KsFloodFireVisualsTest : GameTest
                 using (Assert.EnterMultipleScope())
                 {
                     Assert.That(rsi.Path.ToString(), Does.Contain("_KS14/Flood/onfire"), name);
-                    foreach (var state in new[] { component.NormalState, component.AlternateState, component.KsDeadState })
+                    foreach (var state in new[] { component.NormalState, component.AlternateState, component.KsDeadState, component.KsDeadAlternateState })
                     {
                         if (state != null)
                             Assert.That(rsi.TryGetState(state, out _), $"{name}: no state {state}");
@@ -96,6 +112,7 @@ public sealed class KsFloodFireVisualsTest : GameTest
                     // An infector is deleted as it dies, so it never burns lying down.
                     var burnsLying = hasLyingSprite && !CEntMan.HasComponent<KsFloodInfectorComponent>(uid);
                     Assert.That(component.KsDeadState != null, Is.EqualTo(burnsLying), $"{name}: dead flames");
+                    Assert.That(component.KsDeadAlternateState != null, Is.EqualTo(burnsLying), $"{name}: big dead flames");
                     Assert.That(layer.Visible, name);
                     Assert.That(layer.State.Name, Is.EqualTo(expected(component)), name);
                     // A tint on the whole sprite would colour the flames too.

@@ -21,7 +21,8 @@
   - type: FireVisuals
     normalState: combat_small
     alternateState: combat_big
-    ksDeadState: combat_dead
+    ksDeadState: combat_dead_small
+    ksDeadAlternateState: combat_dead_big
   - type: MobThresholds
     thresholds:
       0: Alive

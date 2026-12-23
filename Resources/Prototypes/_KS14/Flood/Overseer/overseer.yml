@@ -19,7 +19,8 @@
   - type: FireVisuals
     normalState: overseer_small
     alternateState: overseer_big
-    ksDeadState: overseer_dead
+    ksDeadState: overseer_dead_small
+    ksDeadAlternateState: overseer_dead_big
   - type: MobThresholds
     thresholds:
       0: Alive

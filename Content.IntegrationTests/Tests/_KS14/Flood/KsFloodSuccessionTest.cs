@@ -62,7 +62,7 @@ public sealed class KsFloodSuccessionTest : KsFloodActionTest
         await Server.WaitPost(() =>
         {
 #pragma warning disable RA0002 // The real recovery takes minutes.
-            SEntMan.System<KsFloodHiveSystem>().GetState().RecoveryTime = recovery;
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.RecoveryTime = recovery;
 #pragma warning restore RA0002
             SEntMan.DeleteEntity(overseerUid);
         });

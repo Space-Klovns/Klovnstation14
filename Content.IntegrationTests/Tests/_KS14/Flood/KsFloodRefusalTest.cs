@@ -346,7 +346,7 @@ public sealed class KsFloodLetGoTest : KsFloodFeedbackTest
             Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch((SPlayer, infectorComponent), corpse), Is.True);
 #pragma warning disable RA0002 // Fill the hive, and skip most of the conversion.
             oldCap = hive.GetState().PopulationCap;
-            hive.GetState().PopulationCap = 0;
+            hive.EnsureHive().Comp.PopulationCap = 0;
             infectorComponent.ConvertAt = Server.Timing.CurTime;
 #pragma warning restore RA0002
         });
@@ -366,7 +366,7 @@ public sealed class KsFloodLetGoTest : KsFloodFeedbackTest
         {
             Assert.That(infectorComponent.Host, Is.Null, "The player is trapped on the corpse.");
 #pragma warning disable RA0002
-            hive.GetState().PopulationCap = oldCap;
+            hive.EnsureHive().Comp.PopulationCap = oldCap;
 #pragma warning restore RA0002
         });
     }

@@ -20,7 +20,8 @@
     sprite: _KS14/Flood/onfire_juggernaut.rsi
     normalState: juggernaut_small
     alternateState: juggernaut_big
-    ksDeadState: juggernaut_dead
+    ksDeadState: juggernaut_dead_small
+    ksDeadAlternateState: juggernaut_dead_big
   - type: MobThresholds
     thresholds:
       0: Alive

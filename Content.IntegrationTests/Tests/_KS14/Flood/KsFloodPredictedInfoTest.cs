@@ -321,7 +321,7 @@ public sealed class KsFloodHiveStatusTest : KsFloodClientInfoTest
         {
             SEntMan.SpawnAtPosition("KsFloodCarpet", Center);
 #pragma warning disable RA0002
-            SEntMan.System<KsFloodHiveSystem>().GetState().Stage = 1;
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.Stage = 1;
 #pragma warning restore RA0002
             var ev = new KsFloodEvolveActionEvent { Performer = formUid, Prototype = "KsFloodStalker", MinimumStage = 1 };
             SEntMan.EventBus.RaiseLocalEvent(formUid, (object)ev);

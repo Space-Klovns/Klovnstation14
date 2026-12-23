@@ -38,7 +38,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
 
     /// <summary>
     /// The hive's data, for reading. Until the hive entity exists nothing has happened to it, so the prototype's
-    /// starting values answer instead.
+    /// starting values answer instead: writing to those changes the prototype for every later round.
     /// </summary>
     public KsFloodHiveComponent GetState()
         => TryGetHive(out var hive) ? hive.Comp : HivePrototype.Get(ProtoMan, Factory);
