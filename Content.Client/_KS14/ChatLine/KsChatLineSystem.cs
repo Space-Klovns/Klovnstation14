@@ -33,7 +33,7 @@ public sealed partial class KsChatLineSystem : EntitySystem
 
         LinesReceived++;
         var escaped = FormattedMessage.EscapeText(text);
-        LastWrappedMessage = $"[font size={LineFontSize}][bolditalic][color={LineColor}]{escaped}[/color][/bolditalic][/font]";
+        LastWrappedMessage = $"[font size={LineFontSize}][bolditalic][color={args.Color?.ToHex() ?? LineColor}]{escaped}[/color][/bolditalic][/font]";
         _userInterfaceManager.GetUIController<ChatUIController>().ProcessChatMessage(
             new ChatMessage(ChatChannel.Server, text, LastWrappedMessage, NetEntity.Invalid, senderKey: null));
     }
