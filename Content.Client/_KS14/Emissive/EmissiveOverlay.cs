@@ -74,11 +74,22 @@ public sealed partial class EmissiveOverlay : Overlay
 
 
 
+    // The render target callbacks and what they read, held here so no closure is allocated every frame.
+    private readonly Action _drawLightTarget;
+    private readonly Action _drawBloomTarget;
+    private DrawingHandleWorld _worldHandle = default!;
+    private Matrix3x2 _lightMatrix;
+    private Matrix3x2 _bloomMatrix;
+    private Angle _eyeRotation;
+    private bool _occludeBloom;
+
     public static readonly int ContentZIndex = BeforeLightingZIndex.Emissive.ToZIndex();
 
     public EmissiveOverlay()
     {
         ZIndex = ContentZIndex;
+        _drawLightTarget = DrawLightTarget;
+        _drawBloomTarget = DrawBloomTarget;
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
@@ -250,25 +261,9 @@ public sealed partial class EmissiveOverlay : Overlay
         if (_draws.Count == 0)
             return;
 
-        var lightMatrix = lightTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
-        worldHandle.RenderInRenderTarget(lightTarget,
-            () =>
-            {
-                ShaderInstance? currentShader = null;
-                foreach (var draw in _draws)
-                {
-                    if (draw.Shader != currentShader)
-                    {
-                        worldHandle.UseShader(draw.Shader);
-                        currentShader = draw.Shader;
-                    }
-
-                    worldHandle.SetTransform(draw.LightToWorldMatrix * lightMatrix);
-                    worldHandle.DrawTextureRect(draw.Texture, draw.LightBox, modulate: draw.Color);
-                }
-
-                worldHandle.UseShader(null);
-            }, null);
+        _worldHandle = worldHandle;
+        _lightMatrix = lightTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
+        worldHandle.RenderInRenderTarget(lightTarget, _drawLightTarget, null);
 
         if (!bloomActive)
             return;
@@ -286,7 +281,9 @@ public sealed partial class EmissiveOverlay : Overlay
         }
 
         var target = resources.Target;
-        var bloomMatrix = target.GetWorldToLocalMatrix(viewport.Eye!, scale / divisor);
+        _bloomMatrix = target.GetWorldToLocalMatrix(viewport.Eye!, scale / divisor);
+        _eyeRotation = eyeRotation;
+        _occludeBloom = occludeBloom;
 
         // The part of the target the viewport covers: the light target's skirt is cropped off, as AfterLightTargetOverlay does.
         var viewportLightSize = viewport.LightRenderTarget.Size / divisor;
@@ -295,28 +292,47 @@ public sealed partial class EmissiveOverlay : Overlay
 
         resources.Drawn = true;
         using var bloomGroup = _prof.Group("Emissive bloom draw");
-        worldHandle.RenderInRenderTarget(target,
-            () =>
+        worldHandle.RenderInRenderTarget(target, _drawBloomTarget, new Color(0f, 0f, 0f, 0f)); // not Color.Transparent, which is white at zero alpha
+    }
+
+    private void DrawLightTarget()
+    {
+        ShaderInstance? currentShader = null;
+        foreach (var draw in _draws)
+        {
+            if (draw.Shader != currentShader)
             {
-                // Unlit, so it's the layer's own colour. Blended over black, that's colour times alpha, so transparent pixels
-                //      add nothing to the blur. The bloom overlay blurs it and adds it on.
-                worldHandle.UseShader(_prototypeManager.Index(SpriteSystem.UnshadedId).Instance());
-                if (occludeBloom)
-                    DrawEmissionMap(worldHandle, bloomMatrix, eyeRotation);
-                else
-                {
-                    foreach (var draw in _draws)
-                    {
-                        if (!draw.InView)
-                            continue;
+                _worldHandle.UseShader(draw.Shader);
+                currentShader = draw.Shader;
+            }
 
-                        worldHandle.SetTransform(draw.LayerToWorldMatrix * bloomMatrix);
-                        worldHandle.DrawTextureRect(draw.Texture, draw.BloomBox, modulate: draw.Color);
-                    }
-                }
+            _worldHandle.SetTransform(draw.LightToWorldMatrix * _lightMatrix);
+            _worldHandle.DrawTextureRect(draw.Texture, draw.LightBox, modulate: draw.Color);
+        }
 
-                worldHandle.UseShader(null);
-            }, new Color(0f, 0f, 0f, 0f)); // not Color.Transparent, which is white at zero alpha
+        _worldHandle.UseShader(null);
+    }
+
+    private void DrawBloomTarget()
+    {
+        // Unlit, so it's the layer's own colour. Blended over black, that's colour times alpha, so transparent pixels
+        //      add nothing to the blur. The bloom overlay blurs it and adds it on.
+        _worldHandle.UseShader(_prototypeManager.Index(SpriteSystem.UnshadedId).Instance());
+        if (_occludeBloom)
+            DrawEmissionMap(_worldHandle, _bloomMatrix, _eyeRotation);
+        else
+        {
+            foreach (var draw in _draws)
+            {
+                if (!draw.InView)
+                    continue;
+
+                _worldHandle.SetTransform(draw.LayerToWorldMatrix * _bloomMatrix);
+                _worldHandle.DrawTextureRect(draw.Texture, draw.BloomBox, modulate: draw.Color);
+            }
+        }
+
+        _worldHandle.UseShader(null);
     }
 
     /// <summary>
