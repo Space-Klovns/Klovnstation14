@@ -22,6 +22,7 @@ using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
+using Robust.Shared.Threading;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 using Robust.UnitTesting;
@@ -142,6 +143,8 @@ public static class KsRoundBenchmark
 
             // The pool turns these down or off for tests; put back what a real server runs.
             cfg.SetCVar(CVars.NetPVS, true);
+            cfg.SetCVar(CVars.ThreadParallelCount, CVars.ThreadParallelCount.DefaultValue);
+            cfg.SetCVar(CVars.NetPvsAsync, CVars.NetPvsAsync.DefaultValue);
             foreach (var cvar in new CVarDef[]
                      {
                          CCVars.MovementMobPushing, CCVars.AdminLogsQueueSendDelay,
@@ -164,6 +167,9 @@ public static class KsRoundBenchmark
             cfg.SetCVar(CCVars.GameMap, options.Map);
             cfg.SetCVar(CCVars.SoftMaxPlayers, options.Players + 10);
         });
+
+        var threading = "";
+        await server.WaitPost(() => threading = Threading(server));
 
         var clients = new KsFakeClients();
         await clients.Connect(server, options.Players);
@@ -231,7 +237,7 @@ public static class KsRoundBenchmark
 #endif
         text.AppendLine($"npcs: {string.Join(' ', options.Npcs.Select(n => $"{n.Prototype}={n.Count}"))}  ");
         text.AppendLine($"entities {server.EntMan.EntityCount}, players in game {sessions.Count(s => s.Status == SessionStatus.InGame)}, alive {alive}, " +
-                        $"npcs left {driver.NpcCount()}, driver actions {driver.Actions}, driver errors {driver.Errors}, server GC {System.Runtime.GCSettings.IsServerGC}");
+                        $"npcs left {driver.NpcCount()}, {threading}, driver actions {driver.Actions}, driver errors {driver.Errors}, server GC {System.Runtime.GCSettings.IsServerGC}");
         if (driver.FirstError != null)
             text.AppendLine($"first driver error: {driver.FirstError}");
         text.AppendLine();
@@ -282,6 +288,22 @@ public static class KsRoundBenchmark
 
         text.AppendLine();
         return text.ToString();
+    }
+
+    /// <summary>
+    ///     Checks that the engine took up a live server's threading, rather than the test pool's single thread and
+    ///         sending inside the tick, and says what it runs with.
+    /// </summary>
+    private static string Threading(RobustIntegrationTest.ServerIntegrationInstance server)
+    {
+        var systems = server.ResolveDependency<IEntitySystemManager>();
+        var type = systems.GetEntitySystemTypes().Single(t => t.FullName == "Robust.Server.GameStates.PvsSystem");
+        var pvsAsync = (bool) type.GetField("_async", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(systems.GetEntitySystem(type))!;
+        var parallel = server.ResolveDependency<IParallelManager>().ParallelProcessCount;
+        if (!pvsAsync || (Environment.ProcessorCount > 1 && parallel <= 1))
+            throw new Exception($"Threading settings did not take effect: pvs async {pvsAsync}, parallel count {parallel}");
+
+        return $"cores {Environment.ProcessorCount}, parallel count {parallel}, pvs async {pvsAsync}";
     }
 
     /// <summary>
