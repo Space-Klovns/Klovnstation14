@@ -125,7 +125,7 @@ public sealed class KsFloodBuildTest : GameTest
             var trapUid = SSpawnAtPosition(Spores, At(1, 0));
             var trapComponent = SComp<KsFloodSporeTrapComponent>(trapUid);
             var target = At(1, 0).Offset(new Vector2(trapComponent.MinSpacing / 2f, 0f));
-            string? Refusal() => system.GetTargetRefusal(builder, _builderUid, Spores.Id, target, out _)?.Id;
+            string? Refusal() => system.GetTargetRefusal(builder, _builderUid, Spores.Id, target, out _, out _, out _)?.Id;
 
             Assert.That(trapComponent.CrowdLimit, Is.GreaterThan(1));
             Assert.That(Refusal(), Is.EqualTo("ks-flood-refused-trap-close"));
