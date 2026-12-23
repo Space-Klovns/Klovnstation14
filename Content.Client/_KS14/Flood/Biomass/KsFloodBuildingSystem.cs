@@ -1,6 +1,82 @@
+using Content.Client._KS14.Graphics;
+using Content.Client.Actions;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared.Actions.Components;
+using Robust.Client.Graphics;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Flood.Biomass;
 
 /// <inheritdoc/>
-public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem;
+public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
+{
+    [Dependency] private ActionsSystem _clientActionsSystem = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IOverlayManager _overlayManager = default!;
+    [Dependency] private KsSharedFloodFormSystem _floodFormSystem = default!;
+    [Dependency] private EntityQuery<KsFloodBuilderComponent> _builderQuery = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+        _overlayManager.AddOverlay(new KsFloodBuildPreviewOverlay());
+    }
+
+    public override void Shutdown()
+    {
+        base.Shutdown();
+        _overlayManager.KsRemoveAndDisposeOverlay<KsFloodBuildPreviewOverlay>();
+    }
+
+    /// <summary>
+    /// What aiming an action at coordinates would build, and whether it is allowed there.
+    /// </summary>
+    /// <param name="actionUid">The action being aimed.</param>
+    /// <param name="userUid">The player's entity.</param>
+    /// <param name="target">Where it is aimed.</param>
+    /// <param name="preview">What to show.</param>
+    /// <returns>False if the action builds nothing there.</returns>
+    public bool TryGetPreview(
+        EntityUid actionUid,
+        EntityUid userUid,
+        EntityCoordinates target,
+        out KsFloodBuildPreview preview)
+    {
+        preview = default;
+        if (_clientActionsSystem.GetEvent(actionUid) is not KsFloodBuildActionEvent ev ||
+            !_builderQuery.TryComp(userUid, out var builderComponent) ||
+            !TryGetBuildSpot(ev.Prototype.Id, target, out var grid, out var spot))
+            return false;
+
+        var allowed = _floodFormSystem.TryGetAbilityOrigin(userUid, out var originUid) &&
+                      GetTargetRefusal((userUid, builderComponent), originUid, ev.Prototype.Id, target, out _) == null;
+        preview = new KsFloodBuildPreview(ev.Prototype.Id, grid.Owner, spot, allowed);
+        return true;
+    }
+
+    /// <remarks>
+    /// The action system reports any sent request as a found target, which ends the aim. A build that was refused left
+    /// no cooldown, so report it as a miss and the player can click again.
+    /// </remarks>
+    [SubscribeLocalEvent(after: [typeof(ActionsSystem)])]
+    private void OnTargetAttempt(Entity<TargetActionComponent> entity, ref ActionTargetAttemptEvent args)
+    {
+        if (args.FoundTarget &&
+            _clientActionsSystem.GetEvent(entity.Owner) is KsFloodBuildActionEvent &&
+            !_clientActionsSystem.IsCooldownActive(args.Action, _timing.CurTime))
+            args.FoundTarget = false;
+    }
+}
+
+/// <summary>
+/// Where an aimed Flood structure would grow.
+/// </summary>
+public readonly record struct KsFloodBuildPreview(
+    EntProtoId Prototype,
+    EntityUid GridUid,
+    EntityCoordinates Spot,
+    bool Allowed);

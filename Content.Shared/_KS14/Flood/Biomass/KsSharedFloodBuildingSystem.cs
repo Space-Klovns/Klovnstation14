@@ -176,6 +176,67 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     }
 
     /// <summary>
+    /// Where a structure aimed at coordinates would grow.
+    /// </summary>
+    /// <param name="prototype">The structure.</param>
+    /// <param name="target">Where it was aimed.</param>
+    /// <param name="grid">The grid it would grow on.</param>
+    /// <param name="spot">Its coordinates on that grid.</param>
+    public bool TryGetBuildSpot(
+        EntProtoId prototype,
+        EntityCoordinates target,
+        out Entity<MapGridComponent> grid,
+        out EntityCoordinates spot)
+    {
+        grid = default;
+        spot = default;
+        if (_transformSystem.GetGrid(target) is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
+            return false;
+
+        grid = (gridUid, gridComponent);
+        // A spore trap lies where it was aimed; everything else fills its tile.
+        spot = ProtoMan.Index(prototype).HasComp<KsFloodSporeTrapComponent>(Factory)
+            ? _transformSystem.WithEntityId(target, gridUid)
+            : _mapSystem.GridTileToLocal(gridUid, gridComponent, _mapSystem.TileIndicesFor(gridUid, gridComponent, target));
+        return true;
+    }
+
+    /// <summary>
+    /// Why a builder cannot grow a structure where it aims, or null if it can.
+    /// </summary>
+    /// <param name="entity">The builder.</param>
+    /// <param name="originUid">Where it builds from: itself, or the view it is using.</param>
+    /// <param name="prototype">The structure.</param>
+    /// <param name="target">Where it was aimed.</param>
+    /// <param name="needsCarpet">Whether carpet has to be laid under it first.</param>
+    public LocId? GetTargetRefusal(
+        Entity<KsFloodBuilderComponent> entity,
+        EntityUid originUid,
+        EntProtoId prototype,
+        EntityCoordinates target,
+        out bool needsCarpet)
+    {
+        needsCarpet = false;
+        // The client chose the target, so range comes before any tile is looked up.
+        if (!target.IsValid(EntityManager) ||
+            !_transformSystem.InRange(Transform(originUid).Coordinates, target, entity.Comp.Range))
+            return TooFar;
+
+        if (!TryGetBuildSpot(prototype, target, out var grid, out var spot))
+            return BadFloor;
+
+        if (GetBuildRefusal(grid, spot, prototype, out needsCarpet) is { } refusal)
+            return refusal;
+
+        // A view has no body for anything to stand between. Range was checked against the click, and the middle of the
+        // clicked tile can lie most of a tile further off.
+        return originUid == entity.Owner &&
+               !_interactionSystem.InRangeUnobstructed(originUid, spot, range: entity.Comp.Range + 1f)
+            ? OutOfReach
+            : (LocId?)null;
+    }
+
+    /// <summary>
     /// Grows the structure an action asked for where it was aimed, if the builder can reach there and it fits.
     /// </summary>
     /// <param name="entity">The builder.</param>
@@ -188,44 +249,26 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         KsFloodBuildActionEvent ev,
         [NotNullWhen(false)] out LocId? refusal)
     {
-        // The client chose the target, so range comes before any tile is looked up.
-        refusal = TooFar;
-        if (!ev.Target.IsValid(EntityManager) ||
-            !_transformSystem.InRange(Transform(originUid).Coordinates, ev.Target, entity.Comp.Range))
-            return false;
-
-        refusal = BadFloor;
-        if (_transformSystem.GetGrid(ev.Target) is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
-            return false;
-
-        Entity<MapGridComponent> grid = (gridUid, gridComponent);
-        var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, ev.Target);
-        // A spore trap lies where it was aimed; everything else fills its tile.
-        var coordinates = ProtoMan.Index(ev.Prototype).HasComp<KsFloodSporeTrapComponent>(Factory)
-            ? _transformSystem.WithEntityId(ev.Target, gridUid)
-            : _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
-
-        refusal = GetBuildRefusal(grid, coordinates, ev.Prototype.Id, out var needsCarpet);
+        refusal = GetTargetRefusal(entity, originUid, ev.Prototype.Id, ev.Target, out var needsCarpet);
         if (refusal != null)
             return false;
 
-        // A view has no body for anything to stand between. Range was checked against the click, and the middle of the
-        // clicked tile can lie most of a tile further off.
-        refusal = OutOfReach;
-        if (originUid == entity.Owner &&
-            !_interactionSystem.InRangeUnobstructed(originUid, coordinates, range: entity.Comp.Range + 1f))
+        if (!TryGetBuildSpot(ev.Prototype.Id, ev.Target, out var grid, out var spot))
+        {
+            refusal = BadFloor;
             return false;
+        }
 
-        Grow(grid, coordinates, ev.Prototype.Id, needsCarpet);
+        var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, spot);
+        Grow(grid, spot, ev.Prototype.Id, needsCarpet);
         // At the structure, not the builder: an overseer looks elsewhere than its body.
-        _audioSystem.PlayPredicted(ev.Sound, coordinates, entity.Owner);
+        _audioSystem.PlayPredicted(ev.Sound, spot, entity.Owner);
         if (ev.CarpetAround)
         {
             foreach (var offset in KsFloodTileSystem.Neighbours)
                 TryBuildCarpet(grid, tile + offset);
         }
 
-        refusal = null;
         return true;
     }
 

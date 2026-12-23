@@ -115,6 +115,29 @@ public sealed class KsFloodBuildTest : GameTest
     }
 
     [Test]
+    public async Task ALoneTrapTooCloseIsNotCalledACrowd()
+    {
+        await CreateRoom();
+        await Server.WaitAssertion(() =>
+        {
+            var system = SEntMan.System<KsFloodBuildingSystem>();
+            Entity<KsFloodBuilderComponent> builder = (_builderUid, SComp<KsFloodBuilderComponent>(_builderUid));
+            var trapUid = SSpawnAtPosition(Spores, At(1, 0));
+            var trapComponent = SComp<KsFloodSporeTrapComponent>(trapUid);
+            var target = At(1, 0).Offset(new Vector2(trapComponent.MinSpacing / 2f, 0f));
+            string? Refusal() => system.GetTargetRefusal(builder, _builderUid, Spores.Id, target, out _)?.Id;
+
+            Assert.That(trapComponent.CrowdLimit, Is.GreaterThan(1));
+            Assert.That(Refusal(), Is.EqualTo("ks-flood-refused-trap-close"));
+
+            for (var i = 1; i < trapComponent.CrowdLimit; i++)
+                SSpawnAtPosition(Spores, At(1, 0));
+
+            Assert.That(Refusal(), Is.EqualTo("ks-flood-refused-crowded"));
+        });
+    }
+
+    [Test]
     public async Task AutonomousBuildersStillLayCarpet()
     {
         await CreateRoom();

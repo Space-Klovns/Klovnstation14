@@ -130,7 +130,7 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     /// Finds where a form's abilities take effect: at the body, or at the view of an overseer who is using one.
     /// </summary>
     /// <returns>False if the overseer or the view has lost its carpet, and the abilities with it.</returns>
-    private bool TryGetAbilityOrigin(Entity<KsFloodFormComponent?> entity, out EntityUid originUid)
+    public bool TryGetAbilityOrigin(Entity<KsFloodFormComponent?> entity, out EntityUid originUid)
     {
         originUid = entity.Owner;
         if (!Resolve(entity.Owner, ref entity.Comp, logMissing: false))
