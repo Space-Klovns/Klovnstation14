@@ -62,7 +62,8 @@ public sealed partial class KsFloodBodySystem : EntitySystem
         prepare((next, nextForm));
 
         if (_mindSystem.TryGetMind(original, out var mindId, out var mind))
-            _mindSystem.TransferTo(mindId, next, mind: mind);
+            // A player who ghosted from the old body is only visiting the ghost, and is brought back into the new one.
+            _mindSystem.TransferTo(mindId, next, ghostCheckOverride: true, mind: mind);
 
         QueueDel(original);
         return next;
