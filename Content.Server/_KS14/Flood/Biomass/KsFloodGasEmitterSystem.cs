@@ -50,7 +50,9 @@ public sealed partial class KsFloodGasEmitterSystem : EntitySystem
                 continue;
 
             emission.Next = _gameTiming.CurTime + emission.Interval;
-            _atmosphereSystem.GetTileMixture(entity.Owner, excite: true)?.AdjustMoles(emission.Gas, emission.Moles);
+            if (_atmosphereSystem.GetTileMixture(entity.Owner, excite: true) is { } mixture &&
+                !(mixture.Pressure >= entity.Comp.MaxPressure))
+                mixture.AdjustMoles(emission.Gas, emission.Moles);
         }
     }
 }

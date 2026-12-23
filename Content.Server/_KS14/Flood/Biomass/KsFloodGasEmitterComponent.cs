@@ -15,6 +15,12 @@ public sealed partial class KsFloodGasEmitterComponent : Component
     /// </summary>
     [DataField(required: true)]
     public List<KsFloodGasEmission> Emissions = new();
+
+    /// <summary>
+    /// Nothing is given off into air at this pressure or above, in kPa. Unlimited if null.
+    /// </summary>
+    [DataField]
+    public float? MaxPressure;
 }
 
 /// <summary>

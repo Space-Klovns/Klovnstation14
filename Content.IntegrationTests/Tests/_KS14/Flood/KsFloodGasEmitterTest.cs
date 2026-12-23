@@ -21,6 +21,8 @@ public sealed class KsFloodGasEmitterTest : GameTest
 
     private readonly EntProtoId _emitter = "KsFloodGasEmitterTestEmitter";
 
+    private readonly EntProtoId _limitedEmitter = "KsFloodGasEmitterTestLimited";
+
     private readonly EntProtoId _wall = "KsFloodGasEmitterTestWall";
 
     [TestPrototypes]
@@ -38,6 +40,16 @@ public sealed class KsFloodGasEmitterTest : GameTest
       interval: 0.2
 
 - type: entity
+  id: KsFloodGasEmitterTestLimited
+  components:
+  - type: KsFloodGasEmitter
+    maxPressure: 50
+    emissions:
+    - gas: Ammonia
+      moles: 1000
+      interval: 0.2
+
+- type: entity
   id: KsFloodGasEmitterTestWall
   components:
   - type: Transform
@@ -47,6 +59,38 @@ public sealed class KsFloodGasEmitterTest : GameTest
 
     [Test]
     public async Task ReleasesItsGasesIntoItsTile()
+    {
+        var emitterUid = await SpawnWalledIn(_emitter);
+        await Pair.RunTicksSync(Server.Timing.TickRate);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mixture = SEntMan.System<AtmosphereSystem>().GetTileMixture(emitterUid);
+            Assert.That(mixture, Is.Not.Null);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(mixture.GetMoles(Gas.Ammonia), Is.GreaterThan(0f), "No ammonia was released.");
+                Assert.That(mixture.GetMoles(Gas.NitrousOxide), Is.GreaterThan(0f), "No nitrous oxide was released.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task StopsAtItsMaximumPressure()
+    {
+        var emitterUid = await SpawnWalledIn(_limitedEmitter);
+        // Several intervals, the first release of which is already over the maximum.
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var mixture = SEntMan.System<AtmosphereSystem>().GetTileMixture(emitterUid);
+            Assert.That(mixture, Is.Not.Null);
+            Assert.That(mixture.GetMoles(Gas.Ammonia), Is.EqualTo(1000f).Within(1f), "It kept releasing gas.");
+        });
+    }
+
+    private async Task<EntityUid> SpawnWalledIn(EntProtoId emitter)
     {
         var map = await Pair.CreateTestMap();
         // Walled in, or the gases would leave for space.
@@ -68,18 +112,7 @@ public sealed class KsFloodGasEmitterTest : GameTest
         await Pair.RunTicksSync(5);
 
         EntityUid emitterUid = default;
-        await Server.WaitPost(() => emitterUid = SSpawnAtPosition(_emitter, map.GridCoords));
-        await Pair.RunTicksSync(Server.Timing.TickRate);
-
-        await Server.WaitAssertion(() =>
-        {
-            var mixture = SEntMan.System<AtmosphereSystem>().GetTileMixture(emitterUid);
-            Assert.That(mixture, Is.Not.Null);
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(mixture.GetMoles(Gas.Ammonia), Is.GreaterThan(0f), "No ammonia was released.");
-                Assert.That(mixture.GetMoles(Gas.NitrousOxide), Is.GreaterThan(0f), "No nitrous oxide was released.");
-            }
-        });
+        await Server.WaitPost(() => emitterUid = SSpawnAtPosition(emitter, map.GridCoords));
+        return emitterUid;
     }
 }

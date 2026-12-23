@@ -36,6 +36,7 @@
       limit: 12
       range: 4
   - type: KsFloodGasEmitter
+    maxPressure: 150
     emissions:
     - gas: Ammonia
       moles: 3.5
