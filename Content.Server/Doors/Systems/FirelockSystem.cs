@@ -12,6 +12,7 @@ using Content.Shared.Doors.Systems;
 using Content.Shared.Power;
 using Robust.Server.GameObjects;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Enumerators; // KS14
 
 namespace Content.Server.Doors.Systems
 {
@@ -28,8 +29,14 @@ namespace Content.Server.Doors.Systems
         [Dependency] private EntityQuery<AppearanceComponent> _appearanceQuery = default!;
         [Dependency] private EntityQuery<PointLightComponent> _pointLightQuery = default!;
 
-        private const int UpdateInterval = 30;
+        private const int UpdateInterval = 8; // KS14: 30 -> 8, and only an eighth of the firelocks each tick
         private int _accumulatedTicks;
+
+        // KS14 start
+        [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+        private readonly List<Vector2i> _tiles = new(5);
+        private readonly List<AtmosDirection> _directions = new(4);
+        // KS14 end
 
         public override void Initialize()
         {
@@ -47,16 +54,16 @@ namespace Content.Server.Doors.Systems
 
         public override void Update(float frameTime)
         {
-            _accumulatedTicks += 1;
-            if (_accumulatedTicks < UpdateInterval)
-                return;
+            _accumulatedTicks = (_accumulatedTicks + 1) % UpdateInterval; // KS14: the phase of this tick
 
-            _accumulatedTicks = 0;
-
-
-            var query = EntityQueryEnumerator<FirelockComponent, DoorComponent>();
-            while (query.MoveNext(out var uid, out var firelock, out var door))
+            // KS14 start: each firelock has its own tick in the interval, so their checks don't all land on one
+            var query = EntityQueryEnumerator<FirelockComponent>();
+            while (query.MoveNext(out var uid, out var firelock))
             {
+                if (uid.Id % UpdateInterval != _accumulatedTicks || !_doorQuery.TryComp(uid, out var door))
+                    continue;
+                // KS14 end
+
                 if (_atmosAlarmQuery.TryComp(uid, out var alarmable)
                     && alarmable.LastAlarmState == AtmosAlarmType.Danger
                     && this.IsPowered(uid, EntityManager)
@@ -78,11 +85,13 @@ namespace Content.Server.Doors.Systems
                 {
                     var (pressure, fire) = CheckPressureAndFire(uid, firelock, airtight);
                     // KS14: Removed ClosedLights appearance data here
+                    var changed = firelock.Temperature != fire || firelock.Pressure != pressure; // KS14: only network changes
                     firelock.Temperature = fire;
                     firelock.Pressure = pressure;
                     _appearance.SetData(uid, FirelockVisuals.PressureWarning, pressure, appearance);
                     _appearance.SetData(uid, FirelockVisuals.TemperatureWarning, fire, appearance);
-                    Dirty(uid, firelock);
+                    if (changed) // KS14
+                        Dirty(uid, firelock);
 
                     if (_pointLightQuery.TryComp(uid, out var pointLight))
                     {
@@ -156,8 +165,12 @@ namespace Content.Server.Doors.Systems
             // achieving all this using existing atmos functions, and the functionality is too specialized to bother
             // adding new public atmos system functions.
 
-            List<Vector2i> tiles = new(4);
-            List<AtmosDirection> directions = new(4);
+            // KS14 start: reused lists
+            var tiles = _tiles;
+            var directions = _directions;
+            tiles.Clear();
+            directions.Clear();
+            // KS14 end
             for (var i = 0; i < Atmospherics.Directions; i++)
             {
                 var dir = (AtmosDirection)(1 << i);
@@ -230,7 +243,7 @@ namespace Content.Server.Doors.Systems
             return (holdingPressure, holdingFire);
         }
 
-        private bool HasAirtightBlocker(IEnumerable<EntityUid> enumerable, AtmosDirection dir)
+        private bool HasAirtightBlocker(AnchoredEntitiesEnumerator /* KS14: was IEnumerable<EntityUid>, which boxed it */ enumerable, AtmosDirection dir)
         {
             foreach (var ent in enumerable)
             {
