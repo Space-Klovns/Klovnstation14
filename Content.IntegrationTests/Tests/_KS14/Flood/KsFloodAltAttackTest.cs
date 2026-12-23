@@ -1,6 +1,7 @@
 #nullable enable
 using System.Numerics;
 using Content.Client.Weapons.Melee;
+using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Weapons.Melee;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Systems;
@@ -105,18 +106,34 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
         });
     }
 
+    /// <remarks>
+    /// The swing passes over the creature clicked on, which is kin, and reaches whoever else is in its arc.
+    /// </remarks>
     [Test]
     public async Task ClickingAFloodCreatureSwings()
     {
         EntityUid form = default;
-        await Server.WaitPost(() => form = SpawnAt("KsFloodConstructor", new Vector2(0.8f, 0f)));
+        EntityUid human = default;
+        // To either side of where the cursor is, as above.
+        var side = new Vector2(1.2f, 0f);
+        var angle = Robust.Shared.Maths.Angle.FromDegrees(27);
+        await Server.WaitPost(() =>
+        {
+            form = SpawnAt("KsFloodConstructor", (-angle).RotateVec(side));
+            human = SpawnAt("MobHuman", angle.RotateVec(side));
+            // Awake, it would walk out of the arc, or bite the human itself.
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+        });
         await EnterCombat();
 
-        var damage = 0f;
-        await Server.WaitPost(() => damage = Damage(form));
-        await AltAttack(form, new Vector2(0.8f, 0f));
+        var damage = Vector2.Zero;
+        await Server.WaitPost(() => damage = new Vector2(Damage(form), Damage(human)));
+        await AltAttack(form, side);
 
         await Server.WaitAssertion(() =>
-            Assert.That(Damage(form) - damage, Is.GreaterThan(5f), "A Flood creature was shoved and not hit."));
+        {
+            Assert.That(Damage(human) - damage.Y, Is.GreaterThan(5f), "Clicking a Flood creature did not swing.");
+            Assert.That(Damage(form) - damage.X, Is.LessThan(5f), "The swing hurt a Flood creature.");
+        });
     }
 }

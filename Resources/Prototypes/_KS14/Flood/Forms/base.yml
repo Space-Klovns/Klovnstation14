@@ -18,7 +18,7 @@
   - type: KsShoveOrSwing
     swingAt:
       components:
-      - KsFloodForm
+      - KsFloodKin # Not KsFloodForm, which other players' clients are not sent.
   - type: MeleeWeapon
     angle: 60 # A wide swing needs an arc, and the simple mob's is a single line.
     attackRate: 0.5
