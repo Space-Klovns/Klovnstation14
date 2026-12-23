@@ -42,7 +42,9 @@ public sealed partial class PathfindingSystem
 
         foreach (var built in chunk.BufferPolygons[tile])
         {
-            polys.Add(new PathPoly(gridUid, chunk.Origin, (byte) tile, built.Box, built.Data, new HashSet<PathPoly>()));
+            // By reference: no set holds two polys that are equal, and comparing them by value is slow.
+            var neighbors = new HashSet<PathPoly>(ReferenceEqualityComparer.Instance);
+            polys.Add(new PathPoly(gridUid, chunk.Origin, (byte) tile, built.Box, built.Data, neighbors));
         }
     }
 
