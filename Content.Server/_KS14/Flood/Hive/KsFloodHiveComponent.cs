@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Flood;
+using Robust.Shared.Audio;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Server._KS14.Flood.Hive;
@@ -93,6 +95,12 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan DirectiveCooldown = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Played loud to every player of the Flood alone when the hive loses its overseer. Nothing else of the Flood uses it.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier OverseerLostSound = KsFloodSounds.Path("/Audio/Effects/demon_dies.ogg", volume: 4f, pitch: 0.7f);
 }
 
 /// <summary>

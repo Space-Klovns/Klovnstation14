@@ -1,7 +1,11 @@
+using Content.Server._KS14.ChatLine;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server.Ghost.Roles;
 using Content.Server.Ghost.Roles.Components;
+using Content.Server.Mind;
+using Content.Server.Roles;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Ghost.Roles.Components;
@@ -12,6 +16,8 @@ using Content.Shared.Popups;
 using Content.Shared.Radio;
 using Content.Shared.Radio.Components;
 using Content.Shared.StatusEffectNew;
+using Robust.Shared.Audio.Systems;
+using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -23,6 +29,11 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodLeadershipSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private ISharedPlayerManager _playerManager = default!;
+    [Dependency] private KsChatLineSystem _chatLineSystem = default!;
+    [Dependency] private MindSystem _mindSystem = default!;
+    [Dependency] private RoleSystem _roleSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodSpawnSiteSystem _spawnSiteSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
@@ -37,6 +48,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     private static readonly EntProtoId SeveredStatusEffect = "KsFloodSevered";
     private static readonly ProtoId<RadioChannelPrototype> ChorusChannel = "KsFlood";
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
+
+    private static readonly Color OverseerLostColor = Color.FromHex("#D45CFF");
 
     private TimeSpan _nextUpdate;
     private readonly HashSet<EntityUid> _pendingLostOverseerMaps = new();
@@ -119,8 +132,37 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             SilenceIfRecovering((uid, formComponent));
         }
 
+        TellPlayers(hive.Comp);
         _successionSystem.Refresh();
     }
+
+    /// <summary>
+    /// Makes sure that every player of the Flood knows the overseer is gone, those waiting as ghosts included.
+    /// </summary>
+    private void TellPlayers(KsFloodHiveComponent hiveComponent)
+    {
+        var recipients = Filter.Empty();
+        foreach (var session in _playerManager.Sessions)
+        {
+            if (!IsMember(session))
+                continue;
+
+            recipients.AddPlayer(session);
+            if (session.AttachedEntity is { } attachedUid && !TerminatingOrDeleted(attachedUid))
+            {
+                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-overseer-dead"), attachedUid, attachedUid,
+                    PopupType.LargeCaution);
+            }
+        }
+
+        _chatLineSystem.Send(recipients, KsPopupMessage.Create("ks-flood-overseer-dead-line"), OverseerLostColor);
+        _audioSystem.PlayGlobal(hiveComponent.OverseerLostSound, recipients, recordReplay: false);
+    }
+
+    // The role outlasts the body, and a body may be taken over without it.
+    private bool IsMember(ICommonSession session)
+        => session.AttachedEntity is { } attachedUid && HasComp<KsFloodFormComponent>(attachedUid) ||
+           _mindSystem.TryGetMind(session, out var mindUid, out _) && _roleSystem.MindHasRole<KsFloodRoleComponent>(mindUid);
 
     /// <summary>
     /// Slows a member and stops it speaking in the chorus until the hive recovers. Does nothing if the hive is not

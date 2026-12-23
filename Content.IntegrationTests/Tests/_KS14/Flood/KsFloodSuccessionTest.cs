@@ -69,7 +69,7 @@ public sealed class KsFloodSuccessionTest : KsFloodActionTest
         await AssertOffered(false, "The hive is recovering.");
         await RunSeconds((float)recovery.TotalSeconds);
         await AssertOffered(true, "The hive has recovered.");
-        await Client.WaitAssertion(() => Assert.That(Lines, Is.EqualTo(3)));
+        await Client.WaitAssertion(() => Assert.That(Lines, Is.EqualTo(4), "The overseer's death is told in a line of its own."));
     }
 
     [Test]

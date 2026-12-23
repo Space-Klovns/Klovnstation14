@@ -6,7 +6,6 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs;
 using Content.Shared.Polymorph;
-using Content.Shared.Popups;
 
 namespace Content.Server._KS14.Flood.Infection;
 
@@ -21,7 +20,6 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
 
@@ -167,7 +165,14 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
 
     /// <inheritdoc/>
     protected override void OnLatched(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host)
-        => StartFeeding(entity, host, MobStateSystem.IsDead(host));
+    {
+        StartFeeding(entity, host, MobStateSystem.IsDead(host));
+        _infectionEffectsSystem.PlayLatched(host);
+
+        // A host that is up was warned as it got the action to resist with.
+        if (MobStateSystem.IsCritical(host))
+            _infectionEffectsSystem.WarnHost(entity, host, canResist: false);
+    }
 
     /// <summary>
     /// Starts over on a host that was just latched onto, or whose state changed: a corpse is converted, and a host
@@ -178,9 +183,8 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         if (MobStateSystem.IsAlive(host) && host.Comp.ResistAction == null)
         {
             host.Comp.ResistAction = ActionsSystem.AddAction(host, entity.Comp.ResistAction);
-            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), host, host);
+            _infectionEffectsSystem.WarnHost(entity, host, canResist: true);
         }
-
         else if (!MobStateSystem.IsAlive(host))
         {
             // Only a host that is up can resist. A revived one gets the action back here.

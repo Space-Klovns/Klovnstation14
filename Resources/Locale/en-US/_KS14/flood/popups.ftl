@@ -1,6 +1,12 @@
 ks-flood-lost = The rooted mind has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
+ks-flood-overseer-dead = THE ROOTED MIND IS DEAD!
+ks-flood-overseer-dead-line = The rooted mind has been destroyed! The hive is severed: the chorus is silent and every limb grows heavy until it recovers.
 ks-flood-recovered = Your voice returns to the chorus. A flesh shaper can become the next rooted mind.
-ks-flood-latched = A skittering sac has latched onto you! Use Shake off the sac to dislodge it.
+ks-flood-latched = A SAC HAS LATCHED ONTO YOU! SHAKE IT OFF!
+ks-flood-latched-helpless = A SAC HAS LATCHED ONTO YOU!
+ks-flood-latched-line = A skittering sac has latched onto you and is feeding! Use the "Shake off the sac" action on your action bar to tear it off, or have someone attack the sac.
+ks-flood-latched-line-helpless = A skittering sac has latched onto you and is feeding! You are too badly hurt to shake it off: someone else has to attack the sac.
+ks-flood-latched-others = A skittering sac latches onto { THE($target) }!
 ks-flood-conversion-held = The hive can't sustain another form. You can wait for room, or click the latched alert to let go of this body.
 ks-flood-warning = The growth shudders. Something is about to emerge!
 ks-flood-spores-swelling = The spore cluster swells underfoot!

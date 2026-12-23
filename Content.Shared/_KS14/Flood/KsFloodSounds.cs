@@ -15,6 +15,9 @@ public static class KsFloodSounds
     public static SoundSpecifier Path(string path, float volume = 0f)
         => new SoundPathSpecifier(path, GetParams(volume));
 
+    public static SoundSpecifier Path(string path, float volume, float pitch)
+        => new SoundPathSpecifier(path, GetParams(volume).WithPitchScale(pitch));
+
     private static AudioParams GetParams(float volume)
         => AudioParams.Default.WithVariation(PitchVariation).WithVolume(volume);
 }

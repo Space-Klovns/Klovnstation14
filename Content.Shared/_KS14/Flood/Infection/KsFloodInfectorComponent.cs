@@ -64,6 +64,18 @@ public sealed partial class KsFloodInfectorComponent : Component
     public SoundSpecifier LatchSound = KsFloodSounds.Collection("KsFloodLatch");
 
     /// <summary>
+    /// Played to the player of a living host alone, loud, when the infector latches onto them.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier HostWarningSound = KsFloodSounds.Path("/Audio/Effects/demon_attack1.ogg", volume: 4f);
+
+    /// <summary>
+    /// How hard a bite jolts the host's view.
+    /// </summary>
+    [DataField]
+    public float BiteCameraKick = 0.6f;
+
+    /// <summary>
     /// Played on the host when it shakes the infector off, or the infector lets go.
     /// </summary>
     [DataField]
