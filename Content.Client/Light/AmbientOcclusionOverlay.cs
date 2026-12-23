@@ -87,12 +87,12 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         var turfSystem = _entManager.System<TurfSystem>();
         var invMatrix = args.Viewport.GetWorldToLocalMatrix();
 
-        var res = (Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel ? _lowerLevelResources : _resources) /* KS14: lower z-levels have their own, smaller targets */.GetForViewport(args.Viewport, static _ => new CachedResources());
+        var res = GetPassResources(viewport); // KS14: _resources.GetForViewport(...) -> each kind of z-level pass has its own targets
 
         // KS14 start: the AO is kept in a target larger than the view, anchored to the world, and only redrawn when it
         //      would look different. See AmbientOcclusionOverlay.Klovn.Cache.cs.
-        var lowerLevel = Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel;
-        var marginPixels = lowerLevel ? 0 : GetCacheMarginPixels(scale, eye);
+        var cached = IsCachedPass;
+        var marginPixels = cached ? GetCacheMarginPixels(scale) : 0;
         var cacheSize = aoTargetSize + new Vector2i(marginPixels * 2, marginPixels * 2);
 
         if (res.AOTarget?.Texture.Size != cacheSize)
@@ -125,16 +125,16 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         var center = eye.Position.Position + eye.Offset;
         var cacheWorldSize = (Vector2)cacheSize * eye.Zoom / (scale * EyeManager.PixelsPerMeter);
         var cacheBounds = new Box2Rotated(Box2.CenteredAround(center, cacheWorldSize), worldBounds.Rotation, center);
-        if (!lowerLevel && res.Valid)
+        if (cached && res.Valid)
             cacheBounds = res.Bounds;
 
         _cachedOccluders.Clear();
         _entManager.System<OccluderSystem>().QueryAabb(_cachedOccluders, mapId, cacheBounds);
 
         var key = GetCacheKey(mapId, eye, scale, xformSystem);
-        if (lowerLevel || IsCacheStale(res, key, center))
+        if (!cached || IsCacheStale(res, key, center))
         {
-            if (!lowerLevel && res.Valid)
+            if (cached && res.Valid)
             {
                 // The occluders above were queried around the old centre.
                 cacheBounds = new Box2Rotated(Box2.CenteredAround(center, cacheWorldSize), worldBounds.Rotation, center);
@@ -163,6 +163,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
             res.Key = key;
             res.Center = center;
             res.Bounds = cacheBounds;
+            res.Margin = marginPixels * eye.Zoom.Y / (scale.Y * EyeManager.PixelsPerMeter);
             res.RedrawAt = _timing.RealTime + CacheLifetime;
         }
         // KS14 end
@@ -258,6 +259,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         _resources.Dispose();
         _lowerLevelResources.Dispose(); // KS14
         _surfaceResources.Dispose(); // KS14
+        DisposeCacheResources(); // KS14
         UnsubscribeCVars(); // KS14
 
         base.DisposeBehavior();
@@ -315,6 +317,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         public CacheKey Key;
         public Vector2 Center;
         public Box2Rotated Bounds;
+        public float Margin; // how far, in metres, the view can move from Center
         public TimeSpan RedrawAt;
         // KS14 end
 

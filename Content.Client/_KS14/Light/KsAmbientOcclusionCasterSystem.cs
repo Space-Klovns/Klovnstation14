@@ -58,8 +58,8 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     [Dependency] private EntityQuery<PlaceableSurfaceComponent> _placeableSurfaceQuery = default!;
 
     /// <summary>
-    ///     Changes whenever a caster moves, appears, leaves or enters a container, so the overlay's cached AO is redrawn.
-    ///         Sprite changes don't count: the cache's lifetime covers those.
+    ///     Changes whenever a caster or occluder moves, or a caster appears, leaves or enters a container, so the overlay's
+    ///         cached AO is redrawn. Sprite changes don't count: the cache's lifetime covers those.
     /// </summary>
     public uint Version { get; private set; }
 
@@ -140,7 +140,7 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     // Deletion and leaving PVS both move the entity to nullspace, so this covers those too.
     private void OnMove(ref MoveEvent args)
     {
-        if (_casterQuery.HasComp(args.Sender))
+        if (_casterQuery.HasComp(args.Sender) || _occluderQuery.HasComp(args.Sender))
             Version++;
     }
 

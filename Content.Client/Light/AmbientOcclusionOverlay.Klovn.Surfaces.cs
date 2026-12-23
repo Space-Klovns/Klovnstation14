@@ -36,7 +36,7 @@ public sealed partial class AmbientOcclusionOverlay
         aoTexture = default!;
         maskTexture = default!;
 
-        var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
+        var res = GetPassSurfaceResources(viewport);
         bounds = res.Bounds;
         if (!res.Offered)
             return false;
@@ -49,7 +49,7 @@ public sealed partial class AmbientOcclusionOverlay
 
     private void OfferSurfaceTextures(IClydeViewport viewport, Box2Rotated bounds)
     {
-        var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
+        var res = GetPassSurfaceResources(viewport);
         res.Offered = res.HasContent;
         res.Bounds = bounds;
     }
@@ -62,7 +62,7 @@ public sealed partial class AmbientOcclusionOverlay
         Vector2 scale,
         EntityLookupSystem lookupSystem)
     {
-        var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
+        var res = GetPassSurfaceResources(viewport);
         res.HasContent = false;
 
         if (_surfaceSilhouettes.Count == 0 || _itemSilhouettes.Count == 0)
