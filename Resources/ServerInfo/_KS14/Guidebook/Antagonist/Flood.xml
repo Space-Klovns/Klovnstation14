@@ -37,7 +37,7 @@
 
   The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, a lurching puppet that has not yet evolved can become a wiry loper at stage one or a lumbering bulwark at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
 
-  A bloated bladder bursts when it strikes, dies or uses its release action. One without a player also bursts when it gets close to prey. A bladder that is gibbed or destroyed outright releases nothing. If you control it when it bursts, you become a skittering sac. A growth releases bladders periodically. [bold]II[/bold] means production is paused. Examine it for the reason. Move allied units away if the nest is crowded.
+  A bloated bladder bursts when it strikes, dies or uses its release action. One without a player also bursts when it gets close to prey. A bladder that is gibbed or destroyed outright releases nothing. If you control it when it bursts, you become a skittering sac. A growth releases bladders periodically. A growth swells as its next bladder nears, and goes dull while production is paused. Examine it for the time left or the reason. Move allied units away if the nest is crowded.
 
   ## Leading the hive
   <GuideEntityEmbed Entity="KsFloodOverseer"/>
