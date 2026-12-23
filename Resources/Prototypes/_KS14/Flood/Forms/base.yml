@@ -11,7 +11,16 @@
   components:
   - type: FireVisuals
     sprite: _KS14/Flood/onfire.rsi
+  # Right-click shoves whoever it is aimed directly at, and swings wide otherwise.
+  - type: CombatMode
+    canDisarm: true
+  - type: ComplexShove
+  - type: KsShoveOrSwing
+    swingAt:
+      components:
+      - KsFloodForm
   - type: MeleeWeapon
+    angle: 60 # A wide swing needs an arc, and the simple mob's is a single line.
     attackRate: 0.5
     soundHit:
       path: /Audio/_KS14/Flood/bite.ogg

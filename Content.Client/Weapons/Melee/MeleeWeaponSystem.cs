@@ -163,6 +163,15 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         // Heavy attack.
         if (altDown == BoundKeyState.Down)
         {
+            // KS14 start: shove a mob clicked on directly, and wide swing anywhere else
+            if (weaponUid == entity && TryComp<KsShoveOrSwingComponent>(entity, out var ksShoveOrSwing))
+            {
+                var clickedUid = (_stateManager.CurrentState as GameplayStateBase)?.GetClickedEntity(mousePos);
+                KsShoveOrSwing((entity, ksShoveOrSwing), clickedUid, coordinates, weapon);
+                return;
+            }
+            // KS14 end
+
             // If it's an unarmed attack then do a disarm
             if (weapon.AltDisarm && (weaponUid == entity || HasComp<Content.Shared._KS14.ShoveWeapon.KsShoveWeaponComponent>(weaponUid) /* KS14: held items that shove */))
             {
