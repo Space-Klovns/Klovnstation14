@@ -41,6 +41,16 @@ public sealed class GridPathfindingChunk
     /// no search is running. See PathfindingSystem.Klovn.Hierarchy.cs.
     /// </summary>
     public List<PathChunkAbstraction>? KsAbstractions;
+
+    /// <summary>
+    /// A bit for each tile, by its index, whose polys were replaced since the chunk was last linked.
+    /// </summary>
+    internal ulong KsReplacedTiles;
+
+    /// <summary>
+    /// The planet wrap size the chunk was last linked with: zero if the grid did not wrap.
+    /// </summary>
+    internal System.Numerics.Vector2 KsLinkedWrapSize;
     // KS14 end
 
     public GridPathfindingChunk()
