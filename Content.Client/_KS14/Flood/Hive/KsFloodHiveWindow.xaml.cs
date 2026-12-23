@@ -112,7 +112,12 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     private List<Evolution> FindEvolutions()
     {
         var evolutions = new List<Evolution>();
-        foreach (var prototype in _prototypeManager.EnumeratePrototypes<EntityPrototype>().OrderBy(prototype => prototype.ID, StringComparer.Ordinal))
+        // Only the few forms are sorted, not every entity there is.
+        var forms = _prototypeManager.EnumeratePrototypes<EntityPrototype>()
+            .Where(prototype => prototype.TryComp<KsFloodFormComponent>(out _, _componentFactory))
+            .OrderBy(prototype => prototype.ID, StringComparer.Ordinal);
+
+        foreach (var prototype in forms)
         {
             if (!prototype.TryComp<KsFloodFormComponent>(out var formComponent, _componentFactory))
                 continue;
