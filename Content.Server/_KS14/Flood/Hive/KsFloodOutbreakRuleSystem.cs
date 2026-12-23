@@ -50,7 +50,7 @@ public sealed partial class KsFloodOutbreakRuleSystem : StationEventSystem<KsFlo
         var settings = roleComponent.Site;
         // With two intervals to spare, as any station event system may end the rule on the tick its time is up.
         var lastAttempt = TryComp<StationEventComponent>(entity, out var stationEventComponent) &&
-                          _gameTiming.CurTime + settings.RetryInterval * 2 >= stationEventComponent.EndTime;
+                          _gameTiming.CurTime + roleComponent.RetryInterval * 2 >= stationEventComponent.EndTime;
         var grid = (entity.Comp.PendingGrid.Value, gridComponent);
         if (!_spawnSiteSystem.TryPick(grid, settings, out var pick, lastResort: lastAttempt))
         {
