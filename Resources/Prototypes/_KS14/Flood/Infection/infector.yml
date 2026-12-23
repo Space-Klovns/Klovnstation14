@@ -1,8 +1,9 @@
 - type: entity
   parent: KsBaseFloodSporous
   id: KsFloodInfector
-  name: Flood infector
-  description: A skittering sac of tendrils hunting for a body to claim.
+  name: skittering sac
+  suffix: Infector
+  description: A quivering knot of tendrils hunting for a body to claim.
   components:
   - type: Sprite
     sprite: _KS14/Flood/infector.rsi
@@ -132,8 +133,8 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionReanimate
-  name: Reanimate combat form
-  description: Give yourself to a fallen combat form so that it may rise again.
+  name: Reanimate a puppet
+  description: Give yourself to a fallen puppet so that it may rise again.
   components:
   - type: Action
     icon:
@@ -145,7 +146,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionResist
-  name: Shake off infector
+  name: Shake off the sac
   description: Tear the parasite off your body before it takes hold.
   components:
   - type: Action

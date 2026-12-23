@@ -1,10 +1,10 @@
-ks-flood-lost = The overseer has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
-ks-flood-recovered = Your voice returns to the chorus. A constructor can become the next overseer.
-ks-flood-latched = An infector has latched onto you! Use Shake off infector to dislodge it.
+ks-flood-lost = The rooted mind has fallen. You can no longer speak in the chorus, and your limbs grow heavy.
+ks-flood-recovered = Your voice returns to the chorus. A flesh shaper can become the next rooted mind.
+ks-flood-latched = A skittering sac has latched onto you! Use Shake off the sac to dislodge it.
 ks-flood-conversion-held = The hive can't sustain another form. You can wait for room, or click the latched alert to let go of this body.
 ks-flood-warning = The growth shudders. Something is about to emerge!
 ks-flood-spores-swelling = The spore cluster swells underfoot!
-ks-flood-reserved = Another overseer leads the hive or the hive is still recovering.
+ks-flood-reserved = Another rooted mind leads the hive or the hive is still recovering.
 ks-flood-blocked = Choose an unobstructed station floor.
 ks-flood-exposed = Someone is too close or can see this tile. Find a secluded spot.
 ks-flood-secure = The crew guard this area too closely. Take root somewhere else.
@@ -25,7 +25,7 @@ ks-flood-refused-occupied = Something is already in the way there.
 ks-flood-refused-mob = Someone is in the way there.
 ks-flood-refused-far = That is too far away to build.
 ks-flood-refused-reach = You can't reach past what is in between.
-ks-flood-refused-reanimate = No fallen combat form in reach can be revived now.
+ks-flood-refused-reanimate = No fallen puppet in reach can be revived now.
 ks-flood-refused-range = That is too far away to direct the hive.
 ks-flood-refused-unheard = No form is close enough to obey.
 ks-flood-directive-cooldown = The hive has only just heard your last directive. Try again in a moment.
@@ -34,4 +34,4 @@ ks-flood-place-deadline = You have { $seconds } { $seconds ->
     [one] second
    *[other] seconds
 } left to take root, or a place will be chosen for you.
-ks-flood-succession-open = The hive has no overseer. You can take its place.
+ks-flood-succession-open = The hive has no rooted mind. You can take its place.

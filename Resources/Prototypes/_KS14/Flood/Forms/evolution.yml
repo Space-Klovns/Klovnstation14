@@ -1,7 +1,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveConstructor
-  name: Evolve into a constructor
+  name: Evolve into a flesh shaper
   description: Reshape this body into a builder of the nest.
   components:
   - type: Action
@@ -16,7 +16,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveCarrier
-  name: Evolve into a carrier
+  name: Evolve into a bloated bladder
   description: Swell this body into a living vessel for the swarm.
   components:
   - type: Action
@@ -31,7 +31,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveStalker
-  name: Evolve into a stalker
+  name: Evolve into a wiry loper
   description: Once the hive has grown, shed bulk on its biomass to become a swift hunter.
   components:
   - type: Action
@@ -48,7 +48,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveVanguard
-  name: Evolve into a vanguard
+  name: Evolve into a lumbering bulwark
   description: Once the hive has matured, feed on its biomass to become a hulking defender.
   components:
   - type: Action
@@ -65,8 +65,8 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveOverseer
-  name: Become the overseer
-  description: Take up the leadership of a hive that has lost its overseer.
+  name: Become the rooted mind
+  description: Take up the leadership of a hive that has lost its rooted mind.
   components:
   - type: Action
     useDelay: 30

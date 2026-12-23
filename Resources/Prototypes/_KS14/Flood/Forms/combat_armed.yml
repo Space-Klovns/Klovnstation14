@@ -1,7 +1,7 @@
 - type: entity
   parent: KsBaseFloodCombat
   id: KsFloodArmed
-  suffix: Armed
+  suffix: Combat Form, Armed
   components:
   - type: ActionGrant
     actions:
@@ -19,7 +19,7 @@
 - type: entity
   parent: KsBaseFloodCombat
   id: KsFloodRocket
-  suffix: Rocket
+  suffix: Combat Form, Rocket
   components:
   - type: Loadout
     prototypes: [ KsFloodRocketGear ]

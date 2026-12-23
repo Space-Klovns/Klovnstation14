@@ -1,8 +1,9 @@
 - type: entity
   parent: [ KsBaseFloodSporous, KsBaseFloodPlayable ]
   id: KsFloodCarrier
-  name: Flood carrier
-  description: A swollen, lumbering sac teeming with parasites.
+  name: bloated bladder
+  suffix: Carrier
+  description: Stretched, lumbering flesh teeming with parasites.
   components:
   - type: Sprite
     sprite: _KS14/Flood/carrier.rsi

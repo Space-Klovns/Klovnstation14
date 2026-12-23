@@ -1,10 +1,10 @@
 # Resources\Prototypes\_KS14\Flood\Forms\combat_armed.yml
-ent-KsFloodArmed = боевая форма Потопа
-    .suffix = вооружённая
+ent-KsFloodArmed = дёрганая марионетка
+    .suffix = боевая форма, вооружённая
     .desc = { ent-KsBaseFloodCombat.desc }
     .gender = female
-ent-KsFloodRocket = боевая форма Потопа
-    .suffix = ракетчик
+ent-KsFloodRocket = дёрганая марионетка
+    .suffix = боевая форма, ракетчик
     .desc = { ent-KsBaseFloodCombat.desc }
     .gender = female
 ent-KsFloodLauncher = оплетённая жилами ракетная установка

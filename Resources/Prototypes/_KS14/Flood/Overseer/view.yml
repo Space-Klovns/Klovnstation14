@@ -12,7 +12,7 @@
   parent: KsBaseFloodHidden
   id: KsFloodView
   categories: [ HideSpawnMenu, DoNotMap ]
-  name: Flood overseer view
+  name: rooted mind's sight
   description: The wandering sight of the hive.
   components:
   - type: Eye
@@ -28,7 +28,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionView
-  name: Toggle overseer view
+  name: Toggle the mind's sight
   description: Send your sight out across the biomass while your body stays behind, or call it back.
   components:
   - type: Action

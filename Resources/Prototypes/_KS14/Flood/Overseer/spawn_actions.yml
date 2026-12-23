@@ -1,7 +1,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionSpawnInfector
-  name: Spawn an infector
+  name: Spawn a skittering sac
   description: Bud off a small parasite to seek out hosts.
   components:
   - type: Action
@@ -23,8 +23,8 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionSpawnConstructor
-  name: Spawn a constructor
-  description: Shape a new builder to tend the nest.
+  name: Spawn a flesh shaper
+  description: Shape a new flesh shaper to tend the nest.
   components:
   - type: Action
     useDelay: 180

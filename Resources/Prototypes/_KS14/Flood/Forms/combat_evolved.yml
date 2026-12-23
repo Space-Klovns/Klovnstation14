@@ -1,8 +1,9 @@
 - type: entity
   parent: KsFloodCombatPlayable
   id: KsFloodStalker
-  name: Flood stalker
-  description: A lean, wiry combat form that runs its prey down.
+  name: wiry loper
+  suffix: Stalker
+  description: A lean puppet that runs its prey down.
   components:
   - type: Sprite
     scale: 0.9,0.9
@@ -27,8 +28,9 @@
 - type: entity
   parent: KsFloodCombatPlayable
   id: KsFloodVanguard
-  name: Flood vanguard
-  description: A bloated, heavy combat form that shields the hive with its bulk.
+  name: lumbering bulwark
+  suffix: Vanguard
+  description: A bloated, heavy puppet that shields the hive with its bulk.
   components:
   - type: Sprite
     scale: 1.15,1.15

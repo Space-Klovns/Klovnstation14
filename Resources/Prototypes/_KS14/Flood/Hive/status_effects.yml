@@ -10,7 +10,7 @@
   parent: MobStatusEffectDebuff
   id: KsFloodRecoil
   name: hive recoil
-  description: The hive reels from the loss of its overseer.
+  description: The hive reels from the loss of its rooted mind.
   components:
   - type: StatusEffect
     whitelist:

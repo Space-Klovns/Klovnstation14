@@ -19,6 +19,22 @@ Code is in `Content.{Shared,Server,Client}/_KS14/Flood/`, grouped by feature:
 
 Tests are in `Content.IntegrationTests/Tests/_KS14/Flood/`.
 
+## Names
+
+Players read diegetic names; code, prototype ids and admin spawn-menu suffixes use the designations. The guidebook pairs the two.
+
+| Designation | Player-facing name |
+| --- | --- |
+| Infector | skittering sac |
+| Carrier | bloated bladder |
+| Constructor | flesh shaper |
+| Combat form | lurching puppet |
+| Stalker | wiry loper |
+| Vanguard | lumbering bulwark |
+| Juggernaut | corpse colossus |
+| Overseer | rooted mind |
+| Scout | drifting presence |
+
 ## Feedback
 
 Every Flood sound is made with `KsFloodSounds`, or `variation: 0.125` in YAML, so that it varies noticeably in pitch. Forms and structures answer a hit with wet squelches and a puff of spores (`KsImpactSurface` material `KsFloodFlesh`, shots only), and forms bleed ichor. Order cues go only to the overseer and the Flood players around it.

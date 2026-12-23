@@ -1,7 +1,8 @@
 - type: entity
   parent: [ KsBaseFloodForm, KsBaseFloodPlayable ]
   id: KsFloodConstructor
-  name: Flood constructor
+  name: flesh shaper
+  suffix: Constructor
   description: A misshapen form that shapes flesh into the walls of the nest.
   components:
   - type: Sprite

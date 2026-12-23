@@ -1,7 +1,8 @@
 - type: entity
   parent: KsBaseFloodForm
   id: KsFloodJuggernaut
-  name: Flood juggernaut
+  name: corpse colossus
+  suffix: Juggernaut
   description: A mountain of fused corpses that smashes its way forward.
   components:
   - type: Sprite

@@ -1,8 +1,9 @@
 # Resources\Prototypes\_KS14\Flood\Infection\infector.yml
-ent-KsFloodInfector = заразитель Потопа
-    .desc = Юркий мешочек щупалец, рыщущий в поисках тела.
+ent-KsFloodInfector = юркий мешочек
+    .suffix = заразитель
+    .desc = Дрожащий клубок щупалец, рыщущий в поисках тела.
     .gender = male
-ent-KsFloodActionReanimate = Оживить боевую форму
-    .desc = Отдайте себя павшей боевой форме, чтобы она восстала вновь.
-ent-KsFloodActionResist = Сбросить заразителя
+ent-KsFloodActionReanimate = Оживить марионетку
+    .desc = Отдайте себя павшей марионетке, чтобы она восстала вновь.
+ent-KsFloodActionResist = Сбросить мешочек
     .desc = Сорвите паразита с тела, пока он не закрепился.
