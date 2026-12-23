@@ -454,7 +454,7 @@ namespace Content.Server.Power.Pow3r
 
         private record struct UpdateNetworkJob : IParallelRobustJob
         {
-            public int BatchSize => 4;
+            public int BatchSize => 64; // KS14: 4 -> 64, a work item per 4 networks cost more than solving them
 
             public BatteryRampPegSolver Solver;
             public PowerState State;
