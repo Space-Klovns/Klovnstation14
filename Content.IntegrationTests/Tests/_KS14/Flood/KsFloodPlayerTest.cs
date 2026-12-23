@@ -14,6 +14,7 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
+using Content.Shared.GameTicking;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -89,17 +90,17 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         });
     }
 
-    private int CountHeard(string path)
+    private HashSet<EntityUid> Heard(string path)
     {
-        var count = 0;
+        var heard = new HashSet<EntityUid>();
         var query = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
-        while (query.MoveNext(out _, out var audioComponent))
+        while (query.MoveNext(out var uid, out var audioComponent))
         {
             if (audioComponent.FileName == path)
-                count++;
+                heard.Add(uid);
         }
 
-        return count;
+        return heard;
     }
 
     // A constructor in a hive with no overseer is also offered leadership, which must not sound like joining.
@@ -118,7 +119,50 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         });
         await RunTicks(5);
 
-        await Client.WaitAssertion(() => Assert.That(CountHeard(JoinSound), Is.EqualTo(1)));
+        await Client.WaitAssertion(() => Assert.That(Heard(JoinSound), Has.Count.EqualTo(1)));
+    }
+
+    // A player who dies and takes another Flood ghost role gets a new mind with it.
+    [Test]
+    public async Task JoiningAgainInTheSameRoundIsQuiet()
+    {
+        await Server.WaitPost(() => GiveMind());
+        await RunTicks(10);
+        await AssertJoinHeard(times: 1, "The player's first time was not announced.");
+        await AssertJoinHeard(times: 0, "The player was told again as they took another Flood body.");
+
+        await Server.WaitPost(() => SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent()));
+        await AssertJoinHeard(times: 1, "The next round did not announce it again.");
+    }
+
+    // Puts the player in a new Flood body with a new mind, as a ghost role does.
+    private async Task AssertJoinHeard(int times, string message)
+    {
+        var lines = 0;
+        var sounds = new HashSet<EntityUid>();
+        await Client.WaitPost(() =>
+        {
+            lines = CEntMan.System<KsChatLineSystem>().LinesReceived;
+            sounds = Heard(JoinSound);
+        });
+
+        await Server.WaitPost(() =>
+        {
+            var minds = SEntMan.System<SharedMindSystem>();
+            var form = SEntMan.SpawnAtPosition(Combat, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.RemoveComponent<HTNComponent>(form);
+            minds.TransferTo(minds.CreateMind(ServerSession.UserId), form);
+        });
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CEntMan.System<KsChatLineSystem>().LinesReceived - lines, Is.EqualTo(times), $"Greeting: {message}");
+                Assert.That(Heard(JoinSound).Except(sounds).Count(), Is.EqualTo(times), $"Sound: {message}");
+            });
+        });
     }
 
     [Test]

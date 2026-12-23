@@ -1,4 +1,5 @@
 using Content.Server._KS14.ChatLine;
+using Content.Server._KS14.FirstTime;
 using Content.Server.GameTicking;
 using Content.Server.Objectives.Systems;
 using Content.Server.Roles;
@@ -23,6 +24,7 @@ namespace Content.Server._KS14.Flood.Hive;
 public sealed partial class KsFloodObjectiveSystem : EntitySystem
 {
     [Dependency] private KsChatLineSystem _chatLineSystem = default!;
+    [Dependency] private KsFirstTimeSystem _firstTimeSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private NumberObjectiveSystem _numberObjectiveSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
@@ -32,6 +34,8 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
     private static readonly EntProtoId MindRole = "KsMindRoleFlood";
     private static readonly EntProtoId SpreadObjective = "KsFloodSpreadObjective";
     private static readonly SoundSpecifier JoinSound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
+
+    private const string JoinedKey = "ks-flood-joined";
 
     private readonly List<(EntityUid MindUid, EntityUid BodyUid, bool Joining)> _joining = new();
 
@@ -57,7 +61,10 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMindAdded(Entity<KsFloodFormComponent> entity, ref MindAddedMessage args)
     {
-        var joining = !_roleSystem.MindHasRole<KsFloodRoleComponent>(args.Mind);
+        // Once a round for each player: every Flood ghost role they take comes with a new mind.
+        var joining = !_roleSystem.MindHasRole<KsFloodRoleComponent>(args.Mind) &&
+                      args.Mind.Comp.UserId is { } userId &&
+                      _firstTimeSystem.TryClaim(userId, JoinedKey);
 
         // GhostRoleSystem grants its roles after TransferTo, so granting here would give a ghost two Flood roles.
         _joining.Add((args.Mind.Owner, entity.Owner, joining));
