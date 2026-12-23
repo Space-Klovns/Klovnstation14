@@ -29,7 +29,7 @@ python Tools/_KS14/airlock_sprites.py
 python Tools/_KS14/validate_rsis.py Resources/Textures/_KS14/Structures/Doors
 ```
 
-The script rewrites only the animated states (`opening`, `closing`, `open`, the moving `*_unlit` lights and `panel_*`)
+The script rewrites only the animated states (`opening`, `closing`, `open`, the moving `*_unlit` lights, `deny_unlit` and `panel_*`)
 of the RSIs that are already there. Everything else in them was copied from upstream once: if upstream changes a still
 state, copy it over by hand. A new upstream door needs its RSI copied into the folder, overlays moved to an effects RSI,
 an entry in `airlock_effects.yml` and one in the script.
@@ -147,4 +147,4 @@ upstream merge shows up. No test can tell whether an animation looks right.
 ## Merging upstream
 
 Upstream's airlock and firelock prototypes are edited in place with `# KS14` markers, so a change there conflicts
-instead of being silently overridden. `DoorSystem`, `AirlockSystem` and `FirelockSystem` on the client, and `AirlockComponent`, carry small marked edits too.
+instead of being silently overridden. `DoorSystem`, `AirlockSystem` and `FirelockSystem` on the client carry small marked edits too.

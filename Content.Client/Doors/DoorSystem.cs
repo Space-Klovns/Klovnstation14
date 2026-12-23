@@ -175,6 +175,11 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                     return;
 
+                // KS14 start: the same, for a door reopened before its closing animation has ended
+                if (_animationSystem.HasRunningAnimation(entity, DoorComponent.CloseKey))
+                    _animationSystem.Stop(entity, null, DoorComponent.CloseKey);
+                // KS14 end
+
                 _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.OpenKey);
 
                 return;

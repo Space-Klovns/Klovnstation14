@@ -32,12 +32,32 @@ public sealed class KsAirlockSpritesTest : GameTest
         "/Textures/_KS14/Structures/Doors/Destiny/",
     ];
 
-    private readonly EntProtoId _airlock = "Airlock";
-    private readonly EntProtoId _firelock = "Firelock";
+    private static readonly EntProtoId Airlock = "Airlock";
+    private static readonly EntProtoId AirlockCargo = "AirlockCargo";
+    private static readonly EntProtoId AirlockGlass = "AirlockGlass";
+    private static readonly EntProtoId AirlockCargoGlass = "AirlockCargoGlass";
+    private static readonly EntProtoId AirlockLabs = "AirlockLabs";
+    private static readonly EntProtoId DestinyAirlock = "KsAirlockDestiny";
+    private static readonly EntProtoId DestinyCommandAltAirlock = "KsAirlockDestinyCommandAlt";
+    private static readonly EntProtoId Firelock = "Firelock";
 
-    private readonly ProtoId<PaintableGroupCategoryPrototype> _airlockCategory = "Airlocks";
-    private readonly ProtoId<PaintableGroupPrototype> _upstreamGroup = "AirlockStandard";
-    private readonly ProtoId<PaintableGroupPrototype> _destinyGroup = "KsAirlockDestiny";
+    private static readonly ProtoId<PaintableGroupCategoryPrototype> AirlockCategory = "Airlocks";
+    private static readonly ProtoId<PaintableGroupPrototype> UpstreamGroup = "AirlockStandard";
+    private static readonly ProtoId<PaintableGroupPrototype> DestinyGroup = "KsAirlockDestiny";
+
+    private static IEnumerable<TestCaseData> PaintingCases()
+    {
+        yield return new TestCaseData(AirlockGlass, AirlockCargoGlass, "/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi");
+        yield return new TestCaseData(DestinyAirlock, DestinyCommandAltAirlock, "/Textures/_KS14/Structures/Doors/Destiny/Standard/command_alt.rsi");
+        yield return new TestCaseData(AirlockLabs, Airlock, "/Textures/_KS14/Structures/Doors/Airlocks/Standard/basic.rsi");
+        yield return new TestCaseData(AirlockLabs, AirlockCargo, "/Textures/_KS14/Structures/Doors/Airlocks/Standard/cargo.rsi");
+    }
+
+    private static IEnumerable<TestCaseData> IdleCases()
+    {
+        yield return new TestCaseData(AirlockLabs);
+        yield return new TestCaseData(DestinyAirlock);
+    }
 
     public override PoolSettings PoolSettings => new() { Connected = true };
 
@@ -110,7 +130,7 @@ public sealed class KsAirlockSpritesTest : GameTest
         var testMap = await Pair.CreateTestMap();
 
         var uid = EntityUid.Invalid;
-        await server.WaitPost(() => uid = SEntMan.SpawnEntity(_airlock, testMap.GridCoords));
+        await server.WaitPost(() => uid = SEntMan.SpawnEntity(Airlock, testMap.GridCoords));
         await Pair.RunTicksSync(5);
 
         var doorComponent = SEntMan.GetComponent<DoorComponent>(uid);
@@ -141,15 +161,60 @@ public sealed class KsAirlockSpritesTest : GameTest
     }
 
     /// <summary>
+    ///     A door may be closed before its closing animation has ended, which must not fight the opening one.
+    /// </summary>
+    [Test]
+    public async Task OpeningStopsALongerClosingAnimation()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var testMap = await Pair.CreateTestMap();
+
+        var uid = EntityUid.Invalid;
+        await server.WaitPost(() =>
+        {
+            uid = SEntMan.SpawnEntity(Airlock, testMap.GridCoords);
+            server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
+        });
+        await Pair.RunTicksSync(5);
+
+        var doorComponent = SEntMan.GetComponent<DoorComponent>(uid);
+        var closed = doorComponent.CloseTimeOne + doorComponent.CloseTimeTwo;
+        Assert.That(doorComponent.ClosingAnimationTime, Is.GreaterThan(closed),
+            "This test needs a door whose closing animation outlasts its closing");
+
+        var tickRate = server.ResolveDependency<IGameTiming>().TickRate;
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartOpening(uid));
+        await Pair.RunTicksSync((int)((doorComponent.OpeningAnimationTime.TotalSeconds + 0.5) * tickRate));
+
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartClosing(uid));
+        // Halfway between the door being closed and its animation ending.
+        var wait = closed + (doorComponent.ClosingAnimationTime - closed) / 2;
+        await Pair.RunTicksSync((int)(wait.TotalSeconds * tickRate));
+
+        await client.WaitAssertion(() => Assert.That(
+            client.System<AnimationPlayerSystem>().HasRunningAnimation(ToClientUid(uid), DoorComponent.CloseKey),
+            "The closing animation should still be running"));
+
+        await server.WaitPost(() => server.System<SharedDoorSystem>().StartOpening(uid));
+        await Pair.RunTicksSync(5);
+
+        await client.WaitAssertion(() =>
+        {
+            var animationPlayerSystem = client.System<AnimationPlayerSystem>();
+            var clientUid = ToClientUid(uid);
+            Assert.That(animationPlayerSystem.HasRunningAnimation(clientUid, DoorComponent.OpenKey));
+            Assert.That(animationPlayerSystem.HasRunningAnimation(clientUid, DoorComponent.CloseKey), Is.False,
+                "The closing animation is still drawing over the opening one");
+        });
+    }
+
+    /// <summary>
     ///     Spray painting only changes the door's RSI, so the effects have to be pointed again. The painted door must
     ///     then open and close without asking its new art for a state it lacks.
     /// </summary>
-    [Test]
-    [TestCase("AirlockGlass", "AirlockCargoGlass", "/Textures/_KS14/Structures/Doors/Airlocks/Glass/cargo.rsi")]
-    [TestCase("KsAirlockDestiny", "KsAirlockDestinyCommandAlt", "/Textures/_KS14/Structures/Doors/Destiny/Standard/command_alt.rsi")]
-    [TestCase("AirlockLabs", "Airlock", "/Textures/_KS14/Structures/Doors/Airlocks/Standard/basic.rsi")]
-    [TestCase("AirlockLabs", "AirlockCargo", "/Textures/_KS14/Structures/Doors/Airlocks/Standard/cargo.rsi")]
-    public async Task PaintingADoorChangesItsEffects(string airlock, string style, string styleRsi)
+    [TestCaseSource(nameof(PaintingCases))]
+    public async Task PaintingADoorChangesItsEffects(EntProtoId airlock, EntProtoId style, string styleRsi)
     {
         var server = Pair.Server;
         var client = Pair.Client;
@@ -171,11 +236,11 @@ public sealed class KsAirlockSpritesTest : GameTest
         var resourceCache = client.ResolveDependency<IResourceCache>();
         await client.WaitPost(() =>
         {
-            Assert.That(prototypeManager.Index<EntityPrototype>(style).TryGetComponent<SpriteComponent>(out var styleSprite, CEntMan.ComponentFactory));
+            Assert.That(prototypeManager.Index<EntityPrototype>(style.Id).TryGetComponent<SpriteComponent>(out var styleSprite, CEntMan.ComponentFactory));
             client.System<SpriteSystem>().SetBaseRsi((EntityUid.Invalid, styleSprite), resourceCache.GetResource<RSIResource>(styleRsi).RSI);
         });
 
-        await server.WaitPost(() => server.System<SharedAppearanceSystem>().SetData(uid, PaintableVisuals.Prototype, style));
+        await server.WaitPost(() => server.System<SharedAppearanceSystem>().SetData(uid, PaintableVisuals.Prototype, style.Id));
         await Pair.RunTicksSync(5);
         await client.WaitAssertion(() =>
         {
@@ -211,7 +276,7 @@ public sealed class KsAirlockSpritesTest : GameTest
         var uid = EntityUid.Invalid;
         await server.WaitPost(() =>
         {
-            uid = SEntMan.SpawnEntity(firelock ? _firelock : _airlock, testMap.GridCoords);
+            uid = SEntMan.SpawnEntity(firelock ? Firelock : Airlock, testMap.GridCoords);
             server.System<SharedPowerReceiverSystem>().SetNeedsPower(uid, false);
         });
         await Pair.RunTicksSync(5);
@@ -255,10 +320,8 @@ public sealed class KsAirlockSpritesTest : GameTest
     /// <summary>
     ///     Nothing about an idle door is worth a light, whether it is closed or open.
     /// </summary>
-    [Test]
-    [TestCase("AirlockLabs")]
-    [TestCase("KsAirlockDestiny")]
-    public async Task IdleDoorShowsNoLights(string airlock)
+    [TestCaseSource(nameof(IdleCases))]
+    public async Task IdleDoorShowsNoLights(EntProtoId airlock)
     {
         var server = Pair.Server;
         var client = Pair.Client;
@@ -302,9 +365,9 @@ public sealed class KsAirlockSpritesTest : GameTest
         var server = Pair.Server;
         await server.WaitAssertion(() =>
         {
-            var groups = server.ResolveDependency<IPrototypeManager>().Index(_airlockCategory).Groups;
-            Assert.That(groups, Does.Contain(_upstreamGroup));
-            Assert.That(groups, Does.Contain(_destinyGroup));
+            var groups = server.ResolveDependency<IPrototypeManager>().Index(AirlockCategory).Groups;
+            Assert.That(groups, Does.Contain(UpstreamGroup));
+            Assert.That(groups, Does.Contain(DestinyGroup));
         });
     }
 

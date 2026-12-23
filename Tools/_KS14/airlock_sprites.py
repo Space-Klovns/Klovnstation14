@@ -668,7 +668,8 @@ def build(door: Door) -> tuple[dict, dict]:
             if len(over) != len(pictures):  # lights that don't move, under a panel that doesn't
                 over = effects["panel_open"][0][:1] * len(pictures)
             cut = [without_halo(picture, wire) for picture, wire in zip(pictures, over, strict=True)]
-            if any((a != b).any() for a, b in zip(cut, pictures)):
+            # Written even if nothing was cut, or an earlier run's cut would stay.
+            if state == "deny_unlit" or any((a != b).any() for a, b in zip(cut, pictures)):
                 effects[state] = (cut, seconds)
 
     return outputs, effects

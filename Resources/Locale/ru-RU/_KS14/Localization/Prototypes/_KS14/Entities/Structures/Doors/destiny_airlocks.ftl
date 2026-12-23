@@ -63,7 +63,7 @@ ent-KsAirlockDestinyToxinsAlt = шлюз
     .desc = Он открывается, он закрывается и он может вас раздавить.
     .suffix = Destiny, Токсины, другой вид
 
-ent-KsAirlockDestinyMaint = шлюз
+ent-KsAirlockDestinyMaint = Техобслуживание
     .desc = Он открывается, он закрывается и он может вас раздавить.
     .suffix = Destiny, Технический
 

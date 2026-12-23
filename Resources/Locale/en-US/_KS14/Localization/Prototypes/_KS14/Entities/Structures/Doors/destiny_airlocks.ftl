@@ -63,7 +63,7 @@ ent-KsAirlockDestinyToxinsAlt = airlock
     .desc = It opens, it closes, and maybe crushes you.
     .suffix = Destiny, Toxins, Alt
 
-ent-KsAirlockDestinyMaint = airlock
+ent-KsAirlockDestinyMaint = maintenance access
     .desc = It opens, it closes, and maybe crushes you.
     .suffix = Destiny, Maintenance
 
