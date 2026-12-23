@@ -181,6 +181,12 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-latched"), host, host);
         }
 
+        else if (!MobStateSystem.IsAlive(host))
+        {
+            // Only a host that is up can resist. A revived one gets the action back here.
+            RemoveResistAction(host);
+        }
+
         StopConverting(entity, host);
         if (isDead)
         {

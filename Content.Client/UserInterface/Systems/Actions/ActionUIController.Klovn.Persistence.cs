@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using Content.Client._KS14.Actions;
+using Content.Shared._KS14.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared._KS14.CCVar;
 using Robust.Client;
@@ -499,6 +500,10 @@ public sealed partial class ActionUIController
         var occurrences = new Dictionary<(string ActionPrototype, string? ProviderPrototype), int>();
         foreach (var action in sortedActions)
         {
+            // Without an identity, an action is never saved, and so always joins at the end of the bar.
+            if (EntityManager.HasComponent<KsActionBarUnsavedComponent>(action.Owner))
+                continue;
+
             if (!EntityManager.TryGetComponent<MetaDataComponent>(action.Owner, out var actionMetadata) ||
                 actionMetadata.EntityPrototype?.ID is not { } actionPrototype)
             {

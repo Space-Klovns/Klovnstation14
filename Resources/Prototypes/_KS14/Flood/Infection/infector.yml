@@ -150,8 +150,10 @@
   description: Tear the parasite off your body before it takes hold.
   components:
   - type: Action
+    priority: 100 # After every other action, so that it moves none of them.
     icon:
       sprite: _KS14/Flood/actions.rsi
       state: shake_off
+  - type: KsActionBarUnsaved
   - type: InstantAction
     event: !type:KsFloodResistActionEvent

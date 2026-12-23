@@ -70,9 +70,11 @@
   components:
   - type: Action
     useDelay: 30
+    priority: 100 # After every other action, so that it moves none of them.
     icon:
       sprite: _KS14/Flood/actions.rsi
       state: evolve_overseer
+  - type: KsActionBarUnsaved
   - type: InstantAction
     event: !type:KsFloodEvolveActionEvent
       prototype: KsFloodOverseer
