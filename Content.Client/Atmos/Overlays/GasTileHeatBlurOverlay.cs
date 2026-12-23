@@ -90,6 +90,14 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
         if (args.MapId == MapId.Nullspace)
             return false;
 
+        // KS14 start: nothing hot in view, which is nearly always, costs no render target pass. The rest is a method of
+        //      its own so that its closure isn't allocated then either.
+        return KsAnyDistortion(args.MapId, args.WorldAABB, args.WorldBounds) && KsRenderDistortion(args);
+    }
+
+    private bool KsRenderDistortion(in OverlayDrawArgs args)
+    {
+        // KS14 end
         var res = _resources.GetForViewport(args.Viewport, static _ => new CachedResources());
 
         var target = args.Viewport.RenderTarget;
@@ -132,8 +140,7 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
         args.WorldHandle.RenderInRenderTarget(res.HeatTarget,
             () =>
             {
-                _intersectingGrids.Clear();
-                _maps.FindGridsIntersecting(mapId, worldAABB, ref _intersectingGrids);
+                /* _intersectingGrids is filled by KsAnyDistortion */ // KS14
                 foreach (var grid in _intersectingGrids)
                 {
                     if (!overlayQuery.TryGetComponent(grid.Owner, out var comp))
@@ -212,6 +219,50 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
 
         return true;
     }
+
+    // KS14 start
+    /// <summary>
+    ///     Whether any tile in view is hot enough to distort. Fills <see cref="_intersectingGrids"/>.
+    /// </summary>
+    private bool KsAnyDistortion(MapId mapId, Box2 worldAabb, Box2Rotated worldBounds)
+    {
+        _intersectingGrids.Clear();
+        _maps.FindGridsIntersecting(mapId, worldAabb, ref _intersectingGrids);
+
+        var fadeSystem = _entManager.System<GasTileOverlaySystem>();
+        foreach (var grid in _intersectingGrids)
+        {
+            if (!_entManager.TryGetComponent<GasTileOverlayComponent>(grid.Owner, out var comp))
+                continue;
+
+            var floatBounds = _xformSys.GetInvWorldMatrix(grid.Owner).TransformBox(worldBounds).Enlarged(grid.Comp.TileSize);
+            var localBounds = new Box2i(
+                (int)MathF.Floor(floatBounds.Left),
+                (int)MathF.Floor(floatBounds.Bottom),
+                (int)MathF.Ceiling(floatBounds.Right),
+                (int)MathF.Ceiling(floatBounds.Top));
+
+            foreach (var chunk in comp.Chunks.Values)
+            {
+                var origin = chunk.Origin;
+                if (origin.X > localBounds.Right || origin.X + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Left ||
+                    origin.Y > localBounds.Top || origin.Y + SharedGasTileOverlaySystem.ChunkSize <= localBounds.Bottom)
+                    continue;
+
+                var fade = fadeSystem.KsGetFade(chunk);
+                var enumerator = new GasChunkEnumerator(chunk);
+                while (enumerator.MoveNext(out var tileGas))
+                {
+                    if (GetHeatDistortionStrength(fade?.Temperature(enumerator.X + enumerator.Y * SharedGasTileOverlaySystem.ChunkSize, tileGas.ByteGasTemperature) ?? tileGas.ByteGasTemperature) > 0f &&
+                        localBounds.Contains(origin + (enumerator.X, enumerator.Y)))
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+    // KS14 end
 
     protected override void Draw(in OverlayDrawArgs args)
     {
