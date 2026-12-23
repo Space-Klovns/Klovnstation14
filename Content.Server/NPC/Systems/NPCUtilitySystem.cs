@@ -533,10 +533,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 }
             case NearbyHostilesQuery:
                 {
-                    foreach (var ent in _npcFaction.GetNearbyHostiles(owner, vision))
-                    {
-                        entities.Add(ent);
-                    }
+                    _npcFaction.KsAddNearbyHostiles(owner, vision, entities); // KS14: without the enumerator chain
                     break;
                 }
             default:
