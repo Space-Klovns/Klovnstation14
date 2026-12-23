@@ -4,8 +4,8 @@ Reads the `wall` state of `Resources/Textures/_KS14/Flood/wall.rsi` and the `mem
 
 - `wall.rsi`: the smoothing states, next to the `wall` state, which is left as it is. The variants move, shrink or
   leave out the pale growth on the wall.
-- `reinforced_wall.rsi`: spore sacs that swell and puff, on dark flesh under veins that branch like a leaf's, clasped by
-  a toothed rim of bone. Drawn from scratch, with the wall's frame count but a slower loop.
+- `reinforced_wall.rsi`: spore sacs that swell and puff, over a dark film with a net of threads and a few veins, a
+  little like a leaf's, clasped by a toothed rim of bone. Drawn from scratch, with the wall's frame count but a slower loop.
 - `veined_flesh.rsi`: an earlier reinforced wall, cords of muscle under red veins that pulse. Not used by the Flood.
 - `window.rsi`: the membrane, clouded over and framed in the wall's flesh.
 
@@ -66,45 +66,90 @@ BRANCHES = [
 PULSE = 0.55  # How much wider a thick vein is, in pixels, where the pulse passes.
 LIGHT = (-0.5, -0.62, 0.6)  # Towards the light: up and to the left, out of the wall.
 
-# The reinforced wall is drawn like the veined one, but for these. Its veins are a midrib and the ribs that leave it to
-# either side, with a fine net between them.
-LEAF = [(50, 38, 20), (76, 59, 28), (100, 80, 37), (125, 102, 49), (152, 129, 70)]
-NET = (118, 97, 52)
-MIDRIB = [(0, 7, 1.8), (7, 10.8, 1.6), (13, 18.5, 2.0), (22, 26.5, 1.9)]
-RIBS = [
-    [(7, 10.8, 1.2), (13, 11.4, 1.0), (20, 10, 0.8), (26, 8.7, 0.6)],
-    [(22, 26.5, 1.2), (28, 27, 1.0), (34, 25.4, 0.8), (40, 23.2, 0.6)],
-    [(13, 18.5, 1.2), (14.2, 25, 1.0), (13, 32, 0.8), (12.6, 38, 0.6)],
-    [(2.5, 8.2, 1.1), (3.6, 15, 0.9), (2.4, 21, 0.75), (1.9, 26, 0.6)],
+# The reinforced wall is drawn like the veined one, but for these. Its veins are few and wander, with a net between them.
+LEAF = [(50, 38, 20), (75, 58, 28), (98, 79, 37), (121, 99, 48), (146, 123, 66)]
+NET = [(68, 54, 28), (88, 71, 37), (110, 91, 48)]
+FILM = [(29, 21, 14), (38, 28, 18), (47, 36, 21), (57, 44, 25), (68, 53, 30)]  # What the net is stretched over.
+# Where veins cross the border of the tile, the same in every variant: two over its sides, two over its top and bottom.
+CROSSINGS = [
+    [(-4, 8.6, 1.2), (0, 12, 1.1), (4, 15, 1.2)],
+    [(23.6, -4, 1.1), (21, 0, 1.0), (18.6, 4, 1.1)],
+    [(-3, 27.8, 0.8), (0, 25.6, 0.75), (3, 23.6, 0.8)],
+    [(6, -3, 0.8), (7.4, 0, 0.7), (8.8, 3, 0.8)],
+]
+# The veins of each variant, from one crossing to another. Each variant joins other crossings, so that across a stretch
+# of wall they wander instead of making the same stripe on every tile.
+ROUTES = [
+    [
+        [(4, 15, 1.2), (9, 17.4, 1.4), (14, 18, 1.6), (19, 22, 1.6), (23.6, 28, 1.1)],
+        [(18.6, 4, 1.1), (20.6, 8, 1.1), (24, 11.4, 1.0), (28, 8.6, 1.2)],
+        [(8.8, 3, 0.8), (10.4, 9, 0.8), (9, 17.4, 0.9)],
+        [(3, 23.6, 0.8), (7, 25.6, 0.7), (6, 29, 0.8)],
+        [(19, 22, 1.0), (24, 23.6, 0.8), (29, 27.8, 0.8)],
+    ],
+    [
+        [(4, 15, 1.2), (10, 13, 1.3), (17, 14.6, 1.6), (23, 13, 1.4), (28, 8.6, 1.2)],
+        [(18.6, 4, 1.1), (16.4, 8, 1.0), (17, 14.6, 1.0)],
+        [(23, 13, 1.1), (24.4, 19, 1.0), (21.6, 24, 1.0), (23.6, 28, 1.1)],
+        [(3, 23.6, 0.8), (9, 22, 0.8), (13, 24.4, 0.7), (11.4, 28, 0.55)],
+        [(21.6, 24, 0.8), (25, 25.4, 0.7), (29, 27.8, 0.8)],
+        [(8.8, 3, 0.8), (6, 6.4, 0.7), (6.4, 10, 0.5)],
+        [(6, 29, 0.8), (7.4, 26, 0.6), (9, 22, 0.6)],
+    ],
+    [
+        [(18.6, 4, 1.1), (17.4, 9, 1.5), (13, 14, 1.7), (15, 21, 1.6), (19.6, 24.4, 1.4), (23.6, 28, 1.1)],
+        [(4, 15, 1.2), (8.6, 17, 1.1), (13, 14, 1.0)],
+        [(17.4, 9, 1.0), (22, 8, 0.9), (28, 8.6, 1.2)],
+        [(15, 21, 0.9), (21, 18.6, 0.8), (26, 21, 0.7), (29, 27.8, 0.8)],
+        [(3, 23.6, 0.8), (8, 23.6, 0.7), (9, 19.6, 0.5)],
+        [(8.8, 3, 0.8), (10, 6, 0.7), (17.4, 9, 0.6)],
+        [(6, 29, 0.8), (8, 26.6, 0.7), (8, 23.6, 0.6)],
+    ],
+    [
+        [(4, 15, 1.2), (9.4, 14, 1.5), (14, 8, 1.5), (18.6, 4, 1.1)],
+        [(23.6, 28, 1.1), (20, 23, 1.5), (23.4, 16.6, 1.5), (28, 8.6, 1.2)],
+        [(9.4, 14, 0.9), (12.4, 17.4, 0.9), (20, 23, 0.9)],
+        [(3, 23.6, 0.8), (8, 21.6, 0.8), (12.4, 17.4, 0.7)],
+        [(6, 29, 0.8), (11, 26.6, 0.7), (14.6, 28, 0.5)],
+        [(8.8, 3, 0.8), (7, 7, 0.7), (9.4, 14, 0.7)],
+        [(29, 27.8, 0.8), (25.6, 23.4, 0.6), (26, 20, 0.5)],
+    ],
 ]
 # The middles of the cells between the threads of the net.
-CELLS = [(2, 1), (9, 3), (16, 2), (23, 4), (29, 1), (5, 8), (13, 9), (20, 7), (27, 11), (1, 14), (9, 17), (16, 15), (22, 13),
-         (30, 18), (6, 23), (12, 24), (19, 19), (25, 18), (27, 24), (3, 28), (10, 30), (20, 26), (31, 25)]
+CELLS = [(4, 2), (12, 4), (18, 1), (26, 3), (7, 10), (15, 11), (21, 8), (29, 10), (2, 17), (10, 18), (18, 17), (25, 16),
+         (6, 24), (14, 25), (22, 23), (30, 23), (10, 30), (27, 29)]
+GRAINS = 0.5  # How many of the cells have a grain of spore in them, from 0 to 1.
+THREAD = 0.8  # How much further than the nearest cell the next one can be for a pixel between them to be a thread.
+STRAY = 6  # How far apart a cell in the middle of the tile can be between variants, in pixels.
 
 SAC = [(54, 40, 24), (86, 71, 38), (113, 95, 50), (139, 119, 66), (164, 144, 87), (192, 174, 118)]
-PORE = (44, 28, 20)
+PORE = (66, 46, 28)
 SPORES = [(218, 200, 140), (200, 179, 114), (174, 149, 86)]  # A puff, from fresh to nearly gone.
 
-# The spore sacs, as (x, y, radius). Those that reach over the border of the tile are in every variant.
-SACS = [(18.2, 1.4, 4.1), (22.6, 4.6, 2.7), (6.6, 2.6, 2.8), (30.4, 13.8, 2.9), (30.8, 30.4, 2.2)]
-INNER_SACS = [
-    [(21, 16.4, 4.6), (25.8, 20.2, 3.3), (25, 13.6, 2.2), (8, 22.4, 4.0), (6.4, 26.6, 2.1)],
-    [(22.6, 17.6, 4.3), (18.8, 15.2, 2.8), (26.6, 21.2, 2.4), (8.8, 24, 3.7), (7, 19.6, 2.5), (5.8, 26.4, 1.8)],
-    [(24, 18.6, 3.9), (19.8, 15.8, 3.4), (24.2, 13.8, 1.9), (7.4, 21.6, 3.2), (9, 25.4, 2.5)],
-    [(20.6, 16, 3.8), (25, 18.6, 3.6), (22.4, 20.8, 2.0), (8.4, 23.4, 4.3), (6.4, 18.8, 1.9)],
+# The spore sacs of each variant, as (x, y, radius). They stay off the border, or they would be on every tile.
+SACS = [
+    [(24.2, 21.6, 4.1), (26.8, 25.4, 2.4), (20.4, 18.8, 2.2), (6, 20.4, 3.6), (9.6, 22.8, 2.2), (4.4, 24, 1.5),
+     (13.6, 5.6, 2.8), (16.6, 7.6, 1.7), (15.6, 27.4, 1.9), (27, 5.4, 1.8)],
+    [(10, 14.8, 4.0), (13.8, 17.6, 2.7), (6.2, 16.6, 2.0), (26, 5.6, 2.8), (28.2, 8.4, 1.6), (22.8, 4.4, 1.6),
+     (17, 26, 2.8), (19.8, 24, 1.7), (27.4, 20, 2.4), (4.4, 5, 1.7)],
+    [(23, 15, 3.8), (26.6, 17.6, 2.6), (6.4, 8, 2.8), (9.4, 10.2, 1.8), (4.6, 11.4, 1.4), (20.6, 21.6, 1.9),
+     (11.4, 25.8, 3.0), (8.4, 23.8, 1.8), (27, 5.6, 2.2)],
+    [(15.4, 17, 4.1), (19, 19.6, 2.6), (14.8, 21.4, 2.1), (26.2, 25.8, 3.0), (23.4, 27.8, 1.6), (5.4, 18, 2.6),
+     (25, 6.4, 2.6), (22.4, 8.4, 1.6), (4.8, 4.8, 1.8), (11, 27.4, 1.6)],
 ]
-SHIFTS = [(0, 0), (2.4, -1.8), (-2.2, 1.6), (1.2, 2.4)]  # How far the middle of a variant is moved, veins and flesh alike.
+PUFF_STEP = 2  # Frames between the puffs of one variant and the next, so that a whole wall doesn't puff at once.
+SHIFTS = [(0, 0), (2.4, -1.8), (-2.2, 1.6), (1.2, 2.4)]  # How far the middle of a variant of the plain wall is moved.
 
-RIPE = 2.8  # Inner sacs of at least this radius have a pore, and puff once per loop. A puff has to stay inside the tile.
+RIPE = 2.9  # Sacs of at least this radius have a pore, and puff once per loop. A puff has to stay inside the tile.
 BREATH = {0: -0.6, 1: -0.45, 2: -0.3, 3: -0.15, 7: 0.25, 8: 0.45}  # Change of a ripe sac's radius by frames since its puff.
-PITS = [(-0.45, 0.25), (0.4, -0.3), (0.1, 0.45)]  # Dimples of a ripe sac, in radii.
-PUCKER = [(-1, 1), (0, 0)]  # The pixels of a closed pore, from its middle.
+PITS = [(-0.45, 0.3), (0.45, 0.1), (0.05, 0.55)]  # Dimples of a ripe sac, in radii.
+PUCKER = [(0, 0), (1, 0)]  # The pixels of a closed pore, from its middle.
 TEAR = [  # The pixels of an open one, by frames since the puff.
-    [(-2, 1), (-1, 1), (-1, 0), (0, 0), (1, 0), (1, -1)],
-    [(-1, 1), (-1, 0), (0, 0), (1, -1)],
-    [(-1, 1), (0, 0), (1, -1)],
+    [(-1, 0), (0, 0), (1, 0), (0, 1), (1, 1)],
+    [(0, 0), (1, 0), (0, 1)],
+    [(0, 0), (1, 0)],
 ]
-PUFF = [0.85, 0.8, 0.7, 0.6, 0.45, 0.3]  # How dense a puff is, by frames since it left the pore.
+PUFF = [0.6, 0.7, 0.65, 0.6, 0.45, 0.3]  # How dense a puff is, by frames since it left the pore.
 RISE = 1.3  # Pixels a puff rises per frame.
 REINFORCED_DELAY = 0.15  # Seconds per frame. Spores drift slower than the plain wall writhes.
 
@@ -215,17 +260,16 @@ def moved(x: float, y: float, variant: int) -> tuple:
     return x + SHIFTS[variant][0] * amount, y + SHIFTS[variant][1] * amount
 
 
-def draw_veins(phase: float, trunk: list, branches: list, pulse: float, variant: int = 0) -> list:
-    """For each pixel, None or the brightness of the vein there. The pulse is `phase` of the way along, from 0 to 1."""
-    lines = [(curve(trunk, closed=True), 0.0)]
-    lines += [(curve(points, closed=False), 0.2 * index) for index, points in enumerate(branches)]
+def draw_veins(phase: float, lines: list, pulse: float) -> list:
+    """For each pixel, None or the brightness of the vein there. The pulse is `phase` of the way along, from 0 to 1.
+
+    The lines are the samples of a curve, and how far ahead of the others the pulse is in it."""
     result = [[None] * SIZE for _ in range(SIZE)]
     heights = [[0.0] * SIZE for _ in range(SIZE)]
     for samples, delay in lines:
         for x, y, radius, along in samples:
             behind = (along + delay - phase) % 1
             beat = max(0.0, 1 - min(behind, 1 - behind) / 0.22)
-            x, y = moved(x, y, variant)
             radius += pulse * beat * min(1.0, radius / 2)
             for pixel_y in range(math.floor(y - radius), math.ceil(y + radius) + 1):
                 for pixel_x in range(math.floor(x - radius), math.ceil(x + radius) + 1):
@@ -276,7 +320,7 @@ def draw_veined(tile: list, x: int, y: int, distance: int, variant: int = 0, spo
         pixel = pick(BONE, value)
     else:
         colours, brightness = tile[y][x]
-        if colours is FLESH and distance < rim + 1.3:
+        if colours in (FLESH, FILM) and distance < rim + 1.3:
             brightness -= 0.25  # In the shadow of the rim.
         pixel = pick(colours, brightness)
 
@@ -286,32 +330,58 @@ def draw_veined(tile: list, x: int, y: int, distance: int, variant: int = 0, spo
     return pixel
 
 
-def flesh_and_veins(veins: list, ramp: list, variant: int = 0) -> list:
+def flesh_and_veins(veins: list) -> list:
     """For each pixel, the ramp it takes its colour from and its brightness."""
-    tile = [[(ramp, veins[y][x]) for x in range(SIZE)] for y in range(SIZE)]
+    tile = [[(VEIN, veins[y][x]) for x in range(SIZE)] for y in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
             if veins[y][x] is None:
-                shadow = veins[y - 1][x - 1] is not None or veins[y - 1][x] is not None
-                tile[y][x] = FLESH, muscle(*moved(x, y, variant)) - 0.2 * shadow
+                tile[y][x] = FLESH, muscle(x, y) - 0.2 * in_shadow(veins, x, y)
     return tile
 
 
-def draw_net(tile: list, variant: int) -> None:
-    """Draws the fine threads between the ribs, over the flesh only."""
-    cells = [moved(x, y, variant) for x, y in CELLS]
+def in_shadow(veins: list, x: int, y: int) -> bool:
+    return veins[y - 1][x - 1] is not None or veins[y - 1][x] is not None
 
-    def nearest(x: int, y: int) -> int:
-        def distance(index: int) -> float:
-            across, down = abs(x - cells[index][0]) % SIZE, abs(y - cells[index][1]) % SIZE
-            return min(across, SIZE - across) ** 2 + min(down, SIZE - down) ** 2
-        return min(range(len(cells)), key=distance)
 
+def film_and_veins(veins: list, variant: int) -> list:
+    """Like `flesh_and_veins`, but with a net of fine threads over a dark film between the veins."""
+    cells = []
+    for index, (x, y) in enumerate(CELLS):
+        inside = max(0.0, min(1.0, (min(x, y, SIZE - x, SIZE - y) - 9) / 3))
+        cells.append((x + STRAY * inside * (noise(index, variant) - 0.5), y + STRAY * inside * (noise(index, variant + 9) - 0.5)))
+
+    def nearest(x: float, y: float) -> tuple:
+        """The cell a pixel is in, and how much further the next one is."""
+        turn = 2 * math.pi / SIZE  # A little bent, as straight threads look like masonry.
+        x, y = x + 0.9 * math.sin(turn * (3 * y + x) + 1), y + 0.9 * math.sin(turn * (3 * x - y) + 2)
+        distances = []
+        for index, (cell_x, cell_y) in enumerate(cells):
+            across, down = abs(x - cell_x) % SIZE, abs(y - cell_y) % SIZE
+            distances.append((math.hypot(min(across, SIZE - across), min(down, SIZE - down)), index))
+        first, second = sorted(distances)[:2]
+        return first[1], second[0] - first[0]
+
+    threads = [[nearest(x, y)[1] < THREAD for x in range(SIZE)] for y in range(SIZE)]
+    tile = [[(LEAF, veins[y][x]) for x in range(SIZE)] for y in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
-            here = nearest(x, y)
-            if tile[y][x][0] is FLESH and (here > nearest(x + 1, y) or here > nearest(x, y + 1) or here > nearest(x - 1, y)):
-                tile[y][x] = [NET], 0
+            if veins[y][x] is not None:
+                continue
+            cell, depth = nearest(x, y)
+            if threads[y][x]:
+                # Threads that run across catch the light.
+                tile[y][x] = NET, 0.75 - 0.35 * threads[y - 1][x] - 0.3 * in_shadow(veins, x, y)
+            else:
+                tile[y][x] = FILM, 0.18 + 0.1 * min(depth, 5) + 0.25 * (noise(cell, 5) - 0.5) - 0.25 * in_shadow(veins, x, y)
+
+    for index, (x, y) in enumerate(cells):
+        column, row = round(x), round(y)
+        if noise(index, variant + 20) < GRAINS and 2 < x < SIZE - 3 and 2 < y < SIZE - 3 and tile[row][column][0] is FILM:
+            for a, b, value in ((0, 0, 0.8), (1, 0, 0.55), (0, 1, 0.45), (1, 1, 0.2)):
+                if tile[row + b][column + a][0] is FILM:
+                    tile[row + b][column + a] = SAC, value
+    return tile
 
 
 def noise(x: int, y: int) -> float:
@@ -327,16 +397,12 @@ def around(x: float, y: float, reach: float) -> list:
             for pixel_x in range(math.floor(x - reach), math.ceil(x + reach) + 1)]
 
 
-def is_ripe(index: int, radius: float) -> bool:
-    return index >= len(SACS) and radius >= RIPE
-
-
 def draw_sacs(tile: list, sacs: list, frame: int, frames: int) -> None:
     """Draws the sacs over a tile of flesh and veins."""
     radii, ages = [], []
     for index, (_, _, radius) in enumerate(sacs):
         age = (frame - index * 4 - 1) % frames  # Frames since this sac's puff.
-        if is_ripe(index, radius):
+        if radius >= RIPE:
             radius += BREATH.get(age, 0)
         elif radius > 1.7:
             radius += 0.2 * math.sin(2 * math.pi * (frame / frames + index * 0.29))
@@ -356,7 +422,7 @@ def draw_sacs(tile: list, sacs: list, frame: int, frames: int) -> None:
                 if front[row][column] is None or height > front[row][column][0]:
                     front[row][column] = height, index, right, down
             elif math.hypot(pixel_x - 1 - x, pixel_y - 1.4 - y) < radius:
-                tile[row][column] = FLESH, 0  # In the shadow of the sac.
+                tile[row][column] = FILM, 0  # In the shadow of the sac.
 
     for y in range(SIZE):
         for x in range(SIZE):
@@ -374,13 +440,13 @@ def draw_sacs(tile: list, sacs: list, frame: int, frames: int) -> None:
             tile[y][x] = SAC, value
 
     for index, (x, y, radius) in enumerate(sacs):
-        if not is_ripe(index, radius):
+        if radius < RIPE:
             continue
         for right, down in PITS[index % 2:]:
             row, column = round(y + down * radius) % SIZE, round(x + right * radius) % SIZE
             colours, value = tile[row][column]
             if colours is SAC:
-                tile[row][column] = SAC, value - 0.33
+                tile[row][column] = SAC, value - 0.18
 
         # The pore: a faint pucker that tears open for the puff. A round, dark hole would make an eye of the sac.
         pore_x, pore_y = pore(sacs[index])
@@ -399,7 +465,7 @@ def draw_spores(sacs: list, frame: int, frames: int) -> list:
     result = [[None] * SIZE for _ in range(SIZE)]
     for index, sac in enumerate(sacs):
         age = (frame - index * 4 - 1) % frames
-        if not is_ripe(index, sac[2]) or age >= len(PUFF):
+        if sac[2] < RIPE or age >= len(PUFF):
             continue
         x, y = pore(sac)
         x, y = x + 0.5 + 0.5 * math.sin(age + index), y - 1.2 - age * RISE
@@ -423,16 +489,20 @@ def draw_spores(sacs: list, frame: int, frames: int) -> list:
 
 
 def veined_painter(frame: int, frames: int):
-    tile = flesh_and_veins(draw_veins(frame / frames, TRUNK, BRANCHES, PULSE), VEIN)
+    lines = [(curve(TRUNK, closed=True), 0.0)]
+    lines += [(curve(points, closed=False), 0.2 * index) for index, points in enumerate(BRANCHES)]
+    tile = flesh_and_veins(draw_veins(frame / frames, lines, PULSE))
     return lambda x, y, distance: draw_veined(tile, x, y, distance)
 
 
 def reinforced_painter(frame: int, frames: int, variant: int):
-    tile = flesh_and_veins(draw_veins(frame / frames, MIDRIB, RIBS, PULSE / 2, variant), LEAF, variant)
-    draw_net(tile, variant)
-    sacs = SACS + INNER_SACS[variant]
-    draw_sacs(tile, sacs, frame, frames)
-    spores = draw_spores(sacs, frame, frames)
+    # The pulse is at all crossings at once and takes a loop to get from one to the next, so it carries on across tiles.
+    lines = [([(x, y, radius, 0.0) for x, y, radius, _ in curve(points, closed=False)], 0.0) for points in CROSSINGS]
+    lines += [(curve(points, closed=False), 0.0) for points in ROUTES[variant]]
+    tile = film_and_veins(draw_veins(frame / frames, lines, PULSE / 2), variant)
+    sac_frame = frame + PUFF_STEP * variant
+    draw_sacs(tile, SACS[variant], sac_frame, frames)
+    spores = draw_spores(SACS[variant], sac_frame, frames)
     return lambda x, y, distance: draw_veined(tile, x, y, distance, variant, spores)
 
 
