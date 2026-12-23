@@ -96,6 +96,26 @@ public sealed class KsFloodAimTest : KsFloodActionTest
         Assert.That(await Click(Wall, 1f), Is.True, "A build left the aim up.");
     }
 
+    /// <remarks>
+    /// Airtightness is server-only, and a tiny fan has no collision to tell it by.
+    /// </remarks>
+    [Test]
+    public async Task PreviewShowsAnAirtightBlockerAsRefused()
+    {
+        await LayFloor();
+        await Server.WaitPost(() => SEntMan.SpawnAtPosition(
+            "AtmosDeviceFanTiny",
+            SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(new Vector2(1f, 0f))));
+        await RunTicks(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var system = CEntMan.System<Content.Client._KS14.Flood.Biomass.KsFloodBuildingSystem>();
+            Assert.That(system.TryGetPreview(BuildAction(Wall), CPlayer, Aim(1f), out var preview));
+            Assert.That(preview.Allowed, Is.False);
+        });
+    }
+
     [Test]
     public async Task PreviewShowsWhereAStructureWouldGoAndWhetherItMay()
     {

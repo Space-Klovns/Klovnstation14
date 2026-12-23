@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Client._KS14.Graphics;
 using Content.Client.Actions;
 using Content.Shared._KS14.Flood.Biomass;
@@ -8,6 +9,9 @@ using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Flood.Biomass;
@@ -32,6 +36,38 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
     {
         base.Shutdown();
         _overlayManager.KsRemoveAndDisposeOverlay<KsFloodBuildPreviewOverlay>();
+    }
+
+    private const string AirtightComponentName = "Airtight";
+
+    private readonly Dictionary<string, bool> _airtightPrototypes = new();
+
+    /// <inheritdoc/>
+    public override bool BlocksGrowth(EntityUid uid)
+        => base.BlocksGrowth(uid) || Prototype(uid) is { } prototype && IsAirtight(prototype.ID);
+
+    /// <summary>
+    /// Airtightness is a server-only component, so it is read from the prototype's resolved YAML.
+    /// </summary>
+    private bool IsAirtight(string prototypeId)
+    {
+        if (_airtightPrototypes.TryGetValue(prototypeId, out var airtight))
+            return airtight;
+
+        airtight = ProtoMan.TryGetMapping<EntityPrototype>(prototypeId, out var mapping) &&
+                   mapping.TryGet<SequenceDataNode>("components", out var components) &&
+                   components.Sequence.Any(node => node is MappingDataNode componentMapping &&
+                                                   componentMapping.TryGet<ValueDataNode>("type", out var typeNode) &&
+                                                   typeNode.Value == AirtightComponentName);
+        _airtightPrototypes[prototypeId] = airtight;
+        return airtight;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
+    {
+        if (args.WasModified<EntityPrototype>())
+            _airtightPrototypes.Clear();
     }
 
     /// <inheritdoc/>
