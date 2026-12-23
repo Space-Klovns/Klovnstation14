@@ -9,6 +9,7 @@ using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
+using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.CombatMode;
@@ -42,6 +43,27 @@ public sealed class KsFloodInfectionTest : GameTest
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Combat = "KsFloodCombat";
+    private static readonly EntProtoId Borg = "BorgChassisGeneric";
+
+    [Test]
+    public async Task APersonUnderSiliconLawsCanBeInfectedAndABorgCannot()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var human = SSpawnAtPosition(Human, center);
+            var borg = SSpawnAtPosition(Borg, center);
+            var infector = SSpawnAtPosition(Infector, center);
+            var component = SComp<KsFloodInfectorComponent>(infector);
+            var infectors = SEntMan.System<KsFloodInfectorSystem>();
+            // As the admin smite that gives a person laws does.
+            SEntMan.EnsureComponent<SiliconLawBoundComponent>(human);
+
+            Assert.That(infectors.TryLatch((infector, component), borg), Is.False, "A borg was infected.");
+            Assert.That(infectors.TryLatch((infector, component), human), Is.True, "Laws made a person immune.");
+        });
+    }
 
     [Test]
     public async Task InfectorSeeksOnlyAvailableCorpses()

@@ -11,10 +11,8 @@ using Content.Shared.Body;
 using Content.Shared.Body.Components;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
-using Content.Shared.Mech.Components;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
@@ -44,9 +42,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private EntityQuery<BodyComponent> _bodyQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
-    [Dependency] private EntityQuery<MechComponent> _mechQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
-    [Dependency] private EntityQuery<SiliconLawBoundComponent> _siliconQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnExamined(Entity<KsFloodInfectorComponent> entity, ref ExaminedEvent args)
@@ -187,7 +183,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     protected bool CanBeHost(EntityUid uid)
         => !TerminatingOrDeleted(uid) && !EntityManager.IsQueuedForDeletion(uid) &&
            _mobStateQuery.HasComp(uid) && _bodyQuery.HasComp(uid) && _bloodstreamQuery.HasComp(uid) &&
-           !_siliconQuery.HasComp(uid) && !_mechQuery.HasComp(uid) && !_formQuery.HasComp(uid) &&
+           !_formQuery.HasComp(uid) &&
            !_containerSystem.IsEntityOrParentInContainer(uid);
 
     /// <summary>
