@@ -320,7 +320,14 @@ namespace Content.Server.Power.Pow3r
 
         private List<List<Network>> GroupByNetworkDepth(PowerState state)
         {
-            List<List<Network>> groupedNetworks = new();
+            var groupedNetworks = state.KsLayers; // KS14: new() -> reused
+            // KS14 start
+            foreach (var layer in groupedNetworks)
+            {
+                layer.Clear();
+            }
+            // KS14 end
+
             foreach (var network in state.Networks.Values)
             {
                 network.Height = -1;
