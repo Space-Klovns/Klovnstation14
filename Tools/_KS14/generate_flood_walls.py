@@ -3,14 +3,14 @@
 Reads the `wall` state of `Resources/Textures/_KS14/Flood/wall.rsi` and the `membrane` state of `membrane.rsi`. Writes:
 
 - `wall.rsi`: the smoothing states `wall0` to `wall7`, next to the `wall` state, which is left as it is.
-- `reinforced_wall.rsi`: the same wall, darker, with a lattice of bone through it.
+- `reinforced_wall.rsi`: dark cords of muscle under branching veins that pulse, clasped by a toothed rim of bone.
+  Drawn from scratch in the wall's colours, with the wall's frame count and timing.
 - `window.rsi`: the membrane, clouded over and framed in the wall's flesh.
 
 Each RSI has an icon state (an unconnected tile) and the eight states `IconSmooth` picks from in its `Corners` mode,
 whose numbers add up which neighbours a corner has: 1 counter-clockwise, 2 diagonal, 4 clockwise. Each of the four
-directions of a state holds one corner of the tile. The walls keep the animation of the plain wall.
-
-The output is seeded, so the same sources give the same pixels. Uses only the standard library.
+directions of a state holds one corner of the tile. 
+The same sources always give the same pixels. Uses only the standard library.
 
 Usage:
     python Tools/_KS14/generate_flood_walls.py                  # rewrite the committed RSIs
@@ -19,7 +19,7 @@ Usage:
 
 import argparse
 import json
-import random
+import math
 import shutil
 from pathlib import Path
 
@@ -36,7 +36,29 @@ COUNTER_CLOCKWISE, DIAGONAL, CLOCKWISE = 1, 2, 4
 # The last value is whether the neighbour to the side, and not the one above or below, is counter-clockwise.
 CORNERS = [(1, 1, True), (0, 0, True), (1, 0, False), (0, 1, False)]
 
-BONE = [(196, 174, 146), (170, 146, 121), (132, 110, 88)]  # Lit edge, middle and shadow, after the wall's polyps.
+# The reinforced wall's colours, from shadow to light.
+FLESH = [(36, 26, 17), (49, 36, 22), (62, 47, 27), (75, 58, 33), (89, 70, 40), (104, 85, 49), (121, 101, 60)]
+VEIN = [(50, 22, 16), (78, 35, 22), (104, 49, 28), (133, 68, 37), (166, 104, 63)]
+BONE = [(58, 46, 35), (82, 67, 51), (106, 88, 69), (130, 109, 87), (154, 132, 108), (182, 161, 133)]
+OUTLINE = (26, 19, 13)
+
+# The veins, as points of (x, y, radius) that a curve is drawn through. Everything wraps around the tile, so a vein that
+# leaves it goes on in the next one. The trunk comes back to its start one tile right and down, which makes it one long
+# vein across a whole stretch of wall rather than a mark on each tile.
+TRUNK = [(0, 7, 2.3), (7, 11, 1.9), (11, 19, 2.2), (19, 23, 2.6), (27, 31, 2.0)]
+BRANCHES = [
+    [(7, 11, 1.5), (14, 13, 1.2), (20, 11, 1.0), (26, 12, 1.0), (33, 8, 1.3)],
+    [(11, 19, 1.3), (7, 23, 1.0), (6, 28, 0.8), (2, 31, 0.6), (0, 35, 0.5)],
+    [(19, 23, 1.3), (26, 21, 1.0), (30, 24, 0.8), (36, 23, 0.6), (39, 25, 0.5)],
+    [(20, 11, 0.9), (20, 6, 0.8), (24, 3, 0.6), (23, -2, 0.5)],
+]
+SWELL = 0.55  # How much wider a thick vein is, in pixels, where the pulse passes.
+LIGHT = (-0.5, -0.62, 0.6)  # Towards the light: up and to the left, out of the wall.
+
+RIM = 3.4  # Pixels of bone along a side without a neighbour, the outline included.
+TOOTH = 8  # Pixels of side per tooth of the rim. Has to divide the tile.
+TEETH = [4.0, 2.0, 4.8, 2.8]  # How far each tooth of a side reaches in from the rim.
+
 NOTE = " Smoothing states made from it by Tools/_KS14/generate_flood_walls.py of Klovnstation 14."
 
 
@@ -95,28 +117,99 @@ def draw_wall(frame: list, body: list, x: int, y: int, distance: int) -> tuple:
     return frame[distance][distance] if min(x, y, SIZE - 1 - x, SIZE - 1 - y) != distance else frame[y][x]
 
 
-def is_polyp(pixel: tuple) -> bool:
-    """Whether a wall pixel belongs to the pale growth, which has far more blue than the flesh."""
-    return pixel[2] > 80
+def pick(ramp: list, value: float) -> tuple:
+    """The colour of a ramp for a brightness from 0 to 1."""
+    return ramp[max(0, min(len(ramp) - 1, int(value * len(ramp))))] + (255,)
 
 
-def brace(body: list) -> list:
-    """The flesh darkened, with bones that cross it from corner to corner, so that they join between tiles."""
-    result = [[pixel if is_polyp(pixel) else shade(pixel, 0.72) for pixel in row] for row in body]
-    generator = random.Random(14)
-    for y in range(SIZE):
-        wobble = generator.random() < 0.18
-        for start, step in ((y, 1), (SIZE - 1 - y, -1)):
-            for offset in range(-2, 3):
-                x = start + offset
-                if not 0 <= x < SIZE or is_polyp(body[y][x]):
-                    continue
-                if abs(offset) == 2:
-                    result[y][x] = shade(body[y][x], 0.45)
-                else:
-                    tone = BONE[offset + 1]
-                    result[y][x] = shade(tone + (255,), 0.88 if wobble else 1)
+def curve(points: list, closed: bool, steps: int = 24) -> list:
+    """Samples of (x, y, radius, how far along from 0 to 1) on a Catmull-Rom spline through the points."""
+    def point(index: int) -> tuple:
+        if not closed:
+            return points[max(0, min(len(points) - 1, index))]
+        tiles = index // len(points)
+        x, y, radius = points[index % len(points)]
+        return x + tiles * SIZE, y + tiles * SIZE, radius
+
+    segments = len(points) if closed else len(points) - 1
+    samples = []
+    for segment in range(segments):
+        a, b, c, d = (point(segment + offset) for offset in (-1, 0, 1, 2))
+        for step in range(steps):
+            t = step / steps
+            position = [0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t ** 2
+                               + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t ** 3) for i in range(3)]
+            samples.append((*position, (segment + t) / segments))
+    return samples
+
+
+def draw_veins(phase: float) -> list:
+    """For each pixel, None or the brightness of the vein there. The pulse is `phase` of the way along, from 0 to 1."""
+    lines = [(curve(TRUNK, closed=True), 0.0)]
+    lines += [(curve(points, closed=False), 0.2 * index) for index, points in enumerate(BRANCHES)]
+    result = [[None] * SIZE for _ in range(SIZE)]
+    heights = [[0.0] * SIZE for _ in range(SIZE)]
+    for samples, delay in lines:
+        for x, y, radius, along in samples:
+            behind = (along + delay - phase) % 1
+            beat = max(0.0, 1 - min(behind, 1 - behind) / 0.22)
+            radius += SWELL * beat * min(1.0, radius / 2)
+            for pixel_y in range(math.floor(y - radius), math.ceil(y + radius) + 1):
+                for pixel_x in range(math.floor(x - radius), math.ceil(x + radius) + 1):
+                    # The vein is round: this is the direction its surface faces.
+                    right, down = (pixel_x - x) / radius, (pixel_y - y) / radius
+                    if right ** 2 + down ** 2 > 1:
+                        continue
+                    out = math.sqrt(1 - right ** 2 - down ** 2)
+                    row, column = pixel_y % SIZE, pixel_x % SIZE
+                    if result[row][column] is None or out * radius > heights[row][column]:
+                        heights[row][column] = out * radius
+                        light = right * LIGHT[0] + down * LIGHT[1] + out * LIGHT[2]
+                        thin = max(0.0, 1 - radius)  # A hair of a vein has no room for a highlight.
+                        result[row][column] = light * 0.85 + 0.05 + 0.2 * beat - 0.5 * thin
     return result
+
+
+def muscle(x: int, y: int) -> float:
+    """The brightness of the flesh: fat cords that cross the veins, lit from above. Repeats every tile."""
+    turn = 2 * math.pi / SIZE
+    warp = 1.1 * math.sin(turn * (x + y) + 1) + 0.7 * math.sin(turn * (2 * x - y) + 3) + 0.4 * math.sin(turn * (x + 3 * y))
+    across = (2 * x - 3 * y) / SIZE + warp / (2 * math.pi)
+    across -= math.floor(across)
+    side = 2 * across - 1  # From -1 to 1 over a cord, 1 being its upper side.
+    if abs(side) > 0.9:
+        return 0.1
+    fibre = (across * 4 + 0.3 * math.sin(turn * 3 * (x - y))) % 1 < 0.3
+    return 0.46 + 0.3 * side - 0.26 * side ** 4 - 0.1 * fibre
+
+
+def draw_reinforced(veins: list, x: int, y: int, distance: int) -> tuple:
+    if distance == 0:
+        return OUTLINE + (255,)
+
+    upright = distance in (x, SIZE - 1 - x)
+    along = y if upright else x
+    from_middle = along % TOOTH - (TOOTH - 1) / 2
+    rim = RIM + TEETH[along // TOOTH % len(TEETH)] * max(0.0, 1 - abs(from_middle) / 3.2)
+    if distance < rim:
+        lit = distance in (x, y)
+        if distance <= 2:
+            value = (0.95 if lit else 0.3) if distance == 1 else (0.85 if lit else 0.55)
+            if along % TOOTH == TOOTH - 1:
+                value -= 0.3  # The seam between two plates of the rim.
+        else:
+            value = 0.57 - 0.04 * (distance - 2) + (0.14 if from_middle < 0 else -0.14)
+        return pick(BONE, value)
+
+    if veins[y][x] is not None:
+        return pick(VEIN, veins[y][x])
+
+    value = muscle(x, y)
+    if veins[y - 1][x - 1] is not None or veins[y - 1][x] is not None:
+        value -= 0.2  # In the shadow of a vein.
+    if distance < rim + 1.3:
+        value -= 0.25  # In the shadow of the rim.
+    return pick(FLESH, value)
 
 
 def cloud(membrane: list) -> list:
@@ -197,19 +290,12 @@ def main() -> None:
     wall_copyright = wall_meta["copyright"].removesuffix(NOTE)
     wall_meta["copyright"] = wall_copyright + NOTE
 
-    walls, braced = [], []
-    for frame in wall_frames:
+    walls, reinforced = [], []
+    for index, frame in enumerate(wall_frames):
         body = seamless(frame)
-        bones = brace(body)
         walls.append(lambda x, y, distance, frame=frame, body=body: draw_wall(frame, body, x, y, distance))
-
-        def draw_braced(x, y, distance, frame=frame, bones=bones):
-            if distance >= BORDER:
-                return bones[y][x]
-            # The lighter line of the outline is a rim of bone.
-            return shade(frame[0][0], 0.7) if distance == 0 else BONE[1] + (255,)
-
-        braced.append(draw_braced)
+        veins = draw_veins(index / len(wall_frames))
+        reinforced.append(lambda x, y, distance, veins=veins: draw_reinforced(veins, x, y, distance))
 
     flesh, pane = wall_frames[0], cloud(membrane)
     flesh_body = seamless(flesh)
@@ -225,7 +311,9 @@ def main() -> None:
         (out / "wall.rsi").mkdir(parents=True, exist_ok=True)
         shutil.copy(TEXTURES / "wall.rsi/wall.png", out / "wall.rsi/wall.png")
     write_rsi(out / "wall.rsi", "wall", walls, delays, wall_meta, icon=False)
-    write_rsi(out / "reinforced_wall.rsi", "wall", braced, delays, wall_meta, icon=True)
+    reinforced_note = NOTE.replace("Smoothing states made from it", "Redrawn in its colours")
+    reinforced_meta = {**wall_meta, "copyright": wall_copyright + reinforced_note}
+    write_rsi(out / "reinforced_wall.rsi", "wall", reinforced, delays, reinforced_meta, icon=True)
     window_meta = {**membrane_meta, "copyright": f"{membrane_meta['copyright']}. Framed with the Flood wall: {wall_copyright}.{NOTE}"}
     write_rsi(out / "window.rsi", "window", [draw_window], [1], window_meta, icon=True)
 

@@ -2,7 +2,7 @@
 ent-KsFloodWall = knotted flesh wall
     .desc = A dense mass of muscle and gristle, grown from floor to ceiling.
 ent-KsFloodReinforcedWall = ribbed flesh wall
-    .desc = A slab of knotted flesh, braced from within by a lattice of fused bone.
+    .desc = Cords of hard muscle under a web of throbbing veins, clasped by a rim of toothed bone.
 ent-KsFloodWindow = glazed membrane
     .desc = Tissue has crept through this pane and left it clouded, slick and webbed with veins.
 ent-KsFloodMembrane = veined membrane

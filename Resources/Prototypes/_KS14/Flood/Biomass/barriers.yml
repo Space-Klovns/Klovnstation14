@@ -33,10 +33,12 @@
   parent: KsFloodWall
   id: KsFloodReinforcedWall
   name: ribbed flesh wall
-  description: A slab of knotted flesh, braced from within by a lattice of fused bone.
+  description: Cords of hard muscle under a web of throbbing veins, clasped by a rim of toothed bone.
   components:
   - type: Sprite
     sprite: _KS14/Flood/reinforced_wall.rsi
+  # The veins run across tiles, so the pulse has to be in step between them.
+  - type: SyncSprite
   - type: Icon
     sprite: _KS14/Flood/reinforced_wall.rsi
   - type: Destructible
