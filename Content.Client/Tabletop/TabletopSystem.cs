@@ -31,9 +31,10 @@ namespace Content.Client.Tabletop
         [Dependency] private SpriteSystem _sprite = default!;
 
         // Time in seconds to wait until sending the location of a dragged entity to the server again
-        private const float Delay = 1f / 10; // 10 Hz
+        private const float Delay = 1f / 30; // KS14: 10 Hz -> 30 Hz, others saw pieces jump
 
         private float _timePassed; // Time passed since last update sent to the server.
+        private MapCoordinates? _sentCoordinates; // KS14
         private EntityUid? _draggedEntity; // Entity being dragged
         private ScalingViewport? _viewport; // Viewport currently being used
         private BaseWindow? _window; // Current open tabletop window (only allow one at a time)
@@ -119,8 +120,15 @@ namespace Content.Client.Tabletop
             // Only send new position to server when Delay is reached
             if (_timePassed >= Delay && _table != null)
             {
+                _timePassed %= Delay; // KS14: was -= Delay, which repeats every frame after a hitch
+
+                // KS14 start: a piece held still has nothing to say
+                if (clampedCoords == _sentCoordinates)
+                    return;
+
+                _sentCoordinates = clampedCoords;
+                // KS14 end
                 RaisePredictiveEvent(new TabletopMoveEvent(GetNetEntity(_draggedEntity.Value), clampedCoords, GetNetEntity(_table.Value)));
-                _timePassed -= Delay;
             }
         }
 
@@ -257,6 +265,7 @@ namespace Content.Client.Tabletop
             RaisePredictiveEvent(new TabletopDraggingPlayerChangedEvent(GetNetEntity(draggedEntity), true));
 
             _draggedEntity = draggedEntity;
+            _sentCoordinates = null; // KS14
             _viewport = viewport;
         }
 
