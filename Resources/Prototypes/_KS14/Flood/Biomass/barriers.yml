@@ -33,7 +33,7 @@
   parent: KsFloodWall
   id: KsFloodReinforcedWall
   name: ribbed flesh wall
-  description: Cords of hard muscle under a web of throbbing veins, clasped by a rim of toothed bone.
+  description: Swollen spore sacs crowd between veins that branch like those of a leaf, clasped by a rim of toothed bone. Pale dust seeps from their pores.
   components:
   - type: Sprite
     sprite: _KS14/Flood/reinforced_wall.rsi
