@@ -4,7 +4,8 @@ Reads the `membrane` state of `Resources/Textures/_KS14/Flood/membrane.rsi`, the
 `flood_wall_grain.png` beside this script: the first frame of the flat, speckled `wall` state that `wall.rsi` had before
 it was redrawn, under the same credits. Its speckle is laid over the plain wall's flesh as grain. Writes:
 
-- `wall.rsi`: lumpy muscle with dark hollows, raw flecks in its folds and clusters of pale growth, standing up from the floor with a lit cap and a shaded face.
+- `wall.rsi`: lumpy muscle with dark hollows, raw flecks in its folds and clusters of pale growth, bordered by a dark outline
+  and an olive lip that are the same on every side.
   It redraws a sprite of Halo SpaceStation13 with the same subject and colours but more volume. The variants have other
   muscles in their middle, and more, less or none of the growth. The flesh turns greener where it lies deep.
 - `reinforced_wall.rsi`: spore sacs that swell and puff, over a dark film with a net of threads and a few veins, a
@@ -30,7 +31,6 @@ Usage:
 import argparse
 import json
 import math
-from functools import partial
 from pathlib import Path
 
 from generate_flood_fire import TEXTURES, read_png, write_png
@@ -166,16 +166,11 @@ MEAT = [(66, 56, 31), (78, 66, 36), (90, 76, 42), (101, 84, 46), (115, 95, 53), 
 OLIVE = [(82, 72, 38), (97, 87, 43), (110, 99, 48), (122, 110, 54), (135, 122, 62)]  # Where the flesh is tinged with green.
 RAW = [(92, 58, 26), (118, 70, 26), (138, 84, 33)]  # The flecks in the folds.
 GROWTH = [(84, 69, 56), (116, 97, 81), (138, 118, 99), (156, 135, 114), (173, 151, 129), (187, 166, 143)]
-# Along a side without a neighbour the plain wall stands up from the floor: a cap that catches the light along its top and
-# left, a dimmer one along its right, and along its bottom the face of the wall, seen from the front.
+# The border along a side without a neighbour, the same on all four so that the wall stays flat.
 WALL_OUTLINE = (32, 27, 13)
-CAP = {"top": [(170, 153, 94), (150, 134, 80), (130, 116, 68)], "left": [(158, 142, 86), (140, 126, 74), (122, 110, 63)],
-       "right": [(120, 106, 61), (108, 96, 54), (94, 84, 47)]}  # Each from the outline inwards.
-LEDGE = (160, 144, 88)  # The edge of the cap over the face.
-CAP_WIDTH = 4  # Pixels from a side to the flesh, the outline included.
-FACE = 8  # The same along the bottom, where the face and its ledge are.
-FACE_LIGHT = [0.42, 0.52, 0.62, 0.66, 0.64, 0.46]  # How bright the flesh of the face is, from the floor up.
-NICKS = (5, 15, 16, 26)  # Where along a side the cap is notched.
+LIP = (140, 127, 64)  # The line inside the outline.
+NICK = (119, 108, 52)  # The same where it is notched.
+NICKS = (5, 15, 16, 26)  # Where along a side the lip is notched. Has to read the same from either end.
 GREEN = (-0.14, 0.05, -0.04)  # How the red, green and blue of the flesh change where it lies deepest.
 GRAIN_SOURCE = Path(__file__).with_name("flood_wall_grain.png")
 GRAIN_STRENGTH = 0.75  # How much of the old speckle shows in the plain wall, from 0 to 1.
@@ -245,36 +240,6 @@ def edge_distance(x: int, y: int, corner: tuple, fill: int) -> int:
     if fill == COUNTER_CLOCKWISE | CLOCKWISE:
         distances.append(max(side, level))
     return min(distances)
-
-
-def raised_edge(x: int, y: int, corner: tuple, fill: int, face: int = FACE) -> tuple:
-    """Which part of the raised edge a pixel of a corner is on, and how far it is from the floor, 0 being next to it.
-
-    The part is "top", "left", "right" or "face", and "" inside the wall."""
-    right, down, side_first = corner
-    side = SIZE - 1 - x if right else x
-    level = SIZE - 1 - y if down else y
-    beside, above = (COUNTER_CLOCKWISE, CLOCKWISE) if side_first else (CLOCKWISE, COUNTER_CLOCKWISE)
-    upright, flat = "right" if right else "left", "face" if down else "top"
-
-    found = []
-    if not fill & above:
-        if down and level < face:
-            return (flat, 0 if side == 0 and not fill & beside else level)
-        if not down:
-            found.append((level, flat))
-    if not fill & beside:
-        found.append((side, upright))
-    # Both neighbours but not the one between them: the edges of the two turn the corner here.
-    if fill == COUNTER_CLOCKWISE | CLOCKWISE:
-        if down and side == 0 and level == face - 1:
-            return flat, level  # The ledge of the face beside it turns up into this side.
-        if down and side < CAP_WIDTH and level < face:
-            found.append((side, upright))
-        elif not down and max(side, level) < CAP_WIDTH:
-            found.append((max(side, level), upright if side > level else flat))
-    distance, part = min(found, key=lambda entry: entry[0], default=(SIZE, ""))
-    return (part, distance) if distance <= CAP_WIDTH else ("", SIZE)
 
 
 def pick(ramp: list, value: float) -> tuple:
@@ -645,7 +610,12 @@ def wall_painter(variant: int):
                     heights[y][x] = out * radius
                     tile[y][x] = GROWTH, 0.15 + 0.8 * (right * LIGHT[0] + down * LIGHT[1] + out * LIGHT[2]), 0.0
 
-    def flesh(x: int, y: int) -> tuple:
+    def draw(x: int, y: int, distance: int) -> tuple:
+        if distance == 0:
+            return WALL_OUTLINE + (255,)
+        if distance == 1:
+            along = y if distance in (x, SIZE - 1 - x) else x
+            return (NICK if along in NICKS else LIP) + (255,)
         colours, value, depth = tile[y][x]
         colour = pick(colours, value)
         if colours is GROWTH:
@@ -653,33 +623,15 @@ def wall_painter(variant: int):
         green = tuple(min(255, round(channel * (1 + depth * change))) for channel, change in zip(colour, GREEN))
         return add_grain(green, grain[y][x]) + (255,)
 
-    def draw(x: int, y: int, edge: tuple) -> tuple:
-        part, distance = edge
-        if distance == 0:
-            return WALL_OUTLINE + (255,)
-        if part == "face":
-            if distance > len(FACE_LIGHT):
-                return add_grain(LEDGE, grain[y][x]) + (255,)
-            # The flesh hangs down the face in folds.
-            return shade(flesh(x, y), FACE_LIGHT[distance - 1] * (0.7 if x % 8 in (2, 3) else 1))
-        if part and distance < CAP_WIDTH:
-            along = x if part == "top" else y
-            colour = add_grain(CAP[part][distance - 1], grain[y][x]) + (255,)
-            return shade(colour, 0.75) if along in NICKS else colour
-        if part and distance == CAP_WIDTH:
-            return shade(flesh(x, y), 0.55)  # The groove under the cap.
-        return flesh(x, y)
-
     return draw
 
 
-def check_borders(variants: list, measure=edge_distance) -> None:
+def check_borders(variants: list) -> None:
     """Fails if a pixel along the border of a tile inside a wall is not the same in every variant, in every frame."""
     border = [(x, y) for y in range(SIZE) for x in range(SIZE) if min(x, y, SIZE - 1 - x, SIZE - 1 - y) == 0]
     for index, painters in enumerate(zip(*variants)):
         for x, y in border:
-            inside = measure(x, y, CORNERS[0], 7)
-            if len({draw(x, y, inside) for draw in painters}) > 1:
+            if len({draw(x, y, SIZE) for draw in painters}) > 1:
                 raise ValueError(f"The variants differ at {x}, {y} in frame {index}, so they would not join up.")
 
 
@@ -701,11 +653,11 @@ def cloud(membrane: list) -> list:
     return result
 
 
-def compose(draw, fill: int, corner_index: int, measure) -> list:
+def compose(draw, fill: int, corner_index: int) -> list:
     """One direction of a smoothing state: a tile that is empty but for one corner."""
     corner = CORNERS[corner_index]
     right, down, _ = corner
-    return [[draw(x, y, measure(x, y, corner, fill)) if (x >= HALF, y >= HALF) == (right, down) else (0, 0, 0, 0)
+    return [[draw(x, y, edge_distance(x, y, corner, fill)) if (x >= HALF, y >= HALF) == (right, down) else (0, 0, 0, 0)
              for x in range(SIZE)] for y in range(SIZE)]
 
 
@@ -721,11 +673,9 @@ def pack(frames: list) -> list:
     return sheet
 
 
-def write_rsi(folder: Path, base: str, variants: list, delays: list, meta: dict, measure=edge_distance) -> None:
-    """Writes the smoothing states and the icon state. `variants` has the frames of each.
-
-    `measure` is what tells a painter how near a side without a neighbour a pixel is."""
-    check_borders(variants, measure)
+def write_rsi(folder: Path, base: str, variants: list, delays: list, meta: dict) -> None:
+    """Writes the smoothing states and the icon state. `variants` has the frames of each."""
+    check_borders(variants)
     folder.mkdir(parents=True, exist_ok=True)
 
     def state(name: str, directions: int) -> dict:
@@ -738,7 +688,7 @@ def write_rsi(folder: Path, base: str, variants: list, delays: list, meta: dict,
 
     frames = []
     for draw in variants[0]:
-        corners = [compose(draw, 0, index, measure) for index in range(4)]
+        corners = [compose(draw, 0, index) for index in range(4)]
         frames.append([[max((corner[y][x] for corner in corners), key=lambda pixel: pixel[3])
                         for x in range(SIZE)] for y in range(SIZE)])
     write_png(folder / f"{base}.png", pack(frames))
@@ -747,7 +697,7 @@ def write_rsi(folder: Path, base: str, variants: list, delays: list, meta: dict,
     for suffix, painters in zip(VARIANTS, variants):
         for fill in range(8):
             name = f"{base}{suffix}{fill}"
-            write_png(folder / f"{name}.png", pack([compose(draw, fill, index, measure) for index in range(4) for draw in painters]))
+            write_png(folder / f"{name}.png", pack([compose(draw, fill, index) for index in range(4) for draw in painters]))
             states.append(state(name, 4))
 
     meta = {**meta, "states": states}
@@ -771,19 +721,18 @@ def main() -> None:
     pane = cloud(membrane)
     flesh = wall_painter(KNOBS.index([]))  # The variant without growth, so that no knob is cut off by the pane.
 
-    def draw_window(x, y, edge):
-        distance = edge[1]
+    def draw_window(x, y, distance):
         if distance == FRAME - 1:
-            return shade(flesh(x, y, ("", SIZE)), 0.6)
-        return flesh(x, y, edge) if distance < FRAME else pane[y][x]
+            return shade(flesh(x, y, SIZE), 0.6)
+        return flesh(x, y, distance) if distance < FRAME else pane[y][x]
 
-    write_rsi(out / "wall.rsi", "wall", walls, [1], wall_meta, raised_edge)
+    write_rsi(out / "wall.rsi", "wall", walls, [1], wall_meta)
     redrawn_note = NOTE.replace("Smoothing states made from it", "Redrawn in its colours")
     redrawn_meta = {**wall_meta, "copyright": wall_copyright + redrawn_note}
     write_rsi(out / "reinforced_wall.rsi", "wall", reinforced, [REINFORCED_DELAY] * FRAMES, redrawn_meta)
     write_rsi(VEINED_FLESH if out == TEXTURES else out / VEINED_FLESH.name, "wall", veined, [VEINED_DELAY] * FRAMES, redrawn_meta)
     window_meta = {**membrane_meta, "copyright": f"{membrane_meta['copyright']}. Framed with the Flood wall: {wall_copyright}.{NOTE}"}
-    write_rsi(out / "window.rsi", "window", [[draw_window]], [1], window_meta, partial(raised_edge, face=FRAME))
+    write_rsi(out / "window.rsi", "window", [[draw_window]], [1], window_meta)
 
 
 if __name__ == "__main__":
