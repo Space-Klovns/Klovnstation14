@@ -55,9 +55,15 @@ public abstract partial class KsSharedVentCrawlingSystem : EntitySystem
     /// Where someone in the pipes is now, and whether they have come to rest.
     /// </summary>
     public KsVentLocation GetLocation(Entity<KsVentCrawlingComponent, KsVentMapComponent> entity, out bool resting)
+        => GetLocation(entity, GameTiming.CurTime, out resting);
+
+    /// <summary>
+    /// Where someone in the pipes is on their current route at a given time.
+    /// </summary>
+    public KsVentLocation GetLocation(Entity<KsVentCrawlingComponent, KsVentMapComponent> entity, TimeSpan time, out bool resting)
     {
         var crawlingComponent = entity.Comp1;
-        var distance = (float)Math.Max(0, (GameTiming.CurTime - crawlingComponent.PathStart).TotalSeconds) * crawlingComponent.Speed;
+        var distance = (float)Math.Max(0, (time - crawlingComponent.PathStart).TotalSeconds) * crawlingComponent.Speed;
         return entity.Comp2.Topology.Follow(crawlingComponent.Origin, crawlingComponent.Path, distance, out resting);
     }
 

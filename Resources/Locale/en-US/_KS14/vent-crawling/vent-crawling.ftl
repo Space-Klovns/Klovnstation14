@@ -1,6 +1,7 @@
 ks-vent-verb-enter = Crawl into vent
 ks-vent-outlet = { $location } ({ $distance } m)
 ks-vent-outlet-shut = { $location } ({ $distance } m, welded shut)
+ks-vent-outlet-here = { $location }: click to climb out
 ks-vent-outlet-unnamed = Vent
 ks-vent-popup-no-outlet = There is no way out here.
 ks-vent-popup-shut = This vent is welded shut.

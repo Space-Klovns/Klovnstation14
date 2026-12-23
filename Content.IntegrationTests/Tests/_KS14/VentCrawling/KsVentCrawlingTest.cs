@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.VentCrawling;
@@ -14,9 +15,17 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NodeContainer;
 using Content.Shared.Tools.Systems;
+using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
+using Robust.Client.Input;
+using Robust.Client.Player;
+using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Input;
+using Robust.Shared.Timing;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -316,6 +325,114 @@ public sealed class KsVentCrawlingTest : GameTest
             Assert.That(CEntMan.TryGetEntity(holderNetEntity, out _), Is.True, "a ghost is not sent the holder");
             Assert.That(CEntMan.HasComponent<KsVentMapComponent>(CEntMan.GetEntity(crawlerNetEntity)), Is.False,
                 "somebody else is sent the map");
+        });
+    }
+
+    /// <summary>
+    /// Stands in for the game's viewport, which a headless client has none of.
+    /// </summary>
+    private sealed class FakeViewport : Control, IViewportControl
+    {
+        public Matrix3x2 WorldToScreenMatrix;
+
+        public IClydeWindow Window => null;
+        public MapCoordinates ScreenToMap(Vector2 coords) => MapCoordinates.Nullspace;
+        public MapCoordinates PixelToMap(Vector2 point) => MapCoordinates.Nullspace;
+        public Vector2 WorldToScreen(Vector2 map) => Vector2.Transform(map, WorldToScreenMatrix);
+        public Matrix3x2 GetWorldToScreenMatrix() => WorldToScreenMatrix;
+        public Matrix3x2 GetLocalToScreenMatrix() => Matrix3x2.Identity;
+    }
+
+    /// <summary>
+    /// Clicking their own dot stops them. A replayed click does nothing, as it may no longer be over what was clicked.
+    /// </summary>
+    [Test]
+    public async Task ClickingTheirOwnDotStopsThem([Values] bool replayed)
+    {
+        await SetUpVents();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid));
+        await Enter();
+        await Server.WaitPost(() => Crawling.TryTravel(_crawlerUid, OutletOf(_exitUid)));
+        await Pair.RunTicksSync(30);
+
+        var clientUid = ToClientUid(_crawlerUid);
+        await Client.WaitAssertion(() =>
+        {
+            var crawlingSystem = CEntMan.System<Content.Client._KS14.VentCrawling.KsVentCrawlingSystem>();
+            Assert.That(crawlingSystem.TryGetLocalCrawler(out var entity), Is.True);
+            crawlingSystem.GetLocation(entity, out var resting);
+            Assert.That(resting, Is.False, "precondition: still on the way");
+
+            var viewport = new FakeViewport { SetSize = new Vector2(1000, 1000) };
+            viewport.Measure(viewport.SetSize);
+            viewport.Arrange(UIBox2.FromDimensions(Vector2.Zero, viewport.SetSize));
+            var transform = CEntMan.GetComponent<TransformComponent>(clientUid);
+            var centre = CEntMan.System<SharedTransformSystem>().GetWorldPosition(transform);
+            viewport.WorldToScreenMatrix = Matrix3x2.CreateTranslation(-centre) * Matrix3x2.CreateScale(32f) *
+                                           Matrix3x2.CreateTranslation(500f, 500f);
+
+            // Where the dot was a moment ago, which is where somebody who aims at it clicks.
+            var now = Client.ResolveDependency<IGameTiming>().CurTime;
+            var seen = entity.Comp2.Topology.GetPosition(
+                crawlingSystem.GetLocation(entity, now - TimeSpan.FromSeconds(0.2), out _));
+            var cursor = Vector2.Transform(seen, crawlingSystem.GetGridToScreen(entity, viewport));
+
+            var eyeManager = Client.ResolveDependency<IEyeManager>();
+            var previous = eyeManager.MainViewport;
+            eyeManager.MainViewport = viewport;
+            try
+            {
+                var inputSystem = CEntMan.System<InputSystem>();
+                var message = new ClientFullInputCmdMessage(Client.ResolveDependency<IGameTiming>().CurTick,
+                    0,
+                    Client.ResolveDependency<IInputManager>().NetworkBindMap.KeyFunctionID(EngineKeyFunctions.Use),
+                    transform.Coordinates,
+                    new ScreenCoordinates(cursor, default),
+                    BoundKeyState.Down,
+                    EntityUid.Invalid);
+
+                if (replayed)
+                    inputSystem.PredictInputCommand(message);
+                else
+                    inputSystem.HandleInputCommand(Client.ResolveDependency<IPlayerManager>().LocalSession,
+                        EngineKeyFunctions.Use, message);
+            }
+            finally
+            {
+                eyeManager.MainViewport = previous;
+            }
+
+            crawlingSystem.GetLocation(entity, out resting);
+            Assert.That(resting, Is.EqualTo(!replayed), replayed ? "a replayed click was acted on" : "did not stop");
+        });
+
+        await Pair.RunTicksSync(15);
+        if (!replayed)
+        {
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(Route.Destination, Is.Null, "the server did not hear of it");
+                Assert.That(IsResting(), Is.True);
+            });
+        }
+    }
+
+    [Test]
+    public async Task TheOutletTheyAreAtSaysThatClickingClimbsOut()
+    {
+        await SetUpVents();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid));
+        await Enter();
+        await Client.WaitAssertion(() =>
+        {
+            var crawlingSystem = CEntMan.System<Content.Client._KS14.VentCrawling.KsVentCrawlingSystem>();
+            Assert.That(crawlingSystem.TryGetLocalCrawler(out var entity), Is.True);
+            Assert.That(crawlingSystem.TryGetOutletHere(entity, out var here), Is.True);
+            for (var outlet = 0; outlet < entity.Comp2.Outlets.Count; outlet++)
+            {
+                Assert.That(crawlingSystem.GetOutletLabel(entity, outlet).Id,
+                    Is.EqualTo(outlet == here ? "ks-vent-outlet-here" : "ks-vent-outlet"));
+            }
         });
     }
 

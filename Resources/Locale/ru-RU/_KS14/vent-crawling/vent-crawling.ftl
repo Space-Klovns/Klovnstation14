@@ -1,6 +1,7 @@
 ks-vent-verb-enter = Залезть в вентиляцию
 ks-vent-outlet = { $location } ({ $distance } м)
 ks-vent-outlet-shut = { $location } ({ $distance } м, заварено)
+ks-vent-outlet-here = { $location }: нажмите, чтобы вылезти
 ks-vent-outlet-unnamed = Вентиляция
 ks-vent-popup-no-outlet = Здесь нет выхода.
 ks-vent-popup-shut = Эта вентиляция заварена.

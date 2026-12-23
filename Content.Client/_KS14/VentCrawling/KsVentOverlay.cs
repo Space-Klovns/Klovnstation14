@@ -24,10 +24,17 @@ public sealed partial class KsVentOverlay : Overlay
     private static readonly Color RouteColor = Color.Gold.WithAlpha(0.9f);
     private static readonly Color OpenColor = Color.LimeGreen;
     private static readonly Color ShutColor = Color.IndianRed;
+    private static readonly Color LabelBackground = Color.Black.WithAlpha(0.85f);
 
     private Font? _font;
 
     public override OverlaySpace Space => OverlaySpace.ScreenSpace;
+
+    public KsVentOverlay()
+    {
+        // Below popups, which say why an outlet was refused.
+        ZIndex = -1;
+    }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
         => args.ViewportControl is Control && _entityManager.System<KsVentCrawlingSystem>().TryGetLocalCrawler(out _);
@@ -60,8 +67,14 @@ public sealed partial class KsVentOverlay : Overlay
 
         handle.DrawCircle(Vector2.Transform(position, gridToScreen), 5f * scale, Color.White);
 
-        if (KsVentCrawlingSystem.Pick(markers, _inputManager.MouseScreenPosition.Position, scale) is { } hovered)
-            DrawLabel(handle, entity, hovered, control);
+        // The way out is named without being pointed at.
+        var here = crawlingSystem.TryGetOutletHere(entity, out var outlet) ? outlet : -1;
+        var hovered = KsVentCrawlingSystem.Pick(markers, _inputManager.MouseScreenPosition.Position, scale);
+        foreach (var marker in markers)
+        {
+            if (marker.Outlet == here || marker.Outlet == hovered?.Outlet)
+                DrawLabel(handle, crawlingSystem, entity, marker, control);
+        }
     }
 
     private static void DrawPipe(DrawingHandleScreen handle, Vector2 from, Vector2 to, Matrix3x2 gridToScreen, Color color)
@@ -90,6 +103,7 @@ public sealed partial class KsVentOverlay : Overlay
 
     private void DrawLabel(
         DrawingHandleScreen handle,
+        KsVentCrawlingSystem crawlingSystem,
         Entity<KsVentCrawlingComponent, KsVentMapComponent> entity,
         KsVentCrawlingSystem.Marker marker,
         Control viewport)
@@ -97,17 +111,20 @@ public sealed partial class KsVentOverlay : Overlay
         var scale = viewport.UIScale;
         _font ??= new VectorFont(_resourceCache.GetResource<FontResource>(FontPath), 11);
         var outlet = entity.Comp2.Outlets[marker.Outlet];
-        var label = Loc.GetString(outlet.Open ? "ks-vent-outlet" : "ks-vent-outlet-shut",
+        var label = Loc.GetString(crawlingSystem.GetOutletLabel(entity, marker.Outlet),
             ("location", GetLocationName(entity, entity.Comp2.Topology.GetPosition(outlet.Vertex))),
             ("distance", (int)MathF.Round(marker.Distance)));
 
-        var start = marker.Position + new Vector2(14f, -8f) * scale;
-        // Towards the middle when it would run out of view.
+        // Below the marker, as popups are drawn over the place itself.
         var size = handle.GetDimensions(_font, label, scale);
-        if (start.X + size.X > viewport.GlobalPixelRect.Right)
-            start.X -= size.X + 28f * scale;
+        var view = (UIBox2)viewport.GlobalPixelRect;
+        var start = marker.Position + new Vector2(-size.X / 2f, 18f * scale);
+        start.X = Math.Clamp(start.X, view.Left, Math.Max(view.Left, view.Right - size.X));
+        if (start.Y + size.Y > view.Bottom)
+            start.Y = marker.Position.Y - 18f * scale - size.Y;
 
-        handle.DrawString(_font, start + Vector2.One * scale, label, scale, Color.Black);
+        var padding = new Vector2(4f, 2f) * scale;
+        handle.DrawRect(new UIBox2(start - padding, start + size + padding), LabelBackground);
         handle.DrawString(_font, start, label, scale, Color.White);
     }
 

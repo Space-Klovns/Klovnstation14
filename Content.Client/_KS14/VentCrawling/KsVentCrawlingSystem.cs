@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.VentCrawling;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.UserInterface;
@@ -17,6 +18,7 @@ namespace Content.Client._KS14.VentCrawling;
 public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
 {
     [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private InputSystem _inputSystem = default!;
     [Dependency] private IOverlayManager _overlayManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SystemCollectionHookManager _hookManager = default!;
@@ -35,6 +37,13 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
     /// How many outlets that are out of view are marked at the edge. More would only cover each other.
     /// </summary>
     private const int MaxEdgeMarkers = 8;
+
+    /// <summary>
+    /// How far back a click on their own dot still counts, as a click aimed at a moving dot lands behind it.
+    /// </summary>
+    private static readonly TimeSpan AimLag = TimeSpan.FromSeconds(0.3);
+
+    private const int AimSamples = 6;
 
     /// <summary>
     /// An outlet as it is drawn and clicked.
@@ -138,9 +147,34 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
         return picked;
     }
 
+    /// <summary>
+    /// The text beside an outlet on the map.
+    /// </summary>
+    public LocId GetOutletLabel(Entity<KsVentCrawlingComponent, KsVentMapComponent> entity, int outlet)
+    {
+        if (!entity.Comp2.Outlets[outlet].Open)
+            return "ks-vent-outlet-shut";
+
+        return TryGetOutletHere(entity, out var here) && here == outlet ? "ks-vent-outlet-here" : "ks-vent-outlet";
+    }
+
+    private bool IsOnSelf(Entity<KsVentCrawlingComponent, KsVentMapComponent> entity, Vector2 cursor, Matrix3x2 gridToScreen, float radius)
+    {
+        for (var i = 0; i <= AimSamples; i++)
+        {
+            var location = GetLocation(entity, GameTiming.CurTime - AimLag * i / AimSamples, out _);
+            if ((Vector2.Transform(entity.Comp2.Topology.GetPosition(location), gridToScreen) - cursor).Length() <= radius)
+                return true;
+        }
+
+        return false;
+    }
+
     private bool OnUse(in PointerInputCmdHandler.PointerInputCmdArgs args)
     {
-        if (!TryGetLocalCrawler(out var entity) || _eyeManager.MainViewport is not Control control)
+        // A click that was not taken is queued, and replayed whenever the client predicts its tick again. Something else
+        // may be under the cursor by then, and a predictive event must not be raised from a replay.
+        if (_inputSystem.Predicted || !TryGetLocalCrawler(out var entity) || _eyeManager.MainViewport is not Control control)
             return false;
 
         var gridToScreen = GetGridToScreen(entity, _eyeManager.MainViewport);
@@ -155,9 +189,8 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
             return true;
         }
 
-        var location = GetLocation(entity, out var resting);
-        var ownPosition = Vector2.Transform(entity.Comp2.Topology.GetPosition(location), gridToScreen);
-        if (resting || (ownPosition - cursor).Length() > PickRadius * control.UIScale)
+        GetLocation(entity, out var resting);
+        if (resting || !IsOnSelf(entity, cursor, gridToScreen, PickRadius * control.UIScale))
             return false;
 
         RaisePredictiveEvent(new KsVentStopEvent());
