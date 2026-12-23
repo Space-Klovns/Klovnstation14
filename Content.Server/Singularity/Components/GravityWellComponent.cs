@@ -47,7 +47,7 @@ public sealed partial class GravityWellComponent : Component
     [DataField("gravPulsePeriod")]
     [ViewVariables(VVAccess.ReadOnly)]
     [Access(typeof(GravityWellSystem))]
-    public TimeSpan TargetPulsePeriod { get; internal set; } = TimeSpan.FromSeconds(0.5);
+    public TimeSpan TargetPulsePeriod { get; internal set; } = TimeSpan.FromSeconds(0.1); // KS14: 0.5 -> 0.1, smoother pull
 
     /// <summary>
     /// The next time at which this gravity well should pulse.

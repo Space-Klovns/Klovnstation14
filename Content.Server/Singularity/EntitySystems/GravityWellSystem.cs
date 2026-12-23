@@ -31,6 +31,7 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
     [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MovedByPressureComponent> _movedByPressureQuery = default!; // KS14
     #endregion Dependencies
 
     /// <summary>
@@ -74,8 +75,17 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
         {
             var curTime = _timing.CurTime;
 
-            if (gravWell.NextPulseTime <= curTime)
-                Update(uid, curTime - gravWell.LastPulseTime, gravWell, xform);
+            if (gravWell.NextPulseTime > curTime)
+                continue;
+
+            // KS14 start: a pulse is worth exactly its period. The time since the last one includes up to a tick of
+            // lateness, which at a short period is a large share of it and would strengthen the pull.
+            // Periods of a tick or less (grenades) keep the elapsed time, which their strength was tuned against.
+            var elapsed = gravWell.TargetPulsePeriod > _timing.TickPeriod
+                ? gravWell.TargetPulsePeriod
+                : curTime - gravWell.LastPulseTime;
+            // KS14 end
+            Update(uid, elapsed /* KS14: was curTime - gravWell.LastPulseTime */, gravWell, xform);
         }
     }
 
@@ -109,6 +119,9 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
             return;
 
         var scale = (float)frameTime.TotalSeconds;
+        if (gravWell.BaseRadialAcceleration == 0f && gravWell.BaseTangentialAcceleration == 0f) // KS14: nothing to push, skip the area lookup
+            return;
+
         GravPulse(uid, gravWell.MaxRange, gravWell.MinRange, gravWell.BaseRadialAcceleration * scale, gravWell.BaseTangentialAcceleration * scale, xform);
     }
 
@@ -211,7 +224,7 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
                 continue;
             }
 
-            if (TryComp<MovedByPressureComponent>(entity, out var movedPressure) && !movedPressure.Enabled) //Ignore magboots users
+            if (_movedByPressureQuery /* KS14: cached query */.TryComp(entity, out var movedPressure) && !movedPressure.Enabled) //Ignore magboots users
                 continue;
 
             if (!CanGravPulseAffect(entity))
