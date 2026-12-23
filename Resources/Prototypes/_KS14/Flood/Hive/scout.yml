@@ -30,6 +30,7 @@
   description: Begin the outbreak here, well away from the crew and their eyes.
   components:
   - type: Action
+    useDelay: 1
     checkCanInteract: false
     checkConsciousness: false
     icon:

@@ -211,6 +211,28 @@ public sealed class KsSpawnPickerTest : GameTest
     }
 
     [Test]
+    public async Task CrewNearbyIsToldBeforeASecureDoor()
+    {
+        await Build(12, 1);
+        await Server.WaitPost(() => Spawn(_secureDoor, 4, 0));
+        await AddCrew(8, 0);
+        await Server.WaitAssertion(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = -10; x < 0; x++)
+                mapSystem.SetTile(Grid, Grid, new Vector2i(x, 0), _map.Tile.Tile);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Check(11, 0, Settings()), Is.EqualTo(KsSpawnRefusal.Crew), "cheap to tell");
+            var far = Settings();
+            far.MinCrewDistance = 1f;
+            Assert.That(Check(11, 0, far), Is.EqualTo(KsSpawnRefusal.Secure), "precondition: behind the door");
+        });
+    }
+
+    [Test]
     public async Task ASuggestionWinsButSkipsNoRule()
     {
         await Build(30, 1);

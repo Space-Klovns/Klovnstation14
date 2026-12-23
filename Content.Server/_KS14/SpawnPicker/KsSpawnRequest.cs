@@ -46,7 +46,12 @@ internal sealed record KsSpawnSurvey(
     Entity<MapGridComponent> Grid,
     EntityUid MapUid,
     KsSpawnRequest Request,
-    HashSet<Vector2i> Floor,
-    HashSet<Vector2i> Reachable,
+    Lazy<KsSpawnTiles> Tiles,
     List<Vector2> Crew,
-    List<Vector2i> Vents);
+    List<Vector2i> Vents)
+{
+    public HashSet<Vector2i> Floor => Tiles.Value.Floor;
+    public HashSet<Vector2i> Reachable => Tiles.Value.Reachable;
+}
+
+internal readonly record struct KsSpawnTiles(HashSet<Vector2i> Floor, HashSet<Vector2i> Reachable);

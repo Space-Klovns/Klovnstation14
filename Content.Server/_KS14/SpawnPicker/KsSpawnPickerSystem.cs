@@ -83,7 +83,13 @@ public sealed partial class KsSpawnPickerSystem : EntitySystem
     private KsSpawnSurvey Survey(Entity<MapGridComponent> grid, KsSpawnRequest request)
     {
         var mapUid = Transform(grid).MapUid!.Value;
-        var reachable = _reachableSystem.GetReachable(grid, request.Settings.SecureAccess, out var floor);
+
+        // Walks the whole grid, so only once something asks.
+        var tiles = new Lazy<KsSpawnTiles>(() =>
+        {
+            var reachable = _reachableSystem.GetReachable(grid, request.Settings.SecureAccess, out var floor);
+            return new KsSpawnTiles(floor, reachable);
+        });
 
         var crew = new List<Vector2>();
         var crewQuery = EntityQueryEnumerator<ActorComponent, MobStateComponent, TransformComponent>();
@@ -102,7 +108,7 @@ public sealed partial class KsSpawnPickerSystem : EntitySystem
                 vents.Add(_mapSystem.TileIndicesFor(grid.Owner, grid.Comp, transformComponent.Coordinates));
         }
 
-        return new KsSpawnSurvey(grid, mapUid, request, floor, reachable, crew, vents);
+        return new KsSpawnSurvey(grid, mapUid, request, tiles, crew, vents);
     }
 
     private HashSet<Vector2i> GetCandidates(KsSpawnSurvey survey)
@@ -125,15 +131,15 @@ public sealed partial class KsSpawnPickerSystem : EntitySystem
     // Cheapest first: looking up what blocks a tile and casting sight rays cost the most.
     private KsSpawnRefusal? GetRefusal(KsSpawnSurvey survey, Vector2i tile, KsSpawnRules rules)
     {
-        if (!rules.AllowSecure && !survey.Reachable.Contains(tile))
-            return KsSpawnRefusal.Secure;
-
         var position = GetWorldPosition(survey.Grid, tile);
         foreach (var crewPosition in survey.Crew)
         {
             if (Vector2.DistanceSquared(position, crewPosition) < rules.MinCrewDistance * rules.MinCrewDistance)
                 return KsSpawnRefusal.Crew;
         }
+
+        if (!rules.AllowSecure && !survey.Reachable.Contains(tile))
+            return KsSpawnRefusal.Secure;
 
         if (!rules.AllowBadAir &&
             !_atmosphereSystem.IsTileMixtureProbablySafe((survey.Grid.Owner, null), (survey.MapUid, null), tile))

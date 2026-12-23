@@ -4,9 +4,11 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.SpawnPicker;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.Flood.Overseer;
 using Content.Server.GameTicking;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Station.Systems;
+using Content.Shared.Actions;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Mind;
@@ -189,4 +191,81 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
                 Assert.That(SEntMan.System<SharedMindSystem>().GetMind(overseers[0]), Is.EqualTo(mindUid));
         });
     }
+}
+
+[TestOf(typeof(KsFloodScoutSystem))]
+public sealed class KsFloodScoutRetryTest : InteractionTest
+{
+    private const string NowhereScout = "KsTestFloodNowhereScout";
+    private const string NowhereSpawner = "KsTestFloodNowhereSpawner";
+
+    // Nothing is sampled, so no place is ever found.
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  id: {NowhereSpawner}
+  components:
+  - type: KsFloodScoutRole
+    followerPrototype: KsFloodScout
+    site:
+      randomCandidates: 0
+      retryInterval: 0.5
+
+- type: entity
+  parent: KsFloodScout
+  id: {NowhereScout}
+  components:
+  - type: KsFloodScout
+    siteSpawner: {NowhereSpawner}
+    abandonDelay: 1
+    placeTime: 300
+";
+
+    protected override string PlayerPrototype => NowhereScout;
+
+    [Test]
+    public async Task AFailedPlacementKeepsThePlayersDeadline()
+    {
+        await Server.WaitPost(() => SEntMan.System<StationSystem>().InitializeNewStation(
+            new StationConfig { StationPrototype = "StandardNanotrasenStation" },
+            new[] { MapData.Grid.Owner }));
+        await RunTicks(5);
+
+        var scoutUid = SPlayer;
+        TimeSpan? deadline = null;
+        await Server.WaitPost(() =>
+        {
+            deadline = SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid).PlaceBy;
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+        });
+        Assert.That(deadline, Is.Not.Null);
+
+        await RunSeconds(3);
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, scoutUid));
+        await RunSeconds(2);
+        await Server.WaitAssertion(() =>
+        {
+            var scoutComponent = SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid);
+            Assert.That(scoutComponent.NextPlaceAttempt, Is.GreaterThan(TimeSpan.Zero), "precondition: never tried");
+            Assert.That(scoutComponent.PlaceBy, Is.EqualTo(deadline), "The player's time was cut short.");
+        });
+    }
+
+    [Test]
+    public async Task ARefusedAttemptIsDelayedToo()
+    {
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            var actionsSystem = SEntMan.System<SharedActionsSystem>();
+            var actionEntity = actionsSystem.GetActions(SPlayer)
+                .Single(action => SEntMan.GetComponent<MetaDataComponent>(action).EntityPrototype?.ID == _placeAction.Id);
+            // No station, so the attempt is refused.
+            actionsSystem.PerformAction(SPlayer, actionEntity);
+            Assert.That(SEntMan.EntityExists(SPlayer), Is.True);
+            Assert.That(actionEntity.Comp.Cooldown, Is.Not.Null);
+        });
+    }
+
+    private readonly EntProtoId _placeAction = "KsFloodActionPlace";
 }

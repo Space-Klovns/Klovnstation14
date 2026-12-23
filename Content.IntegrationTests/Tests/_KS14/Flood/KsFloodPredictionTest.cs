@@ -346,6 +346,12 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
             KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, MapData.Grid);
         });
 
+        // The refused attempt delays the next one.
+        var useDelay = TimeSpan.Zero;
+        await Server.WaitPost(() => useDelay = SEntMan.System<SharedActionsSystem>().GetActions(SPlayer)
+            .Max(action => action.Comp.UseDelay) ?? TimeSpan.Zero);
+        await RunSeconds((float)useDelay.TotalSeconds + 0.5f);
+
         await RequestAction(action => action is KsFloodPlaceActionEvent);
         NetEntity leader = default;
         await Server.WaitAssertion(() =>

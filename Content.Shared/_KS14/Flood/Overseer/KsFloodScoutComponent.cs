@@ -29,6 +29,12 @@ public sealed partial class KsFloodScoutComponent : Component
     public TimeSpan? PlaceBy;
 
     /// <summary>
+    /// When placing the overseer for the scout may next be tried, after nowhere would do.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextPlaceAttempt;
+
+    /// <summary>
     /// How long a player has to place the overseer.
     /// </summary>
     [DataField]

@@ -76,6 +76,9 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
     /// </summary>
     private void PlaceForThem(Entity<KsFloodScoutComponent> entity)
     {
+        if (_gameTiming.CurTime < entity.Comp.NextPlaceAttempt)
+            return;
+
         if (!_leadershipSystem.CanLead(entity.Owner) || _spawnSiteSystem.GetStationGrid(entity) is not { } grid)
         {
             QueueDel(entity);
@@ -83,7 +86,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
         }
 
         var settings = GetSiteSettings(entity.Comp);
-        entity.Comp.PlaceBy = entity.Comp.AbandonAt = _gameTiming.CurTime + settings.RetryInterval;
+        entity.Comp.NextPlaceAttempt = _gameTiming.CurTime + settings.RetryInterval;
         if (!_spawnSiteSystem.TryPick(grid, settings, out var pick))
             return;
 
