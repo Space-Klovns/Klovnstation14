@@ -34,5 +34,5 @@ public sealed partial class KsFloodSuccessorComponent : Component
     public NetUserId? NotifiedUserId;
 
     [DataField]
-    public SoundSpecifier Sound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
+    public SoundSpecifier Sound = KsFloodSounds.Collection("KsFloodEvolve");
 }

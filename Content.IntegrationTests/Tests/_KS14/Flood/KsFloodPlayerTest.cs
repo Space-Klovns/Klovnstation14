@@ -20,6 +20,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Roles;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.UserInterface;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -39,6 +40,10 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly ProtoId<JobPrototype> Job = "Passenger";
+
+    private readonly EntProtoId _constructorPrototype = "KsFloodConstructor";
+
+    private const string JoinSound = "/Audio/_KS14/Flood/join.ogg";
 
     private static readonly ResPath LayoutPath = new("/ks14_action_layout.json");
 
@@ -82,6 +87,38 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
                 Assert.That(newMessages, Has.None.Contains(jobName).IgnoreCase, "The job greeting was sent again.");
             });
         });
+    }
+
+    private int CountHeard(string path)
+    {
+        var count = 0;
+        var query = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
+        while (query.MoveNext(out _, out var audioComponent))
+        {
+            if (audioComponent.FileName == path)
+                count++;
+        }
+
+        return count;
+    }
+
+    // A constructor in a hive with no overseer is also offered leadership, which must not sound like joining.
+    [Test]
+    public async Task BecomingAConstructorSoundsTheJoinSoundOnce()
+    {
+        EntityUid mindUid = default;
+        await Server.WaitAssertion(() => mindUid = GiveMind());
+        await RunTicks(10);
+
+        await Server.WaitPost(() =>
+        {
+            var form = SEntMan.SpawnAtPosition(_constructorPrototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            SEntMan.RemoveComponent<HTNComponent>(form);
+            SEntMan.System<SharedMindSystem>().TransferTo(mindUid, form);
+        });
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() => Assert.That(CountHeard(JoinSound), Is.EqualTo(1)));
     }
 
     [Test]
