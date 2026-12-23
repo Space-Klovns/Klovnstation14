@@ -55,6 +55,7 @@ class Door:
     take_from: int = 1
     first_on_top: bool = False  # the left panel overlaps the right one (labs, whose socket is hidden under it)
     underglow: bool = False  # the lights include a glow every upstream frame has, which stays put
+    halo_on_door: bool = False  # a light's faint halo is cut off where the door has slid out from under it
     panel_gone: float = 0  # drop the maintenance panel once less than this share of it is left
     # How many pixels of a generated frame may be solid where upstream's is not, or the reverse, at the same position
     tolerance: int = 0
@@ -75,7 +76,7 @@ DOORS = [
          opening=0.75, closing=0.75, panel_at=(-1, -2)),
     Door("airlock-effects-labs", ["Standard/labs"], "columns",
          [(0, 0), (3, 4), (5, 5), (8, 9), (11, 12), (13, 14)], border=(3, 0, 0, 0), take_from=3,
-         first_on_top=True, opening=0.51, tolerance=42),
+         first_on_top=True, opening=0.51, tolerance=42, halo_on_door=True),
     Door("airlock-effects-mining", ["Standard/mining", "Glass/mining"], "columns",
          [(0, 0), (0, 0), (1, 2), (3, 3), (6, 6), (10, 10), (14, 14)], opening=0.6, closing=0.6,
          stepped_rows=(0, 1, 2, 3, 28, 29, 30, 31), tolerance=24),
@@ -596,6 +597,11 @@ def build(door: Door) -> tuple[dict, dict]:
             if len(frames) == len(door.offsets) else None
         if moved is not None:
             moved = [turn(door, picture) for picture in moved]
+            if door.halo_on_door:
+                pictures = outputs[first_name][kind][0]
+                pictures = pictures if kind == "opening" else pictures[::-1]  # in the order of "moved"
+                moved = [np.where(((picture[..., 3] == 0) & (light[..., 3] < 200))[..., None], 0, light).astype(np.uint8)
+                         for light, picture in zip(moved, pictures, strict=True)]
             effects[f"{kind}_unlit"] = (moved if kind == "opening" else moved[::-1], seconds)
         else:
             # Upstream's own, at its own pace but as long as the door's. Written all the same, or an earlier run's
