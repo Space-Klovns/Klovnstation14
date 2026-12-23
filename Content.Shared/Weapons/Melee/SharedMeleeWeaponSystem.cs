@@ -61,7 +61,6 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MeleeSoundSystem _meleeSound = default!;
     [Dependency] protected MobStateSystem MobState = default!;
-    [Dependency] protected /* KS14: client drops kin before trimming its hits */ Content.Shared._KS14.Flood.Forms.KsFloodKinSystem _ksFloodKinSystem = default!; // KS14
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] protected SharedCombatModeSystem CombatMode = default!;
     [Dependency] protected SharedMapSystem Maps = default!;
@@ -631,8 +630,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         var damage = GetDamage(meleeUid, user, component);
         var resistanceBypass = GetResistanceBypass(meleeUid, user, component);
         var entities = GetEntityList(ev.Entities);
-        // KS14: dropped before anything, on-hit effects included, sees them, so that the rest of the swing still lands
-        entities.RemoveAll(entity => _ksFloodKinSystem.AreKin(user, entity));
+        entities.RemoveAll(entity => !KsCanWideSwingHit(user, entity)); // KS14: added, before on-hit effects see them
 
         if (entities.Count == 0)
         {

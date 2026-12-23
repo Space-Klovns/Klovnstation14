@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Weapons.Melee;
 using Content.Shared.ActionBlocker;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Components;
@@ -58,6 +59,9 @@ public abstract class KsFloodFriendlyFireActionTest : KsFloodActionTest
         await RunTicks(15);
     }
 
+    // More than the airless test map deals in blunt damage meanwhile, and less than a swing.
+    protected const float SwingDamage = 5f;
+
     // Blunt only, as the airless test map hurts in other ways.
     protected static float Blunt(IEntityManager entities, EntityUid uid)
     {
@@ -66,7 +70,7 @@ public abstract class KsFloodFriendlyFireActionTest : KsFloodActionTest
     }
 }
 
-[TestOf(typeof(KsFloodKinSystem))]
+[TestOf(typeof(KsMeleeImmuneToSystem))]
 public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
 {
     protected override string PlayerPrototype => "KsFloodCombat";
@@ -75,15 +79,33 @@ public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
     public async Task WideSwingSparesKinAndHitsCrew()
     {
         await SpawnBoth();
+        var before = Blunt(SEntMan, ServerCrew);
         await WideSwing(ServerAlly, ServerCrew);
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(Blunt(SEntMan, ServerAlly), Is.Zero, "A wide swing hurt an ally.");
-            Assert.That(Blunt(SEntMan, ServerCrew), Is.Positive, "A wide swing that caught an ally missed the crew.");
+            Assert.That(Blunt(SEntMan, ServerCrew) - before, Is.GreaterThan(SwingDamage), "A wide swing that caught an ally missed the crew.");
         });
         await Client.WaitAssertion(() =>
             Assert.That(Blunt(CEntMan, CEntMan.GetEntity(SEntMan.GetNetEntity(ServerAlly))), Is.Zero));
+    }
+
+    /// <remarks>
+    /// The server cannot rely on the client to leave out what the swing passes over.
+    /// </remarks>
+    [Test]
+    public async Task KinSentByAClientDoNotCrowdOthersOut()
+    {
+        await SpawnBoth();
+        var targets = new EntityUid[SharedMeleeWeaponSystem.MaxTargets + 1];
+        System.Array.Fill(targets, ServerAlly);
+        targets[^1] = ServerCrew;
+        var before = Blunt(SEntMan, ServerCrew);
+        await WideSwing(targets);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(Blunt(SEntMan, ServerCrew) - before, Is.GreaterThan(SwingDamage), "Kin took up all that the swing could hit."));
     }
 
     [Test]
@@ -134,8 +156,11 @@ public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
             var factory = SEntMan.ComponentFactory;
             foreach (var prototype in ProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
-                if (prototype.TryGetComponent<KsFloodFormComponent>(out _, factory))
-                    Assert.That(prototype.TryGetComponent<KsFloodKinComponent>(out _, factory), Is.True, prototype.ID);
+                if (!prototype.TryGetComponent<KsFloodFormComponent>(out _, factory))
+                    continue;
+
+                Assert.That(prototype.TryGetComponent<KsFloodKinComponent>(out _, factory), Is.True, prototype.ID);
+                Assert.That(prototype.TryGetComponent<KsMeleeImmuneToComponent>(out _, factory), Is.True, prototype.ID);
             }
         });
     }
@@ -144,7 +169,7 @@ public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
 /// <summary>
 /// A carrier ruptures on whatever it hits, so what it cannot hit must not reach its on-hit effect.
 /// </summary>
-[TestOf(typeof(KsFloodKinSystem))]
+[TestOf(typeof(KsMeleeImmuneToSystem))]
 public sealed class KsFloodCarrierFriendlyFireTest : KsFloodFriendlyFireActionTest
 {
     protected override string PlayerPrototype => "KsFloodCarrier";

@@ -27,6 +27,10 @@
       params:
         variation: 0.125
   - type: KsFloodKin
+  - type: KsMeleeImmuneTo
+    attackers:
+      components:
+      - KsFloodKin
   - type: KsFloodHiveStatus
   - type: GuideHelp
     guides:

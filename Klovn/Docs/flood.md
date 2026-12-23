@@ -84,10 +84,12 @@ Code is in `Content.{Shared,Server,Client}/_KS14/Flood/`, grouped by feature:
 - `Tiles`, `Labels` (client): which tiles the Flood can use, and world text.
 - `Npc` (server only): coordination, weapon choice, ability use and HTN.
 
-Three generic features came with the Flood and do not depend on it:
+These generic features came with the Flood and do not depend on it:
 
 - `_KS14/VentCrawling`: any mob with `KsVentCrawler` can travel the pipes. The Flood only cancels `KsCanEnterVentEvent` while latched. The server puts crawlers in and takes them out; travel is predicted from the route and the time (`KsSharedVentCrawlingSystem`).
 - `_KS14/SpawnPicker` (server): `KsSpawnPickerSystem` chooses a fair place for something hostile to start, using `KsSpawnReachableSystem` for what can be walked to. The Flood feeds it through `KsFloodSpawnSiteSystem`, with settings on the scout's `KsFloodScoutRole`.
+- `_KS14/Weapons/AimedApart`: a shot aimed at a `KsAimedApartFromMount` creature passes the mob it is parented to, and other shots pass the creature while that mob stands. Infectors have it.
+- `_KS14/Weapons/Melee`: `KsMeleeImmuneTo` keeps listed attackers from striking or shoving its owner, and their wide swings pass over it; Flood creatures list `KsFloodKin`. `KsShoveOrSwing` gives an unarmed creature both the shove and the wide swing.
 - `_KS14/ChatLine`: `KsChatLineSystem` prints a line in players' chats, each in their own language.
 
 ### Who owns what state
@@ -126,7 +128,8 @@ All carry `KS14` markers; search for them.
 
 - `GameRules/events.yml` and `dynamic_rules.yml` (the event), `Guidebook/antagonist.yml`.
 - `VisibilityFlags`: the two layers.
-- `HitscanBasicRaycastSystem`: shots and latched infectors.
+- `HitscanBasicRaycastSystem`: raises `KsModifyHitscanTargetsEvent`, for what a shot passes through.
+- `SharedMeleeWeaponSystem` and the client's `MeleeWeaponSystem`: raise `KsCanWideSwingHitEvent`, for what a wide swing passes over. The client one also calls `KsShoveOrSwing`.
 - `FireVisualizerSystem`, `FireVisualsComponent`: a separate state for burning corpses.
 - `MeleeSoundSystem`, `SharedGunSystem`, `SharedDoorSystem`: a sound's own pitch variation is kept; impact sounds survive re-prediction.
 - `SmokeVisualizerSystem`, `SmokeVisualsComponent`: a cosmetic colour for spore clouds.
