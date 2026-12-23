@@ -28,7 +28,7 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
-    [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
+    [Dependency] private EntityQuery<KsFloodKinComponent> _kinQuery = default!;
     [Dependency] private EntityQuery<KsFloodViewComponent> _viewQuery = default!;
 
     [SubscribeLocalEvent]
@@ -55,11 +55,11 @@ public abstract partial class KsSharedFloodViewSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether a view is carried by an overseer that is not looking through it. Works on every client, which only
-    /// knows <see cref="KsFloodOverseerComponent.Viewing"/> of its own player.
+    /// Whether a view is carried by an overseer that is not looking through it. Works on every client, which may not
+    /// even know that another player's overseer has a <see cref="KsFloodOverseerComponent"/>.
     /// </summary>
     public bool IsIdle(EntityUid viewUid)
-        => _overseerQuery.HasComp(Transform(viewUid).ParentUid);
+        => _kinQuery.HasComp(Transform(viewUid).ParentUid);
 
     /// <summary>
     /// Moves an overseer's camera and controls to its view, which starts at its body.
