@@ -114,6 +114,7 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
         }
 
         var overlayQuery = _entManager.GetEntityQuery<GasTileOverlayComponent>();
+        var ksFadeSystem = _entManager.System<GasTileOverlaySystem>(); // KS14
 
         args.WorldHandle.UseShader(_proto.Index(UnshadedShader).Instance());
 
@@ -170,6 +171,7 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
                     // for each tile and its gas --->
                     foreach (var chunk in comp.Chunks.Values)
                     {
+                        var ksFade = ksFadeSystem.KsGetFade(chunk); // KS14
                         var enumerator = new GasChunkEnumerator(chunk);
 
                         while (enumerator.MoveNext(out var tileGas))
@@ -180,7 +182,7 @@ public sealed partial class GasTileHeatBlurOverlay : Overlay
                                 continue;
 
                             // Get the distortion strength from the temperature and bail if it's not hot enough
-                            var strength = GetHeatDistortionStrength(tileGas.ByteGasTemperature);
+                            var strength = GetHeatDistortionStrength(ksFade?.Temperature(enumerator.X + enumerator.Y * SharedGasTileOverlaySystem.ChunkSize, tileGas.ByteGasTemperature) /* KS14: blended */ ?? tileGas.ByteGasTemperature);
                             if (strength <= 0f)
                                 continue;
 
