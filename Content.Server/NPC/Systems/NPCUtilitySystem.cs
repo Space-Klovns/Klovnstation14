@@ -445,6 +445,11 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         * "running geometric mean" which can only ever go down (and by the final value will equal the actual geometric mean).
         */
 
+        // KS14 start: the power of 0 or 1 is itself, and most curves answer yes or no
+        if (score is 0f or 1f)
+            return score;
+        // KS14 end
+
         var adjusted = MathF.Pow(score, 1 / (float)considerations);
         return Math.Clamp(adjusted, 0f, 1f);
     }
