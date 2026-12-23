@@ -14,8 +14,7 @@ namespace Content.Client.Light;
 ///     items: the blurred AO of the items on surfaces, and the surfaces' silhouettes to mask it with. Masking is a
 ///     shader rather than the stencil, which already holds the grid and FOV masks by then.
 ///
-///     It owns no render targets. It runs after the ordinary AO has been drawn for the frame, so it borrows that AO's
-///     target and blur buffer, which are idle until the next frame.
+///     It is redrawn when the ordinary AO is, into targets of its own.
 /// </remarks>
 public sealed partial class AmbientOcclusionOverlay
 {
@@ -28,38 +27,43 @@ public sealed partial class AmbientOcclusionOverlay
     private readonly OverlayResourceCache<SurfaceResources> _surfaceResources = new();
 
     /// <summary>
-    ///     Takes the textures built for <paramref name="viewport"/> this frame, if there are any. They are handed out
+    ///     Takes the textures offered for <paramref name="viewport"/> this frame, if there are any. They are handed out
     ///     once, so a viewport this overlay skipped draws nothing stale.
     /// </summary>
-    public bool TryTakeSurfaceTextures(IClydeViewport viewport, out Texture aoTexture, out Texture maskTexture)
+    /// <param name="bounds">The area of the world the textures cover.</param>
+    public bool TryTakeSurfaceTextures(IClydeViewport viewport, out Texture aoTexture, out Texture maskTexture, out Box2Rotated bounds)
     {
         aoTexture = default!;
         maskTexture = default!;
 
         var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
-        if (res.AOTexture == null || res.MaskTexture == null)
+        bounds = res.Bounds;
+        if (!res.Offered)
             return false;
 
-        aoTexture = res.AOTexture;
-        maskTexture = res.MaskTexture;
-        res.AOTexture = null;
-        res.MaskTexture = null;
+        res.Offered = false;
+        aoTexture = res.AOTarget!.Texture;
+        maskTexture = res.MaskTarget!.Texture;
         return true;
     }
 
-    /// <param name="aoTarget">Borrowed for the item AO; free once the ordinary AO has been drawn.</param>
-    /// <param name="blurBuffer">Borrowed as the blur's scratch, then for the mask.</param>
+    private void OfferSurfaceTextures(IClydeViewport viewport, Box2Rotated bounds)
+    {
+        var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
+        res.Offered = res.HasContent;
+        res.Bounds = bounds;
+    }
+
     private void DrawSurfaceAmbientOcclusion(
         DrawingHandleWorld worldHandle,
         IClydeViewport viewport,
-        IRenderTexture aoTarget,
-        IRenderTexture blurBuffer,
+        Vector2i size,
+        float blurScale,
         Vector2 scale,
         EntityLookupSystem lookupSystem)
     {
         var res = _surfaceResources.GetForViewport(viewport, static _ => new SurfaceResources());
-        res.AOTexture = null;
-        res.MaskTexture = null;
+        res.HasContent = false;
 
         if (_surfaceSilhouettes.Count == 0 || _itemSilhouettes.Count == 0)
             return;
@@ -88,6 +92,15 @@ public sealed partial class AmbientOcclusionOverlay
         if (_itemsOnSurfaces.Count == 0)
             return;
 
+        if (res.AOTarget?.Texture.Size != size)
+        {
+            res.Dispose();
+            res.AOTarget = CreateSurfaceTarget(size, "ambient-occlusion-surface-target");
+            res.BlurTarget = CreateSurfaceTarget(size, "ambient-occlusion-surface-blur-target");
+            res.MaskTarget = CreateSurfaceTarget(size, "ambient-occlusion-surface-mask-target");
+        }
+
+        var aoTarget = res.AOTarget;
         var eye = viewport.Eye!;
         var eyeRotation = eye.Rotation;
         var worldToTargetMatrix = aoTarget.GetWorldToLocalMatrix(eye, scale);
@@ -102,9 +115,9 @@ public sealed partial class AmbientOcclusionOverlay
                     DrawSilhouette(worldHandle, spriteSystem, item.SpriteEntity, item.WorldPosition, item.WorldRotation, eyeRotation, worldToTargetMatrix);
             }, Color.Transparent);
 
-        _clyde.BlurRenderTarget(viewport, aoTarget, blurBuffer, eye, SurfaceBlurMultiplier);
+        _clyde.BlurRenderTarget(viewport, aoTarget, res.BlurTarget!, eye, SurfaceBlurMultiplier * blurScale);
 
-        worldHandle.RenderInRenderTarget(blurBuffer,
+        worldHandle.RenderInRenderTarget(res.MaskTarget!,
             () =>
             {
                 worldHandle.UseShader(silhouetteShader);
@@ -114,20 +127,31 @@ public sealed partial class AmbientOcclusionOverlay
 
         worldHandle.SetTransform(Matrix3x2.Identity);
         worldHandle.UseShader(null);
-        res.AOTexture = aoTarget.Texture;
-        res.MaskTexture = blurBuffer.Texture;
+        res.HasContent = true;
+    }
+
+    private IRenderTexture CreateSurfaceTarget(Vector2i size, string name)
+    {
+        return _clyde.CreateRenderTarget(size, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: name);
     }
 
     /// <summary>
-    ///     What this frame built for a viewport, until it is drawn. Owns nothing: both are the ordinary AO's targets.
+    ///     A viewport's table AO, kept as long as the ordinary AO is.
     /// </summary>
     private sealed class SurfaceResources : IDisposable
     {
-        public Texture? AOTexture;
-        public Texture? MaskTexture;
+        public IRenderTexture? AOTarget;
+        public IRenderTexture? BlurTarget;
+        public IRenderTexture? MaskTarget;
+        public Box2Rotated Bounds;
+        public bool HasContent;
+        public bool Offered;
 
         public void Dispose()
         {
+            AOTarget?.Dispose();
+            BlurTarget?.Dispose();
+            MaskTarget?.Dispose();
         }
     }
 }

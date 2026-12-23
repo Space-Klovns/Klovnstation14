@@ -23,6 +23,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
     private static readonly ProtoId<ShaderPrototype> StencilEqualDrawShader = "StencilEqualDraw";
 
     [Dependency] private IClyde _clyde = default!;
+    [Dependency] private Robust.Shared.Timing.IGameTiming _timing = default!; // KS14
     [Dependency] private IConfigurationManager _cfgManager = default!;
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -42,7 +43,6 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
     private IClydeViewport _ksViewport = default!;
     private IRenderTexture _ksTarget = default!;
     private Robust.Shared.Map.MapId _ksMapId;
-    private Box2Rotated _ksWorldBounds;
     private Box2 _ksWorldAabb;
     private Vector2 _ksScale;
     // KS14 end
@@ -79,6 +79,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         var aoTargetSize = GetAmbientOcclusionTargetSize(target.Size); // KS14: AO renders at reduced resolution
         var lightScale = aoTargetSize /* KS14: target.Size -> aoTargetSize */ / (Vector2)viewport.Size;
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
+        var eye = viewport.Eye!; // KS14
         var maps = _entManager.System<SharedMapSystem>();
         var lookups = _entManager.System<EntityLookupSystem>();
         /* var query = _entManager.System<OccluderSystem>(); */ // KS14: moved to KsDrawOccluders
@@ -88,16 +89,24 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
         var res = (Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel ? _lowerLevelResources : _resources) /* KS14: lower z-levels have their own, smaller targets */.GetForViewport(args.Viewport, static _ => new CachedResources());
 
-        if (res.AOTarget?.Texture.Size != aoTargetSize /* KS14: target.Size -> aoTargetSize */)
+        // KS14 start: the AO is kept in a target larger than the view, anchored to the world, and only redrawn when it
+        //      would look different. See AmbientOcclusionOverlay.Klovn.Cache.cs.
+        var lowerLevel = Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel;
+        var marginPixels = lowerLevel ? 0 : GetCacheMarginPixels(scale, eye);
+        var cacheSize = aoTargetSize + new Vector2i(marginPixels * 2, marginPixels * 2);
+
+        if (res.AOTarget?.Texture.Size != cacheSize)
         {
             res.AOTarget?.Dispose();
-            res.AOTarget = _clyde.CreateRenderTarget(aoTargetSize /* KS14: target.Size -> aoTargetSize */, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "ambient-occlusion-target");
+            res.AOTarget = _clyde.CreateRenderTarget(cacheSize, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "ambient-occlusion-target");
+            res.Valid = false;
         }
 
-        if (res.AOBlurBuffer?.Texture.Size != aoTargetSize /* KS14: target.Size -> aoTargetSize */)
+        if (res.AOBlurBuffer?.Texture.Size != cacheSize)
         {
             res.AOBlurBuffer?.Dispose();
-            res.AOBlurBuffer = _clyde.CreateRenderTarget(aoTargetSize /* KS14: target.Size -> aoTargetSize */, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "ambient-occlusion-blur-target");
+            res.AOBlurBuffer = _clyde.CreateRenderTarget(cacheSize, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "ambient-occlusion-blur-target");
+            res.Valid = false;
         }
 
         // KS14: the tiles are drawn straight into the stencil below, so no target is needed for them
@@ -109,19 +118,54 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         }
         */
 
-        // Draw the texture data to the texture.
-        // KS14 start: the lambda that was here is KsDrawOccluders, so no closure is allocated every frame
-        _ksWorldHandle = worldHandle;
-        _ksViewport = viewport;
-        _ksTarget = res.AOTarget;
-        _ksMapId = mapId;
-        _ksWorldBounds = worldBounds;
-        _ksWorldAabb = worldAabb;
-        _ksScale = scale;
-        worldHandle.RenderInRenderTarget(res.AOTarget, _ksDrawOccluders, Color.Transparent);
-        // KS14 end
+        _cachedGrids.Clear();
+        maps.FindGridsIntersecting(mapId, worldBounds, ref _cachedGrids);
 
-        _clyde.BlurRenderTarget(viewport, res.AOTarget, res.AOBlurBuffer, viewport.Eye!, 14f);
+        // The area the cache covers, were it drawn now.
+        var center = eye.Position.Position + eye.Offset;
+        var cacheWorldSize = (Vector2)cacheSize * eye.Zoom / (scale * EyeManager.PixelsPerMeter);
+        var cacheBounds = new Box2Rotated(Box2.CenteredAround(center, cacheWorldSize), worldBounds.Rotation, center);
+        if (!lowerLevel && res.Valid)
+            cacheBounds = res.Bounds;
+
+        _cachedOccluders.Clear();
+        _entManager.System<OccluderSystem>().QueryAabb(_cachedOccluders, mapId, cacheBounds);
+
+        var key = GetCacheKey(mapId, eye, scale, xformSystem);
+        if (lowerLevel || IsCacheStale(res, key, center))
+        {
+            if (!lowerLevel && res.Valid)
+            {
+                // The occluders above were queried around the old centre.
+                cacheBounds = new Box2Rotated(Box2.CenteredAround(center, cacheWorldSize), worldBounds.Rotation, center);
+                _cachedOccluders.Clear();
+                _entManager.System<OccluderSystem>().QueryAabb(_cachedOccluders, mapId, cacheBounds);
+                key = GetCacheKey(mapId, eye, scale, xformSystem);
+            }
+
+            // Draw the texture data to the texture.
+            // The lambda that was here is KsDrawOccluders, so no closure is allocated every frame
+            _ksWorldHandle = worldHandle;
+            _ksViewport = viewport;
+            _ksTarget = res.AOTarget;
+            _ksMapId = mapId;
+            _ksWorldAabb = cacheBounds.CalcBoundingBox();
+            _ksScale = scale;
+            worldHandle.RenderInRenderTarget(res.AOTarget, _ksDrawOccluders, Color.Transparent);
+
+            // The blur's radius is a fraction of the target's height, so a taller target needs a smaller one.
+            var blurScale = aoTargetSize.Y / (float)cacheSize.Y;
+            _clyde.BlurRenderTarget(viewport, res.AOTarget, res.AOBlurBuffer, eye, 14f * blurScale);
+
+            DrawSurfaceAmbientOcclusion(worldHandle, viewport, cacheSize, blurScale, scale, lookups);
+
+            res.Valid = true;
+            res.Key = key;
+            res.Center = center;
+            res.Bounds = cacheBounds;
+            res.RedrawAt = _timing.RealTime + CacheLifetime;
+        }
+        // KS14 end
 
         // KS14 start: the floor is drawn straight into the stencil, as cached rectangles per chunk, saving a
         //      full-resolution target, a pass, and a rectangle per tile per frame
@@ -130,9 +174,7 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         worldHandle.UseShader(_proto.Index(StencilMaskShader).Instance());
 
         var stencilSystem = _entManager.System<Content.Client._KS14.Light.KsAmbientOcclusionStencilSystem>();
-        _cachedGrids.Clear();
-        maps.FindGridsIntersecting(mapId, worldBounds, ref _cachedGrids);
-        foreach (var grid in _cachedGrids)
+        foreach (var grid in _cachedGrids) // found above
         {
             var (_, _, gridWorldMatrix, gridInvWorldMatrix) = xformSystem.GetWorldPositionRotationMatrixWithInv(grid.Owner);
             worldHandle.SetTransform(gridWorldMatrix);
@@ -177,10 +219,8 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
 
         // Draw the Blurred AO texture finally.
         worldHandle.UseShader(_proto.Index(StencilEqualDrawShader).Instance());
-        worldHandle.DrawTextureRect(res.AOTarget!.Texture, worldBounds, color);
-
-        // KS14: after the composite, so the table pass can borrow the AO's targets, which are idle until the next frame
-        DrawSurfaceAmbientOcclusion(worldHandle, viewport, res.AOTarget, res.AOBlurBuffer, scale, lookups);
+        worldHandle.DrawTextureRect(res.AOTarget!.Texture, res.Bounds /* KS14: worldBounds -> the cached area */, color);
+        OfferSurfaceTextures(viewport, res.Bounds); // KS14
 
         args.WorldHandle.SetTransform(Matrix3x2.Identity);
         args.WorldHandle.UseShader(null);
@@ -196,9 +236,6 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
         worldHandle.UseShader(_proto.Index(UnshadedShader).Instance());
         worldHandle.SetTransform(Matrix3x2.Identity);
         var worldToTargetMatrix = _ksTarget.GetWorldToLocalMatrix(viewport.Eye!, _ksScale);
-
-        _cachedOccluders.Clear();
-        _entManager.System<OccluderSystem>().QueryAabb(_cachedOccluders, _ksMapId, _ksWorldBounds);
 
         foreach (var entry in _cachedOccluders)
         {
@@ -272,6 +309,14 @@ public sealed partial class AmbientOcclusionOverlay : Overlay
     {
         public IRenderTexture? AOTarget;
         public IRenderTexture? AOBlurBuffer;
+
+        // KS14 start: what AOTarget holds, see AmbientOcclusionOverlay.Klovn.Cache.cs
+        public bool Valid;
+        public CacheKey Key;
+        public Vector2 Center;
+        public Box2Rotated Bounds;
+        public TimeSpan RedrawAt;
+        // KS14 end
 
         // Couldn't figure out a way to avoid this so if you can then please do.
         /* public IRenderTexture? AOStencilTarget; */ // KS14: removed, the tiles are drawn straight into the stencil

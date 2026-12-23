@@ -39,12 +39,12 @@ public sealed partial class KsSurfaceAmbientOcclusionOverlay : Overlay
 
     protected override void Draw(in OverlayDrawArgs args)
     {
-        if (!_ambientOcclusionOverlay.TryTakeSurfaceTextures(args.Viewport, out var aoTexture, out var maskTexture))
+        if (!_ambientOcclusionOverlay.TryTakeSurfaceTextures(args.Viewport, out var aoTexture, out var maskTexture, out var bounds))
             return;
 
         _maskedTextureShader.SetParameter("MASK", maskTexture);
         args.WorldHandle.UseShader(_maskedTextureShader);
-        args.WorldHandle.DrawTextureRect(aoTexture, args.WorldBounds, _ambientOcclusionOverlay.Color);
+        args.WorldHandle.DrawTextureRect(aoTexture, bounds, _ambientOcclusionOverlay.Color);
         args.WorldHandle.UseShader(null);
     }
 
