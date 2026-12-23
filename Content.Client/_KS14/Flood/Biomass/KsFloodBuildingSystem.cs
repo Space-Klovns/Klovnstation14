@@ -1,17 +1,14 @@
-using System.Linq;
 using Content.Client._KS14.Graphics;
 using Content.Client.Actions;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
+using Content.Shared._KS14.Prototypes;
 using Content.Shared.Actions.Components;
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Serialization.Markdown.Mapping;
-using Robust.Shared.Serialization.Markdown.Sequence;
-using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Flood.Biomass;
@@ -54,11 +51,7 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
         if (_airtightPrototypes.TryGetValue(prototypeId, out var airtight))
             return airtight;
 
-        airtight = ProtoMan.TryGetMapping<EntityPrototype>(prototypeId, out var mapping) &&
-                   mapping.TryGet<SequenceDataNode>("components", out var components) &&
-                   components.Sequence.Any(node => node is MappingDataNode componentMapping &&
-                                                   componentMapping.TryGet<ValueDataNode>("type", out var typeNode) &&
-                                                   typeNode.Value == AirtightComponentName);
+        airtight = ProtoMan.KsTryGetRawComponent(prototypeId, AirtightComponentName, out _);
         _airtightPrototypes[prototypeId] = airtight;
         return airtight;
     }
