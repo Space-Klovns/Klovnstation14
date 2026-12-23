@@ -123,7 +123,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
             MathF.Min(eyeRotation.RotateVec(bounds.BottomLeft).Y, eyeRotation.RotateVec(bounds.BottomRight).Y),
             MathF.Min(eyeRotation.RotateVec(bounds.TopLeft).Y, eyeRotation.RotateVec(bounds.TopRight).Y));
 
-        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest, position, rotation);
+        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest, position, rotation, bounds.CalcBoundingBox());
     }
 }
 
@@ -141,7 +141,8 @@ public readonly record struct KsEmissionSprite(
     uint RenderOrder,
     float SortY,
     Vector2 WorldPosition,
-    Angle WorldRotation)
+    Angle WorldRotation,
+    Box2 WorldBounds)
 {
     /// <summary>
     ///     The engine's own sprite order: draw depth, render order, how low on screen, then uid.

@@ -74,6 +74,9 @@ public sealed partial class EmissiveOverlay : Overlay
 
 
 
+    // Scratch for the emission map: where glow has been drawn into the bloom target so far.
+    private readonly List<Box2> _glowBounds = [];
+
     // The render target callbacks and what they read, held here so no closure is allocated every frame.
     private readonly Action _drawLightTarget;
     private readonly Action _drawBloomTarget;
@@ -342,9 +345,13 @@ public sealed partial class EmissiveOverlay : Overlay
     /// </summary>
     /// <remarks>
     ///     Layer shaders are ignored: a displacement or similar moves a pixel or two, which the blur loses.
+    ///
+    ///     The target starts black, so a black layer only matters over a glow drawn before it: the others are skipped.
+    ///         Only the target's colour is read, never its alpha.
     /// </remarks>
     private void DrawEmissionMap(DrawingHandleWorld worldHandle, Matrix3x2 worldToTargetMatrix, Angle eyeRotation)
     {
+        _glowBounds.Clear();
         foreach (var emissionSprite in _emissionSprites)
         {
             var spriteComponent = emissionSprite.Sprite;
@@ -352,13 +359,6 @@ public sealed partial class EmissiveOverlay : Overlay
             // AllLayers is the sprite's own List<Layer>; indexing it avoids boxing an enumerator per sprite, per frame.
             if (spriteComponent.AllLayers is not IReadOnlyList<ISpriteLayer> spriteLayers)
                 continue;
-
-            var spriteToTargetMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent,
-                    emissionSprite.WorldPosition,
-                    emissionSprite.WorldRotation,
-                    eyeRotation,
-                    out var angle)
-                * worldToTargetMatrix;
 
             // Only an emitter that is in view glows; one gathered only for covering another is drawn black, like any sprite.
             _emittingLayers.Clear();
@@ -376,6 +376,27 @@ public sealed partial class EmissiveOverlay : Overlay
                 }
             }
 
+            var coversGlow = false;
+            foreach (var glowBounds in _glowBounds)
+            {
+                if (!glowBounds.Intersects(emissionSprite.WorldBounds))
+                    continue;
+
+                coversGlow = true;
+                break;
+            }
+
+            if (!coversGlow && _emittingLayers.Count == 0)
+                continue;
+
+            var spriteToTargetMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent,
+                    emissionSprite.WorldPosition,
+                    emissionSprite.WorldRotation,
+                    eyeRotation,
+                    out var angle)
+                * worldToTargetMatrix;
+
+            var drewGlow = false;
             for (var i = 0; i < spriteLayers.Count; i++)
             {
                 if (spriteLayers[i] is not SpriteComponent.Layer layer || !KsSpriteLayerDraw.IsDrawn(layer))
@@ -389,8 +410,13 @@ public sealed partial class EmissiveOverlay : Overlay
                         continue;
 
                     color = emittedColor;
+                    drewGlow = true;
                     break;
                 }
+
+                // Black over black changes nothing: no glow under it, from earlier sprites or this one.
+                if (!coversGlow && !drewGlow)
+                    continue;
 
                 var texture = KsSpriteLayerDraw.GetLayerTexture(_spriteSystem, spriteComponent, layer, angle, out var layerMatrix);
                 var textureSize = texture.Size / (float)EyeManager.PixelsPerMeter;
@@ -398,6 +424,9 @@ public sealed partial class EmissiveOverlay : Overlay
                 worldHandle.SetTransform(layerMatrix * spriteToTargetMatrix);
                 worldHandle.DrawTextureRect(texture, Box2.CenteredAround(Vector2.Zero, textureSize), modulate: color);
             }
+
+            if (drewGlow)
+                _glowBounds.Add(emissionSprite.WorldBounds);
         }
     }
 
