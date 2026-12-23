@@ -35,13 +35,16 @@ namespace Content.Benchmarks._KS14.Round;
 ///     Plays the crew of <see cref="KsRoundBenchmark"/>: every action is on a fixed schedule and from a seeded random, so
 ///         two runs ask for the same things.
 /// </summary>
-public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sessions, int seed)
+public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sessions, int seed, bool cluster)
 {
     private static readonly ProtoId<DamageTypePrototype> Slash = "Slash";
     private static readonly EntProtoId Gun = "WeaponPistolMk58";
     private static readonly EntProtoId Junk = "Crowbar";
 
-    private const int TurnTicks = 25;
+    /// <summary>Tiles a player covers in a tick on top of walking, and where walls would have stopped them.</summary>
+    private const float Stride = 0.1f;
+
+    private const int LingerRadius = 4;
     private const int SwingTicks = 40;
     private const int ShootTicks = 8;
     private const int ThrowTicks = 200;
@@ -53,6 +56,11 @@ public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sess
 
     private static readonly Direction[] Walks = [Direction.North, Direction.East, Direction.South, Direction.West];
 
+    private readonly int[] _goals = new int[sessions.Length];
+    private readonly Vector2[] _offsets = new Vector2[sessions.Length];
+    private Vector2 _crowd;
+    private int _crowdGoal = 1;
+    private EntityUid _station;
     private readonly Random _random = new(seed);
     private readonly Dictionary<EntityUid, EntityUid> _guns = new();
     private readonly List<EntityUid> _npcs = new();
@@ -78,12 +86,21 @@ public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sess
         if (_places.Length == 0)
             throw new Exception("The map has no warp points to place things at");
 
-        // A shift that has got going: the crew is all over the station rather than at its spawn points.
+        // A shift that has got going: the crew is all over the station, or all in one part of it, rather than at its
+        //  spawn points.
+        _station = station!.Value;
+        _crowd = _places[0].Position;
         var transform = entities.System<SharedTransformSystem>();
         for (var i = 0; i < sessions.Length; i++)
         {
+            _goals[i] = (i + 1) % _places.Length;
+            _offsets[i] = new Vector2(_random.Next(-LingerRadius, LingerRadius + 1), _random.Next(-LingerRadius, LingerRadius + 1));
             if (sessions[i].AttachedEntity is { } body)
-                transform.SetCoordinates(body, _places[i % _places.Length]);
+            {
+                transform.SetCoordinates(body, cluster
+                    ? new EntityCoordinates(_station, _crowd + _offsets[i])
+                    : _places[i % _places.Length]);
+            }
         }
 
         var spot = 0;
@@ -141,6 +158,9 @@ public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sess
     {
         _tick++;
 
+        if (cluster && Towards(_crowd, _places[_crowdGoal].Position, Stride * 0.7f, out _crowd))
+            _crowdGoal = (_crowdGoal + 1) % _places.Length;
+
         for (var i = 0; i < sessions.Length; i++)
         {
             if (sessions[i].AttachedEntity is not { } body || !entities.HasComponent<InputMoverComponent>(body))
@@ -148,7 +168,8 @@ public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sess
 
             // Offset by player, so that no tick carries everyone's.
             var phase = _tick + i * 7;
-            Try(phase, TurnTicks, body, Turn);
+            var index = i;
+            Guard(() => Walk(index, body));
             Try(phase, SwingTicks, body, Swing);
             Try(phase, ThrowTicks, body, Throw);
             Try(phase, TalkTicks, body, Talk);
@@ -186,15 +207,42 @@ public sealed class KsRoundDriver(IEntityManager entities, ICommonSession[] sess
         }
     }
 
-    private void Turn(EntityUid body)
+    private static bool Towards(Vector2 from, Vector2 to, float step, out Vector2 next)
     {
+        var delta = to - from;
+        var length = delta.Length();
+        next = length <= step ? to : from + delta / length * step;
+        return length <= step;
+    }
+
+    /// <summary>
+    ///     Keeps a player heading somewhere, to keep what they can see changing. The movement keys are held that way for
+    ///         movement to run, and they are also carried along, or a wall would end the trip.
+    /// </summary>
+    private void Walk(int i, EntityUid body)
+    {
+        var transform = entities.GetComponent<TransformComponent>(body);
+        var system = entities.System<SharedTransformSystem>();
+        var position = transform.ParentUid == _station
+            ? transform.LocalPosition
+            : Vector2.Transform(system.GetWorldPosition(transform), system.GetInvWorldMatrix(_station));
+        var goal = cluster ? _crowd + _offsets[i] : _places[_goals[i]].Position;
+
+        if (Towards(position, goal, cluster ? Stride * 1.5f : Stride, out var next) && !cluster)
+            _goals[i] = (_goals[i] + 7) % _places.Length;
+
+        system.SetCoordinates(body, new EntityCoordinates(_station, next));
+
         var mover = new Entity<InputMoverComponent>(body, entities.GetComponent<InputMoverComponent>(body));
-        var system = entities.System<SharedMoverController>();
-        var walk = _random.Next(Walks.Length);
-        var stop = _random.Next(5) == 0;
-        for (var i = 0; i < Walks.Length; i++)
+        var controller = entities.System<SharedMoverController>();
+        var delta = goal - position;
+        var heading = MathF.Abs(delta.X) > MathF.Abs(delta.Y)
+            ? delta.X > 0 ? Direction.East : Direction.West
+            : delta.Y > 0 ? Direction.North : Direction.South;
+
+        foreach (var walk in Walks)
         {
-            system.SetVelocityDirection(mover, Walks[i], subTick: 0, enabled: !stop && i == walk);
+            controller.SetVelocityDirection(mover, walk, subTick: 0, enabled: walk == heading && delta.LengthSquared() > 1f);
         }
     }
 

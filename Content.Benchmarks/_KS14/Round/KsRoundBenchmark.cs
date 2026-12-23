@@ -36,7 +36,7 @@ namespace Content.Benchmarks._KS14.Round;
 ///         <see cref="EntitySystem"/>.
 /// </summary>
 /// <remarks>
-///     <code>dotnet Content.Benchmarks.dll ks-round [round|mapload] [--map Box] [--players 60] [--warmup 1800] [--ticks 3600]
+///     <code>dotnet Content.Benchmarks.dll ks-round [round|mapload] [--map Box] [--players 40] [--layout spread|cluster] [--warmup 1800] [--ticks 3600]
 ///         [--npc Prototype=count]... [--out file.md] [--profile]</code>
 ///     <c>--profile</c> prints <c>PROFILE-READY &lt;pid&gt;</c> once warmed up, for a sampling profiler to attach to.
 ///     Run it with <c>DOTNET_gcServer=1</c>, as the real server does.
@@ -49,7 +49,8 @@ public static class KsRoundBenchmark
     {
         public string Scenario = "round";
         public string Map = "Box";
-        public int Players = 60;
+        public int Players = 40;
+        public bool Cluster;
         public int Warmup = 1800;
         public int Ticks = 3600;
         public string? Out;
@@ -161,10 +162,12 @@ public static class KsRoundBenchmark
             // Random events would make two runs different rounds.
             cfg.SetCVar(CCVars.EventsEnabled, false);
             cfg.SetCVar(CCVars.GameMap, options.Map);
+            cfg.SetCVar(CCVars.SoftMaxPlayers, options.Players + 10);
         });
 
-        var sessions = await server.AddDummySessions(options.Players);
-        await server.WaitRunTicks(30);
+        var clients = new KsFakeClients();
+        await clients.Connect(server, options.Players);
+        var sessions = clients.Sessions;
 
         double startMs = 0;
         long startAllocated = 0;
@@ -182,11 +185,11 @@ public static class KsRoundBenchmark
         if (ticker.RunLevel != GameRunLevel.InRound)
             throw new Exception($"The round did not start: {ticker.RunLevel}");
 
-        var driver = new KsRoundDriver(server.EntMan, sessions, Seed);
+        var driver = new KsRoundDriver(server.EntMan, sessions, Seed, options.Cluster);
         await server.WaitPost(() => driver.Setup(options.Npcs));
 
         Probe probe = default!;
-        await server.WaitPost(() => probe = new Probe(server, driver));
+        await server.WaitPost(() => probe = new Probe(server, driver, clients));
 
         await server.WaitRunTicks(options.Warmup);
 
@@ -215,7 +218,7 @@ public static class KsRoundBenchmark
         var alive = 0;
         await server.WaitPost(() => alive = driver.AliveCount());
 
-        text.AppendLine($"### round {options.Map}, {options.Players} players, {options.Ticks} ticks after {options.Warmup} warm-up");
+        text.AppendLine($"### round {options.Map}, {options.Players} players {(options.Cluster ? "clustered" : "spread")}, {options.Ticks} ticks after {options.Warmup} warm-up");
         text.AppendLine();
 #if DEBUG
         text.AppendLine("**Debug build: not representative**");
@@ -236,6 +239,15 @@ public static class KsRoundBenchmark
         text.AppendLine($"| allocated per tick, whole process | {F(probe.TotalBytes / 1024.0 / options.Ticks)} KB |");
         text.AppendLine($"| GC gen0 / gen1 / gen2 | {probe.Gen[0]} / {probe.Gen[1]} / {probe.Gen[2]}, {F(probe.GcPauseMs)} ms paused |");
         text.AppendLine($"| live heap after a full GC | {F(probe.LiveBytes / 1048576.0)} MB |");
+        var states = Math.Max(1, clients.States);
+        text.AppendLine($"| GameState allocated per tick | {F(probe.StateAllocated / 1024.0 / options.Ticks)} KB |");
+        text.AppendLine($"| state per player per tick, compressed / raw | {F(clients.StateBytes / (double) states)} / {F(clients.RawStateBytes / (double) states)} bytes |");
+        text.AppendLine($"| states sent per tick | {F(clients.States / (double) options.Ticks)} |");
+        text.AppendLine($"| PVS leave / other messages per tick | {F(clients.LeaveBytes / 1024.0 / options.Ticks)} / {F(clients.OtherBytes / 1024.0 / options.Ticks)} KB |");
+        text.AppendLine($"| existing entities dirtied / entities created, per tick | {F(probe.Dirty.Entities / (double) options.Ticks)} / {F(probe.Dirty.Created / (double) options.Ticks)} |");
+        text.AppendLine();
+        text.AppendLine("Components dirtied per tick: " + string.Join(", ", probe.Dirty.Top(30)
+            .Select(c => $"{c.Component.Name.Replace("Component", "")} {F(c.Count / (double) options.Ticks)}")));
         text.AppendLine();
         text.AppendLine("Server phases (ms per tick): " + string.Join(", ", phases
             .Select(p => (p.Key, Ms: (p.Value - phasesBefore.GetValueOrDefault(p.Key)) * 1000 / options.Ticks))
@@ -278,7 +290,7 @@ public static class KsRoundBenchmark
     /// <summary>
     ///     Times ticks from inside the server's own thread, and each system by standing in for it in the update order.
     /// </summary>
-    private sealed class Probe
+    internal sealed class Probe
     {
         public readonly List<double> Ticks = new();
         public readonly List<TimedSystem> Systems = new();
@@ -286,15 +298,24 @@ public static class KsRoundBenchmark
         public double DriverMs, GcPauseMs;
         public long DriverBytes, MainBytes, TotalBytes, LiveBytes;
 
+        public readonly KsDirtyCounter Dirty;
+        public long StateAllocated;
+        public bool Running => _running;
+        private readonly KsFakeClients _clients;
+        private readonly IGameTiming _timing;
         private readonly KsRoundDriver _driver;
         private bool _running;
         private long _tickStart, _tickBytes, _totalStart;
         private TimeSpan _pauseStart;
         private readonly int[] _genStart = new int[3];
 
-        public Probe(RobustIntegrationTest.ServerIntegrationInstance server, KsRoundDriver driver)
+        public Probe(RobustIntegrationTest.ServerIntegrationInstance server, KsRoundDriver driver, KsFakeClients clients)
         {
             _driver = driver;
+            _clients = clients;
+            _timing = server.ResolveDependency<IGameTiming>();
+            Dirty = new KsDirtyCounter(server.EntMan);
+            KsStateProxy.Install(server, this);
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
             var manager = server.ResolveDependency<IEntitySystemManager>();
@@ -317,6 +338,9 @@ public static class KsRoundBenchmark
 
         private void BeforeTick()
         {
+            _clients.Ack(_timing.CurTick);
+            Dirty.BeforeTick(_timing.CurTick);
+
             var bytes = GC.GetAllocatedBytesForCurrentThread();
             var start = Stopwatch.GetTimestamp();
             _driver.Tick();
@@ -332,11 +356,14 @@ public static class KsRoundBenchmark
 
         private void AfterTick()
         {
-            if (!_running)
-                return;
+            if (_running)
+            {
+                Ticks.Add(Ms(Stopwatch.GetTimestamp() - _tickStart));
+                MainBytes += GC.GetAllocatedBytesForCurrentThread() - _tickBytes;
+                Dirty.AfterTick();
+            }
 
-            Ticks.Add(Ms(Stopwatch.GetTimestamp() - _tickStart));
-            MainBytes += GC.GetAllocatedBytesForCurrentThread() - _tickBytes;
+            _clients.Drain();
         }
 
         public void Start()
@@ -354,12 +381,16 @@ public static class KsRoundBenchmark
 
             _pauseStart = GC.GetTotalPauseDuration();
             _totalStart = GC.GetTotalAllocatedBytes(precise: true);
+            _clients.Reset();
+            StateAllocated = 0;
+            Dirty.Running = true;
             _running = true;
         }
 
         public void Stop()
         {
             _running = false;
+            Dirty.Running = false;
             TotalBytes = GC.GetTotalAllocatedBytes(precise: true) - _totalStart;
             GcPauseMs = (GC.GetTotalPauseDuration() - _pauseStart).TotalMilliseconds;
             for (var i = 0; i < Gen.Length; i++)
@@ -369,7 +400,7 @@ public static class KsRoundBenchmark
         }
     }
 
-    private sealed class TimedSystem(IEntitySystem inner) : IEntitySystem
+    internal sealed class TimedSystem(IEntitySystem inner) : IEntitySystem
     {
         public readonly string Name = inner.GetType().FullName!;
         public long Time, MaxTime, Bytes;
@@ -417,6 +448,7 @@ public static class KsRoundBenchmark
             {
                 case "--map": options.Map = value; break;
                 case "--players": options.Players = int.Parse(value); break;
+                case "--layout": options.Cluster = value == "cluster"; break;
                 case "--warmup": options.Warmup = int.Parse(value); break;
                 case "--ticks": options.Ticks = int.Parse(value); break;
                 case "--out": options.Out = value; break;
