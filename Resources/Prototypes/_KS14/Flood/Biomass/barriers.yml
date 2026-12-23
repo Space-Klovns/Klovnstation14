@@ -47,6 +47,10 @@
   - type: SyncSprite
   - type: Icon
     sprite: _KS14/Flood/reinforced_wall.rsi
+  # Joins only its own kind: the bone rim doesn't run on into plain flesh or a station wall.
+  - type: IconSmooth
+    key: ksFloodReinforcedWalls
+    base: wall
   - type: Destructible
     thresholds:
     - trigger: !type:DamageTrigger
