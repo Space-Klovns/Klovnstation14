@@ -155,6 +155,31 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 
+    // A gibbed or polymorphed target is deleted while still alive.
+    [Test]
+    public async Task AttackOrderEndsOnceItsTargetIsDeleted()
+    {
+        var map = await CreateRoom(8, 6);
+        EntityUid form = default;
+        EntityUid human = default;
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
+            form = SSpawnAtPosition(Combat, At(map, 1, 3));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            human = SSpawnAtPosition(Human, At(map, 6, 3));
+            PointAt(overseer, human);
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
+        });
+
+        await RunSeconds(1);
+        await Server.WaitPost(() => SEntMan.DeleteEntity(human));
+
+        // Short of the 10 seconds a rallied form holds, and the 20 an order lasts.
+        await RunSeconds(3);
+        await Server.WaitAssertion(() => AssertOrderOver(form));
+    }
+
     // The target slips off after the order, and the form must go to where it was rather than to where it is now. The walk
     // there outlasts the memory of an unseen target, which only starts to run out on arriving.
     [Test]

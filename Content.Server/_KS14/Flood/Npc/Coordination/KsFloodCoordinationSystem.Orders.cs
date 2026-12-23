@@ -95,16 +95,19 @@ public sealed partial class KsFloodCoordinationSystem
         if (_gameTiming.CurTime >= entity.Comp.ExpiresAt)
             return false;
 
-        if (!board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, EntityManager))
+        // Only a rally order names no target, and only it goes on to hold a place.
+        if (!board.ContainsKey(NPCBlackboard.CurrentOrderedTarget))
         {
-            // A rally order's follow key is removed on arrival.
+            // Its follow key is removed on arrival.
             if (!board.ContainsKey(NPCBlackboard.FollowTarget, EntityManager))
                 entity.Comp.HoldsUntil = _gameTiming.CurTime + entity.Comp.HoldDuration;
 
             return true;
         }
 
-        if (!_formSystem.IsLiving(targetUid))
+        // A deleted target is still named, but not handed out.
+        if (!board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, EntityManager) ||
+            !_formSystem.IsLiving(targetUid))
             return false;
 
         var visionRadius = board.GetValueOrDefault<float>(board.GetVisionRadiusKey(EntityManager), EntityManager);
