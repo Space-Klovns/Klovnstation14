@@ -390,6 +390,15 @@ public sealed class KsFloodIdleViewTest : KsFloodActionTest
         });
         await RunTicks(10);
 
+        // Losing any networked component sends the client the list of those it may know of, and the overseer's own is
+        // not on it. The same happens to an overseer that the client is sent in full, such as after joining late.
+        await Server.WaitPost(() =>
+        {
+            var overseerUid = SEntMan.GetComponent<TransformComponent>(SEntMan.GetEntity(idle)).ParentUid;
+            Assert.That(SEntMan.RemoveComponent<CombatModeComponent>(overseerUid), Is.True);
+        });
+        await RunTicks(10);
+
         await Client.WaitAssertion(() =>
         {
             var overlay = Client.ResolveDependency<Robust.Client.Graphics.IOverlayManager>()
