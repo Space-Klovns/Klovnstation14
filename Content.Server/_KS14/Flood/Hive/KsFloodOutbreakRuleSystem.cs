@@ -49,7 +49,7 @@ public sealed partial class KsFloodOutbreakRuleSystem : StationEventSystem<KsFlo
         var settings = roleComponent.Site;
         if (!_spawnSiteSystem.TryPick((entity.Comp.PendingGrid.Value, gridComponent), settings, out var pick))
         {
-            entity.Comp.NextAttempt = _gameTiming.CurTime + settings.RetryInterval;
+            entity.Comp.NextAttempt = _gameTiming.CurTime + roleComponent.RetryInterval;
             return;
         }
 

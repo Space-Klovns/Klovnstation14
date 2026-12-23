@@ -86,10 +86,4 @@ public sealed partial class KsSpawnPickerSettings
 
     [DataField]
     public float SuggestionWeight = 1f;
-
-    /// <summary>
-    /// How long a caller waits before trying again when no place was found.
-    /// </summary>
-    [DataField]
-    public TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
 }

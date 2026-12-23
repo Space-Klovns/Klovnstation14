@@ -22,6 +22,12 @@ public sealed partial class KsFloodScoutRoleComponent : Component
     public KsSpawnPickerSettings Site = new();
 
     /// <summary>
+    /// How long to wait before looking again when no place was found.
+    /// </summary>
+    [DataField]
+    public TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Whether the spawner was placed by the picker, and so moves if its place has stopped being fair when the role
     /// is taken. One put down by hand stays put.
     /// </summary>

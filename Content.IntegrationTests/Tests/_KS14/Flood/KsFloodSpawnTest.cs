@@ -207,9 +207,9 @@ public sealed class KsFloodScoutRetryTest : InteractionTest
   components:
   - type: KsFloodScoutRole
     followerPrototype: KsFloodScout
+    retryInterval: 0.5
     site:
       randomCandidates: 0
-      retryInterval: 0.5
 
 - type: entity
   parent: KsFloodScout

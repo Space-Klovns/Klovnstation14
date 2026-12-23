@@ -85,9 +85,9 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
             return;
         }
 
-        var settings = GetSiteSettings(entity.Comp);
-        entity.Comp.NextPlaceAttempt = _gameTiming.CurTime + settings.RetryInterval;
-        if (!_spawnSiteSystem.TryPick(grid, settings, out var pick))
+        var siteRole = GetSiteRole(entity.Comp);
+        entity.Comp.NextPlaceAttempt = _gameTiming.CurTime + siteRole.RetryInterval;
+        if (!_spawnSiteSystem.TryPick(grid, siteRole.Site, out var pick))
             return;
 
         Entity<MindComponent>? mind = _mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent)
@@ -136,11 +136,11 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
         return bodyUid;
     }
 
-    private KsSpawnPickerSettings GetSiteSettings(KsFloodScoutComponent scoutComponent)
+    private KsFloodScoutRoleComponent GetSiteRole(KsFloodScoutComponent scoutComponent)
     {
         return ProtoMan.Index(scoutComponent.SiteSpawner).TryComp<KsFloodScoutRoleComponent>(out var roleComponent, Factory)
-            ? roleComponent.Site
-            : new KsSpawnPickerSettings();
+            ? roleComponent
+            : new KsFloodScoutRoleComponent();
     }
 
     /// <summary>
@@ -166,7 +166,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
 
         // The same rules the picker goes by, with the player's own, shorter distances.
         var rules = new KsSpawnRules(entity.Comp.ExposureRange, entity.Comp.ExposureSightRange, AllowSecure: false, AllowBadAir: false);
-        return _spawnSiteSystem.Check(grid, tile, GetSiteSettings(entity.Comp), rules) switch
+        return _spawnSiteSystem.Check(grid, tile, GetSiteRole(entity.Comp).Site, rules) switch
         {
             null => null,
             KsSpawnRefusal.Secure => KsPopupMessage.Create("ks-flood-secure"),
