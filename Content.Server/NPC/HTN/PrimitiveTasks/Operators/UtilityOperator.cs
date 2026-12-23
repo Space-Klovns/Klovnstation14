@@ -40,13 +40,13 @@ public sealed partial class UtilityOperator : HTNOperator
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        var result = _entManager.System<NPCUtilitySystem>().GetEntities(blackboard, Prototype);
+        var utilitySystem = _entManager.System<NPCUtilitySystem>(); // KS14: each case queries for what it needs
         Dictionary<string, object> effects;
 
         switch (ReturnType)
         {
             case ReturnTypeResult.Highest:
-                var target = result.GetHighest();
+                var target = utilitySystem.KsGetHighest(blackboard, Prototype); // KS14: without building every result
 
                 if (!target.IsValid())
                 {
@@ -67,7 +67,7 @@ public sealed partial class UtilityOperator : HTNOperator
                 return (true, effects);
 
             case ReturnTypeResult.EnumerableDescending:
-                var targetList = result.GetEnumerable();
+                var targetList = utilitySystem.GetEntities(blackboard, Prototype).GetEnumerable(); // KS14
 
                 effects = new Dictionary<string, object>()
                 {
