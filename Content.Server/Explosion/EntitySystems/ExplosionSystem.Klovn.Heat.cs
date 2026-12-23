@@ -19,14 +19,14 @@ public sealed partial class ExplosionSystem
 
     private void ExposeToHeat(EntityUid uid, float firestacks, ProtoId<ExplosionPrototype> explosionId)
     {
-        if (!ProtoMan.TryIndex(explosionId, out var type))
+        if (!ProtoMan.TryIndex(explosionId, out var explosionPrototype))
             return;
 
-        var bodyHeat = firestacks * type.KsBodyHeatPerFireStack;
+        var bodyHeat = firestacks * explosionPrototype.KsBodyHeatPerFireStack;
         if (bodyHeat != 0f && _temperatureQuery.TryGetComponent(uid, out var temperatureComponent))
             _temperatureSystem.ChangeHeat(uid, bodyHeat, ignoreHeatResistance: false, temperature: temperatureComponent);
 
-        var solutionHeat = firestacks * type.KsSolutionHeatPerFireStack;
+        var solutionHeat = firestacks * explosionPrototype.KsSolutionHeatPerFireStack;
         if (solutionHeat == 0f)
             return;
 

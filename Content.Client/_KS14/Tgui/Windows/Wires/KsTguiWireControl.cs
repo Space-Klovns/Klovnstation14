@@ -135,7 +135,7 @@ public sealed class KsTguiWireControl : Control
         if (_cutElapsed < snip)
         {
             _cutElapsed = MathF.Min(snip, _cutElapsed + args.DeltaSeconds);
-            _wire.CutProgress = _cutFrom + (_cutTo - _cutFrom) * EaseOutBack(_cutElapsed / snip);
+            _wire.CutProgress = _cutFrom + (_cutTo - _cutFrom) * Easings.OutBack(_cutElapsed / snip); // ease-out-back reads as the ends springing
         }
 
         if (_flash > 0f)
@@ -180,17 +180,6 @@ public sealed class KsTguiWireControl : Control
     protected override bool HasPoint(Vector2 point)
     {
         return base.HasPoint(point) && point.Y <= HitBottom;
-    }
-
-    /// <summary>
-    ///     CSS's ease-out-back: passes the target by about a tenth and settles, which reads as the ends springing.
-    /// </summary>
-    private static float EaseOutBack(float x)
-    {
-        const float c1 = 1.70158f;
-        const float c3 = c1 + 1f;
-        var a = x - 1f;
-        return 1f + c3 * a * a * a + c1 * a * a;
     }
 
     /// <summary>
@@ -271,7 +260,7 @@ public sealed class KsTguiWireControl : Control
 
             // In the half's own space the loose end is where the squiggle crosses the middle row; the strands fan away from
             //     the contact end, growing as the halves part.
-            var end = new Vector2(KsTguiWireGeometry.CrossingX(_shape.Type), KsTguiWireGeometry.Middle);
+            var end = KsTguiWireGeometry.LooseEnd(_shape.Type);
             var away = top ? 1f : -1f;
             var length = away * StrandLength * Math.Clamp(CutProgress, 0f, 1f);
             var root = end - new Vector2(0f, away);

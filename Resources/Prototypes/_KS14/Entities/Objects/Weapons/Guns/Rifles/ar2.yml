@@ -50,8 +50,6 @@
         variation: 0.1
     soundEmpty:
       path: /Audio/_Battlefield14/Weapons/Guns/pulse/empty.ogg
-  - type: PowerCellSlot
-    cellSlotId: gun_magazine
   - type: MagazineAmmoProvider
     autoEject: true
   - type: ItemSlots

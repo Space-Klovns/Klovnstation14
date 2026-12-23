@@ -73,7 +73,7 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
             foreach (var (tile, uid) in targets)
             {
                 var inside = Math.Abs(tile.X) <= 1 && Math.Abs(tile.Y) <= 1;
-                var damage = (float) damageableSystem.GetTotalDamage(uid);
+                var damage = (float)damageableSystem.GetTotalDamage(uid);
                 if (inside)
                     Assert.That(damage, Is.GreaterThan(0f), $"the blast missed {tile}, inside the 3x3");
                 else
@@ -81,7 +81,7 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
             }
 
             var centre = SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).DamagePerIntensity.GetTotal() * explosive.MaxIntensity;
-            Assert.That((float) damageableSystem.GetTotalDamage(targets[Vector2i.Zero]), Is.EqualTo((float) centre).Within(0.01f),
+            Assert.That((float)damageableSystem.GetTotalDamage(targets[Vector2i.Zero]), Is.EqualTo((float)centre).Within(0.01f),
                 "the centre takes the blast at its full intensity");
         });
     }

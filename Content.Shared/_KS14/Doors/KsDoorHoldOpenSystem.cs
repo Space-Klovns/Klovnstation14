@@ -17,18 +17,18 @@ namespace Content.Shared._KS14.Doors;
 
 /// <summary>
 ///     Lets a prying tool with <see cref="PryingComponent.KsCanHoldDoors"/> hold a door or firelock open: the door
-///         refuses to close while the holder stays next to it with the tool in hand.
+///         refuses to close, or to be pried shut, while the holder stays next to it with the tool in hand.
 /// </summary>
 public sealed partial class KsDoorHoldOpenSystem : EntitySystem
 {
-    [Dependency] private ActionBlockerSystem _actionBlocker = default!;
-    [Dependency] private INetManager _net = default!;
-    [Dependency] private PryingSystem _prying = default!;
-    [Dependency] private SharedDoorSystem _door = default!;
-    [Dependency] private SharedHandsSystem _hands = default!;
-    [Dependency] private SharedInteractionSystem _interaction = default!;
-    [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private StandingStateSystem _standing = default!;
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
+    [Dependency] private INetManager _netManager = default!;
+    [Dependency] private PryingSystem _pryingSystem = default!;
+    [Dependency] private SharedDoorSystem _doorSystem = default!;
+    [Dependency] private SharedHandsSystem _handsSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private StandingStateSystem _standingStateSystem = default!;
 
     private readonly List<EntityUid> _toRelease = new();
 
@@ -37,16 +37,16 @@ public sealed partial class KsDoorHoldOpenSystem : EntitySystem
     /// </summary>
     public void AddVerbs(Entity<DoorComponent> ent, GetVerbsEvent<AlternativeVerb> args)
     {
-        if (!args.CanInteract || !args.CanAccess || args.Using is not { } tool)
+        if (!args.CanInteract || !args.CanAccess || args.Using is not { } toolUid)
             return;
 
-        if (!TryComp<PryingComponent>(tool, out var prying) || !prying.Enabled || !prying.KsCanHoldDoors)
+        if (!TryComp<PryingComponent>(toolUid, out var pryingComponent) || !pryingComponent.Enabled || !pryingComponent.KsCanHoldDoors)
             return;
 
-        var user = args.User;
-        if (TryComp<KsDoorHeldOpenComponent>(ent, out var held))
+        var userUid = args.User;
+        if (TryComp<KsDoorHeldOpenComponent>(ent, out var heldComponent))
         {
-            if (held.Holder != user)
+            if (heldComponent.Holder != userUid)
                 return;
 
             args.Verbs.Add(new AlternativeVerb
@@ -69,10 +69,10 @@ public sealed partial class KsDoorHoldOpenSystem : EntitySystem
                 switch (ent.Comp.State)
                 {
                     case DoorState.Closed:
-                        _prying.TryPry(ent, user, out _, tool, ksHoldOpen: true);
+                        _pryingSystem.TryPry(ent, userUid, out _, toolUid, ksHoldOpen: true);
                         break;
                     case DoorState.Open or DoorState.Opening:
-                        StartHolding(ent, user, tool);
+                        StartHolding(ent, userUid, toolUid);
                         break;
                 }
             },
@@ -86,41 +86,54 @@ public sealed partial class KsDoorHoldOpenSystem : EntitySystem
         args.Cancel();
     }
 
-    /// <summary>
-    ///     Start holding an open door with <paramref name="tool"/>.
-    /// </summary>
-    public void StartHolding(EntityUid door, EntityUid user, EntityUid tool)
+    // Prying shuts a door without asking BeforeDoorClosedEvent, so it is refused separately.
+    [SubscribeLocalEvent]
+    private void OnBeforePry(Entity<KsDoorHeldOpenComponent> entity, ref BeforePryEvent args)
     {
-        if (HasComp<KsDoorHeldOpenComponent>(door))
+        args.Cancelled = true;
+    }
+
+    /// <summary>
+    ///     Start holding an open or opening door with <paramref name="toolUid"/>. Does nothing to a door in any other state.
+    /// </summary>
+    public void StartHolding(EntityUid doorUid, EntityUid userUid, EntityUid toolUid)
+    {
+        if (!TryComp<DoorComponent>(doorUid, out var doorComponent) ||
+            doorComponent.State is not (DoorState.Open or DoorState.Opening) ||
+            HasComp<KsDoorHeldOpenComponent>(doorUid))
             return;
 
-        var held = AddComp<KsDoorHeldOpenComponent>(door);
-        held.Holder = user;
-        held.Tool = tool;
-        Dirty(door, held);
+        var heldComponent = AddComp<KsDoorHeldOpenComponent>(doorUid);
+        heldComponent.Holder = userUid;
+        heldComponent.Tool = toolUid;
+        Dirty(doorUid, heldComponent);
 
-        _popup.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-start", ("door", door)),
-            KsPopupMessage.Create("ks-door-hold-open-start-others", ("user", user), ("door", door)),
-            door,
-            user);
+        _popupSystem.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-start", ("door", doorUid)),
+            KsPopupMessage.Create("ks-door-hold-open-start-others", ("user", userUid), ("door", doorUid)),
+            doorUid,
+            userUid);
     }
 
     /// <summary>
     ///     Let go of a held door. A firelock holding back a hazard shuts again.
     /// </summary>
+    /// <remarks>
+    ///     A firelock only checks for hazards while shut, so it shuts here on what it saw before it was opened: a hazard
+    ///         that began since then doesn't shut it (alarms still can), and one that has cleared since still does.
+    /// </remarks>
     public void Release(Entity<KsDoorHeldOpenComponent?> ent)
     {
         if (!Resolve(ent, ref ent.Comp, logMissing: false))
             return;
 
-        var holder = ent.Comp.Holder;
+        var holderUid = ent.Comp.Holder;
         RemComp<KsDoorHeldOpenComponent>(ent);
 
-        if (Exists(holder))
-            _popup.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-release", ("door", ent.Owner)), ent, holder);
+        if (Exists(holderUid))
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-door-hold-open-release", ("door", ent.Owner)), ent, holderUid);
 
-        if (TryComp<FirelockComponent>(ent, out var firelock) && firelock.IsLocked)
-            _door.TryClose(ent);
+        if (TryComp<FirelockComponent>(ent, out var firelockComponent) && firelockComponent.IsLocked)
+            _doorSystem.TryClose(ent);
     }
 
     public override void Update(float frameTime)
@@ -128,13 +141,13 @@ public sealed partial class KsDoorHoldOpenSystem : EntitySystem
         base.Update(frameTime);
 
         // Letting go is decided by the server alone; the removed component reaches clients with the next state.
-        if (!_net.IsServer)
+        if (!_netManager.IsServer)
             return;
 
         var query = EntityQueryEnumerator<KsDoorHeldOpenComponent, DoorComponent>();
-        while (query.MoveNext(out var uid, out var held, out var door))
+        while (query.MoveNext(out var uid, out var heldComponent, out var doorComponent))
         {
-            if (!StillHolding((uid, held, door)))
+            if (!StillHolding((uid, heldComponent, doorComponent)))
                 _toRelease.Add(uid);
         }
 
@@ -147,19 +160,19 @@ public sealed partial class KsDoorHoldOpenSystem : EntitySystem
 
     private bool StillHolding(Entity<KsDoorHeldOpenComponent, DoorComponent> ent)
     {
-        var (doorUid, held, door) = ent;
-        if (door.State is not (DoorState.Open or DoorState.Opening))
+        var (doorUid, heldComponent, doorComponent) = ent;
+        if (doorComponent.State is not (DoorState.Open or DoorState.Opening))
             return false;
 
-        if (TerminatingOrDeleted(held.Holder) || TerminatingOrDeleted(held.Tool))
+        if (TerminatingOrDeleted(heldComponent.Holder) || TerminatingOrDeleted(heldComponent.Tool))
             return false;
 
-        if (!_hands.IsHolding(held.Holder, held.Tool))
+        if (!_handsSystem.IsHolding(heldComponent.Holder, heldComponent.Tool))
             return false;
 
-        if (!_actionBlocker.CanInteract(held.Holder, doorUid) || _standing.IsDown(held.Holder))
+        if (!_actionBlockerSystem.CanInteract(heldComponent.Holder, doorUid) || _standingStateSystem.IsDown(heldComponent.Holder))
             return false;
 
-        return _interaction.InRangeUnobstructed(held.Holder, doorUid);
+        return _interactionSystem.InRangeUnobstructed(heldComponent.Holder, doorUid);
     }
 }

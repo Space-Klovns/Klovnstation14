@@ -1,4 +1,4 @@
 - files: ["crowbar_prying.ogg"]
   license: "CC-BY-SA-3.0"
   copyright: "Taken from tgstation, the crowbar's operating sound"
-  source: "https://github.com/tgstation/tgstation/tree/master/sound/items/tools"
+  source: "https://github.com/tgstation/tgstation/blob/436ba869ebcd0b60b63973fb7562f447ee655205/sound/items/tools/crowbar_prying.ogg"

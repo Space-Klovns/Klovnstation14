@@ -1,8 +1,8 @@
 namespace Content.Shared._KS14.Storage.Rustle;
 
 /// <summary>
-///     A storage rustles, a quick squash and spring back of its sprite, when it is opened or something goes in or out of it.
-///         The client of whoever did it plays it as it predicts the act; everyone else who can see the storage is told.
+///     A storage rustles, a quick squash and spring back of its sprite, when it is opened, something is put into it or
+///         something is taken out of it by hand. Emptying one into another rustles only the one filled. The client of whoever did it plays it as it predicts the act; everyone else who can see the storage is told.
 /// </summary>
 public abstract class KsSharedStorageRustleSystem : EntitySystem
 {

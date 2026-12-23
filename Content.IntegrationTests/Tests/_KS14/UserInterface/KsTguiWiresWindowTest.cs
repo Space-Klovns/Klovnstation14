@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using Content.Client._KS14.Tgui.Windows.Wires;
@@ -33,6 +34,9 @@ public sealed class KsTguiWiresWindowTest : GameTest
     private const float TopContactY = 10f;
     private const float WireY = 40f;
     private const float BottomContactY = 70f;
+
+    // The width of the drawn wire, for telling a gap from a touch.
+    private const float WireWidth = 6f;
 
     private static WiresBoundUserInterfaceState State(bool firstCut)
     {
@@ -75,6 +79,11 @@ public sealed class KsTguiWiresWindowTest : GameTest
             var lights = new List<KsTguiStatusLight>();
             Collect(window, lights);
             Assert.That(lights, Has.Count.EqualTo(1), "the status light is shown");
+
+            // Checked before the test adds its own handler: without the BUI's, no click reaches the server.
+            var handlers = (Delegate) typeof(KsTguiWiresWindow).GetField("OnAction", Any)!.GetValue(window);
+            Assert.That(handlers?.GetInvocationList().Select(handler => handler.Target), Has.Member(bui),
+                "the BUI sends the window's actions to the server");
 
             window.OnAction += (id, action) => actions.Add((id, action));
         });
@@ -192,7 +201,7 @@ public sealed class KsTguiWiresWindowTest : GameTest
             "the halves meet where the squiggle crosses the middle");
 
         var (topCut, bottomCut) = KsTguiWireGeometry.LooseEnds(type, 1f);
-        Assert.That(Vector2.Distance(topCut, bottomCut), Is.GreaterThan(KsTguiWireGeometry.WireWidth),
+        Assert.That(Vector2.Distance(topCut, bottomCut), Is.GreaterThan(WireWidth),
             "a cut wire's ends are further apart than the wire is wide");
         Assert.That(topCut.Y, Is.LessThan(bottomCut.Y), "each half pulls back towards its own contact");
     }
@@ -212,13 +221,13 @@ public sealed class KsTguiWiresWindowTest : GameTest
     [Test]
     public void LightsBlinkOnTheStockTimings()
     {
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.Off, 0.15f), Is.EqualTo(0f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.On, 0.15f), Is.EqualTo(1f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingFast, 0f), Is.EqualTo(1f).Within(0.001f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingFast, 0.1f), Is.EqualTo(0f).Within(0.001f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, 0.2f), Is.EqualTo(1f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, 0.5f), Is.EqualTo(0f));
-        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, 0.35f), Is.EqualTo(0.5f).Within(0.001f), "fades, not pops");
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.Off, TimeSpan.FromSeconds(0.15)), Is.EqualTo(0f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.On, TimeSpan.FromSeconds(0.15)), Is.EqualTo(1f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingFast, TimeSpan.FromSeconds(0)), Is.EqualTo(1f).Within(0.001f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingFast, TimeSpan.FromSeconds(0.1)), Is.EqualTo(0f).Within(0.001f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, TimeSpan.FromSeconds(0.2)), Is.EqualTo(1f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, TimeSpan.FromSeconds(0.5)), Is.EqualTo(0f));
+        Assert.That(KsTguiStatusLight.Brightness(StatusLightState.BlinkingSlow, TimeSpan.FromSeconds(0.35)), Is.EqualTo(0.5f).Within(0.001f), "fades, not pops");
     }
 
     private async Task Click(Control control, float y)

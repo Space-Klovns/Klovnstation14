@@ -3,7 +3,8 @@ namespace Content.Server.Explosion.EntitySystems;
 public sealed partial class ExplosionSystem
 {
     /// <summary>
-    ///     The share of an explosion's throw force that an item flies at.
+    ///     The share of an explosion's throw force that an item flies at. "Item" here and below means any loose dynamic
+    ///         body the blast throws, crates and lockers included.
     /// </summary>
     private const float KsItemThrowSpeedScale = 0.4f;
 

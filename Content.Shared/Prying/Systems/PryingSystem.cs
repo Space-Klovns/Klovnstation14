@@ -25,7 +25,7 @@ public sealed partial class PryingSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private AlertsSystem _alerts = default!;
-    [Dependency] private Content.Shared._KS14.Doors.KsDoorHoldOpenSystem _ksDoorHoldOpen = default!; // KS14: hold-open verb
+    [Dependency] private Content.Shared._KS14.Doors.KsDoorHoldOpenSystem _ksDoorHoldOpenSystem = default!; // KS14: hold-open verb
 
     public override void Initialize()
     {
@@ -66,7 +66,7 @@ public sealed partial class PryingSystem : EntitySystem
 
     private void OnDoorAltVerb(EntityUid uid, DoorComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
-        _ksDoorHoldOpen.AddVerbs((uid, component), args); // KS14: hold-open verb, added from here as this system owns the door's alternative verbs
+        _ksDoorHoldOpenSystem.AddVerbs((uid, component), args); // KS14: hold-open verb, added from here as this system owns the door's alternative verbs
 
         if (!args.CanInteract || !args.CanAccess)
             return;
@@ -191,6 +191,14 @@ public sealed partial class PryingSystem : EntitySystem
 
         TryComp<PryingComponent>(args.Used, out var comp);
 
+        // KS14 start: the door was opened while the hold-open verb pried it, so hold it rather than pry it shut again
+        if (args.KsHoldOpen && args.Used != null && door.State is DoorState.Open or DoorState.Opening)
+        {
+            _ksDoorHoldOpenSystem.StartHolding(uid, args.User, args.Used.Value);
+            return;
+        }
+        // KS14 end
+
         if (!CanPry(uid, args.User, out var message, comp))
         {
             if (!string.IsNullOrWhiteSpace(message))
@@ -208,7 +216,7 @@ public sealed partial class PryingSystem : EntitySystem
 
         // KS14 start: the hold-open verb pried this door, keep holding it
         if (args.KsHoldOpen && args.Used != null)
-            _ksDoorHoldOpen.StartHolding(uid, args.User, args.Used.Value);
+            _ksDoorHoldOpenSystem.StartHolding(uid, args.User, args.Used.Value);
         // KS14 end
     }
 }

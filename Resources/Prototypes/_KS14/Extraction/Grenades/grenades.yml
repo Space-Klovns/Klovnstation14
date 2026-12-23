@@ -29,8 +29,8 @@
   - type: Sprite
     sprite: _KS14/Extraction/Grenades/flash.rsi
 
-# The frag's cheap old stock: a blast that only reaches the tiles around it and a few weak fragments. At the centre the
-# blast does 45 (3 intensity of Default) and the fragments 8 x 10, so 125 if every one hits.
+# The frag's cheap old stock: a blast that only reaches the tiles around it and a few weak fragments, so it is far weaker
+# than the frag even if every fragment hits.
 - type: entity
   parent: KsGrenadeFrag
   id: KsGrenadeFragSurplus

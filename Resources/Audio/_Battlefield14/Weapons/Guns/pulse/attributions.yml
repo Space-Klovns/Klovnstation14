@@ -1,4 +1,4 @@
 - files: ["ar2_shot.ogg", "empty.ogg", "mag_in.ogg", "mag_out.ogg"]
   license: "Custom"
   copyright: "Half-Life 2 sounds by Valve, taken from Battlefield14"
-  source: "https://github.com/PunishedJoe/Battlefield14/pull/509"
+  source: "https://github.com/PunishedJoe/Battlefield14/tree/7f4462012df0cdb856c5a4609d435fe5eb106948/Resources/Audio/_Battlefield14/Weapons/Guns/pulse"

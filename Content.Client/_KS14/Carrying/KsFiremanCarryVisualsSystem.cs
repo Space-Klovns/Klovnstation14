@@ -21,7 +21,6 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
     public const float ShoulderLiftPixels = 12f;
 
     [Dependency] private IEyeManager _eyeManager = default!;
-    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private KsDrawDepthSystem _drawDepthSystem = default!;
     [Dependency] private KsSpriteFrameOffsetSystem _frameOffsetSystem = default!;
 
@@ -40,6 +39,30 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnStartup(Entity<KsBeingCarriedComponent> carried, ref ComponentStartup args)
     {
+        RefreshAgainstCarrier(carried);
+    }
+
+    // The carrier isn't known yet at startup, neither for a predicted lift nor for one arriving by state.
+    [SubscribeLocalEvent]
+    private void OnKsCarryStarted(Entity<KsBeingCarriedComponent> carried, ref KsCarryStartedEvent args)
+    {
+        RefreshAgainstCarrier(carried);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAfterAutoHandleState(Entity<KsBeingCarriedComponent> carried, ref AfterAutoHandleStateEvent args)
+    {
+        RefreshAgainstCarrier(carried);
+    }
+
+    /// <summary>
+    ///     Lays the carried body's depth against its carrier, and has it laid again whenever the carrier turns.
+    /// </summary>
+    private void RefreshAgainstCarrier(Entity<KsBeingCarriedComponent> carried)
+    {
+        if (Exists(carried.Comp.Carrier))
+            _drawDepthSystem.EnsureScreenFacing(carried.Comp.Carrier);
+
         _drawDepthSystem.Refresh(carried.Owner);
     }
 
@@ -103,34 +126,12 @@ public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
         var query = AllEntityQuery<KsBeingCarriedComponent, SpriteComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var carriedComponent, out var spriteComponent, out var transformComponent))
         {
-            // Watched from the first frame its carrier is known here, which a carry arriving by state may not be at
-            //     startup; the depth is laid then, and again whenever the carrier turns.
+            // For a carrier that wasn't here yet when the carry arrived.
             if (Exists(carriedComponent.Carrier) && !_screenFacingQuery.HasComp(carriedComponent.Carrier))
-            {
-                _drawDepthSystem.EnsureScreenFacing(carriedComponent.Carrier);
-                _drawDepthSystem.Refresh(uid);
-            }
+                RefreshAgainstCarrier((uid, carriedComponent));
 
             _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.Carried,
-                ScreenUpOffset(spriteComponent, transformComponent, eyeRotation));
+                _frameOffsetSystem.GetScreenUpOffset((uid, spriteComponent, transformComponent), ShoulderLiftPixels, eyeRotation));
         }
-    }
-
-    /// <summary>
-    ///     <see cref="ShoulderLiftPixels"/> up the screen, in the sprite's own frame, as <c>KsElevationLiftSystem</c> does it.
-    /// </summary>
-    private Vector2 ScreenUpOffset(SpriteComponent spriteComponent, TransformComponent transformComponent, Angle eyeRotation)
-    {
-        var offset = new Vector2(0f, ShoulderLiftPixels / EyeManager.PixelsPerMeter);
-        if (spriteComponent.NoRotation)
-            return offset;
-
-        // As SpriteSystem.RenderSprite turns the sprite: by its world rotation, less the cardinal it snaps to, then by
-        //     the eye.
-        var screenRotation = _transformSystem.GetWorldRotation(transformComponent) + eyeRotation;
-        if (spriteComponent.SnapCardinals)
-            screenRotation -= screenRotation.Reduced().FlipPositive().RoundToCardinalAngle();
-
-        return (-screenRotation).RotateVec(offset);
     }
 }

@@ -38,11 +38,6 @@ public static class KsTguiWireGeometry
     public const float CutGap = 3f;
 
     /// <summary>
-    ///     The width of the drawn wire, for telling a gap from a touch.
-    /// </summary>
-    public const float WireWidth = 6f;
-
-    /// <summary>
     ///     Where each texture's squiggle crosses the middle row, measured from the textures (the centre of its pixels there).
     /// </summary>
     public static float CrossingX(int type)
@@ -63,11 +58,19 @@ public static class KsTguiWireGeometry
     }
 
     /// <summary>
+    ///     Where a cut leaves a half's loose end, in that half's own space.
+    /// </summary>
+    public static Vector2 LooseEnd(int type)
+    {
+        return new Vector2(CrossingX(type), Middle);
+    }
+
+    /// <summary>
     ///     The loose ends of the two halves, in texture space. They meet while whole.
     /// </summary>
     public static (Vector2 Top, Vector2 Bottom) LooseEnds(int type, float progress)
     {
-        var crossing = new Vector2(CrossingX(type), Middle);
+        var crossing = LooseEnd(type);
         return (Vector2.Transform(crossing, HalfTransform(true, progress)),
             Vector2.Transform(crossing, HalfTransform(false, progress)));
     }

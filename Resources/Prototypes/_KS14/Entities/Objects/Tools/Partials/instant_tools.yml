@@ -22,7 +22,7 @@
     ksOperatingSound: # plays through a long use
       path: /Audio/_KS14/Items/Tools/crowbar_prying.ogg
   - type: ToolTileCompatible
-    delay: 0
+    delay: 0 # upstream 1 (default)
   - type: Prying
     ksInstantUnpowered: true
     ksCanHoldDoors: true
@@ -41,6 +41,6 @@
   id: FireAxe
   components:
   - type: ToolTileCompatible
-    delay: 0
+    delay: 0 # upstream 1 (default)
   - type: Prying
     ksInstantUnpowered: true

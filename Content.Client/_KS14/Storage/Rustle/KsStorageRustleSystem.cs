@@ -13,9 +13,9 @@ namespace Content.Client._KS14.Storage.Rustle;
 /// <inheritdoc/>
 public sealed partial class KsStorageRustleSystem : KsSharedStorageRustleSystem
 {
-    [Dependency] private AnimationPlayerSystem _animationPlayer = default!;
+    [Dependency] private AnimationPlayerSystem _animationPlayerSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
-    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
 
     public const string AnimationKey = "storage-rustle";
 
@@ -48,22 +48,22 @@ public sealed partial class KsStorageRustleSystem : KsSharedStorageRustleSystem
 
     protected override void Play(EntityUid storage, EntityUid? user)
     {
-        if (_timing.IsFirstTimePredicted)
+        if (_gameTiming.IsFirstTimePredicted)
             Squash(storage);
     }
 
     private void Squash(EntityUid storage)
     {
-        if (_squish <= 0f || !TryComp(storage, out SpriteComponent? sprite))
+        if (_squish <= 0f || !TryComp(storage, out SpriteComponent? spriteComponent))
             return;
 
         // A squash already playing is left to finish, as it springs back to the scale it started from: one started over it
         //     would take the squashed scale for the resting one
-        var player = EnsureComp<AnimationPlayerComponent>(storage);
-        if (_animationPlayer.HasRunningAnimation(player, AnimationKey))
+        var animationPlayerComponent = EnsureComp<AnimationPlayerComponent>(storage);
+        if (_animationPlayerSystem.HasRunningAnimation(animationPlayerComponent, AnimationKey))
             return;
 
-        _animationPlayer.Play((storage, player), BuildAnimation(sprite.Scale, _squish), AnimationKey);
+        _animationPlayerSystem.Play((storage, animationPlayerComponent), BuildAnimation(spriteComponent.Scale, _squish), AnimationKey);
     }
 
     /// <summary>

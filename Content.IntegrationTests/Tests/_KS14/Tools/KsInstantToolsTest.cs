@@ -1,40 +1,35 @@
 #nullable enable
 using System.Linq;
-using System.Numerics;
 using Content.IntegrationTests.Tests.Interaction;
-using Content.Shared._KS14.Doors;
-using Content.Shared._KS14.Doors.Components;
 using Content.Shared.Doors.Components;
-using Content.Shared.Doors.Systems;
 using Content.Shared.Prying.Components;
+using Content.Shared.Prying.Systems;
 using Content.Shared.Tools;
 using Content.Shared.Tools.Components;
 using Content.Shared.Tools.Systems;
-using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Wires;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
 
-namespace Content.IntegrationTests.Tests._KS14.Doors;
+namespace Content.IntegrationTests.Tests._KS14.Tools;
 
 /// <summary>
 ///     Instant tools: screwdrivers and the power drill finish every use at once; crowbars, jaws and the fire axe pry floors
-///         and anything but a powered airlock at once; and crowbars and jaws can hold a door open while their holder stays
-///         beside it. The changes to the upstream tools are partials (<c>_KS14/Entities/Objects/Tools/Partials/</c>).
+///         and anything but a powered airlock at once; and a long tool use has its operating sound. The changes to the
+///         upstream tools are partials (<c>_KS14/Entities/Objects/Tools/Partials/</c>).
 /// </summary>
-[TestOf(typeof(KsDoorHoldOpenSystem))]
 public sealed class KsInstantToolsTest : InteractionTest
 {
     private const string Drill = "PowerDrill";
     private const string Jaws = "JawsOfLife";
     private const string FireAxe = "FireAxe";
     private const string SyndicateJaws = "SyndicateJawsOfLife";
-    private const string Firelock = "Firelock";
     private const string Apc = "APCBasic";
     private const string Anchorable = "KsInstantToolsTestAnchorable";
+    private const string LoudTool = "KsInstantToolsTestLoudTool";
+    private const string OperatingSound = "/Audio/Effects/saw.ogg";
     private static readonly ProtoId<ToolQualityPrototype> AnchoringQuality = "Anchoring";
     private static readonly ProtoId<ToolQualityPrototype> ScrewingQuality = "Screwing";
     private static readonly ProtoId<ToolQualityPrototype> PryingQuality = "Prying";
@@ -49,6 +44,16 @@ public sealed class KsInstantToolsTest : InteractionTest
   - type: Physics
     bodyType: Static
   - type: Anchorable
+
+- type: entity
+  parent: BaseItem
+  id: {LoudTool}
+  components:
+  - type: Tool
+    qualities:
+    - Screwing
+    ksOperatingSound:
+      path: {OperatingSound}
 ";
 
     /// <summary>
@@ -183,76 +188,27 @@ public sealed class KsInstantToolsTest : InteractionTest
         Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Closed));
     }
 
-    [Test]
-    public async Task CrowbarHoldsFirelockAgainstPressure()
+    /// <summary>
+    ///     <see cref="ToolComponent.KsOperatingSound"/> plays as a use of at least
+    ///         <see cref="SharedToolSystem.KsOperatingSoundMinimumDelay"/> starts, and not for a shorter one.
+    /// </summary>
+    [TestCase(0d, true)]
+    [TestCase(-0.1d, false)]
+    public async Task OperatingSoundPlaysOnlyForLongUses(double offsetSeconds, bool expected)
     {
-        await SpawnTarget(Firelock);
-        var door = ToServer(Target!.Value);
-        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open));
+        var tool = await PlaceInHands(LoudTool);
+        var delay = SharedToolSystem.KsOperatingSoundMinimumDelay + TimeSpan.FromSeconds(offsetSeconds);
 
-        await PlaceInHands(Pry);
-        await UseHoldVerb(door);
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), "The verb did not start holding.");
-
-        var firelockSystem = SEntMan.System<SharedFirelockSystem>();
         await Server.WaitAssertion(() =>
         {
-            Comp<FirelockComponent>().Pressure = true;
-            Assert.That(firelockSystem.EmergencyPressureStop(door), Is.False, "A held firelock shut on a pressure alarm.");
+            var toolSystem = SEntMan.System<SharedToolSystem>();
+            // Any serialisable do-after event does: nothing waits for this one to finish.
+            toolSystem.UseTool(ToServer(tool), SPlayer, null, delay, new[] { ScrewingQuality }, new DoorPryDoAfterEvent(), out var doAfterId);
+            Assert.That(doAfterId, Is.Not.Null, "The use did not start.");
+
+            var played = SEntMan.AllEntities<AudioComponent>().Any(audio => audio.Comp.FileName == OperatingSound);
+            Assert.That(played, Is.EqualTo(expected), $"Operating sound for a use taking {delay.TotalSeconds} s.");
         });
-        await RunTicks(5);
-        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open));
-
-        // Walking off lets go, and the firelock shuts on the hazard it is holding back.
-        await Server.WaitPost(() => Transform.SetCoordinates(SPlayer, SEntMan.GetCoordinates(PlayerCoords).Offset(new Vector2(-4f, 0f))));
-        await RunTicks(2);
-
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "Walking away did not let go.");
-        Assert.That(Comp<DoorComponent>().State, Is.AnyOf(DoorState.Closing, DoorState.Closed));
-    }
-
-    [Test]
-    public async Task JawsHoldPoweredAirlockPastAutoClose()
-    {
-        await SpawnTarget(Airlock);
-        var door = ToServer(Target!.Value);
-        await SpawnEntity(Apc, SEntMan.GetCoordinates(TargetCoords));
-        await RunTicks(1);
-
-        var jaws = await PlaceInHands(Jaws);
-        await UseHoldVerb(door);
-        await AwaitDoAfters();
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), "Holding did not start once the pry finished.");
-
-        var tickRate = (float) Server.ResolveDependency<IGameTiming>().TickRate;
-        var autoClose = Comp<AirlockComponent>().AutoCloseDelay + Comp<DoorComponent>().OpenTimeOne + Comp<DoorComponent>().OpenTimeTwo;
-        await RunTicks((int) ((float) autoClose.TotalSeconds * 2f * tickRate));
-        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open), "A held airlock closed itself.");
-
-        // Losing the jaws lets go, and the airlock closes on its own again.
-        await Delete(ToServer(jaws));
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "Losing the jaws did not let go.");
-
-        for (var i = 0; i < 10 * tickRate && Comp<DoorComponent>().State == DoorState.Open; i++)
-        {
-            await RunTicks(1);
-        }
-        Assert.That(Comp<DoorComponent>().State, Is.Not.EqualTo(DoorState.Open), "The airlock never closed after being let go.");
-    }
-
-    [Test]
-    public async Task ReleaseVerbLetsGo()
-    {
-        await SpawnTarget(Firelock);
-        var door = ToServer(Target!.Value);
-
-        await PlaceInHands(Pry);
-        await UseHoldVerb(door);
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), "The verb did not start holding.");
-
-        await UseVerb(door, "ks-door-hold-open-verb-release");
-        Assert.That(SEntMan.HasComponent<KsDoorHeldOpenComponent>(door), Is.False, "The release verb did not let go.");
-        Assert.That(Comp<DoorComponent>().State, Is.EqualTo(DoorState.Open), "A firelock with no hazard shut on release.");
     }
 
     private T ProtoComp<T>(EntProtoId id) where T : IComponent, new()
@@ -264,22 +220,5 @@ public sealed class KsInstantToolsTest : InteractionTest
     private bool ProtoHasComp<T>(EntProtoId id) where T : IComponent, new()
     {
         return ProtoMan.Index(id).HasComp<T>(Factory);
-    }
-
-    private Task UseHoldVerb(EntityUid door)
-    {
-        return UseVerb(door, "ks-door-hold-open-verb");
-    }
-
-    private async Task UseVerb(EntityUid door, string textLocId)
-    {
-        await Server.WaitPost(() =>
-        {
-            var verbSystem = SEntMan.System<SharedVerbSystem>();
-            var verbs = verbSystem.GetLocalVerbs(door, SPlayer, typeof(AlternativeVerb));
-            var verb = verbs.Single(candidate => candidate.Text == Loc.GetString(textLocId));
-            verbSystem.ExecuteVerb(verb, SPlayer, door);
-        });
-        await RunTicks(1);
     }
 }

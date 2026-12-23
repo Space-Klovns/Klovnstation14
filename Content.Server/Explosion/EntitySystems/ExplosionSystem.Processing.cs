@@ -485,7 +485,7 @@ public sealed partial class ExplosionSystem
         }
 
         // KS14 start: some explosions gib whoever is where they went off
-        if (KsTryGibAtCentre(uid, epicenter, id))
+        if (KsTryGibAtCentre(uid, epicenter, id, cause))
             return;
         // KS14 end
 

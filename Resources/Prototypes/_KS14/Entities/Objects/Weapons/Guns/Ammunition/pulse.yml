@@ -18,7 +18,8 @@
   - type: StaminaDamageOnCollide
     damage: 8
 
-# A rechargeable battery magazine: the AR2 draws each shot from its charge.
+# A rechargeable battery magazine: the AR2 draws each shot from its charge. Not a PowerCell, so it fits no power cell slot.
+#     Weapon rechargers take it for its BatteryAmmoProvider.
 - type: entity
   parent: [ BaseItem, BaseSyndicateContraband ]
   id: KsPulseMag
@@ -29,7 +30,6 @@
     size: Small
     shape:
     - 0,0,1,0
-  - type: PowerCell
   - type: Sprite
     sprite: _Battlefield14/Objects/Weapons/Guns/Ammunition/BeltBoxes/ar2.rsi
     layers:

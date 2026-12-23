@@ -17,7 +17,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
     [Dependency] private MetaDataSystem _metaData = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private TransformSystem _transform = default!;
-    [Dependency] private Content.Client._KS14.Animations.KsPickupAnimationSystem _ksPickupAnimation = default!; // KS14
+    [Dependency] private Content.Client._KS14.Animations.KsPickupAnimationSystem _ksPickupAnimation = default!; // KS14: the flight a pickup plays
 
     public override void Initialize()
     {

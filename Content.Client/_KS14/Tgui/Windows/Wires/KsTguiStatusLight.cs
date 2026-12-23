@@ -22,7 +22,7 @@ public sealed class KsTguiStatusLight : BoxContainer
 
     private readonly StatusLightState _state;
     private readonly TextureRect _lit;
-    private float _time;
+    private TimeSpan _time;
 
     public KsTguiStatusLight(StatusLightData data, IResourceCache resourceCache)
     {
@@ -68,10 +68,11 @@ public sealed class KsTguiStatusLight : BoxContainer
     }
 
     /// <summary>
-    ///     How lit a light in this state is, <paramref name="time"/> seconds after it appeared: the stock panel's keyframes.
+    ///     How lit a light in this state is, <paramref name="time"/> after it appeared: the stock panel's keyframes.
     /// </summary>
-    public static float Brightness(StatusLightState state, float time)
+    public static float Brightness(StatusLightState state, TimeSpan time)
     {
+        var seconds = (float) time.TotalSeconds;
         switch (state)
         {
             case StatusLightState.On:
@@ -79,13 +80,13 @@ public sealed class KsTguiStatusLight : BoxContainer
             case StatusLightState.BlinkingFast:
             {
                 // Out over 0.1s and back over 0.1s.
-                var phase = time % 0.2f;
+                var phase = seconds % 0.2f;
                 return MathF.Abs(phase - 0.1f) / 0.1f;
             }
             case StatusLightState.BlinkingSlow:
             {
                 // On for 0.3s, out over 0.1s, off for 0.3s, back over 0.1s.
-                var phase = time % 0.8f;
+                var phase = seconds % 0.8f;
                 return phase switch
                 {
                     < 0.3f => 1f,
@@ -105,7 +106,7 @@ public sealed class KsTguiStatusLight : BoxContainer
 
         if (_state is StatusLightState.BlinkingFast or StatusLightState.BlinkingSlow)
         {
-            _time += args.DeltaSeconds;
+            _time += TimeSpan.FromSeconds(args.DeltaSeconds);
             UpdateLit();
         }
     }

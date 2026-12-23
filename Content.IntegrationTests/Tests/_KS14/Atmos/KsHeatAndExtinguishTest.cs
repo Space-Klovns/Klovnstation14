@@ -3,11 +3,13 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Explosion.EntitySystems;
 using Content.Server.Temperature.Systems;
+using Content.Server.Tiles;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.EntityEffects;
 using Content.Shared.Explosion;
 using Content.Shared.FixedPoint;
 using Content.Shared.Temperature.Components;
@@ -20,7 +22,8 @@ namespace Content.IntegrationTests.Tests._KS14.Atmos;
 
 /// <summary>
 ///     An explosion heats what it sets alight only when its type says how much, and an extinguishing reagent takes fire
-///         stacks off by how much of it lands rather than putting any fire out, while smothering still does.
+///         stacks off by how much of it lands rather than putting any fire out, while smothering and wading into water
+///         still do.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(FlammableSystem))]
@@ -35,7 +38,9 @@ public sealed class KsHeatAndExtinguishTest : GameTest
     private readonly EntProtoId _heated = "KsTestHeatedThing";
     private readonly EntProtoId _burner = "KsTestBurner";
     private static readonly EntProtoId Beaker = "Beaker";
+    private static readonly ProtoId<ExplosionPrototype> FireBomb = "FireBomb";
     private static readonly ProtoId<ReagentPrototype> Water = "Water";
+    private static readonly EntProtoId WaterTile = "FloorWaterEntity";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -61,7 +66,7 @@ public sealed class KsHeatAndExtinguishTest : GameTest
   fireStates: 3
   fireStacks: 2
   ksBodyHeatPerFireStack: 50000
-  ksSolutionHeatPerFireStack: 20000
+  ksSolutionHeatPerFireStack: 500
 
 - type: entity
   id: KsTestHeatedThing
@@ -157,8 +162,29 @@ public sealed class KsHeatAndExtinguishTest : GameTest
             var heatCapacity = server.System<TemperatureSystem>().GetHeatCapacity(thingUid);
             Assert.That(bodyWarming, Is.EqualTo(explosion.FireStacks!.Value * explosion.KsBodyHeatPerFireStack / heatCapacity).Within(0.01f),
                 "the body takes its heat per fire stack");
-            Assert.That(solutionWarming, Is.GreaterThan(0f), "the solution takes its heat per fire stack");
+            Assert.That(solutionContainerSystem.TryGetSolution(beakerUid, SolutionName, out _, out var heatedSolution));
+            var solutionHeatCapacity = heatedSolution!.GetHeatCapacity(SProtoMan);
+            Assert.That(solutionWarming, Is.EqualTo(explosion.FireStacks!.Value * explosion.KsSolutionHeatPerFireStack / solutionHeatCapacity).Within(0.5f),
+                "the solution takes its own heat per fire stack");
         });
+    }
+
+    /// <summary>
+    ///     The firebomb gets its heat through the partial in <c>_KS14/Explosion/Partials/firebomb.yml</c>, and keeps
+    ///         upstream's fire and damage.
+    /// </summary>
+    [Test]
+    public void FireBombHeats()
+    {
+        var fireBomb = SProtoMan.Index(FireBomb);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fireBomb.KsBodyHeatPerFireStack, Is.GreaterThan(0f), "the firebomb heats no body");
+            Assert.That(fireBomb.KsSolutionHeatPerFireStack, Is.GreaterThan(0f), "the firebomb heats no solution");
+            Assert.That(fireBomb.FireStacks, Is.GreaterThan(0f), "the firebomb lost upstream's fire");
+            Assert.That(fireBomb.DamagePerIntensity.DamageDict, Is.Not.Empty, "the firebomb lost upstream's damage");
+        }
     }
 
     [Test]
@@ -191,6 +217,29 @@ public sealed class KsHeatAndExtinguishTest : GameTest
             Assert.That(flammable.OnFire, Is.False, "water that covered the fire left it burning");
             Assert.That(flammable.FireStacks, Is.EqualTo(MathF.Max(expectedWet, flammable.MinimumFireStacks)).Within(0.001f),
                 "what was left over did not stay on as wetness");
+        });
+    }
+
+    [Test]
+    public async Task WaterTilePutsOutAnyFire()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var burnerUid = server.EntMan.SpawnAtPosition(_burner, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            var flammable = server.EntMan.GetComponent<FlammableComponent>(burnerUid);
+            server.System<FlammableSystem>().SetFireStacks(burnerUid, flammable.MaximumFireStacks, flammable, ignite: true);
+            Assert.That(flammable.OnFire, "the test fire did not light");
+
+            // What stepping on the tile applies.
+            var waterPrototype = SProtoMan.Index(WaterTile);
+            Assert.That(waterPrototype.TryGetComponent(out TileEntityEffectComponent? tileEffectComponent, server.EntMan.ComponentFactory));
+            var effects = tileEffectComponent!.Effects;
+            server.System<SharedEntityEffectsSystem>().ApplyEffects(burnerUid, effects.ToArray());
+            Assert.That(flammable.OnFire, Is.False, "wading into water left a full fire burning");
+            Assert.That(flammable.FireStacks, Is.LessThan(0f), "wading into water left no wetness behind");
         });
     }
 

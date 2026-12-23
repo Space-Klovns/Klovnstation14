@@ -1,5 +1,5 @@
 - type: listing
-  id: UplinkKsRifleAR2
+  id: KsUplinkRifleAR2
   name: uplink-ks-rifle-ar2-name
   description: uplink-ks-rifle-ar2-desc
   productEntity: WeaponRifleAR2
@@ -9,7 +9,7 @@
   - UplinkWeaponry
 
 - type: listing
-  id: UplinkKsPulseMag
+  id: KsUplinkPulseMag
   name: uplink-ks-pulse-mag-name
   description: uplink-ks-pulse-mag-desc
   productEntity: KsPulseMag

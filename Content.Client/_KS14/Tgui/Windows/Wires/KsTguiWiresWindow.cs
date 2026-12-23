@@ -29,8 +29,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
 
     // The wires shown, in order, and the seed that bent them: a state with the same wires only updates them, so a cut can
     //     spring apart.
-    private readonly List<(int Id, WireColor Color, WireLetter Letter)> _shownWires = new();
-    private readonly List<KsTguiWireControl> _wires = new();
+    private readonly List<(int Id, WireColor Color, WireLetter Letter, KsTguiWireControl Control)> _wires = new();
     private int _shownSeed;
 
     public event Action<int, WiresAction>? OnAction;
@@ -53,7 +52,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
         // The title bar has the guidebook's "?", so the panel's own help is the bay's tooltip. A wire's tooltip wins over it.
         _wireSection = new KsTguiSection
         {
-            ToolTip = Loc.GetString("wires-menu-help-popup"),
+            ToolTip = Loc.GetString("ks-tgui-wires-help"),
             MouseFilter = MouseFilterMode.Pass,
         };
         _wiresBox = new BoxContainer
@@ -91,7 +90,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
         {
             for (var i = 0; i < _wires.Count; i++)
             {
-                _wires[i].SetCut(state.WiresList[i].IsCut);
+                _wires[i].Control.SetCut(state.WiresList[i].IsCut);
             }
         }
         else
@@ -114,12 +113,13 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
     private bool SameWires(WiresBoundUserInterfaceState state)
     {
         var wires = state.WiresList;
-        if (state.WireSeed != _shownSeed || wires.Length != _shownWires.Count)
+        if (state.WireSeed != _shownSeed || wires.Length != _wires.Count)
             return false;
 
         for (var i = 0; i < wires.Length; i++)
         {
-            if (_shownWires[i] != (wires[i].Id, wires[i].Color, wires[i].Letter))
+            var (id, color, letter, _) = _wires[i];
+            if ((id, color, letter) != (wires[i].Id, wires[i].Color, wires[i].Letter))
                 return false;
         }
 
@@ -129,7 +129,6 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
     private void BuildWires(WiresBoundUserInterfaceState state)
     {
         _wiresBox.RemoveAllChildren();
-        _shownWires.Clear();
         _wires.Clear();
         _shownSeed = state.WireSeed;
 
@@ -142,8 +141,7 @@ public sealed partial class KsTguiWiresWindow : FancyWindow
                 VerticalAlignment = VAlignment.Bottom,
             };
             _wiresBox.AddChild(control);
-            _shownWires.Add((wire.Id, wire.Color, wire.Letter));
-            _wires.Add(control);
+            _wires.Add((wire.Id, wire.Color, wire.Letter, control));
 
             var wireId = wire.Id;
             control.WireClicked += () => OnAction?.Invoke(wireId, control.IsCut ? WiresAction.Mend : WiresAction.Cut);

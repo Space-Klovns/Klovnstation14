@@ -18,11 +18,11 @@ namespace Content.Client._KS14.Animations;
 /// </summary>
 public sealed partial class KsPickupAnimationSystem : EntitySystem
 {
-    [Dependency] private AnimationPlayerSystem _animationPlayer = default!;
-    [Dependency] private MetaDataSystem _metaData = default!;
-    [Dependency] private IRobustRandom _random = default!;
-    [Dependency] private SpriteSystem _sprite = default!;
-    [Dependency] private TransformSystem _transform = default!;
+    [Dependency] private AnimationPlayerSystem _animationPlayerSystem = default!;
+    [Dependency] private IRobustRandom _robustRandom = default!;
+    [Dependency] private MetaDataSystem _metaDataSystem = default!;
+    [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private TransformSystem _transformSystem = default!;
 
     /// <summary>
     ///     The stock pickup animation's key, which the copy keeps.
@@ -58,9 +58,9 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
     private const float ArrivalAlpha = 175f / 255f;
 
     /// <summary>
-    ///     How far the copy tilts by the time it arrives, to one side or the other, in degrees. It straightens as it fades.
+    ///     How far the copy tilts by the time it arrives, to one side or the other. It straightens as it fades.
     /// </summary>
-    private const float TiltDegrees = 30f;
+    private static readonly Angle Tilt = Angle.FromDegrees(30);
 
     /// <summary>
     ///     A pickup that goes no further than this, in tiles, hops instead: up by <see cref="HopHeight"/>, from a little to one
@@ -76,32 +76,32 @@ public sealed partial class KsPickupAnimationSystem : EntitySystem
     /// </summary>
     public void Animate(Entity<MetaDataComponent> item, EntityCoordinates from, Vector2 to, Angle rotation)
     {
-        if (!TryComp(item.Owner, out SpriteComponent? itemSprite))
+        if (!TryComp(item.Owner, out SpriteComponent? itemSpriteComponent))
             return;
 
         var start = from.Position;
         var end = to;
         if ((end - start).Length() < HopDistance)
         {
-            start.X += _random.Prob(0.5f) ? HopOffset : -HopOffset;
+            start.X += _robustRandom.Prob(0.5f) ? HopOffset : -HopOffset;
             end.Y += HopHeight;
         }
 
-        var tilt = Angle.FromDegrees(_random.Prob(0.5f) ? TiltDegrees : -TiltDegrees);
+        var tilt = _robustRandom.Prob(0.5f) ? Tilt : -Tilt;
 
         var copy = SpawnAttachedTo(CopyPrototype, from.WithPosition(start));
         EnsureComp<EntityPickupAnimationComponent>(copy); // deleted when its animation completes
         EnsureComp<TimedDespawnComponent>(copy).Lifetime = FlightSeconds + FadeSeconds + LingerSeconds;
-        _metaData.SetEntityName(copy, item.Comp.EntityName);
-        _transform.SetLocalRotationNoLerp(copy, rotation);
+        _metaDataSystem.SetEntityName(copy, item.Comp.EntityName);
+        _transformSystem.SetLocalRotationNoLerp(copy, rotation);
 
-        var copySprite = Comp<SpriteComponent>(copy);
-        _sprite.CopySprite((item.Owner, itemSprite), (copy, copySprite));
-        _sprite.SetVisible((copy, copySprite), true);
-        _sprite.SetScale((copy, copySprite), itemSprite.Scale * SetOffScale);
+        var copySpriteComponent = Comp<SpriteComponent>(copy);
+        _spriteSystem.CopySprite((item.Owner, itemSpriteComponent), (copy, copySpriteComponent));
+        _spriteSystem.SetVisible((copy, copySpriteComponent), true);
+        _spriteSystem.SetScale((copy, copySpriteComponent), itemSpriteComponent.Scale * SetOffScale);
 
-        var animation = BuildAnimation(start, end, itemSprite.Scale, itemSprite.Rotation, tilt, itemSprite.Color);
-        _animationPlayer.Play((copy, Comp<AnimationPlayerComponent>(copy)), animation, AnimationKey);
+        var animation = BuildAnimation(start, end, itemSpriteComponent.Scale, itemSpriteComponent.Rotation, tilt, itemSpriteComponent.Color);
+        _animationPlayerSystem.Play((copy, Comp<AnimationPlayerComponent>(copy)), animation, AnimationKey);
     }
 
     /// <summary>
