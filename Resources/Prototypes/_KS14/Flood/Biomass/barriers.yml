@@ -14,6 +14,12 @@
   - type: IconSmooth
     key: walls
     base: wall
+  - type: KsSmoothVariants
+    bases:
+    - wall
+    - wallb
+    - wallc
+    - walld
   - type: Destructible
     thresholds:
     - trigger: !type:DamageTrigger

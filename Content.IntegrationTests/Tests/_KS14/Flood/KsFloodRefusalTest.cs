@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.IconSmoothing;
 using Content.Client.Popups;
 using Content.Server.Gravity;
 using Content.Server._KS14.Flood.Hive;
@@ -10,6 +11,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared._KS14.IconSmoothing;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Alert;
@@ -164,9 +166,18 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
         {
             var spriteComponent = CEntMan.GetComponent<Robust.Client.GameObjects.SpriteComponent>(
                 CEntMan.GetEntity(SEntMan.GetNetEntity(uid)));
+            // Flood walls take one of several sets of states, by their tile.
+            var expected = state;
+            if (CEntMan.TryGetComponent<KsSmoothVariantsComponent>(CEntMan.GetEntity(SEntMan.GetNetEntity(uid)),
+                    out var variantsComponent))
+            {
+                expected = variantsComponent.Bases[
+                    KsSmoothVariantsSystem.PickVariant(new Vector2i(0, 5), variantsComponent.Bases.Count)];
+            }
+
             // South-east, north-east, north-west, south-west. 1 is a neighbour counter-clockwise, 4 one clockwise.
             Assert.That(spriteComponent.AllLayers.Select(layer => layer.RsiState.Name),
-                Is.EqualTo(new[] { $"{state}1", $"{state}4", $"{state}1", $"{state}4" }));
+                Is.EqualTo(new[] { $"{expected}1", $"{expected}4", $"{expected}1", $"{expected}4" }));
         });
     }
 }
