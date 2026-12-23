@@ -21,6 +21,7 @@ ks-flood-refused-stage = Сначала заражение должно дост
 ks-flood-refused-full = Улей не может поддерживать больше форм.
 ks-flood-refused-floor = Там нет твёрдого пола.
 ks-flood-refused-crowded = Поблизости слишком много скоплений спор.
+ks-flood-refused-trap-close = Слишком близко к другому скоплению спор.
 ks-flood-refused-occupied = Там уже что-то мешает.
 ks-flood-refused-mob = Там кто-то стоит.
 ks-flood-refused-far = Это слишком далеко для постройки.

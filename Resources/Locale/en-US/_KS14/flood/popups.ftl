@@ -21,6 +21,7 @@ ks-flood-refused-stage = The infestation must reach stage { $stage } first.
 ks-flood-refused-full = The hive can't sustain any more forms.
 ks-flood-refused-floor = There is no solid floor there.
 ks-flood-refused-crowded = There are too many spore clusters nearby.
+ks-flood-refused-trap-close = There is already a spore cluster too close.
 ks-flood-refused-occupied = Something is already in the way there.
 ks-flood-refused-mob = Someone is in the way there.
 ks-flood-refused-far = That is too far away to build.

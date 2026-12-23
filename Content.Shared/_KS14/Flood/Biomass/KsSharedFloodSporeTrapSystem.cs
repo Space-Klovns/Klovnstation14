@@ -36,8 +36,10 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
     public bool IsCrowded(
         Entity<MapGridComponent> grid,
         EntityCoordinates coordinates,
-        KsFloodSporeTrapComponent newTrapComponent)
+        KsFloodSporeTrapComponent newTrapComponent,
+        out bool onlyTooClose)
     {
+        onlyTooClose = false;
         var count = 0;
         var query = AllEntityQuery<KsFloodSporeTrapComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out _, out var transformComponent))
@@ -46,12 +48,16 @@ public abstract partial class KsSharedFloodSporeTrapSystem : EntitySystem
                 continue;
 
             var distance = (transformComponent.LocalPosition - coordinates.Position).Length();
-            if (distance < newTrapComponent.MinSpacing ||
-                distance <= newTrapComponent.CrowdRadius && ++count >= newTrapComponent.CrowdLimit)
+            if (distance <= newTrapComponent.CrowdRadius && ++count >= newTrapComponent.CrowdLimit)
+            {
+                onlyTooClose = false;
                 return true;
+            }
+
+            onlyTooClose |= distance < newTrapComponent.MinSpacing;
         }
 
-        return false;
+        return onlyTooClose;
     }
 
     /// <summary>

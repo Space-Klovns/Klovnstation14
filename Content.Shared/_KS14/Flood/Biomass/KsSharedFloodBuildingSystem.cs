@@ -41,6 +41,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
 
     private static readonly LocId BadFloor = "ks-flood-refused-floor";
     private static readonly LocId Crowded = "ks-flood-refused-crowded";
+    private static readonly LocId TrapTooClose = "ks-flood-refused-trap-close";
     private static readonly LocId Occupied = "ks-flood-refused-occupied";
     private static readonly LocId MobInTheWay = "ks-flood-refused-mob";
     private static readonly LocId TooFar = "ks-flood-refused-far";
@@ -111,8 +112,8 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         var isCarpet = entityPrototype.HasComp<KsFloodCarpetComponent>(Factory);
         if (entityPrototype.TryComp<KsFloodSporeTrapComponent>(out var sporeTrapComponent, Factory))
         {
-            if (_sporeTrapSystem.IsCrowded(grid, coordinates, sporeTrapComponent))
-                return Crowded;
+            if (_sporeTrapSystem.IsCrowded(grid, coordinates, sporeTrapComponent, out var onlyTooClose))
+                return onlyTooClose ? TrapTooClose : Crowded;
         }
         // Carpet grows under a trap; anything else would grow into it.
         else if (!isCarpet && _sporeTrapSystem.HasTrapOnTile(grid, tile))
