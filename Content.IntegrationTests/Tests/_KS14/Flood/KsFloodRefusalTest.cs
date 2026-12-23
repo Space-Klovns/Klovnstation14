@@ -146,8 +146,8 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
         await Server.WaitAssertion(() => Assert.That(ServerBuilds(), Is.True));
     }
 
-    [TestCase("KsFloodWall", "KsFloodReinforcedWall", "WallSolid", "wall")]
-    [TestCase("KsFloodReinforcedWall", "KsFloodWall", "WallSolid", "wall")]
+    [TestCase("KsFloodWall", "KsFloodWall", "WallSolid", "wall")]
+    [TestCase("KsFloodReinforcedWall", "KsFloodReinforcedWall", "KsFloodReinforcedWall", "wall")]
     [TestCase("KsFloodWindow", "KsFloodWindow", "Window", "window")]
     public async Task BarriersSmoothWithEachOtherAndTheStations(string middle, string left, string right, string state)
     {

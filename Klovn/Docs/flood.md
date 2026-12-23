@@ -149,7 +149,7 @@ All carry `KS14` markers; search for them.
 - **The spawn is chosen, not rolled**, so the start is fair on any map without mapping. Security and command areas are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout places the overseer under the same rules at shorter range.
 - **AI is separate from the abilities.** Coordination is advisory; a player-controlled form decides its own actions.
 - **Only idle AI constructors convert walls and windows**, and only ordinary ones at first. Reinforced, plasma, diagonal and directional windows are immune. Reinforced walls are immune until the hive reaches the stage that lets it build its own, read from that build action, so breaching armoured areas is a later threat. A grille under a converted window stays.
-- **Flood walls and windows smooth with the station's own**, so a half-converted stretch has no gaps. `Tools/_KS14/generate_flood_walls.py` makes their sprites from the plain wall and membrane.
+- **Flood walls and windows smooth with the station's own**, so a half-converted stretch has no gaps. Reinforced walls join only each other. `Tools/_KS14/generate_flood_walls.py` makes their sprites from the plain wall and membrane.
 - **Losing the overseer counts once its deletion has finished**, so a round cleanup never spawns a new hive.
 - **Structures are aimed, within a short reach.** Building underfoot shoved the builder off its own wall. Blocking structures are refused where any mob, alive or dead, is, so bodies are not sealed inside. Spore traps lie off the tile grid with a minimum spacing.
 - **The autonomous population, each growth's living carriers and trap crowding are capped** to bound both server load and how far a neglected hive can snowball.
