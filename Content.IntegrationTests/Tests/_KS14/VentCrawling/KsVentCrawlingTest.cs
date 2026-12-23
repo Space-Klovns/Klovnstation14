@@ -6,6 +6,7 @@ using Content.Server._KS14.VentCrawling;
 using Content.Server.Atmos.Piping.Binary.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.Nodes;
+using Content.Shared.Actions;
 using Content.Shared._KS14.VentCrawling;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Mind;
@@ -315,6 +316,42 @@ public sealed class KsVentCrawlingTest : GameTest
             Assert.That(CEntMan.TryGetEntity(holderNetEntity, out _), Is.True, "a ghost is not sent the holder");
             Assert.That(CEntMan.HasComponent<KsVentMapComponent>(CEntMan.GetEntity(crawlerNetEntity)), Is.False,
                 "somebody else is sent the map");
+        });
+    }
+
+    [Test]
+    public async Task TheirOwnPlayerIsSentTheWayOutAndNobodyElse()
+    {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+        await SetUpVents();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid));
+        await Pair.RunTicksSync(5);
+        await Enter();
+        var otherUid = EntityUid.Invalid;
+        await Server.WaitPost(() => otherUid = SSpawnAtPosition(_crawler, _start));
+        await Server.WaitAssertion(() => Assert.That(Crawling.TryEnter(otherUid, _entryUid), Is.True));
+        await Pair.RunTicksSync(10);
+
+        var actionNetEntity = NetEntity.Invalid;
+        var otherNetEntity = NetEntity.Invalid;
+        var otherHolderNetEntity = NetEntity.Invalid;
+        await Server.WaitAssertion(() =>
+        {
+            var actionUid = SEntMan.GetComponent<KsVentTravellerComponent>(_crawlerUid).LeaveActionUid;
+            Assert.That(actionUid, Is.Not.Null);
+            actionNetEntity = SEntMan.GetNetEntity(actionUid!.Value);
+            otherNetEntity = SEntMan.GetNetEntity(otherUid);
+            otherHolderNetEntity = SEntMan.GetNetEntity(SEntMan.GetComponent<TransformComponent>(otherUid).ParentUid);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            var actionsSystem = CEntMan.System<SharedActionsSystem>();
+            var actions = actionsSystem.GetActions(ToClientUid(_crawlerUid)).Select(action => CEntMan.GetNetEntity(action));
+            Assert.That(actions, Does.Contain(actionNetEntity), "the player is not sent the action to climb out");
+            Assert.That(CEntMan.TryGetEntity(otherHolderNetEntity, out _), Is.False, "sent the holder of somebody else");
+            Assert.That(CEntMan.TryGetEntity(otherNetEntity, out var otherClientUid) &&
+                        (CEntMan.GetComponent<MetaDataComponent>(otherClientUid!.Value).Flags & MetaDataFlags.Detached) == 0,
+                Is.False, "sent somebody else in the pipes");
         });
     }
 
