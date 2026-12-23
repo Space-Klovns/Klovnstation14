@@ -135,16 +135,20 @@ public partial class InventorySystem
         if (args.TargetSlots == SlotFlags.NONE)
             return;
 
-        // this copies the by-ref event if it is a struct
-        var ev = new InventoryRelayedEvent<T>(args, inventory.Owner);
+        // KS14 start: the wrapper is only made once there is an item to receive it, as most entities asked wear nothing
+        InventoryRelayedEvent<T>? ev = null;
         var enumerator = new InventorySlotEnumerator(inventory, args.TargetSlots);
         while (enumerator.NextItem(out var item))
         {
+            // this copies the by-ref event if it is a struct
+            ev ??= new InventoryRelayedEvent<T>(args, inventory.Owner);
             RaiseLocalEvent(item, ev);
         }
 
         // and now we copy it back
-        args = ev.Args;
+        if (ev != null)
+            args = ev.Args;
+        // KS14 end
     }
 
     public void RelayEvent<T>(Entity<InventoryComponent> inventory, T args) where T : IInventoryRelayEvent
@@ -152,12 +156,15 @@ public partial class InventorySystem
         if (args.TargetSlots == SlotFlags.NONE)
             return;
 
-        var ev = new InventoryRelayedEvent<T>(args, inventory.Owner);
+        // KS14 start: made only once there is an item
+        InventoryRelayedEvent<T>? ev = null;
         var enumerator = new InventorySlotEnumerator(inventory, args.TargetSlots);
         while (enumerator.NextItem(out var item))
         {
+            ev ??= new InventoryRelayedEvent<T>(args, inventory.Owner);
             RaiseLocalEvent(item, ev);
         }
+        // KS14 end
     }
 
     private void OnGetEquipmentVerbs(EntityUid uid, InventoryComponent component, GetVerbsEvent<EquipmentVerb> args)
