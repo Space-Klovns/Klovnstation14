@@ -4,6 +4,7 @@ using System.Text;
 using Content.Client._KS14.Flood.Hive;
 using Content.Client._KS14.Flood.Labels;
 using Content.Client._KS14.Flood.Overseer;
+using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Popups;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server._KS14.Flood.Hive;
@@ -55,8 +56,19 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     private KsFloodHiveWindow Window()
         => Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsFloodHiveWindow>().Single();
 
-    private string Counts()
-        => Window().FindControl<RichTextLabel>("Counts").GetMessage() ?? string.Empty;
+    private string Living()
+        => Window().FindControl<KsTguiLabeledListItem>("Living").Text ?? string.Empty;
+
+    /// <summary>The text of each evolution's cells, without the header.</summary>
+    private List<string[]> EvolutionRows()
+        => Window().FindControl<KsTguiTable>("Evolutions").Children.OfType<KsTguiTableRow>().Where(row => !row.Header)
+            .Select(row => row.Children.OfType<Label>().Select(label => label.Text ?? string.Empty).ToArray()).ToList();
+
+    private List<string> StageCells()
+        => EvolutionRows().Select(row => row[2]).ToList();
+
+    private string LockedText(int stage)
+        => Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-evolution-locked", ("stage", stage));
 
     private async Task SetOpen(bool open)
     {
@@ -83,7 +95,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             await RunTicks(1);
 
         await Client.WaitAssertion(() =>
-            Assert.That(Counts(), Is.Not.Empty, "The panel was blank when it opened."));
+            Assert.That(Living(), Is.Not.Empty, "The panel was blank when it opened."));
     }
 
     [Test]
@@ -109,6 +121,9 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-stage-remaining",
                 ("stage", 1), ("tiles", tiles), ("hosts", hosts));
             Assert.That(Window().FindControl<RichTextLabel>("NextStage").GetMessage(), Is.EqualTo(expected));
+            Assert.That(Window().FindControl<KsTguiProgressBar>("CarpetBar").MaxValue, Is.EqualTo(tiles));
+            Assert.That(Window().FindControl<KsTguiProgressBar>("HostsBar").MaxValue, Is.EqualTo(hosts));
+            Assert.That(StageCells(), Has.Some.EqualTo(LockedText(1)), "An evolution of a later stage should show as locked.");
         });
 
         await Server.WaitPost(() =>
@@ -126,6 +141,9 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             var expected = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-stage-complete");
             Assert.That(Window().FindControl<RichTextLabel>("NextStage").GetMessage(), Is.EqualTo(expected));
             Assert.That(Window().FindControl<LineEdit>("Input").Text, Is.EqualTo(draft));
+            Assert.That(StageCells(), Has.None.EqualTo(LockedText(1)));
+            Assert.That(StageCells(), Has.Some.EqualTo(
+                Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-evolution-unlocked")));
         });
     }
 
@@ -155,12 +173,12 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         await SetOpen(true);
         await Server.WaitPost(() => SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, MobState.Dead));
         await RunSeconds(2);
-        var before = Counts();
+        var before = Living();
 
         await Server.WaitPost(() => SEntMan.SpawnEntity(Constructor, SEntMan.GetCoordinates(PlayerCoords)));
         await RunSeconds(2);
         await Client.WaitAssertion(() =>
-            Assert.That(Counts(), Is.Not.EqualTo(before), "A dead member's open panel should not freeze."));
+            Assert.That(Living(), Is.Not.EqualTo(before), "A dead member's open panel should not freeze."));
     }
 
     [Test]
@@ -279,7 +297,8 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         {
             var factory = Client.EntMan.ComponentFactory;
             var localizationManager = Client.ResolveDependency<ContentLocalizationManager>();
-            var text = Window().FindControl<RichTextLabel>("EvolutionTree").GetMessage() ?? string.Empty;
+            var rows = EvolutionRows();
+            var carpetRequired = Client.ResolveDependency<ILocalizationManager>().GetString("ks-flood-evolution-carpet-required");
             var targets = 0;
             foreach (var prototype in Client.ProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
@@ -304,8 +323,9 @@ public sealed class KsFloodHiveUiTest : InteractionTest
 
                     targets++;
                     var name = localizationManager.GetLocalizedPrototypeName(Client.ProtoMan.Index(evolveEvent.Prototype));
-                    var row = text.Split('\n').SingleOrDefault(line => line.StartsWith(source));
-                    Assert.That(row, Does.Contain(name), $"The panel leaves out an evolution of {prototype.ID}.");
+                    var row = rows.SingleOrDefault(cells => cells[0] == source && cells[1] == name);
+                    Assert.That(row, Is.Not.Null, $"The panel leaves out an evolution of {prototype.ID}.");
+                    Assert.That(row[3] == carpetRequired, Is.EqualTo(evolveEvent.NeedsCarpet));
                 }
             }
 
