@@ -24,6 +24,16 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodViewSystem _viewSystem = default!;
 
+    private static readonly Vector2[] FullOutline =
+    [
+        new(-2, -2), new(0, -2), new(2, -2), new(-2, 0),
+        new(2, 0), new(-2, 2), new(0, 2), new(2, 2),
+    ];
+
+    // Big and ringed in black, so that a mark stays legible over blood and hit flashes of its own color.
+    protected override int FontSize => 26;
+    protected override IReadOnlyList<Vector2> Outline => FullOutline;
+
     public KsFloodOrderOverlay()
     {
         // Above the growth countdowns.

@@ -26,16 +26,30 @@ public abstract partial class KsFloodLabelOverlay : Overlay
 
     private Font? _font;
 
+    /// <summary>
+    /// Point size of the labels.
+    /// </summary>
+    protected virtual int FontSize => 11;
+
+    /// <summary>
+    /// Where the black copies behind a label lie, in unscaled pixels: a drop shadow unless overridden.
+    /// </summary>
+    protected virtual IReadOnlyList<Vector2> Outline => DropShadow;
+
+    private static readonly Vector2[] DropShadow = [Vector2.One];
+
     protected override void Draw(in OverlayDrawArgs args)
     {
-        _font ??= new VectorFont(_resourceCache.GetResource<FontResource>(FontPath), 11);
+        _font ??= new VectorFont(_resourceCache.GetResource<FontResource>(FontPath), FontSize);
         var handle = args.ScreenHandle;
         var uiScale = UserInterfaceManager.RootControl.UIScale;
         foreach (var (position, label, color) in Visible)
         {
             var size = handle.GetDimensions(_font, label, uiScale);
             var start = position - new Vector2(size.X / 2f, size.Y + 14f * uiScale);
-            handle.DrawString(_font, start + Vector2.One * uiScale, label, uiScale, Color.Black);
+            foreach (var offset in Outline)
+                handle.DrawString(_font, start + offset * uiScale, label, uiScale, Color.Black);
+
             handle.DrawString(_font, start, label, uiScale, color);
         }
     }
