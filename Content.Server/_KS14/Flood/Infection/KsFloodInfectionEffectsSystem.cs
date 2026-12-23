@@ -5,7 +5,6 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body.Components;
 using Content.Shared.Camera;
 using Content.Shared.Effects;
-using Content.Shared.IdentityManagement;
 using Content.Shared.Jittering;
 using Content.Shared.Popups;
 using Content.Shared.StatusEffect;
@@ -17,7 +16,7 @@ using Robust.Shared.Random;
 namespace Content.Server._KS14.Flood.Infection;
 
 /// <summary>
-/// What the host and onlookers see and hear of an infector: the latch, every bite, and a conversion that grows more violent as it nears
+/// What the host and onlookers see and hear of a latched infector: every bite, and a conversion that grows more violent as it nears
 /// its end.
 /// </summary>
 public sealed partial class KsFloodInfectionEffectsSystem : EntitySystem
@@ -53,18 +52,6 @@ public sealed partial class KsFloodInfectionEffectsSystem : EntitySystem
             KsPopupMessage.Create(canResist ? "ks-flood-latched-line" : "ks-flood-latched-line-helpless"),
             HostLineColor);
         _audioSystem.PlayGlobal(entity.Comp.HostWarningSound, actorComponent.PlayerSession);
-    }
-
-    /// <summary>
-    /// Shows everyone but the host that an infector has just latched on.
-    /// </summary>
-    public void PlayLatched(EntityUid hostUid)
-    {
-        _popupSystem.PopupEntity(
-            KsPopupMessage.Create("ks-flood-latched-others", ("target", Identity.Entity(hostUid, EntityManager))),
-            hostUid, Filter.Pvs(hostUid, entityManager: EntityManager).RemovePlayerByAttachedEntity(hostUid), recordReplay: true,
-            PopupType.MediumCaution);
-        Flash(hostUid);
     }
 
     private void Flash(EntityUid hostUid)

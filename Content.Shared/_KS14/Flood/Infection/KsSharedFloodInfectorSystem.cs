@@ -9,13 +9,17 @@ using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
+using Content.Shared.Effects;
 using Content.Shared.Examine;
+using Content.Shared.IdentityManagement;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Flood.Infection;
@@ -36,6 +40,8 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedColorFlashEffectSystem _colorFlashSystem = default!;
+    [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
     [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
@@ -203,11 +209,28 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
 
         var host = LatchSystem.Attach(entity, targetUid);
         AudioSystem.PlayPredicted(entity.Comp.LatchSound, targetUid, entity);
+        ShowLatch(entity, targetUid);
         entity.Comp.Host = targetUid;
         entity.Comp.NextBite = GameTiming.CurTime + entity.Comp.BiteInterval;
         Dirty(entity);
         OnLatched(entity, host);
         return true;
+    }
+
+    /// <summary>
+    /// Shows everyone but the host that an infector has just latched on.
+    /// </summary>
+    private void ShowLatch(EntityUid infectorUid, EntityUid hostUid)
+    {
+        // The infector's own client matches the server's popup to the one it predicted.
+        _popupSystem.PopupEntity(
+            KsPopupMessage.Create("ks-flood-latched-others", ("target", Identity.Entity(hostUid, EntityManager))),
+            hostUid, Filter.Pvs(hostUid, entityManager: EntityManager).RemovePlayerByAttachedEntity(hostUid),
+            recordReplay: true, PopupType.MediumCaution);
+
+        // A flash is not matched up, so the server leaves out whoever predicted it.
+        _colorFlashSystem.RaiseEffect(Color.Red, [hostUid],
+            Filter.Pvs(hostUid, entityManager: EntityManager).RemovePlayerByAttachedEntity(infectorUid));
     }
 
     /// <summary>

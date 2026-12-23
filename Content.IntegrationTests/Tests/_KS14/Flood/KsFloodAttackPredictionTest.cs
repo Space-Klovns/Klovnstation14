@@ -4,7 +4,10 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Infection;
+using Content.Client.Popups;
 using Content.Server.Gravity;
+using Content.Shared.Effects;
+using Content.Shared.Popups;
 using Content.Shared.CCVar;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage.Systems;
@@ -126,6 +129,25 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
     }
 
     /// <summary>
+    /// The attacker is shown the latch at once, and only once.
+    /// </summary>
+    [Test]
+    public async Task LatchIsShownWithoutWaiting()
+    {
+        await SpawnVictim();
+        await AssertShown(false, "Something was shown before the latch.");
+        await SendAttack();
+        await AssertShown(true, "The client did not show its own latch.");
+
+        await RunTicks(10);
+        await Client.WaitAssertion(() =>
+        {
+            var labels = CEntMan.System<PopupSystem>().WorldLabels.Where(label => label.Type == PopupType.MediumCaution);
+            Assert.That(labels.Select(label => label.Repeats), Is.EqualTo(new[] { 1 }), "The popup was not shown once.");
+        });
+    }
+
+    /// <summary>
     /// A latch that the server refuses is taken back whole.
     /// </summary>
     [Test]
@@ -199,6 +221,20 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
             CEntMan.System<SharedCombatModeSystem>().SetInCombatMode(victim, true);
             CEntMan.RaisePredictiveEvent(new LightAttackEvent(CEntMan.GetNetEntity(victim), CEntMan.GetNetEntity(CPlayer),
                 CEntMan.GetNetCoordinates(CEntMan.GetComponent<TransformComponent>(victim).Coordinates)));
+        });
+    }
+
+    private async Task AssertShown(bool shown, string message)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var victim = CEntMan.GetEntity(SEntMan.GetNetEntity(ServerVictim));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(CEntMan.System<PopupSystem>().WorldLabels.Any(label => label.Type == PopupType.MediumCaution),
+                    Is.EqualTo(shown), message);
+                Assert.That(CEntMan.HasComponent<ColorFlashEffectComponent>(victim), Is.EqualTo(shown), message);
+            }
         });
     }
 

@@ -167,7 +167,6 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     protected override void OnLatched(Entity<KsFloodInfectorComponent> entity, Entity<KsFloodHostComponent> host)
     {
         StartFeeding(entity, host, MobStateSystem.IsDead(host));
-        _infectionEffectsSystem.PlayLatched(host);
 
         // A host that is up was warned as it got the action to resist with.
         if (MobStateSystem.IsCritical(host))
