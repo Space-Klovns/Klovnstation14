@@ -57,7 +57,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 - Carpet spreads by itself from the tiles that forms and growths lay. The Flood heal on it.
 - Constructors grow carpet, barriers, doors and spore traps within a short reach. From a later infestation stage (`minimumStage` on the build action) they can also grow a reinforced wall. Idle AI constructors also turn ordinary station walls into flesh walls and ordinary windows into see-through flesh windows. From the stage that lets them grow a reinforced wall, they also turn reinforced station walls into reinforced flesh walls, at half the pace (`reinforcedDuration` on the conversion task).
 - Doors open only for the Flood and close themselves.
-- A growth releases carriers on a timer and lays carpet around itself. The Flood and ghosts see it swell as the next carrier nears, and go dull while release is paused.
+- A growth releases carriers on a timer, lays carpet around itself and gives off gas until the air around it reaches `maxPressure`. The Flood and ghosts see it swell as the next carrier nears, and go dull while release is paused.
 - A spore trap swells when a living creature outside the hive steps on it, then bursts into infectors and a small cloud of spores. Destroying it lets out the cloud alone.
 
 ### AI
