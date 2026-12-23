@@ -335,7 +335,7 @@ public sealed class KsVentCrawlingTest : GameTest
     {
         public Matrix3x2 WorldToScreenMatrix;
 
-        public IClydeWindow Window => null;
+        IClydeWindow IViewportControl.Window => null;
         public MapCoordinates ScreenToMap(Vector2 coords) => MapCoordinates.Nullspace;
         public MapCoordinates PixelToMap(Vector2 point) => MapCoordinates.Nullspace;
         public Vector2 WorldToScreen(Vector2 map) => Vector2.Transform(map, WorldToScreenMatrix);
