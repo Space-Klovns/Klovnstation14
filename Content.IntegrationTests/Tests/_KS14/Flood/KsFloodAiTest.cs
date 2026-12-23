@@ -4,6 +4,10 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Flood.Npc.Abilities;
+using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.Flood.Npc.HTN.PrimitiveTasks.Operators;
+using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared.Actions.Components;
 using Content.Server.Gravity;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
@@ -53,6 +57,9 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId ReinforcedWall = "WallReinforced";
     private static readonly EntProtoId FloodWall = "KsFloodWall";
     private static readonly EntProtoId FloodWindow = "KsFloodWindow";
+    private static readonly EntProtoId FloodReinforcedWall = "KsFloodReinforcedWall";
+    private static readonly EntProtoId ReinforcedBuildAction = "KsFloodActionReinforcedWall";
+    private readonly ProtoId<HTNCompoundPrototype> _constructorAssault = "KsFloodConstructorAssault";
     private static readonly EntProtoId Grille = "Grille";
 
     private const string WindowRollCooldown = "KsFloodWindowRoll";
@@ -479,6 +486,56 @@ public sealed class KsFloodAiTest : GameTest
             var maps = SEntMan.System<SharedMapSystem>();
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
                 .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task IdleConstructorConvertsReinforcedWallsOnceTheHiveReachesTheStage()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid reinforced = default;
+        var stage = 0;
+        KsFloodConvertWallOperator operatorTemplate = default!;
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition(Constructor, At(map, 3, 2));
+            reinforced = SSpawnAtPosition(ReinforcedWall, At(map, 4, 2));
+
+            var action = SProtoMan.Index(ReinforcedBuildAction);
+            Assert.That(action.TryComp<WorldTargetActionComponent>(out var actionComponent, SEntMan.ComponentFactory));
+            stage = ((KsFloodBuildActionEvent)actionComponent!.Event!).MinimumStage;
+            operatorTemplate = SProtoMan.Index(_constructorAssault).Branches.SelectMany(branch => branch.Tasks)
+                .OfType<HTNPrimitiveTask>().Select(task => task.Operator).OfType<KsFloodConvertWallOperator>().Single();
+        });
+        Assert.That(stage, Is.GreaterThan(0));
+        Assert.That(operatorTemplate.ReinforcedDuration, Is.GreaterThan(operatorTemplate.Duration));
+
+        int Ticks(TimeSpan time) => (int)(time.TotalSeconds * Server.Timing.TickRate);
+        var slack = TimeSpan.FromSeconds(5);
+
+        async Task SetStage(int value) => await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // Reaching the stage for real takes a carpeted station.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.Stage = value;
+#pragma warning restore RA0002
+        });
+
+        await SetStage(stage - 1);
+        await Server.WaitRunTicks(Ticks(operatorTemplate.ReinforcedDuration + slack));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted before the stage."));
+
+        await SetStage(stage);
+        // Not done in the time an ordinary wall takes.
+        await Server.WaitRunTicks(Ticks(operatorTemplate.Duration + slack));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted too fast."));
+
+        await RunUntil(Ticks(operatorTemplate.ReinforcedDuration + slack), () => SEntMan.Deleted(reinforced));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(reinforced), Is.True, "The reinforced wall was left alone.");
+            var maps = SEntMan.System<SharedMapSystem>();
+            Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
+                .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodReinforcedWall.Id), Is.True);
         });
     }
 

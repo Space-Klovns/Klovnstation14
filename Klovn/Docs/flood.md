@@ -55,7 +55,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 "Biomass" is all Flood tissue: carpet, walls, membranes, doors, growths and spore traps.
 
 - Carpet spreads by itself from the tiles that forms and growths lay. The Flood heal on it.
-- Constructors grow carpet, barriers, doors and spore traps within a short reach. From a later infestation stage (`minimumStage` on the build action) they can also grow a reinforced wall. Idle AI constructors also turn ordinary station walls into flesh walls and ordinary windows into see-through flesh windows.
+- Constructors grow carpet, barriers, doors and spore traps within a short reach. From a later infestation stage (`minimumStage` on the build action) they can also grow a reinforced wall. Idle AI constructors also turn ordinary station walls into flesh walls and ordinary windows into see-through flesh windows. From the stage that lets them grow a reinforced wall, they also turn reinforced station walls into reinforced flesh walls, at half the pace (`reinforcedDuration` on the conversion task).
 - Doors open only for the Flood and close themselves.
 - A growth releases carriers on a timer and lays carpet around itself. The Flood and ghosts see it swell as the next carrier nears, and go dull while release is paused.
 - A spore trap swells when a living creature outside the hive steps on it, then bursts into infectors.
@@ -148,7 +148,7 @@ All carry `KS14` markers; search for them.
 - **Only a normal death ruptures a carrier.** Gibbing or destroying it outright releases nothing, deliberately.
 - **The spawn is chosen, not rolled**, so the start is fair on any map without mapping. Security and command areas are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout places the overseer under the same rules at shorter range.
 - **AI is separate from the abilities.** Coordination is advisory; a player-controlled form decides its own actions.
-- **Only idle AI constructors convert walls and windows**, and only ordinary ones. Reinforced walls, and reinforced, plasma, diagonal and directional windows, are immune. Reinforced Flood walls are only ever built. A grille under a converted window stays.
+- **Only idle AI constructors convert walls and windows**, and only ordinary ones at first. Reinforced, plasma, diagonal and directional windows are immune. Reinforced walls are immune until the hive reaches the stage that lets it build its own, read from that build action, so breaching armoured areas is a later threat. A grille under a converted window stays.
 - **Flood walls and windows smooth with the station's own**, so a half-converted stretch has no gaps. `Tools/_KS14/generate_flood_walls.py` makes their sprites from the plain wall and membrane.
 - **Losing the overseer counts once its deletion has finished**, so a round cleanup never spawns a new hive.
 - **Structures are aimed, within a short reach.** Building underfoot shoved the builder off its own wall. Blocking structures are refused where any mob, alive or dead, is, so bodies are not sealed inside. Spore traps lie off the tile grid with a minimum spacing.

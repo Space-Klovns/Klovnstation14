@@ -158,6 +158,7 @@
         targetKey: FloodWallTarget
         replacement: KsFloodWall
         windowReplacement: KsFloodWindow
+        reinforcedReplacement: KsFloodReinforcedWall
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound

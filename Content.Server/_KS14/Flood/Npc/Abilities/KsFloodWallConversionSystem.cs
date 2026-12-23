@@ -1,8 +1,11 @@
 using Content.Server.GameTicking.Rules.VariationPass.Components.ReplacementMarkers;
 using Content.Server._KS14.Flood.Forms;
+using Content.Server._KS14.Flood.Hive;
 using Content.Shared.ActionBlocker;
+using Content.Shared.Actions.Components;
 using Content.Shared.Interaction;
 using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Tiles;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -11,12 +14,13 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
-/// Replaces ordinary station walls and windows with biomass. Only the server's autonomous constructor plan performs this work.
+/// Replaces ordinary station walls and windows with biomass, and reinforced walls once the hive can build its own. Only the server's autonomous constructor plan performs this work.
 /// </summary>
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -29,21 +33,38 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     /// </summary>
     private static readonly HashSet<EntProtoId> OrdinaryWindows = [ "Window", "TintedWindow" ];
 
+    /// <summary>
+    /// The action that builds a reinforced Flood wall: its stage is also the one from which station ones convert.
+    /// </summary>
+    private static readonly EntProtoId ReinforcedBuildAction = "KsFloodActionReinforcedWall";
+
     private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
 
     /// <summary>
-    /// Whether something is an ordinary wall or window that stands on a floor.
+    /// Whether something is a wall or window that the hive can convert now, and stands on a floor.
     /// </summary>
     public bool IsConvertible(EntityUid wall)
         => !TerminatingOrDeleted(wall) && !EntityManager.IsQueuedForDeletion(wall) &&
-           (IsOrdinaryWall(wall) || IsOrdinaryWindow(wall)) && _tileSystem.IsAnchoredToFloor(wall);
+           (IsOrdinaryWall(wall) || IsOrdinaryWindow(wall) || IsReinforcedWall(wall) && CanConvertReinforced()) &&
+           _tileSystem.IsAnchoredToFloor(wall);
 
     /// <summary>
     /// Uses the station variation system's ordinary-wall marker, not the reinforced-wall marker.
     /// This also excludes machinery, diagonal walls and special walls without that marker.
     /// </summary>
     private bool IsOrdinaryWall(EntityUid uid)
-        => _wallQuery.HasComp(uid) && !_reinforcedWallQuery.HasComp(uid);
+        => _wallQuery.HasComp(uid) && !IsReinforcedWall(uid);
+
+    /// <summary>
+    /// Whether something is a reinforced station wall.
+    /// </summary>
+    public bool IsReinforcedWall(EntityUid uid)
+        => _reinforcedWallQuery.HasComp(uid);
+
+    private bool CanConvertReinforced()
+        => ProtoMan.Index(ReinforcedBuildAction).TryComp<WorldTargetActionComponent>(out var actionComponent, Factory) &&
+           actionComponent.Event is KsFloodBuildActionEvent buildEvent &&
+           _hiveSystem.GetState().Stage >= buildEvent.MinimumStage;
 
     /// <summary>
     /// Whether something is a full-tile window of plain glass.

@@ -38,6 +38,18 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     public EntProtoId WindowReplacement;
 
     /// <summary>
+    /// What a reinforced wall is replaced with.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId ReinforcedReplacement;
+
+    /// <summary>
+    /// How long the work on a reinforced wall takes.
+    /// </summary>
+    [DataField]
+    public TimeSpan ReinforcedDuration = TimeSpan.FromSeconds(30);
+
+    /// <summary>
     /// How long the work on a wall takes.
     /// </summary>
     [DataField]
@@ -46,9 +58,12 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     public override void Startup(NPCBlackboard blackboard)
     {
         base.Startup(blackboard);
-        blackboard.SetValue(FinishKey, _gameTiming.CurTime + Duration);
-        if (blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager))
-            _wallConversionSystem.Claim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), wallUid);
+        if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager))
+            return;
+
+        var duration = _wallConversionSystem.IsReinforcedWall(wallUid) ? ReinforcedDuration : Duration;
+        blackboard.SetValue(FinishKey, _gameTiming.CurTime + duration);
+        _wallConversionSystem.Claim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), wallUid);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -63,7 +78,9 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
         if (_gameTiming.CurTime < finishTime)
             return HTNOperatorStatus.Continuing;
 
-        var replacement = _wallConversionSystem.IsOrdinaryWindow(wallUid) ? WindowReplacement : Replacement;
+        var replacement = _wallConversionSystem.IsOrdinaryWindow(wallUid) ? WindowReplacement
+            : _wallConversionSystem.IsReinforcedWall(wallUid) ? ReinforcedReplacement
+            : Replacement;
         return _wallConversionSystem.TryConvert(builderUid, wallUid, replacement)
             ? HTNOperatorStatus.Finished
             : HTNOperatorStatus.Failed;
