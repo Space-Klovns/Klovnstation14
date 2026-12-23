@@ -9,6 +9,7 @@ namespace Content.Server.NPC.HTN.Preconditions;
 public sealed partial class GunAmmoPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private GunSystem _gunSystem = default!; // KS14: injected, not looked up each check
 
     [DataField]
     public float MinPercent = 0f;
@@ -19,9 +20,8 @@ public sealed partial class GunAmmoPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        var gunSystem = _entManager.System<GunSystem>();
 
-        if (!gunSystem.TryGetGun(owner, out var gun))
+        if (!_gunSystem.TryGetGun(owner, out var gun))
         {
             return false;
         }

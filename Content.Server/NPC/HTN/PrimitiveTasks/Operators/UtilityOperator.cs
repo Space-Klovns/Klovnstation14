@@ -14,7 +14,7 @@ namespace Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 /// </summary>
 public sealed partial class UtilityOperator : HTNOperator
 {
-    [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private NPCUtilitySystem _utilitySystem = default!; // KS14: injected, not looked up each plan
 
     [DataField] public string Key = "Target";
 
@@ -40,13 +40,12 @@ public sealed partial class UtilityOperator : HTNOperator
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard,
         CancellationToken cancelToken)
     {
-        var utilitySystem = _entManager.System<NPCUtilitySystem>(); // KS14: each case queries for what it needs
         Dictionary<string, object> effects;
 
         switch (ReturnType)
         {
             case ReturnTypeResult.Highest:
-                var target = utilitySystem.KsGetHighest(blackboard, Prototype); // KS14: without building every result
+                var target = _utilitySystem.KsGetHighest(blackboard, Prototype); // KS14: without building every result
 
                 if (!target.IsValid())
                 {
@@ -67,7 +66,7 @@ public sealed partial class UtilityOperator : HTNOperator
                 return (true, effects);
 
             case ReturnTypeResult.EnumerableDescending:
-                var targetList = utilitySystem.GetEntities(blackboard, Prototype).GetEnumerable(); // KS14
+                var targetList = _utilitySystem.GetEntities(blackboard, Prototype).GetEnumerable(); // KS14
 
                 effects = new Dictionary<string, object>()
                 {
