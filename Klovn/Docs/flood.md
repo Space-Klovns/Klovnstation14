@@ -144,7 +144,7 @@ All carry `KS14` markers; search for them.
 - **A dead host takes time to convert, and revival resets it.** Crew get a window to act.
 - **One hive-wide evolution stage.** Carpet anywhere and conversions anywhere count toward the same hive, so alerts and evolution follow one value rather than mixing per-station and global figures.
 - **A swarm spends one member per conversion or revival**, so merging does not waste infectors.
-- **Players keep a body.** A player whose infector is consumed takes over an empty new body. The join sound and greeting play only the first time in a round (`KsFirstTimeSystem`, for any feature that needs the same).
+- **Players keep a body.** A player whose infector is consumed takes over an empty new body. The join sound and greeting play only the first time in a round.
 - **Only a normal death ruptures a carrier.** Gibbing or destroying it outright releases nothing, deliberately.
 - **The spawn is chosen, not rolled**, so the start is fair on any map without mapping. Security and command areas are kept out by their door access. `KsFloodSpawnSuggestion` markers only raise a place's score. The scout places the overseer under the same rules at shorter range.
 - **AI is separate from the abilities.** Coordination is advisory; a player-controlled form decides its own actions.

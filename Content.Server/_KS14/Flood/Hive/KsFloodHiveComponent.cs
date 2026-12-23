@@ -1,5 +1,6 @@
 using Content.Shared._KS14.Flood;
 using Robust.Shared.Audio;
+using Robust.Shared.Network;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Server._KS14.Flood.Hive;
@@ -23,6 +24,12 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public bool OutbreakStarted;
+
+    /// <summary>
+    /// Players already greeted into the Flood. Not saved, as it means nothing outside the round it was filled in.
+    /// </summary>
+    [Access(typeof(KsFloodObjectiveSystem))]
+    public readonly HashSet<NetUserId> GreetedPlayers = new();
 
     /// <summary>
     /// Hosts converted this round, by players and autonomous forms alike.

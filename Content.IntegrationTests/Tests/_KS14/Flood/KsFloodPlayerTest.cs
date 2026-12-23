@@ -10,11 +10,11 @@ using Content.Client.UserInterface.Systems.Chat;
 using Content.Server.Ghost;
 using Content.Server.NPC.HTN;
 using Content.Server.Roles.Jobs;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
-using Content.Shared.GameTicking;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -131,8 +131,13 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         await AssertJoinHeard(times: 1, "The player's first time was not announced.");
         await AssertJoinHeard(times: 0, "The player was told again as they took another Flood body.");
 
-        await Server.WaitPost(() => SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent()));
-        await AssertJoinHeard(times: 1, "The next round did not announce it again.");
+        // The next round starts without the old hive, and so without its memory of who joined.
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out var hive));
+            SEntMan.DeleteEntity(hive.Owner);
+        });
+        await AssertJoinHeard(times: 1, "A new hive did not announce it again.");
     }
 
     // Puts the player in a new Flood body with a new mind, as a ghost role does.
