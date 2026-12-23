@@ -64,6 +64,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnTileChanged(ref TileChangedEvent args)
     {
+        var emptied = false;
         foreach (var change in args.Changes)
         {
             if (!change.NewTile.IsEmpty && !_turfSystem.IsSpace(change.NewTile))
@@ -75,8 +76,11 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
                     CheckLater(anchoredUid);
             }
 
-            CheckSporeTrapsLater(args.Entity);
+            emptied = true;
         }
+
+        if (emptied)
+            CheckSporeTrapsLater(args.Entity);
     }
 
     /// <summary>

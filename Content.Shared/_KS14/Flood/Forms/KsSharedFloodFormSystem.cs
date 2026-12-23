@@ -37,6 +37,8 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodOverseerComponent> _overseerQuery = default!;
     [Dependency] private EntityQuery<KsFloodSpentComponent> _spentQuery = default!;
 
+    private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
+
     [SubscribeLocalEvent]
     private void OnHiveAction(Entity<KsFloodFormComponent> entity, ref KsFloodHiveActionEvent args)
     {
@@ -46,8 +48,6 @@ public abstract partial class KsSharedFloodFormSystem : EntitySystem
 
         args.Handled = _userInterfaceSystem.TryToggleUi(entity.Owner, KsFloodUiKey.Hive, entity.Owner);
     }
-
-    private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyForms = new();
 
     [SubscribeLocalEvent]
     private void OnSpentExamined(Entity<KsFloodSpentComponent> entity, ref ExaminedEvent args)

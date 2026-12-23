@@ -1,11 +1,11 @@
-using Robust.Shared.Audio;
-using Robust.Shared.Audio.Systems;
-using Content.Shared._KS14.Flood;
-using Content.Server._KS14.Flood.Forms;
 using Content.Server.GameTicking.Rules.VariationPass.Components.ReplacementMarkers;
-using Content.Shared._KS14.Flood.Tiles;
+using Content.Server._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Interaction;
+using Content.Shared._KS14.Flood;
+using Content.Shared._KS14.Flood.Tiles;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
@@ -16,9 +16,6 @@ namespace Content.Server._KS14.Flood.Npc.Abilities;
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-
-    private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
-
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
@@ -26,6 +23,8 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     [Dependency] private EntityQuery<KsFloodWallClaimComponent> _claimQuery = default!;
     [Dependency] private EntityQuery<WallReplacementMarkerComponent> _wallQuery = default!;
     [Dependency] private EntityQuery<ReinforcedWallReplacementMarkerComponent> _reinforcedWallQuery = default!;
+
+    private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
 
     /// <summary>
     /// Uses the station variation system's ordinary-wall marker, not the reinforced-wall marker.
