@@ -1,10 +1,14 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
+using Content.Shared.Pointing;
+using Robust.Shared.Audio;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -36,6 +40,9 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     private readonly EntProtoId _fastViewPrototype = FastView;
     private readonly EntProtoId _carpetPrototype = "KsFloodCarpet";
     private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
+
+    private readonly EntProtoId _humanPrototype = "MobHuman";
+    private readonly ProtoId<SoundCollectionPrototype> _orderSounds = "KsFloodOrder";
 
     private Vector2i _origin;
 
@@ -110,6 +117,34 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
         await PlaceCarpet(new Vector2i(0, 0), new Vector2i(2, 0));
         var position = await Hold(_fastViewPrototype, MoveButtons.Right);
         Assert.That(position.X, Is.LessThan(1f));
+    }
+
+    [Test]
+    public async Task PointedOrderIsHeardAtTheView()
+    {
+        await PlaceCarpet(new Vector2i(0, 0), new Vector2i(1, 0));
+        await RequestAction(ev => ev is KsFloodViewActionEvent);
+
+        await Server.WaitAssertion(() =>
+        {
+            var overseerComponent = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer);
+            var viewUid = overseerComponent.View!.Value;
+            var files = Server.ProtoMan.Index(_orderSounds).PickFiles.Select(file => file.ToString()).ToHashSet();
+            var targetUid = SEntMan.SpawnAtPosition(_humanPrototype, Centre(new Vector2i(2, 0)));
+            var sources = new List<EntityUid>();
+            var ev = new AfterPointedAtEvent(targetUid);
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, ref ev);
+
+            var query = SEntMan.AllEntityQueryEnumerator<AudioComponent, TransformComponent>();
+            while (query.MoveNext(out _, out var audioComponent, out var transformComponent))
+            {
+                if (files.Contains(audioComponent.FileName))
+                    sources.Add(transformComponent.ParentUid);
+            }
+
+            Assert.That(sources, Has.Member(viewUid), "An order pointed out through the view is not heard there.");
+            Assert.That(sources, Has.No.Member(SPlayer), "The order was played at the body left behind.");
+        });
     }
 
     [Test]

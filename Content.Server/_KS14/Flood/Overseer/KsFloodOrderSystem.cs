@@ -40,11 +40,10 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     {
         if (!IsEnemy(args.Pointed) || FindOrderAction(entity) is not { } action ||
             _actionsSystem.IsCooldownActive(action.Comp) ||
-            !TryIssueOrder(entity, Transform(args.Pointed).Coordinates, args.Pointed))
+            // Pointing is not predicted, so the overseer is told from here.
+            !TryIssueOrder(entity, Transform(args.Pointed).Coordinates, args.Pointed, predicted: false))
             return;
 
-        // Pointing is not predicted, so the overseer is told from here.
-        AudioSystem.PlayEntity(entity.Comp.OrderSound, entity, entity);
         _actionsSystem.StartUseDelay(action.AsNullable());
     }
 

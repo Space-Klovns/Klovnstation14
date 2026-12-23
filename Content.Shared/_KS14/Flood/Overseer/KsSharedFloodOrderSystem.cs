@@ -30,7 +30,12 @@ public abstract partial class KsSharedFloodOrderSystem : EntitySystem
     /// <param name="overseer">Who gives the order.</param>
     /// <param name="target">Anywhere on the tile.</param>
     /// <param name="enemyUid">Who to attack there. If null, any enemy near the middle of the tile.</param>
-    protected bool TryIssueOrder(Entity<KsFloodOverseerComponent> overseer, EntityCoordinates target, EntityUid? enemyUid = null)
+    /// <param name="predicted">Whether the overseer's client is running this too.</param>
+    protected bool TryIssueOrder(
+        Entity<KsFloodOverseerComponent> overseer,
+        EntityCoordinates target,
+        EntityUid? enemyUid = null,
+        bool predicted = true)
     {
         if (!_formSystem.TryUseAbility(overseer.Owner, out var originUid))
             return false;
@@ -52,7 +57,11 @@ public abstract partial class KsSharedFloodOrderSystem : EntitySystem
         // Resolve the order to a fixed tile, even if the click hit a moving item.
         // Predicted for the overseer, at what it looks from. The server tells the rest, so that nobody else learns of an
         // order.
-        AudioSystem.PlayLocal(overseer.Comp.OrderSound, originUid, overseer);
+        if (predicted)
+            AudioSystem.PlayLocal(overseer.Comp.OrderSound, originUid, overseer);
+        else
+            AudioSystem.PlayEntity(overseer.Comp.OrderSound, overseer, originUid);
+
         OrderTile(overseer, originUid, _mapSystem.GridTileToLocal(gridUid, gridComponent, tile.GridIndices), enemyUid);
         return true;
     }
