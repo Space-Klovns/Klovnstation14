@@ -129,7 +129,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
                 continue;
 
             _statusEffectsSystem.TryUpdateStatusEffectDuration(uid, RecoilStatusEffect, hive.Comp.RecoilTime);
-            SilenceIfRecovering((uid, formComponent));
+            // TellPlayers says why, in a popup of its own that this one would be drawn over.
+            SilenceIfRecovering((uid, formComponent), announce: false);
         }
 
         TellPlayers(hive.Comp);
@@ -168,7 +169,9 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     /// Slows a member and stops it speaking in the chorus until the hive recovers. Does nothing if the hive is not
     /// recovering. A member already silenced is slowed for as long as the recovery now lasts.
     /// </summary>
-    public void SilenceIfRecovering(Entity<KsFloodFormComponent> entity)
+    /// <param name="entity">The member.</param>
+    /// <param name="announce">Whether to tell it that it was cut off.</param>
+    public void SilenceIfRecovering(Entity<KsFloodFormComponent> entity, bool announce = true)
     {
         if (!IsRecovering())
             return;
@@ -186,7 +189,8 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         _formSystem.SetSilenced(entity, true);
         if (_radioTransmitterQuery.TryComp(entity, out var transmitterComponent))
             transmitterComponent.Channels.Remove(ChorusChannel);
-        _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-lost"), entity, entity);
+        if (announce)
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-lost"), entity, entity);
     }
 
     [SubscribeLocalEvent]
