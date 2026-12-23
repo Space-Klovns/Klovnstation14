@@ -9,6 +9,7 @@ namespace Content.Server.NPC.HTN.Preconditions;
 public sealed partial class ActiveHandComponentPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entManager = default!;
+    [Dependency] private HandsSystem _handsSystem = default!; // KS14: injected, not looked up each check
 
     [DataField("invert")]
     public bool Invert;
@@ -24,7 +25,7 @@ public sealed partial class ActiveHandComponentPrecondition : HTNPrecondition
             return Invert;
         }
 
-        if (!_entManager.System<HandsSystem>().TryGetHeldItem(owner, hand, out var entity))
+        if (!_handsSystem.TryGetHeldItem(owner, hand, out var entity))
             return Invert;
 
         foreach (var comp in Components)
