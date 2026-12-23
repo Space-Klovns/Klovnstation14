@@ -85,6 +85,10 @@ friends, so a longer animation makes a door look closed after it can be walked t
 A door's lights glow only while something is happening: it moves, denies, is bolted or has emergency access. Nothing
 stays lit on an idle door, closed or open. A light strip that is always visible is drawn unlit, in the door's own art.
 
+The light layers don't know what the maintenance panel is doing, and the panel only covers the pixels it draws. So a
+lamp under the panel has its halo removed (`without_halo`), or the halo shows round the wires as if the lamp were lit.
+The bloom needs nothing: it is covered by whatever layers are drawn over the lamp.
+
 ## The maintenance panel on an open door
 
 The panel is its own layer. An effects RSI has `panel_open` (on a closed door), `panel_opening`, `panel_closing` and

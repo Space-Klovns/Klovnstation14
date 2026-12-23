@@ -483,6 +483,19 @@ def lights(door: Door, frames: list[np.ndarray], masks: list[np.ndarray], frame:
     return out
 
 
+def without_halo(light: np.ndarray, panel: np.ndarray) -> np.ndarray:
+    """
+    A lamp the open maintenance panel is over loses its halo. The panel covers the lamp, but not the halo around it, which
+    would show the lamp as lit through the wires.
+    """
+    out = light.copy()
+    for patch in components(light):
+        solid = patch[..., 3] >= 200
+        if solid.any() and (solid & (panel[..., 3] > 0)).sum() * 2 >= solid.sum():
+            out[(patch[..., 3] > 0) & ~solid] = 0
+    return out
+
+
 def unchanging(states: dict[str, list[np.ndarray]]) -> np.ndarray:
     """
     Pixels of the door's edge that every upstream frame draws alike, give or take a shade: frame, whether or not the door
@@ -640,6 +653,23 @@ def build(door: Door) -> tuple[dict, dict]:
             effects["panel_open"] = upstream_panel[first_name]
         else:
             effects["panel_open"] = ([turn(door, np.where(covering[..., None], 0, panel).astype(np.uint8))], None)
+
+        # The lights don't know whether the panel is open, so this goes for a shut one too.
+        source = LABS_SOURCE if first_name == "Standard/labs" else SOURCE / f"{first_name}.rsi"
+        moving = {"opening_unlit": "panel_opening", "closing_unlit": "panel_closing"}
+        for state in ("opening_unlit", "closing_unlit", "deny_unlit"):
+            if state in effects:
+                pictures, seconds = effects[state]
+            elif state in states:
+                pictures, seconds = [turn(door, picture) for picture in states[state]], delays(source, state)
+            else:
+                continue
+            over = effects[moving[state]][0] if state in moving else []
+            if len(over) != len(pictures):  # lights that don't move, under a panel that doesn't
+                over = effects["panel_open"][0][:1] * len(pictures)
+            cut = [without_halo(picture, wire) for picture, wire in zip(pictures, over, strict=True)]
+            if any((a != b).any() for a, b in zip(cut, pictures)):
+                effects[state] = (cut, seconds)
 
     return outputs, effects
 
