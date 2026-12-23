@@ -42,6 +42,7 @@ public sealed class KsFloodOrderTest : GameTest
   - type: KsFloodOverseer
     orderDuration: 20
     orderTargetMemory: 3
+    orderHoldDuration: 10
   - type: KsFloodAbilityUser
     useInterval: 10000
 ";
@@ -213,6 +214,36 @@ public sealed class KsFloodOrderTest : GameTest
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order should still stand."));
 
         await RunSeconds(14);
+        await Server.WaitAssertion(() => AssertOrderOver(form));
+    }
+
+    [Test]
+    public async Task RalliedFormStaysForAWhileAfterArriving()
+    {
+        var map = await CreateRoom(14, 6);
+        EntityUid form = default;
+        EntityCoordinates destination = default;
+        await Server.WaitPost(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
+            form = SSpawnAtPosition(Combat, At(map, 1, 1));
+            destination = At(map, 11, 1);
+            Rally(overseer, destination);
+        });
+
+        await RunUntil(900, () => !HasDestination(form));
+        await Server.WaitAssertion(() =>
+            Assert.That(Distance(form, destination), Is.LessThan(2f), "The form never arrived."));
+
+        // Short of the 10 seconds it holds for.
+        await RunSeconds(7);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order ended on arrival.");
+            Assert.That(Distance(form, destination), Is.LessThan(2f), "The form wandered off the rally point.");
+        });
+
+        await RunSeconds(5);
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 

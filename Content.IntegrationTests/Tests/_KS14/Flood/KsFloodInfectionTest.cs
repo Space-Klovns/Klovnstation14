@@ -186,6 +186,31 @@ public sealed class KsFloodInfectionTest : GameTest
         });
     }
 
+    [TestCase(MobState.Critical)]
+    [TestCase(MobState.Dead)]
+    public async Task ShakeOffGoesWhileTheHostIsDown(MobState down)
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var human = SSpawnAtPosition(Human, center);
+            var infector = SSpawnAtPosition(Infector, center);
+            var states = SEntMan.System<MobStateSystem>();
+            Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch(
+                (infector, SComp<KsFloodInfectorComponent>(infector)), human), Is.True);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null);
+
+            states.ChangeMobState(human, down);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Null,
+                "a host that is down can't use the action");
+
+            states.ChangeMobState(human, MobState.Alive);
+            Assert.That(SComp<KsFloodHostComponent>(human).ResistAction, Is.Not.Null,
+                "a host back up gets the action back");
+        });
+    }
+
     [Test]
     public async Task HostIsOnlyToldToResistOnceItIsUp()
     {
