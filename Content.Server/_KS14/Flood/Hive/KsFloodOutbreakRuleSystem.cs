@@ -1,3 +1,4 @@
+using Content.Server.StationEvents.Components;
 using Content.Server.StationEvents.Events;
 using Content.Shared.GameTicking.Components;
 using Content.Shared.Station.Components;
@@ -47,7 +48,11 @@ public sealed partial class KsFloodOutbreakRuleSystem : StationEventSystem<KsFlo
             return;
 
         var settings = roleComponent.Site;
-        if (!_spawnSiteSystem.TryPick((entity.Comp.PendingGrid.Value, gridComponent), settings, out var pick))
+        // With two intervals to spare, as any station event system may end the rule on the tick its time is up.
+        var lastAttempt = TryComp<StationEventComponent>(entity, out var stationEventComponent) &&
+                          _gameTiming.CurTime + settings.RetryInterval * 2 >= stationEventComponent.EndTime;
+        var grid = (entity.Comp.PendingGrid.Value, gridComponent);
+        if (!_spawnSiteSystem.TryPick(grid, settings, out var pick, lastResort: lastAttempt))
         {
             entity.Comp.NextAttempt = _gameTiming.CurTime + settings.RetryInterval;
             return;

@@ -18,7 +18,7 @@ namespace Content.Server._KS14.SpawnPicker;
 /// <summary>
 /// Chooses a fair place on a grid for something hostile to start: away from crew and out of their sight, somewhere
 /// they can reach, with air. What is asked is relaxed step by step (<see cref="KsSpawnTier"/>) if nothing passes;
-/// solid floor and being unseen are never given up.
+/// solid floor is never given up, and being unseen only for a caller that asks for a last resort.
 /// </summary>
 public sealed partial class KsSpawnPickerSystem : EntitySystem
 {
@@ -37,12 +37,26 @@ public sealed partial class KsSpawnPickerSystem : EntitySystem
     /// <summary>
     /// The best of the places that pass the strictest rules anything passes.
     /// </summary>
-    public bool TryPick(Entity<MapGridComponent> grid, KsSpawnRequest request, out KsSpawnPick pick)
+    /// <param name="lastResort">Whether any open floor will do if nothing better passes.</param>
+    public bool TryPick(
+        Entity<MapGridComponent> grid,
+        KsSpawnRequest request,
+        out KsSpawnPick pick,
+        bool lastResort = false)
     {
         var survey = Survey(grid, request);
         var candidates = GetCandidates(survey);
         foreach (var tier in Enum.GetValues<KsSpawnTier>())
         {
+            if (tier == KsSpawnTier.Anywhere)
+            {
+                if (!lastResort)
+                    break;
+
+                // The sample may have missed the only open tiles.
+                candidates.UnionWith(survey.Floor);
+            }
+
             var rules = GetRules(request.Settings, tier);
             var passing = new List<(Vector2i Tile, float Score)>();
             foreach (var tile in candidates)
@@ -73,9 +87,10 @@ public sealed partial class KsSpawnPickerSystem : EntitySystem
 
     public static KsSpawnRules GetRules(KsSpawnPickerSettings settings, KsSpawnTier tier)
     {
+        var anywhere = tier == KsSpawnTier.Anywhere;
         return new KsSpawnRules(
-            tier == KsSpawnTier.Full ? settings.MinCrewDistance : settings.FallbackCrewDistance,
-            settings.SightRange,
+            anywhere ? 0f : tier == KsSpawnTier.Full ? settings.MinCrewDistance : settings.FallbackCrewDistance,
+            anywhere ? 0f : settings.SightRange,
             AllowSecure: tier >= KsSpawnTier.Secure,
             AllowBadAir: tier >= KsSpawnTier.AnyAir);
     }

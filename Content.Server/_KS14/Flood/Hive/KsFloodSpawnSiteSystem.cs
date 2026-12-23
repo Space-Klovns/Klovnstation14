@@ -17,8 +17,12 @@ public sealed partial class KsFloodSpawnSiteSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private StationSystem _stationSystem = default!;
 
-    public bool TryPick(Entity<MapGridComponent> grid, KsSpawnPickerSettings settings, out KsSpawnPick pick)
-        => _spawnPickerSystem.TryPick(grid, GetRequest(grid, settings), out pick);
+    public bool TryPick(
+        Entity<MapGridComponent> grid,
+        KsSpawnPickerSettings settings,
+        out KsSpawnPick pick,
+        bool lastResort = false)
+        => _spawnPickerSystem.TryPick(grid, GetRequest(grid, settings), out pick, lastResort: lastResort);
 
     public KsSpawnRefusal? Check(Entity<MapGridComponent> grid, Vector2i tile, KsSpawnPickerSettings settings, KsSpawnRules rules)
         => _spawnPickerSystem.Check(grid, tile, GetRequest(grid, settings), rules);
