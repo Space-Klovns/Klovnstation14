@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Timing; // KS14
+using Robust.Shared.Network; // KS14
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared.Body.Events;
@@ -25,6 +27,7 @@ namespace Content.Shared.Metabolism;
 public sealed partial class MetabolizerSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private INetManager _netManager = default!; // KS14
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedEntityConditionsSystem _entityConditions = default!;
     [Dependency] private SharedEntityEffectsSystem _entityEffects = default!;
@@ -65,12 +68,13 @@ public sealed partial class MetabolizerSystem : EntitySystem
                 continue;
 
             // Only update as frequently as it should
-            if (_gameTiming.CurTime < comp.NextUpdate)
+            // KS14 start: not dirtied, the client works the schedule out for itself
+            if (!KsSchedule.TryAdvance(ref comp.NextUpdate, comp.AdjustedUpdateInterval, _gameTiming, _netManager.IsClient))
                 continue;
+            // KS14 end
 
-            comp.NextUpdate += comp.AdjustedUpdateInterval;
             TryMetabolize((uid, comp));
-            Dirty(uid, comp);
+            // Dirty(uid, comp); // KS14: removed, NextUpdate is all it sent
         }
     }
 
@@ -152,6 +156,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
 
         var isDead = _mobStateSystem.IsDead(solutionOwner.Value);
 
+        var ksChanged = false; // KS14: a stage with nothing to do (only blood in the bloodstream) sends nothing
         int reagents = 0;
         foreach (var (reagent, quantity) in list)
         {
@@ -165,6 +170,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
             if (proto.Metabolisms is null || !proto.Metabolisms.Metabolisms.TryGetValue(solutionData.KsEffectsStage ?? stage /* KS14 */, out var entry))
             {
                 var mostToTransfer = FixedPoint2.Clamp(solutionData.TransferRate, 0, quantity);
+                ksChanged = true; // KS14
 
                 if (transferSolution is not null)
                 {
@@ -214,6 +220,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
                     continue;
 
                 ApplyEffect(effect);
+                ksChanged = true; // KS14: an effect may have written the solution
 
             }
 
@@ -238,6 +245,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
             if (mostToRemove > FixedPoint2.Zero)
             {
                 solution.RemoveReagent(reagent, mostToRemove);
+                ksChanged = true; // KS14
 
                 // We have processed a reagant, so count it towards the cap
                 reagents += 1;
@@ -251,6 +259,11 @@ public sealed partial class MetabolizerSystem : EntitySystem
                 }
             }
         }
+
+        // KS14 start
+        if (!ksChanged)
+            return;
+        // KS14 end
 
         _solutionContainerSystem.UpdateChemicals(solutionEntity.Value);
         if (transferSolutionEntity is not null)

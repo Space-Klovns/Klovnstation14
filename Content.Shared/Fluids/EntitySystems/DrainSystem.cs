@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Timing; // KS14
+using Robust.Shared.Network; // KS14
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 using Content.Shared.Audio;
 using Content.Shared.Chemistry.EntitySystems;
@@ -37,6 +39,7 @@ public sealed partial class DrainSystem : EntitySystem
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private TagSystem _tag = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _netManager = default!; // KS14
 
     private readonly HashSet<Entity<PuddleComponent>> _puddles = [];
 
@@ -131,14 +134,12 @@ public sealed partial class DrainSystem : EntitySystem
         base.Update(frameTime);
 
         var query = EntityQueryEnumerator<DrainComponent>();
-        var curTime = _timing.CurTime;
         while (query.MoveNext(out var uid, out var drain))
         {
-            if (curTime < drain.NextUpdate)
+            // KS14 start: not dirtied, the client works the schedule out for itself
+            if (!KsSchedule.TryAdvance(ref drain.NextUpdate, drain.DrainInterval, _timing, _netManager.IsClient))
                 continue;
-
-            drain.NextUpdate += drain.DrainInterval;
-            Dirty(uid, drain);
+            // KS14 end
 
             // Best to do this one every second rather than once every tick...
             if (!_solutionContainerSystem.ResolveSolution(uid, DrainComponent.SolutionName, ref drain.Solution, out var drainSolution))
