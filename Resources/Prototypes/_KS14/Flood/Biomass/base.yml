@@ -1,5 +1,6 @@
 - type: entity
   abstract: true
+  parent: KsBaseFloodFlesh
   id: KsBaseFloodTissue
   placement:
     mode: SnapgridCenter
@@ -46,30 +47,6 @@
         acts:
         - Destruction
   - type: KsFloodBiomass
-  - type: MeleeSound
-    soundGroups:
-      Brute:
-        collection: KsFloodHit
-        params:
-          variation: 0.125
-    soundTypes:
-      Heat:
-        collection: MeatLaserImpact
-        params:
-          variation: 0.125
-  - type: RangedDamageSound
-    soundGroups:
-      Brute:
-        collection: KsFloodHit
-        params:
-          variation: 0.125
-    soundTypes:
-      Heat:
-        collection: MeatLaserImpact
-        params:
-          variation: 0.125
-  - type: KsImpactSurface
-    material: KsFloodFlesh
 
 - type: entity
   abstract: true

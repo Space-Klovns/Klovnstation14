@@ -6,7 +6,7 @@
 
 - type: entity
   abstract: true
-  parent: SimpleSpaceMobBase
+  parent: [ KsBaseFloodFlesh, SimpleSpaceMobBase ]
   id: KsBaseFloodForm
   components:
   - type: FireVisuals
@@ -43,30 +43,6 @@
         requireInputValidation: false
   - type: Damageable
     damageModifierSet: KsFloodFlesh
-  - type: MeleeSound
-    soundGroups:
-      Brute:
-        collection: KsFloodHit
-        params:
-          variation: 0.125
-    soundTypes:
-      Heat:
-        collection: MeatLaserImpact
-        params:
-          variation: 0.125
-  - type: RangedDamageSound
-    soundGroups:
-      Brute:
-        collection: KsFloodHit
-        params:
-          variation: 0.125
-    soundTypes:
-      Heat:
-        collection: MeatLaserImpact
-        params:
-          variation: 0.125
-  - type: KsImpactSurface
-    material: KsFloodFlesh
   - type: Bloodstream
     bloodReferenceSolution:
       reagents:
