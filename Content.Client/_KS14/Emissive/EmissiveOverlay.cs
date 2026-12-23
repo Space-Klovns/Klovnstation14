@@ -189,13 +189,8 @@ public sealed partial class EmissiveOverlay : Overlay
                     // Or the light ignores the sprite and layers entirely: at the entity, turned by its rotation alone.
                     var lightEntityToWorldMatrix = Matrix3Helpers.CreateTransform(transformComponent.LocalPosition, localRotation) * gridWorldMatrix;
 
-                    // A halo is blurred in screen space, so it would spread past a wall onto its far side. Bloom only what
-                    //      the eye can see, like FOV does; an emitter inside the occluder it's mounted on still counts.
-                    var inView = !cullBloom || _examineSystem.InRangeUnOccluded(eyeCoordinates,
-                        new MapCoordinates(Vector2.Transform(transformComponent.LocalPosition, gridWorldMatrix), mapId),
-                        0f,
-                        0,
-                        static (_, _) => false);
+                    // Null until a layer is drawn: an emitter with nothing lit up costs no ray.
+                    bool? inView = null;
 
                     var drewAny = false;
                     foreach (var layerId in ent.Comp.Layers)
@@ -217,6 +212,15 @@ public sealed partial class EmissiveOverlay : Overlay
 
                         var color = GetEmittedColor(spriteComponent, layer, layerParams);
 
+                        // A halo is blurred in screen space, so it would spread past a wall onto its far side. Bloom only
+                        //      what the eye can see, like FOV does; an emitter inside the occluder it's mounted on still
+                        //      counts.
+                        inView ??= !cullBloom || _examineSystem.InRangeUnOccluded(eyeCoordinates,
+                            new MapCoordinates(Vector2.Transform(transformComponent.LocalPosition, gridWorldMatrix), mapId),
+                            0f,
+                            0,
+                            static (_, _) => false);
+
                         drewAny = true;
                         _draws.Add(new EmissiveDraw(ent.Comp.LightFollowsEntity ? lightEntityToWorldMatrix : layerMatrix * lightSpriteToWorldMatrix,
                             layerMatrix * spriteToWorldMatrix,
@@ -225,10 +229,10 @@ public sealed partial class EmissiveOverlay : Overlay
                             bloomBox,
                             color,
                             shader,
-                            inView));
+                            inView.Value));
                     }
 
-                    if (occludeBloom && drewAny && inView)
+                    if (occludeBloom && drewAny && inView == true)
                     {
                         _inViewEmitters.Add(entry);
                         _inViewEmitterUids.Add(entry.Uid);
