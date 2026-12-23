@@ -1,16 +1,15 @@
 using Content.Server._KS14.Flood.Carrier;
+using Content.Shared.Destructible;
 using Content.Shared._KS14.Flood.Biomass;
-using Robust.Shared.Audio.Systems;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
 /// <summary>
-/// Bursts swollen spore traps.
+/// Bursts swollen spore traps. A trap lets out its cloud of spores once, as it bursts or is destroyed.
 /// </summary>
 public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSystem
 {
     [Dependency] private KsFloodReleaseSystem _releaseSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
 
     public override void Update(float frameTime)
     {
@@ -37,7 +36,19 @@ public sealed partial class KsFloodSporeTrapSystem : KsSharedFloodSporeTrapSyste
             return;
         }
 
-        _audioSystem.PlayPvs(entity.Comp.BurstSound, Transform(entity).Coordinates);
-        QueueDel(entity);
+        Destroy(entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnDestruction(Entity<KsFloodSporeTrapComponent> entity, ref DestructionEventArgs args)
+        => Destroy(entity);
+
+    private void Destroy(EntityUid trapUid)
+    {
+        if (EntityManager.IsQueuedForDeletion(trapUid))
+            return;
+
+        _releaseSystem.ReleaseSpores(trapUid);
+        QueueDel(trapUid);
     }
 }

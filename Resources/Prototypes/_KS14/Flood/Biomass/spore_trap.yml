@@ -22,3 +22,9 @@
     crowdLimit: 2
     crowdRadius: 3
     minSpacing: 1
+  - type: KsFloodSporeRelease
+    cloudPrototype: KsFloodSporeCloud
+    solution:
+      reagents:
+      - ReagentId: Histamine
+        Quantity: 1

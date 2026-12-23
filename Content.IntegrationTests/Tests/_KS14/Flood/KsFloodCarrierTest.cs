@@ -11,7 +11,12 @@ using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Server.Destructible;
 using Content.Shared.Actions;
+using Content.Shared.Chemistry.Components;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Jittering;
 using Content.Shared.StepTrigger.Systems;
 using Robust.Shared.GameObjects;
@@ -32,6 +37,8 @@ public sealed class KsFloodCarrierTest : GameTest
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Carrier = "KsFloodCarrier";
     private static readonly EntProtoId Spores = "KsFloodSporeTrap";
+    private static readonly EntProtoId SporeCloud = "KsFloodSporeCloud";
+    private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
 
     private int CountInfectors()
     {
@@ -100,6 +107,57 @@ public sealed class KsFloodCarrierTest : GameTest
         {
             Assert.That(SEntMan.EntityExists(trap), Is.False);
             Assert.That(CountInfectors(), Is.EqualTo(released));
+        });
+    }
+
+    private int CountClouds()
+    {
+        var total = 0;
+        var query = SEntMan.EntityQueryEnumerator<SmokeComponent, MetaDataComponent>();
+        while (query.MoveNext(out _, out _, out var metaDataComponent))
+        {
+            if (metaDataComponent.EntityPrototype?.ID == SporeCloud.Id)
+                total++;
+        }
+
+        return total;
+    }
+
+    [Test]
+    public async Task ASporeTrapLetsOutOneCloudAsItBursts()
+    {
+        var map = await Pair.CreateTestMap();
+        var swellSeconds = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            var trap = SSpawnAtPosition(Spores, center);
+            swellSeconds = (float)SComp<KsFloodSporeTrapComponent>(trap).SwellTime.TotalSeconds;
+            var step = new StepTriggeredOnEvent(trap, SSpawnAtPosition(Human, center));
+            SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
+            Assert.That(CountClouds(), Is.Zero);
+        });
+
+        // The cloud does not last long, so look just after the burst.
+        await Pair.RunSeconds(swellSeconds + 0.5f);
+        await Server.WaitAssertion(() => Assert.That(CountClouds(), Is.EqualTo(1)));
+    }
+
+    [Test]
+    public async Task ADestroyedSporeTrapLetsOutOneCloud()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid trap = default;
+        await Server.WaitAssertion(() =>
+        {
+            trap = SSpawnAtPosition(Spores, map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
+            var damage = new DamageSpecifier();
+            damage.DamageDict.Add(Blunt, 100);
+            SEntMan.System<DamageableSystem>().TryChangeDamage(trap, damage);
+            Assert.That(SEntMan.IsQueuedForDeletion(trap), Is.True, "The trap was not destroyed.");
+            SEntMan.System<DestructibleSystem>().DestroyEntity(trap);
+            Assert.That(CountClouds(), Is.EqualTo(1));
+            Assert.That(CountInfectors(), Is.Zero);
         });
     }
 

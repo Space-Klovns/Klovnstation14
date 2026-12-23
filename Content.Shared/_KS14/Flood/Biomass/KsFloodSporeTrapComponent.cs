@@ -50,12 +50,6 @@ public sealed partial class KsFloodSporeTrapComponent : Component
     public int Infectors = 4;
 
     /// <summary>
-    /// Played when the trap bursts.
-    /// </summary>
-    [DataField]
-    public SoundSpecifier BurstSound = KsFloodSounds.Path("/Audio/_KS14/Flood/burst.ogg");
-
-    /// <summary>
     /// Heard when the trap is set off and starts to swell.
     /// </summary>
     [DataField]
