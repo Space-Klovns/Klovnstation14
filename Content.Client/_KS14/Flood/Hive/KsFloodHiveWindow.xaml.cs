@@ -135,7 +135,7 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
                     actionComponent.Event is not KsFloodEvolveActionEvent evolveEvent)
                     continue;
 
-                var evolution = new Evolution(formComponent.Form, evolveEvent.Prototype, evolveEvent.MinimumStage, evolveEvent.NeedsCarpet);
+                var evolution = new Evolution(formComponent.Form, GetFormName(prototype.ID), evolveEvent.Prototype, evolveEvent.MinimumStage, evolveEvent.NeedsCarpet);
                 if (!evolutions.Contains(evolution))
                     evolutions.Add(evolution);
             }
@@ -156,14 +156,14 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
         header.AddChild(new Label { Text = Loc.GetString("ks-flood-evolution-carpet") });
         Evolutions.AddChild(header);
 
-        foreach (var evolution in FindEvolutions().OrderBy(evolution => evolution.Source))
+        foreach (var evolution in FindEvolutions().OrderBy(evolution => evolution.SourceKind))
         {
             var stageLabel = new Label { Text = Loc.GetString("ks-flood-evolution-any-stage") };
             if (evolution.MinimumStage > 0)
                 _stageLabels.Add((evolution.MinimumStage, stageLabel));
 
             var row = new KsTguiTableRow { Candystripe = true };
-            row.AddChild(new Label { Text = Loc.GetString($"ks-flood-form-kind-{evolution.Source.ToString().ToLowerInvariant()}") });
+            row.AddChild(new Label { Text = evolution.SourceName });
             row.AddChild(new Label { Text = GetFormName(evolution.Target) });
             row.AddChild(stageLabel);
             row.AddChild(new Label
@@ -177,7 +177,7 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
     }
 
     /// <summary>
-    /// The name of a form's prototype with a capital, as the names in the first column have.
+    /// The name of a form's prototype with a capital, as a table entry has.
     /// </summary>
     private string GetFormName(EntProtoId form)
     {
@@ -186,5 +186,8 @@ public sealed partial class KsFloodHiveWindow : FancyWindow
         return name.Length == 0 ? name : name.Substring(0, 1).ToUpperInvariant() + name.Substring(1);
     }
 
-    private readonly record struct Evolution(KsFloodFormKind Source, EntProtoId Target, int MinimumStage, bool NeedsCarpet);
+    private readonly record struct Evolution(
+        KsFloodFormKind SourceKind,
+        string SourceName,
+        EntProtoId Target, int MinimumStage, bool NeedsCarpet);
 }

@@ -302,7 +302,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             var targets = 0;
             foreach (var prototype in Client.ProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
-                if (!prototype.TryComp<KsFloodFormComponent>(out var formComponent, factory))
+                if (!prototype.TryComp<KsFloodFormComponent>(out _, factory))
                     continue;
 
                 var actionIds = new List<EntProtoId>();
@@ -312,9 +312,8 @@ public sealed class KsFloodHiveUiTest : InteractionTest
                 if (prototype.TryComp<KsFloodSuccessorComponent>(out var successorComponent, factory))
                     actionIds.Add(successorComponent.Action);
 
-                var form = formComponent.Form;
-                var source = Client.ResolveDependency<ILocalizationManager>()
-                    .GetString($"ks-flood-form-kind-{form.ToString().ToLowerInvariant()}");
+                var source = localizationManager.GetLocalizedPrototypeName(prototype);
+                source = char.ToUpperInvariant(source[0]) + source[1..];
                 foreach (var actionId in actionIds)
                 {
                     if (!Client.ProtoMan.Index(actionId).TryComp<InstantActionComponent>(out var actionComponent, factory) ||
