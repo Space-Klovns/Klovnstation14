@@ -12,6 +12,8 @@
     sprite: _KS14/Flood/biomass.rsi
     drawdepth: HighFloorObjects
     state: spores
+  - type: KsFloodBiomass
+    loose: true
   - type: StepTrigger
     requiredTriggeredSpeed: 0
     stepOn: true

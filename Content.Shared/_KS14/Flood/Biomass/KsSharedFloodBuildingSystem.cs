@@ -199,8 +199,9 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
             return false;
 
         grid = (gridUid, gridComponent);
-        // A spore trap lies where it was aimed; everything else fills its tile.
-        spot = ProtoMan.Index(prototype).HasComp<KsFloodSporeTrapComponent>(Factory)
+        // A loose structure lies where it was aimed; everything else fills its tile.
+        spot = ProtoMan.Index(prototype).TryComp<KsFloodBiomassComponent>(out var biomassComponent, Factory) &&
+               biomassComponent.Loose
             ? _transformSystem.WithEntityId(target, gridUid)
             : _mapSystem.GridTileToLocal(gridUid, gridComponent, _mapSystem.TileIndicesFor(gridUid, gridComponent, target));
         return true;
@@ -214,20 +215,26 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     /// <param name="prototype">The structure.</param>
     /// <param name="target">Where it was aimed.</param>
     /// <param name="needsCarpet">Whether carpet has to be laid under it first.</param>
+    /// <param name="grid">The grid it would grow on, if nothing refuses it.</param>
+    /// <param name="spot">Its coordinates on that grid, if nothing refuses it.</param>
     public LocId? GetTargetRefusal(
         Entity<KsFloodBuilderComponent> entity,
         EntityUid originUid,
         EntProtoId prototype,
         EntityCoordinates target,
-        out bool needsCarpet)
+        out bool needsCarpet,
+        out Entity<MapGridComponent> grid,
+        out EntityCoordinates spot)
     {
         needsCarpet = false;
+        grid = default;
+        spot = default;
         // The client chose the target, so range comes before any tile is looked up.
         if (!target.IsValid(EntityManager) ||
             !_transformSystem.InRange(Transform(originUid).Coordinates, target, entity.Comp.Range))
             return TooFar;
 
-        if (!TryGetBuildSpot(prototype, target, out var grid, out var spot))
+        if (!TryGetBuildSpot(prototype, target, out grid, out spot))
             return BadFloor;
 
         if (GetBuildRefusal(grid, spot, prototype, out needsCarpet) is { } refusal)
@@ -254,15 +261,10 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         KsFloodBuildActionEvent ev,
         [NotNullWhen(false)] out LocId? refusal)
     {
-        refusal = GetTargetRefusal(entity, originUid, ev.Prototype.Id, ev.Target, out var needsCarpet);
+        refusal = GetTargetRefusal(entity, originUid, ev.Prototype.Id, ev.Target, out var needsCarpet, out var grid,
+            out var spot);
         if (refusal != null)
             return false;
-
-        if (!TryGetBuildSpot(ev.Prototype.Id, ev.Target, out var grid, out var spot))
-        {
-            refusal = BadFloor;
-            return false;
-        }
 
         var tile = _mapSystem.TileIndicesFor(grid.Owner, grid.Comp, spot);
         Grow(grid, spot, ev.Prototype.Id, needsCarpet);
@@ -310,6 +312,10 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     /// <summary>
     /// Locks every build action for a moment, on both peers. Never shortens a cooldown that is already longer.
     /// </summary>
+    /// <remarks>
+    /// Performing an action replaces its own cooldown with its use delay afterwards, so the action just used is only
+    /// locked for as long as that delay.
+    /// </remarks>
     private void StartRecovery(Entity<KsFloodBuilderComponent> entity)
     {
         if (entity.Comp.Recovery <= TimeSpan.Zero)

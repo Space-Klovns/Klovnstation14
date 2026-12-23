@@ -100,7 +100,7 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
 
         var allowed = HasReachedStage(userUid, ev.MinimumStage) &&
                       _floodFormSystem.TryGetAbilityOrigin(userUid, out var originUid) &&
-                      GetTargetRefusal((userUid, builderComponent), originUid, ev.Prototype.Id, target, out _) == null;
+                      GetTargetRefusal((userUid, builderComponent), originUid, ev.Prototype.Id, target, out _, out _, out _) == null;
         preview = new KsFloodBuildPreview(ev.Prototype.Id, grid.Owner, spot, allowed);
         return true;
     }
