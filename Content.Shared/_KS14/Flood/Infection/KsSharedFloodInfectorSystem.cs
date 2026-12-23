@@ -1,7 +1,10 @@
+using System.Linq;
+using System.Numerics;
 using Content.Shared._KS14.Examine;
 using Content.Shared._KS14.VentCrawling;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
 using Content.Shared.Body;
@@ -32,6 +35,8 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
     [Dependency] protected EntityQuery<KsFloodHostComponent> HostQuery = default!;
     [Dependency] protected IGameTiming GameTiming = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private EntityQuery<ActionComponent> _actionQuery = default!;
@@ -116,9 +121,11 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
             return;
         }
 
-        foreach (var targetUid in args.HitEntities)
+        // A wide swing hits several, in no order the player chose, and reaches here before anyone is asked whether
+        // they may be attacked.
+        foreach (var targetUid in ByAim(entity, args.HitEntities, args.Direction))
         {
-            if (!TryLatch(entity, targetUid))
+            if (!_actionBlockerSystem.CanAttack(entity.Owner, targetUid) || !TryLatch(entity, targetUid))
                 continue;
 
             args.Handled = true;
@@ -134,6 +141,20 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
             _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-latch"));
             return;
         }
+    }
+
+    /// <summary>
+    /// What was hit, from nearest to the direction of the swing to furthest. A light hit has no direction, and one target.
+    /// </summary>
+    private IEnumerable<EntityUid> ByAim(EntityUid infectorUid, IReadOnlyList<EntityUid> targets, Vector2? direction)
+    {
+        if (direction is not { } aim)
+            return targets;
+
+        var origin = _transformSystem.GetWorldPosition(infectorUid);
+        var aimAngle = aim.ToAngle();
+        return targets.OrderBy(targetUid => Math.Abs(
+            Angle.ShortestDistance(aimAngle, (_transformSystem.GetWorldPosition(targetUid) - origin).ToAngle()).Theta));
     }
 
     [SubscribeLocalEvent]

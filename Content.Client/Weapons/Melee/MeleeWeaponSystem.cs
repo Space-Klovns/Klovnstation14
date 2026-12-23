@@ -249,7 +249,10 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
             distance = component.Range;
         }
 
-        var entities = GetNetEntityList(ArcRayCast(userPos, arcAngle, arcWidth, distance, userXform.MapID, user).ToList());
+        // Kin are dropped here too, or they could crowd the others out of the trim below.
+        var entities = GetNetEntityList(ArcRayCast(userPos, arcAngle, arcWidth, distance, userXform.MapID, user)
+            .Where(targetUid => !_ksFloodKinSystem.AreKin(user, targetUid))
+            .ToList());
         // KS14 end
         RaisePredictiveEvent(new HeavyAttackEvent(GetNetEntity(meleeUid), entities.GetRange(0, Math.Min(MaxTargets, entities.Count)), GetNetCoordinates(coordinates)));
     }

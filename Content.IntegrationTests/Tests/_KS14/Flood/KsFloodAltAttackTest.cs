@@ -3,7 +3,9 @@ using System.Numerics;
 using Content.Client.Weapons.Melee;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Weapons.Melee;
+using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
+using Content.Shared.CombatMode.Pacification;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;
@@ -106,6 +108,53 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
         });
     }
 
+    [Test]
+    public async Task ClickingAPersonOutOfReachSwings()
+    {
+        EntityUid far = default;
+        EntityUid near = default;
+        var side = new Vector2(3f, 0f);
+        await Server.WaitPost(() =>
+        {
+            far = SpawnAt("MobHuman", side);
+            near = SpawnAt("MobHuman", Robust.Shared.Maths.Angle.FromDegrees(20).RotateVec(new Vector2(1.2f, 0f)));
+        });
+        await EnterCombat();
+
+        var damage = 0f;
+        await Server.WaitPost(() => damage = Damage(near));
+        await AltAttack(far, side);
+
+        await Server.WaitAssertion(
+            () => Assert.That(Damage(near) - damage, Is.GreaterThan(5f), "Clicking someone out of reach did not swing."));
+    }
+
+    /// <remarks>
+    /// More kin than a swing may hit stand in the part of the arc that is looked at first.
+    /// </remarks>
+    [Test]
+    public async Task KinDoNotCrowdOthersOutOfASwing()
+    {
+        EntityUid human = default;
+        var side = new Vector2(1.2f, 0f);
+        var angle = Robust.Shared.Maths.Angle.FromDegrees(20);
+        await Server.WaitPost(() =>
+        {
+            for (var i = 0; i < SharedMeleeWeaponSystem.MaxTargets; i++)
+                SEntMan.System<NPCSystem>().SleepNPC(SpawnAt("KsFloodConstructor", (-angle).RotateVec(side)));
+
+            human = SpawnAt("MobHuman", angle.RotateVec(side));
+        });
+        await EnterCombat();
+
+        var damage = 0f;
+        await Server.WaitPost(() => damage = Damage(human));
+        await AltAttack(null, side);
+
+        await Server.WaitAssertion(
+            () => Assert.That(Damage(human) - damage, Is.GreaterThan(5f), "The swing missed the only one it could hurt."));
+    }
+
     /// <remarks>
     /// The swing passes over the creature clicked on, which is kin, and reaches whoever else is in its arc.
     /// </remarks>
@@ -135,5 +184,62 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
             Assert.That(Damage(human) - damage.Y, Is.GreaterThan(5f), "Clicking a Flood creature did not swing.");
             Assert.That(Damage(form) - damage.X, Is.LessThan(5f), "The swing hurt a Flood creature.");
         });
+    }
+}
+
+/// <summary>
+/// An infector's wide swing latches one of those it passes over, and hurts none of them.
+/// </summary>
+[TestOf(typeof(KsSharedFloodInfectorSystem))]
+public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
+{
+    protected override string PlayerPrototype => "KsFloodInfector";
+
+    private EntityUid _first;
+    private EntityUid _second;
+
+    private static Vector2 Towards(float degrees)
+        => Robust.Shared.Maths.Angle.FromDegrees(degrees).RotateVec(new Vector2(1f, 0f));
+
+    private async Task SpawnPairAndSwing(float aimDegrees, bool pacified)
+    {
+        await Server.WaitPost(() =>
+        {
+            var origin = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            _first = SEntMan.SpawnAtPosition("MobHuman", origin.Offset(Towards(-12f)));
+            _second = SEntMan.SpawnAtPosition("MobHuman", origin.Offset(Towards(12f)));
+            if (pacified)
+                SEntMan.AddComponent<PacifiedComponent>(SPlayer);
+
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(SPlayer, true);
+        });
+        await RunTicks(Server.Timing.TickRate);
+
+        await Client.WaitPost(() => CEntMan.System<MeleeWeaponSystem>().KsShoveOrSwing(
+            (CPlayer, CEntMan.GetComponent<KsShoveOrSwingComponent>(CPlayer)),
+            null,
+            CEntMan.GetComponent<TransformComponent>(CPlayer).Coordinates.Offset(Towards(aimDegrees) * 1.2f),
+            CEntMan.GetComponent<MeleeWeaponComponent>(CPlayer)));
+        await RunTicks(10);
+    }
+
+    [TestCase(-12f)]
+    [TestCase(12f)]
+    public async Task ASwingLatchesTheOneAimedAt(float aimDegrees)
+    {
+        await SpawnPairAndSwing(aimDegrees, pacified: false);
+
+        await Server.WaitAssertion(() => Assert.That(
+            SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer).Host,
+            Is.EqualTo(aimDegrees < 0f ? _first : _second)));
+    }
+
+    [Test]
+    public async Task APacifiedInfectorCannotLatchBySwinging()
+    {
+        await SpawnPairAndSwing(12f, pacified: true);
+
+        await Server.WaitAssertion(
+            () => Assert.That(SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer).Host, Is.Null));
     }
 }
