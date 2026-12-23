@@ -114,7 +114,7 @@ public sealed class KsGasOverlayFadeTest : GameTest
         }
 
         // Long enough that the few ticks below cannot finish it.
-        await OverrideCVar(Side.Client, Content.Shared.CCVar.CCVars.NetGasOverlayTickRate, 1f);
+        await OverrideCVar(Side.Server, Content.Shared.CCVar.CCVars.NetGasOverlayTickRate, 1f);
         await Server.WaitPost(() => SEntMan.EntityNetManager.SendSystemNetworkMessage(Event(100), Pair.Player.Channel));
         await Pair.RunTicksSync(3);
         await Server.WaitPost(() => SEntMan.EntityNetManager.SendSystemNetworkMessage(Event(200), Pair.Player.Channel));
