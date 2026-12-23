@@ -12,7 +12,11 @@ public sealed partial class KsVentUnattendedSystem : EntitySystem
 
     [SubscribeLocalEvent]
     private void OnPlayerDetached(Entity<KsVentTravellerComponent> entity, ref PlayerDetachedEvent args)
-        => EnsureComp<KsVentUnattendedComponent>(entity);
+    {
+        // Deleting a player's mob detaches them too.
+        if (!TerminatingOrDeleted(entity))
+            EnsureComp<KsVentUnattendedComponent>(entity);
+    }
 
     [SubscribeLocalEvent]
     private void OnPlayerAttached(Entity<KsVentUnattendedComponent> entity, ref PlayerAttachedEvent args)

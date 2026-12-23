@@ -8,6 +8,7 @@ using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.NodeContainer.Nodes;
 using Content.Shared._KS14.VentCrawling;
 using Content.Shared.Atmos.Piping.Binary.Components;
+using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NodeContainer;
@@ -413,6 +414,22 @@ public sealed class KsVentCrawlingTest : GameTest
             Server.PlayerMan.SetAttachedEntity(ServerSession, null);
         });
         await RunUntil(() => !IsInside(_crawlerUid), "stayed in the pipes");
+    }
+
+    [Test]
+    public async Task APlayersCrawlerCanBeDeletedInThePipes()
+    {
+        await SetUpVents();
+        // With a mind, which is moved out while the body is being deleted.
+        await Server.WaitPost(() =>
+        {
+            var mindSystem = SEntMan.System<SharedMindSystem>();
+            mindSystem.TransferTo(mindSystem.CreateMind(ServerSession.UserId), _crawlerUid);
+        });
+        await Enter();
+        await Server.WaitPost(() => SEntMan.DeleteEntity(_crawlerUid));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(_crawlerUid), Is.False));
     }
 
     [Test]
