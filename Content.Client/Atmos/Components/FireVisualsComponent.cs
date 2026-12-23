@@ -19,20 +19,6 @@ public sealed partial class FireVisualsComponent : Component
     [DataField("alternateState")]
     public string? AlternateState;
 
-    // KS14 start: burning corpses have a state of their own
-    /// <summary>
-    /// State shown while the mob is dead. Null keeps the living states.
-    /// </summary>
-    [DataField]
-    public string? KsDeadState;
-
-    /// <summary>
-    /// Replaces <see cref="KsDeadState"/> above <see cref="FireStackAlternateState"/> stacks. Null keeps it.
-    /// </summary>
-    [DataField]
-    public string? KsDeadAlternateState;
-    // KS14 end
-
     [DataField("sprite")]
     public string? Sprite;
 
