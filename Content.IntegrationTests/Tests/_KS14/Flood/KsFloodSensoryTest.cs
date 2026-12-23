@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Impacts;
 using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Fluids.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
 using Robust.Shared.Audio;
@@ -28,6 +31,7 @@ public sealed class KsFloodSensoryTest : GameTest
 
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Wall = "KsFloodWall";
+    private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly ProtoId<SoundCollectionPrototype> HitSounds = "KsFloodHit";
     private static readonly ProtoId<SoundCollectionPrototype> BuildSounds = "KsFloodBuild";
     private static readonly ProtoId<SoundCollectionPrototype> GibSounds = "gib";
@@ -100,6 +104,26 @@ public sealed class KsFloodSensoryTest : GameTest
             damageableSystem.TryChangeDamage(secondWallUid, damage, ignoreResistances: true);
             Assert.That(Heard(GibSounds), Is.Not.Empty, "A destroyed Flood wall makes no sound.");
         }));
+    }
+
+    [Test]
+    public async Task DeadSwarmMembersLeaveIchor()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<KsFloodSwarmSystem>().SpawnRemains(SSpawnAtPosition(Infector, map.GridCoords));
+            var solutionSystem = SEntMan.System<SharedSolutionContainerSystem>();
+            var reagents = new List<string>();
+            var query = SEntMan.AllEntityQueryEnumerator<PuddleComponent>();
+            while (query.MoveNext(out var uid, out var puddleComponent))
+            {
+                if (solutionSystem.TryGetSolution(uid, puddleComponent.SolutionName, out _, out var solution))
+                    reagents.AddRange(solution.Contents.Select(content => (string)content.Reagent.Prototype));
+            }
+
+            Assert.That(reagents, Is.EquivalentTo(new[] { Ichor }), "A dead swarm member leaves something but ichor.");
+        });
     }
 
     [Test]

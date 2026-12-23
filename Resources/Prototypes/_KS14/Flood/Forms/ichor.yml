@@ -7,3 +7,14 @@
   color: "#9DAE2C"
   recognizable: true
   physicalDesc: reagent-physical-desc-slimy
+
+- type: entity
+  parent: PuddleTemporary
+  id: KsFloodPuddleIchorSmall
+  suffix: Flood ichor (5u)
+  components:
+  - type: Solution
+    solution:
+      reagents:
+      - ReagentId: KsFloodIchor
+        Quantity: 5

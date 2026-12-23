@@ -46,5 +46,5 @@ public sealed partial class KsFloodSwarmComponent : Component
     /// What dead members leave behind.
     /// </summary>
     [DataField]
-    public EntProtoId Remains = "PuddleBloodSmall";
+    public EntProtoId Remains = "KsFloodPuddleIchorSmall";
 }
