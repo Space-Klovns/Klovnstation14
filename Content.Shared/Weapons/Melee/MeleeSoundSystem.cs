@@ -14,11 +14,6 @@ public sealed partial class MeleeSoundSystem : EntitySystem
 
     public const float DamagePitchVariation = 0.05f;
 
-    // KS14 start: a sound that declares more variation than the default keeps it
-    public static float KsGetPitchVariation(SoundSpecifier sound)
-        => MathF.Max(sound.Params.Variation ?? 0f, DamagePitchVariation);
-    // KS14 end
-
     /// <summary>
     /// Plays the SwingSound from a weapon component
     /// for immediate feedback, misses and such

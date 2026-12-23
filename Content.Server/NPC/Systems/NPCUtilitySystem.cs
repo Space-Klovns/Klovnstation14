@@ -398,7 +398,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 {
                     if (TryComp<MeleeWeaponComponent>(targetUid, out var melee))
                     {
-                        // KS14 start: optional minimum damage for NPCs with strong natural attacks.
+                        // KS14 start: lets the NPC replace the score
                         var ksScoreEvent = new Content.Server._KS14.NPC.Melee.KsGetMeleePickupScoreEvent((targetUid, melee));
                         RaiseLocalEvent(owner, ref ksScoreEvent);
                         if (ksScoreEvent.Score is { } ksScore)
