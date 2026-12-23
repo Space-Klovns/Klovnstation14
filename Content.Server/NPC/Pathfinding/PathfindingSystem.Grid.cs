@@ -114,6 +114,7 @@ public sealed partial class PathfindingSystem
             }
             // KS14 End
 
+            var ksStart = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14: stages are timed, see KsLastRebuild
             var dirtyPortals = comp.DirtyPortals;
             dirtyPortals.Clear();
 
@@ -150,6 +151,7 @@ public sealed partial class PathfindingSystem
             // This is for map <> grid pathfinding
 
             CollectPushableBodies((uid, mapGridComp), dirt); // KS14: asked here, on the main thread, as the build below is not
+            var ksCollected = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
 
             // Without parallel this is roughly 3x slower on my desktop.
             Parallel.For(0, dirt.Length, options, i =>
@@ -157,6 +159,7 @@ public sealed partial class PathfindingSystem
                 BuildBreadcrumbs(dirt[i], (uid, mapGridComp));
             });
 
+            var ksBuilt = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             const int Division = 4;
 
             // You can safely do this in parallel as long as no neighbor chunks are being touched in the same iteration.
@@ -186,6 +189,7 @@ public sealed partial class PathfindingSystem
                 });
             }
 
+            var ksCleared = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             // TODO: You can probably skimp on some neighbor chunk caches
             for (var it = 0; it < Division; it++)
             {
@@ -209,6 +213,7 @@ public sealed partial class PathfindingSystem
                 });
             }
 
+            var ksLinked = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             // Handle portals at the end after having cleared their neighbors above.
             // We do this because there's no guarantee of where these are for chunks.
             foreach (var portal in dirtyPortals)
@@ -235,6 +240,7 @@ public sealed partial class PathfindingSystem
 
             DropAbstractions(pathfinding, dirt); // KS14
             comp.DirtyChunks.Clear();
+            KsRecordRebuild(dirt.Length, ksStart, ksCollected, ksBuilt, ksCleared, ksLinked); // KS14
         }
     }
 

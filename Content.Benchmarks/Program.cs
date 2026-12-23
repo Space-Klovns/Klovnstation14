@@ -23,6 +23,12 @@ namespace Content.Benchmarks
                 _KS14.Round.KsRoundBenchmark.Run(args[1..]).GetAwaiter().GetResult();
                 return;
             }
+            // The navmesh rebuild and path searches on their own
+            if (args.Length > 0 && args[0] == "ks-pathfinding")
+            {
+                _KS14.NPC.KsPathfindingBenchmark.Run(args[1..]).GetAwaiter().GetResult();
+                return;
+            }
             // KS14 End
 
 #if DEBUG

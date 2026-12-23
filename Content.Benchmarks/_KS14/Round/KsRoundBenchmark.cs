@@ -205,6 +205,12 @@ public static class KsRoundBenchmark
         });
 
         var phasesBefore = await Phases();
+        await server.WaitPost(() =>
+        {
+            var system = server.EntMan.System<Content.Server.NPC.Pathfinding.PathfindingSystem>();
+            system.KsWorstRebuild = default;
+            system.KsWorstSearchPass = default;
+        });
         await server.WaitPost(probe.Start);
         await server.WaitRunTicks(options.Ticks);
         await server.WaitPost(probe.Stop);
@@ -242,6 +248,12 @@ public static class KsRoundBenchmark
             .Where(p => p.Ms >= 0.005)
             .OrderByDescending(p => p.Ms)
             .Select(p => $"{p.Key} {F(p.Ms)}")));
+        text.AppendLine();
+        var pathfinding = server.EntMan.System<Content.Server.NPC.Pathfinding.PathfindingSystem>();
+        var worst = pathfinding.KsWorstRebuild;
+        text.AppendLine($"Pathfinding, worst while measured: rebuild of {worst.Chunks} chunks {F(worst.Total.TotalMilliseconds)} ms " +
+                        $"(collect {F(worst.Collect.TotalMilliseconds)}, breadcrumbs {F(worst.Breadcrumbs.TotalMilliseconds)}, clear {F(worst.Clear.TotalMilliseconds)}, " +
+                        $"navmesh {F(worst.Navmesh.TotalMilliseconds)}, finish {F(worst.Finish.TotalMilliseconds)}); search pass {F(pathfinding.KsWorstSearchPass.TotalMilliseconds)} ms");
         text.AppendLine();
         text.AppendLine("Systems, main thread only:");
         text.AppendLine();
