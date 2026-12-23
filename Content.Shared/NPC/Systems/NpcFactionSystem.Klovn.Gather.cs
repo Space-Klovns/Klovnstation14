@@ -99,12 +99,13 @@ public sealed partial class NpcFactionSystem
         {
             // The same tests as GetNearbyFactions and IsEntityFriendly, without HashSet.Overlaps: it takes an
             //      IEnumerable, so it boxes the other set's enumerator on every call.
+            // The distance last: it walks the transforms, which friends and neutrals then never pay for.
             if (member.Owner == entity.Owner ||
-                !_ksPlanetWrap.InRange(_xform.GetMapCoordinates(member.Owner), mapCoordinates, range) ||
                 !AnyIn(member.Comp.Factions, entity.Comp1.HostileFactions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.Factions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.FriendlyFactions) ||
-                entity.Comp2 != null && entity.Comp2.Ignored.Contains(member.Owner))
+                entity.Comp2 != null && entity.Comp2.Ignored.Contains(member.Owner) ||
+                !_ksPlanetWrap.InRange(_xform.GetMapCoordinates(member.Owner), mapCoordinates, range))
                 continue;
 
             results.Add(member.Owner);
