@@ -1,8 +1,8 @@
 - type: entity
   parent: KsBaseFloodWalkableTissue
   id: KsFloodGrowth
-  name: Flood growth
-  description: A heaving mound of flesh that breeds carriers.
+  name: gestating growth
+  description: A heaving mound of flesh, with something curled and stirring under its skin.
   components:
   - type: Sprite
     sprite: _KS14/Flood/biomass.rsi

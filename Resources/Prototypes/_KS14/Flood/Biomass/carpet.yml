@@ -1,8 +1,8 @@
 - type: entity
   parent: KsBaseFloodWalkableTissue
   id: KsFloodCarpet
-  name: Flood carpet
-  description: A pulsing layer of biomass that nourishes the Flood.
+  name: creeping carpet
+  description: A warm, pulsing mat of tissue that feeds whatever grew it.
   components:
   - type: Sprite
     sprite: _KS14/Flood/floor.rsi

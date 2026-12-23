@@ -1,9 +1,9 @@
 # Resources\Prototypes\_KS14\Flood\Forms\combat_armed.yml
 ent-KsFloodArmed = Flood combat form
     .suffix = Armed
-    .desc = A combat form still clutching the weapons of its former life.
+    .desc = { ent-KsBaseFloodCombat.desc }
 ent-KsFloodRocket = Flood combat form
     .suffix = Rocket
-    .desc = A combat form hauling a launcher it has not forgotten how to fire.
-ent-KsFloodLauncher = Flood rocket launcher
-    .desc = A launcher slick with the residue of its new owners.
+    .desc = { ent-KsBaseFloodCombat.desc }
+ent-KsFloodLauncher = sinew-wrapped rocket launcher
+    .desc = Tendons have crept through the grip and into the trigger guard, holding on as tightly as any hand.

@@ -1,8 +1,8 @@
 - type: entity
   parent: KsBaseFloodBlockingTissue
   id: KsFloodWall
-  name: Flood wall
-  description: A thick barrier of knotted, hardened flesh.
+  name: knotted flesh wall
+  description: A dense mass of muscle and gristle, grown from floor to ceiling.
   components:
   - type: Sprite
     sprite: _KS14/Flood/wall.rsi
@@ -26,8 +26,8 @@
 - type: entity
   parent: KsBaseFloodBlockingTissue
   id: KsFloodMembrane
-  name: Flood membrane
-  description: A thin, translucent sheet of living tissue.
+  name: veined membrane
+  description: A thin, wet sheet of tissue stretched taut, faintly pulsing.
   components:
   - type: Sprite
     sprite: _KS14/Flood/membrane.rsi
@@ -51,8 +51,8 @@
 - type: entity
   parent: KsBaseFloodBlockingTissue
   id: KsFloodDoor
-  name: Flood door
-  description: A fleshy curtain that parts and closes like a mouth.
+  name: fleshy maw
+  description: A curtain of heavy folds that parts and closes like a mouth.
   components:
   - type: InteractionOutline
   - type: Sprite

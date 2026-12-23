@@ -2,7 +2,6 @@
   parent: KsBaseFloodCombat
   id: KsFloodArmed
   suffix: Armed
-  description: A combat form still clutching the weapons of its former life.
   components:
   - type: ActionGrant
     actions:
@@ -21,7 +20,6 @@
   parent: KsBaseFloodCombat
   id: KsFloodRocket
   suffix: Rocket
-  description: A combat form hauling a launcher it has not forgotten how to fire.
   components:
   - type: Loadout
     prototypes: [ KsFloodRocketGear ]
@@ -35,8 +33,8 @@
 - type: entity
   parent: BaseWeaponLauncher
   id: KsFloodLauncher
-  name: Flood rocket launcher
-  description: A launcher slick with the residue of its new owners.
+  name: sinew-wrapped rocket launcher
+  description: Tendons have crept through the grip and into the trigger guard, holding on as tightly as any hand.
   components:
   - type: Sprite
     sprite: Objects/Weapons/Guns/Launchers/rocket.rsi

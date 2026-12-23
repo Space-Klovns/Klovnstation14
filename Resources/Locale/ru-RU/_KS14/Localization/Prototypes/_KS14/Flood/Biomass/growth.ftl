@@ -1,4 +1,4 @@
 # Resources\Prototypes\_KS14\Flood\Biomass\growth.yml
-ent-KsFloodGrowth = нарост Потопа
-    .desc = Вздымающийся бугор плоти, порождающий носителей.
+ent-KsFloodGrowth = вынашивающий нарост
+    .desc = Вздымающийся бугор плоти, под кожей которого что-то свернулось и шевелится.
     .gender = male

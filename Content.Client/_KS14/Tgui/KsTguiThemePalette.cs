@@ -139,7 +139,7 @@ public sealed class KsTguiThemePalette
         Logo = "admin_logo.png",
     };
 
-    // Surf Shack's flood.scss palette. Use the default logo rather than a new asset.
+    // Surf Shack's flood.scss palette.
     private static readonly Tokens FloodTokens = NanotrasenTokens with
     {
         Base = new Hsl(60f, 21f, 15f),
@@ -150,6 +150,7 @@ public sealed class KsTguiThemePalette
         ButtonSelected = new Hsl(52f, 80f, 34f),
         ButtonCaution = new Hsl(40f, 80f, 42f),
         TooltipBackground = new Hsl(53f, 48f, 28f),
+        Logo = "flood_logo.png",
     };
 
     public static readonly KsTguiThemePalette Flood = new(KsTguiWindowTheme.Flood, FloodTokens);

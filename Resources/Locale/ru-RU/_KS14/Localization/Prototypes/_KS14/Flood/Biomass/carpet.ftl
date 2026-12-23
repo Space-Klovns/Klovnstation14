@@ -1,4 +1,4 @@
 # Resources\Prototypes\_KS14\Flood\Biomass\carpet.yml
-ent-KsFloodCarpet = ковёр Потопа
-    .desc = Пульсирующий слой биомассы, питающий Потоп.
+ent-KsFloodCarpet = ползучий ковёр плоти
+    .desc = Тёплый пульсирующий покров ткани, питающий то, что его вырастило.
     .gender = male

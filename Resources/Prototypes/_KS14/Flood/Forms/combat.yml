@@ -3,6 +3,8 @@
   parent: KsBaseFloodForm
   id: KsBaseFloodCombat
   name: Flood combat form
+  # The same for every variant that differs only in what it carries.
+  description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
   components:
   - type: Sprite
     sprite: _KS14/Flood/combat.rsi
@@ -78,7 +80,6 @@
 - type: entity
   parent: KsFloodCombatPlayable
   id: KsFloodCombat
-  description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
   components:
   - type: KsFloodLook # Not on the base: forms whose Sprite sets their own look must not have it overwritten.
   - type: ActionGrant

@@ -1,7 +1,7 @@
 # Resources\Prototypes\_KS14\Flood\Biomass\barriers.yml
-ent-KsFloodWall = Flood wall
-    .desc = A thick barrier of knotted, hardened flesh.
-ent-KsFloodMembrane = Flood membrane
-    .desc = A thin, translucent sheet of living tissue.
-ent-KsFloodDoor = Flood door
-    .desc = A fleshy curtain that parts and closes like a mouth.
+ent-KsFloodWall = knotted flesh wall
+    .desc = A dense mass of muscle and gristle, grown from floor to ceiling.
+ent-KsFloodMembrane = veined membrane
+    .desc = A thin, wet sheet of tissue stretched taut, faintly pulsing.
+ent-KsFloodDoor = fleshy maw
+    .desc = A curtain of heavy folds that parts and closes like a mouth.
