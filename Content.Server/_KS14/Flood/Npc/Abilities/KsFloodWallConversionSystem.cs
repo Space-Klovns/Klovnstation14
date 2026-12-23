@@ -1,6 +1,7 @@
 using Content.Server.GameTicking.Rules.VariationPass.Components.ReplacementMarkers;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.NPC.Utility;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions.Components;
 using Content.Shared.Interaction;
@@ -10,6 +11,7 @@ using Content.Shared._KS14.Flood.Tiles;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
 
@@ -18,6 +20,7 @@ namespace Content.Server._KS14.Flood.Npc.Abilities;
 /// </summary>
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
@@ -25,6 +28,7 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private EntityQuery<KsFloodWallClaimComponent> _claimQuery = default!;
+    [Dependency] private EntityQuery<KsFloodWallConverterComponent> _converterQuery = default!;
     [Dependency] private EntityQuery<WallReplacementMarkerComponent> _wallQuery = default!;
     [Dependency] private EntityQuery<ReinforcedWallReplacementMarkerComponent> _reinforcedWallQuery = default!;
 
@@ -78,9 +82,37 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     public bool CanWork(EntityUid builderUid, EntityUid wall)
         => !TerminatingOrDeleted(builderUid) &&
            _formSystem.IsActive(builderUid) && _formSystem.IsAutonomous(builderUid) &&
-           IsConvertible(wall) && Transform(builderUid).GridUid == Transform(wall).GridUid &&
+           IsConvertible(wall) && IsOnSameGrid(builderUid, wall) &&
            _actionBlockerSystem.CanInteract(builderUid, wall) &&
            _interactionSystem.InRangeUnobstructed(builderUid, wall, SharedInteractionSystem.InteractionRange);
+
+    private bool IsOnSameGrid(EntityUid builderUid, EntityUid wall)
+        => Transform(builderUid).GridUid == Transform(wall).GridUid;
+
+    /// <summary>
+    /// Whether a wall is worth setting off for: the constructor could convert it, nobody else is, and it has not lately
+    /// given up on it.
+    /// </summary>
+    public bool IsWorthConverting(EntityUid builderUid, EntityUid wall)
+        => IsOnSameGrid(builderUid, wall) && !IsIgnored(builderUid, wall) && IsConvertible(wall) &&
+           !IsClaimedByAnother(builderUid, wall);
+
+    private bool IsIgnored(EntityUid builderUid, EntityUid wall)
+        => _converterQuery.TryComp(builderUid, out var converterComponent) &&
+           NpcExpiringMap.IsLive(converterComponent.IgnoredWalls, wall, _gameTiming.CurTime);
+
+    /// <summary>
+    /// Leaves a wall out of the constructor's searches for a while, as it cannot get to it or work on it.
+    /// </summary>
+    public void IgnoreWall(Entity<KsFloodWallConverterComponent?> entity, EntityUid wall)
+    {
+        if (!_converterQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
+            return;
+
+        var now = _gameTiming.CurTime;
+        NpcExpiringMap.PruneExpired(entity.Comp.IgnoredWalls, now);
+        entity.Comp.IgnoredWalls[wall] = now + entity.Comp.IgnoreDuration;
+    }
 
     /// <summary>
     /// Whether another constructor is at work on the wall.

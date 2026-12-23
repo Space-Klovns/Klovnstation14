@@ -61,9 +61,17 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
         if (!blackboard.TryGetValue<EntityUid>(TargetKey, out var wallUid, _entityManager))
             return;
 
+        // It is as near as it gets, so this wall would only be chosen and fail again.
+        var builderUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        if (!_wallConversionSystem.CanWork(builderUid, wallUid))
+        {
+            _wallConversionSystem.IgnoreWall(builderUid, wallUid);
+            return;
+        }
+
         var duration = _wallConversionSystem.IsReinforcedWall(wallUid) ? ReinforcedDuration : Duration;
         blackboard.SetValue(FinishKey, _gameTiming.CurTime + duration);
-        _wallConversionSystem.Claim(blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), wallUid);
+        _wallConversionSystem.Claim(builderUid, wallUid);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)

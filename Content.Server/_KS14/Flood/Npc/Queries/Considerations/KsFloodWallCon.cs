@@ -5,12 +5,12 @@ using Content.Server._KS14.Flood.Npc.Abilities;
 namespace Content.Server._KS14.Flood.Npc.Queries.Considerations;
 
 /// <summary>
-/// Only station walls and windows that the hive can convert now are targets.
+/// Only station walls and windows that the constructor can convert now, and has not given up on, are targets.
 /// </summary>
 public sealed partial class KsFloodWallCon : UtilityConsideration
 {
     [Dependency] private KsFloodWallConversionSystem _conversion = default!;
 
     public override float GetScore(NPCBlackboard blackboard, EntityUid ownerUid, EntityUid targetUid)
-        => _conversion.IsConvertible(targetUid) && !_conversion.IsClaimedByAnother(ownerUid, targetUid) ? 1f : 0f;
+        => _conversion.IsWorthConverting(ownerUid, targetUid) ? 1f : 0f;
 }

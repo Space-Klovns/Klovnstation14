@@ -32,6 +32,55 @@ public sealed class KsFloodSpawnRuleTest : GameTest
 
     private readonly EntProtoId _human = "MobHuman";
 
+    private const string ShortOutbreak = "KsTestFloodShortOutbreak";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: KsFloodOutbreak
+  id: {ShortOutbreak}
+  components:
+  - type: StationEvent
+    duration: 14
+";
+
+    private readonly EntProtoId _shortOutbreak = ShortOutbreak;
+
+    // Crew in a small room see all of it, so no place is ever fair.
+    [Test]
+    public async Task TheLastAttemptTakesAnUnfairPlace()
+    {
+        var map = await Pair.CreateTestMap();
+        var session = await Server.AddDummySession();
+        await Server.WaitPost(() =>
+        {
+            KsSpawnTestRoom.Lay(SEntMan, map.Grid, map.Tile.Tile, 5, 1);
+            var stationSystem = SEntMan.System<StationSystem>();
+            stationSystem.InitializeNewStation(new StationConfig { StationPrototype = "StandardNanotrasenStation" },
+                new[] { map.Grid.Owner });
+        });
+        await RunTicksSync(5);
+        await Server.WaitPost(() =>
+        {
+            KsSpawnTestRoom.SetBreathable(SEntMan, map.MapUid, map.Grid);
+            var crewUid = KsSpawnTestRoom.Spawn(SEntMan, map.Grid, _human, 0, 0);
+            Server.PlayerMan.SetAttachedEntity(session, crewUid);
+            var gameTicker = SEntMan.System<GameTicker>();
+            var ruleUid = gameTicker.AddGameRule(_shortOutbreak);
+            SEntMan.GetComponent<GameRuleComponent>(ruleUid).Delay = null;
+            gameTicker.StartGameRule(ruleUid);
+        });
+        await RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.AllEntities<KsFloodScoutRoleComponent>().Count(), Is.Zero,
+                "precondition: an early attempt should keep to the rules"));
+
+        await RunSeconds(16);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.AllEntities<KsFloodScoutRoleComponent>().Count(), Is.EqualTo(1),
+                "The outbreak was lost."));
+    }
+
     [Test]
     public async Task TheRulePlacesOneSpawnerWhichMovesAwayFromCrewWhenTaken()
     {

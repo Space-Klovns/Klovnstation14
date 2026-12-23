@@ -6,13 +6,12 @@ using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Shared.Actions;
 using Content.Shared.Actions.Components;
-using Content.Shared.Humanoid;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.NPC.Components;
 using Content.Shared.Pointing;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Overseer;
 using Content.Shared._KS14.PopupLocalization;
-using Robust.Shared.Containers;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Flood.Overseer;
@@ -25,20 +24,19 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyAllies = new();
 
-    private readonly HashSet<Entity<HumanoidProfileComponent>> _enemyCandidates = new();
+    private readonly HashSet<Entity<NpcFactionMemberComponent>> _enemyCandidates = new();
 
     // Pointing at an enemy is a shortcut for the order action, and shares its cooldown.
     [SubscribeLocalEvent]
     private void OnPoint(Entity<KsFloodOverseerComponent> entity, ref AfterPointedAtEvent args)
     {
-        if (!IsEnemy(args.Pointed) || FindOrderAction(entity) is not { } action ||
+        if (!_coordinationSystem.IsEnemy(entity, args.Pointed) || FindOrderAction(entity) is not { } action ||
             _actionsSystem.IsCooldownActive(action.Comp) ||
             // Pointing is not predicted, so the overseer is told from here.
             !TryIssueOrder(entity, Transform(args.Pointed).Coordinates, args.Pointed, predicted: false))
@@ -112,7 +110,7 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
         foreach (var (candidateUid, _) in _enemyCandidates)
         {
             var distance = Vector2.Distance(targetPosition, _transformSystem.GetWorldPosition(candidateUid));
-            if (distance > closestDistance || !IsEnemy(candidateUid))
+            if (distance > closestDistance || !_coordinationSystem.IsEnemy(overseer, candidateUid))
                 continue;
 
             closestUid = candidateUid;
@@ -121,8 +119,4 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 
         return closestUid;
     }
-
-    private bool IsEnemy(EntityUid uid)
-        => HasComp<HumanoidProfileComponent>(uid) && !HasComp<KsFloodFormComponent>(uid) &&
-           _mobStateSystem.IsAlive(uid) && !_containerSystem.IsEntityOrParentInContainer(uid);
 }

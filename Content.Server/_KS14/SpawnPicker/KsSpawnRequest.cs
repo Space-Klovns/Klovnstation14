@@ -29,6 +29,11 @@ public enum KsSpawnTier : byte
     NearCrew,
     Secure,
     AnyAir,
+
+    /// <summary>
+    /// Crew may be near and see the place. Only tried for a caller that must have one.
+    /// </summary>
+    Anywhere,
 }
 
 public enum KsSpawnRefusal : byte
