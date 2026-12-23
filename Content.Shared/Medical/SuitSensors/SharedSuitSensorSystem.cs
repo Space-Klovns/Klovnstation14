@@ -72,8 +72,14 @@ public abstract partial class SharedSuitSensorSystem : EntitySystem
         if (!sensor.Comp.StationId.HasValue && Transform(sensor.Owner).GridUid == null)
             return false;
 
-        sensor.Comp.StationId = _stationSystem.GetOwningStation(sensor.Owner);
-        Dirty(sensor);
+        // KS14 start: asked every update, dirtied only on a change
+        var stationUid = _stationSystem.GetOwningStation(sensor.Owner);
+        if (sensor.Comp.StationId != stationUid)
+        {
+            sensor.Comp.StationId = stationUid;
+            Dirty(sensor);
+        }
+        // KS14 end
         return sensor.Comp.StationId.HasValue;
     }
 
