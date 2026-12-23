@@ -7,15 +7,14 @@ namespace Content.Shared._KS14.Weapons.Melee;
 /// Some attackers cannot strike or shove this in melee, and their wide swings pass over it.
 /// </summary>
 /// <remarks>
-/// Set it on the prototype, as the list is not sent to clients, which predict the refusal. For the same reason, list only
-/// what every client can see on the attacker.
+/// Clients predict the refusal, so list only what every client can see on the attacker.
 /// </remarks>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class KsMeleeImmuneToComponent : Component
 {
     /// <summary>
     /// The attackers it is safe from.
     /// </summary>
-    [DataField(required: true)]
+    [DataField(required: true), AutoNetworkedField]
     public EntityWhitelist Attackers = new();
 }

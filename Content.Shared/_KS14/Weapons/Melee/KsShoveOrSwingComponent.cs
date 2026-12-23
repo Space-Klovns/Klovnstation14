@@ -10,12 +10,12 @@ namespace Content.Shared._KS14.Weapons.Melee;
 /// <remarks>
 /// Shoving also needs <c>canDisarm</c> on the creature's combat mode.
 /// </remarks>
-[RegisterComponent, NetworkedComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class KsShoveOrSwingComponent : Component
 {
     /// <summary>
     /// Mobs that are swung at instead of shoved.
     /// </summary>
-    [DataField]
+    [DataField, AutoNetworkedField]
     public EntityWhitelist? SwingAt;
 }
