@@ -87,6 +87,26 @@
 
 - type: entity
   parent: BaseAction
+  id: KsFloodActionReinforcedWall
+  name: Grow a ribbed wall
+  description: Raise a barrier braced with bone, once the infestation is far enough along.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/reinforced_wall.rsi
+      state: wall
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodReinforcedWall
+      minimumStage: 2
+
+- type: entity
+  parent: BaseAction
   id: KsFloodActionMembrane
   name: Grow a membrane
   description: Stretch a thin, translucent sheet of flesh across a passage.

@@ -157,6 +157,7 @@
       operator: !type:KsFloodConvertWallOperator
         targetKey: FloodWallTarget
         replacement: KsFloodWall
+        windowReplacement: KsFloodWindow
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound

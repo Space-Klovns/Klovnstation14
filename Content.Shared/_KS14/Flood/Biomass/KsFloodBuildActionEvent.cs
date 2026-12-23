@@ -16,6 +16,12 @@ public sealed partial class KsFloodBuildActionEvent : WorldTargetActionEvent
     public EntProtoId<KsFloodBiomassComponent> Prototype;
 
     /// <summary>
+    /// The infestation stage the hive must have reached.
+    /// </summary>
+    [DataField]
+    public int MinimumStage;
+
+    /// <summary>
     /// Whether to lay carpet on the four tiles next to the structure too.
     /// </summary>
     [DataField]

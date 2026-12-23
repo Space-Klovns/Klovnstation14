@@ -83,6 +83,92 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
         await RunTicks(15);
         await Client.WaitAssertion(() => Assert.That(CountPopups("ks-flood-refused-occupied"), Is.EqualTo(1)));
     }
+
+    [Test]
+    public async Task ReinforcedWallWaitsForTheHivesStage()
+    {
+        static bool IsReinforced(BaseActionEvent? ev)
+            => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodReinforcedWall" };
+
+        var stage = 0;
+        await Server.WaitPost(() =>
+        {
+            var actions = SEntMan.System<SharedActionsSystem>();
+            stage = actions.GetActions(SPlayer).Select(action => actions.GetEvent(action.Owner))
+                .OfType<KsFloodBuildActionEvent>().Single(IsReinforced).MinimumStage;
+            SEntMan.System<KsFloodHiveSystem>().RequestCensus();
+        });
+        Assert.That(stage, Is.GreaterThan(0));
+        await RunTicks(15);
+
+        bool PreviewAllowed()
+        {
+            var actions = CEntMan.System<SharedActionsSystem>();
+            var action = actions.GetActions(CPlayer).Single(a => IsReinforced(actions.GetEvent(a.Owner)));
+            var target = CEntMan.GetComponent<TransformComponent>(CPlayer).Coordinates.Offset(Vector2.UnitX);
+            Assert.That(CEntMan.System<Content.Client._KS14.Flood.Biomass.KsFloodBuildingSystem>()
+                .TryGetPreview(action.Owner, CPlayer, target, out var preview), Is.True);
+            return preview.Allowed;
+        }
+
+        bool ServerBuilds()
+        {
+            var ev = new KsFloodBuildActionEvent
+            {
+                Performer = SPlayer,
+                Prototype = "KsFloodReinforcedWall",
+                MinimumStage = stage,
+                Target = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(Vector2.UnitX),
+            };
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, ev);
+            return ev.Handled;
+        }
+
+        await Client.WaitAssertion(() => Assert.That(PreviewAllowed(), Is.False, "The preview ignores the stage."));
+        await PredictAction(IsReinforced, action =>
+        {
+            Assert.That(CountPopups("ks-flood-refused-stage", ("stage", stage)), Is.EqualTo(1));
+            Assert.That(IsCoolingDown(action), Is.False);
+        });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ServerBuilds(), Is.False, "The server ignores the stage.");
+            var hive = SEntMan.System<KsFloodHiveSystem>();
+#pragma warning disable RA0002 // Reaching the stage for real takes a carpeted station.
+            hive.EnsureHive().Comp.Stage = stage;
+#pragma warning restore RA0002
+            hive.RequestCensus();
+        });
+        await RunTicks(15);
+        await Client.WaitAssertion(() => Assert.That(PreviewAllowed(), Is.True, "The stage did not unlock the wall."));
+        await Server.WaitAssertion(() => Assert.That(ServerBuilds(), Is.True));
+    }
+
+    [TestCase("KsFloodWall", "KsFloodReinforcedWall", "WallSolid", "wall")]
+    [TestCase("KsFloodReinforcedWall", "KsFloodWall", "WallSolid", "wall")]
+    [TestCase("KsFloodWindow", "KsFloodWindow", "Window", "window")]
+    public async Task BarriersSmoothWithEachOtherAndTheStations(string middle, string left, string right, string state)
+    {
+        EntityUid uid = default;
+        await Server.WaitPost(() =>
+        {
+            // On a row of its own, away from the player.
+            for (var x = -1; x <= 1; x++)
+                SEntMan.System<SharedMapSystem>().SetTile(MapData.Grid, new Vector2i(x, 5), MapData.Tile.Tile);
+            SEntMan.SpawnAtPosition(left, new EntityCoordinates(MapData.Grid, -0.5f, 5.5f));
+            uid = SEntMan.SpawnAtPosition(middle, new EntityCoordinates(MapData.Grid, 0.5f, 5.5f));
+            SEntMan.SpawnAtPosition(right, new EntityCoordinates(MapData.Grid, 1.5f, 5.5f));
+        });
+        await RunTicks(15);
+        await Client.WaitAssertion(() =>
+        {
+            var spriteComponent = CEntMan.GetComponent<Robust.Client.GameObjects.SpriteComponent>(
+                CEntMan.GetEntity(SEntMan.GetNetEntity(uid)));
+            // South-east, north-east, north-west, south-west. 1 is a neighbour counter-clockwise, 4 one clockwise.
+            Assert.That(spriteComponent.AllLayers.Select(layer => layer.RsiState.Name),
+                Is.EqualTo(new[] { $"{state}1", $"{state}4", $"{state}1", $"{state}4" }));
+        });
+    }
 }
 
 [TestOf(typeof(KsSharedFloodEvolutionSystem))]

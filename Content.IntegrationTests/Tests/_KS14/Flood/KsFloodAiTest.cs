@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
+using Content.Server._KS14.Flood.Npc.Abilities;
 using Content.Server.Gravity;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
@@ -51,6 +52,8 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId OrdinaryWall = "WallSolid";
     private static readonly EntProtoId ReinforcedWall = "WallReinforced";
     private static readonly EntProtoId FloodWall = "KsFloodWall";
+    private static readonly EntProtoId FloodWindow = "KsFloodWindow";
+    private static readonly EntProtoId Grille = "Grille";
 
     private const string WindowRollCooldown = "KsFloodWindowRoll";
 
@@ -411,6 +414,45 @@ public sealed class KsFloodAiTest : GameTest
         await RunUntil(Server.Timing.TickRate * 3, Attacks);
         await Server.WaitAssertion(() =>
             Assert.That(Attacks(), Is.True, "It walked past the enemy beside it to a corpse."));
+    }
+
+    [Test]
+    public async Task IdleConstructorConvertsAWindowOverAGrille()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid window = default;
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition(Constructor, At(map, 2, 2));
+            SSpawnAtPosition(Grille, At(map, 4, 2));
+            window = SSpawnAtPosition(Window, At(map, 4, 2));
+        });
+
+        await RunUntil(Server.Timing.TickRate * 40, () => SEntMan.Deleted(window));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(window), Is.True, "The window was left alone.");
+            var converted = false;
+            var query = SEntMan.EntityQueryEnumerator<MetaDataComponent>();
+            while (query.MoveNext(out _, out var metaDataComponent))
+                converted |= metaDataComponent.EntityPrototype?.ID == FloodWindow.Id;
+            Assert.That(converted, Is.True, "The window did not become a Flood window.");
+        });
+    }
+
+    [TestCase("Window", true)]
+    [TestCase("TintedWindow", true)]
+    [TestCase("ReinforcedWindow", false)]
+    [TestCase("PlasmaWindow", false)]
+    [TestCase("WindowDiagonal", false)]
+    [TestCase("WindowDirectional", false)]
+    [TestCase("KsFloodWindow", false)]
+    public async Task OnlyOrdinaryWindowsAreConvertible(string prototype, bool convertible)
+    {
+        var map = await CreateRoom(7, 5);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().IsConvertible(SSpawnAtPosition(prototype, At(map, 3, 2))),
+                Is.EqualTo(convertible)));
     }
 
     [Test]

@@ -1,6 +1,10 @@
 # Resources\Prototypes\_KS14\Flood\Biomass\barriers.yml
 ent-KsFloodWall = knotted flesh wall
     .desc = A dense mass of muscle and gristle, grown from floor to ceiling.
+ent-KsFloodReinforcedWall = ribbed flesh wall
+    .desc = A slab of knotted flesh, braced from within by a lattice of fused bone.
+ent-KsFloodWindow = glazed membrane
+    .desc = Tissue has crept through this pane and left it clouded, slick and webbed with veins.
 ent-KsFloodMembrane = veined membrane
     .desc = A thin, wet sheet of tissue stretched taut, faintly pulsing.
 ent-KsFloodDoor = fleshy maw

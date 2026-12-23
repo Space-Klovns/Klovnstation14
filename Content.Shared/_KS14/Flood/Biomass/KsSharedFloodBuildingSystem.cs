@@ -59,6 +59,11 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
                (physicsComponent.CollisionLayer & (int)CollisionGroup.Impassable) != 0;
     }
 
+    /// <summary>
+    /// Whether the hive has reached an infestation stage, as far as a builder's peer knows.
+    /// </summary>
+    public abstract bool HasReachedStage(EntityUid builderUid, int stage);
+
     /// <inheritdoc cref="TryBuild(EntityUid, EntProtoId, Vector2i, out EntityUid?)"/>
     public bool TryBuild(EntityUid sourceUid, EntProtoId prototype, Vector2i offset = default)
         => TryBuild(sourceUid, prototype, offset, out _);
@@ -284,6 +289,12 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     {
         if (args.Handled || args.Performer != entity.Owner || !_formSystem.TryUseAbility(entity.Owner, out var originUid))
             return;
+
+        if (!HasReachedStage(entity, args.MinimumStage))
+        {
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-refused-stage", ("stage", args.MinimumStage)));
+            return;
+        }
 
         // A refused structure costs nothing, so the carpet around it is not laid on its own.
         if (!TryBuildAtTarget(entity, originUid, args, out var refusal))

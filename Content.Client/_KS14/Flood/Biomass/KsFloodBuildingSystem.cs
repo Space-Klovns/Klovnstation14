@@ -2,6 +2,7 @@ using Content.Client._KS14.Graphics;
 using Content.Client.Actions;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Hive;
 using Content.Shared.Actions.Components;
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
@@ -19,6 +20,7 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
     [Dependency] private IOverlayManager _overlayManager = default!;
     [Dependency] private KsSharedFloodFormSystem _floodFormSystem = default!;
     [Dependency] private EntityQuery<KsFloodBuilderComponent> _builderQuery = default!;
+    [Dependency] private EntityQuery<KsFloodHiveStatusComponent> _statusQuery = default!;
 
     public override void Initialize()
     {
@@ -31,6 +33,14 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
         base.Shutdown();
         _overlayManager.KsRemoveAndDisposeOverlay<KsFloodBuildPreviewOverlay>();
     }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A player's body is told the stage with the hive's report. Until that arrives, the server decides.
+    /// </remarks>
+    public override bool HasReachedStage(EntityUid builderUid, int stage)
+        => !_statusQuery.TryComp(builderUid, out var statusComponent) ||
+           statusComponent.Report is not { } report || report.Stage >= stage;
 
     /// <summary>
     /// What aiming an action at coordinates would build, and whether it is allowed there.
@@ -52,7 +62,8 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
             !TryGetBuildSpot(ev.Prototype.Id, target, out var grid, out var spot))
             return false;
 
-        var allowed = _floodFormSystem.TryGetAbilityOrigin(userUid, out var originUid) &&
+        var allowed = HasReachedStage(userUid, ev.MinimumStage) &&
+                      _floodFormSystem.TryGetAbilityOrigin(userUid, out var originUid) &&
                       GetTargetRefusal((userUid, builderComponent), originUid, ev.Prototype.Id, target, out _) == null;
         preview = new KsFloodBuildPreview(ev.Prototype.Id, grid.Owner, spot, allowed);
         return true;

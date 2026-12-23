@@ -5,7 +5,7 @@ using Content.Server._KS14.Flood.Npc.Abilities;
 namespace Content.Server._KS14.Flood.Npc.Queries.Considerations;
 
 /// <summary>
-/// Only ordinary station walls with valid floor support are targets.
+/// Only ordinary station walls and windows with valid floor support are targets.
 /// </summary>
 public sealed partial class KsFloodWallCon : UtilityConsideration
 {

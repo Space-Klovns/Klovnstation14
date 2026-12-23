@@ -7,7 +7,13 @@
   - type: Sprite
     sprite: _KS14/Flood/wall.rsi
     drawdepth: Walls
+  - type: Icon
+    sprite: _KS14/Flood/wall.rsi
     state: wall
+  # The keys of station walls and windows, so that converted stretches stay joined to what is left of them.
+  - type: IconSmooth
+    key: walls
+    base: wall
   - type: Destructible
     thresholds:
     - trigger: !type:DamageTrigger
@@ -22,6 +28,60 @@
         acts:
         - Destruction
   - type: Occluder
+
+- type: entity
+  parent: KsFloodWall
+  id: KsFloodReinforcedWall
+  name: ribbed flesh wall
+  description: A slab of knotted flesh, braced from within by a lattice of fused bone.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/reinforced_wall.rsi
+  - type: Icon
+    sprite: _KS14/Flood/reinforced_wall.rsi
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+
+# Only grown out of a station window.
+- type: entity
+  parent: KsBaseFloodBlockingTissue
+  id: KsFloodWindow
+  name: glazed membrane
+  description: Tissue has crept through this pane and left it clouded, slick and webbed with veins.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/window.rsi
+    drawdepth: WallTops # Above the grille that a window leaves behind.
+  - type: Icon
+    sprite: _KS14/Flood/window.rsi
+    state: window
+  - type: IconSmooth
+    key: windows
+    base: window
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 110
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
 
 - type: entity
   parent: KsBaseFloodBlockingTissue

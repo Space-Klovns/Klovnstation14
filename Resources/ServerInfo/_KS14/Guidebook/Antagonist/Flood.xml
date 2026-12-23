@@ -33,7 +33,7 @@
     <GuideEntityEmbed Entity="KsFloodCarrier"/>
     <GuideEntityEmbed Entity="KsFloodGrowth"/>
   </Box>
-  Evolve a lurching puppet into a flesh shaper to grow carpet, barriers, doors and spore traps wherever you click within a short reach. Flesh shapers can also spawn skittering sacs. Idle flesh shapers without a player slowly convert ordinary walls into walls of knotted flesh; reinforced walls cannot be converted. Puppets and flesh shapers can reshape themselves into bloated bladders. Flood heal on carpet. A cluster swells when a living creature outside the hive steps on it. Get clear before the swarm emerges.
+  Evolve a lurching puppet into a flesh shaper to grow carpet, barriers, doors and spore traps wherever you click within a short reach. Flesh shapers can also spawn skittering sacs. Once the infestation is far enough along, they can also raise sturdier ribbed walls. Idle flesh shapers without a player slowly convert ordinary walls into walls of knotted flesh and ordinary windows into glazed membranes; reinforced walls and windows cannot be converted. Puppets and flesh shapers can reshape themselves into bloated bladders. Flood heal on carpet. A cluster swells when a living creature outside the hive steps on it. Get clear before the swarm emerges.
 
   The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, a lurching puppet that has not yet evolved can become a wiry loper at stage one or a lumbering bulwark at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
 

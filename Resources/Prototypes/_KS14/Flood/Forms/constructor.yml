@@ -43,6 +43,7 @@
     actions:
     - KsFloodActionCarpet
     - KsFloodActionWall
+    - KsFloodActionReinforcedWall
     - KsFloodActionDoor
     - KsFloodActionMembrane
     - KsFloodActionSporeTrap

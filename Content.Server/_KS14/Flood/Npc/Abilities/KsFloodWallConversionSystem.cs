@@ -11,7 +11,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
-/// Replaces ordinary station walls with biomass. Only the server's autonomous constructor plan performs this work.
+/// Replaces ordinary station walls and windows with biomass. Only the server's autonomous constructor plan performs this work.
 /// </summary>
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
@@ -24,15 +24,32 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     [Dependency] private EntityQuery<WallReplacementMarkerComponent> _wallQuery = default!;
     [Dependency] private EntityQuery<ReinforcedWallReplacementMarkerComponent> _reinforcedWallQuery = default!;
 
+    /// <summary>
+    /// Ordinary windows are told by prototype: reinforced, plasma and diagonal ones inherit everything else from them.
+    /// </summary>
+    private static readonly HashSet<EntProtoId> OrdinaryWindows = [ "Window", "TintedWindow" ];
+
     private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
 
     /// <summary>
-    /// Uses the station variation system's ordinary-wall marker, not the reinforced-wall marker.
-    /// This also excludes windows, machinery, diagonal walls and special walls without that marker.
+    /// Whether something is an ordinary wall or window that stands on a floor.
     /// </summary>
     public bool IsConvertible(EntityUid wall)
         => !TerminatingOrDeleted(wall) && !EntityManager.IsQueuedForDeletion(wall) &&
-           _wallQuery.HasComp(wall) && !_reinforcedWallQuery.HasComp(wall) && _tileSystem.IsAnchoredToFloor(wall);
+           (IsOrdinaryWall(wall) || IsOrdinaryWindow(wall)) && _tileSystem.IsAnchoredToFloor(wall);
+
+    /// <summary>
+    /// Uses the station variation system's ordinary-wall marker, not the reinforced-wall marker.
+    /// This also excludes machinery, diagonal walls and special walls without that marker.
+    /// </summary>
+    private bool IsOrdinaryWall(EntityUid uid)
+        => _wallQuery.HasComp(uid) && !_reinforcedWallQuery.HasComp(uid);
+
+    /// <summary>
+    /// Whether something is a full-tile window of plain glass.
+    /// </summary>
+    public bool IsOrdinaryWindow(EntityUid uid)
+        => Prototype(uid) is { } prototype && OrdinaryWindows.Contains(prototype.ID);
 
     /// <summary>
     /// Whether this autonomous constructor can work on the wall from where it stands.

@@ -8,7 +8,7 @@ using Robust.Shared.Timing;
 namespace Content.Server._KS14.Flood.Npc.HTN.PrimitiveTasks.Operators;
 
 /// <summary>
-/// Converts a wall after <see cref="Duration"/> of uninterrupted in-range work. Timing is per NPC,
+/// Converts a wall or window after <see cref="Duration"/> of uninterrupted in-range work. Timing is per NPC,
 /// never on the shared operator prototype, and replanning cancels unfinished work.
 /// </summary>
 public sealed partial class KsFloodConvertWallOperator : HTNOperator
@@ -30,6 +30,12 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     /// </summary>
     [DataField(required: true)]
     public EntProtoId Replacement;
+
+    /// <summary>
+    /// What a window is replaced with.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId WindowReplacement;
 
     /// <summary>
     /// How long the work on a wall takes.
@@ -57,7 +63,8 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
         if (_gameTiming.CurTime < finishTime)
             return HTNOperatorStatus.Continuing;
 
-        return _wallConversionSystem.TryConvert(builderUid, wallUid, Replacement)
+        var replacement = _wallConversionSystem.IsOrdinaryWindow(wallUid) ? WindowReplacement : Replacement;
+        return _wallConversionSystem.TryConvert(builderUid, wallUid, replacement)
             ? HTNOperatorStatus.Finished
             : HTNOperatorStatus.Failed;
     }

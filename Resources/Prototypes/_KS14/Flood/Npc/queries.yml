@@ -61,6 +61,10 @@
   - !type:ComponentQuery
     components:
     - type: WallReplacementMarker
+  # Windows. The consideration below picks out the ordinary ones.
+  - !type:ComponentQuery
+    components:
+    - type: DeltaPressure
   considerations:
   - !type:KsFloodWallCon
     curve: !type:BoolCurve
