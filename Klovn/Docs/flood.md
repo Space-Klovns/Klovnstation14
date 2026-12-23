@@ -47,7 +47,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 - The hive is one shared state for the round: converted hosts, stage, population cap and the overseer's directive. A stage is reached by carpet or by conversions, whichever comes first, and is never lost.
 - Members speak on the chorus (the `KsFlood` radio channel) in their own language, and open **Hive status** for the numbers and directive.
 - The overseer stands on carpet and can look through a view that moves over connected carpet. While viewing, its abilities act at the view. Its body stays behind.
-- It can grow carpet and growths, spawn constructors and infectors, set the directive, and **Direct the hive** to send free AI forms to a floor tile or against a target. Pointing at an enemy also gives the order.
+- It can grow carpet and growths, spawn constructors and infectors, set the directive, and **Direct the hive** to send free AI forms to a floor tile or against a target: anything alive of a faction the Flood is hostile to, the same rule the free forms fight by. Pointing at such a target also gives the order.
 - Losing the overseer makes members recoil, then move slowly and lose the chorus until the hive recovers. After that a constructor may become the new overseer.
 
 ### Biomass and structures

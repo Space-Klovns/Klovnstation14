@@ -206,8 +206,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _factionSystem.GetNearbyHostiles((uid, null, null), range, _nearbyThreats);
         foreach (var targetUid in _nearbyThreats)
         {
-            if (_formSystem.IsLiving(targetUid) && !HasComp<KsFloodFormComponent>(targetUid) &&
-                !_containerSystem.IsEntityOrParentInContainer(targetUid) &&
+            if (IsEnemy(uid, targetUid) &&
                 _interactionSystem.InRangeUnobstructed(uid, targetUid, range))
                 return true;
         }
@@ -215,11 +214,17 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         return false;
     }
 
-    private bool IsVisibleThreat(Entity<KsFloodAssignmentComponent> entity, EntityUid targetUid)
+    /// <summary>
+    /// Whether a member of the hive fights something: alive, out in the open, no form, and of a hostile faction.
+    /// </summary>
+    public bool IsEnemy(EntityUid uid, EntityUid targetUid)
         => !TerminatingOrDeleted(targetUid) && _formSystem.IsLiving(targetUid) &&
            !HasComp<KsFloodFormComponent>(targetUid) &&
            !_containerSystem.IsEntityOrParentInContainer(targetUid) &&
-           _factionSystem.IsEntityHostile((entity.Owner, null, null), targetUid) &&
+           _factionSystem.IsEntityHostile((uid, null, null), targetUid);
+
+    private bool IsVisibleThreat(Entity<KsFloodAssignmentComponent> entity, EntityUid targetUid)
+        => IsEnemy(entity, targetUid) &&
            _lineOfSightSystem.InLineOfSight(_transformSystem.GetMapCoordinates(entity.Owner), _transformSystem.GetMapCoordinates(targetUid), entity.Comp.Radius);
 
     private void AssignFocus(Entity<KsFloodAssignmentComponent> entity, NPCBlackboard board)

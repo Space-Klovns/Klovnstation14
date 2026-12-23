@@ -418,6 +418,30 @@ public sealed class KsFloodOrderTest : GameTest
         return count;
     }
 
+    // Whatever the forms fight by themselves, humanoid or not, and nothing else.
+    [TestCase("MobCarp", true)]
+    [TestCase("MobMouse", false)]
+    public async Task OrderOnATileAttacksWhatFormsFight(string prototype, bool attacked)
+    {
+        var map = await CreateRoom(12, 5);
+        await Server.WaitAssertion(() =>
+        {
+            var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
+            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            SEntMan.System<NPCSystem>().SleepNPC(form);
+            var target = SSpawnAtPosition(prototype, At(map, 8, 2));
+
+            Rally(overseer, At(map, 8, 2));
+
+            var board = SComp<HTNComponent>(form).Blackboard;
+            Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
+            Assert.That(board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, SEntMan),
+                Is.EqualTo(attacked));
+            if (attacked)
+                Assert.That(targetUid, Is.EqualTo(target));
+        });
+    }
+
     // Mirrored, so that whichever side is looked up first cannot pass for the closest.
     [TestCase(1f)]
     [TestCase(-1f)]
