@@ -5,6 +5,7 @@ using Content.Shared._KS14.Flood.Infection;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs;
+using Content.Shared.Polymorph;
 using Content.Shared.Popups;
 
 namespace Content.Server._KS14.Flood.Infection;
@@ -21,6 +22,7 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFloodInfectorComponent> _infectorQuery = default!;
 
     public override void Update(float frameTime)
@@ -56,6 +58,18 @@ public sealed partial class KsFloodInfectorSystem : KsSharedFloodInfectorSystem
         if (_infectorQuery.TryComp(entity.Comp.Infector, out var infectorComponent) && infectorComponent.Host == entity.Owner &&
             LatchSystem.IsLatchedTo(entity.Comp.Infector, entity.Owner))
             StartFeeding((entity.Comp.Infector, infectorComponent), entity, args.NewMobState == MobState.Dead);
+    }
+
+    // The old body is put away on a paused map, and would take the infector with it.
+    [SubscribeLocalEvent]
+    private void OnHostPolymorphed(Entity<KsFloodHostComponent> entity, ref PolymorphedEvent args)
+    {
+        var infectorUid = entity.Comp.Infector;
+        if (!LatchSystem.IsLatchedTo(infectorUid, entity.Owner))
+            return;
+
+        LatchSystem.Detach(infectorUid);
+        _transformSystem.PlaceNextTo(infectorUid, args.NewEntity);
     }
 
     // Losing the component, and not only the entity, must release the host.

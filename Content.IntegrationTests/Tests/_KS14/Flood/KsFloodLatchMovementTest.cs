@@ -3,9 +3,11 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.Gravity;
+using Content.Server.Polymorph.Systems;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CCVar;
 using Content.Shared.Gravity;
+using Content.Shared.Polymorph;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -23,6 +25,7 @@ public sealed class KsFloodLatchMovementTest : GameTest
 
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Infector = "KsFloodInfector";
+    private readonly EntProtoId _mouse = "MobMouse";
 
     /// <summary>
     /// With mob pushing on, a host that was on the move when an infector latched onto it still comes to rest, and the
@@ -74,6 +77,35 @@ public sealed class KsFloodLatchMovementTest : GameTest
             AssertPinned(SEntMan, infector, host);
         });
         await Client.WaitAssertion(() => AssertPinned(CEntMan, ToClientUid(infector), ToClientUid(host)));
+    }
+
+    [Test]
+    public async Task APolymorphedHostLeavesItsInfectorBehind()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid host = default, infector = default, child = default;
+        await Server.WaitPost(() =>
+        {
+            host = SEntMan.SpawnAtPosition(Human, map.GridCoords);
+            infector = SEntMan.SpawnAtPosition(Infector, map.GridCoords);
+            SEntMan.System<KsFloodLatchSystem>().Attach(infector, host);
+        });
+        await Pair.RunTicksSync(2);
+        await Server.WaitPost(() => child = SEntMan.System<PolymorphSystem>()
+            .PolymorphEntity(host, new PolymorphConfiguration { Entity = _mouse })!.Value);
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            var transformComponent = SEntMan.GetComponent<TransformComponent>(infector);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(SEntMan.System<KsFloodLatchSystem>().IsLatched(infector), Is.False);
+                Assert.That(transformComponent.MapUid, Is.EqualTo(map.MapUid), "Left on the paused map.");
+                Assert.That(transformComponent.ParentUid,
+                    Is.EqualTo(SEntMan.GetComponent<TransformComponent>(child).ParentUid));
+                Assert.That(SEntMan.GetComponent<MetaDataComponent>(infector).EntityPaused, Is.False);
+            }
+        });
     }
 
     public static void AssertPinned(IEntityManager entityManager, EntityUid infectorUid, EntityUid hostUid)
