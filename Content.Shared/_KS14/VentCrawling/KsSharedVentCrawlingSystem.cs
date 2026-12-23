@@ -7,7 +7,9 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Tools.Systems;
 using Content.Shared.Verbs;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.VentCrawling;
@@ -24,6 +26,7 @@ public abstract partial class KsSharedVentCrawlingSystem : EntitySystem
     [Dependency] protected SharedTransformSystem TransformSystem = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -141,7 +144,7 @@ public abstract partial class KsSharedVentCrawlingSystem : EntitySystem
     /// <summary>
     /// Starts to climb out of the outlet they are at, or tells them why they cannot.
     /// </summary>
-    public virtual bool TryStartLeaving(Entity<KsVentCrawlingComponent?, KsVentMapComponent?> entity)
+    public bool TryStartLeaving(Entity<KsVentCrawlingComponent?, KsVentMapComponent?> entity)
     {
         if (!CrawlingQuery.Resolve(entity.Owner, ref entity.Comp1, logMissing: false) ||
             !MapQuery.Resolve(entity.Owner, ref entity.Comp2, logMissing: false) ||
@@ -160,7 +163,7 @@ public abstract partial class KsSharedVentCrawlingSystem : EntitySystem
             return false;
         }
 
-        return _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, entity, crawlerComponent.LeaveTime,
+        if (!_doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, entity, crawlerComponent.LeaveTime,
             new KsVentLeaveDoAfterEvent(), entity)
         {
             NeedHand = false,
@@ -169,8 +172,19 @@ public abstract partial class KsSharedVentCrawlingSystem : EntitySystem
             DuplicateCondition = DuplicateConditions.SameEvent,
             // Asking again leaves the climb under way instead of starting it over, so asking every tick still gets out.
             CancelDuplicate = false,
-        });
+        }))
+            return false;
+
+        // At the place, as nobody outside is sent what is played from inside the pipes.
+        _audioSystem.PlayPredicted(crawlerComponent.LeaveSound, GetCoordinatesAbove(entity), entity);
+        return true;
     }
+
+    /// <summary>
+    /// The place on the grid above someone who is in the pipes.
+    /// </summary>
+    public EntityCoordinates GetCoordinatesAbove(EntityUid uid)
+        => Transform(Transform(uid).ParentUid).Coordinates;
 
     protected bool CanEnter(Entity<KsVentCrawlerComponent> entity, EntityUid openingUid)
     {

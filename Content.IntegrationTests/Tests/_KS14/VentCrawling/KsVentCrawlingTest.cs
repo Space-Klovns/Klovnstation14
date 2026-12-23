@@ -22,6 +22,7 @@ using Robust.Client.Player;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared;
+using Robust.Shared.Audio.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
@@ -264,6 +265,23 @@ public sealed class KsVentCrawlingTest : GameTest
             Assert.That(route.Path, Is.EqualTo(Route.Path));
             var holder = CEntMan.GetComponent<TransformComponent>(CEntMan.GetComponent<TransformComponent>(clientUid).ParentUid);
             Assert.That(holder.LocalPosition.Y, Is.LessThan(RunLength), "the client does not move");
+        });
+    }
+
+    [Test]
+    public async Task ClimbingOutIsHeardWithoutWaitingForTheServer()
+    {
+        await SetUpVents();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid));
+        await Enter();
+        await Travel(_exitUid);
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var before = CEntMan.Count<AudioComponent>();
+            CEntMan.RaisePredictiveEvent(new KsVentLeaveEvent());
+            Assert.That(CEntMan.Count<AudioComponent>(), Is.EqualTo(before + 1), "the client waits for the server");
         });
     }
 

@@ -23,7 +23,7 @@ public sealed partial class KsVentUnattendedSystem : EntitySystem
         => RemCompDeferred<KsVentUnattendedComponent>(entity);
 
     [SubscribeLocalEvent]
-    private void OnTravellerShutdown(Entity<KsVentMapComponent> entity, ref ComponentShutdown args)
+    private void OnMapShutdown(Entity<KsVentMapComponent> entity, ref ComponentShutdown args)
         => RemCompDeferred<KsVentUnattendedComponent>(entity);
 
     public override void Update(float frameTime)

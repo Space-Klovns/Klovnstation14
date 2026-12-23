@@ -7,7 +7,6 @@ using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Physics;
 using Content.Shared.Tools.Systems;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -23,7 +22,6 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
     [Dependency] private KsVentTopologySystem _topologySystem = default!;
     [Dependency] private NodeContainerSystem _nodeContainerSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsVentTravellerComponent> _travellerQuery = default!;
@@ -94,23 +92,6 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
     /// </summary>
     public void Eject(EntityUid uid)
         => RemComp<KsVentTravellerComponent>(uid);
-
-    public override bool TryStartLeaving(Entity<KsVentCrawlingComponent?, KsVentMapComponent?> entity)
-    {
-        if (!base.TryStartLeaving(entity))
-            return false;
-
-        // At the place, as nobody outside is sent what is played from inside the pipes.
-        if (CrawlerQuery.TryComp(entity, out var crawlerComponent))
-            _audioSystem.PlayPvs(crawlerComponent.LeaveSound, GetCoordinatesAbove(entity));
-        return true;
-    }
-
-    /// <summary>
-    /// The place on the grid above someone who is in the pipes.
-    /// </summary>
-    public EntityCoordinates GetCoordinatesAbove(EntityUid uid)
-        => Transform(Transform(uid).ParentUid).Coordinates;
 
     protected override void FinishEntering(Entity<KsVentCrawlerComponent> entity, EntityUid openingUid)
         => TryEnter(entity, openingUid);
