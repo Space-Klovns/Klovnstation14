@@ -5,26 +5,33 @@
   suffix: Infector
   description: A quivering knot of tendrils hunting for a body to claim.
   components:
+  # The art fills the lower half of its frame, so each layer is raised to put the sac on the hitbox. On the layers, as
+  # a melee lunge puts the offset of the sprite as a whole back to zero.
   - type: Sprite
     sprite: _KS14/Flood/infector.rsi
     layers:
     - state: static
       map:
       - "enum.DamageStateVisualLayers.Base"
+      offset: "0,0.28125"
     - state: static
       map:
       - swarmSecond
-      offset: "0.25,-0.1875"
+      offset: "0.25,0.09375"
       visible: false
     - state: static
       map:
       - swarmThird
-      offset: "-0.25,-0.1875"
+      offset: "-0.25,0.09375"
       visible: false
     - state: static
       map:
       - swarmFourth
-      offset: "0.25,0.1875"
+      offset: "0.25,0.46875"
+      visible: false
+    - map:
+      - "enum.FireVisualLayers.Fire"
+      offset: "0,0.28125"
       visible: false
   - type: DamageStateVisuals
     states:
