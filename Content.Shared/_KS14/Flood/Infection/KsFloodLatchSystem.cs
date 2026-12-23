@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Alert;
 using Content.Shared.Movement.Events;
@@ -31,6 +32,11 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
     [Dependency] private EntityQuery<PullableComponent> _pullableQuery = default!;
 
     private static readonly ProtoId<AlertPrototype> LatchedAlert = "KsFloodLatched";
+
+    /// <summary>
+    /// Where on a body an attached infector sits.
+    /// </summary>
+    public static readonly Vector2 Offset = new(0f, 0.1f);
 
     /// <summary>
     /// Whether the infector is attached to anything.
@@ -72,7 +78,7 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         // Moved before the component is added, as a latched infector that changes parent comes off.
         var latchedComponent = Factory.GetComponent<KsFloodLatchedComponent>();
         latchedComponent.Host = hostUid;
-        _transformSystem.SetCoordinates(infectorUid, new EntityCoordinates(hostUid, latchedComponent.Offset));
+        _transformSystem.SetCoordinates(infectorUid, new EntityCoordinates(hostUid, Offset));
         AddComp(infectorUid, latchedComponent, overwrite: true);
         Dirty(infectorUid, latchedComponent);
 
@@ -101,10 +107,10 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         {
             if (latchedComponent.LifeStage > ComponentLifeStage.Running ||
                 transformComponent.ParentUid != latchedComponent.Host ||
-                transformComponent.LocalPosition.EqualsApprox(latchedComponent.Offset))
+                transformComponent.LocalPosition.EqualsApprox(Offset))
                 continue;
 
-            _transformSystem.SetLocalPosition(uid, latchedComponent.Offset, transformComponent);
+            _transformSystem.SetLocalPosition(uid, Offset, transformComponent);
             _physicsSystem.ResetDynamics(uid, physicsComponent);
         }
     }

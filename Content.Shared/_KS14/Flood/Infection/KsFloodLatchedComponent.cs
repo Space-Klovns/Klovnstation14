@@ -1,4 +1,3 @@
-using System.Numerics;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Flood.Infection;
@@ -15,10 +14,4 @@ public sealed partial class KsFloodLatchedComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public EntityUid Host;
-
-    /// <summary>
-    /// Where on the body it sits.
-    /// </summary>
-    [DataField]
-    public Vector2 Offset = new(0f, 0.1f);
 }

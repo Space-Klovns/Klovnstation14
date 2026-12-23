@@ -115,7 +115,7 @@ public sealed class KsFloodLatchMovementTest : GameTest
         {
             Assert.That(transformComponent.ParentUid, Is.EqualTo(hostUid), "The infector came off its host.");
             Assert.That(transformComponent.LocalPosition.EqualsApprox(
-                entityManager.GetComponent<KsFloodLatchedComponent>(infectorUid).Offset), Is.True,
+                KsFloodLatchSystem.Offset), Is.True,
                 "The infector moved on its host.");
             Assert.That(entityManager.GetComponent<PhysicsComponent>(infectorUid).LinearVelocity.Length(),
                 Is.LessThan(0.01f), "The infector is moving.");
