@@ -631,12 +631,17 @@ namespace Content.Shared.Interaction
         ///         planet it goes on from the opposite edge where it leaves by one, each stretch cast where it really lies:
         ///         past an edge stand only stand-ins for what is solid just across it, which are left out.
         /// </summary>
+        /// <param name="firstHitOnly">
+        ///     Stop at the first hit found, for a caller that only asks whether there is one: <paramref name="distance"/>
+        ///         is then not that of the nearest.
+        /// </param>
         private bool KsTryGetFirstHit(MapId mapId,
             System.Numerics.Vector2 from,
             System.Numerics.Vector2 translation,
             int collisionMask,
             Ignored predicate,
-            out float distance)
+            out float distance,
+            bool firstHitOnly = false)
         {
             distance = 0f;
             _ksPlanetWrap.SplitAcross(mapId, from, from + translation, _ksWrapPieces);
@@ -656,7 +661,7 @@ namespace Content.Shared.Interaction
                 var ray = new CollisionRay(start, (end - start) / length, collisionMask);
                 var nearest = float.MaxValue;
 
-                foreach (var hit in _broadphase.IntersectRayWithPredicate(mapId, ray, length, ignored, false))
+                foreach (var hit in _broadphase.IntersectRayWithPredicate(mapId, ray, length, ignored, returnOnFirstHit: firstHitOnly))
                 {
                     nearest = MathF.Min(nearest, hit.Distance);
                 }
@@ -776,7 +781,7 @@ namespace Content.Shared.Interaction
 
             return rayResults.Count == 0;
             */
-            return !KsTryGetFirstHit(origin.MapId, origin.Position, dir.Normalized() * length, (int) collisionMask, predicate, out _);
+            return !KsTryGetFirstHit(origin.MapId, origin.Position, dir.Normalized() * length, (int) collisionMask, predicate, out _, firstHitOnly: true);
             // KS14 End
         }
 
