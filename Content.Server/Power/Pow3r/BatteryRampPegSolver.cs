@@ -39,7 +39,7 @@ namespace Content.Server.Power.Pow3r
             ClearLoadsAndSupplies(state);
 
             state.GroupedNets ??= GroupByNetworkDepth(state);
-            DebugTools.Assert(state.GroupedNets.Select(x => x.Count).Sum() == state.Networks.Count);
+            DebugTools.Assert(state.GroupedNets.Select(x => x.Count).Sum() + state.Networks.Values.Count(KsIsEmpty /* KS14: empty networks aren't grouped */) == state.Networks.Count);
             _networkJob.State = state;
             _networkJob.FrameTime = frameTime;
 #if DEBUG
@@ -444,17 +444,41 @@ namespace Content.Server.Power.Pow3r
 
             network.Height = 1 + height;
 
-            if (network.Height >= groupedNetworks.Count)
-                groupedNetworks.Add(new() { network });
-            else
-                groupedNetworks[network.Height].Add(network);
+            // KS14 start: a network with no members is never solved, which on a station is nearly all of them. All
+            // solving one does is zero these, and gaining a member means a regroup.
+            if (KsIsEmpty(network))
+            {
+                network.LastCombinedLoad = 0;
+                network.LastCombinedSupply = 0;
+                network.LastCombinedMaxSupply = 0;
+                return;
+            }
+
+            // A skipped network can leave a gap below this one's layer.
+            while (groupedNetworks.Count <= network.Height)
+            {
+                groupedNetworks.Add(new());
+            }
+
+            groupedNetworks[network.Height].Add(network);
+            // KS14 end
         }
+
+        // KS14 start
+        private static bool KsIsEmpty(Network network)
+        {
+            return network.Loads.Count == 0
+                   && network.Supplies.Count == 0
+                   && network.BatteryLoads.Count == 0
+                   && network.BatterySupplies.Count == 0;
+        }
+        // KS14 end
 
         #region Jobs
 
         private record struct UpdateNetworkJob : IParallelRobustJob
         {
-            public int BatchSize => 64; // KS14: 4 -> 64, a work item per 4 networks cost more than solving them
+            public int BatchSize => 256; // KS14: 4 -> 256, waking threads for a few hundred networks costs more than solving them
 
             public BatteryRampPegSolver Solver;
             public PowerState State;
