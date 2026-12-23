@@ -61,6 +61,7 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId ReinforcedBuildAction = "KsFloodActionReinforcedWall";
     private readonly ProtoId<HTNCompoundPrototype> _constructorAssault = "KsFloodConstructorAssault";
     private static readonly EntProtoId Grille = "Grille";
+    private static readonly EntProtoId Pane = "WindowDirectional";
 
     private const string WindowRollCooldown = "KsFloodWindowRoll";
 
@@ -487,6 +488,89 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
                 .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
         });
+    }
+
+    [Test]
+    public async Task ConstructorPassesOverAWallOnAnotherGrid()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid reachable = default;
+        await Server.WaitAssertion(() =>
+        {
+            // A second grid docked to the room's edge, with a wall nearer than the room's own.
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var otherGrid = mapSystem.CreateGridEntity(map.MapId);
+            mapSystem.SetTile(otherGrid, Vector2i.Zero, map.Tile.Tile);
+            var transformSystem = SEntMan.System<SharedTransformSystem>();
+            transformSystem.SetWorldPosition(otherGrid, transformSystem.ToWorldPosition(At(map, 7, 2)) - new Vector2(0.5f, 0.5f));
+            var elsewhere = SSpawnAtPosition(OrdinaryWall, mapSystem.GridTileToLocal(otherGrid, otherGrid.Comp, Vector2i.Zero));
+
+            var constructor = SSpawnAtPosition(Constructor, At(map, 6, 2));
+            reachable = SSpawnAtPosition(OrdinaryWall, At(map, 2, 2));
+            Assert.That(Distance(constructor, elsewhere), Is.LessThan(Distance(constructor, reachable)));
+            Assert.That(SEntMan.System<NPCUtilitySystem>()
+                    .GetEntities(SComp<HTNComponent>(constructor).Blackboard, "KsFloodConvertibleWalls").GetHighest(),
+                Is.EqualTo(reachable), "It chose a wall on another grid.");
+        });
+
+        await AssertConverts(reachable);
+    }
+
+    [Test]
+    public async Task ConstructorGivesUpOnAWallItCannotTouch()
+    {
+        var map = await CreateRoom(7, 5);
+        EntityUid reachable = default;
+        await Server.WaitPost(() =>
+        {
+            // Within reach and in plain sight, but behind the pane on the constructor's own tile.
+            SSpawnAtPosition(Constructor, At(map, 4, 2));
+            var pane = SSpawnAtPosition(Pane, At(map, 4, 2));
+            SEntMan.System<SharedTransformSystem>().SetLocalRotation(pane, Direction.East.ToAngle());
+            SSpawnAtPosition(OrdinaryWall, At(map, 5, 2));
+            reachable = SSpawnAtPosition(OrdinaryWall, At(map, 1, 2));
+        });
+
+        await AssertConverts(reachable);
+    }
+
+    [Test]
+    public async Task ConstructorGivesUpOnAWallItHasNoWayTo()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid constructor = default;
+        EntityUid unreachable = default;
+        EntityUid reachable = default;
+        await Server.WaitPost(() =>
+        {
+            // The nearer wall is in plain sight across a gap in the floor.
+            map.Grid.Comp.CanSplit = false;
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = 7; x < 10; x++)
+            for (var y = 0; y < 5; y++)
+                mapSystem.SetTile(map.Grid, new Vector2i(x, y), Tile.Empty);
+
+            constructor = SSpawnAtPosition(Constructor, At(map, 6, 2));
+            unreachable = SSpawnAtPosition(OrdinaryWall, At(map, 10, 2));
+            reachable = SSpawnAtPosition(OrdinaryWall, At(map, 1, 2));
+        });
+
+        // Only while the unreachable one is still the nearer: wandering off can make the other one nearest by chance.
+        bool PassesOverNearerWall() => Distance(constructor, unreachable) < Distance(constructor, reachable) &&
+            SEntMan.System<NPCUtilitySystem>()
+                .GetEntities(SComp<HTNComponent>(constructor).Blackboard, "KsFloodConvertibleWalls").GetHighest() == reachable;
+
+        var passedOver = false;
+        await RunUntil(Server.Timing.TickRate * 20, () => passedOver |= PassesOverNearerWall());
+        await Server.WaitAssertion(() =>
+            Assert.That(passedOver, Is.True, "It kept choosing the wall it has no way to."));
+    }
+
+    private async Task AssertConverts(EntityUid wall)
+    {
+        await RunUntil(Server.Timing.TickRate * 40, () => SEntMan.Deleted(wall));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.Deleted(wall), Is.True, "It never turned to the wall it could convert."));
     }
 
     [Test]

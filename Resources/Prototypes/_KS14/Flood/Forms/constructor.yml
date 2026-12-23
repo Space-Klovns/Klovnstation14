@@ -56,6 +56,7 @@
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder
     recovery: 2
+  - type: KsFloodWallConverter
   - type: KsFloodAutoBuilder
     carpetLaying:
       interval: 20

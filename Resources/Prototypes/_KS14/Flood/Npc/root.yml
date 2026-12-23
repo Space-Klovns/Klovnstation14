@@ -159,6 +159,16 @@
         replacement: KsFloodWall
         windowReplacement: KsFloodWindow
         reinforcedReplacement: KsFloodReinforcedWall
+  # There is no way to the best one: ignore it for a while, so the next search finds another.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodConvertibleWalls
+        key: FloodWallTarget
+        keyCoordinates: FloodWallCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodIgnoreWallOperator
+        targetKey: FloodWallTarget
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound
