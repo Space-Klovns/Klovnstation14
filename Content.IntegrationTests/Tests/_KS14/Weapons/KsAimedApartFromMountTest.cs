@@ -92,7 +92,7 @@ public sealed class KsAimedApartFromMountTest : GameTest
         foreach (var uid in crossed)
             results.Add(new RayCastResults(1f, Vector2.Zero, uid));
 
-        var ev = new KsModifyHitscanTargetsEvent(target, results);
+        var ev = new KsModifyHitscanTargetsEvent(EntityUid.Invalid, target, results);
         SEntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
 
         var hits = new HashSet<EntityUid>();
