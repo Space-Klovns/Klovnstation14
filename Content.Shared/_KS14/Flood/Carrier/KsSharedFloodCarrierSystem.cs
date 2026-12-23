@@ -1,4 +1,6 @@
+using System.Linq;
 using Content.Shared._KS14.Flood.Forms;
+using Content.Shared.ActionBlocker;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Weapons.Melee.Events;
 
@@ -12,6 +14,7 @@ public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
 {
     [Dependency] protected MobStateSystem MobStateSystem = default!;
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
+    [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
 
     [SubscribeLocalEvent]
     private void OnRuptureAction(Entity<KsFloodCarrierComponent> entity, ref KsFloodRuptureActionEvent args)
@@ -29,6 +32,10 @@ public abstract partial class KsSharedFloodCarrierSystem : EntitySystem
     {
         if (!args.IsHit || args.Handled || args.User != entity.Owner || args.HitEntities.Count == 0 ||
             !_formSystem.IsLiving(entity.Owner))
+            return;
+
+        // A wide swing reaches here before anyone is asked whether they may be attacked.
+        if (!args.HitEntities.Any(targetUid => _actionBlockerSystem.CanAttack(entity.Owner, targetUid)))
             return;
 
         args.Handled = true;

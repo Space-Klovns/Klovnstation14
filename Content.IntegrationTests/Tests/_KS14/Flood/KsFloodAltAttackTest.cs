@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Client.Weapons.Melee;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Weapons.Melee;
+using Content.Shared._KS14.Flood.Carrier;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
 using Content.Shared.CombatMode.Pacification;
@@ -129,6 +130,30 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
             () => Assert.That(Damage(near) - damage, Is.GreaterThan(5f), "Clicking someone out of reach did not swing."));
     }
 
+    [Test]
+    public async Task ClickingAPersonBehindAWindowSwings()
+    {
+        EntityUid window = default;
+        EntityUid human = default;
+        var side = new Vector2(1f, 0f);
+        await Server.WaitPost(() =>
+        {
+            // A pane along the edge of the player's tile, facing the person.
+            window = SpawnAt("WindowDirectional", Vector2.Zero);
+            Transform.SetLocalRotation(window, Robust.Shared.Maths.Angle.FromDegrees(90));
+            human = SpawnAt("MobHuman", side);
+        });
+        await EnterCombat();
+
+        var damage = 0f;
+        await Server.WaitPost(() => damage = Damage(window));
+        await AltAttack(human, side);
+
+        // A shove would do nothing at all, while a swing lands on the glass.
+        await Server.WaitAssertion(
+            () => Assert.That(Damage(window), Is.GreaterThan(damage), "Clicking someone behind a window did not swing."));
+    }
+
     /// <remarks>
     /// More kin than a swing may hit stand in the part of the arc that is looked at first.
     /// </remarks>
@@ -241,5 +266,39 @@ public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
 
         await Server.WaitAssertion(
             () => Assert.That(SEntMan.GetComponent<KsFloodInfectorComponent>(SPlayer).Host, Is.Null));
+    }
+}
+
+/// <summary>
+/// A carrier's wide swing ruptures it, unless it may attack nobody it passes over.
+/// </summary>
+[TestOf(typeof(KsSharedFloodCarrierSystem))]
+public sealed class KsFloodCarrierSwingTest : KsFloodActionTest
+{
+    protected override string PlayerPrototype => "KsFloodCarrier";
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ASwingRupturesOnlyACarrierThatMayAttack(bool pacified)
+    {
+        var aim = new Vector2(1.2f, 0f);
+        await Server.WaitPost(() =>
+        {
+            SEntMan.SpawnAtPosition("MobHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(aim));
+            if (pacified)
+                SEntMan.AddComponent<PacifiedComponent>(SPlayer);
+
+            SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(SPlayer, true);
+        });
+        await RunTicks(Server.Timing.TickRate);
+
+        await Client.WaitPost(() => CEntMan.System<MeleeWeaponSystem>().KsShoveOrSwing(
+            (CPlayer, CEntMan.GetComponent<KsShoveOrSwingComponent>(CPlayer)),
+            null,
+            CEntMan.GetComponent<TransformComponent>(CPlayer).Coordinates.Offset(aim),
+            CEntMan.GetComponent<MeleeWeaponComponent>(CPlayer)));
+        await RunTicks(10);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(SPlayer), Is.EqualTo(pacified)));
     }
 }
