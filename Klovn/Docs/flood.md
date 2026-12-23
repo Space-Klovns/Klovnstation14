@@ -113,7 +113,7 @@ Abilities, latching, view movement, building, the directive and vent travel are 
 
 ### Prototypes, text and art
 
-- `Resources/Prototypes/_KS14/Flood/` is split by the same features. Its `Partials` add to upstream prototypes: hostile factions, monkeys' converted form and target queries. Vent openings are added by `_KS14/VentCrawling/Partials`.
+- `Resources/Prototypes/_KS14/Flood/` is split by the same features, plus `Effects` for its sounds, particles, impact material and spores. Its `Partials` add to upstream prototypes: hostile factions, monkeys' converted form and target queries. Vent openings are added by `_KS14/VentCrawling/Partials`.
 - Text is in `Resources/Locale/{en-US,ru-RU}/_KS14/flood/` and `vent-crawling/`.
 - Sprites are in `Resources/Textures/_KS14/Flood/`, sounds in `Resources/Audio/_KS14/Flood/`.
 - The on-fire sprites (`onfire.rsi`, `onfire_juggernaut.rsi`) are generated from the body sprites by `Tools/_KS14/generate_flood_fire.py`. Rerun it after changing a body sprite, and add an entry to its `MOBS` for a new mob. The big flames show above the mob's fire stack threshold.
