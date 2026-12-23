@@ -237,6 +237,7 @@ public abstract partial class SharedPuddleSystem : EntitySystem
         // Ensure we actually have the component
         EnsureComp<TileFrictionModifierComponent>(entity);
         EnsureComp<SlipperyComponent>(entity, out var slipComp);
+        var ksSlipBefore = KsSlipState(slipComp); // KS14: this runs on every change of the puddle, only dirty when these move
 
         // This is the base amount of reagent needed before a puddle can be considered slippery. Is defined based on
         // the sprite threshold for a puddle larger than 5 pixels.
@@ -266,7 +267,8 @@ public abstract partial class SharedPuddleSystem : EntitySystem
             _tile.SetModifier(entity, 1f);
             slipComp.SlipData.SlipFriction = 1f;
             slipComp.AffectsSliding = false;
-            Dirty(entity, slipComp);
+            if (ksSlipBefore != KsSlipState(slipComp)) // KS14
+                Dirty(entity, slipComp);
             return;
         }
 
@@ -321,8 +323,18 @@ public abstract partial class SharedPuddleSystem : EntitySystem
         slipComp.SlipData.SlipFriction = (float)(puddleFriction / solution.Volume);
         _tile.SetModifier(entity, slipComp.SlipData.SlipFriction);
 
-        Dirty(entity, slipComp);
+        if (ksSlipBefore != KsSlipState(slipComp)) // KS14
+            Dirty(entity, slipComp);
     }
+
+    // KS14 start: everything UpdateSlip writes
+    private static (bool, float, float, TimeSpan, TimeSpan, bool, float) KsSlipState(SlipperyComponent component)
+    {
+        var data = component.SlipData;
+        return (component.AffectsSliding, data.RequiredSlipSpeed, data.LaunchForwardsMultiplier, data.StunTime,
+            data.KnockdownTime, data.SuperSlippery, data.SlipFriction);
+    }
+    // KS14 end
 
     private void UpdateSlow(EntityUid uid, Solution solution)
     {
