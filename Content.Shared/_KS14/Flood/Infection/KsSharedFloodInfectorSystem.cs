@@ -229,7 +229,7 @@ public abstract partial class KsSharedFloodInfectorSystem : EntitySystem
             recordReplay: true, PopupType.MediumCaution);
 
         // A flash is not matched up, so the server leaves out whoever predicted it.
-        _colorFlashSystem.RaiseEffect(Color.Red, [hostUid],
+        _colorFlashSystem.RaiseEffect(Color.Red, new List<EntityUid> { hostUid },
             Filter.Pvs(hostUid, entityManager: EntityManager).RemovePlayerByAttachedEntity(infectorUid));
     }
 
