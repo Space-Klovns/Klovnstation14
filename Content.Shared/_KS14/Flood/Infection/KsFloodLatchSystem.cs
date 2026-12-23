@@ -5,14 +5,9 @@ using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Events;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Movement.Systems;
-using Content.Shared.Projectiles;
-using Content.Shared.Standing;
 using Content.Shared.Pulling.Events;
-using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Map;
-using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
-using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -30,13 +25,10 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private PullingSystem _pullingSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
-    [Dependency] private StandingStateSystem _standingStateSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<KsFloodLatchedComponent> _latchedQuery = default!;
     [Dependency] private EntityQuery<PullableComponent> _pullableQuery = default!;
-    [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
-    [Dependency] private EntityQuery<TargetedProjectileComponent> _targetedQuery = default!;
 
     private static readonly ProtoId<AlertPrototype> LatchedAlert = "KsFloodLatched";
 
@@ -97,21 +89,6 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         // Everything else follows from the shutdown, so that no way off skips it.
         if (IsLatched(infectorUid))
             RemComp<KsFloodLatchedComponent>(infectorUid);
-    }
-
-    /// <summary>
-    /// Drops from a ray's hits the body that the shot is not meant for: the host of an infector aimed at, or an
-    /// infector not aimed at whose host stands.
-    /// </summary>
-    public void RemoveSparedHits(List<RayCastResults> results, EntityUid? targetUid)
-        => results.RemoveAll(hit => IsSpared(hit.HitEntity, targetUid));
-
-    private bool IsSpared(EntityUid hitUid, EntityUid? targetUid)
-    {
-        if (_hostQuery.TryComp(hitUid, out var hostComponent))
-            return targetUid != null && hostComponent.Infector == targetUid;
-
-        return IsLatched(hitUid) && targetUid != hitUid && !_standingStateSystem.IsDown(_latchedQuery.Comp(hitUid).Host);
     }
 
     // Nothing may carry an infector off its host, such as an explosion's push.
@@ -212,21 +189,6 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMobCollide(Entity<KsFloodLatchedComponent> entity, ref AttemptMobCollideEvent args)
         => args.Cancelled = true;
-
-    [SubscribeLocalEvent]
-    private void OnHostPreventCollide(Entity<KsFloodHostComponent> entity, ref PreventCollideEvent args)
-        => SpareFromProjectile(ref args);
-
-    [SubscribeLocalEvent]
-    private void OnPreventCollide(Entity<KsFloodLatchedComponent> entity, ref PreventCollideEvent args)
-        => SpareFromProjectile(ref args);
-
-    private void SpareFromProjectile(ref PreventCollideEvent args)
-    {
-        if (!args.Cancelled && _projectileQuery.HasComp(args.OtherEntity) &&
-            IsSpared(args.OurEntity, _targetedQuery.CompOrNull(args.OtherEntity)?.Target))
-            args.Cancelled = true;
-    }
 
     #endregion
 }

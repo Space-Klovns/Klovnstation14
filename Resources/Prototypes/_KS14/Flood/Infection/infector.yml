@@ -93,6 +93,7 @@
         2.5
       FloodLatchWait: !type:Single
         0.5
+  - type: KsAimedApartFromMount
   - type: ActionGrant
     actions:
     - KsFloodActionReanimate

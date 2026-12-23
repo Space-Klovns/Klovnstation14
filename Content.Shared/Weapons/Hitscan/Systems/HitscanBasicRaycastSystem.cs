@@ -31,7 +31,6 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private Content.Shared._KS14.Vehicle.KsRiderProjectileSystem _ksRiderProjectileSystem = default!; // KS14
-    [Dependency] private Content.Shared._KS14.Flood.Infection.KsFloodLatchSystem _ksFloodLatchSystem = default!; // KS14
     [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [Dependency] private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery = default!;
@@ -72,7 +71,8 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             rayCastResults.RemoveAll(hit => hit.HitEntity == ksShooterVehicleUid);
         var ksTargetUid = args.Target; // KS14: a shot aimed at a rider passes the hull it rides
         rayCastResults.RemoveAll(hit => _ksRiderProjectileSystem.IsRiddenBy(hit.HitEntity, ksTargetUid)); // KS14
-        _ksFloodLatchSystem.RemoveSparedHits(rayCastResults, args.Target); // KS14: a shot aimed at a latched infector passes its host, and one that isn't passes the infector
+        var ksTargetsEv = new _KS14.Weapons.Hitscan.KsModifyHitscanTargetsEvent(args.Target, rayCastResults); // KS14: anything else the shot passes through
+        RaiseLocalEvent(ref ksTargetsEv); // KS14
         // KS14 end
 
         var target = args.Target;

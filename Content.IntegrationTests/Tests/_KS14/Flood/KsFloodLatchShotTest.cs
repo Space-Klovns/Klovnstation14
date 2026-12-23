@@ -3,6 +3,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Flood.Infection;
+using Content.Shared._KS14.Weapons.AimedApart;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
@@ -21,7 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 /// Which of an infector and its standing host a shot through both of them hits.
 /// </summary>
 [TestFixture]
-[TestOf(typeof(KsFloodLatchSystem))]
+[TestOf(typeof(KsAimedApartFromMountSystem))]
 public sealed class KsFloodLatchShotTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };

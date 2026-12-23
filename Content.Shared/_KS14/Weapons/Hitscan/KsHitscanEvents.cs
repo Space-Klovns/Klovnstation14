@@ -37,3 +37,12 @@ public record struct KsModifyHitscanRaycastResultsEvent(
     float MaxDistance,
     int CollisionMask,
     List<RayCastResults> Results);
+
+/// <summary>
+///     Broadcast on both sides for a hitscan shot, after every correction to its ray and before what it hits is picked
+///         from <see cref="Results"/>. Pure: handlers only remove from <see cref="Results"/> what the shot passes through.
+/// </summary>
+/// <param name="Target">What the shot is aimed at, if anything.</param>
+/// <param name="Results">What the ray crosses, nearest first.</param>
+[ByRefEvent]
+public readonly record struct KsModifyHitscanTargetsEvent(EntityUid? Target, List<RayCastResults> Results);
