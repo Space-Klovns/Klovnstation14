@@ -26,6 +26,7 @@
       path: /Audio/_KS14/Flood/bite.ogg
       params:
         variation: 0.125
+  - type: KsFloodKin
   - type: KsFloodHiveStatus
   - type: GuideHelp
     guides:
