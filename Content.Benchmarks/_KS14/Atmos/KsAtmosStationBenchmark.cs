@@ -18,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Random;
 using Robust.Shared.Utility;
 
 namespace Content.Benchmarks._KS14.Atmos;
@@ -70,6 +71,8 @@ public class KsAtmosStationBenchmark
 
         server.WaitPost(() =>
         {
+            // Random spawns on the map would otherwise change how much there is to do from one run to the next.
+            server.ResolveDependency<IRobustRandom>().SetSeed(1);
             var options = DeserializationOptions.Default with { InitializeMaps = true };
             if (!entityManager.System<MapLoaderSystem>().TryLoadMap(new ResPath(MapPath), out _, out _, options))
                 throw new Exception("Map load failed");
