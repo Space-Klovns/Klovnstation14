@@ -52,7 +52,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
 
     // how often to recheck possible targets (prevents calling expensive
     // check logic each update)
-    private const float TargetRecheckInterval = 0.25f;
+    private const float TargetRecheckInterval = 0.05f; // KS14: 0.25 -> 0.05, highlights trailed the mouse
 
     // if a drag ends up being cancelled and it has been under this
     // amount of time since the mousedown, we will "replay" the original
@@ -104,6 +104,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
 
     private readonly HashSet<SpriteComponent> _highlightedSprites = new();
     private readonly HashSet<SpriteComponent> _nextHighlightedSprites = new();
+    private readonly HashSet<EntityUid> _targetCandidates = new(); // KS14
 
     public override void Initialize()
     {
@@ -291,7 +292,7 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
         if (_targetRecheckTime > TargetRecheckInterval)
         {
             HighlightTargets();
-            _targetRecheckTime -= TargetRecheckInterval;
+            _targetRecheckTime = 0f; // KS14: was -= interval, which repeats every frame after a hitch
         }
 
         return true;
@@ -432,7 +433,11 @@ public sealed partial class DragDropSystem : SharedDragDropSystem
         var expansion = new Vector2(1.5f, 1.5f);
 
         var bounds = new Box2(mousePos.Position - expansion, mousePos.Position + expansion);
-        var pvsEntities = _lookup.GetEntitiesIntersecting(mousePos.MapId, bounds);
+        // KS14 start: reused set
+        var pvsEntities = _targetCandidates;
+        pvsEntities.Clear();
+        _lookup.GetEntitiesIntersecting(mousePos.MapId, bounds, pvsEntities);
+        // KS14 end
 
         foreach (var entity in pvsEntities)
         {

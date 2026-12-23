@@ -13,6 +13,7 @@ public sealed partial class HandheldGpsStatusControl : Control
     private readonly Entity<HandheldGPSComponent> _parent;
     private readonly RichTextLabel _label;
     private float _updateDif;
+    private Vector2i? _shownPosition; // KS14
     private readonly IEntityManager _entMan;
     private readonly SharedTransformSystem _transform;
 
@@ -41,7 +42,7 @@ public sealed partial class HandheldGpsStatusControl : Control
         if (_updateDif < _parent.Comp.UpdateRate)
             return;
 
-        _updateDif -= _parent.Comp.UpdateRate;
+        _updateDif = 0f; // KS14: was -= UpdateRate, which repeats every frame after a hitch
 
         UpdateGpsDetails();
     }
@@ -49,13 +50,21 @@ public sealed partial class HandheldGpsStatusControl : Control
     private void UpdateGpsDetails()
     {
         var posText = "Error";
+        Vector2i? shown = null; // KS14
         if (_entMan.TryGetComponent(_parent, out TransformComponent? transComp))
         {
             var pos = _transform.GetMapCoordinates(_parent.Owner, xform: transComp);
             var x = (int)pos.X;
             var y = (int)pos.Y;
+            // KS14 start: relaying out the label is wasted while the numbers are the same
+            shown = new Vector2i(x, y);
+            if (shown == _shownPosition)
+                return;
+            // KS14 end
             posText = $"({x}, {y})";
         }
+
+        _shownPosition = shown; // KS14
         _label.SetMarkup(Loc.GetString("handheld-gps-coordinates-title", ("coordinates", posText)));
     }
 }
