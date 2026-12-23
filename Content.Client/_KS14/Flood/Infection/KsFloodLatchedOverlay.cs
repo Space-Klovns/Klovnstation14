@@ -33,6 +33,12 @@ public sealed partial class KsFloodLatchedOverlay : Overlay
         _shader = _prototypeManager.Index(CircleMaskShader).InstanceUnique();
     }
 
+    protected override void DisposeBehavior()
+    {
+        base.DisposeBehavior();
+        _shader.Dispose();
+    }
+
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
         if (Content.Client._KS14.Portal.KsPortalRenderSystem.PassActive ||
