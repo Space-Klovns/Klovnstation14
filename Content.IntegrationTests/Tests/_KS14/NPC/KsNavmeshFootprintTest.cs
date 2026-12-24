@@ -5,8 +5,10 @@ using System.Numerics;
 using System.Threading;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.GameTicking;
+using Content.Server.NPC.Systems;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Maps;
+using Content.Shared.NPC;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -27,6 +29,103 @@ public sealed class KsNavmeshFootprintTest : GameTest
 
     private static readonly EntProtoId TankWreck = "KsCrewVehicleTankWreck";
     private static readonly EntProtoId HumveeWreck = "KsCrewVehicleHumveeWreck";
+
+    private const string Walker = "KsFootprintTestWalker";
+    private const string ParkedVehicle = "KsFootprintTestVehicle";
+
+    /// <summary>
+    ///     A vehicle thin enough to stand between an NPC and a goal near enough to walk straight at, and long enough to be
+    ///         in the way.
+    /// </summary>
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: MobHuman
+  id: KsFootprintTestWalker
+
+- type: entity
+  id: KsFootprintTestVehicle
+  components:
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: '-0.15,-1.2,0.15,1.2'
+        density: 200
+        mask:
+        - MobMask
+        layer:
+        - MidImpassable
+  - type: Vehicle
+";
+
+    /// <summary>
+    ///     A parked vehicle is not anchored, but the navmesh blocks it: an NPC near enough to its goal to walk straight at it
+    ///         goes round the vehicle all the same.
+    /// </summary>
+    [Test]
+    public async Task TestNoStraightWalkThroughAParkedVehicle()
+    {
+        var steeringSystem = SEntMan.System<NPCSteeringSystem>();
+        var (gridUid, _) = await SpawnWreck(ParkedVehicle);
+        var destination = new EntityCoordinates(gridUid, new Vector2(11.2f, 10.5f));
+        EntityUid walkerUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            walkerUid = SEntMan.SpawnEntity(Walker, new EntityCoordinates(gridUid, new Vector2(9.8f, 10.5f)));
+            SEntMan.EnsureComponent<ActiveNPCComponent>(walkerUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(steeringSystem.KsIsStraightWalkClear(walkerUid, destination, 1.4f), Is.False);
+            steeringSystem.Register(walkerUid, destination).Range = 0.4f;
+        });
+
+        var arrived = false;
+        for (var i = 0; i < 40 && !arrived; i++)
+        {
+            await Pair.RunTicksSync(15);
+            await Server.WaitPost(() =>
+                arrived = (SEntMan.GetComponent<TransformComponent>(walkerUid).LocalPosition - destination.Position).Length() <= 0.6f);
+        }
+
+        Assert.That(arrived, "it should have gone round the vehicle");
+    }
+
+    /// <summary>
+    ///     A body moved a long way at once, on the same grid, leaves nothing blocked behind it.
+    /// </summary>
+    [Test]
+    public async Task TestTeleportedBodyLeavesNoBlockedTiles()
+    {
+        var pathfindingSystem = SEntMan.System<PathfindingSystem>();
+        var (gridUid, vehicleUid) = await SpawnWreck(ParkedVehicle);
+        var oldTile = new EntityCoordinates(gridUid, new Vector2(10.5f, 10.5f));
+        var newTile = new EntityCoordinates(gridUid, new Vector2(2.5f, 2.5f));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(IsBlocked(pathfindingSystem, oldTile), "it should block where it stands to begin with");
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(vehicleUid, newTile);
+        });
+        await Pair.RunTicksSync(30);
+        await WaitForNavmeshSettled(Pair, gridUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(IsBlocked(pathfindingSystem, newTile), "it should block where it is now");
+                Assert.That(IsBlocked(pathfindingSystem, oldTile), Is.False, "and no longer where it was");
+            });
+        });
+    }
 
     /// <summary>
     ///     Entities that count on every tile they cover on a station map, besides loose vehicles, which always did: the

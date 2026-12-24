@@ -13,7 +13,8 @@ public sealed partial class NPCSteeringSystem
     /// <summary>
     ///     Whether <paramref name="uid"/> could walk in a straight line to <paramref name="coordinates"/>, up to
     ///         <paramref name="distance"/> away: nothing anchored it collides with stands in between (glass, a railing, a
-    ///         table, a field), and it crosses no danger it would never walk into. Mobs don't count: they move. Nor does
+    ///         table, a field), nor a parked vehicle or other body over several tiles, and it crosses no danger it would
+    ///         never walk into. Mobs don't count: they move. Nor does
     ///         whatever the coordinates are on: a goal anchored itself - a door, a machine - is not in its own way.
     /// </summary>
     /// <remarks>

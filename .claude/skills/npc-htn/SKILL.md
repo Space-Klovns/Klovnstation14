@@ -302,7 +302,8 @@ in step for good, and their costly searches all land on the same tick.
 ### Steering only walks straight at a near target if the way is clear
 
 Within `RepathRange` (1.5 tiles) steering skips the path and walks straight at its target. It does that only while a ray
-says nothing anchored is in the way (`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
+says nothing anchored is in the way, nor anything the navmesh blocks several tiles for, such as a parked vehicle
+(`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
 coordinates are on does not count, so an anchored goal is not in its own way). Otherwise it paths:
 - a target just over a railing or table would otherwise have it pressed against that for good;
 - a climb (`ClimbingComponent.NextTransition`) is waited out, not taken for being stuck.
