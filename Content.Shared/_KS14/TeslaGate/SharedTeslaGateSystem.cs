@@ -52,9 +52,13 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
         Dirty(teslaGate);
     }
 
+    /// <summary>
+    ///     Switches the gate off for good: without power too, it won't come back on with it.
+    /// </summary>
     public void Disable(Entity<TeslaGateComponent> teslaGate)
     {
         teslaGate.Comp.Enabled = false;
+        teslaGate.Comp.WasDisabledByPower = false;
         ResetAccumulator(teslaGate);
 
         Dirty(teslaGate);
@@ -73,8 +77,9 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
         }
         else
         {
-            teslaGate.Comp.WasDisabledByPower |= teslaGate.Comp.Enabled;
+            var resume = teslaGate.Comp.WasDisabledByPower || teslaGate.Comp.Enabled;
             Disable(teslaGate);
+            teslaGate.Comp.WasDisabledByPower = resume;
         }
     }
 

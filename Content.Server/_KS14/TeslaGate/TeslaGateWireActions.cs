@@ -120,7 +120,7 @@ public sealed partial class TeslaGateForceWireAction : ComponentWireAction<Tesla
 
         // if it was enabled & hacked, turn it off
         teslaGateComponent.IsForceHacked = !teslaGateComponent.IsForceHacked;
-        if (!teslaGateComponent.IsForceHacked && teslaGateComponent.Enabled)
+        if (!teslaGateComponent.IsForceHacked)
             _teslaGateSystem.Disable((wire.Owner, teslaGateComponent));
     }
 
@@ -154,7 +154,7 @@ public sealed partial class TeslaGateAuxWireAction : ComponentWireAction<TeslaGa
         var owner = wire.Owner;
 
         teslaGateComponent.IsAuxWireCut = true;
-        if (teslaGateComponent.Enabled && teslaGateComponent.IsForceHacked)
+        if (teslaGateComponent.IsForceHacked)
             _teslaGateSystem.Disable((owner, teslaGateComponent));
 
         return true;
