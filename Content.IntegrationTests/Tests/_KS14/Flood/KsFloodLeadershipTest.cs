@@ -21,16 +21,25 @@ public sealed class KsFloodLeadershipTest : GameTest
     public async Task SecondLossSlowsUntilTheNewRecovery()
     {
         var map = await Pair.CreateTestMap();
+        // Outlasts the wait between the two losses, so the second one moves a recovery that is still running.
+        var recovery = TimeSpan.FromSeconds(30);
         EntityUid formUid = default;
         await Server.WaitPost(() =>
         {
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.RecoveryTime = recovery;
+#pragma warning restore RA0002
             formUid = SEntMan.SpawnEntity(_combatPrototype, map.GridCoords);
             SEntMan.System<KsFloodLeadershipSystem>().LoseOverseer();
         });
         await RunSeconds(5);
+        var firstRecoverAt = TimeSpan.Zero;
         await Server.WaitAssertion(() =>
         {
+            firstRecoverAt = SEntMan.System<KsFloodHiveSystem>().GetState().RecoverAt;
             SEntMan.System<KsFloodLeadershipSystem>().LoseOverseer();
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().RecoverAt, Is.GreaterThan(firstRecoverAt),
+                "The second loss should push the recovery back.");
 
             var statusEffectsSystem = SEntMan.System<StatusEffectsSystem>();
             Assert.That(statusEffectsSystem.TryGetTime(formUid, _severedPrototype, out var time), Is.True);
