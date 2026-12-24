@@ -63,6 +63,11 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     /// </summary>
     public uint Version { get; private set; }
 
+    /// <summary>
+    ///     Changes whenever an occluder moves, so cached sight checks are asked again.
+    /// </summary>
+    public uint OccluderVersion { get; private set; }
+
     protected override bool DoFrameUpdate => true;
     protected override bool DoTickUpdate => false;
     protected override bool Recursive => false;
@@ -140,8 +145,15 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     // Deletion and leaving PVS both move the entity to nullspace, so this covers those too.
     private void OnMove(ref MoveEvent args)
     {
-        if (_casterQuery.HasComp(args.Sender) || _occluderQuery.HasComp(args.Sender))
+        if (_casterQuery.HasComp(args.Sender))
+        {
             Version++;
+        }
+        else if (_occluderQuery.HasComp(args.Sender)) // never a caster too
+        {
+            Version++;
+            OccluderVersion++;
+        }
     }
 
     // By-value container messages, so the (uid, component, args) form: the engine has no Entity<T> handler for them.

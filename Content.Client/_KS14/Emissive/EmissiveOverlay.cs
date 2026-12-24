@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Client._KS14.Graphics;
+using Content.Client._KS14.Light;
 using Content.Client._KS14.OverlayZIndex;
 using Content.Client.Graphics;
 using Content.Client.Light;
@@ -16,6 +17,7 @@ using Robust.Shared.Physics;
 using Robust.Shared.Profiling;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Reflection;
+using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Emissive;
 
@@ -31,16 +33,20 @@ public sealed partial class EmissiveOverlay : Overlay
     [Dependency] private IOverlayManager _overlay = default!;
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private ProfManager _prof = default!;
+    [Dependency] private IGameTiming _timing = default!;
 
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private Content.Shared.Examine.ExamineSystemShared _examineSystem = default!;
     [Dependency] private KsEmissiveOcclusionSystem _occlusionSystem = default!;
+    [Dependency] private KsAmbientOcclusionCasterSystem _ambientOcclusionCasterSystem = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<EmissiveTreeComponent> _emissiveTreeQuery = default!;
     [Dependency] private EntityQuery<EmissiveLayersComponent> _emissiveQuery = default!;
+    [Dependency] private EntityQuery<KsEmissiveCacheComponent> _cacheQuery = default!;
+    [Dependency] private EntityQuery<OccluderTreeComponent> _occluderTreeQuery = default!;
 
     private List<ComponentTreeEntry<EmissiveLayersComponent>> _entities = []; // not readonly: the tree query takes it by ref
 
@@ -71,8 +77,6 @@ public sealed partial class EmissiveOverlay : Overlay
 
     // Scratch: one emission sprite's glowing layers and the colour each emits.
     private readonly List<(SpriteComponent.Layer Layer, Color Color)> _emittingLayers = [];
-
-
 
     // Scratch for the emission map: where glow has been drawn into the bloom target so far.
     private readonly List<Box2> _glowBounds = [];
@@ -145,6 +149,8 @@ public sealed partial class EmissiveOverlay : Overlay
         //      into the bloom target at the sprite's own size. The enlarged quads can't be the bloom: added over the
         //      lit world, they'd wash it out.
         _draws.Clear();
+        var now = _timing.RealTime;
+        var occluderStamp = cullBloom ? GetOccluderStamp(_grids) : 0;
         using (_prof.Group("Emissive gather"))
         {
             foreach (var grid in _grids)
@@ -176,77 +182,30 @@ public sealed partial class EmissiveOverlay : Overlay
 
                 foreach (var entry in _entities)
                 {
-                    var ent = new Entity<EmissiveLayersComponent>(entry.Uid, entry.Component);
-                    var spriteComponent = _spriteQuery.GetComponent(ent);
-                    if (!spriteComponent.Visible)
+                    var spriteComponent = _spriteQuery.GetComponent(entry.Uid);
+                    if (!spriteComponent.Visible || !_cacheQuery.TryComp(entry.Uid, out var cacheComponent))
                         continue;
 
-                    var shader = GetShader(ent.Comp.Intensity);
+                    UpdateLayers(entry, spriteComponent, cacheComponent, localEyeRotation, now);
+                    if (cacheComponent.Layers.Count == 0) // nothing lit up: no ray either
+                        continue;
 
-                    // The engine's own sprite and layer matrices, as SpriteSystem.RenderSprite builds them, so the glow sits
-                    //      exactly on the layer: noRot, cardinal snapping, and the sprite's and layer's offset, rotation and
-                    //      scale all included. In the grid's frame, so the eye's rotation is made relative to the grid.
-                    var transformComponent = entry.Transform;
-                    var localRotation = transformComponent.LocalRotation;
-                    var spriteToGridMatrix = KsSpriteLayerDraw.GetSpriteMatrix(spriteComponent,
-                        transformComponent.LocalPosition,
-                        localRotation,
-                        localEyeRotation,
-                        out var angle);
-                    var spriteToWorldMatrix = spriteToGridMatrix * gridWorldMatrix;
-
-                    // Moves only the light, along the entity's own facing whatever the sprite does, e.g. out from a wall.
-                    var lightSpriteToWorldMatrix = ent.Comp.LightOffset == Vector2.Zero
-                        ? spriteToWorldMatrix
-                        : spriteToGridMatrix * Matrix3x2.CreateTranslation(localRotation.RotateVec(ent.Comp.LightOffset)) * gridWorldMatrix;
-
-                    // Or the light ignores the sprite and layers entirely: at the entity, turned by its rotation alone.
-                    var lightEntityToWorldMatrix = Matrix3Helpers.CreateTransform(transformComponent.LocalPosition, localRotation) * gridWorldMatrix;
-
-                    // Null until a layer is drawn: an emitter with nothing lit up costs no ray.
-                    bool? inView = null;
-
-                    var drewAny = false;
-                    foreach (var layerId in ent.Comp.Layers)
+                    // A halo is blurred in screen space, so it would spread past a wall onto its far side. Bloom only
+                    //      what the eye can see, like FOV does.
+                    var inView = !cullBloom || UpdateSight(entry, cacheComponent, eyeCoordinates, gridWorldMatrix, occluderStamp, now);
+                    foreach (var layer in cacheComponent.Layers)
                     {
-                        if (!TryGetEmissiveLayer((ent.Owner, spriteComponent), layerId, out var layer) || !layer.Visible)
-                            continue;
-
-                        var texture = KsSpriteLayerDraw.GetLayerTexture(_spriteSystem, spriteComponent, layer, angle, out var layerMatrix);
-
-                        ent.Comp.LayerParams.TryGetValue(layerId, out var layerParams);
-
-                        // In the layer's own frame, centred on it, as the engine draws it.
-                        var bloomBox = Box2.CenteredAround(Vector2.Zero, texture.Size / (float)EyeManager.PixelsPerMeter);
-                        var glowRadius = layerParams?.GlowRadius ?? ent.Comp.GlowRadius;
-                        var textureSize = texture.Size / (float)EyeManager.PixelsPerMeter;
-                        var lightBox = ent.Comp.LightFollowsEntity
-                            ? Box2.CenteredAround(ent.Comp.LightOffset, textureSize).Enlarged(glowRadius)
-                            : bloomBox.Enlarged(glowRadius);
-
-                        var color = GetEmittedColor(spriteComponent, layer, layerParams);
-
-                        // A halo is blurred in screen space, so it would spread past a wall onto its far side. Bloom only
-                        //      what the eye can see, like FOV does; an emitter inside the occluder it's mounted on still
-                        //      counts.
-                        inView ??= !cullBloom || _examineSystem.InRangeUnOccluded(eyeCoordinates,
-                            new MapCoordinates(Vector2.Transform(transformComponent.LocalPosition, gridWorldMatrix), mapId),
-                            0f,
-                            0,
-                            static (_, _) => false);
-
-                        drewAny = true;
-                        _draws.Add(new EmissiveDraw(ent.Comp.LightFollowsEntity ? lightEntityToWorldMatrix : layerMatrix * lightSpriteToWorldMatrix,
-                            layerMatrix * spriteToWorldMatrix,
-                            texture,
-                            lightBox,
-                            bloomBox,
-                            color,
-                            shader,
-                            inView.Value));
+                        _draws.Add(new EmissiveDraw(layer.LightToGridMatrix * gridWorldMatrix,
+                            occludeBloom ? default : layer.LayerToGridMatrix * gridWorldMatrix, // the emission map has its own
+                            layer.Texture,
+                            layer.LightBox,
+                            layer.BloomBox,
+                            layer.Color,
+                            layer.Shader,
+                            inView));
                     }
 
-                    if (occludeBloom && drewAny && inView == true)
+                    if (occludeBloom && inView)
                     {
                         _inViewEmitters.Add(entry);
                         _inViewEmitterUids.Add(entry.Uid);
