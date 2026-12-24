@@ -52,7 +52,7 @@ public sealed partial class KsFloodBodySystem : EntitySystem
         if (_inventorySystem.TryGetContainerSlotEnumerator(original, out var slots))
         {
             while (slots.MoveNext(out var slot))
-                _inventorySystem.TryUnequip(original, slot.ID, true, true);
+                _inventorySystem.TryUnequip(original, slot.ID, silent: true, force: true);
         }
 
         foreach (var item in _handsSystem.EnumerateHeld(original))
