@@ -390,7 +390,7 @@ public sealed class KsNpcLightShooterTest : GameTest
             var gunUid = entManager.SpawnEntity(gun, entManager.GetComponent<TransformComponent>(shooterUid).Coordinates);
             Assert.That(handsSystem.TryPickup(shooterUid, gunUid, "right"));
 
-            // What it believes is the test's to say: its own look, every 0.2s from a random start, would see the hostile three
+            // What it believes is the test's to say: its own look, every perception interval from a random start, would see the hostile three
             //      tiles off in plain view and undo a staged loss, sometimes before the pick and sometimes after.
             entManager.System<NpcPerceptionSystem>().HoldUpdates(shooterUid);
 
