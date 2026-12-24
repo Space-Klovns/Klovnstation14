@@ -108,6 +108,20 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
+    ///     Takes <paramref name="moles"/> of gas, and the same share of the liquid, as gas flowing along a pipe sweeps its
+    ///         liquid with it. For flows worked out from pressures, which only the gas makes.
+    /// </summary>
+    /// <remarks>
+    ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
+    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid.
+    /// </remarks>
+    public GasMixture KsRemoveGasShare(float moles)
+    {
+        var gasMoles = TotalMoles;
+        return gasMoles > 0f ? RemoveRatio(MathF.Min(moles / gasMoles, 1f)) : Remove(moles);
+    }
+
+    /// <summary>
     ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (gas
     ///         grenades), and leaves this mixture unable to hold fluid.
     /// </summary>
