@@ -37,8 +37,11 @@ public sealed partial class PtlComponent : Component
     [DataField]
     public Vector2 ShootOffset = new(0, -1);
 
+    /// <summary>
+    ///     When the radiation of the last shot ends. Not shifted by a pause: the timer that ends it runs on through one,
+    ///         and would find this still in the future.
+    /// </summary>
     [ViewVariables]
-    [AutoPausedField]
     public TimeSpan RadiationResetAt = TimeSpan.Zero;
 
     [ViewVariables(VVAccess.ReadOnly)]

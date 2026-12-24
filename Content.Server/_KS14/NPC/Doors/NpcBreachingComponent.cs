@@ -42,6 +42,7 @@ public sealed partial class NpcBreachingComponent : Component
     ///     When it started: orders wait for a breach on the way only so long (<see cref="NpcDoorSystem.IsBreachingOnTheWay"/>).
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan StartedAt;
 
     /// <summary>
@@ -49,6 +50,7 @@ public sealed partial class NpcBreachingComponent : Component
     ///         (<see cref="NpcDoorSystem.IsBreachUnderThreat"/>).
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan? LastDamagedAt;
 
     /// <summary>
