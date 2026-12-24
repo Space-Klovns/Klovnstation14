@@ -145,24 +145,37 @@ public sealed partial class DungeonJob
                 }
 
                 var roomTransform = Matrix3x2.Multiply(slotTransform, parentTransform);
-                _dungeon.SpawnRoom(_gridUid, _grid, roomTransform, roomPrototype, reservedTiles);
-
-                var room = KsBuildDungeonRoom(roomPrototype, roomTransform, reservedTiles);
-                var outer = KsConnectorTile(roomPrototype, connector.Outer, roomTransform, beyondEdge: true);
-                var inner = KsConnectorTile(roomPrototype, connector.Inner, roomTransform, beyondEdge: true);
-                room.Entrances.Add(outer);
-                room.Entrances.Add(inner);
-                dungeon.KsDoorTiles.Add(outer);
-                dungeon.KsDoorTiles.Add(inner);
-
-                var roomIndex = dungeon.Rooms.Count;
-                dungeon.AddRoom(room);
-                KsRegisterRoom(dungeon, roomIndex, roomPrototype, roomTransform);
-                return new KsPlacedFixedDoorRoom(roomIndex, connector, outer, inner);
+                return KsSpawnFixedDoorRoom(connector, roomPrototype, roomTransform, dungeon, reservedTiles);
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Spawns a connector room and adds it to the dungeon, its two doors as entrances and fork door tiles.
+    /// </summary>
+    private KsPlacedFixedDoorRoom KsSpawnFixedDoorRoom(
+        KsDungeonConnectorRoomPrototype connector,
+        DungeonRoomPrototype roomPrototype,
+        Matrix3x2 roomTransform,
+        Dungeon dungeon,
+        HashSet<Vector2i> reservedTiles)
+    {
+        _dungeon.SpawnRoom(_gridUid, _grid, roomTransform, roomPrototype, reservedTiles);
+
+        var room = KsBuildDungeonRoom(roomPrototype, roomTransform, reservedTiles);
+        var outer = KsConnectorTile(roomPrototype, connector.Outer, roomTransform, beyondEdge: true);
+        var inner = KsConnectorTile(roomPrototype, connector.Inner, roomTransform, beyondEdge: true);
+        room.Entrances.Add(outer);
+        room.Entrances.Add(inner);
+        dungeon.KsDoorTiles.Add(outer);
+        dungeon.KsDoorTiles.Add(inner);
+
+        var roomIndex = dungeon.Rooms.Count;
+        dungeon.AddRoom(room);
+        KsRegisterRoom(dungeon, roomIndex, roomPrototype, roomTransform);
+        return new KsPlacedFixedDoorRoom(roomIndex, connector, outer, inner);
     }
 
     /// <summary>
