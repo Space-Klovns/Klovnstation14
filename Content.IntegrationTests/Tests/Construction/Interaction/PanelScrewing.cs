@@ -7,7 +7,7 @@ namespace Content.IntegrationTests.Tests.Construction.Interaction;
 
 public sealed class PanelScrewing : InteractionTest
 {
-    // KS14 start: the screwdriver is instant (ToolComponent.KsInstant), so the interrupted do-afters use a slow copy
+    // KS14 start: the screwdriver is instant (ToolComponent.SpeedModifier 0), so the interrupted do-afters use a slow copy
     private const string KsSlowScrew = "KsPanelScrewingSlowScrewdriver";
 
     [TestPrototypes]
@@ -17,7 +17,7 @@ public sealed class PanelScrewing : InteractionTest
   id: {KsSlowScrew}
   components:
   - type: Tool
-    ksInstant: false
+    speedModifier: 1
 ";
     // KS14 end
 

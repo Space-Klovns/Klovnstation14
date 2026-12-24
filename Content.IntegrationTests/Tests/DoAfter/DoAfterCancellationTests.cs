@@ -13,7 +13,7 @@ namespace Content.IntegrationTests.Tests.DoAfter;
 public sealed class DoAfterCancellationTests : InteractionTest
 {
     // KS14 start: the crowbar pries floor tiles at once (ToolTileCompatible delay 0) and the screwdriver is instant
-    //   (ToolComponent.KsInstant), so these tests use slow copies of both, to keep testing that a cancelled do-after
+    //   (ToolComponent.SpeedModifier 0), so these tests use slow copies of both, to keep testing that a cancelled do-after
     //   does nothing
     private const string KsSlowPry = "KsDoAfterCancellationSlowCrowbar";
     private const string KsSlowScrew = "KsDoAfterCancellationSlowScrewdriver";
@@ -32,7 +32,7 @@ public sealed class DoAfterCancellationTests : InteractionTest
   id: {KsSlowScrew}
   components:
   - type: Tool
-    ksInstant: false
+    speedModifier: 1
 ";
     // KS14 end
 

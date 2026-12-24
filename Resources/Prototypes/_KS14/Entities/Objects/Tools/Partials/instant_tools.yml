@@ -1,4 +1,4 @@
-# Instant tools: screwdrivers and the power drill finish every use at once (ToolComponent.KsInstant), and prying tools
+# Instant tools: screwdrivers and the power drill finish every use at once (a speedModifier of 0), and prying tools
 #     pry floors and anything but a powered airlock at once (PryingComponent.KsInstantUnpowered). Crowbars and jaws can
 #     also hold a door open (PryingComponent.KsCanHoldDoors, KsDoorHoldOpenSystem).
 
@@ -6,13 +6,13 @@
   id: Screwdriver
   components:
   - type: Tool
-    ksInstant: true
+    speedModifier: 0 # instant; upstream 1 (default)
 
 - type: !PartialOnly entity
   id: PowerDrill
   components:
   - type: Tool
-    ksInstant: true
+    speedModifier: 0 # instant; upstream 1.5
 
 # Inherited by every crowbar.
 - type: !PartialOnly entity

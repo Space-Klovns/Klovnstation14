@@ -11,15 +11,9 @@ public sealed partial class ToolComponent
     public bool KsSoundOnStart;
 
     /// <summary>
-    ///     KS14: every use finishes at once, ignoring the delay and <see cref="SpeedModifier"/>, such as screwdrivers and
-    ///         the power drill.
-    /// </summary>
-    [DataField]
-    public bool KsInstant;
-
-    /// <summary>
     ///     KS14: played as a long use starts (<see cref="Systems.SharedToolSystem.KsOperatingSoundMinimumDelay"/> or more),
-    ///         so a long job isn't silent until the <see cref="UseSound"/> at the end. Played once, not looped.
+    ///         so a long job isn't silent until the <see cref="UseSound"/> at the end. Played once, or, if its params
+    ///         set <c>loop</c>, until the use ends, finished or not.
     /// </summary>
     [DataField]
     public SoundSpecifier? KsOperatingSound;

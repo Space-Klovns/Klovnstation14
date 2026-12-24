@@ -1,0 +1,27 @@
+# The frag's cheap old stock: a blast that only reaches the tiles around it and a few weak fragments, so it is far weaker
+# than the frag even if every fragment hits.
+- type: entity
+  parent: KsGrenadeFrag
+  id: KsGrenadeFragSurplus
+  name: surplus frag grenade
+  description: An old frag grenade from the bottom of someone's crate. Most of the filler has turned to dust.
+  components:
+  - type: ProjectileGrenade
+    fillPrototype: KsPelletClusterSurplus
+    capacity: 8
+  - type: Explosive
+    maxIntensity: 3
+    totalIntensity: 18 # the 3x3 around it and no further
+  - type: StaticPrice
+    price: 100
+
+- type: entity
+  parent: PelletClusterLethal
+  id: KsPelletClusterSurplus
+  categories: [ HideSpawnMenu ]
+  name: pellet (fragment, corroded)
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 10

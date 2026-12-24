@@ -5,6 +5,7 @@ using Content.Server.Explosion.EntitySystems;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Explosion;
 using Content.Shared.Explosion.Components;
+using Content.Shared.Localizations;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -23,6 +24,7 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Grenade = "KsGrenadeFragSurplus";
+    private static readonly EntProtoId Pellet = "KsPelletClusterSurplus";
     private readonly EntProtoId _target = "KsTestFragTarget";
 
     [TestPrototypes]
@@ -83,6 +85,32 @@ public sealed class KsSurplusFragGrenadeTest : GameTest
             var centre = SProtoMan.Index<ExplosionPrototype>(explosive!.ExplosionType).DamagePerIntensity.GetTotal() * explosive.MaxIntensity;
             Assert.That((float)damageableSystem.GetTotalDamage(targets[Vector2i.Zero]), Is.EqualTo((float)centre).Within(0.01f),
                 "the centre takes the blast at its full intensity");
+        });
+    }
+
+    /// <summary>
+    ///     The grenade and its fragment have their own Russian names, not the English ones or the lethal pellet's.
+    /// </summary>
+    [Test]
+    public async Task HasRussianNames()
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var localization = Pair.Server.ResolveDependency<ContentLocalizationManager>();
+            using (localization.BeginCultureScope("ru-RU"))
+            {
+                foreach (var id in new[] { Grenade, Pellet })
+                {
+                    var prototype = SProtoMan.Index(id);
+                    var name = localization.GetLocalizedPrototypeName(prototype);
+                    Assert.That(name, Is.Not.EqualTo(prototype.Name), $"{id} has no Russian name.");
+                    foreach (var parent in prototype.Parents!)
+                    {
+                        Assert.That(name, Is.Not.EqualTo(localization.GetLocalizedPrototypeName(SProtoMan.Index<EntityPrototype>(parent))),
+                            $"{id} is named as its parent {parent} in Russian.");
+                    }
+                }
+            }
         });
     }
 }
