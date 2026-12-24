@@ -40,7 +40,8 @@ public sealed partial class GasCondenserSystem : EntitySystem
             return;
 
         var molesToConvert = NumberOfMolesToConvert(receiver, inlet.Air, args.dt);
-        var removed = inlet.Air.Remove(molesToConvert);
+        var removed = inlet.Air.Remove(molesToConvert, includeLiquid: false /* KS14: added, only gas condenses here */);
+        removed.ReturnFluidTo(inlet.Air); // KS14: nor does unlinked vapor
         for (var i = 0; i < Atmospherics.TotalNumberOfGases; i++)
         {
             var moles = removed[i];
