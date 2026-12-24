@@ -267,6 +267,19 @@ public sealed class KsTtsSpeechTests : GameTest
         Assert.That(_endpoint.RequestsFor("once a round"), Has.Count.EqualTo(2), "the cache is emptied at round restart");
     }
 
+    [Test]
+    public async Task CooldownWaitsWhileTheSpeakerIsPaused()
+    {
+        await Say("a fairly long line, so its cooldown is long too");
+        await Server.WaitPost(() => Server.System<MetaDataSystem>().SetEntityPaused(_speakerUid, true));
+        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Server.WaitPost(() => Server.System<MetaDataSystem>().SetEntityPaused(_speakerUid, false));
+        await Say("straight after");
+        await Settle();
+
+        Assert.That(_endpoint.RequestsFor("straight after"), Is.Empty, "the pause doesn't count towards the cooldown");
+    }
+
     // An Opus clip is still being decoded when the client disconnects; a Vorbis one is already queued.
     [TestCase(TtsCodec.Opus)]
     [TestCase(TtsCodec.Vorbis)]

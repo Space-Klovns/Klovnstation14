@@ -128,7 +128,7 @@ The button updates live while the editor is open.
 ## Rate limit and length
 
 - **Cooldown.** A speaker's lines go unvoiced for 0.5 s plus 21 ms per character after each voiced line
-  (`TtsVoiceComponent.CooldownEnd`). A line that isn't voiced costs none.
+  (`TtsVoiceComponent.CooldownEnd`). It doesn't run while the speaker is paused. A line that isn't voiced costs none.
 - **Cache.** Synthesised clips are kept until the round restarts.
 - **Length.** Lines are cut to their first 50 characters.
 
@@ -161,7 +161,7 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
   - the voice applied on spawn;
   - random voices only ever being selectable ones.
 - **`KsTtsSpeechTests`**
-  - the cooldown;
+  - the cooldown, and its pause;
   - truncation;
   - who hears a whisper;
   - lines with a recorded clip going unvoiced;
