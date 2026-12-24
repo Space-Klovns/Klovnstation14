@@ -1362,7 +1362,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 continue;
 
             handle.DrawCircle(interestPosition, 5, Color.ToSrgb(KsHud.Interest), true);
-            handle.DrawString(_ksFont, interestPosition, interest.Data.Text ?? string.Empty, KsHud.Interest);
+            handle.DrawString(_ksFont, interestPosition, _radarInterestSystem.GetLabel(interest.Data), KsHud.Interest);
         }
     }
 

@@ -4,7 +4,7 @@ using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Power.PTL;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
+[RegisterComponent, AutoGenerateComponentPause, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class PtlComponent : Component
 {
     [DataField, AutoNetworkedField]
@@ -37,10 +37,15 @@ public sealed partial class PtlComponent : Component
     [DataField]
     public Vector2 ShootOffset = new(0, -1);
 
-    [ViewVariables, AutoPausedField]
+    /// <summary>
+    ///     When the radiation of the last shot ends. Not shifted by a pause: the timer that ends it runs on through one,
+    ///         and would find this still in the future.
+    /// </summary>
+    [ViewVariables]
     public TimeSpan RadiationResetAt = TimeSpan.Zero;
 
-    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan NextShotAt = TimeSpan.Zero;
 
     [DataField]

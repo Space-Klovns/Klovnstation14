@@ -1,3 +1,4 @@
+using Content.Shared._KS14.ScanDiscoverable.Base;
 using System.Numerics;
 using Robust.Shared.Enums;
 using Robust.Shared.Network;
@@ -82,10 +83,28 @@ public sealed partial class KsRadarInterestSystem : EntitySystem
 
     private void OnInterestStartup(Entity<KsRadarInterestComponent> entity, ref ComponentStartup args)
     {
-        entity.Comp.Data.Text ??= MetaData(entity.Owner).EntityName;
+        FillLabel(entity);
 
         SetInterest(entity, Transform(entity));
     }
+
+    private void FillLabel(Entity<KsRadarInterestComponent> entity)
+    {
+        var data = entity.Comp.Data;
+        if (data.Unlabelled || data.Text != null)
+            return;
+
+        if (CompOrNull<KsDiscoveredNameComponent>(entity) is { } discoveredNameComponent)
+            data.Text = discoveredNameComponent.Name;
+        else
+            data.EntityName = MetaData(entity.Owner).EntityName;
+    }
+
+    /// <summary>
+    ///     What <paramref name="data"/> is labelled with, in this side's language.
+    /// </summary>
+    public string GetLabel(KsRadarInterestData data)
+        => data.Text is { } text ? Loc.GetString(text) : data.EntityName ?? string.Empty;
 
     private void SetInterest(Entity<KsRadarInterestComponent> entity, TransformComponent transformComponent)
     {

@@ -133,11 +133,11 @@ public sealed partial class ActiveSupplyPodComponent : Component
 
     /// <summary>
     ///     Game-time of when the pod fall sound should be played.
-    ///         Set to <see cref="TimeSpan.MaxValue"/>  after the sound is played.
+    ///         Null on the way up and once it has played: not <see cref="TimeSpan.MaxValue"/>, which unpausing would overflow.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     [AutoNetworkedField, AutoPausedField]
-    public TimeSpan FallSoundTime = TimeSpan.Zero;
+    public TimeSpan? FallSoundTime = TimeSpan.Zero;
 
     /// <summary>
     ///     Angle that the pod comes in at. This is a counter-clockwise
@@ -175,6 +175,7 @@ public sealed partial class ActiveSupplyPodComponent : Component
     ///         removed, so this is what tells the client its animation is for the previous leg.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan? AnimatedFinishTime;
 
     /// <summary>
