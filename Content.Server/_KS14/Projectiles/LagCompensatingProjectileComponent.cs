@@ -8,6 +8,12 @@ namespace Content.Server._KS14.Projectiles;
 [RegisterComponent]
 public sealed partial class LagCompensatingProjectileComponent : Component
 {
+    /// <summary>
+    /// How far behind the server its shooter saw the world.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan LagDuration;
+
     [ViewVariables]
     public List<EntityUid> Ghosts = new();
 

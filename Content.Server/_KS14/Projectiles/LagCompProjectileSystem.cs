@@ -1,6 +1,7 @@
 using Content.Shared.Movement.Components;
 using Content.Server.Movement.Components;
 using Content.Server.Movement.Systems;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared._KS14.RayCollision;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Projectiles;
@@ -67,6 +68,13 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     // Safety net in case a ghost is somehow never resolved by a collision or projectile cleanup.
     private const float GhostLifetime = 7f;
 
+    /// <summary>
+    /// Used in place of the shooter's ping, when set: for integration tests, whose channels report a ping of zero, to
+    /// take a real shot through the whole path.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan? LagDurationOverride;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -106,7 +114,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         // out at or below zero for ordinary connections, which silently disabled compensation entirely.
         // Ping is the same (server-trusted, if coarse) estimate LagCompensationSystem's own melee/hitscan
         // rewind already relies on for exactly this reason.
-        var lagDuration = TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
+        var lagDuration = LagDurationOverride ?? TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
         if (lagDuration > LagCompensationSystem.BufferTime)
             lagDuration = LagCompensationSystem.BufferTime;
 
@@ -138,6 +146,8 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         var projectileOrigin = _transform.GetMapCoordinates(projectileTransformComponent);
         if (projectileOrigin.MapId == MapId.Nullspace)
             return;
+
+        EnsureComp<LagCompensatingProjectileComponent>(projectileUid).LagDuration = lagDuration;
 
         // How far the target could plausibly have moved during the lag window - not how far the projectile
         // could have flown, since that's what actually determines how far a dodge could have carried them.
@@ -418,6 +428,13 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
 
         if (projectile.Comp.IgnoredRealTargets.Contains(args.OtherEntity))
             args.Cancelled = true;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetShotLag(Entity<LagCompensatingProjectileComponent> projectile, ref KsGetShotLagEvent args)
+    {
+        if (projectile.Comp.LagDuration > args.Lag)
+            args.Lag = projectile.Comp.LagDuration;
     }
 
     /// <summary>
