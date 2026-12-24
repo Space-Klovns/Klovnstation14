@@ -7,6 +7,7 @@ using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Wieldable;
 using Content.Shared.Wieldable.Components;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Collections;
 using Robust.Shared.Containers;
 using Robust.Shared.Timing;
@@ -14,11 +15,13 @@ using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 
-// TODO KS14 GUNSWITCHING: cvar/opt-in for automatically switching to next option or main gun (using TryGetNextOption) if the ammo in the current option is depleted. never auto-switch if on the main gun. this should also display an appropriate popup
-
+/// <summary>
+///     Fires the gun in one of another gun's slots in its place, such as an underbarrel launcher.
+/// </summary>
 public sealed partial class GunSwitchingSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private SharedWieldableSystem _wieldableSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
@@ -110,7 +113,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         var reverseVerbList = new ValueList<AlternativeVerb>(entity.Comp.Slots.Count + 1);
 
         if (entity.Comp.SelectedUid is { })
-            reverseVerbList.Add(GetDeselectAltVerb(entity));
+            reverseVerbList.Add(GetDeselectAltVerb(entity, args.User));
 
         if (!TryComp<ItemSlotsComponent>(entity, out var itemSlotsComponent))
             goto finishVerbs;
@@ -118,7 +121,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         foreach (var slotId in entity.Comp.Slots)
         {
             if (entity.Comp.SelectedSlotId == slotId ||
-                !TryGetSlotAltVerb((entity, entity, itemSlotsComponent), slotId, out var selectAltVerb))
+                !TryGetSlotAltVerb((entity, entity, itemSlotsComponent), slotId, args.User, out var selectAltVerb))
                 continue;
 
             reverseVerbList.Add(selectAltVerb);
@@ -143,7 +146,7 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         RelayGetVerbsEvent(selectedUid, ref args);
     }
 
-    private bool TryGetSlotAltVerb(Entity<GunSwitchingComponent, ItemSlotsComponent?> entity, string slotId, [MaybeNullWhen(false)] out AlternativeVerb alternativeVerb)
+    private bool TryGetSlotAltVerb(Entity<GunSwitchingComponent, ItemSlotsComponent?> entity, string slotId, EntityUid userUid, [MaybeNullWhen(false)] out AlternativeVerb alternativeVerb)
     {
         if (!_itemSlotsSystem.TryGetSlot(entity, slotId, out var slot, component: entity.Comp2) ||
             slot.Item is not { } itemUid)
@@ -155,17 +158,17 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         alternativeVerb = new AlternativeVerb
         {
             Text = Loc.GetString(entity.Comp1.SwitchMessage, ("gun", itemUid)),
-            Act = () => TrySelectOptionInternal(entity!, slotId, itemUid)
+            Act = () => SelectOption((entity.Owner, entity.Comp1), new KsGunSwitchOption(slotId, itemUid), userUid)
         };
         return true;
     }
 
-    private AlternativeVerb GetDeselectAltVerb(Entity<GunSwitchingComponent> entity)
+    private AlternativeVerb GetDeselectAltVerb(Entity<GunSwitchingComponent> entity, EntityUid userUid)
     {
         return new AlternativeVerb
         {
             Text = Loc.GetString(entity.Comp.SwitchMessage, ("gun", entity.Owner)),
-            Act = () => DeselectCurrent(entity!)
+            Act = () => SelectOption(entity, default, userUid)
         };
     }
 
@@ -237,8 +240,12 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         return selectedIndex >= 0;
     }
 
-    private void SelectOption(Entity<GunSwitchingComponent> entity, KsGunSwitchOption option)
+    /// <param name="userUid">Who is switching, if anyone is: they hear it.</param>
+    private void SelectOption(Entity<GunSwitchingComponent> entity, KsGunSwitchOption option, EntityUid? userUid = null)
     {
+        if (userUid != null)
+            _audioSystem.PlayPredicted(entity.Comp.Sound, entity, userUid);
+
         if (option is { SlotId: { } slotId, GunUid: { } gunUid })
             TrySelectOptionInternal(entity!, slotId, gunUid);
         else

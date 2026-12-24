@@ -225,7 +225,7 @@ public abstract partial class SharedGunSystem : EntitySystem
             return;
         // KS14 ghettomechs
 
-        StopShooting(userGun);
+        KsReleaseTrigger(userGun, args.SenderSession); // KS14: StopShooting(userGun) -> also tells the gun
     }
 
     public bool CanShoot(GunComponent component)
