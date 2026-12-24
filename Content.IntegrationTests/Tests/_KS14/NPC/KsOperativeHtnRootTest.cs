@@ -3043,7 +3043,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             Robust.Shared.IoC.IoCManager.Resolve<IPrototypeManager>().Index(BluntDamage), Content.Shared.FixedPoint.FixedPoint2.New(damage)), ignoreResistances: true);
 
         if (cancelled)
-            entManager.AddComponent<NpcExecutionRefusedComponent>(hostileUid);
+            entManager.System<NpcExecutionSystem>().NoteRefused(mobUid, hostileUid);
 
         var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
         entManager.System<NpcPerceptionSystem>().SetContact(mobUid, hostileUid, new NpcContact(NpcContactState.Visible,
