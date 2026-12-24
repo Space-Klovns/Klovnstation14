@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Packet.Components;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.OreVent;
 using Content.Shared.Interaction;
@@ -27,6 +28,8 @@ public sealed class KsPopupRecipientTest : GameTest
     private readonly EntProtoId _vent = "KsTestPopupVent";
     private readonly EntProtoId _discoverable = "KsTestPopupDiscoverable";
     private readonly EntProtoId _scanner = "KsTestPopupScanner";
+    private readonly EntProtoId _configurator = "KsTestPopupConfigurator";
+    private readonly EntProtoId _frequencyPaper = "KsTestPopupFrequencyPaper";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -59,6 +62,16 @@ public sealed class KsPopupRecipientTest : GameTest
   id: KsTestPopupScanner
   components:
   - type: KsDiscoveringScanner
+
+- type: entity
+  id: KsTestPopupConfigurator
+  components:
+  - type: PacketNetworkConfigurator
+
+- type: entity
+  id: KsTestPopupFrequencyPaper
+  components:
+  - type: FrequenciesPaper
 ";
 
     [Test]
@@ -87,6 +100,17 @@ public sealed class KsPopupRecipientTest : GameTest
         await AssertUserSees(_discoverable, "ks-specific-geyser-discovered",
             (user, target, coordinates) => Use(user, _scanner, target, coordinates),
             ("name", "ks-scan-discovered-crude-oil-geyser"));
+    }
+
+    [Test]
+    public async Task ConfiguratorFrequencyPopupIsInTheUsersLanguage()
+    {
+        await AssertUserSees(_frequencyPaper, "packet-configurator-frequency-save", (user, target, coordinates) =>
+        {
+            var configuratorUid = SEntMan.SpawnEntity(_configurator, coordinates);
+            var ev = new AfterInteractEvent(user, configuratorUid, target, coordinates, canReach: true);
+            SEntMan.EventBus.RaiseLocalEvent(configuratorUid, ev);
+        });
     }
 
     private void Use(EntityUid user, EntProtoId scanner, EntityUid target, EntityCoordinates coordinates)
