@@ -20,16 +20,26 @@ public sealed class KsFloodPlacementTest : InteractionTest
 {
     private const string TestScout = "KsTestFloodScout";
 
+    private const int PlaceSeconds = 8;
+    private const int WarningSeconds = 4;
+
+    // How near crew may be, and how far they may see a scout from. The crew below stand between the two.
+    private const int ExposureRange = 7;
+    private const int ExposureSightRange = 13;
+    private const int CrewDistance = 9;
+
     // Time enough to place, without a long wait for the deadline.
     [TestPrototypes]
-    private const string Prototypes = $@"
+    private static readonly string Prototypes = $@"
 - type: entity
   parent: KsFloodScout
   id: {TestScout}
   components:
   - type: KsFloodScout
-    placeTime: 8
-    placeWarningTime: 4
+    placeTime: {PlaceSeconds}
+    placeWarningTime: {WarningSeconds}
+    exposureRange: {ExposureRange}
+    exposureSightRange: {ExposureSightRange}
 ";
 
     private readonly EntProtoId _window = "Window";
@@ -47,7 +57,7 @@ public sealed class KsFloodPlacementTest : InteractionTest
             var gridUid = MapData.Grid.Owner;
             var gridComponent = MapData.Grid.Comp;
             var centre = mapSystem.TileIndicesFor(gridUid, gridComponent, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
-            for (var x = 0; x <= 9; x++)
+            for (var x = 0; x <= CrewDistance; x++)
                 mapSystem.SetTile(gridUid, gridComponent, centre + new Vector2i(x, 0), MapData.Tile.Tile);
 
             // Only a scout with a mind can become the overseer.
@@ -58,7 +68,7 @@ public sealed class KsFloodPlacementTest : InteractionTest
             SEntMan.EnsureComponent<StationMemberComponent>(gridUid);
             KsSpawnTestRoom.SetBreathable(SEntMan, MapData.MapUid, gridUid);
             SEntMan.SpawnEntity(_window, mapSystem.GridTileToLocal(gridUid, gridComponent, centre + new Vector2i(3, 0)));
-            var crewUid = SEntMan.SpawnEntity(_human, mapSystem.GridTileToLocal(gridUid, gridComponent, centre + new Vector2i(9, 0)));
+            var crewUid = SEntMan.SpawnEntity(_human, mapSystem.GridTileToLocal(gridUid, gridComponent, centre + new Vector2i(CrewDistance, 0)));
             Server.PlayerMan.SetAttachedEntity(crewSession, crewUid);
         });
         await RunTicks(10);
@@ -83,7 +93,7 @@ public sealed class KsFloodPlacementTest : InteractionTest
         var scoutUid = SPlayer;
         var expected = string.Empty;
         await Client.WaitPost(() => expected = Client.ResolveDependency<ILocalizationManager>()
-            .GetString("ks-flood-place-deadline", ("seconds", 4)));
+            .GetString("ks-flood-place-deadline", ("seconds", WarningSeconds)));
 
         var warned = false;
         for (var step = 0; step < 100 && !warned; step++)
@@ -96,7 +106,8 @@ public sealed class KsFloodPlacementTest : InteractionTest
         Assert.That(warned, Is.True, "The deadline came without a warning.");
         Assert.That(SEntMan.EntityExists(scoutUid), Is.True, "The warning should come before the deadline.");
 
-        await RunSeconds(6);
+        // No more than the warning time is left, with some to spare.
+        await RunSeconds(WarningSeconds + 2);
         Assert.That(SEntMan.EntityExists(scoutUid), Is.False, "An idle player should not keep the outbreak.");
     }
 }
