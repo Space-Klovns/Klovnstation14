@@ -5,6 +5,8 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Chemistry;
@@ -111,7 +113,7 @@ public sealed class KsReactionInhibitorTest : GameTest
         });
     }
 
-    private Entity<SolutionComponent> SpawnContainer(Robust.Shared.Map.EntityCoordinates coordinates)
+    private Entity<SolutionComponent> SpawnContainer(EntityCoordinates coordinates)
     {
         var uid = SEntMan.SpawnEntity(_container, coordinates);
         Assert.That(SEntMan.System<SharedSolutionContainerSystem>().TryGetSolution(uid, "beaker", out var solution, out _));
