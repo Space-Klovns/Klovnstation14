@@ -137,6 +137,33 @@ public sealed class KsFluidMixtureTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Joining a net that holds only liquid with one that holds only gas keeps the heat of both: the liquid alone makes
+    ///         the first no empty net, whose temperature the second would replace.
+    /// </summary>
+    [Test]
+    public async Task JoiningANetOfLiquidAloneKeepsItsHeat()
+    {
+        var server = Pair.Server;
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var liquidNet = new GasMixture(200f) { Temperature = 400f, FluidCapable = true, Fluid = new KsFluidMixture() };
+            liquidNet.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), 1000f);
+            var gasNet = new GasMixture(200f) { Temperature = Atmospherics.T20C, FluidCapable = true };
+            gasNet.AdjustMoles(Gas.Nitrogen, 1f);
+            var joined = new GasMixture(400f) { Temperature = Atmospherics.T20C, FluidCapable = true };
+
+            atmosphereSystem.DivideInto(liquidNet, [joined]);
+            atmosphereSystem.DivideInto(gasNet, [joined]);
+
+            Assert.That(atmosphereSystem.GetThermalEnergy(joined),
+                Is.EqualTo(atmosphereSystem.GetThermalEnergy(liquidNet) + atmosphereSystem.GetThermalEnergy(gasNet)).Within(0.1f).Percent,
+                "Joining the nets made or destroyed heat.");
+        });
+    }
+
     [Test]
     public async Task ReagentDataSurvivesTheSolutionBoundary()
     {
