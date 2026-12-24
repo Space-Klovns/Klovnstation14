@@ -109,8 +109,8 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
-    ///     Takes <paramref name="moles"/> of gas, and the same share of the liquid, as gas flowing along a pipe sweeps its
-    ///         liquid with it. For flows worked out from pressures, which only the gas makes.
+    ///     Takes <paramref name="moles"/> of gas and unlinked vapor, and the same share of the liquid, as gas flowing along a pipe sweeps its
+    ///         liquid with it. For flows worked out from pressures, which only gas and vapor make.
     /// </summary>
     /// <remarks>
     ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
@@ -118,8 +118,8 @@ public sealed partial class GasMixture
     /// </remarks>
     public GasMixture KsRemoveGasShare(float moles)
     {
-        var gasMoles = TotalMoles;
-        return gasMoles > 0f ? RemoveRatio(MathF.Min(moles / gasMoles, 1f)) : Remove(moles);
+        var gasAndVaporMoles = KsGasAndVaporMoles;
+        return gasAndVaporMoles > 0f ? RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f)) : Remove(moles);
     }
 
     /// <summary>
