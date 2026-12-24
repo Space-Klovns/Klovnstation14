@@ -273,6 +273,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
             // The blood this sprays is rolled from the shot, as its user's kept copy rolled it, not from this tick.
             using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: false))
                 damaged = _damageable.TryChangeDamage((target, damageable), damageToDeal, out damage, comp.IgnoreResistances, origin: shooter);
+
+            deleted = Deleted(target); // Breaking can delete it on the spot: an unfinished machine frame's does.
         }
         // KS14 end
 

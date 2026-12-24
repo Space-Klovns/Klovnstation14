@@ -22,7 +22,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         KsPredictedSpawnImpactEvent MakeEvent(bool toPredictingUser) => new()
         {
             Projectile = GetNetEntity(projectile.Owner),
-            Target = GetNetEntity(target),
+            Target = Deleted(target) ? NetEntity.Invalid : GetNetEntity(target), // the hit can have deleted it
             Coordinates = GetNetCoordinates(Transform(projectile.Owner).Coordinates),
             ImpactEffect = projectile.Comp.ImpactEffect,
             SoundHit = projectile.Comp.SoundHit,
