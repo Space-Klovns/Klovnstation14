@@ -2,9 +2,31 @@
 # This is just a collection of walls with their textures ported from Stalker14
 # None of these are constructible
 
+- type: entity
+  abstract: true
+  parent: BaseWall
+  id: KsBaseStalkerWall
+  components:
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalSlam
+      - !type:SpawnEntitiesBehavior
+        offset: 0
+        spawn:
+          KsStalkerWallBreakEffect:
+            min: 1
+            max: 1
+      - !type:DoActsBehavior
+        acts: ["Destruction"]
 
 - type: entity
-  parent: BaseWall
+  parent: KsBaseStalkerWall
   id: KsWallSolidBunker
   name: bunker wall
   components:
@@ -15,21 +37,9 @@
   - type: IconSmooth
     key: walls
     base: bunker
-  - type: Destructible
-    thresholds: &thresholds
-    - trigger:
-        !type:DamageTrigger
-        damage: 200
-      behaviors:
-      - !type:DoActsBehavior
-        acts: ["Destruction"]
-      - !type:PlaySoundBehavior
-        sound:
-          collection: MetalSlam
-    # TODO LCDC STALKERWALLS: more fx for breaking?
 
 - type: entity
-  parent: BaseWall
+  parent: KsBaseStalkerWall
   id: KsWallSolidConcrete
   name: warm concrete wall # warm as in the color
   components:
@@ -40,8 +50,6 @@
   - type: IconSmooth
     key: walls
     base: concrete
-  - type: Destructible
-    thresholds: *thresholds
 
 # inherits from concrete wall
 - type: entity
@@ -54,7 +62,7 @@
     shader: Noir
 
 - type: entity
-  parent: BaseWall
+  parent: KsBaseStalkerWall
   id: KsWallSolidDungeon
   name: dungeon wall
   components:
@@ -65,11 +73,9 @@
   - type: IconSmooth
     key: walls
     base: dungeon
-  - type: Destructible
-    thresholds: *thresholds
 
 - type: entity
-  parent: BaseWall
+  parent: KsBaseStalkerWall
   id: KsWallSolidPrison
   name: prison wall
   components:
@@ -80,11 +86,9 @@
   - type: IconSmooth
     key: walls
     base: prison
-  - type: Destructible
-    thresholds: *thresholds
 
 - type: entity
-  parent: BaseWall
+  parent: KsBaseStalkerWall
   id: KsWallSolidVault
   name: vault wall
   components:
@@ -95,5 +99,3 @@
   - type: IconSmooth
     key: walls
     base: vault
-  - type: Destructible
-    thresholds: *thresholds
