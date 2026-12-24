@@ -6,6 +6,7 @@
   flavor: salty
   physicalDesc: reagent-physical-desc-cloudy
   color: "#b9bf95"
+  ksReflectivity: 0
   metabolisms:
     Metabolites:
       effects:
