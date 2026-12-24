@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.Client.DamageState;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Infection;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Infection;
@@ -71,6 +72,13 @@ public sealed class KsFloodLookTest : GameTest
             hosts.AddRange(infectorComponent.SpeciesLooks
                 .Select(pair => (SProtoMan.Index<SpeciesPrototype>(pair.Key).Prototype, pair.Value)));
             hosts.Add((Monkey, monkeyComponent.Look!));
+            foreach (var (host, look) in hosts)
+                Assert.That((look.Color, look.Scale), Is.Not.EqualTo((Color.White, Vector2.One)), $"{host} has no look to keep.");
+
+            // Room for one form at a time, whatever the hive's cap is tuned to.
+#pragma warning disable RA0002 // No setter.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = 10;
+#pragma warning restore RA0002
         });
 
         foreach (var (host, look) in hosts)
