@@ -6,7 +6,7 @@ using Robust.Shared.Prototypes;
 
 namespace Content.Shared.Projectiles;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true /* KS14: added, the client stops predicting one that is no longer its shot */)]
 public sealed partial class ProjectileComponent : Component
 {
     /// <summary>

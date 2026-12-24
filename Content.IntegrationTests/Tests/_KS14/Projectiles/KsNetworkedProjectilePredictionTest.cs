@@ -8,11 +8,13 @@ using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Projectiles;
@@ -40,6 +42,7 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
     private const string TestBleedSet = "KsNetworkedProjectileTestBleedSet";
 
     private readonly EntProtoId _testTarget = TestTarget;
+    private static readonly EntProtoId ImpactEffect = "BulletImpactEffect";
     private static readonly ProtoId<KsParticlesPrototype> SplatterMist = "KsBloodSplatterMist";
 
     [TestPrototypes]
@@ -97,6 +100,7 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
   - type: Projectile
     deleteOnCollide: false
     onlyCollideWhenShot: true
+    impactEffect: BulletImpactEffect
     damage:
       types:
         Piercing: 16
@@ -149,6 +153,110 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
     [Test]
     public async Task PredictedHitStaysUntilTheServers([Values(0f, 0.55f)] float sideways)
     {
+        var (gunNetEntity, targetUid, dartUids, shooterPosition) = await SetUpShot(sideways);
+
+        foreach (var dartUid in dartUids)
+        {
+            await ShootAndFollow(gunNetEntity, dartUid, targetUid, shooterPosition + new Vector2(40f, 0f));
+            await RunSeconds(1f); // the gun's cooldown
+        }
+
+        await RunTicks(TickBias + 2); // nothing unacknowledged left for the next test on this pair
+    }
+
+    /// <summary>
+    ///     A client predicts a dart only while it is its own shot: once it is someone else's, it would run ahead of
+    ///         where the server has it.
+    /// </summary>
+    [Test]
+    public async Task DartShotBySomeoneElseIsNoLongerPredicted()
+    {
+        var (gunNetEntity, targetUid, dartUids, shooterPosition) = await SetUpShot(0f);
+        var dartUid = dartUids[0];
+
+        await RequestShot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+        await CountImpactEffects(dartUid, targetUid);
+        Assert.That(await IsPredicted(dartUid), "precondition: the client predicts its own shot");
+
+        await Detach(dartUid);
+        Assert.That(await IsPredicted(dartUid), Is.False, "the client still predicts a dart that is no longer its shot");
+
+        var otherUid = EntityUid.Invalid;
+        await Server.WaitPost(() => otherUid = SEntMan.SpawnEntity(null, new MapCoordinates(shooterPosition, MapData.MapId)));
+        await ShootOnServer(gunNetEntity, dartUid, otherUid, shooterPosition);
+        await RunTicks(TickBias);
+        Assert.That(await IsPredicted(dartUid), Is.False, "the client predicts a dart someone else shot");
+    }
+
+    private async Task<bool> IsPredicted(EntityUid serverUid)
+    {
+        var clientUid = ToClient(serverUid);
+        var predicted = false;
+        await Client.WaitPost(() => predicted = CEntMan.GetComponent<PhysicsComponent>(clientUid).Predict);
+        return predicted;
+    }
+
+    /// <summary>
+    ///     Pulls a dart out of what it is stuck in, and lets the client hear of it.
+    /// </summary>
+    private async Task Detach(EntityUid dartUid)
+    {
+        await Server.WaitPost(() => SEntMan.System<SharedProjectileSystem>()
+            .EmbedDetach(dartUid, SEntMan.GetComponent<EmbeddableProjectileComponent>(dartUid)));
+        await RunTicks(TickBias + 5);
+    }
+
+    /// <summary>
+    ///     Shoots a dart from beside the shooter at the target, with no client asking for it.
+    /// </summary>
+    private async Task ShootOnServer(NetEntity gunNetEntity, EntityUid dartUid, EntityUid shooterUid, Vector2 shooterPosition)
+    {
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<SharedContainerSystem>().TryRemoveFromContainer(dartUid, force: true);
+            SEntMan.System<SharedTransformSystem>().SetMapCoordinates(dartUid, new MapCoordinates(shooterPosition + new Vector2(1f, 0f), MapData.MapId));
+            SEntMan.System<SharedGunSystem>().ShootProjectile(dartUid, new Vector2(1f, 0f), Vector2.Zero, SEntMan.GetEntity(gunNetEntity), user: shooterUid, speed: 15f);
+        });
+    }
+
+    /// <summary>
+    ///     How many impact effects the client shows from now until a while after the server's hit.
+    /// </summary>
+    private async Task<int> CountImpactEffects(EntityUid dartUid, EntityUid targetUid)
+    {
+        int? serverHitTick = null;
+        HashSet<EntityUid> effects = new();
+        for (var tick = 0; tick < 90 && (serverHitTick == null || tick < serverHitTick + 10); tick++)
+        {
+            await RunTicks(1);
+
+            var currentTick = tick;
+            await Server.WaitPost(() =>
+            {
+                if (SEntMan.GetComponent<EmbeddableProjectileComponent>(dartUid).EmbeddedIntoUid == targetUid)
+                    serverHitTick ??= currentTick;
+            });
+            await Client.WaitPost(() =>
+            {
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == ImpactEffect.Id)
+                        effects.Add(uid);
+                }
+            });
+        }
+
+        Assert.That(serverHitTick, Is.Not.Null, "precondition: the dart sticks in the target");
+        await RunSeconds(1f); // the gun's cooldown, and the effect's lifetime
+        return effects.Count;
+    }
+
+    /// <summary>
+    ///     A loaded gun in the shooter's hands and a target in front of them.
+    /// </summary>
+    private async Task<(NetEntity Gun, EntityUid Target, List<EntityUid> Darts, Vector2 ShooterPosition)> SetUpShot(float sideways)
+    {
         await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.NetPredictTickBias, TickBias));
 
         var gunNetEntity = await PlaceInHands(TestGun);
@@ -168,25 +276,24 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
 
         Assert.That(dartUids, Has.Count.EqualTo(2), "precondition: the gun is loaded with two darts");
 
-        foreach (var dartUid in dartUids)
-        {
-            await ShootAndFollow(gunNetEntity, dartUid, targetUid, shooterPosition + new Vector2(40f, 0f));
-            await RunSeconds(1f); // the gun's cooldown
-        }
-
-        await RunTicks(TickBias + 2); // nothing unacknowledged left for the next test on this pair
+        return (gunNetEntity, targetUid, dartUids, shooterPosition);
     }
 
-    private async Task ShootAndFollow(NetEntity gunNetEntity, EntityUid dartUid, EntityUid targetUid, Vector2 aim)
+    private async Task RequestShot(NetEntity gunNetEntity, Vector2 aim)
     {
-        var clientDartUid = ToClient(dartUid);
-        var clientTargetUid = ToClient(targetUid);
         var aimCoordinates = SEntMan.GetNetCoordinates(new EntityCoordinates(MapData.MapUid, aim));
         await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new RequestShootEvent
         {
             Gun = gunNetEntity,
             Coordinates = aimCoordinates,
         }));
+    }
+
+    private async Task ShootAndFollow(NetEntity gunNetEntity, EntityUid dartUid, EntityUid targetUid, Vector2 aim)
+    {
+        var clientDartUid = ToClient(dartUid);
+        var clientTargetUid = ToClient(targetUid);
+        await RequestShot(gunNetEntity, aim);
 
         int? clientHitTick = null, serverHitTick = null;
         var shownDamage = FixedPoint2.Zero;
