@@ -3,6 +3,7 @@ using Content.IntegrationTests.Pair;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Npc.Coordination;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -20,10 +21,11 @@ public sealed class KsFloodCoordinationTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Combat = "KsFloodCombat";
-    private static readonly EntProtoId Infector = "KsFloodInfector";
-    private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Overseer = "KsFloodOverseer";
+    private readonly EntProtoId _combat = KsFloodAiTest.CombatId;
+    private readonly EntProtoId _infector = KsFloodAiTest.InfectorId;
+    private readonly EntProtoId _human = KsFloodAiTest.HumanId;
+    private readonly EntProtoId _overseer = KsFloodAiTest.OverseerId;
+
     private static readonly EntProtoId Mouse = "MobMouse";
 
     [Test]
@@ -39,10 +41,10 @@ public sealed class KsFloodCoordinationTest : GameTest
 
             EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
 
-            var a = SSpawnAtPosition(Combat, At(2, 2));
-            var b = SSpawnAtPosition(Combat, At(4, 2));
-            var enemy = SSpawnAtPosition(Human, At(2, 4));
-            var other = SSpawnAtPosition(Human, At(4, 4));
+            var a = SSpawnAtPosition(_combat, At(2, 2));
+            var b = SSpawnAtPosition(_combat, At(4, 2));
+            var enemy = SSpawnAtPosition(_human, At(2, 4));
+            var other = SSpawnAtPosition(_human, At(4, 4));
             var aBoard = SComp<HTNComponent>(a).Blackboard;
             var bBoard = SComp<HTNComponent>(b).Blackboard;
             var flood = SEntMan.System<KsFloodCoordinationSystem>();
@@ -65,38 +67,54 @@ public sealed class KsFloodCoordinationTest : GameTest
     }
 
     [Test]
-    public async Task ANewEnemyIsSharedOutWithinASecond()
+    public async Task ANewEnemyIsSharedOutAtTheNextPass()
     {
         var map = await Pair.CreateTestMap();
+        var elsewhere = await Pair.CreateTestMap();
         var maps = SEntMan.System<SharedMapSystem>();
         EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
         EntityUid form = default;
         EntityUid enemy = default;
+        var interval = TimeSpan.FromSeconds(2);
         await Server.WaitPost(() =>
         {
+#pragma warning disable RA0002 // The interval is only ever set by the hive's prototype.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.CoordinationInterval = interval;
+#pragma warning restore RA0002
+
             for (var x = 0; x < 7; x++)
             for (var y = 0; y < 7; y++)
                 maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
 
-            form = SSpawnAtPosition(Combat, At(2, 2));
-            enemy = SSpawnAtPosition(Human, At(2, 5));
+            form = SSpawnAtPosition(_combat, At(2, 2));
+            enemy = SSpawnAtPosition(_human, At(2, 5));
         });
 
         // Stop right after a pass, so the next one is a whole interval away.
         var focused = false;
-        for (var tick = 0; tick < Server.Timing.TickRate * 5 && !focused; tick++)
+        for (var tick = 0; tick < Server.Timing.TickRate * 10 && !focused; tick++)
         {
             await Server.WaitRunTicks(1);
             await Server.WaitPost(() => focused = SComp<HTNComponent>(form).Blackboard
                 .ContainsKey(KsFloodCoordinationSystem.FocusKey, SEntMan));
         }
 
+        var intervalTicks = (int)(interval.TotalSeconds * Server.Timing.TickRate);
+        EntityUid oldEnemy = default;
         await Server.WaitPost(() =>
         {
-            SEntMan.DeleteEntity(enemy);
-            enemy = SSpawnAtPosition(Human, At(4, 5));
+            Assert.That(focused, Is.True, "The hive never shared out the first enemy.");
+            oldEnemy = enemy;
+            // Out of reach rather than deleted, which the blackboard would hide at once.
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(enemy, elsewhere.GridCoords);
+            enemy = SSpawnAtPosition(_human, At(4, 5));
         });
-        await Server.WaitRunTicks(Server.Timing.TickRate);
+        await Server.WaitRunTicks(intervalTicks / 2);
+        await Server.WaitAssertion(() => Assert.That(
+            SComp<HTNComponent>(form).Blackboard.GetValueOrDefault<EntityUid>(KsFloodCoordinationSystem.FocusKey, SEntMan),
+            Is.EqualTo(oldEnemy), "The hive made a pass before it was due."));
+
+        await Server.WaitRunTicks(intervalTicks / 2 + 1);
         await Server.WaitAssertion(() => Assert.That(
             SComp<HTNComponent>(form).Blackboard.GetValueOrDefault<EntityUid>(KsFloodCoordinationSystem.FocusKey, SEntMan),
             Is.EqualTo(enemy), "The hive was slow to share out a new enemy."));
@@ -115,9 +133,9 @@ public sealed class KsFloodCoordinationTest : GameTest
 
             EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
 
-            SSpawnAtPosition(Overseer, At(3, 3));
-            var a = SSpawnAtPosition(Combat, At(2, 2));
-            var b = SSpawnAtPosition(Combat, At(4, 2));
+            SSpawnAtPosition(_overseer, At(3, 3));
+            var a = SSpawnAtPosition(_combat, At(2, 2));
+            var b = SSpawnAtPosition(_combat, At(4, 2));
             var aBoard = SComp<HTNComponent>(a).Blackboard;
             var bBoard = SComp<HTNComponent>(b).Blackboard;
             var flood = SEntMan.System<KsFloodCoordinationSystem>();
@@ -129,7 +147,7 @@ public sealed class KsFloodCoordinationTest : GameTest
             Assert.That(first, Is.Not.EqualTo(At(3, 3)));
             Assert.That(second, Is.Not.EqualTo(At(3, 3)));
 
-            var enemy = SSpawnAtPosition(Human, At(3, 5));
+            var enemy = SSpawnAtPosition(_human, At(3, 5));
             flood.CoordinateHive();
             Assert.That(aBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
             Assert.That(bBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
@@ -151,10 +169,10 @@ public sealed class KsFloodCoordinationTest : GameTest
 
             EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
 
-            var a = SSpawnAtPosition(Infector, At(2, 2));
-            var b = SSpawnAtPosition(Infector, At(4, 2));
-            var firstHuman = SSpawnAtPosition(Human, At(2, 4));
-            var secondHuman = SSpawnAtPosition(Human, At(4, 4));
+            var a = SSpawnAtPosition(_infector, At(2, 2));
+            var b = SSpawnAtPosition(_infector, At(4, 2));
+            var firstHuman = SSpawnAtPosition(_human, At(2, 4));
+            var secondHuman = SSpawnAtPosition(_human, At(4, 4));
             var animal = SSpawnAtPosition(Mouse, At(3, 2));
             var state = SEntMan.System<MobStateSystem>();
             state.ChangeMobState(firstHuman, MobState.Dead);
