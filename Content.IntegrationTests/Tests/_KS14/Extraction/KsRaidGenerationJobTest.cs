@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Extraction.Generation;
@@ -10,7 +11,9 @@ using NUnit.Framework;
 using Robust.UnitTesting;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
@@ -58,6 +61,7 @@ public sealed class KsRaidGenerationJobTest : GameTest
     extractionPoint: KsTestRaidBeacon
     raids:
     - duration: 600
+      seed: 1
       themes:
       - KsTestRaidThemeScattered
 ";
@@ -186,10 +190,45 @@ public sealed class KsRaidGenerationJobTest : GameTest
                     gridUids.Add(gridUid);
             }
 
-            Assert.That(gridUids, Is.EqualTo(new[] { SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid }),
-                "a room nothing leads to split off from the facility");
+            var facilityUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+            Assert.That(gridUids, Is.EqualTo(new[] { facilityUid }), "a room nothing leads to split off from the facility");
+            Assert.That(CountTileIslands(facilityUid), Is.GreaterThan(1), "the test needs a room that nothing leads to");
 
             Server.System<KsExtractionRuleSystem>().ForceEndRaid((ruleUid, rule));
         });
+    }
+
+    /// <summary>
+    ///     How many groups of touching tiles a grid has.
+    /// </summary>
+    private int CountTileIslands(EntityUid gridUid)
+    {
+        var mapSystem = Server.System<SharedMapSystem>();
+        var tiles = new HashSet<Vector2i>();
+        foreach (var tileRef in mapSystem.GetAllTiles(gridUid, SEntMan.GetComponent<MapGridComponent>(gridUid)))
+        {
+            tiles.Add(tileRef.GridIndices);
+        }
+
+        var islands = 0;
+        var frontier = new Stack<Vector2i>();
+        while (tiles.Count > 0)
+        {
+            islands++;
+            var start = tiles.First();
+            tiles.Remove(start);
+            frontier.Push(start);
+
+            while (frontier.TryPop(out var tile))
+            {
+                foreach (var offset in new Vector2i[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
+                {
+                    if (tiles.Remove(tile + offset))
+                        frontier.Push(tile + offset);
+                }
+            }
+        }
+
+        return islands;
     }
 }

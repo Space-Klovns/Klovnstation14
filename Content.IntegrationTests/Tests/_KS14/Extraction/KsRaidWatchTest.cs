@@ -334,11 +334,13 @@ public sealed partial class KsRaidWatchTest : GameTest
         Assert.That(powerUp, Is.Not.EqualTo(powerDown), "precondition: the two stutters read differently");
         Assert.That(await CountLabels(powerUp), Is.EqualTo(1), "the power coming back");
 
-        // A stutter is about the raid it is slaved to: on another map, it is silent.
+        // A stutter is about the raid it is slaved to: on another map, it is silent. Only these two are looked for, as
+        //      the wearer's own body may have something to say meanwhile.
+        var stutters = new[] { Message("ks-extraction-watch-response"), powerDown };
         var otherMapUid = EntityUid.Invalid;
         await Server.WaitPost(() => otherMapUid = SEntMan.System<SharedMapSystem>().CreateMap());
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 6f));
-        Assert.That(await GetAllLabels(), Is.Empty, "precondition: the earlier popups have faded");
+        Assert.That(await GetAllLabels(), Has.None.AnyOf(stutters), "precondition: the earlier popups have faded");
 
         await Server.WaitPost(() =>
         {
@@ -346,7 +348,7 @@ public sealed partial class KsRaidWatchTest : GameTest
             Raise(new KsRaidPowerChangedEvent(_ruleUid, otherMapUid, Powered: false));
         });
         await Pair.RunTicksSync(5);
-        Assert.That(await GetAllLabels(), Is.Empty, "a response or a power change on another raid is not this wearer's");
+        Assert.That(await GetAllLabels(), Has.None.AnyOf(stutters), "a response or a power change on another raid is not this wearer's");
     }
 
     /// <summary>
