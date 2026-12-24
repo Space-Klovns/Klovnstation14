@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.CCVar;
+using Content.Shared.Damage.Systems;
 using Content.Shared.SSDIndicator;
 using Content.Shared.Stunnable;
 using Robust.Client.Timing;
@@ -61,6 +62,8 @@ public sealed class KsSsdSleepClientTest : GameTest
             {
                 await Server.WaitPost(() => Assert.That(Server.System<SleepingSystem>().TrySleeping(bodyUid)));
                 await Pair.RunTicksSync(20);
+                await Server.WaitAssertion(() => Assert.That(Server.EntMan.HasComponent<SleepingComponent>(bodyUid),
+                    "control: the body should still be asleep on the server"));
                 await Client.WaitAssertion(() => Assert.That(Client.EntMan.HasComponent<SleepingComponent>(clientBodyUid),
                     "control: the client should see the body asleep"));
                 await Server.WaitPost(() => Assert.That(Server.System<SleepingSystem>().TryWaking(bodyUid)));
@@ -141,7 +144,12 @@ public sealed class KsSsdSleepClientTest : GameTest
     {
         var map = await Pair.CreateTestMap();
         var bodyUid = EntityUid.Invalid;
-        await Server.WaitPost(() => bodyUid = Server.EntMan.SpawnAttachedTo(_bodyPrototype, map.GridCoords));
+        await Server.WaitPost(() =>
+        {
+            bodyUid = Server.EntMan.SpawnAttachedTo(_bodyPrototype, map.GridCoords);
+            // The map has no air, and being hurt wakes a sleeper.
+            Server.System<SharedGodmodeSystem>().EnableGodmode(bodyUid);
+        });
         return bodyUid;
     }
 
