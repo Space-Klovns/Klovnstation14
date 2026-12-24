@@ -241,4 +241,17 @@ public sealed partial class KsPacketExecutorTest
             Assert.That(state.Moles, Is.EqualTo(new[] { 5f }));
         });
     }
+
+    [Test]
+    public async Task ErrorsOfNetworkMethodsHaveText()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, $"send_signal(1, 'nowhere', '{SinkPort}'); listen(-1, 'none'); get_network('nowhere');");
+            var log = TakeLog(executor);
+            Assert.That(CountOf(log, "[!]"), Is.EqualTo(3), log);
+            Assert.That(log, Does.Not.Contain("executor-log"), "The player was shown the id of a text.");
+        });
+    }
 }
