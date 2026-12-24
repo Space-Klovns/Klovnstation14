@@ -32,8 +32,8 @@ namespace Content.Shared._KS14.Portal;
 ///         <see cref="KsPortalTravellerComponent"/> that remembers, for every portal it is near, the side of
 ///         that portal's line the entity was last on.
 ///         Crossing is looked for after the physics step, from the side that changed and the position the
-///         entity had one tick ago, which is its position minus its velocity times the tick. It runs in
-///         prediction as well, for entities the client predicts. The entity lands past the linked doorway by
+///         entity had one tick ago as the portal sees it, which is its position minus its velocity relative to
+///         the portal times the tick. It runs in prediction as well, for entities the client predicts. The entity lands past the linked doorway by
 ///         exactly as far as it was past this one, and its side is set relative to that doorway, so it cannot
 ///         cross straight back.
 ///     A doorway that faces whoever uses it (<see cref="KsPortalViewComponent.FacesViewer"/>) has a line of its
@@ -401,8 +401,10 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         if (lastSide != 0)
         {
             // The side changed. It only counts as a crossing when it happened through the doorway, between
-            //      where the entity was a tick ago and where it is now.
-            var localVelocity = (-doorwayRotation).RotateVec(traveller.Comp3.LinearVelocity);
+            //      where the entity was a tick ago and where it is now, both as the portal sees them: a doorway on
+            //      a moving shuttle can be the one that does the crossing.
+            var relativeVelocity = GetVelocityRelativeTo(portalUid, (traveller.Owner, traveller.Comp2, traveller.Comp3));
+            var localVelocity = (-doorwayRotation).RotateVec(relativeVelocity);
             var previous = local - localVelocity * tickSeconds;
 
             var withinDoorway = false;
@@ -515,7 +517,8 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var relativeRotation = KsPortalTransform.GetRelativeRotation(portalRotation, destinationRotation);
         var newPosition = KsPortalTransform.MapPoint(travellerPosition, portalPosition, portalRotation, destinationPosition, destinationRotation);
         var newRotation = travellerRotation + relativeRotation;
-        var newVelocity = relativeRotation.RotateVec(traveller.Comp3.LinearVelocity);
+        var movingTraveller = new Entity<TransformComponent, PhysicsComponent>(traveller.Owner, travellerTransform, traveller.Comp3);
+        var newVelocity = relativeRotation.RotateVec(GetVelocityRelativeTo(portalUid, movingTraveller));
 
         // Pulls are broken before the move, as in the stock portal, so nothing is dragged or yanked across. A
         //      portal that keeps pulls on one map brings the other end through instead, once the traveller is across.
@@ -563,7 +566,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
 
         _transformSystem.SetMapCoordinates((traveller.Owner, travellerTransform), new MapCoordinates(newPosition, destinationTransform.MapID));
         _transformSystem.SetWorldRotationNoLerp((traveller.Owner, travellerTransform), newRotation);
-        _physicsSystem.SetLinearVelocity(traveller.Owner, newVelocity, body: traveller.Comp3);
+        SetVelocityRelativeTo(destinationUid.Value, movingTraveller, newVelocity);
 
         // The move and the turn happened without a lerp, but an entity that was already lerping would carry on
         //      from where it was a tick ago, across the map. Restart it from here: setting the position it
@@ -601,7 +604,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         // A partner that can't be brought (buckled, carried) lets go instead of being dragged across the map.
         if (pullPartner is { } partner
             && keptPullable is { } kept
-            && !BringPullPartner(partner, traveller.Owner, destinationUid.Value, destinationView, portalPosition, doorwayRotation, destinationPosition, relativeRotation))
+            && !BringPullPartner(partner, traveller.Owner, portalUid, destinationUid.Value, destinationView, portalPosition, doorwayRotation, destinationPosition, relativeRotation))
         {
             _pullingSystem.TryStopPull(kept.Owner, kept.Comp);
         }
@@ -620,6 +623,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     private bool BringPullPartner(
         EntityUid partnerUid,
         EntityUid travellerUid,
+        EntityUid portalUid,
         EntityUid destinationUid,
         KsPortalViewComponent destinationView,
         Vector2 portalPosition,
@@ -638,11 +642,18 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var travellerLocal = KsPortalTransform.ToPortalFrame(_transformSystem.GetWorldPosition(travellerTransform), destinationPosition, destinationDoorway);
 
         var newPosition = destinationPosition + destinationDoorway.RotateVec(new Vector2(partnerLocal.X, travellerLocal.Y));
+
+        // Taken before the move, while it is still at the portal it came through.
+        TryComp<PhysicsComponent>(partnerUid, out var partnerBody);
+        var newVelocity = partnerBody == null
+            ? Vector2.Zero
+            : relativeRotation.RotateVec(GetVelocityRelativeTo(portalUid, (partnerUid, partnerTransform, partnerBody)));
+
         _transformSystem.SetMapCoordinates((partnerUid, partnerTransform), new MapCoordinates(newPosition, travellerTransform.MapID));
         _transformSystem.SetWorldRotationNoLerp((partnerUid, partnerTransform), partnerRotation + relativeRotation);
 
-        if (TryComp<PhysicsComponent>(partnerUid, out var partnerBody))
-            _physicsSystem.SetLinearVelocity(partnerUid, relativeRotation.RotateVec(partnerBody.LinearVelocity), body: partnerBody);
+        if (partnerBody != null)
+            SetVelocityRelativeTo(destinationUid, (partnerUid, partnerTransform, partnerBody), newVelocity);
 
         // As for the traveller: restart any lerp from here, rather than from across the map.
         partnerTransform.ActivelyLerping = false;

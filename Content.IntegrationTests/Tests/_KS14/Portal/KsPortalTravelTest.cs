@@ -10,6 +10,7 @@ using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 
@@ -477,6 +478,156 @@ public sealed class KsPortalTravelTest : GameTest
                 Assert.That(local.X, Is.EqualTo(0.4f).Within(0.1f), "Holding up no longer moves the way it did before the crossing.");
                 Assert.That(local.Y, Is.GreaterThan(0.5f));
             }
+        });
+    }
+
+    /// <summary>
+    ///     A grid of its own, moving as a shuttle does, with floor around its origin as far as
+    ///         <paramref name="lastRow"/>.
+    /// </summary>
+    private EntityUid SpawnMovingGrid(MapId mapId, Vector2 position, Vector2 velocity, int lastRow)
+    {
+        var entityManager = Pair.Server.EntMan;
+        var physicsSystem = entityManager.System<SharedPhysicsSystem>();
+        var mapSystem = entityManager.System<SharedMapSystem>();
+
+        var grid = mapSystem.CreateGridEntity(mapId);
+        for (var x = -2; x <= 2; x++)
+        {
+            for (var y = -2; y <= lastRow; y++)
+                mapSystem.SetTile(grid, new Vector2i(x, y), new Tile(1));
+        }
+
+        entityManager.System<TransformSystem>().SetWorldPosition(grid, position);
+
+        var body = entityManager.GetComponent<PhysicsComponent>(grid);
+        physicsSystem.SetBodyType(grid, BodyType.Dynamic, body: body);
+        physicsSystem.SetBodyStatus(grid, body, BodyStatus.InAir);
+        physicsSystem.SetLinearDamping(grid, body, 0f);
+        physicsSystem.SetLinearVelocity(grid, velocity, body: body);
+        return grid;
+    }
+
+    /// <summary>
+    ///     A doorway reaching out over the side of a moving shuttle, and catching up with someone drifting away from it there, is crossed just as if they had
+    ///         flown into it, and they leave the linked one as fast as the doorway gained on them.
+    /// </summary>
+    [Test]
+    public async Task TestDoorwayOnAMovingGridCatchesUpWithADriftingMob()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var testMap = await Pair.CreateTestMap();
+        var origin = new Vector2(100f, 0f);
+
+        // Slower than the doorway, but not still: the engine makes no contacts for a sleeping body.
+        var drift = new Vector2(0f, 0.5f);
+
+        EntityUid second = default, mob = default;
+        await server.WaitPost(() =>
+        {
+            var grid = SpawnMovingGrid(testMap.MapId, origin, new Vector2(0f, Speed), lastRow: 0);
+
+            // Reaching out past the floor, whose last column ends at three, and it is that end which passes the mob.
+            //      Over the floor the mob would be the grid's already, and its velocity relative to it.
+            var first = entityManager.SpawnEntity(PortalProto, new EntityCoordinates(grid, 2.9f, 0.5f));
+            second = entityManager.SpawnEntity(PortalProto, new MapCoordinates(origin + SecondPosition, testMap.MapId));
+            Assert.That(entityManager.System<LinkedEntitySystem>().TryLink(first, second), Is.True);
+        });
+
+        mob = await SpawnMobAsync(origin + new Vector2(3.2f, 2.5f), drift, testMap.MapId);
+        await Pair.RunTicksSync(30);
+
+        await server.WaitAssertion(() =>
+        {
+            var (position, velocity) = Sample(mob);
+            var local = InFrameOf(second, position);
+
+            Assert.That(position.X, Is.GreaterThan(origin.X + 10f), $"The passing doorway did not take the mob through; it is at {position}.");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(local.X, Is.EqualTo(0.3f).Within(0.05f), $"Lateral offset not kept; the mob is at {position}.");
+                Assert.That(velocity.Y, Is.EqualTo(drift.Y - Speed).Within(0.4f), "The mob should leave as fast as the doorway gained on it.");
+                Assert.That(local.Y, Is.LessThan(-0.2f), $"The mob is not beyond the linked doorway; it is at {position}.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Out of a doorway at the edge of a moving shuttle's floor, straight into space, a mob keeps the shuttle's
+    ///         velocity besides its own, rather than being left behind by it.
+    /// </summary>
+    [Test]
+    public async Task TestComingOutOfAMovingDoorwayIntoSpaceKeepsItsVelocity()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var testMap = await Pair.CreateTestMap();
+        var origin = new Vector2(100f, 0f);
+        var gridVelocity = new Vector2(3f, 0f);
+
+        await server.WaitPost(() =>
+        {
+            var grid = SpawnMovingGrid(testMap.MapId, origin + SecondPosition, gridVelocity, lastRow: 0);
+            var first = entityManager.SpawnEntity(PortalProto, new MapCoordinates(origin, testMap.MapId));
+
+            // A hair short of the floor's edge, so that a mob lands past it.
+            var second = entityManager.SpawnEntity(PortalProto, new EntityCoordinates(grid, 0.5f, 0.99f));
+            Assert.That(entityManager.System<LinkedEntitySystem>().TryLink(first, second), Is.True);
+        });
+
+        var mob = await SpawnMobAsync(origin + new Vector2(0f, -1f), new Vector2(0f, Speed), testMap.MapId);
+        await Pair.RunTicksSync(20);
+
+        await server.WaitAssertion(() =>
+        {
+            var (position, velocity) = Sample(mob);
+            Assert.That(position.X, Is.GreaterThan(origin.X + 10f), $"precondition: the mob should be through; it is at {position}.");
+            Assert.That(entityManager.GetComponent<TransformComponent>(mob).GridUid, Is.Null, "precondition: it should be in space");
+            Assert.That(Vector2.Distance(velocity, gridVelocity + new Vector2(0f, Speed)), Is.LessThan(0.4f),
+                $"The mob should leave with the shuttle's velocity as well as its own; it moves at {velocity}.");
+        });
+    }
+
+    /// <summary>
+    ///     On board a moving shuttle nothing is different: through two of its own doorways, the way on is walked at the
+    ///         same speed as before, turned, with none of the shuttle's own velocity in it.
+    /// </summary>
+    [Test]
+    public async Task TestCrossingAboardAMovingGridLeavesItsVelocityOut()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var testMap = await Pair.CreateTestMap();
+
+        EntityUid grid = default, second = default, mob = default;
+        await server.WaitPost(() =>
+        {
+            grid = SpawnMovingGrid(testMap.MapId, new Vector2(100f, 0f), new Vector2(0f, 10f), lastRow: 6);
+            var first = entityManager.SpawnEntity(PortalProto, new EntityCoordinates(grid, 0.5f, 0.5f));
+            second = entityManager.SpawnEntity(PortalProto, new EntityCoordinates(grid, 0.5f, 5.5f));
+            entityManager.System<TransformSystem>().SetLocalRotation(second, Angle.FromDegrees(90));
+            Assert.That(entityManager.System<LinkedEntitySystem>().TryLink(first, second), Is.True);
+
+            mob = entityManager.SpawnEntity("KsTestTravelMob", new EntityCoordinates(grid, 0.5f, -0.5f));
+            entityManager.System<SharedPhysicsSystem>().SetLinearVelocity(mob, new Vector2(0f, Speed));
+        });
+
+        // Sampled as it comes out, before it leaves the grid.
+        var crossed = false;
+        for (var tick = 0; tick < 30 && !crossed; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await server.WaitPost(() =>
+                crossed = entityManager.GetComponent<TransformComponent>(mob).LocalPosition.Y > 4f);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(crossed, Is.True, "The mob did not cross between the shuttle's own doorways.");
+            Assert.That(entityManager.GetComponent<TransformComponent>(mob).ParentUid, Is.EqualTo(grid), "precondition: still aboard");
+            Assert.That(Vector2.Distance(Sample(mob).Velocity, new Vector2(-Speed, 0f)), Is.LessThan(0.4f),
+                $"The shuttle's own velocity got into the mob's: it moves at {Sample(mob).Velocity} on board.");
         });
     }
 
