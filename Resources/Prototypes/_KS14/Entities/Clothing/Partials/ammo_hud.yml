@@ -1,0 +1,33 @@
+# Combat eyewear that counts its wearer's rounds beside the crosshair (KsShowAmmoHud).
+
+# What every security HUD, security glasses and syndicate visor is built on.
+- type: !PartialOnly entity
+  id: ShowSecurityIcons
+  components:
+  - type: KsShowAmmoHud
+
+- type: !PartialOnly entity
+  id: ClothingEyesHudSyndicate
+  components:
+  - type: KsShowAmmoHud
+    color: "#FF6A5E"
+
+- type: !PartialOnly entity
+  id: ClothingEyesHudSyndicateAgent
+  components:
+  - type: KsShowAmmoHud
+    color: "#FF6A5E"
+
+# The syndicate's, passing for plain sunglasses.
+- type: !PartialOnly entity
+  id: ClothingEyesGlassesHiddenSecurity
+  components:
+  - type: KsShowAmmoHud
+    color: "#FF6A5E"
+
+# Sees through its own.
+- type: !PartialOnly entity
+  id: BaseBorgChassisSyndicate
+  components:
+  - type: KsShowAmmoHud
+    color: "#FF6A5E"

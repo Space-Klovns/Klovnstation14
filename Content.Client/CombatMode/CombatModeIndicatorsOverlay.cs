@@ -24,6 +24,7 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
     private readonly CombatModeSystem _combat;
     private readonly HandsSystem _hands = default!;
 
+    private readonly Content.Client._KS14.Weapons.Ranged.AimRecoil.KsGunSightRenderer _ksGunSightRenderer = new(); // KS14
     private readonly Texture _gunSight;
     private readonly Texture _gunBoltSight;
     private readonly Texture _meleeSight;
@@ -57,7 +58,7 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
         if (!_combat.IsInCombatMode())
             return false;
 
-        // KS14 start: a gun with recoil has a crosshair of its own
+        // KS14 start: for a gun with recoil, KsAimCrosshairOverlay draws this crosshair where the gun is aimed
         if (_entMan.System<Content.Client._KS14.Weapons.Ranged.AimRecoil.KsAimCrosshairSystem>().Viewport != null)
             return false;
         // KS14 end
@@ -91,6 +92,15 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
     {
         var sightSize = sight.Size * scale;
         var expandedSize = sightSize + new Vector2(7f, 7f);
+
+        // KS14 start: the gun's crosshair turns
+        if (sight != _meleeSight)
+        {
+            _ksGunSightRenderer.Draw(screen, sight, centerPos, sightSize.X, StrokeColor);
+            _ksGunSightRenderer.Draw(screen, sight, centerPos, expandedSize.X, MainColor);
+            return;
+        }
+        // KS14 end
 
         screen.DrawTextureRect(sight,
             UIBox2.FromDimensions(centerPos - sightSize * 0.5f, sightSize), StrokeColor);

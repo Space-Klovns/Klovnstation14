@@ -1,74 +1,46 @@
 using System.Numerics;
+using Content.Client.CombatMode;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
-using Robust.Client.Input;
-using Robust.Client.UserInterface;
-using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Enums;
-using Robust.Shared.Map;
 using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Weapons.Ranged.AimRecoil;
 
 /// <summary>
-///     Draws the crosshair of <see cref="KsAimCrosshairSystem"/> where the gun is really aimed, with its arms as far apart
-///         as the next round can land at that distance.
+///     Draws the ordinary combat mode crosshair (<see cref="CombatModeIndicatorsOverlay"/>) where the gun is really aimed
+///         (<see cref="KsAimCrosshairSystem"/>) rather than at the mouse. It looks the same but for a dot in its middle, as
+///         there is no cursor there to aim with, and grows once the gun's spread at that distance is wider than it.
+///     An overlay of its own, so that it is there for a player who has turned the ordinary one off: they would have no
+///         way to tell where they are aiming.
 /// </summary>
 public sealed partial class KsAimCrosshairOverlay : Overlay
 {
-    private static readonly SpriteSpecifier.Rsi OpenBoltSight =
-        new(new ResPath("/Textures/Interface/Misc/crosshair_pointers.rsi"), "gun_bolt_sight");
+    private static readonly ResPath SightsPath = new("/Textures/Interface/Misc/crosshair_pointers.rsi");
+    private static readonly SpriteSpecifier.Rsi GunSight = new(SightsPath, "gun_sight");
+    private static readonly SpriteSpecifier.Rsi GunBoltSight = new(SightsPath, "gun_bolt_sight");
 
-    private static readonly Color MainColor = Color.White.WithAlpha(0.9f);
-    private static readonly Color OutlineColor = Color.Black.WithAlpha(0.7f);
+    // CombatModeIndicatorsOverlay's own.
+    private static readonly Color MainColor = Color.White.WithAlpha(0.3f);
+    private static readonly Color StrokeColor = Color.Black.WithAlpha(0.5f);
 
-    // In pixels at a UI scale of 1.
-    private const float ArmLength = 8f;
-    private const float ArmWidth = 2f;
-    private const float MinGap = 4f;
-    private const float MaxGap = 90f;
+    private static readonly Color DotColor = Color.White.WithAlpha(0.9f);
 
-    [Dependency] private IEyeManager _eyeManager = default!;
-    [Dependency] private IInputManager _inputManager = default!;
     [Dependency] private KsAimCrosshairSystem _aimCrosshairSystem = default!;
-    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private EntityQuery<ChamberMagazineAmmoProviderComponent> _chamberMagazineQuery = default!;
-    [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
 
-    private Vector2 _position;
-    private float _gap;
-    private float _scale;
+    private readonly KsGunSightRenderer _gunSightRenderer = new();
+    private KsAimCrosshairSystem.Sight _sight;
 
     public override OverlaySpace Space => OverlaySpace.ScreenSpace;
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (_aimCrosshairSystem.Viewport is not { } viewport ||
-            args.ViewportControl != viewport ||
-            !_transformQuery.HasComp(_aimCrosshairSystem.AimerUid))
-            return false;
-
-        var mouse = _inputManager.MouseScreenPosition;
-        var mouseMap = _eyeManager.PixelToMap(mouse);
-        var aimerMap = _transformSystem.GetMapCoordinates(_aimCrosshairSystem.AimerUid);
-        if (mouseMap.MapId == MapId.Nullspace || mouseMap.MapId != aimerMap.MapId)
-            return false;
-
-        // Only the push is taken through the world and back: with none, the crosshair is on the mouse to the pixel.
-        var toMouse = mouseMap.Position - aimerMap.Position;
-        var pushedPosition = aimerMap.Position + _aimCrosshairSystem.Offset.RotateVec(toMouse);
-        _position = mouse.Position + viewport.WorldToScreen(pushedPosition) - viewport.WorldToScreen(mouseMap.Position);
-
-        _scale = Math.Clamp((viewport as Control)?.UIScale ?? 1f, 1f, 2f);
-
-        // A round lands within half the spread either way.
-        var halfSpread = Math.Min(_aimCrosshairSystem.Spread.Theta * 0.5, MathHelper.PiOver4);
-        var reach = (viewport.WorldToScreen(mouseMap.Position) - viewport.WorldToScreen(aimerMap.Position)).Length();
-        _gap = Math.Clamp(reach * (float)Math.Tan(halfSpread), MinGap * _scale, MaxGap * _scale);
-
-        return float.IsFinite(_position.X) && float.IsFinite(_position.Y) && float.IsFinite(_gap);
+        return _aimCrosshairSystem.Viewport is { } viewport &&
+               args.ViewportControl == viewport &&
+               _aimCrosshairSystem.TryGetSight(viewport, args.MapId, out _sight);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -76,29 +48,23 @@ public sealed partial class KsAimCrosshairOverlay : Overlay
         var handle = args.ScreenHandle;
 
         // As the ordinary crosshair says it: the gun can't fire until its bolt is closed.
-        if (_chamberMagazineQuery.TryComp(_aimCrosshairSystem.GunUid, out var chamberMagazineComponent) && chamberMagazineComponent.BoltClosed == false)
-        {
-            var sight = _spriteSystem.Frame0(OpenBoltSight);
-            var size = (Vector2)sight.Size * 0.6f * _scale;
-            handle.DrawTextureRect(sight, UIBox2.FromDimensions(_position - size * 0.5f, size), MainColor);
-            return;
-        }
+        var boltOpen = _chamberMagazineQuery.TryComp(_aimCrosshairSystem.GunUid, out var chamberMagazineComponent) &&
+                       chamberMagazineComponent.BoltClosed == false;
 
-        // The outline first, all of it, so no arm's covers another.
-        DrawCross(handle, 1f, OutlineColor);
-        DrawCross(handle, 0f, MainColor);
+        var texture = _spriteSystem.Frame0(boltOpen ? GunBoltSight : GunSight);
+        _gunSightRenderer.Draw(handle, texture, _sight.Position, _sight.StrokeSize, StrokeColor);
+        _gunSightRenderer.Draw(handle, texture, _sight.Position, _sight.MainSize, MainColor);
+
+        if (boltOpen)
+            return;
+
+        DrawDot(handle, 2f * _sight.Scale, StrokeColor);
+        DrawDot(handle, 1f * _sight.Scale, DotColor);
     }
 
-    private void DrawCross(DrawingHandleScreen handle, float grow, Color color)
+    private void DrawDot(DrawingHandleScreen handle, float halfSize, Color color)
     {
-        var halfWidth = ArmWidth * _scale * 0.5f + grow;
-        var start = _gap - grow;
-        var end = _gap + ArmLength * _scale + grow;
-
-        handle.DrawRect(new UIBox2(_position.X - halfWidth, _position.Y - halfWidth, _position.X + halfWidth, _position.Y + halfWidth), color);
-        handle.DrawRect(new UIBox2(_position.X + start, _position.Y - halfWidth, _position.X + end, _position.Y + halfWidth), color);
-        handle.DrawRect(new UIBox2(_position.X - end, _position.Y - halfWidth, _position.X - start, _position.Y + halfWidth), color);
-        handle.DrawRect(new UIBox2(_position.X - halfWidth, _position.Y + start, _position.X + halfWidth, _position.Y + end), color);
-        handle.DrawRect(new UIBox2(_position.X - halfWidth, _position.Y - end, _position.X + halfWidth, _position.Y - start), color);
+        var halfExtents = new Vector2(halfSize, halfSize);
+        handle.DrawRect(new UIBox2(_sight.Position - halfExtents, _sight.Position + halfExtents), color);
     }
 }

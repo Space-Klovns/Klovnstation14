@@ -98,7 +98,14 @@ namespace Content.Client.Hands
                 screen.DrawEntity(handEntity.Value, halfSize, new Vector2(1f, 1f) * uiScale, Angle.Zero, Angle.Zero, Direction.South, sprite);
             }, Color.Transparent);
 
-            screen.DrawTexture(_renderBackbuffer.Texture, mousePos.Position - halfSize + offsetVec, Color.White.WithAlpha(0.75f));
+            // KS14 start: by the crosshair, which recoil pushes off the mouse
+            var center = mousePos.Position;
+            if (args.ViewportControl is { } viewport &&
+                _entMan.System<Content.Client._KS14.Weapons.Ranged.AimRecoil.KsAimCrosshairSystem>().TryGetSight(viewport, args.MapId, out var sight))
+                center = sight.Position;
+            // KS14 end
+
+            screen.DrawTexture(_renderBackbuffer.Texture, center /* KS14: mousePos.Position -> center */ - halfSize + offsetVec, Color.White.WithAlpha(0.75f));
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Client._KS14.Graphics;
 using Content.Client.CombatMode;
 using Content.Client.Gameplay;
@@ -6,11 +7,13 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.Weapons.Ranged.AimRecoil;
 using Robust.Client.Graphics;
+using Robust.Client.Input;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared.Configuration;
 using Robust.Shared.IoC;
+using Robust.Shared.Map;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -34,12 +37,31 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private IInputManager _inputManager = default!;
     [Dependency] private IOverlayManager _overlayManager = default!;
     [Dependency] private IStateManager _stateManager = default!;
     [Dependency] private IUserInterfaceManager _userInterfaceManager = default!;
     [Dependency] private KsAimRecoilSystem _aimRecoilSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SystemCollectionHookManager _systemCollectionHookManager = default!;
     [Dependency] private EntityQuery<KsAimRecoilComponent> _aimRecoilQuery = default!;
+
+    // CombatModeIndicatorsOverlay's own.
+    private const float SightScale = 0.6f;
+    private const float MaxUiScale = 1.25f;
+    private const float SightMargin = 7f;
+
+    /// <summary>
+    ///     How far the ring of the gun sight is from its middle, as a share of the texture's width.
+    /// </summary>
+    private const float RingRadius = 0.385f;
+
+    /// <summary>
+    ///     The furthest the ring grows, in pixels from its middle at a scale of 1.
+    /// </summary>
+    private const float MaxRingRadius = 90f;
+
+    private const float SightTextureSize = 64f;
 
     private bool _hidesCursor;
     private ICursor? _blankCursor;
@@ -118,6 +140,64 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
             HideCursor(control);
         else
             ShowCursor();
+    }
+
+    /// <summary>
+    ///     How a gun's crosshair is laid out on the screen.
+    /// </summary>
+    /// <param name="Position">Its middle: the mouse, or where recoil has pushed the aim.</param>
+    /// <param name="Scale">The UI's scale, as far as the crosshair follows it.</param>
+    /// <param name="Grow">How many times its usual size it is.</param>
+    public readonly record struct Sight(Vector2 Position, float Scale, float Grow)
+    {
+        /// <summary>
+        ///     The width of the crosshair's dark copy, which the light one is drawn a little outside of.
+        /// </summary>
+        public float StrokeSize => SightTextureSize * SightScale * Scale * Grow;
+
+        public float MainSize => (SightTextureSize * SightScale * Scale + SightMargin) * Grow;
+
+        /// <summary>
+        ///     How far from the middle nothing of it is drawn any more.
+        /// </summary>
+        public float Radius => MainSize * 0.5f;
+    }
+
+    /// <summary>
+    ///     Where to draw the crosshair of the gun in hand in <paramref name="viewport"/>.
+    /// </summary>
+    /// <returns>False if the mouse is not over <paramref name="mapId"/>.</returns>
+    public bool TryGetSight(IViewportControl viewport, MapId mapId, out Sight sight)
+    {
+        var mouse = _inputManager.MouseScreenPosition;
+        var mouseMap = _eyeManager.PixelToMap(mouse);
+        var scale = MathF.Min((viewport as Control)?.UIScale ?? 1f, MaxUiScale);
+        sight = new Sight(mouse.Position, scale, 1f);
+        if (mouseMap.MapId == MapId.Nullspace || mouseMap.MapId != mapId)
+            return false;
+
+        if (Viewport != viewport || !EntityManager.TransformQuery.HasComp(AimerUid))
+            return true;
+
+        var aimerMap = _transformSystem.GetMapCoordinates(AimerUid);
+        if (aimerMap.MapId != mouseMap.MapId)
+            return true;
+
+        // Only the push is taken through the world and back: with none, the crosshair is on the mouse to the pixel.
+        var pushedPosition = aimerMap.Position + Offset.RotateVec(mouseMap.Position - aimerMap.Position);
+        var mouseScreen = viewport.WorldToScreen(mouseMap.Position);
+        var position = mouse.Position + viewport.WorldToScreen(pushedPosition) - mouseScreen;
+
+        // A round lands within half the spread either way. The ring is its usual size unless one can land outside of it.
+        var halfSpread = Math.Min(Spread.Theta * 0.5, MathHelper.PiOver4);
+        var reach = (mouseScreen - viewport.WorldToScreen(aimerMap.Position)).Length();
+        var spreadRadius = MathF.Min(reach * (float)Math.Tan(halfSpread), MaxRingRadius * scale);
+        var grow = MathF.Max(1f, spreadRadius / (sight.MainSize * RingRadius));
+
+        if (float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(grow))
+            sight = new Sight(position, scale, grow);
+
+        return true;
     }
 
     private void UpdateAim(IViewportControl? viewport, float frameTime)

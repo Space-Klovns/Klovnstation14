@@ -6,7 +6,8 @@ Two separate things make a gun miss, and they are tuned separately.
   so it can be learned, and the crosshair shows where the aim is, so it can be pulled back by hand. It comes back by
   itself once the trigger is let go.
 - **Spread** (`Gun`'s `minAngle`, `maxAngle`, `angleIncrease`, `angleDecay`): where in a cone around the aim a round goes.
-  This is chance, and no skill beats it. The crosshair's arms stand as far apart as the cone is wide.
+  This is chance, and no skill beats it. The crosshair
+  grows when the cone is wider than it.
 
 Rifles have a strong push and a narrow cone; submachine guns a lighter push and a wider cone.
 
@@ -22,8 +23,8 @@ Rifles have a strong push and a narrow cone; submachine guns a lighter push and 
 | `recoveryDelay` | How long after the gun could have fired again the aim starts back. Holding the trigger never lets it recover |
 | `recoveryTime` | How long it takes to come back |
 
-The mouse cursor itself can't be moved: the engine gives content no way to. So the cursor is hidden over the game, a
-crosshair is drawn at the pushed aim, and the shot is turned by the same amount.
+The mouse cursor itself can't be moved: the engine gives content no way to. So the cursor is hidden over the game, the
+ordinary combat mode crosshair is drawn at the pushed aim with a dot in its middle, and the shot is turned by the same amount.
 
 - **The server decides.** A client only ever sends where the mouse is; both sides work the push out from the gun's
   networked state, the chance in it seeded by tick and gun. A modified client can't refuse it, though it could pull back
@@ -34,6 +35,18 @@ crosshair is drawn at the pushed aim, and the shot is turned by the same amount.
 - **The cursor is hidden on the viewport control alone** (`KsAimCrosshairSystem`), so windows, menus and chat keep theirs. A
   player can keep the cursor in the KS14 options (`klovn.gun.crosshair_hides_cursor`).
 - **`klovn.gun.aim_recoil_scale`** (server) scales every gun's push; 0 turns it off without a restart.
+
+## The crosshair
+
+`KsAimCrosshairSystem.TryGetSight` says where the crosshair is and how big; whatever goes beside it asks there.
+
+- **The ring turns, its gap doesn't** (`KsGunSightRenderer`, every gun, recoil or not). The held gun's icon sits in the
+  lower right, so an arc goes out of sight as it gets there and comes out on the other side. The open bolt sign stays
+  still, and so does all of it with reduced motion on.
+- **Combat eyewear counts rounds beside it** (`KsShowAmmoHud`, `Content.Client/_KS14/Weapons/Ranged/AmmoHud/`): security's
+  HUDs and glasses in blue; the syndicate's visors, disguised sunglasses and borgs in red. Low is orange, empty blinks. It shows only
+  in combat mode, and only for a gun whose rounds the hands' own display counts. Which eyewear:
+  `Resources/Prototypes/_KS14/Entities/Clothing/Partials/ammo_hud.yml`.
 
 ## The spread
 
