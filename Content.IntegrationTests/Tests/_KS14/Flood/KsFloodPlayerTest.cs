@@ -21,6 +21,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Roles;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.UserInterface;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -38,13 +39,35 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "MobHuman";
 
-    private static readonly EntProtoId Infector = "KsFloodInfector";
+    private const string TestInfector = "KsTestFloodPlayerInfector";
+
+    // Within reach of a target half a tile away, with no bite or conversion due while a test looks.
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: entity
+  parent: KsFloodInfector
+  id: {TestInfector}
+  components:
+  - type: KsFloodInfector
+    latchRange: 1
+    biteInterval: 600
+    conversionTime: 600
+    resistAction: KsFloodActionResist
+    biteDamage:
+      types:
+        Piercing: 1
+  - type: MeleeWeapon
+    range: 1.5
+";
+
+    private readonly EntProtoId _infectorPrototype = TestInfector;
     private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly ProtoId<JobPrototype> Job = "Passenger";
 
     private readonly EntProtoId _constructorPrototype = "KsFloodConstructor";
 
-    private const string JoinSound = "/Audio/_KS14/Flood/join.ogg";
+    // Long enough to still be playing when a test listens for it.
+    private const string JoinSound = "/Audio/Announcements/announce.ogg";
 
     private static readonly ResPath LayoutPath = new("/ks14_action_layout.json");
 
@@ -90,6 +113,14 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         });
     }
 
+    private async Task PinJoinSound()
+    {
+#pragma warning disable RA0002
+        await Server.WaitPost(() =>
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.JoinSound = new SoundPathSpecifier(JoinSound));
+#pragma warning restore RA0002
+    }
+
     private HashSet<EntityUid> Heard(string path)
     {
         var heard = new HashSet<EntityUid>();
@@ -110,6 +141,7 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         EntityUid mindUid = default;
         await Server.WaitAssertion(() => mindUid = GiveMind());
         await RunTicks(10);
+        await PinJoinSound();
 
         await Server.WaitPost(() =>
         {
@@ -128,6 +160,7 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
     {
         await Server.WaitPost(() => GiveMind());
         await RunTicks(10);
+        await PinJoinSound();
         await AssertJoinHeard(times: 1, "The player's first time was not announced.");
         await AssertJoinHeard(times: 0, "The player was told again as they took another Flood body.");
 
@@ -137,6 +170,7 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
             Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out var hive));
             SEntMan.DeleteEntity(hive.Owner);
         });
+        await PinJoinSound();
         await AssertJoinHeard(times: 1, "A new hive did not announce it again.");
     }
 
@@ -185,7 +219,7 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(ServerSession.AttachedEntity, Is.Not.EqualTo(SPlayer), "The player never ghosted.");
-            var infector = SEntMan.SpawnAtPosition(Infector, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+            var infector = SEntMan.SpawnAtPosition(_infectorPrototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
             SEntMan.RemoveComponent<HTNComponent>(infector);
             SEntMan.System<KsFloodConversionSystem>().Convert(
                 (infector, SEntMan.GetComponent<KsFloodInfectorComponent>(infector)), SPlayer);
@@ -238,7 +272,7 @@ public sealed class KsFloodPlayerTest : KsFloodActionTest
             await Server.WaitAssertion(() =>
             {
                 var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
-                var infector = SEntMan.SpawnAtPosition(Infector, position.Offset(new Vector2(0.4f, 0f)));
+                var infector = SEntMan.SpawnAtPosition(_infectorPrototype, position.Offset(new Vector2(0.4f, 0f)));
                 SEntMan.RemoveComponent<HTNComponent>(infector);
                 SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
                 var weapon = SEntMan.GetComponent<MeleeWeaponComponent>(infector);
