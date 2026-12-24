@@ -89,11 +89,15 @@ public sealed partial class KsRaidLayoutSystem
 
         foreach (var sector in freeSectors)
         {
+            var eligible = new List<int>();
             var totalWeight = 0f;
             for (var zone = 0; zone < theme.Zones.Count; zone++)
             {
-                if (CanTakeSector(theme.Zones[zone], sectorsOfZone[zone]))
-                    totalWeight += theme.Zones[zone].SectorWeight;
+                if (!CanTakeSector(theme.Zones[zone], sectorsOfZone[zone]))
+                    continue;
+
+                eligible.Add(zone);
+                totalWeight += theme.Zones[zone].SectorWeight;
             }
 
             if (totalWeight <= 0f)
@@ -102,19 +106,7 @@ public sealed partial class KsRaidLayoutSystem
                 return false;
             }
 
-            var roll = (float) random.NextDouble() * totalWeight;
-            var chosen = -1;
-            for (var zone = 0; zone < theme.Zones.Count; zone++)
-            {
-                if (!CanTakeSector(theme.Zones[zone], sectorsOfZone[zone]))
-                    continue;
-
-                chosen = zone;
-                roll -= theme.Zones[zone].SectorWeight;
-                if (roll < 0f)
-                    break;
-            }
-
+            var chosen = KsRaidRandom.PickWeighted(eligible, zone => theme.Zones[zone].SectorWeight, totalWeight, random.NextDouble());
             zoneOfSector[sector] = chosen;
             sectorsOfZone[chosen]++;
         }
