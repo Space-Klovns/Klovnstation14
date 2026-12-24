@@ -8,7 +8,6 @@ using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Power;
 using Robust.Shared.Network;
-using Robust.Shared.Player;
 
 namespace Content.Shared._KS14.FieldGenerator;
 
@@ -92,12 +91,10 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
             UnlinkAndClearFields(entity);
         }
 
-        _popupSystem.PopupPredicted(
+        _popupSystem.PopupEntity(
             KsPopupMessage.Create(entity.Comp.Enabled ? "ks-field-generator-enabled" : "ks-field-generator-disabled"),
             entity.Owner,
-            user,
-            Filter.Empty(),
-            true
+            user
         );
     }
 
