@@ -7,7 +7,7 @@ namespace Content.Server._KS14.NPC.Doors;
 ///         however the breach ends the tool goes back and the weapon comes back out. See
 ///         <see cref="NpcDoorSystem.TryStartBreach"/>.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(NpcDoorSystem))]
 public sealed partial class NpcBreachingComponent : Component
 {
@@ -55,5 +55,6 @@ public sealed partial class NpcBreachingComponent : Component
     ///     When to give up if the door is still shut.
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan GiveUpAt;
 }

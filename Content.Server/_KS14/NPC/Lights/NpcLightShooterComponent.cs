@@ -1,3 +1,4 @@
+
 namespace Content.Server._KS14.NPC.Lights;
 
 /// <summary>
@@ -6,7 +7,7 @@ namespace Content.Server._KS14.NPC.Lights;
 ///         positions: it only darkens where the hostile is, or where it is about to go. See
 ///         <see cref="NpcLightShooterSystem"/>.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(NpcLightShooterSystem))]
 public sealed partial class NpcLightShooterComponent : Component
 {
@@ -84,11 +85,14 @@ public sealed partial class NpcLightShooterComponent : Component
     public NpcLightShotReason Reason;
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan ExpiresAt;
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextPickAt;
 
+    [AutoPausedField]
     public TimeSpan NextUpdate;
 
     #endregion

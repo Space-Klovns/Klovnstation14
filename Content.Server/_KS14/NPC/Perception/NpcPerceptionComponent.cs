@@ -1,3 +1,4 @@
+
 namespace Content.Server._KS14.NPC.Perception;
 
 /// <summary>
@@ -5,7 +6,7 @@ namespace Content.Server._KS14.NPC.Perception;
 ///         hide - and a reaction time before it engages one it has only just spotted. Kept up to date by
 ///         <see cref="NpcPerceptionSystem"/>; HTN reads it through <c>PerceivedContactsQuery</c> and friends.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 [Access(typeof(NpcPerceptionSystem))]
 public sealed partial class NpcPerceptionComponent : Component
 {
@@ -211,9 +212,11 @@ public sealed partial class NpcPerceptionComponent : Component
     #endregion
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextUpdate;
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextCallout;
 
     /// <summary>

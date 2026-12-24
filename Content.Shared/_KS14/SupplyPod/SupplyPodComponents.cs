@@ -175,6 +175,7 @@ public sealed partial class ActiveSupplyPodComponent : Component
     ///         removed, so this is what tells the client its animation is for the previous leg.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan? AnimatedFinishTime;
 
     /// <summary>

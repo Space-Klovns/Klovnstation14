@@ -50,6 +50,7 @@ public sealed partial class KsRaidResonatorControlComponent : Component
     ///     While running, when the purge comes: the rule's end time, which it mirrors.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan PurgeEnd;
 
     /// <summary>

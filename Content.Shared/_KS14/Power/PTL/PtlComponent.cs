@@ -4,7 +4,7 @@ using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.Power.PTL;
 
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, AutoGenerateComponentPause, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class PtlComponent : Component
 {
     [DataField, AutoNetworkedField]
@@ -38,9 +38,11 @@ public sealed partial class PtlComponent : Component
     public Vector2 ShootOffset = new(0, -1);
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan RadiationResetAt = TimeSpan.Zero;
 
     [ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan NextShotAt = TimeSpan.Zero;
 
     [DataField]
