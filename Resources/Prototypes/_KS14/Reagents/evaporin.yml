@@ -4,6 +4,7 @@
   desc: reagent-desc-evaporin
   physicalDesc: reagent-physical-desc-evaporin
   color: "#e0e0ff"
+  ksReflectivity: 0.4
   metabolisms:
     Digestion:
       effects:

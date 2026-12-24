@@ -115,6 +115,11 @@ public abstract partial class SharedPuddleSystem : EntitySystem
 
     private void OnSolutionUpdate(Entity<PuddleComponent> entity, ref SolutionChangedEvent args)
     {
+        // KS14 start: also while applying state
+        if (args.Solution.Comp.Id == entity.Comp.SolutionName)
+            KsOnPuddleSolutionChanged(entity, args.Solution.Comp.Solution);
+        // KS14 end
+
         // The changes are already networked as part of the same game state.
         if (_timing.ApplyingState)
             return;

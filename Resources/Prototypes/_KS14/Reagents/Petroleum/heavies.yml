@@ -82,6 +82,7 @@
   desc: reagent-desc-ks-polyethylene
   physicalDesc: reagent-physical-desc-viscous
   color: "#e8e8e8"
+  ksReflectivity: 0
   meltingPoint: 400
   fluidmos:
     molarMass: 10000
