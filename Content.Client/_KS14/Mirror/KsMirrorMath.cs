@@ -13,11 +13,6 @@ namespace Content.Client._KS14.Mirror;
 public static class KsMirrorMath
 {
     /// <summary>
-    ///     How opaque a reflection is where it meets the thing it reflects.
-    /// </summary>
-    public const float Strength = 0.5f;
-
-    /// <summary>
     ///     How much of its strength a reflection loses over the height of the thing it reflects.
     /// </summary>
     public const float Fade = 1.2f;
@@ -28,27 +23,50 @@ public static class KsMirrorMath
     public const float MinFadeHeight = 1f;
 
     /// <summary>
-    ///     The part of a sprite that is reflected: from the floor line up to <paramref name="Top"/>.
+    ///     An edge this close to upright on screen, by the cosine of its slope, shows no reflection worth drawing.
     /// </summary>
-    /// <param name="Floor">The height the sprite is mirrored about.</param>
-    /// <param name="Top">The height on the sprite that the reflection ends at.</param>
-    /// <param name="FloorAlpha">Opacity of the reflection at the floor line.</param>
+    private const float MinEdgeCosine = 0.03f;
+
+    /// <summary>
+    ///     How a sprite is mirrored: each column of it about the point of a line right below, up to a certain height
+    ///         above that line.
+    /// </summary>
+    /// <param name="Foot">A point of the line the sprite is mirrored about.</param>
+    /// <param name="Slope">Slope of that line. Level for all but the edges of turned tiles.</param>
+    /// <param name="Length">The height above the line that the reflection ends at.</param>
+    /// <param name="FloorAlpha">Opacity of the reflection at the line.</param>
     /// <param name="TopAlpha">Opacity of the reflection at its far end.</param>
-    public readonly record struct Reflection(float Floor, float Top, float FloorAlpha, float TopAlpha)
+    /// <param name="Left">What is further left isn't mirrored about this line.</param>
+    /// <param name="Right">What is further right isn't mirrored about this line.</param>
+    public readonly record struct Reflection(
+        Vector2 Foot,
+        float Slope,
+        float Length,
+        float FloorAlpha,
+        float TopAlpha,
+        float Left = float.NegativeInfinity,
+        float Right = float.PositiveInfinity)
     {
-        public float Length => Top - Floor;
+        public float GetFloor(float x) => Slope == 0f ? Foot.Y : Foot.Y + (x - Foot.X) * Slope;
+
+        public float GetHeight(Vector2 point) => point.Y - GetFloor(point.X);
 
         /// <summary>
-        ///     Where the height of a point on the sprite ends up in its reflection.
+        ///     Where a point on the sprite ends up in its reflection.
         /// </summary>
-        public float Mirror(float height) => 2f * Floor - height;
+        public Vector2 Mirror(Vector2 point) => new(point.X, 2f * GetFloor(point.X) - point.Y);
+
+        /// <summary>
+        ///     Opacity of the reflection of what is at a height above the line.
+        /// </summary>
+        public float GetAlpha(float height) => Length <= 0f ? 0f : MathHelper.Lerp(FloorAlpha, TopAlpha, Math.Clamp(height / Length, 0f, 1f));
     }
 
-    public static Reflection GetReflection(float floor, float spriteTop, float opacity, float maxLength = float.PositiveInfinity)
+    /// <param name="height">Height of the sprite above the line.</param>
+    public static Reflection GetReflection(Vector2 foot, float height, float opacity, float maxLength = float.PositiveInfinity, float slope = 0f)
     {
-        var height = spriteTop - floor;
         if (height <= 0f)
-            return new Reflection(floor, floor, 0f, 0f);
+            return new Reflection(foot, slope, 0f, 0f, 0f);
 
         var fadeHeight = MathF.Max(MinFadeHeight, height);
         var length = MathF.Min(MathF.Min(height, fadeHeight / Fade), maxLength);
@@ -56,18 +74,136 @@ public static class KsMirrorMath
         // In whole pixels of the sprite. The engine moves the corners of what it draws to whole pixels of the screen, which
         //     would stretch or squash a reflection that ends partway through one.
         length = MathF.Floor(length * EyeManager.PixelsPerMeter + 0.01f) / EyeManager.PixelsPerMeter;
-        return new Reflection(
-            floor,
-            floor + length,
-            Strength * opacity,
-            MathF.Max(0f, Strength * opacity * (1f - Fade * length / fadeHeight)));
+        return new Reflection(foot, slope, length, opacity, MathF.Max(0f, opacity * (1f - Fade * length / fadeHeight)));
     }
 
     /// <summary>
-    ///     The lowest height of a tile turned by <paramref name="rotation"/> on screen, from its middle.
+    ///     An edge of a tile that faces down the screen.
     /// </summary>
-    public static float GetTileFloor(Angle rotation)
-        => -0.5f * (float)(Math.Abs(Math.Cos(rotation.Theta)) + Math.Abs(Math.Sin(rotation.Theta)));
+    /// <param name="Side">Which one: 0 is the tile's own south, and then counterclockwise.</param>
+    /// <param name="Rotation">What turns south into the way the edge faces on screen.</param>
+    /// <param name="Slope">Slope of the edge on screen.</param>
+    public readonly record struct LowerEdge(int Side, Angle Rotation, float Slope)
+    {
+        /// <summary>
+        ///     Where the tile on the other side of this edge is, on the grid.
+        /// </summary>
+        public Vector2i Neighbour => Side switch
+        {
+            0 => new Vector2i(0, -1),
+            1 => new Vector2i(1, 0),
+            2 => new Vector2i(0, 1),
+            _ => new Vector2i(-1, 0),
+        };
+
+        /// <param name="center">Middle of the tile.</param>
+        /// <param name="distance">How far from it the edge is.</param>
+        public Vector2 GetFoot(Vector2 center, float distance) => center + Rotation.RotateVec(new Vector2(0f, -distance));
+    }
+
+    /// <summary>
+    ///     The edges a tile turned by <paramref name="rotation"/> has at its bottom on screen: one if it's square to the
+    ///         screen, otherwise two.
+    /// </summary>
+    /// <param name="edges">Room for two.</param>
+    /// <returns>How many there are.</returns>
+    public static int GetLowerEdges(Angle rotation, LowerEdge[] edges)
+    {
+        var count = 0;
+        for (var side = 0; side < 4 && count < 2; side++)
+        {
+            var edgeRotation = new Angle(rotation.Theta + side * Math.PI / 2);
+            var cosine = Math.Cos(edgeRotation.Theta);
+            if (cosine > MinEdgeCosine)
+                edges[count++] = new LowerEdge(side, edgeRotation, (float)(Math.Sin(edgeRotation.Theta) / cosine));
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    ///     Splits a tile between the reflections in its two lower edges, at the corner where these meet: each column of
+    ///         it is mirrored about the edge that is under it.
+    /// </summary>
+    public static void SplitAtCorner(ref Reflection a, ref Reflection b)
+    {
+        var x = (b.GetFloor(0f) - a.GetFloor(0f)) / (a.Slope - b.Slope);
+        if (a.Slope < b.Slope)
+        {
+            a = a with { Right = x };
+            b = b with { Left = x };
+        }
+        else
+        {
+            a = a with { Left = x };
+            b = b with { Right = x };
+        }
+    }
+
+    /// <summary>
+    ///     Cuts a convex shape down to the part of it that a reflection shows.
+    /// </summary>
+    public sealed class Clipper
+    {
+        // Each of the four cuts adds at most one corner.
+        private Vector2[] _points = new Vector2[12];
+        private Vector2[] _cut = new Vector2[12];
+        private float[] _distances = new float[12];
+
+        /// <summary>
+        ///     The corners <see cref="Clip"/> left, in order.
+        /// </summary>
+        public Vector2[] Points => _points;
+
+        /// <param name="corners">Up to eight.</param>
+        /// <returns>How many corners are left, in <see cref="Points"/>.</returns>
+        public int Clip(Vector2[] corners, in Reflection reflection)
+        {
+            Array.Copy(corners, _points, corners.Length);
+            var count = corners.Length;
+
+            // Where a*x + b*y + c is above zero.
+            var floor = reflection.GetFloor(0f);
+            Cut(ref count, new Vector2(-reflection.Slope, 1f), -floor);
+            Cut(ref count, new Vector2(reflection.Slope, -1f), floor + reflection.Length);
+            if (float.IsFinite(reflection.Left))
+                Cut(ref count, new Vector2(1f, 0f), -reflection.Left);
+            if (float.IsFinite(reflection.Right))
+                Cut(ref count, new Vector2(-1f, 0f), reflection.Right);
+
+            return count < 3 ? 0 : count;
+        }
+
+        private void Cut(ref int count, Vector2 normal, float offset)
+        {
+            const float epsilon = 0.0001f;
+
+            var anyOutside = false;
+            for (var i = 0; i < count; i++)
+            {
+                _distances[i] = Vector2.Dot(_points[i], normal) + offset;
+                anyOutside |= _distances[i] < -epsilon;
+            }
+
+            if (!anyOutside)
+                return;
+
+            var kept = 0;
+            for (var i = 0; i < count; i++)
+            {
+                var next = (i + 1) % count;
+                var inside = _distances[i] >= -epsilon;
+                if (inside)
+                    _cut[kept++] = _points[i];
+
+                if (inside != _distances[next] >= -epsilon)
+                    _cut[kept++] = Vector2.Lerp(_points[i], _points[next], Math.Clamp(_distances[i] / (_distances[i] - _distances[next]), 0f, 1f));
+            }
+
+            (_points, _cut) = (_cut, _points);
+            count = kept;
+        }
+    }
 
     /// <summary>
     ///     The lowest height any of <paramref name="points"/> has once transformed by <paramref name="matrix"/>.

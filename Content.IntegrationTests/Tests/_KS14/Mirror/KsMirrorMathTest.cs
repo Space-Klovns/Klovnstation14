@@ -116,11 +116,11 @@ public sealed class KsMirrorMathTest
     {
         foreach (var height in new[] { 0.25f, 0.5f, 1f, 47 / PixelsPerMetre, 2f, 5f })
         {
-            var reflection = KsMirrorMath.GetReflection(-3f, -3f + height, 1f);
+            var reflection = KsMirrorMath.GetReflection(new Vector2(0f, -3f), height, 1f);
 
-            Assert.That(reflection.Mirror(reflection.Floor), Is.EqualTo(reflection.Floor));
-            Assert.That(reflection.Mirror(-2.75f), Is.EqualTo(-3.25f).Within(0.0001f), "mirrored to the same distance below the floor");
-            Assert.That(reflection.FloorAlpha, Is.EqualTo(KsMirrorMath.Strength));
+            Assert.That(reflection.Mirror(new Vector2(4f, -3f)), Is.EqualTo(new Vector2(4f, -3f)));
+            Assert.That(reflection.Mirror(new Vector2(4f, -2.75f)).Y, Is.EqualTo(-3.25f).Within(0.0001f), "mirrored to the same distance below the floor");
+            Assert.That(reflection.FloorAlpha, Is.EqualTo(1f));
             Assert.That(reflection.TopAlpha, Is.GreaterThanOrEqualTo(0f).And.LessThan(reflection.FloorAlpha));
             Assert.That(reflection.Length, Is.LessThanOrEqualTo(height));
 
@@ -128,9 +128,120 @@ public sealed class KsMirrorMathTest
             Assert.That(pixels, Is.EqualTo(MathF.Round(pixels)).Within(0.001f), "a part of a pixel would be stretched to a whole one");
         }
 
-        Assert.That(KsMirrorMath.GetReflection(0f, 3f, 1f, maxLength: 1f).Length, Is.EqualTo(1f));
-        Assert.That(KsMirrorMath.GetReflection(0f, 3f, 1f, maxLength: 1f).TopAlpha, Is.GreaterThan(0f), "a wall cuts a reflection off, and doesn't squash it");
-        Assert.That(KsMirrorMath.GetReflection(1f, 0f, 1f).Length, Is.Zero);
+        Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, 3f, 1f, maxLength: 1f).Length, Is.EqualTo(1f));
+        Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, 3f, 1f, maxLength: 1f).TopAlpha, Is.GreaterThan(0f), "a wall cuts a reflection off, and doesn't squash it");
+        Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, -1f, 1f).Length, Is.Zero);
+    }
+
+    /// <summary>
+    ///     The reflection of a wall at a slant has to be one band along its foot: no floor right below it left out, and
+    ///         none covered by two of its tiles, which is what showed as dark stripes. Sampled over the floor, with the
+    ///         tiles mirrored the way the overlay does it.
+    /// </summary>
+    [Test]
+    public void ReflectionsOfWallTilesMeetWithoutOverlapping()
+    {
+        const int tiles = 5;
+        const float step = 0.043f;
+
+        var clipper = new KsMirrorMath.Clipper();
+        var edges = new KsMirrorMath.LowerEdge[2];
+        foreach (var degrees in new[] { 0, 10, 30, 45, 60, 90, 120, 200, 315, 350 })
+        {
+            var rotation = Angle.FromDegrees(degrees);
+            var polygons = new List<Vector2[]>();
+            var lines = new List<KsMirrorMath.Reflection>();
+            for (var x = 0; x < tiles; x++)
+            {
+                var center = rotation.RotateVec(new Vector2(x, 0f));
+                var corners = new Vector2[4];
+                for (var i = 0; i < 4; i++)
+                    corners[i] = center + rotation.RotateVec(new Vector2(i is 1 or 2 ? 0.5f : -0.5f, i >= 2 ? 0.5f : -0.5f));
+
+                var reflections = new List<KsMirrorMath.Reflection>();
+                var count = KsMirrorMath.GetLowerEdges(rotation, edges);
+                for (var i = 0; i < count; i++)
+                {
+                    // The other tiles of the wall.
+                    if (edges[i].Neighbour.Y == 0 && x + edges[i].Neighbour.X is >= 0 and < tiles)
+                        continue;
+
+                    reflections.Add(KsMirrorMath.GetReflection(edges[i].GetFoot(center, 0.5f), 1f, 1f, slope: edges[i].Slope));
+                }
+
+                if (reflections.Count == 2)
+                {
+                    var (first, second) = (reflections[0], reflections[1]);
+                    KsMirrorMath.SplitAtCorner(ref first, ref second);
+                    (reflections[0], reflections[1]) = (first, second);
+                }
+
+                foreach (var reflection in reflections)
+                {
+                    lines.Add(reflection);
+                    var count2 = clipper.Clip(corners, reflection);
+                    var polygon = new Vector2[count2];
+                    for (var i = 0; i < count2; i++)
+                        polygon[i] = reflection.Mirror(clipper.Points[i]);
+
+                    if (count2 > 0)
+                        polygons.Add(polygon);
+                }
+            }
+
+            var covered = 0;
+            for (var x = -7.013f; x < 7f; x += step)
+            {
+                for (var y = -7.017f; y < 7f; y += step)
+                {
+                    var point = new Vector2(x, y);
+                    var hits = 0;
+                    foreach (var polygon in polygons)
+                    {
+                        if (Contains(polygon, point))
+                            hits++;
+                    }
+
+                    Assert.That(hits, Is.LessThanOrEqualTo(1), $"at {degrees}, {point} is covered by {hits} tiles");
+
+                    // Straight above it, just past the foot, is there wall?
+                    var above = false;
+                    foreach (var line in lines)
+                    {
+                        var height = line.GetFloor(x) - y;
+                        if (height is <= 0f or > 0.05f)
+                            continue;
+
+                        var local = (-rotation).RotateVec(line.Mirror(point));
+                        above |= local.X > -0.5f && local.X < tiles - 0.5f && MathF.Abs(local.Y) < 0.5f;
+                    }
+
+                    var onWall = (-rotation).RotateVec(point) is var own && own.X > -0.5f && own.X < tiles - 0.5f && MathF.Abs(own.Y) < 0.5f;
+                    if (above && !onWall)
+                        Assert.That(hits, Is.EqualTo(1), $"at {degrees}, {point} is right below the wall and shows nothing");
+
+                    covered += hits;
+                }
+            }
+
+            Assert.That(covered, Is.Positive, $"nothing at {degrees}");
+        }
+
+        static bool Contains(Vector2[] polygon, Vector2 point)
+        {
+            var positive = false;
+            var negative = false;
+            for (var i = 0; i < polygon.Length; i++)
+            {
+                var a = polygon[i];
+                var side = polygon[(i + 1) % polygon.Length] - a;
+                var cross = side.X * (point.Y - a.Y) - side.Y * (point.X - a.X);
+                positive |= cross > 0.000001f; // cutting can leave a corner twice, a rounding error apart
+                negative |= cross < -0.000001f;
+            }
+
+            return !(positive && negative);
+        }
     }
 
     [Test]

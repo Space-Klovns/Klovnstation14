@@ -1,35 +1,38 @@
-# The floor's reflections (KsMirrorOverlay), masked in the fourth stencil bit. As with the second and third bits (see
-#     stencils.yml), nothing can be assumed about it: clear it with KsMirrorStencilReset where it is tested first.
+# The floor's reflections (KsMirrorOverlay), masked in the upper five stencil bits (248), which hold how strong the
+#     reflector at each pixel is. As with the second and third bits (see stencils.yml), nothing can be assumed about
+#     them: clear them with KsMirrorStencilReset where they are tested first.
 
-# Clears the fourth stencil bit everywhere it's drawn, whatever the texture, leaving the other bits as they are.
+# Clears the bits everywhere it's drawn, whatever the texture, leaving the others as they are.
 - type: shader
   id: KsMirrorStencilReset
   kind: source
   path: "/Textures/Shaders/stencil_clear.swsl"
   stencil:
     ref: 0
-    writeMask: 8
+    writeMask: 248
     op: Replace
     func: Always
 
-# Draws to the fourth stencil bit if the alpha is not set to 0, leaving the other bits as they are.
+# Writes the bits if the alpha is not set to 0, leaving the others as they are. The overlay sets ref, one per strength.
 - type: shader
   id: KsMirrorStencilMask
   kind: source
   path: "/Textures/Shaders/stencil_mask.swsl"
   stencil:
     ref: 8
-    writeMask: 8
+    writeMask: 248
     op: Replace
     func: Always
 
-# Draws, lit, only where the fourth stencil bit is set. For textures whose colour is already multiplied by their alpha.
+# Draws, lit, only where the bits are those of one strength. The overlay sets ref, the uniforms, and, for the pass that
+#     lets each pixel be drawn only once, op.
 - type: shader
   id: KsMirrorReflection
-  kind: canvas
-  blend_mode: premultiplied
+  kind: source
+  path: "/Textures/_KS14/Shaders/mirror_reflection.swsl"
   stencil:
     ref: 8
-    readMask: 8
+    readMask: 248
+    writeMask: 248
     op: Keep
     func: Equal
