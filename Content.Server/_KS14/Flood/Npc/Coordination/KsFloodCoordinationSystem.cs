@@ -54,10 +54,13 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private readonly List<(Entity<KsFloodAssignmentComponent> Entity, NPCBlackboard Board)> _corpseSeekers = new();
     private readonly Dictionary<EntityUid, int> _threatVotes = new();
     private readonly HashSet<EntityUid> _nearbyThreats = new();
-    
+
     // Corpse -> the infector it is reserved for. Rebuilt each pass.
     private readonly Dictionary<EntityUid, EntityUid> _corpseClaims = new();
 
+    // Whether the hive had room for another converted form at the last pass. Counting the hive again for every body and
+    // every infector's plan would be too slow.
+    private bool _hasRoom;
 
     // Gathered once per pass: looking around each form would also go through every carpet tile of a nest.
     private readonly List<EntityUid> _corpses = new();
@@ -85,6 +88,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _corpseClaims.Clear();
         _guardSlots.Clear();
         _guardCounts.Clear();
+        _hasRoom = _hiveSystem.CanSpawn(infectors: false);
 
         GatherForms();
         GatherCorpses();
@@ -151,7 +155,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         var query = EntityQueryEnumerator<MobStateComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (_infectorSystem.IsAvailableBody(uid) && _conversionSystem.CanConvert(uid))
+            if (IsUsableBody(uid))
                 _corpses.Add(uid);
         }
     }

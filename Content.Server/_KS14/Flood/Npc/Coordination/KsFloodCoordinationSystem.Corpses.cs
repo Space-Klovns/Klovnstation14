@@ -1,3 +1,4 @@
+using Content.Server._KS14.Flood.Infection;
 using Content.Shared.Humanoid;
 
 namespace Content.Server._KS14.Flood.Npc.Coordination;
@@ -63,11 +64,12 @@ public sealed partial class KsFloodCoordinationSystem
     }
 
     /// <summary>
-    /// Whether a corpse, or a body in critical condition, is usable, the hive has room for what it would become, and no other infector holds a claim on it.
+    /// Whether a corpse, or a body in critical condition, is usable, the hive had room at the last pass for what it
+    /// would become, and no other infector holds a claim on it. Before latching, ask <see cref="KsFloodConversionSystem.CanConvert"/>.
     /// </summary>
     public bool CanSeekCorpseFor(EntityUid infectorUid, EntityUid corpseUid)
     {
-        if (!_infectorSystem.IsAvailableBody(corpseUid) || !_conversionSystem.CanConvert(corpseUid))
+        if (!IsUsableBody(corpseUid))
             return false;
 
         // The claimant may have been given something else to do since the pass that reserved it.
@@ -87,6 +89,9 @@ public sealed partial class KsFloodCoordinationSystem
         return !TryGetAssignedCorpse(infectorUid, out var assignedUid) ||
                assignedUid == corpseUid || !CanSeekCorpseFor(infectorUid, assignedUid);
     }
+
+    private bool IsUsableBody(EntityUid uid)
+        => _infectorSystem.IsAvailableBody(uid) && (_hasRoom || _conversionSystem.IsExemptFromCap(uid));
 
     private bool CanKeepClaim(EntityUid claimantUid)
         => !TerminatingOrDeleted(claimantUid) &&
