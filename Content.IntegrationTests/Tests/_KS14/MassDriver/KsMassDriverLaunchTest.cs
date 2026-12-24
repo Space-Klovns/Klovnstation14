@@ -11,6 +11,7 @@ using Content.Shared._KS14.MassDriver.Components;
 using Content.Shared.Audio;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
+using Content.Shared.Throwing;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -200,6 +201,30 @@ public sealed class KsMassDriverLaunchTest : GameTest
             foreach (var itemUid in itemUids)
                 Assert.That(Vector2.Dot(Offset(itemUid, driverUid), facing), Is.GreaterThan(0f), "an item was thrown backwards");
         });
+    }
+
+    /// <summary>
+    ///     The client doesn't know the server's timers. Running the driver on its own would throw items at another time.
+    /// </summary>
+    [Test]
+    public async Task ClientDoesNotThrowByItself()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        // Only the server waits this long: the client keeps the prototype's delay.
+        await Server.WaitPost(() => SComp<MassDriverComponent>(driverUid).ThrowDelay = TimeSpan.FromHours(1));
+        var itemUid = await SpawnItem(driverUid);
+        await Start(Starter.LaunchButton, driverUid, consoleUid);
+        await RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(CEntMan.HasComponent<ActiveMassDriverComponent>(ToClientUid(driverUid)), "the client was not told the driver runs"));
+
+        var thrown = false;
+        for (var i = 0; i < 100 && !thrown; i++)
+        {
+            await RunTicksSync(2);
+            await Client.WaitPost(() => thrown = CEntMan.HasComponent<ThrownItemComponent>(ToClientUid(itemUid)));
+        }
+
+        Assert.That(thrown, Is.False, "the client threw the item while the server was still charging");
     }
 
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()

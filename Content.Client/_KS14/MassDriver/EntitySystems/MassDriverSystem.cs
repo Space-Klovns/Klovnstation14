@@ -31,6 +31,4 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
         if (_userInterfaceSystem.TryGetOpenUi(console.Owner, MassDriverConsoleUiKey.Key, out var boundUserInterface))
             boundUserInterface.Update();
     }
-
-    public override void ChangePowerLoad(EntityUid uid, MassDriverComponent component, float powerLoad) { } // Server side implementation only
 }
