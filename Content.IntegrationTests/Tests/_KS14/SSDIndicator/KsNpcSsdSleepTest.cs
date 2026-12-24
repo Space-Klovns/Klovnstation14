@@ -124,4 +124,14 @@ public sealed class KsSsdSleepDisabledPredictionTest : GameTest
             });
         });
     }
+
+    /// <summary>The client predicts when an SSD body falls asleep, so it needs the server's wait.</summary>
+    [Test]
+    public async Task TestClientIsToldHowLongSsdSleepTakes()
+    {
+        await OverrideCVar(Side.Server, CCVars.ICSSDSleepTime, 3600f);
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() => Assert.That(Client.CfgMan.GetCVar(CCVars.ICSSDSleepTime), Is.EqualTo(3600f)));
+    }
 }
