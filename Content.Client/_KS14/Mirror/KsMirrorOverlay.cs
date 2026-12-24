@@ -13,6 +13,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Utility;
 using Robust.Shared.Enums;
+using Robust.Shared.Graphics;
 using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -40,6 +41,10 @@ namespace Content.Client._KS14.Mirror;
 ///         unbroken reflection along its foot, not one of each of its tiles over the next.
 ///     </para>
 ///     <para>
+///         A wall between a thing and the floor hides the thing's reflection there. Whether the player sees the thing
+///         itself doesn't matter: a mirror shows what is around a corner.
+///     </para>
+///     <para>
 ///         Known limit: a sprite layer that glows is reflected as if it didn't.
 ///     </para>
 /// </remarks>
@@ -57,7 +62,7 @@ public sealed partial class KsMirrorOverlay : Overlay
     [Dependency] private IClyde _clyde = default!;
     [Dependency] private IClickMapManager _clickMapManager = default!;
     [Dependency] private EntityManager _entityManager = default!;
-    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private OccluderSystem _occluderSystem = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private SpriteTreeSystem _spriteTreeSystem = default!;
@@ -105,11 +110,6 @@ public sealed partial class KsMirrorOverlay : Overlay
     private const float DepthStep = 0.25f;
 
     /// <summary>
-    ///     How finely a long reflection is checked for a wall that cuts it off, in metres.
-    /// </summary>
-    private const float OcclusionStep = 0.5f;
-
-    /// <summary>
     ///     Post-shaders that mark an entity for the player rather than change how it looks.
     /// </summary>
     private static readonly HashSet<string> IgnoredPostShaders =
@@ -143,6 +143,8 @@ public sealed partial class KsMirrorOverlay : Overlay
     private readonly List<Entity<SpriteComponent, TransformComponent>> _candidates = [];
     private readonly Dictionary<EntityUid, TreeDatum> _trees = [];
     private readonly HashSet<(EntityUid Grid, Vector2i Tile)> _filledTiles = [];
+    private readonly List<Entity<OccluderComponent, TransformComponent>> _occluders = [];
+    private readonly KsMirrorMath.WallShadows _wallShadows = new();
     private readonly KsMirrorMath.Clipper _clipper = new();
     private readonly KsMirrorMath.LowerEdge[] _edges = new KsMirrorMath.LowerEdge[2];
     private readonly Vector2[] _shape = new Vector2[4];
@@ -176,7 +178,6 @@ public sealed partial class KsMirrorOverlay : Overlay
 
         _prepared = key;
         _reflected.Clear();
-        _corners.Clear();
 
         if (args.Viewport.Eye == null || args.MapId == MapId.Nullspace)
             return false;
@@ -188,7 +189,7 @@ public sealed partial class KsMirrorOverlay : Overlay
             return false;
         }
 
-        Gather(args);
+        Gather(args.MapId, args.WorldBounds, args.Viewport.Eye, args.Viewport.RenderScale, args.Viewport.Size);
         return _reflected.Count > 0;
     }
 
@@ -210,27 +211,31 @@ public sealed partial class KsMirrorOverlay : Overlay
 
     #region Gathering
 
-    private void Gather(in OverlayDrawArgs args)
+    /// <param name="bounds">What is in view.</param>
+    /// <param name="viewportScale">The viewport's render scale.</param>
+    /// <param name="viewportSize">In pixels.</param>
+    internal void Gather(MapId mapId, Box2Rotated bounds, IEye eye, Vector2 viewportScale, Vector2i viewportSize)
     {
-        var eye = args.Viewport.Eye!;
-        var renderScale = eye.Scale * args.Viewport.RenderScale;
-        var bounds = args.WorldBounds;
+        _reflected.Clear();
+        _corners.Clear();
+
+        var renderScale = eye.Scale * viewportScale;
         _view = new ViewDatum(
             bounds.Center,
             eye.Rotation,
             eye.Position.Position + eye.Offset,
             renderScale * new Vector2(EyeManager.PixelsPerMeter, -EyeManager.PixelsPerMeter),
-            args.Viewport.Size,
+            viewportSize,
             // Sprites can hold more detail than one pixel per pixel of the world shows, once scaled down or zoomed in on.
             Math.Clamp((int)MathF.Round(renderScale.Y), 1, 2) * EyeManager.PixelsPerMeter);
 
         var viewBox = Box2.CenteredAround(Vector2.Zero, bounds.Box.Size);
         _trees.Clear();
 
-        if (GatherReflectors(args.MapId, viewBox) is not { } reflectorBox)
+        if (GatherReflectors(mapId, viewBox) is not { } reflectorBox)
             return;
 
-        GatherReflected(args.MapId, reflectorBox);
+        GatherReflected(mapId, reflectorBox);
         if (_reflected.Count == 0)
             return;
 
@@ -294,6 +299,7 @@ public sealed partial class KsMirrorOverlay : Overlay
 
         _candidates.Clear();
         _spriteTreeSystem.QueryAabb(_candidates, mapId, worldBox);
+        GatherWalls(mapId, reflectorBox, worldBox);
 
         _filledTiles.Clear();
         foreach (var candidate in _candidates)
@@ -358,11 +364,10 @@ public sealed partial class KsMirrorOverlay : Overlay
 
                 var foot = new Vector2(position.X, floor);
                 var reflection = KsMirrorMath.GetReflection(foot, box.Top - floor, opacity);
-                if (reflection.Length > 1f)
-                    reflection = KsMirrorMath.GetReflection(foot, box.Top - floor, opacity, GetUnoccludedLength(candidate, foot, reflection.Length));
 
+                // It stands at its position: its lowest pixel can be drawn over a wall that is in front of it.
                 SetShape(new Box2Rotated(box));
-                AddReflection(reflection, position, frame, atlasBox);
+                AddReflection(reflection, position, 0f, position, frame, atlasBox);
             }
 
             if (_corners.Count == cornerStart)
@@ -406,6 +411,22 @@ public sealed partial class KsMirrorOverlay : Overlay
         });
     }
 
+    private void GatherWalls(MapId mapId, Box2 viewBox, Box2Rotated worldBox)
+    {
+        _wallShadows.Reset(viewBox);
+        _occluders.Clear();
+        _occluderSystem.QueryAabb(_occluders, mapId, worldBox);
+        foreach (var (_, occluderComponent, transformComponent) in _occluders)
+        {
+            var polygon = occluderComponent.Polygon;
+            if (polygon.Length < 3)
+                continue;
+
+            var (position, rotation) = GetViewPlacement(occluderComponent.TreeUid, transformComponent);
+            _wallShadows.Add(polygon, Matrix3Helpers.CreateTransform(position, rotation));
+        }
+    }
+
     private static bool IsOnGrid(TransformComponent transformComponent)
         => transformComponent.GridUid is { } gridUid && transformComponent.ParentUid == gridUid;
 
@@ -447,6 +468,8 @@ public sealed partial class KsMirrorOverlay : Overlay
         var count = KsMirrorMath.GetLowerEdges(tree.Rotation, _edges);
         KsMirrorMath.Reflection first = default;
         KsMirrorMath.Reflection second = default;
+        Vector2 firstStand = default;
+        Vector2 secondStand = default;
         var found = 0;
         var lowest = center.Y;
         for (var i = 0; i < count; i++)
@@ -467,10 +490,11 @@ public sealed partial class KsMirrorOverlay : Overlay
             lowest = MathF.Min(lowest, foot.Y);
 
             var reflection = KsMirrorMath.GetReflection(foot, tileSize, opacity, slope: edge.Slope);
+            var stand = edge.GetFoot(center, tileSize / 2f);
             if (found++ == 0)
-                first = reflection;
+                (first, firstStand) = (reflection, stand);
             else
-                second = reflection;
+                (second, secondStand) = (reflection, stand);
         }
 
         if (found == 2)
@@ -478,9 +502,9 @@ public sealed partial class KsMirrorOverlay : Overlay
 
         SetShape(bounds);
         if (found > 0)
-            AddReflection(first, position, frame, atlasBox);
+            AddReflection(first, firstStand, first.Slope, position, frame, atlasBox);
         if (found > 1)
-            AddReflection(second, position, frame, atlasBox);
+            AddReflection(second, secondStand, second.Slope, position, frame, atlasBox);
 
         return lowest;
     }
@@ -515,14 +539,46 @@ public sealed partial class KsMirrorOverlay : Overlay
     }
 
     /// <summary>
-    ///     Adds the reflection of <see cref="_shape"/> to <see cref="_corners"/>, as triangles.
+    ///     Adds the reflection of <see cref="_shape"/> to <see cref="_corners"/>, as triangles, without what the walls hide.
     /// </summary>
-    private void AddReflection(in KsMirrorMath.Reflection reflection, Vector2 position, Angle frame, Box2 atlasBox)
+    /// <param name="stand">A point of the line that it stands on, see <see cref="KsMirrorMath.WallShadows.Split"/>.</param>
+    /// <param name="standSlope">Slope of that line.</param>
+    private void AddReflection(in KsMirrorMath.Reflection reflection, Vector2 stand, float standSlope, Vector2 position, Angle frame, Box2 atlasBox)
     {
         if (reflection.Length <= 0f)
             return;
 
-        var count = _clipper.Clip(_shape, reflection);
+        var left = float.PositiveInfinity;
+        var right = float.NegativeInfinity;
+        foreach (var corner in _shape)
+        {
+            left = MathF.Min(left, corner.X);
+            right = MathF.Max(right, corner.X);
+        }
+
+        left = MathF.Max(left, reflection.Left);
+        right = MathF.Min(right, reflection.Right);
+        if (!_wallShadows.Split(reflection, stand, standSlope, left, right))
+        {
+            AddCorners(_clipper.Clip(_shape, reflection), reflection, position, frame, atlasBox);
+            return;
+        }
+
+        foreach (var part in _wallShadows.Parts)
+        {
+            var count = _clipper.Clip(_shape, reflection with { Left = part.Left, Right = part.Right });
+            for (var i = 0; i < part.WallCount && count > 0; i++)
+                count = _clipper.HideBelow(count, _wallShadows.PartWalls[part.FirstWall + i], reflection);
+
+            AddCorners(count, reflection, position, frame, atlasBox);
+        }
+    }
+
+    /// <summary>
+    ///     Adds the first <paramref name="count"/> points the clipper left to <see cref="_corners"/>.
+    /// </summary>
+    private void AddCorners(int count, in KsMirrorMath.Reflection reflection, Vector2 position, Angle frame, Box2 atlasBox)
+    {
         if (count == 0)
             return;
 
@@ -560,17 +616,20 @@ public sealed partial class KsMirrorOverlay : Overlay
     ///     Where an entity is drawn: its position from the middle of the view and its rotation, both as seen on screen.
     /// </summary>
     private (Vector2 Position, Angle Rotation) GetViewPlacement(Entity<SpriteComponent, TransformComponent> entity)
+        => GetViewPlacement(entity.Comp1.TreeUid, entity.Comp2);
+
+    /// <param name="treeUid">The grid or map that the engine draws it with.</param>
+    private (Vector2 Position, Angle Rotation) GetViewPlacement(EntityUid? treeUid, TransformComponent transformComponent)
     {
         // Nearly everything sits right on a grid.
-        var transformComponent = entity.Comp2;
-        if (entity.Comp1.TreeUid is { } parentUid && transformComponent.ParentUid == parentUid && GetTree(parentUid) is { Grid: not null } parentTree)
+        if (treeUid is { } parentUid && transformComponent.ParentUid == parentUid && GetTree(parentUid) is { Grid: not null } parentTree)
             return (Vector2.Transform(transformComponent.LocalPosition, parentTree.ViewMatrix), transformComponent.LocalRotation + parentTree.Rotation);
 
         // Through world space, so what the entity is parented to doesn't matter.
-        var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(entity.Comp2);
+        var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(transformComponent);
 
-        if (entity.Comp1.TreeUid is { } treeUid)
-            worldPosition += GetTree(treeUid).SnapOffset;
+        if (treeUid is { } uid)
+            worldPosition += GetTree(uid).SnapOffset;
 
         return (_view.Rotation.RotateVec(worldPosition - _view.Origin), worldRotation + _view.Rotation);
     }
@@ -595,7 +654,6 @@ public sealed partial class KsMirrorOverlay : Overlay
             datum = new TreeDatum(
                 snapOffset,
                 gridComponent,
-                _transformSystem.GetInvWorldMatrix(treeUid),
                 viewRotation,
                 Matrix3Helpers.CreateTransform(_view.Rotation.RotateVec(gridPosition + snapOffset - _view.Origin), viewRotation));
         }
@@ -646,31 +704,6 @@ public sealed partial class KsMirrorOverlay : Overlay
     }
 
     /// <summary>
-    ///     How far down-screen of its foot a reflection goes before it reaches a wall. The far side of that wall is
-    ///         floor that the reflected thing can't be seen in.
-    /// </summary>
-    private float GetUnoccludedLength(Entity<SpriteComponent, TransformComponent> entity, Vector2 foot, float length)
-    {
-        if (entity.Comp2.GridUid is not { } gridUid || GetTree(gridUid) is not { Grid: { } gridComponent } tree)
-            return float.PositiveInfinity;
-
-        for (var distance = OcclusionStep; distance < length; distance += OcclusionStep)
-        {
-            var worldPosition = _view.Origin + (-_view.Rotation).RotateVec(foot - new Vector2(0f, distance));
-            var tile = (Vector2.Transform(worldPosition, tree.InvWorldMatrix) / gridComponent.TileSize).Floored();
-
-            var anchored = _mapSystem.GetAnchoredEntitiesEnumerator(gridUid, gridComponent, tile);
-            while (anchored.MoveNext(out var anchoredUid))
-            {
-                if (anchoredUid != entity.Owner && _occluderQuery.TryComp(anchoredUid.Value, out var occluderComponent) && occluderComponent.Enabled)
-                    return distance;
-            }
-        }
-
-        return float.PositiveInfinity;
-    }
-
-    /// <summary>
     ///     Whether post-shaders change how a sprite looks, rather than only mark it for the player.
     /// </summary>
     private bool HasLook(SpriteComponent spriteComponent)
@@ -688,6 +721,32 @@ public sealed partial class KsMirrorOverlay : Overlay
 
     private static bool IsLook(SpriteComponent.PostShaderEntry entry)
         => !entry.GetScreenTexture && !IgnoredPostShaders.Contains(entry.Id);
+
+    /// <summary>
+    ///     Whether <see cref="Gather"/> found that an entity is reflected at a point of the world, if there is a reflector.
+    ///         For tests, which have nothing drawn to look at.
+    /// </summary>
+    internal bool IsReflectedAt(EntityUid uid, Vector2 worldPosition)
+    {
+        var point = _view.Rotation.RotateVec(worldPosition - _view.Origin);
+        foreach (var reflected in _reflected)
+        {
+            if (reflected.Entity.Owner != uid)
+                continue;
+
+            for (var i = reflected.CornerStart; i < reflected.CornerStart + reflected.CornerCount; i += 3)
+            {
+                var (a, b, c) = (_corners[i].Position, _corners[i + 1].Position, _corners[i + 2].Position);
+                var ab = Vector2Helpers.Cross(b - a, point - a);
+                var bc = Vector2Helpers.Cross(c - b, point - b);
+                var ca = Vector2Helpers.Cross(a - c, point - c);
+                if (ab >= 0f && bc >= 0f && ca >= 0f || ab <= 0f && bc <= 0f && ca <= 0f)
+                    return true;
+            }
+        }
+
+        return false;
+    }
 
     #endregion
 
@@ -1006,7 +1065,6 @@ public sealed partial class KsMirrorOverlay : Overlay
     private readonly record struct TreeDatum(
         Vector2 SnapOffset,
         MapGridComponent? Grid,
-        Matrix3x2 InvWorldMatrix,
         Angle Rotation,
         Matrix3x2 ViewMatrix);
 

@@ -63,13 +63,13 @@ public static class KsMirrorMath
     }
 
     /// <param name="height">Height of the sprite above the line.</param>
-    public static Reflection GetReflection(Vector2 foot, float height, float opacity, float maxLength = float.PositiveInfinity, float slope = 0f)
+    public static Reflection GetReflection(Vector2 foot, float height, float opacity, float slope = 0f)
     {
         if (height <= 0f)
             return new Reflection(foot, slope, 0f, 0f, 0f);
 
         var fadeHeight = MathF.Max(MinFadeHeight, height);
-        var length = MathF.Min(MathF.Min(height, fadeHeight / Fade), maxLength);
+        var length = MathF.Min(height, fadeHeight / Fade);
 
         // In whole pixels of the sprite. The engine moves the corners of what it draws to whole pixels of the screen, which
         //     would stretch or squash a reflection that ends partway through one.
@@ -145,13 +145,13 @@ public static class KsMirrorMath
     /// </summary>
     public sealed class Clipper
     {
-        // Each of the four cuts adds at most one corner.
+        // Each cut adds at most one corner. Clip makes four, and more room is made for what HideBelow makes.
         private Vector2[] _points = new Vector2[12];
         private Vector2[] _cut = new Vector2[12];
         private float[] _distances = new float[12];
 
         /// <summary>
-        ///     The corners <see cref="Clip"/> left, in order.
+        ///     The corners <see cref="Clip"/> and <see cref="HideBelow"/> left, in order.
         /// </summary>
         public Vector2[] Points => _points;
 
@@ -174,9 +174,27 @@ public static class KsMirrorMath
             return count < 3 ? 0 : count;
         }
 
+        /// <summary>
+        ///     Cuts what <see cref="Clip"/> left down to what is reflected above a line, i.e. between the thing and a wall.
+        /// </summary>
+        /// <param name="count">How many corners there were.</param>
+        /// <returns>How many are left.</returns>
+        public int HideBelow(int count, in WallTop wall, in Reflection reflection)
+        {
+            Cut(ref count, new Vector2(2f * reflection.Slope - wall.Slope, -1f), 2f * reflection.GetFloor(0f) - wall.GetHeight(0f));
+            return count < 3 ? 0 : count;
+        }
+
         private void Cut(ref int count, Vector2 normal, float offset)
         {
             const float epsilon = 0.0001f;
+
+            if (count + 1 > _points.Length)
+            {
+                Array.Resize(ref _points, count * 2);
+                Array.Resize(ref _cut, count * 2);
+                Array.Resize(ref _distances, count * 2);
+            }
 
             var anyOutside = false;
             for (var i = 0; i < count; i++)
@@ -203,6 +221,176 @@ public static class KsMirrorMath
             (_points, _cut) = (_cut, _points);
             count = kept;
         }
+    }
+
+    /// <summary>
+    ///     An edge of a wall that faces up the screen. Nothing above it is seen in the floor below it.
+    /// </summary>
+    public readonly record struct WallTop(Vector2 Left, Vector2 Right)
+    {
+        public float Slope => (Right.Y - Left.Y) / (Right.X - Left.X);
+
+        public float GetHeight(float x) => Left.Y + (x - Left.X) * Slope;
+    }
+
+    /// <summary>
+    ///     What the walls keep from being reflected. A reflection shows each column of a thing straight down-screen of it,
+    ///         so a wall hides it in what is straight down-screen of the wall, as long as the wall is on the way there.
+    /// </summary>
+    public sealed class WallShadows
+    {
+        /// <summary>
+        ///     How far a wall may reach past where a thing stands and still be below it, in metres.
+        /// </summary>
+        public const float Tolerance = 0.005f;
+
+        /// <summary>
+        ///     The least width of a wall that is worth cutting a reflection for, in metres.
+        /// </summary>
+        private const float MinWidth = 0.01f;
+
+        private readonly List<WallTop> _walls = [];
+        private readonly Occupancy _wallCells = new();
+
+        // Scratch, the walls that hide something of one reflection, and where each of these starts and ends to.
+        private readonly List<WallTop> _hiding = [];
+        private readonly List<float> _ends = [];
+
+        /// <summary>
+        ///     The columns <see cref="Split"/> cut the reflection into, from left to right.
+        /// </summary>
+        public readonly List<Part> Parts = [];
+
+        /// <summary>
+        ///     The walls that <see cref="Part"/> refers to.
+        /// </summary>
+        public readonly List<WallTop> PartWalls = [];
+
+        /// <param name="bounds">Holds every reflection, and everything between one and what it's of.</param>
+        public void Reset(Box2 bounds)
+        {
+            _walls.Clear();
+            _wallCells.Reset(bounds);
+        }
+
+        /// <param name="polygon">Convex, in either order.</param>
+        /// <param name="matrix">From the frame of the polygon to view space.</param>
+        public void Add(ReadOnlySpan<Vector2> polygon, in Matrix3x2 matrix)
+        {
+            var center = Vector2.Zero;
+            foreach (var corner in polygon)
+                center += corner;
+
+            center = Vector2.Transform(center / polygon.Length, matrix);
+
+            var previous = Vector2.Transform(polygon[^1], matrix);
+            foreach (var corner in polygon)
+            {
+                var next = Vector2.Transform(corner, matrix);
+                var top = previous.X < next.X ? new WallTop(previous, next) : new WallTop(next, previous);
+                previous = next;
+                if (top.Right.X - top.Left.X < MinWidth || top.GetHeight(center.X) <= center.Y)
+                    continue;
+
+                _walls.Add(top);
+                _wallCells.Mark(new Box2(top.Left.X, MathF.Min(top.Left.Y, top.Right.Y), top.Right.X, MathF.Max(top.Left.Y, top.Right.Y)));
+            }
+        }
+
+        /// <summary>
+        ///     Splits a reflection into columns that each have the same walls in the way, in <see cref="Parts"/>.
+        /// </summary>
+        /// <param name="stand">
+        ///     A point of the line that the thing stands on. What isn't wholly below that line, like the wall that a thing
+        ///         hangs on, isn't between the thing and the floor that reflects it.
+        /// </param>
+        /// <param name="slope">Slope of that line.</param>
+        /// <param name="left">Left end of the reflection.</param>
+        /// <param name="right">Right end of the reflection.</param>
+        /// <returns>False if no wall hides any of it. There are no parts then.</returns>
+        public bool Split(in Reflection reflection, Vector2 stand, float slope, float left, float right)
+        {
+            Parts.Clear();
+            PartWalls.Clear();
+            if (_walls.Count == 0 || right - left < MinWidth)
+                return false;
+
+            var standLine = new WallTop(stand, stand + new Vector2(1f, slope));
+            var bottom = MathF.Min(reflection.GetFloor(left), reflection.GetFloor(right)) - reflection.Length;
+            var top = MathF.Max(standLine.GetHeight(left), standLine.GetHeight(right));
+            if (bottom >= top || !_wallCells.Overlaps(new Box2(left, bottom, right, top)))
+                return false;
+
+            _hiding.Clear();
+            foreach (var wall in _walls)
+            {
+                var start = MathF.Max(left, wall.Left.X);
+                var end = MathF.Min(right, wall.Right.X);
+                if (end - start < MinWidth)
+                    continue;
+
+                // Only as much of it as is below where the thing stands.
+                var startDepth = standLine.GetHeight(start) + Tolerance - wall.GetHeight(start);
+                var endDepth = standLine.GetHeight(end) + Tolerance - wall.GetHeight(end);
+                if (startDepth < 0f && endDepth < 0f)
+                    continue;
+
+                if (startDepth < 0f || endDepth < 0f)
+                {
+                    var crossing = MathHelper.Lerp(start, end, startDepth / (startDepth - endDepth));
+                    if (startDepth < 0f)
+                        start = crossing;
+                    else
+                        end = crossing;
+
+                    if (end - start < MinWidth)
+                        continue;
+                }
+
+                // The reflection doesn't get as far as this wall.
+                if (wall.GetHeight(start) <= reflection.GetFloor(start) - reflection.Length &&
+                    wall.GetHeight(end) <= reflection.GetFloor(end) - reflection.Length)
+                    continue;
+
+                _hiding.Add(new WallTop(new Vector2(start, wall.GetHeight(start)), new Vector2(end, wall.GetHeight(end))));
+            }
+
+            if (_hiding.Count == 0)
+                return false;
+
+            _ends.Clear();
+            _ends.Add(left);
+            _ends.Add(right);
+            foreach (var wall in _hiding)
+            {
+                _ends.Add(wall.Left.X);
+                _ends.Add(wall.Right.X);
+            }
+
+            _ends.Sort();
+            for (var i = 1; i < _ends.Count; i++)
+            {
+                var start = _ends[i - 1];
+                var end = _ends[i];
+                if (end - start < 0.0001f)
+                    continue;
+
+                var middle = (start + end) / 2f;
+                var firstWall = PartWalls.Count;
+                foreach (var wall in _hiding)
+                {
+                    if (wall.Left.X < middle && wall.Right.X > middle)
+                        PartWalls.Add(wall);
+                }
+
+                Parts.Add(new Part(start, end, firstWall, PartWalls.Count - firstWall));
+            }
+
+            return true;
+        }
+
+        /// <param name="FirstWall">The first of the walls that hide some of it, in <see cref="PartWalls"/>.</param>
+        public readonly record struct Part(float Left, float Right, int FirstWall, int WallCount);
     }
 
     /// <summary>

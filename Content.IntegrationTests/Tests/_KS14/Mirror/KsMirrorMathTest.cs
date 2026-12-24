@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Client._KS14.Mirror;
 using NUnit.Framework;
 using Robust.Shared.Maths;
+using Robust.Shared.Random;
 
 namespace Content.IntegrationTests.Tests._KS14.Mirror;
 
@@ -128,8 +129,6 @@ public sealed class KsMirrorMathTest
             Assert.That(pixels, Is.EqualTo(MathF.Round(pixels)).Within(0.001f), "a part of a pixel would be stretched to a whole one");
         }
 
-        Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, 3f, 1f, maxLength: 1f).Length, Is.EqualTo(1f));
-        Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, 3f, 1f, maxLength: 1f).TopAlpha, Is.GreaterThan(0f), "a wall cuts a reflection off, and doesn't squash it");
         Assert.That(KsMirrorMath.GetReflection(Vector2.Zero, -1f, 1f).Length, Is.Zero);
     }
 
@@ -226,22 +225,137 @@ public sealed class KsMirrorMathTest
 
             Assert.That(covered, Is.Positive, $"nothing at {degrees}");
         }
+    }
 
-        static bool Contains(Vector2[] polygon, Vector2 point)
+    private static bool Contains(Vector2[] polygon, Vector2 point)
+    {
+        var positive = false;
+        var negative = false;
+        for (var i = 0; i < polygon.Length; i++)
         {
-            var positive = false;
-            var negative = false;
-            for (var i = 0; i < polygon.Length; i++)
+            var a = polygon[i];
+            var side = polygon[(i + 1) % polygon.Length] - a;
+            var cross = side.X * (point.Y - a.Y) - side.Y * (point.X - a.X);
+            positive |= cross > 0.000001f; // cutting can leave a corner twice, a rounding error apart
+            negative |= cross < -0.000001f;
+        }
+
+        return !(positive && negative);
+    }
+
+    /// <summary>
+    ///     A point of the floor shows a thing only if no wall is on the way straight up-screen from it to where the thing
+    ///         stands. Compared with walking that way in small steps, for walls and things at any slant.
+    /// </summary>
+    [Test]
+    public void WallsHideWhatIsBehindThemFromTheFloor()
+    {
+        const float step = 0.01f;
+        const float margin = 0.015f;
+
+        var random = new Random(1);
+        var shadows = new KsMirrorMath.WallShadows();
+        var clipper = new KsMirrorMath.Clipper();
+        var bounds = new Box2(-4f, -4f, 4f, 4f);
+        var (shown, hidden) = (0, 0);
+
+        for (var scene = 0; scene < 60; scene++)
+        {
+            var slope = scene % 3 == 0 ? 0f : random.NextFloat(-1f, 1f);
+            var reflection = KsMirrorMath.GetReflection(new Vector2(0f, 0.5f), 3f, 1f, slope: slope);
+            var stand = new Vector2(0f, scene % 2 == 0 ? 0.5f : 0.9f);
+            var shape = new[] { new Vector2(-1.5f, -2f), new Vector2(1.5f, -2f), new Vector2(1.5f, 6f), new Vector2(-1.5f, 6f) };
+
+            shadows.Reset(bounds);
+            var walls = new List<Box2Rotated>();
+            for (var i = 0; i < 4; i++)
             {
-                var a = polygon[i];
-                var side = polygon[(i + 1) % polygon.Length] - a;
-                var cross = side.X * (point.Y - a.Y) - side.Y * (point.X - a.X);
-                positive |= cross > 0.000001f; // cutting can leave a corner twice, a rounding error apart
-                negative |= cross < -0.000001f;
+                var center = new Vector2(random.NextFloat(-2f, 2f), random.NextFloat(-2.5f, 2f));
+                var rotation = scene < 10 ? Angle.Zero : new Angle(random.NextFloat(0f, MathF.Tau));
+                var box = Box2.CenteredAround(Vector2.Zero, new Vector2(1f, i % 2 == 0 ? 1f : 0.3f));
+                walls.Add(new Box2Rotated(box.Translated(center), rotation, center));
+                shadows.Add(new[] { box.TopLeft, box.TopRight, box.BottomRight, box.BottomLeft }, Matrix3Helpers.CreateTransform(center, rotation));
             }
 
-            return !(positive && negative);
+            var polygons = new List<Vector2[]>();
+            if (shadows.Split(reflection, stand, slope, -1.5f, 1.5f))
+            {
+                foreach (var part in shadows.Parts)
+                {
+                    var count = clipper.Clip(shape, reflection with { Left = part.Left, Right = part.Right });
+                    for (var i = 0; i < part.WallCount && count > 0; i++)
+                        count = clipper.HideBelow(count, shadows.PartWalls[part.FirstWall + i], reflection);
+
+                    AddPolygon(count);
+                }
+            }
+            else
+            {
+                AddPolygon(clipper.Clip(shape, reflection));
+            }
+
+            for (var x = -1.47f; x < 1.5f; x += 0.097f)
+            {
+                var standHeight = stand.Y + slope * x + KsMirrorMath.WallShadows.Tolerance;
+                var floor = reflection.GetFloor(x);
+
+                // The way down from where the thing stands, until a wall that doesn't already reach that high.
+                var end = floor - reflection.Length;
+                var wallTop = float.NegativeInfinity;
+                foreach (var wall in walls)
+                {
+                    var inside = IsInside(wall, new Vector2(x, standHeight));
+                    for (var y = standHeight; y > end - step && !inside; y -= step)
+                    {
+                        if (!IsInside(wall, new Vector2(x, y)))
+                            continue;
+
+                        wallTop = MathF.Max(wallTop, y);
+                        break;
+                    }
+                }
+
+                for (var y = floor - margin; y > end + margin; y -= 0.053f)
+                {
+                    if (MathF.Abs(y - wallTop) < margin)
+                        continue;
+
+                    var hits = 0;
+                    foreach (var polygon in polygons)
+                    {
+                        if (Contains(polygon, new Vector2(x, y)))
+                            hits++;
+                    }
+
+                    var expected = y > wallTop ? 1 : 0;
+                    Assert.That(hits, Is.EqualTo(expected), $"scene {scene}, ({x}, {y}), the nearest wall is at {wallTop}");
+                    if (expected == 1)
+                        shown++;
+                    else
+                        hidden++;
+                }
+            }
+
+            continue;
+
+            void AddPolygon(int count)
+            {
+                if (count == 0)
+                    return;
+
+                var polygon = new Vector2[count];
+                for (var i = 0; i < count; i++)
+                    polygon[i] = reflection.Mirror(clipper.Points[i]);
+
+                polygons.Add(polygon);
+            }
         }
+
+        Assert.That(shown, Is.GreaterThan(1000));
+        Assert.That(hidden, Is.GreaterThan(1000));
+
+        static bool IsInside(Box2Rotated box, Vector2 point)
+            => box.Box.Contains(box.Origin + (-box.Rotation).RotateVec(point - box.Origin));
     }
 
     [Test]
