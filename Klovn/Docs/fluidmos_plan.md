@@ -351,8 +351,8 @@ vapor at room temperature, and leaves pipes as smoke.
   so it is refreshed in the phase step or in `GetHeatCapacity`, both of which have access to the system.
 - Quiescence state: `LastTemperature`, `LastPressure`, `NeedsPhaseStep` (composition, or reloaded properties).
 - Linear operations, none of which need prototypes:
-  - `RemoveRatio(ratio)` returns a new mixture: a new dictionary sized to `Count`. Amounts below the minimums are
-    dropped on both sides, and the caches scale.
+  - `RemoveRatio(ratio)` returns a new mixture: a new dictionary sized to `Count`. A share below the
+    minimums stays behind, and a remainder below them goes along, so neither is lost.
   - `Add(other, fraction = 1)`: caches add.
   - `Multiply`, `Clear`, `CopyFrom`, `Clone`, `IsEmpty`, `Equals`.
 - Boundary operations, which take the property table:
