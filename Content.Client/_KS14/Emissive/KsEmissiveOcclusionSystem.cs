@@ -15,7 +15,7 @@ namespace Content.Client._KS14.Emissive;
 ///         Gathers, filters and sorts into the engine's own sprite order; drawing is <see cref="EmissiveOverlay"/>'s.
 /// </summary>
 /// <remarks>
-///     Only the sprites that can sort after an emitter and overlap its bounds are gathered, from the grid's engine sprite
+///     Only the sprites that can sort after an emitter and overlap its glow are gathered, from the grid's engine sprite
 ///         tree, for the emitters the caller passes (the ones in view). Costs one tree query per in-view emitter.
 /// </remarks>
 public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
@@ -43,34 +43,34 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 
     /// <summary>
     ///     Appends to <paramref name="result"/> every emitter in <paramref name="emitters"/> and every sprite that is drawn
-    ///         over one and overlaps it, then sorts all of <paramref name="result"/> into draw order. The caller clears it.
+    ///         over one and overlaps its glow, then sorts all of <paramref name="result"/> into draw order. The caller clears it.
     /// </summary>
     /// <param name="eyeRotation">The eye's rotation, which decides what is lower on screen.</param>
     public void GatherEmissionSprites(
         List<KsEmissionSprite> result,
         Entity<MapGridComponent> grid,
-        List<ComponentTreeEntry<EmissiveLayersComponent>> emitters,
+        List<KsInViewEmitter> emitters,
         Angle eyeRotation)
     {
         _seen.Clear();
         var hasTree = _spriteTreeQuery.TryComp(grid.Owner, out var spriteTreeComponent);
-        var gridInverseMatrix = _transformSystem.GetInvWorldMatrix(grid.Owner);
+        var gridWorldMatrix = _transformSystem.GetWorldMatrix(grid.Owner);
 
-        foreach (var emitter in emitters)
+        // All of them first: one can also cover another, and only here is its glow known.
+        foreach (var (emitter, glowBounds) in emitters)
         {
-            if (!_spriteQuery.TryComp(emitter.Uid, out var emitterSprite) || !emitterSprite.Visible)
+            if (_spriteQuery.TryComp(emitter.Uid, out var emitterSprite) && emitterSprite.Visible && _seen.Add(emitter.Uid))
+                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitter.Transform, eyeRotation, gridWorldMatrix.TransformBox(glowBounds)));
+        }
+
+        foreach (var (emitter, glowBounds) in emitters)
+        {
+            if (!hasTree || !_spriteQuery.TryComp(emitter.Uid, out var emitterSprite) || !emitterSprite.Visible)
                 continue;
 
-            // Once per emitter: its bounds both sort it and are the box searched for what covers it.
-            var (emitterPosition, emitterRotation) = _transformSystem.GetWorldPositionRotation(emitter.Transform);
-            var emitterBounds = _spriteSystem.CalculateBounds((emitter.Uid, emitterSprite), emitterPosition, emitterRotation, eyeRotation);
-            if (_seen.Add(emitter.Uid))
-                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitterPosition, emitterRotation, emitterBounds, eyeRotation));
-
-            if (!hasTree)
-                continue;
-
-            var localBounds = gridInverseMatrix.TransformBox(emitterBounds.CalcBoundingBox()).Enlarged(-EdgeTouchMargin); // a sprite that only touches the edge covers nothing
+            // A sprite that only touches the edge covers nothing.
+            var margin = MathF.Min(EdgeTouchMargin, MathF.Min(glowBounds.Width, glowBounds.Height) / 2f);
+            var localBounds = glowBounds.Enlarged(-margin);
             var emitterDrawDepth = emitterSprite.DrawDepth;
 
             _candidates.Clear();
@@ -100,9 +100,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
                     continue;
 
                 _seen.Add(candidate.Uid);
-                var (position, rotation) = _transformSystem.GetWorldPositionRotation(candidate.Transform);
-                var bounds = _spriteSystem.CalculateBounds((candidate.Uid, candidateSprite), position, rotation, eyeRotation);
-                result.Add(MakeEmissionSprite(candidate.Uid, candidateSprite, position, rotation, bounds, eyeRotation));
+                result.Add(MakeEmissionSprite(candidate.Uid, candidateSprite, candidate.Transform, eyeRotation, glowBounds: default));
             }
         }
 
@@ -111,11 +109,12 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 
     private KsEmissionSprite MakeEmissionSprite(EntityUid uid,
         SpriteComponent sprite,
-        Vector2 position,
-        Angle rotation,
-        Box2Rotated bounds,
-        Angle eyeRotation)
+        TransformComponent transform,
+        Angle eyeRotation,
+        Box2 glowBounds)
     {
+        var (position, rotation) = _transformSystem.GetWorldPositionRotation(transform);
+        var bounds = _spriteSystem.CalculateBounds((uid, sprite), position, rotation, eyeRotation);
 
         // The engine sorts by the bottom edge of the sprite's box on screen: the lowest point in the eye's frame, so a
         //      sprite lower on screen draws later. Its y runs down the screen, hence the sign.
@@ -123,9 +122,15 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
             MathF.Min(eyeRotation.RotateVec(bounds.BottomLeft).Y, eyeRotation.RotateVec(bounds.BottomRight).Y),
             MathF.Min(eyeRotation.RotateVec(bounds.TopLeft).Y, eyeRotation.RotateVec(bounds.TopRight).Y));
 
-        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest, position, rotation);
+        return new KsEmissionSprite(uid, sprite, _emissiveQuery.HasComp(uid), sprite.DrawDepth, sprite.RenderOrder, -lowest, position, rotation, bounds.CalcBoundingBox(), glowBounds);
     }
 }
+
+/// <summary>
+///     An emitter whose bloom is drawn.
+/// </summary>
+/// <param name="GlowBounds">Holds its glowing layers, in the grid's frame.</param>
+public readonly record struct KsInViewEmitter(ComponentTreeEntry<EmissiveLayersComponent> Entry, Box2 GlowBounds);
 
 /// <summary>
 ///     A sprite to draw into the emission map, with the keys the engine orders sprites by.
@@ -133,6 +138,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
 /// <param name="IsEmitter">Its emissive layers are drawn in colour; every other layer, and every layer of a sprite that isn't one, is black.</param>
 /// <param name="SortY">Larger is lower on screen, which draws later.</param>
 /// <param name="WorldPosition">Where it was when gathered, so drawing it needn't ask again.</param>
+/// <param name="GlowBounds">Holds the glowing layers of an emitter that was passed in, in world space.</param>
 public readonly record struct KsEmissionSprite(
     EntityUid Uid,
     SpriteComponent Sprite,
@@ -141,7 +147,9 @@ public readonly record struct KsEmissionSprite(
     uint RenderOrder,
     float SortY,
     Vector2 WorldPosition,
-    Angle WorldRotation)
+    Angle WorldRotation,
+    Box2 WorldBounds,
+    Box2 GlowBounds)
 {
     /// <summary>
     ///     The engine's own sprite order: draw depth, render order, how low on screen, then uid.

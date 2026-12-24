@@ -11,3 +11,9 @@
   id: KsAdditive
   kind: source
   path: "/Textures/_KS14/Shaders/additive.swsl"
+
+# Its uniforms are all set per instance, by KsEmissiveBloomOverlay.
+- type: shader
+  id: KsEmissiveBloomBlur
+  kind: source
+  path: "/Textures/_KS14/Shaders/emissive_bloom_blur.swsl"
