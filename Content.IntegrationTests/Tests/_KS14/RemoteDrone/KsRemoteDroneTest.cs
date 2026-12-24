@@ -28,6 +28,7 @@ public sealed class KsRemoteDroneTest : GameTest
     private readonly EntProtoId _pilotPrototype = "KsTestRemoteDronePilot";
     private readonly ProtoId<SourcePortPrototype> _sourcePort = "KsTestRemoteDroneSource";
     private readonly ProtoId<SinkPortPrototype> _sinkPort = "KsTestRemoteDroneSink";
+    private readonly ProtoId<SinkPortPrototype> _triggerPort = "KsTestRemoteDroneTrigger";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -204,6 +205,115 @@ public sealed class KsRemoteDroneTest : GameTest
         {
             Assert.That(Fly(controllerUid, pilotUid), Is.True, "precondition: the drone flies again");
             Assert.That(Picture(controllerUid), Is.EqualTo(droneUid), "the second flight has no picture");
+        });
+    }
+
+    /// <summary>
+    ///     A drone answers to one controller: the last linked. The one before it is unlinked as if by hand, in the middle
+    ///         of a flight or not, and going away later costs the new one nothing.
+    /// </summary>
+    [Test]
+    public async Task NewestControllerTakesTheDrone([Values] bool inFlight)
+    {
+        var (oldUid, droneUid, pilotUid) = await SpawnLinkedAsync();
+        var newUid = await SpawnAsync(_controllerPrototype);
+        await Server.WaitAssertion(() =>
+        {
+            if (inFlight)
+                Assert.That(Fly(oldUid, pilotUid), Is.True, "precondition: the drone flies");
+
+            Assert.That(Link(newUid, droneUid), Is.True, "precondition: the drone links to a second controller");
+
+            var oldComponent = SEntMan.GetComponent<RemoteDroneControllerComponent>(oldUid);
+            Assert.Multiple(() =>
+            {
+                Assert.That(oldComponent.LinkedDroneUid, Is.Null, "the old controller still names a drone that is another's");
+                Assert.That(DeviceLink.GetLinkedSinks(oldUid, _sourcePort), Is.Empty, "the old controller's device link is still there");
+                Assert.That(oldComponent.Controlling, Is.False, "the old controller still flies the drone");
+                Assert.That(Picture(oldUid), Is.Null, "the old controller still gets the drone's picture");
+            });
+            AssertLinked(newUid, droneUid);
+        });
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(oldUid));
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            AssertLinked(newUid, droneUid);
+            Assert.That(Fly(newUid, pilotUid), Is.True, "the new controller flies the drone");
+            Assert.That(Picture(newUid), Is.EqualTo(droneUid), "and gets its picture");
+        });
+    }
+
+    /// <summary>
+    ///     A controller has one drone: linked to another, it leaves its first with no controller.
+    /// </summary>
+    [Test]
+    public async Task ControllerLeavesItsOldDrone()
+    {
+        var (controllerUid, oldDroneUid, _) = await SpawnLinkedAsync();
+        var newDroneUid = await SpawnAsync(_dronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Link(controllerUid, newDroneUid), Is.True, "precondition: the controller links to a second drone");
+            Assert.That(SEntMan.GetComponent<RemoteDroneComponent>(oldDroneUid).LinkedControllerUid, Is.Null,
+                "the old drone still names a controller that has another");
+            AssertLinked(controllerUid, newDroneUid);
+        });
+    }
+
+    /// <summary>
+    ///     A controller's port goes only to a drone's own control port. Refused at any other, it stays linked as it was.
+    /// </summary>
+    [Test]
+    public async Task ControllerIsRefusedAtTheDronesOtherPorts()
+    {
+        var (controllerUid, droneUid, pilotUid) = await SpawnLinkedAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _triggerPort), Is.False,
+                "the drone's trigger port took its controller's link");
+            AssertLinked(controllerUid, droneUid);
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "the drone still flies");
+            Assert.That(Picture(controllerUid), Is.EqualTo(droneUid), "and still sends its picture");
+        });
+    }
+
+    /// <summary>
+    ///     The client hears that a drone was unlinked: it predicts from it who may pick the drone up, and what examining
+    ///         it says.
+    /// </summary>
+    [Test]
+    public async Task ClientHearsOfTheUnlink()
+    {
+        var (controllerUid, droneUid, _) = await SpawnLinkedAsync();
+        await Pair.RunTicksSync(10);
+        await Client.WaitAssertion(() => Assert.That(ClientDrone(droneUid).LinkedControllerUid,
+            Is.EqualTo(Pair.ToClientUid(controllerUid)), "precondition: the client knows of the link"));
+
+        await Server.WaitPost(() => DeviceLink.RemoveSinkFromSource(controllerUid, droneUid));
+        await Pair.RunTicksSync(10);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<RemoteDroneComponent>(droneUid).LinkedControllerUid,
+            Is.Null, "precondition: unlinked on the server"));
+        await Client.WaitAssertion(() => Assert.That(ClientDrone(droneUid).LinkedControllerUid, Is.Null,
+            "the client still thinks the drone is linked"));
+    }
+
+    private RemoteDroneComponent ClientDrone(EntityUid droneUid) => CEntMan.GetComponent<RemoteDroneComponent>(Pair.ToClientUid(droneUid));
+
+    /// <summary>
+    ///     Both ends name each other, and the device link between them is there.
+    /// </summary>
+    private void AssertLinked(EntityUid controllerUid, EntityUid droneUid)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SEntMan.GetComponent<RemoteDroneControllerComponent>(controllerUid).LinkedDroneUid, Is.EqualTo(droneUid),
+                "the controller doesn't name its drone");
+            Assert.That(SEntMan.GetComponent<RemoteDroneComponent>(droneUid).LinkedControllerUid, Is.EqualTo(controllerUid),
+                "the drone doesn't name its controller");
+            Assert.That(DeviceLink.GetLinkedSinks(controllerUid, _sourcePort), Is.EquivalentTo(new[] { droneUid }),
+                "the device link between them is gone");
         });
     }
 
