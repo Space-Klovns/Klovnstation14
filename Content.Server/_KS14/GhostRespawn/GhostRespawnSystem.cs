@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Contracts;
 using System.Runtime.InteropServices;
 using Content.Server._KS14.Minigames.TemporaryBody;
@@ -47,6 +48,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
+    [Dependency] private EntityQuery<KsGhostRespawnBodyComponent> _bodyQuery = default!;
 
     /// <summary>
     ///     Penalty to be added to respawn time for each session.
@@ -60,13 +62,6 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     ///     What last refused a pending session's respawn, as it was sent; no entry while nothing does.
     /// </summary>
     private readonly Dictionary<ICommonSession, GhostRespawnGate> _gates = [];
-    /// <summary>
-    ///     Entities that are being used to track a players respawn timer.
-    ///         Think of it as their 'original body'.
-    /// </summary>
-    // Yea i know sessions arent removed after the entity dies but NOBODY CARES
-    private readonly Dictionary<EntityUid, ICommonSession> _trackedDeathEntities = [];
-
     /// <summary>
     ///     Scratch list for <see cref="Update"/>.
     /// </summary>
@@ -133,7 +128,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
     [Pure]
     public bool IsEntityTrackingThisSessionsDeath(EntityUid uid, ICommonSession session)
-        => _trackedDeathEntities.TryGetValue(uid, out var trackedSession) && session == trackedSession;
+        => TryGetTrackedSession(uid, out var trackedSession) && session == trackedSession;
 
     /// <summary>
     ///     The penalty the session's next death adds to its cooldown, from the respawns it has taken.
@@ -159,6 +154,27 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         var ev = new KsCanGhostRespawnEvent(session);
         RaiseLocalEvent(ref ev);
         return ev.ToGate();
+    }
+
+    /// <summary>
+    ///     The session whose death <paramref name="uid"/> is tracking, if it is anyone's original body.
+    /// </summary>
+    private bool TryGetTrackedSession(EntityUid uid, [NotNullWhen(true)] out ICommonSession? session)
+    {
+        session = _bodyQuery.TryComp(uid, out var bodyComponent) && bodyComponent.LifeStage <= ComponentLifeStage.Running
+            ? bodyComponent.Session
+            : null;
+
+        return session != null;
+    }
+
+    private void TrackBody(EntityUid uid, ICommonSession session)
+    {
+        // One deferred for removal this tick is shut down, and would stay so.
+        if (_bodyQuery.TryComp(uid, out var oldComponent) && oldComponent.LifeStage > ComponentLifeStage.Running)
+            RemComp(uid, oldComponent);
+
+        EnsureComp<KsGhostRespawnBodyComponent>(uid).Session = session;
     }
 
     private void SetCvarSettings(GhostRespawnSettings settings)
@@ -278,7 +294,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         _penalties.Clear();
         _respawnTimes.Clear();
         _gates.Clear();
-        _trackedDeathEntities.Clear();
+
+        var bodyEnumerator = EntityManager.AllEntityQueryEnumerator<KsGhostRespawnBodyComponent>();
+        while (bodyEnumerator.MoveNext(out var bodyUid, out var bodyComponent))
+            RemCompDeferred(bodyUid, bodyComponent);
     }
 
     [SubscribeLocalEvent]
@@ -293,7 +312,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
 
         if (!TerminatingOrDeleted(args.Entity))
-            _trackedDeathEntities[args.Entity] = args.Player;
+            TrackBody(args.Entity, args.Player);
 
         // you can't just ghost out of it while alive (well unless the cvar allows it)
         if (!Settings.AlwaysStartTimer &&
@@ -320,19 +339,18 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             StartRespawnTimer(attachedSession, _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(attachedSession));
 
             if (!TerminatingOrDeleted(args.Target))
-                _trackedDeathEntities[args.Target] = attachedSession;
+                TrackBody(args.Target, attachedSession);
 
             return;
         }
 
         // Otherwise if they are now alive in their original body after dying a valid death, cancel respawn.
-        if (!_trackedDeathEntities.TryGetValue(args.Target, out var session))
+        if (!TryGetTrackedSession(args.Target, out var session))
             return;
 
         ClearRespawnTimer(session);
 
-        if (!TerminatingOrDeleted(args.Target))
-            _trackedDeathEntities.Remove(args.Target);
+        RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
     }
 
     private bool IsEligibleForRespawn(EntityUid uid, MobState state)
