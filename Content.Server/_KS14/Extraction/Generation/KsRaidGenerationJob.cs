@@ -277,8 +277,8 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
         var dungeonConfig = _dungeonConfig(specialRoomPlan.Requests);
         var dungeons = await WaitAsyncTask(_dungeonSystem.GenerateDungeonAsync(dungeonConfig, grid.Owner, grid.Comp, Vector2i.Zero, seed, timeSlice: _dungeonTimeSlice));
         var rooms = dungeons.SelectMany(dungeon => dungeon.Rooms).ToList();
-        var core = KsRaidLayoutSystem.FlattenCore(dungeons);
-        var sectors = KsRaidLayoutSystem.FlattenSectors(dungeons);
+        var core = KsDungeonCore.Flatten(dungeons);
+        var sectors = KsDungeonSectors.Flatten(dungeons);
         var roomRecords = KsRaidLayoutSystem.FlattenRoomRecords(dungeons);
 
         if (!_layoutSystem.TryBuildLayout(
