@@ -129,6 +129,7 @@ The button updates live while the editor is open.
 
 - **Cooldown.** A speaker's lines go unvoiced for 0.5 s plus 21 ms per character after each voiced line
   (`TtsVoiceComponent.CooldownEnd`). A line that isn't voiced costs none.
+- **Cache.** Synthesised clips are kept until the round restarts.
 - **Length.** Lines are cut to their first 50 characters.
 
 Both of these were broken before this work:
@@ -164,5 +165,6 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
   - truncation;
   - who hears a whisper;
   - lines with a recorded clip going unvoiced;
+  - the cache ending with the round;
   - no clip outliving a disconnect;
   - clients playing clips in all three modes.

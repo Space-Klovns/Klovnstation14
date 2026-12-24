@@ -11,6 +11,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.TTS;
 using Content.Shared.Chat;
+using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Server.NPC;
 using Robust.Client;
@@ -245,6 +246,25 @@ public sealed class KsTtsSpeechTests : GameTest
         var blackboard = new NPCBlackboard();
         blackboard.SetValue(NPCBlackboard.Owner, npcUid);
         speakOperator.Update(blackboard, 0f);
+    }
+
+    [Test]
+    public async Task CachedClipsAreDroppedWhenTheRoundEnds()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            await Say("once a round");
+            await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+            await Settle();
+        }
+
+        Assert.That(_endpoint.RequestsFor("once a round"), Has.Count.EqualTo(1), "a repeated line comes from the cache");
+
+        await Server.WaitPost(() => SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent()));
+        await Say("once a round");
+        await Settle();
+
+        Assert.That(_endpoint.RequestsFor("once a round"), Has.Count.EqualTo(2), "the cache is emptied at round restart");
     }
 
     // An Opus clip is still being decoded when the client disconnects; a Vorbis one is already queued.

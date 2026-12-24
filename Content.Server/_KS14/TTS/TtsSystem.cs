@@ -135,6 +135,13 @@ public sealed partial class TtsSystem : SharedTtsSystem
         }
     }
 
+    // Clips are only worth keeping for the lines said again within a round; kept longer they only grow.
+    [SubscribeLocalEvent]
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent args)
+    {
+        _cache.Clear();
+    }
+
     [SubscribeLocalEvent]
     private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent args)
     {
