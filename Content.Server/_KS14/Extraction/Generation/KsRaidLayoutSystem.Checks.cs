@@ -222,7 +222,7 @@ public sealed partial class KsRaidLayoutSystem
 
                 var reached = KsRaidReach.FirstReached(
                     [start],
-                    next => !blocked.Contains(next) && IsPassable(tiles, next),
+                    next => !blocked.Contains(next) && KsRaidTileGraph.IsPassable(tiles, next),
                     tile => raidRoomOfTile.TryGetValue(tile, out var reachedRoom) && areaOfRoom[reachedRoom] != area,
                     visited,
                     tiles.Count);
@@ -338,7 +338,7 @@ public sealed partial class KsRaidLayoutSystem
 
         var leaked = KsRaidReach.FirstReached(
             outerTiles,
-            next => !blocked.Contains(next) && IsPassable(tiles, next),
+            next => !blocked.Contains(next) && KsRaidTileGraph.IsPassable(tiles, next),
             coreTiles.Contains,
             new HashSet<Vector2i>(),
             tiles.Count);
