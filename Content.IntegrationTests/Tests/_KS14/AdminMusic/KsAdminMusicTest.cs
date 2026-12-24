@@ -109,4 +109,31 @@ public sealed class KsAdminMusicTest : GameTest
             Receive();
         });
     }
+
+    [Test]
+    public async Task TheProgressBarFollowsServerTime()
+    {
+        KsAdminMusicEntry entry = null!;
+        Control container = null!;
+        await Client.WaitPost(() =>
+        {
+            entry = NewEntry(1f);
+            container = NewContainer();
+            Manager.SetPopupContainer(container);
+            Receive(entry);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var timing = Client.ResolveDependency<IGameTiming>();
+            var elapsed = (float)(timing.ServerTime - entry.StartTime).TotalSeconds;
+
+            // Real time passes between the frame and this read.
+            Assert.That(Named<ProgressBar>(PopupIn(container), "TimeLeftBar").Value, Is.EqualTo(elapsed).Within(2f));
+
+            Receive();
+        });
+    }
 }

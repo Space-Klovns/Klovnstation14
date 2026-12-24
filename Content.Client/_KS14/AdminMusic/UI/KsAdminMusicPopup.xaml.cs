@@ -52,6 +52,6 @@ public sealed partial class KsAdminMusicPopup : Control
 
     protected override void FrameUpdate(FrameEventArgs args)
     {
-        TimeLeftBar.Value = (float)(_gameTiming.CurTime - _entry.StartTime).TotalSeconds;
+        TimeLeftBar.Value = (float)(_gameTiming.ServerTime - _entry.StartTime).TotalSeconds;
     }
 }
