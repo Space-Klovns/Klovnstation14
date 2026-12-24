@@ -5,7 +5,7 @@ namespace Content.Shared.Weapons.Ranged.Systems;
 
 public abstract partial class SharedGunSystem
 {
-    [Dependency] private EntityQuery<GunSwitchingComponent> _ksGunSwitchingQuery = default!;
+    [Dependency] protected EntityQuery<GunSwitchingComponent> _ksGunSwitchingQuery = default!;
 
     /// <returns>The gun selected by a <see cref="GunSwitchingComponent"/> that exists on the provided <paramref name="gunEntity"/>, if any. Otherwise, this is <paramref name="gunEntity"/>.</returns>
     public Entity<GunComponent> KsGetSwitchedGun(Entity<GunComponent> gunEntity)

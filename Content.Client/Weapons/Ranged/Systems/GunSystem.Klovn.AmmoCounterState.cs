@@ -7,7 +7,7 @@ namespace Content.Client.Weapons.Ranged.Systems;
 public sealed partial class GunSystem
 {
     /// <summary>
-    ///     Ammo providers whose server state was applied this frame, refreshed in <see cref="FrameUpdate"/>.
+    ///     Ammo providers whose server state was applied this frame, and guns that switched guns, refreshed in <see cref="FrameUpdate"/>.
     /// </summary>
     private readonly HashSet<EntityUid> _ammoCountersToRefresh = new();
 
@@ -62,7 +62,10 @@ public sealed partial class GunSystem
                 continue;
 
             if (TryComp<AmmoCounterComponent>(uid, out var counterComponent))
+            {
+                KsFollowSwitchedGun((uid, counterComponent));
                 UpdateAmmoCount((uid, counterComponent));
+            }
 
             UpdateContainingGunAmmoCount(uid);
         }
