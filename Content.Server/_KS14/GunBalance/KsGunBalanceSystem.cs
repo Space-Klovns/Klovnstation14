@@ -2,6 +2,7 @@ using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Projectiles;
+using Content.Shared._KS14.Weapons.Ranged;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
@@ -112,18 +113,12 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             if (!TryGetAmmo(ammoId.Value, out var ammo))
                 return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = KsGunUnsupported.NotAProjectile };
 
-            var minAngle = gunComponent.MinAngle;
-            var maxAngle = gunComponent.MaxAngle;
-            var angleIncrease = gunComponent.AngleIncrease;
-            var angleDecay = gunComponent.AngleDecay;
+            // Rifles are shot wielded: their wield bonus is how steady they are.
+            var spread = KsGunSpread.FromGun(gunComponent);
             if (settings.Wielded && gunPrototype.TryComp<GunWieldBonusComponent>(out var wieldComponent, Factory))
-            {
-                // Rifles are shot wielded: their wield bonus is how steady they are.
-                minAngle = ClampAngle(minAngle + wieldComponent.MinAngle);
-                maxAngle = ClampAngle(maxAngle + wieldComponent.MaxAngle);
-                angleIncrease = ClampAngle(angleIncrease + wieldComponent.AngleIncrease);
-                angleDecay = ClampAngle(angleDecay + wieldComponent.AngleDecay);
-            }
+                spread = spread.Wielded(wieldComponent);
+
+            spread = spread.Clamped();
 
             var fullAuto = gunComponent.SelectedMode == SelectiveFire.FullAuto;
             var fireRate = fullAuto ? gunComponent.FireRate : MathF.Min(gunComponent.FireRate, settings.SemiAutoCap);
@@ -142,10 +137,10 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
                 PelletSpread = ammo.PelletSpread,
                 Damage = ammo.Damage,
                 Falloff = GetFalloff(ammo.PelletId, gunFalloffComponent),
-                MinAngle = minAngle,
-                MaxAngle = Angle.FromDegrees(Math.Max(minAngle.Degrees, maxAngle.Degrees)),
-                AngleIncrease = angleIncrease,
-                AngleDecay = angleDecay,
+                MinAngle = spread.Min,
+                MaxAngle = spread.Max,
+                AngleIncrease = spread.Increase,
+                AngleDecay = spread.Decay,
             };
         }
         finally
@@ -179,11 +174,6 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         }
 
         return false;
-    }
-
-    private static Angle ClampAngle(Angle angle)
-    {
-        return angle.Theta < 0d ? Angle.Zero : angle;
     }
 
     /// <summary>
