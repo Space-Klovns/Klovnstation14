@@ -2,7 +2,6 @@ using Content.Server._KS14.ChatLine;
 using Content.Server.GameTicking;
 using Content.Server.Objectives.Systems;
 using Content.Server.Roles;
-using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.PopupLocalization;
@@ -10,7 +9,6 @@ using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Objectives.Components;
 using Content.Shared.Roles;
-using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
@@ -31,7 +29,6 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
 
     private static readonly EntProtoId MindRole = "KsMindRoleFlood";
     private static readonly EntProtoId SpreadObjective = "KsFloodSpreadObjective";
-    private static readonly SoundSpecifier JoinSound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
 
     private readonly List<(EntityUid MindUid, EntityUid BodyUid, bool Joining)> _joining = new();
 
@@ -66,7 +63,7 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
         _joining.Add((args.Mind.Owner, entity.Owner, joining));
 
         if (joining)
-            _audioSystem.PlayEntity(JoinSound, entity, entity);
+            _audioSystem.PlayEntity(_hiveSystem.EnsureHive().Comp.JoinSound, entity, entity);
     }
 
     [SubscribeLocalEvent]

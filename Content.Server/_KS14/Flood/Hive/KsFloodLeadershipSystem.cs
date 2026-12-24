@@ -49,8 +49,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     private static readonly ProtoId<RadioChannelPrototype> ChorusChannel = "KsFlood";
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
-    private static readonly Color OverseerLostColor = Color.FromHex("#D45CFF");
-
     private TimeSpan _nextUpdate;
     private readonly HashSet<EntityUid> _pendingLostOverseerMaps = new();
 
@@ -156,7 +154,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             }
         }
 
-        _chatLineSystem.Send(recipients, KsPopupMessage.Create("ks-flood-overseer-dead-line"), OverseerLostColor);
+        _chatLineSystem.Send(recipients, KsPopupMessage.Create("ks-flood-overseer-dead-line"), hiveComponent.OverseerLostColor);
         _audioSystem.PlayGlobal(hiveComponent.OverseerLostSound, recipients, recordReplay: false);
     }
 

@@ -108,6 +108,18 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public SoundSpecifier OverseerLostSound = KsFloodSounds.Path("/Audio/Effects/demon_dies.ogg", volume: 4f, pitch: 0.7f);
+
+    /// <summary>
+    /// The colour of the chat line that tells the Flood that it lost its overseer.
+    /// </summary>
+    [DataField]
+    public Color OverseerLostColor = Color.FromHex("#D45CFF");
+
+    /// <summary>
+    /// Heard by a player joining the Flood for the first time in a round.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier JoinSound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
 }
 
 /// <summary>
