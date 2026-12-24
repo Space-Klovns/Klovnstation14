@@ -36,11 +36,9 @@ public sealed partial class SSDIndicatorSystem : EntitySystem
         component.IsSSD = false;
 
         // Removes force sleep and resets the time to zero
-        if (_icSsdSleep)
-        {
-            component.FallAsleepTime = TimeSpan.Zero;
-            _statusEffects.TryRemoveStatusEffect(uid, StatusEffectSSDSleeping);
-        }
+        // KS14: removed the cvar check, a body put to sleep before it was turned off has nothing else to wake it
+        component.FallAsleepTime = TimeSpan.Zero;
+        _statusEffects.TryRemoveStatusEffect(uid, StatusEffectSSDSleeping);
 
         Dirty(uid, component);
     }
