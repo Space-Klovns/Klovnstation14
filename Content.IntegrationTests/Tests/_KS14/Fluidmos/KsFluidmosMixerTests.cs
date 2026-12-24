@@ -106,6 +106,33 @@ public sealed class KsFluidmosMixerTests : KsFluidmosDeviceTestBase
         });
     }
 
+    [Test]
+    public async Task GasMixerFallsSilentAtItsTargetPressure()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var mixerUid = await SpawnDevice(testMap, GasMixerPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+            var (inletOne, inletTwo, outlet, _) = Enable(mixerUid, molar: false);
+            var ambientSoundComponent = server.EntMan.GetComponent<AmbientSoundComponent>(mixerUid);
+            foreach (var inlet in new[] { inletOne, inletTwo })
+            {
+                inlet.Temperature = Atmospherics.T20C;
+                inlet.SetMoles(Gas.Nitrogen, Atmospherics.MaxOutputPressure * inlet.Volume / (Atmospherics.R * inlet.Temperature));
+            }
+
+            UpdateDevice(testMap, mixerUid);
+            Assert.That(ambientSoundComponent.Enabled, "The mixer is silent while it works.");
+
+            outlet.Temperature = Atmospherics.T20C;
+            outlet.SetMoles(Gas.Nitrogen, 2f * Atmospherics.MaxOutputPressure * outlet.Volume / (Atmospherics.R * outlet.Temperature));
+            UpdateDevice(testMap, mixerUid);
+            Assert.That(ambientSoundComponent.Enabled, Is.False, "The mixer hums with its outlet at the target pressure.");
+        });
+    }
+
     private static void FillWithVapor(GasMixture air, float vaporMoles)
     {
         air.Clear();

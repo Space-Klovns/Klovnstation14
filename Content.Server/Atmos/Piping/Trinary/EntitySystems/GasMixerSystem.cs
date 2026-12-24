@@ -66,7 +66,12 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             var outputStartingPressure = outlet.Air.Pressure;
 
             if (outputStartingPressure >= mixer.TargetPressure)
+            // KS14 start: silenced, it kept humming
+            {
+                _ambientSoundSystem.SetAmbience(uid, false);
                 return; // Target reached, no need to mix.
+            }
+            // KS14 end
 
             // KS14 start: the pressure is made by gas and vapor alone, so those are what is counted
             var ksInletOneMoles = inletOne.Air.KsGasAndVaporMoles;
