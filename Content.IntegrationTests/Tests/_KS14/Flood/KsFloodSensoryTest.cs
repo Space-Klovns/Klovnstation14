@@ -29,7 +29,21 @@ public sealed class KsFloodSensoryTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
+    private const string Builder = "KsTestFloodSensoryBuilder";
+
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: entity
+  parent: KsFloodConstructor
+  id: {Builder}
+  components:
+  - type: KsFloodBuilder
+    range: 2
+    recovery: 0
+";
+
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
+    private readonly EntProtoId _builderPrototype = Builder;
     private static readonly EntProtoId Wall = "KsFloodWall";
     private static readonly EntProtoId Infector = "KsFloodInfector";
     private static readonly ProtoId<SoundCollectionPrototype> HitSounds = "KsFloodHit";
@@ -100,7 +114,7 @@ public sealed class KsFloodSensoryTest : GameTest
             var damageableSystem = SEntMan.System<Content.Shared.Damage.Systems.DamageableSystem>();
             var secondWallUid = SSpawnAtPosition(Wall, map.GridCoords);
             var damage = new Content.Shared.Damage.DamageSpecifier();
-            damage.DamageDict.Add("Blunt", 1000);
+            damage.DamageDict.Add("Blunt", 100000);
             damageableSystem.TryChangeDamage(secondWallUid, damage, ignoreResistances: true);
             Assert.That(Heard(GibSounds), Is.Not.Empty, "A destroyed Flood wall makes no sound.");
         }));
@@ -135,14 +149,17 @@ public sealed class KsFloodSensoryTest : GameTest
             var formUid = SSpawnAtPosition(Constructor, map.GridCoords);
             var targetUid = SSpawnAtPosition(null, map.GridCoords);
             var weaponComponent = SEntMan.GetComponent<MeleeWeaponComponent>(formUid);
-            var bite = (SoundPathSpecifier)weaponComponent.HitSound!;
+            // A variation of its own, which the usual one for a hit must not replace.
+            var bite = new SoundPathSpecifier("/Audio/_KS14/Flood/bite.ogg", AudioParams.Default.WithVariation(0.3f));
+            Assert.That(MeleeSoundSystem.DamagePitchVariation, Is.Not.EqualTo(0.3f), "precondition: the two differ");
+            weaponComponent.HitSound = bite;
 
             Silence();
             SEntMan.System<MeleeSoundSystem>().PlayHitSound(targetUid, null, "Brute", null, weaponComponent);
             var query = SEntMan.AllEntityQueryEnumerator<AudioComponent>();
             Assert.That(query.MoveNext(out _, out var audioComponent), Is.True, "The bite is silent.");
             Assert.That(audioComponent!.FileName, Is.EqualTo(bite.Path.ToString()));
-            Assert.That(audioComponent.Params.Variation, Is.EqualTo(KsFloodSounds.PitchVariation),
+            Assert.That(audioComponent.Params.Variation, Is.EqualTo(0.3f),
                 "A bite's pitch varies no more than any other hit's.");
         });
     }
@@ -155,7 +172,7 @@ public sealed class KsFloodSensoryTest : GameTest
         {
             var maps = SEntMan.System<SharedMapSystem>();
             maps.SetTile(map.Grid, new Vector2i(1, 0), map.Tile.Tile);
-            var builderUid = SSpawnAtPosition(Constructor, map.GridCoords);
+            var builderUid = SSpawnAtPosition(_builderPrototype, map.GridCoords);
             Silence();
             var ev = new KsFloodBuildActionEvent
             {

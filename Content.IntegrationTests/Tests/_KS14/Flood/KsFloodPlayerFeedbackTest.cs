@@ -1,4 +1,5 @@
 #nullable enable
+using System.Globalization;
 using System.Linq;
 using Content.Client._KS14.ChatLine;
 using Content.Client._KS14.Flood.Infection;
@@ -8,9 +9,11 @@ using Content.Server._KS14.Flood.Infection;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Popups;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
@@ -20,8 +23,9 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 /// </summary>
 public abstract class KsFloodNoticeTest : KsFloodActionTest
 {
-    protected const string WarningSound = "/Audio/Effects/demon_attack1.ogg";
-    protected const string OverseerLostSound = "/Audio/Effects/demon_dies.ogg";
+    // Both long enough to still be playing when a test listens for them.
+    protected const string WarningSound = "/Audio/Announcements/announce.ogg";
+    protected const string OverseerLostSound = "/Audio/Announcements/attention.ogg";
 
     protected int Lines => CEntMan.System<KsChatLineSystem>().LinesReceived;
     protected string LastLine => CEntMan.System<KsChatLineSystem>().LastWrappedMessage;
@@ -52,7 +56,28 @@ public sealed class KsFloodLatchFeedbackTest : KsFloodNoticeTest
     protected override string PlayerPrototype => "MobHuman";
 
     private readonly EntProtoId _humanPrototype = "MobHuman";
-    private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
+    private const string Infector = "KsTestFloodNoticeInfector";
+
+    // Bites often enough to be felt more than once in a wait, too weakly to hurt the host out of the test.
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: entity
+  parent: KsFloodInfector
+  id: {Infector}
+  components:
+  - type: KsFloodInfector
+    latchRange: 1
+    biteInterval: {BiteSeconds}
+    hostWarningSound:
+      path: {WarningSound}
+    biteDamage:
+      types:
+        Piercing: 1
+";
+
+    private const string BiteSeconds = "1";
+
+    private readonly EntProtoId _infectorPrototype = Infector;
 
     private async Task<EntityUid> Latch(EntityUid hostUid)
     {
@@ -86,7 +111,7 @@ public sealed class KsFloodLatchFeedbackTest : KsFloodNoticeTest
         });
 
         // Long enough for a bite.
-        await RunSeconds(2.5f);
+        await RunSeconds(float.Parse(BiteSeconds, CultureInfo.InvariantCulture) * 2.5f);
         await Client.WaitAssertion(() => Assert.That(Vision.BitesFelt, Is.GreaterThan(0), "The bite was not felt."));
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(infectorUid));
@@ -97,7 +122,7 @@ public sealed class KsFloodLatchFeedbackTest : KsFloodNoticeTest
             Assert.That(Vision.TryGetVision(out _), Is.False, "Still on screen after release.");
             bites = Vision.BitesFelt;
         });
-        await RunSeconds(2.5f);
+        await RunSeconds(float.Parse(BiteSeconds, CultureInfo.InvariantCulture) * 2.5f);
         await Client.WaitAssertion(() => Assert.That(Vision.BitesFelt, Is.EqualTo(bites)));
     }
 
@@ -178,8 +203,16 @@ public sealed class KsFloodOverseerLostFeedbackTest : KsFloodNoticeTest
     private async Task LoseOverseer()
     {
         EntityUid overseerUid = default;
+#pragma warning disable RA0002
+        await Server.WaitPost(() =>
+        {
+            var hiveComponent = SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp;
+            hiveComponent.OverseerLostSound = new SoundPathSpecifier(OverseerLostSound);
+            hiveComponent.OverseerLostColor = Color.FromHex("#D45CFF");
+        });
+#pragma warning restore RA0002
         await Server.WaitPost(() => overseerUid = SEntMan.SpawnAtPosition(_overseerPrototype, SEntMan.GetCoordinates(PlayerCoords)));
-        await RunSeconds(1.5f);
+        await RunSeconds((float)KsFloodHiveSystem.CensusInterval.TotalSeconds * 1.5f);
         await Server.WaitPost(() => SEntMan.DeleteEntity(overseerUid));
         await RunTicks(10);
     }
