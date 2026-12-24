@@ -364,8 +364,7 @@ public sealed partial class HTNSystem : EntitySystem
             {
                 foreach (var service in currentTask.Services)
                 {
-                    var serviceResult = _utility.GetEntities(blackboard, service.Prototype);
-                    blackboard.SetValue(service.Key, serviceResult.GetHighest());
+                    blackboard.SetValue(service.Key, _utility.KsGetHighest(blackboard, service.Prototype)); // KS14: GetEntities(..).GetHighest() -> KsGetHighest
                 }
 
                 component.CheckServices = false;

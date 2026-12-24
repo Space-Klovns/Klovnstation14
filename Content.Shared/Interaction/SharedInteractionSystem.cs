@@ -631,12 +631,17 @@ namespace Content.Shared.Interaction
         ///         planet it goes on from the opposite edge where it leaves by one, each stretch cast where it really lies:
         ///         past an edge stand only stand-ins for what is solid just across it, which are left out.
         /// </summary>
+        /// <param name="firstHitOnly">
+        ///     Stop at the first hit found, for a caller that only asks whether there is one: <paramref name="distance"/>
+        ///         is then not that of the nearest.
+        /// </param>
         private bool KsTryGetFirstHit(MapId mapId,
             System.Numerics.Vector2 from,
             System.Numerics.Vector2 translation,
             int collisionMask,
             Ignored predicate,
-            out float distance)
+            out float distance,
+            bool firstHitOnly = false)
         {
             distance = 0f;
             _ksPlanetWrap.SplitAcross(mapId, from, from + translation, _ksWrapPieces);
@@ -656,7 +661,7 @@ namespace Content.Shared.Interaction
                 var ray = new CollisionRay(start, (end - start) / length, collisionMask);
                 var nearest = float.MaxValue;
 
-                foreach (var hit in _broadphase.IntersectRayWithPredicate(mapId, ray, length, ignored, false))
+                foreach (var hit in _broadphase.IntersectRayWithPredicate(mapId, ray, length, ignored, returnOnFirstHit: firstHitOnly))
                 {
                     nearest = MathF.Min(nearest, hit.Distance);
                 }
@@ -776,7 +781,7 @@ namespace Content.Shared.Interaction
 
             return rayResults.Count == 0;
             */
-            return !KsTryGetFirstHit(origin.MapId, origin.Position, dir.Normalized() * length, (int) collisionMask, predicate, out _);
+            return !KsTryGetFirstHit(origin.MapId, origin.Position, dir.Normalized() * length, (int) collisionMask, predicate, out _, firstHitOnly: true);
             // KS14 End
         }
 
@@ -963,7 +968,7 @@ namespace Content.Shared.Interaction
             CollisionGroup collisionMask,
             Ignored? predicate = null)
         {
-            HashSet<EntityUid> ignored = new();
+            HashSet<EntityUid>? ignored = null; // KS14: made only by the targets that need one
             // KS14 Start: what the target is mounted on is looked for where it really stands, which across the edge of a
             //      wrapping planet is not where it is reached at: the copy of it on the planet, nearest its middle
             var ksAnchorCoords = _ksPlanetWrap.NearestImage(new MapCoordinates(System.Numerics.Vector2.Zero, targetCoords.MapId), targetCoords);
@@ -985,7 +990,7 @@ namespace Content.Shared.Interaction
                         continue;
                     }
 
-                    ignored.Add(otherEnt);
+                    (ignored ??= new()).Add(otherEnt); /* KS14: made here */
                 }
             }
             else if (_wallMountQuery.TryComp(target, out var wallMount))
@@ -1003,17 +1008,17 @@ namespace Content.Shared.Interaction
                 }
 
                 if (ignoreAnchored && _map.TryFindGridAt(ksAnchorCoords /* KS14: targetCoords */, out var gridUid, out var grid))
-                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
+                    (ignored ??= new() /* KS14: made here */).UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
             }
             // ES START
             else if (_esInteractQuery.HasComp(target))
             {
                 if (_map.TryFindGridAt(ksAnchorCoords /* KS14: targetCoords */, out var gridUid, out var grid))
-                    ignored.UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
+                    (ignored ??= new() /* KS14: made here */).UnionWith(_map.GetAnchoredEntities((gridUid, grid), ksAnchorCoords /* KS14: targetCoords */));
             }
             // ES END
 
-            Ignored combinedPredicate = e => e == target || (predicate?.Invoke(e) ?? false) || ignored.Contains(e);
+            Ignored combinedPredicate = e => e == target || (predicate?.Invoke(e) ?? false) || (ignored?.Contains(e) ?? false) /* KS14: null when empty */;
             return combinedPredicate;
         }
 

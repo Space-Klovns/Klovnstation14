@@ -112,20 +112,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         // TODO: PickHostilesop or whatever needs to juse be UtilityQueryOperator
 
         var weh = ProtoMan.Index<UtilityQueryPrototype>(proto);
-        var ents = _entPool.Get();
-
-        foreach (var query in weh.Query)
-        {
-            switch (query)
-            {
-                case UtilityQueryFilter filter:
-                    Filter(blackboard, ents, filter);
-                    break;
-                default:
-                    Add(blackboard, ents, query);
-                    break;
-            }
-        }
+        var ents = KsGather(blackboard, weh); // KS14: shared with KsGetHighest
 
         if (ents.Count == 0)
         {
@@ -150,24 +137,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
             if (results.Count > weh.Limit)
                 break;
 
-            var score = 1f;
-
-            foreach (var con in weh.Considerations)
-            {
-                var conScore = GetScore(blackboard, ent, con);
-                var curve = con.Curve;
-                var curveScore = GetScore(curve, conScore);
-
-                var adjusted = GetAdjustedScore(curveScore, weh.Considerations.Count);
-                score *= adjusted;
-
-                // If the score is too low OR we only care about best entity then early out.
-                // Due to the adjusted score only being able to decrease it can never exceed the highest from here.
-                if (score <= 0f || bestOnly && score <= highestScore)
-                {
-                    break;
-                }
-            }
+            var score = KsScore(blackboard, ent, weh, bestOnly, highestScore); // KS14: moved out, shared with KsGetHighest
 
             if (score <= 0f)
                 continue;
@@ -181,6 +151,52 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         _entPool.Return(ents);
         return result;
     }
+
+    // KS14 start: the gather and the scoring of GetEntities, moved out unchanged to share with KsGetHighest
+    private HashSet<EntityUid> KsGather(NPCBlackboard blackboard, UtilityQueryPrototype weh)
+    {
+        var ents = _entPool.Get();
+
+        foreach (var query in weh.Query)
+        {
+            switch (query)
+            {
+                case UtilityQueryFilter filter:
+                    Filter(blackboard, ents, filter);
+                    break;
+                default:
+                    Add(blackboard, ents, query);
+                    break;
+            }
+        }
+
+        return ents;
+    }
+
+    private float KsScore(NPCBlackboard blackboard, EntityUid ent, UtilityQueryPrototype weh, bool bestOnly, float highestScore)
+    {
+        var score = 1f;
+
+        foreach (var con in weh.Considerations)
+        {
+            var conScore = GetScore(blackboard, ent, con);
+            var curve = con.Curve;
+            var curveScore = GetScore(curve, conScore);
+
+            var adjusted = GetAdjustedScore(curveScore, weh.Considerations.Count);
+            score *= adjusted;
+
+            // If the score is too low OR we only care about best entity then early out.
+            // Due to the adjusted score only being able to decrease it can never exceed the highest from here.
+            if (score <= 0f || bestOnly && score <= highestScore)
+            {
+                break;
+            }
+        }
+
+        return score;
+    }
+    // KS14 end
 
     internal /* KS14: private -> internal, reused by TacticalPositionOperator */ float GetScore(IUtilityCurve curve, float conScore)
     {
@@ -445,6 +461,11 @@ public sealed partial class NPCUtilitySystem : EntitySystem
         * "running geometric mean" which can only ever go down (and by the final value will equal the actual geometric mean).
         */
 
+        // KS14 start: the power of 0 or 1 is itself, and most curves answer yes or no
+        if (score is 0f or 1f)
+            return score;
+        // KS14 end
+
         var adjusted = MathF.Pow(score, 1 / (float)considerations);
         return Math.Clamp(adjusted, 0f, 1f);
     }
@@ -533,10 +554,7 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 }
             case NearbyHostilesQuery:
                 {
-                    foreach (var ent in _npcFaction.GetNearbyHostiles(owner, vision))
-                    {
-                        entities.Add(ent);
-                    }
+                    _npcFaction.KsAddNearbyHostiles(owner, vision, entities); // KS14: without the enumerator chain
                     break;
                 }
             default:
