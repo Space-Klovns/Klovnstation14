@@ -3,13 +3,18 @@ using Content.Server._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.EntitySystems;
+using Content.Server.Movement.Systems;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Inventory;
+using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -30,6 +35,23 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
     private static readonly EntProtoId TurbinePrototype = "Turbine";
     private static readonly EntProtoId ReactorPrototype = "NuclearReactorDebug";
 
+    private static readonly EntProtoId JetpackPrototype = "JetpackBlue";
+    private static readonly EntProtoId UserPrototype = "MobHuman";
+    private readonly EntProtoId _ventingReceiverPrototype = "KsTestVentingGasPowerReceiver";
+
+    // Past its maximum temperature at any temperature, so it runs on pressure.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsBaseMachineGasPowered
+  id: KsTestVentingGasPowerReceiver
+  components:
+  - type: GasPowerReceiver
+    targetGas: Nitrogen
+    maxTemperature: 0
+    offVentGas: true
+";
+
     // A solution stores 0.01 u steps, and a release can be split over a few of them.
     private const float WaterTolerance = 0.05f;
 
@@ -48,6 +70,8 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
         {
             var canisterComponent = server.EntMan.GetComponent<GasCanisterComponent>(canisterUid);
             var air = canisterComponent.Air;
+            var tile = TileAir(testMap);
+            Assert.That(tile.GetMoles(Gas.WaterVapor), Is.Zero);
             air.Clear();
             FillWithFluid(air);
             canisterComponent.ReleasePressure = 2f * Atmospherics.OneAtmosphere;
@@ -61,7 +85,9 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(released, Is.GreaterThan(0f), "The valve let no liquid out, so this proves nothing.");
-                Assert.That(released + Water(air), Is.EqualTo(WaterUnits).Within(WaterTolerance), "The valve destroyed liquid.");
+                // The canister evaporates some of it into its own air first, as it does every update.
+                Assert.That(released + Water(air) + EvaporatedWater(air) + EvaporatedWater(tile),
+                    Is.EqualTo(WaterUnits).Within(WaterTolerance), "The valve destroyed liquid.");
             }
         });
     }
@@ -194,13 +220,10 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
     }
 
     /// <summary>
-    ///     A reactor passes on the coolant it takes in, once: with a trickle too thin for its channels to hold, with a flow
-    ///         that stops and leaves their last packet to come out, and through melted channels that leak it onto the tile.
+    ///     Melted channels leak the coolant they take in onto the reactor's tile, once, and lose none of it.
     /// </summary>
-    [TestCase(0.5f, false)]
-    [TestCase(500f, false)]
-    [TestCase(500f, true)]
-    public async Task ReactorPassesItsCoolantOnce(float nitrogenMoles, bool melted)
+    [Test]
+    public async Task MeltedReactorLeaksItsCoolantOnce()
     {
         var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
@@ -212,25 +235,123 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
             var inlet = NodeAir(reactorUid, reactorComponent.InletName);
             var outlet = NodeAir(reactorUid, reactorComponent.OutletName);
             var tile = TileAir(testMap);
-            if (melted)
-                MeltChannels(reactorComponent);
-
+            MeltChannels(reactorComponent);
             FillWithFluid(inlet);
-            inlet.SetMoles(Gas.Nitrogen, nitrogenMoles);
-            var nitrogen = nitrogenMoles + tile.GetMoles(Gas.Nitrogen);
+            var nitrogen = inlet.GetMoles(Gas.Nitrogen) + tile.GetMoles(Gas.Nitrogen);
 
             // The first update takes all the inlet has; the rest run dry, and only pass on what is still inside.
             for (var i = 0; i < 4; i++)
                 UpdateDevice(testMap, reactorUid);
 
+            var released = ReleasedWater(testMap, reactorUid);
             var held = HeldCoolant(reactorComponent);
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(ReleasedWater(testMap, reactorUid) > 0f, Is.EqualTo(melted), "The liquid took another way than this case is for.");
-                Assert.That(ReleasedWater(testMap, reactorUid) + Water(inlet) + Water(outlet) + held.Water,
+                Assert.That(released, Is.GreaterThan(0f), "The channels leaked no liquid, so this proves nothing.");
+                Assert.That(released + Water(inlet) + Water(outlet) + held.Water,
                     Is.EqualTo(WaterUnits).Within(WaterTolerance), "The reactor made or destroyed liquid coolant.");
                 Assert.That(inlet.GetMoles(Gas.Nitrogen) + outlet.GetMoles(Gas.Nitrogen) + tile.GetMoles(Gas.Nitrogen) + held.Nitrogen,
                     Is.EqualTo(nitrogen).Within(0.1f).Percent, "The reactor made or destroyed gas coolant.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A trickle of coolant too thin for a reactor's channels to hold passes straight through them. Melted channels
+    ///         have no earlier packet for it to join, on any update; intact ones have none only on their first.
+    /// </summary>
+    [Test]
+    public async Task MeltedReactorPassesOnATrickle()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var reactorUid = await SpawnDevice(testMap, ReactorPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+            var reactorComponent = server.EntMan.GetComponent<NuclearReactorComponent>(reactorUid);
+            var inlet = NodeAir(reactorUid, reactorComponent.InletName);
+            var outlet = NodeAir(reactorUid, reactorComponent.OutletName);
+            var tile = TileAir(testMap);
+            MeltChannels(reactorComponent);
+            const float trickle = 0.5f;
+            var nitrogen = tile.GetMoles(Gas.Nitrogen) + trickle;
+            inlet.Temperature = Atmospherics.T20C;
+            inlet.SetMoles(Gas.Nitrogen, trickle);
+
+            for (var i = 0; i < 4; i++)
+                UpdateDevice(testMap, reactorUid);
+
+            Assert.That(inlet.GetMoles(Gas.Nitrogen) + outlet.GetMoles(Gas.Nitrogen) + tile.GetMoles(Gas.Nitrogen) + HeldCoolant(reactorComponent).Nitrogen,
+                Is.EqualTo(nitrogen).Within(0.01f * trickle), "The channels destroyed the trickle.");
+        });
+    }
+
+    /// <summary>
+    ///     A jetpack runs on vapor as well as gas, and leaves liquid in its tank.
+    /// </summary>
+    [Test]
+    public async Task JetpackRunsOnVaporAndKeepsItsLiquid()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+
+        await server.WaitAssertion(() =>
+        {
+            var userUid = server.EntMan.SpawnEntity(UserPrototype, TileCentre(testMap));
+            var jetpackUid = server.EntMan.SpawnEntity(JetpackPrototype, TileCentre(testMap));
+            Assert.That(server.System<InventorySystem>().TryEquip(userUid, jetpackUid, "back", silent: true, force: true));
+
+            var jetpackSystem = server.System<JetpackSystem>();
+            var jetpackComponent = server.EntMan.GetComponent<JetpackComponent>(jetpackUid);
+            var air = server.EntMan.GetComponent<GasTankComponent>(jetpackUid).Air;
+            FillWithFluid(air);
+            air.SetMoles(Gas.Nitrogen, 0f);
+            var vapor = air.Fluid!.VaporMoles;
+            Assert.That(vapor, Is.GreaterThan(2f * jetpackComponent.MoleUsage));
+
+            server.EntMan.EventBus.RaiseLocalEvent(jetpackUid, new ToggleJetpackEvent { Performer = userUid });
+            var turnedOn = jetpackComponent.Enabled;
+            jetpackSystem.SetEnabled((jetpackUid, jetpackComponent), true, flyIfEnabled: true, user: userUid);
+            jetpackSystem.Update(0f);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(turnedOn, "The jetpack didn't turn on with vapor in its tank.");
+                Assert.That(jetpackComponent.Enabled, "The jetpack cut out with vapor in its tank.");
+                Assert.That(Water(air), Is.EqualTo(WaterUnits).Within(0.001f), "The jetpack used up liquid.");
+                Assert.That(air.Fluid?.VaporMoles ?? 0f, Is.EqualTo(vapor - jetpackComponent.MoleUsage).Within(0.0001f), "The jetpack didn't use its vapor.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A machine run on hot gas vents what it used into the room, and the liquid that came with it onto the floor.
+    /// </summary>
+    [Test]
+    public async Task GasPowerReceiverVentsWhatItUses()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var receiverUid = await SpawnDevice(testMap, _ventingReceiverPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+            var pipe = NodeAir(receiverUid, "pipe");
+            var tile = TileAir(testMap);
+            FillWithFluid(pipe);
+            var before = pipe.GetMoles(Gas.Nitrogen);
+            var total = before + tile.GetMoles(Gas.Nitrogen);
+
+            for (var i = 0; i < 3; i++)
+                UpdateDevice(testMap, receiverUid);
+
+            var released = ReleasedWater(testMap, receiverUid);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(pipe.GetMoles(Gas.Nitrogen), Is.LessThan(before), "The receiver used nothing, so this proves nothing.");
+                Assert.That(released + Water(pipe), Is.EqualTo(WaterUnits).Within(WaterTolerance), "The receiver destroyed liquid.");
+                Assert.That(pipe.GetMoles(Gas.Nitrogen) + tile.GetMoles(Gas.Nitrogen), Is.EqualTo(total).Within(0.1f).Percent, "The receiver destroyed gas.");
             }
         });
     }

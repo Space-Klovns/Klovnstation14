@@ -139,6 +139,14 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
         return Water(air?.Fluid);
     }
 
+    /// <summary>
+    ///     Units of water evaporated into a mixture. Water's vapor is its gas, so <see cref="Water(GasMixture?)"/> misses it.
+    /// </summary>
+    protected float EvaporatedWater(GasMixture air)
+    {
+        return air.GetMoles(Gas.WaterVapor) / Pair.Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(WaterReagent);
+    }
+
     private static float Water(KsFluidMixture? fluid)
     {
         return fluid != null && fluid.TryGetAmount(WaterKey, out var amount) ? amount.Liquid : 0f;
