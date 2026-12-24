@@ -4,6 +4,7 @@ using Content.Client.Weapons.Melee;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Weapons.Melee;
 using Content.Shared._KS14.Flood.Carrier;
+using Content.Shared._KS14.ComplexShove;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.CombatMode;
 using Content.Shared.CombatMode.Pacification;
@@ -21,7 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(MeleeWeaponSystem))]
 public sealed class KsFloodAltAttackTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCombat";
+    protected override string PlayerPrototype => "KsTestFloodCombat";
 
     private EntityUid SpawnAt(string prototype, Vector2 offset)
         => SEntMan.SpawnAtPosition(prototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(offset));
@@ -36,6 +37,8 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
 #pragma warning disable RA0002 // No setter, and the test needs the roll out of the way.
             SEntMan.GetComponent<CombatModeComponent>(SPlayer).BaseDisarmFailChance = 0f;
 #pragma warning restore RA0002
+            // And one strong enough to move them, however shoves are tuned.
+            SEntMan.GetComponent<ComplexShoveComponent>(SPlayer).StandingPushPower = 800f;
         });
         await RunTicks(Server.Timing.TickRate);
     }
@@ -218,7 +221,7 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodInfectorSystem))]
 public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodInfector";
+    protected override string PlayerPrototype => "KsTestFloodInfector";
 
     private EntityUid _first;
     private EntityUid _second;
@@ -275,7 +278,7 @@ public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodCarrierSystem))]
 public sealed class KsFloodCarrierSwingTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCarrier";
+    protected override string PlayerPrototype => "KsTestFloodCarrier";
 
     [TestCase(false)]
     [TestCase(true)]

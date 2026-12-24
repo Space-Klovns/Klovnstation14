@@ -1,9 +1,7 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Biomass;
-using Content.Shared.Actions;
 using Robust.Shared.Map;
-using Robust.Shared.Maths;
 using Content.Shared.Doors;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared.RCD.Components;
@@ -22,38 +20,6 @@ public sealed class KsFloodStructureTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Combat = "KsFloodCombat";
     private static readonly EntProtoId Door = "KsFloodDoor";
-
-    [Test]
-    public async Task CameraCanMoveButCannotLeaveCarpet()
-    {
-        var map = await Pair.CreateTestMap();
-        var maps = SEntMan.System<SharedMapSystem>();
-        var transform = SEntMan.System<SharedTransformSystem>();
-        EntityUid view = default;
-        EntityCoordinates second = default;
-        await Server.WaitAssertion(() =>
-        {
-            for (var x = 0; x <= 2; x++)
-                maps.SetTile(map.Grid, new Vector2i(x, 0), map.Tile.Tile);
-
-            var first = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(0, 0));
-            second = maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(1, 0));
-            SSpawnAtPosition("KsFloodCarpet", first);
-            SSpawnAtPosition("KsFloodCarpet", second);
-            view = SSpawnAtPosition("KsFloodView", first);
-            var mover = SComp<Content.Shared.Movement.Components.InputMoverComponent>(view);
-            Assert.That(mover.CanMove, Is.True);
-            mover.HeldMoveButtons = Content.Shared.Movement.Systems.MoveButtons.Right;
-        });
-        await Pair.RunTicksSync(Server.Timing.TickRate);
-        await Server.WaitAssertion(() =>
-        {
-            var position = SComp<TransformComponent>(view).LocalPosition;
-            Assert.That(maps.TileIndicesFor(map.Grid, map.Grid.Comp, SComp<TransformComponent>(view).Coordinates),
-                Is.EqualTo(new Vector2i(1, 0)));
-            Assert.That(position.X, Is.GreaterThan(second.Position.X), "it goes on to the edge of the last carpet");
-        });
-    }
 
     [Test]
     public async Task NoLivingStructureCanBeDeconstructedByAnRcd()

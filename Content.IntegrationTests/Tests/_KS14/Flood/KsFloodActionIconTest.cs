@@ -17,7 +17,7 @@ public sealed class KsFloodActionIconTest : GameTest
     {
         await Server.WaitAssertion(() =>
         {
-            var shared = SProtoMan.EnumeratePrototypes<EntityPrototype>()
+            var actions = SProtoMan.EnumeratePrototypes<EntityPrototype>()
                 .Where(prototype => !prototype.Abstract && prototype.ID.StartsWith("KsFloodAction"))
                 .Select(prototype => (prototype.Name, Icon: prototype.TryComp<ActionComponent>(out var component, SEntMan.ComponentFactory)
                     ? component.Icon switch
@@ -27,6 +27,12 @@ public sealed class KsFloodActionIconTest : GameTest
                         _ => null,
                     }
                     : null))
+                .ToList();
+            Assert.That(actions.Select(action => action.Name).Distinct().Count(), Is.GreaterThan(1),
+                "No two different Flood actions were found to compare.");
+            Assert.That(actions.Select(action => action.Icon), Has.None.Null, "An action has no icon to compare.");
+
+            var shared = actions
                 .GroupBy(action => action.Icon)
                 .Where(group => group.Select(action => action.Name).Distinct().Count() > 1)
                 .Select(group => $"{group.Key}: {string.Join(", ", group.Select(action => action.Name))}")

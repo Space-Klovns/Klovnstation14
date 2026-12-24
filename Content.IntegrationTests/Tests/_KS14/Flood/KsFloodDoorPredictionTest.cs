@@ -15,7 +15,20 @@ public sealed class KsFloodDoorPredictionTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private static readonly EntProtoId Door = "KsFloodDoor";
+    private readonly EntProtoId _door = "KsTestFloodDoor";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodDoor
+  id: KsTestFloodDoor
+  components:
+  - type: Door
+    openTimeOne: 0.6
+    openTimeTwo: 0.2
+  - type: KsFloodDoor
+    openTime: 30
+";
 
     [Test]
     public async Task ReceivingAnOpenDoorKeepsTheServersClosingTime()
@@ -24,7 +37,7 @@ public sealed class KsFloodDoorPredictionTest : GameTest
         EntityUid door = default;
         await Server.WaitAssertion(() =>
         {
-            door = SSpawnAtPosition(Door, map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
+            door = SSpawnAtPosition(_door, map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
             SEntMan.System<SharedDoorSystem>().StartOpening(door);
         });
 

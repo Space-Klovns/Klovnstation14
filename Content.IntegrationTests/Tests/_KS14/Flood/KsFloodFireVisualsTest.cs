@@ -37,14 +37,27 @@ public sealed class KsFloodFireVisualsTest : GameTest
                     && prototype.Components.ContainsKey(SEntMan.ComponentFactory.GetComponentName<KsFloodFormComponent>()));
             foreach (var prototype in forms)
             {
-                var uid = SSpawnAtPosition(prototype.ID, map.GridCoords);
-                var appearanceSystem = SEntMan.System<SharedAppearanceSystem>();
-                appearanceSystem.SetData(uid, FireVisuals.OnFire, true);
-                appearanceSystem.SetData(uid, FireVisuals.FireStacks, 1f);
-                mobs.Add(uid);
+                mobs.Add(SSpawnAtPosition(prototype.ID, map.GridCoords));
             }
         });
         Assert.That(mobs, Is.Not.Empty);
+        await Pair.RunTicksSync(5);
+
+        // Between the two numbers of stacks used here, wherever a form's big flames are tuned to start.
+        await Client.WaitPost(() =>
+        {
+            foreach (var serverUid in mobs)
+                CEntMan.GetComponent<FireVisualsComponent>(CEntMan.GetEntity(SEntMan.GetNetEntity(serverUid))).FireStackAlternateState = 3;
+        });
+        await Server.WaitPost(() =>
+        {
+            var appearanceSystem = SEntMan.System<SharedAppearanceSystem>();
+            foreach (var uid in mobs)
+            {
+                appearanceSystem.SetData(uid, FireVisuals.OnFire, true);
+                appearanceSystem.SetData(uid, FireVisuals.FireStacks, 1f);
+            }
+        });
         await Pair.RunTicksSync(5);
         await AssertFireStates(mobs, component => component.NormalState);
 

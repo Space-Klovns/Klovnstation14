@@ -39,9 +39,9 @@ public sealed class KsFloodBodyTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Infector = "KsFloodInfector";
-    private static readonly EntProtoId Combat = "KsFloodCombat";
-    private static readonly EntProtoId Stalker = "KsFloodStalker";
+    private readonly EntProtoId Infector = "KsTestFloodInfector";
+    private readonly EntProtoId Combat = "KsTestFloodCombat";
+    private readonly EntProtoId Stalker = "KsTestFloodStalker";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Wall = "KsFloodWall";
@@ -92,6 +92,18 @@ public sealed class KsFloodBodyTest : GameTest
             uids.Add(uid);
 
         return uids;
+    }
+
+    // Room in the hive for every form these make, whatever its cap is tuned to.
+    [SetUp]
+    public async Task MakeRoomInTheHive()
+    {
+        await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // No setter.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = 10;
+#pragma warning restore RA0002
+        });
     }
 
     [TestCase(false)]
@@ -201,7 +213,7 @@ public sealed class KsFloodBodyTest : GameTest
 
             var formUid = FindForm(hostUid);
             var formLook = SComp<KsFloodLookComponent>(formUid).Look;
-            Assert.That(SEntMan.GetComponent<MetaDataComponent>(formUid).EntityPrototype?.ID, Is.EqualTo(Combat.Id));
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(formUid).EntityPrototype?.ID, Is.EqualTo("KsFloodCombat"));
             Assert.That((formLook.Color, formLook.Scale), Is.EqualTo((look.Color, look.Scale)));
         });
     }

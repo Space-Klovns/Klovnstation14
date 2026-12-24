@@ -70,7 +70,7 @@ public abstract class KsFloodAttackPredictionTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodInfectorSystem))]
 public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
 {
-    protected override string PlayerPrototype => "KsFloodInfector";
+    protected override string PlayerPrototype => "KsTestFloodInfector";
 
     private static readonly ProtoId<SoundCollectionPrototype> LatchSound = "KsFloodLatch";
 
@@ -273,7 +273,7 @@ public sealed class KsFloodLatchPredictionTest : KsFloodAttackPredictionTest
 [TestOf(typeof(KsSharedFloodCarrierSystem))]
 public sealed class KsFloodRupturePredictionTest : KsFloodAttackPredictionTest
 {
-    protected override string PlayerPrototype => "KsFloodCarrier";
+    protected override string PlayerPrototype => "KsTestFloodCarrier";
 
     [Test]
     public async Task ClientKnowsThatAnAttackRuptures()

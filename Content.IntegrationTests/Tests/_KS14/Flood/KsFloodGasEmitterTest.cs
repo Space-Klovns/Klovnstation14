@@ -31,6 +31,8 @@ public sealed class KsFloodGasEmitterTest : GameTest
   id: KsFloodGasEmitterTestEmitter
   components:
   - type: KsFloodGasEmitter
+    # Far above what a second of releases comes to.
+    maxPressure: 100000
     emissions:
     - gas: Ammonia
       moles: 2
@@ -70,7 +72,9 @@ public sealed class KsFloodGasEmitterTest : GameTest
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(mixture.GetMoles(Gas.Ammonia), Is.GreaterThan(0f), "No ammonia was released.");
-                Assert.That(mixture.GetMoles(Gas.NitrousOxide), Is.GreaterThan(0f), "No nitrous oxide was released.");
+                // Both are released as often as each other, 3 moles to 2.
+                Assert.That(mixture.GetMoles(Gas.NitrousOxide), Is.EqualTo(mixture.GetMoles(Gas.Ammonia) * 1.5f).Within(0.01f),
+                    "Not released in the amounts of their emissions.");
             }
         });
     }
