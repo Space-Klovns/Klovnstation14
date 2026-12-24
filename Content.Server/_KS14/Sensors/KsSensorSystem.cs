@@ -1,9 +1,11 @@
 using System.Numerics;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
+using Content.Shared.Atmos;
 using Content.Shared.Examine;
 using Content.Shared.Maps;
 using Content.Shared.Power;
@@ -38,6 +40,7 @@ public sealed partial class KsSensorSystem : EntitySystem
     [Dependency] private ShuttleConsoleSystem _shuttleConsole = default!;
     [Dependency] private RadarConsoleSystem _radarConsole = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
+    [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
 
     /// <summary>
     ///     Global sensor tick: all sensors, datalinks and console pushes run on this
@@ -477,7 +480,8 @@ public sealed partial class KsSensorSystem : EntitySystem
 
     /// <summary>
     ///     Whether the sensor is switched on, powered and (if required)
-    ///         externally mounted: anchored with at least one spaced neighbor tile.
+    ///         externally mounted: anchored with at least one spaced neighbor tile,
+    ///         and (if it needs cooling) standing in air that is not too hot.
     /// </summary>
     public bool IsSensorOperational(Entity<KsSensorComponent?, TransformComponent?> sensor)
     {
@@ -487,9 +491,21 @@ public sealed partial class KsSensorSystem : EntitySystem
         if (!sensor.Comp1.Enabled || !_power.IsPowered(sensor.Owner))
             return false;
 
-        // TODO KS14: sensors should be able to require cooling. This is the single
-        // choke point to gate on it, e.g. a RequiresCooling flag + a coolant/heat check.
-        return !sensor.Comp1.RequireExternalMount || IsExternallyMounted(sensor.Owner, sensor.Comp2);
+        if (sensor.Comp1.RequireExternalMount && !IsExternallyMounted(sensor.Owner, sensor.Comp2))
+            return false;
+
+        return IsCooled((sensor.Owner, sensor.Comp1));
+    }
+
+    private bool IsCooled(Entity<KsSensorComponent> sensor)
+    {
+        if (sensor.Comp.MaxAmbientTemperature is not { } maxTemperature)
+            return true;
+
+        // Vacuum carries no heat to speak of, so it counts as cool.
+        return _atmosphereSystem.GetContainingMixture(sensor.Owner) is not { } mixture
+               || mixture.TotalMoles <= Atmospherics.GasMinMoles
+               || mixture.Temperature <= maxTemperature;
     }
 
     private bool IsExternallyMounted(EntityUid uid, TransformComponent xform)
