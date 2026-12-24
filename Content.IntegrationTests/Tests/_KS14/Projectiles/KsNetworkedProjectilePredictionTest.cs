@@ -9,6 +9,7 @@ using Content.Shared.FixedPoint;
 using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared;
+using Robust.Shared.Configuration;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -148,7 +149,7 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
     [Test]
     public async Task PredictedHitStaysUntilTheServers([Values(0f, 0.55f)] float sideways)
     {
-        await OverrideCVar(Side.Client, CVars.NetPredictTickBias, TickBias);
+        await Client.WaitPost(() => Client.ResolveDependency<IConfigurationManager>().SetCVar(CVars.NetPredictTickBias, TickBias));
 
         var gunNetEntity = await PlaceInHands(TestGun);
         await SetCombatMode(true);
