@@ -19,6 +19,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     [Dependency] private IAudioManager _audioManager = default!;
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private IBaseClient _client = default!;
+    [Dependency] private ILogManager _logManager = default!;
 
     private ISawmill _sawmill = default!;
 
@@ -84,7 +85,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     void IPostInjectInit.PostInject()
     {
         // make sure this is the same as server pls
-        _sawmill = Logger.GetSawmill("ks.adminmusic");
+        _sawmill = _logManager.GetSawmill("ks.adminmusic");
     }
 
     private void AddAndPlayEntry(KsAdminMusicEntry entry)
