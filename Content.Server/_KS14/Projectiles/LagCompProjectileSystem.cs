@@ -51,6 +51,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default;
     [Dependency] private EntityQuery<LagCompensationGhostComponent> _ghostQuery = default;
+    [Dependency] private EntityQuery<EmbeddableProjectileComponent> _embeddableQuery = default;
 
     private const string GhostFixtureId = "lag-compensation-ghost";
 
@@ -449,7 +450,26 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         if (TerminatingOrDeleted(targetUid) || TerminatingOrDeleted(projectileUid) || !CanReallyCollide(projectileUid, targetUid))
             return;
 
+        MoveFromGhostToTarget(projectileUid, ghost.Owner, targetUid);
         HitRealTarget(projectileUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Brings what embeds along to the real target, to where on it it touched the ghost: it stays where it is when it
+    ///         hits, and the ghost trails the target by the lag, so it hung in the air beside whoever was running.
+    /// </summary>
+    private void MoveFromGhostToTarget(EntityUid projectileUid, EntityUid ghostUid, EntityUid targetUid)
+    {
+        if (!_embeddableQuery.HasComp(projectileUid))
+            return;
+
+        var ghostCoordinates = _transform.GetMapCoordinates(ghostUid);
+        var targetCoordinates = _transform.GetMapCoordinates(targetUid);
+        if (ghostCoordinates.MapId != targetCoordinates.MapId)
+            return;
+
+        _transform.SetWorldPosition(projectileUid,
+            _transform.GetWorldPosition(projectileUid) + targetCoordinates.Position - ghostCoordinates.Position);
     }
 
     /// <summary>
