@@ -1,4 +1,5 @@
 #nullable enable
+using System.IO;
 using System.Linq;
 using Content.Server._KS14.TeslaGate;
 using Content.Server.AlertLevel;
@@ -6,6 +7,7 @@ using Content.Server.Wires;
 using Content.Shared._KS14.TeslaGate;
 using Content.Shared.Power.EntitySystems;
 using NUnit.Framework;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -131,5 +133,20 @@ public sealed partial class KsTeslaGateTest
                 auxAction.Cut(gate, auxWire);
                 break;
         }
+    }
+
+    [Test]
+    public async Task SwitchedOffGateCanBeSaved()
+    {
+        var grid = await BuildFloor(4);
+        await Server.WaitAssertion(() =>
+        {
+            var gate = SpawnAt(_gate, grid, 1.5f);
+            SEntMan.System<SharedTeslaGateSystem>().Disable((gate, SComp<TeslaGateComponent>(gate)));
+
+            var writer = new StringWriter();
+            Assert.That(SEntMan.System<MapLoaderSystem>().TrySaveGrid(grid.Owner, writer), Is.True);
+            Assert.That(writer.ToString(), Does.Contain($"proto: {_gate.Id}"));
+        });
     }
 }

@@ -86,6 +86,6 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
     protected void ResetAccumulator(TeslaGateComponent teslaGateComponent)
     {
         teslaGateComponent.NextPulse = _gameTiming.CurTime + GetPulseInterval(teslaGateComponent);
-        teslaGateComponent.LastShockTime = TimeSpan.MinValue;
+        teslaGateComponent.LastShockTime = TimeSpan.Zero; // Not MinValue, which can't be saved relative to the current time.
     }
 }
