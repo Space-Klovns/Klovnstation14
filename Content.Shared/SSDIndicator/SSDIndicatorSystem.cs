@@ -87,7 +87,7 @@ public sealed partial class SSDIndicatorSystem : EntitySystem
                 continue;
 
             _statusEffects.TryUpdateStatusEffectDuration(uid, StatusEffectSSDSleeping);
-            ssd.NextUpdate += ssd.UpdateInterval;
+            ssd.NextUpdate = curTime + ssd.UpdateInterval; // KS14: += -> from now, so a late first update does not catch up one tick at a time
             Dirty(uid, ssd);
         }
     }
