@@ -84,23 +84,23 @@ public sealed partial class PacketSystem : EntitySystem
     }
 
     /// <summary>
-    /// Processes system call queue, execution cooldowns and logging.
+    /// Processes system call queue and logging.
     /// </summary>
     /// <param name="frameTime"></param>
     public override void Update(float frameTime)
     {
         UpdateSystemCalls();
-        foreach (var (uid, _) in _executorEntities)
-        {
-            if (uid.Comp.CurrentCooldown > TimeSpan.Zero)
-                uid.Comp.CurrentCooldown -= TimeSpan.FromSeconds(frameTime);
 
-            if (uid.Comp.Log == string.Empty)
+        // Every executor, as a killed one has no engine but still logs that its script was stopped.
+        var executorQuery = EntityQueryEnumerator<PacketExecutorComponent>();
+        while (executorQuery.MoveNext(out var uid, out var executorComponent))
+        {
+            if (executorComponent.Log == string.Empty)
                 continue;
 
-            UserInterfaceSystem.ServerSendUiMessage(uid.Owner, ExecutorUiKey.Key, new LogExecutorMessage(uid.Comp.Log));
-            Logger.Info(uid.Comp.Log);
-            uid.Comp.Log = string.Empty;
+            UserInterfaceSystem.ServerSendUiMessage(uid, ExecutorUiKey.Key, new LogExecutorMessage(executorComponent.Log));
+            Logger.Info(executorComponent.Log);
+            executorComponent.Log = string.Empty;
         }
     }
 

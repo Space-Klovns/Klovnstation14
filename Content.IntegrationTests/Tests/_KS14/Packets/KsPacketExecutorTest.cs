@@ -126,6 +126,32 @@ public sealed partial class KsPacketExecutorTest : GameTest
         Assert.That(executor.Comp.Widgets.Keys, Has.No.Member("killed"), "The next script resumed the killed one.");
     }
 
+    /// <summary>
+    ///     The cooldown between executions passes for an executor that was killed, too.
+    /// </summary>
+    [Test]
+    public async Task CooldownPassesAfterTerminate()
+    {
+        var cooldown = TimeSpan.FromSeconds(1);
+        var packetSystem = Server.System<PacketSystem>();
+        Entity<PacketExecutorComponent> executor = default;
+        await Server.WaitAssertion(() =>
+        {
+            executor = SpawnExecutor();
+            executor.Comp.ExecutionCooldown = cooldown;
+            Execute(executor, "log('first');");
+            Send(executor, new TerminateExecutorMessage());
+            Assert.That(packetSystem.TryExecute("log('early');", executor, executor.Owner), Is.False,
+                "KILL let the next script skip the cooldown.");
+        });
+
+        await Pair.RunSeconds((float)cooldown.TotalSeconds + 0.5f);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(packetSystem.TryExecute("log('late');", executor, executor.Owner), Is.True,
+                "The cooldown never passed after KILL."));
+    }
+
     private async Task WaitForWidget(Entity<PacketExecutorComponent> executor, string id)
     {
         // Scripts sleep in real time.

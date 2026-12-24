@@ -21,3 +21,4 @@ executor-log-no-network = По этому адресу нет сети.
 executor-log-invalid-sink = У исполнителя нет порта с таким номером.
 executor-log-widget-arguments-too-long = Панель отправила слишком много текста. Нажатие кнопки проигнорировано.
 executor-log-widget-too-large = В виджете слишком много элементов, или их вложенность слишком глубокая. Он не был показан.
+executor-log-widget-limit = Этот компьютер уже показывает максимум виджетов.

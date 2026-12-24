@@ -18,7 +18,10 @@ public sealed class InitWidgetMethod : ModuleMethod
 
         var executorComponent = module.Executor.Comp1;
         if (!executorComponent.Widgets.ContainsKey(widget.Id) && executorComponent.Widgets.Count >= executorComponent.MaxWidgetCount)
+        {
+            module.Log(LogState.Error, "executor-log-widget-limit");
             return;
+        }
 
         if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, widget, out var copy))
         {

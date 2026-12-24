@@ -31,7 +31,7 @@ public sealed partial class PacketSystem
     /// <param name="actor"></param>
     public bool TryExecute(string command, Entity<PacketExecutorComponent> executor, EntityUid actor)
     {
-        if (executor.Comp.CurrentCooldown > TimeSpan.Zero)
+        if (_gameTiming.CurTime < executor.Comp.NextExecutionTime)
         {
             _audioSystem.PlayEntity(executor.Comp.ExecutionFailSound,actor, executor);
             return false;
@@ -42,7 +42,7 @@ public sealed partial class PacketSystem
 
         ResetListeners(executor);
         ExecuteCommand(command, executor);
-        executor.Comp.CurrentCooldown += executor.Comp.ExecutionCooldown;
+        executor.Comp.NextExecutionTime = _gameTiming.CurTime + executor.Comp.ExecutionCooldown;
 
         return true;
     }

@@ -36,7 +36,10 @@ public sealed partial class PacketSystem
     /// <param name="ent"></param>
     public void RegisterSignalMethod(ProtoId<SinkPortPrototype> port, string funName, Entity<PacketExecutorComponent> ent)
     {
-        var engine = EnsureEngine(ent);
+        // A killed script finishes what it is in the middle of, off the main thread. It must not make a new engine.
+        if (!_executorEntities.TryGetValue(ent, out var engine))
+            return;
+
         var value = engine.GetValue(funName);
 
         ent.Comp.ListeningPorts[port] = value;

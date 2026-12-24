@@ -45,8 +45,12 @@ public sealed partial class PacketExecutorComponent : Component
     [DataField]
     public TimeSpan ExecutionCooldown = TimeSpan.FromSeconds(5);
 
-    [DataField]
-    public TimeSpan CurrentCooldown = TimeSpan.Zero;
+    /// <summary>
+    /// When the executor can run code again. A time and not a countdown, so it passes whether or not the executor
+    /// has an engine to update.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextExecutionTime;
 
     /// <summary>
     /// Maximum amount of characters command can have to be executed or saved.
