@@ -391,12 +391,12 @@ public sealed partial class HTNSystem : EntitySystem
                 case HTNOperatorStatus.Finished:
                     ShutdownTask(currentOperator, blackboard, status);
                     component.Plan.Index++;
+                    KsDiscardStalePlanning(component); // KS14: asked for before this task finished
 
                     // Plan finished!
                     if (component.Plan.Tasks.Count <= component.Plan.Index)
                     {
                         ShutdownPlan(component);
-                        KsDiscardStalePlanning(component); // KS14
                         break;
                     }
 
