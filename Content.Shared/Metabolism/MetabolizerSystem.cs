@@ -69,7 +69,7 @@ public sealed partial class MetabolizerSystem : EntitySystem
 
             // Only update as frequently as it should
             // KS14 start: not dirtied, the client works the schedule out for itself
-            if (!KsSchedule.TryAdvance(ref comp.NextUpdate, comp.AdjustedUpdateInterval, _gameTiming, _netManager.IsClient))
+            if (!KsSchedule.TryAdvance(ref comp.NextUpdate, comp.AdjustedUpdateInterval, _gameTiming, _netManager.IsClient && !IsClientSide(uid)))
                 continue;
             // KS14 end
 

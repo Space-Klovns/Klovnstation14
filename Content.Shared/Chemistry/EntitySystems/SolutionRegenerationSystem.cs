@@ -38,7 +38,7 @@ public sealed partial class SolutionRegenerationSystem : EntitySystem
         {
             // timer ignores if its full, it's just a fixed cycle
             // KS14 start: not dirtied, the client works the schedule out for itself
-            if (!KsSchedule.TryAdvance(ref regen.NextRegenTime, regen.Duration, _timing, _netManager.IsClient))
+            if (!KsSchedule.TryAdvance(ref regen.NextRegenTime, regen.Duration, _timing, _netManager.IsClient && !IsClientSide(uid)))
                 continue;
             // KS14 end
             var amount = FixedPoint2.Min(solution.Solution.AvailableVolume, regen.Generated.Volume);

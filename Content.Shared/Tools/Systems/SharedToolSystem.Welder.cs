@@ -217,7 +217,7 @@ public abstract partial class SharedToolSystem
         while (query.MoveNext(out var uid, out var welder))
         {
             // KS14 start: not dirtied, the client works the schedule out for itself
-            if (!KsSchedule.TryAdvance(ref welder.NextUpdate, welder.WelderUpdateTimer, _timing, _net.IsClient))
+            if (!KsSchedule.TryAdvance(ref welder.NextUpdate, welder.WelderUpdateTimer, _timing, _net.IsClient && !IsClientSide(uid)))
                 continue;
             // KS14 end
 

@@ -71,7 +71,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
         while (query.MoveNext(out var uid, out var bloodstream))
         {
             // KS14 start: not dirtied, the client works the schedule out for itself
-            if (!KsSchedule.TryAdvance(ref bloodstream.NextUpdate, bloodstream.AdjustedUpdateInterval, _timing, _ksNetManager.IsClient))
+            if (!KsSchedule.TryAdvance(ref bloodstream.NextUpdate, bloodstream.AdjustedUpdateInterval, _timing, _ksNetManager.IsClient && !IsClientSide(uid)))
                 continue;
             // KS14 end
 

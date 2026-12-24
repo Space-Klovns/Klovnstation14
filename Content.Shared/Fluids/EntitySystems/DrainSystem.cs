@@ -137,7 +137,7 @@ public sealed partial class DrainSystem : EntitySystem
         while (query.MoveNext(out var uid, out var drain))
         {
             // KS14 start: not dirtied, the client works the schedule out for itself
-            if (!KsSchedule.TryAdvance(ref drain.NextUpdate, drain.DrainInterval, _timing, _netManager.IsClient))
+            if (!KsSchedule.TryAdvance(ref drain.NextUpdate, drain.DrainInterval, _timing, _netManager.IsClient && !IsClientSide(uid)))
                 continue;
             // KS14 end
 
