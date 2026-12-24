@@ -223,6 +223,31 @@ public sealed partial class KsCrewVehicleGunnerSystem : EntitySystem
     }
 
     /// <summary>
+    ///     A weapon that goes is taken from whoever sits at it, and if they had it selected, the next is selected instead.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnWeaponRemoved(Entity<KsCrewVehicleMountsComponent> vehicle, ref KsCrewVehicleWeaponRemovedEvent args)
+    {
+        var query = AllEntityQuery<KsCrewVehicleGunnerComponent>();
+        while (query.MoveNext(out var gunnerUid, out var gunnerComponent))
+        {
+            if (gunnerComponent.Vehicle != vehicle.Owner)
+                continue;
+
+            var index = gunnerComponent.Weapons.IndexOf(args.Weapon);
+            if (index < 0)
+                continue;
+
+            gunnerComponent.Weapons.RemoveAt(index);
+            if (gunnerComponent.Selected == args.Weapon)
+                gunnerComponent.Selected = gunnerComponent.Weapons.Count == 0 ? null : gunnerComponent.Weapons[index % gunnerComponent.Weapons.Count];
+
+            Dirty(gunnerUid, gunnerComponent);
+            RefreshSelectActions((gunnerUid, gunnerComponent));
+        }
+    }
+
+    /// <summary>
     ///     The selected weapon's action shows as toggled on, the others off.
     /// </summary>
     private void RefreshSelectActions(Entity<KsCrewVehicleGunnerComponent> gunner)
