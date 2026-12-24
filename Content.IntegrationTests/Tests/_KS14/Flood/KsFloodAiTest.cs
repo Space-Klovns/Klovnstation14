@@ -321,7 +321,7 @@ public sealed class KsFloodAiTest : GameTest
         });
 
         // Roll until the form decides to go for the window, then leave that one plan to get there.
-        await RunUntil(3000, () =>
+        await RunUntil(Server.Timing.TickRate * 100, () =>
         {
             if (SComp<TransformComponent>(form).LocalPosition.X > 0.75f)
                 return true;
@@ -341,26 +341,42 @@ public sealed class KsFloodAiTest : GameTest
     public async Task GuardsDoNotLeaveTheirPostForWindows()
     {
         var map = await CreateRoom(12, 7);
+        // The control: the same room without growth to guard, so that a roll that never succeeds can't pass this test.
+        var freeMap = await CreateRoom(12, 7);
         EntityUid form = default;
+        EntityUid freeForm = default;
         await Server.WaitPost(() =>
         {
+            freeForm = SSpawnAtPosition(_combat, At(freeMap, 3, 3));
+            SSpawnAtPosition(Window, At(freeMap, 9, 3));
             SSpawnAtPosition(_growth, At(map, 2, 3));
             form = SSpawnAtPosition(_combat, At(map, 3, 3));
             SSpawnAtPosition(Window, At(map, 9, 3));
             SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
         });
         await Server.WaitAssertion(() =>
-            Assert.That(SComp<KsFloodAssignmentComponent>(form).GuardPosition, Is.Not.Null, "The form should be a guard."));
+        {
+            Assert.That(SComp<KsFloodAssignmentComponent>(form).GuardPosition, Is.Not.Null, "The form should be a guard.");
+            Assert.That(SEntMan.TryGetComponent<KsFloodAssignmentComponent>(freeForm, out var assignment) &&
+                        assignment.GuardPosition != null, Is.False, "The control should not be a guard.");
+        });
 
         var left = false;
-        await RunUntil(600, () =>
+        var freeLeft = false;
+        await RunUntil(Server.Timing.TickRate * 20, () =>
         {
             ClearWindowRoll(form);
+            ClearWindowRoll(freeForm);
             left |= IsSmashing(form);
+            freeLeft |= IsSmashing(freeForm);
             return left;
         });
 
-        await Server.WaitAssertion(() => Assert.That(left, Is.False, "A guard should not abandon its post to break a window."));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(freeLeft, Is.True, "The control never went for its window, so this test shows nothing about guards.");
+            Assert.That(left, Is.False, "A guard should not abandon its post to break a window.");
+        });
     }
 
     [Test]
@@ -437,7 +453,7 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(form, grenade), Is.True);
         });
 
-        await RunUntil(90, () => false);
+        await RunUntil(Server.Timing.TickRate * 3, () => false);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(form, grenade), Is.True,
                 "A form that is not planning should not throw."));
@@ -507,7 +523,7 @@ public sealed class KsFloodAiTest : GameTest
     public async Task FightingComesBeforeADistantWeapon()
     {
         var map = await CreateRoom(14, 5);
-        await Pair.RunTicksSync(60); // a path to the pistol needs the new floor's navigation data
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2); // a path to the pistol needs the new floor's navigation data
         EntityUid form = default;
         EntityUid pistol = default;
         EntityUid human = default;

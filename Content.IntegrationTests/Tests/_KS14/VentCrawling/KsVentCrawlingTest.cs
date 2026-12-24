@@ -256,7 +256,7 @@ public sealed class KsVentCrawlingTest : GameTest
         });
         await Server.WaitAssertion(() => Assert.That(Route.Path, Is.Empty, "precondition: the server has not heard yet"));
 
-        await Pair.RunTicksSync(15);
+        await Pair.RunTicksSync(Server.Timing.TickRate / 2);
         await Server.WaitAssertion(() =>
         {
             Assert.That(Route.PathStart, Is.EqualTo(predictedStart), "the server set off at another time");
@@ -374,7 +374,7 @@ public sealed class KsVentCrawlingTest : GameTest
         await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid));
         await Enter();
         await Server.WaitPost(() => Crawling.TryTravel(_crawlerUid, OutletOf(_exitUid)));
-        await Pair.RunTicksSync(30);
+        await Pair.RunTicksSync(Server.Timing.TickRate);
 
         var clientUid = ToClientUid(_crawlerUid);
         await Client.WaitAssertion(() =>
@@ -389,13 +389,17 @@ public sealed class KsVentCrawlingTest : GameTest
             viewport.Arrange(UIBox2.FromDimensions(Vector2.Zero, viewport.SetSize));
             var transform = CEntMan.GetComponent<TransformComponent>(clientUid);
             var centre = CEntMan.System<SharedTransformSystem>().GetWorldPosition(transform);
-            viewport.WorldToScreenMatrix = Matrix3x2.CreateTranslation(-centre) * Matrix3x2.CreateScale(32f) *
-                                           Matrix3x2.CreateTranslation(500f, 500f);
-
             // Where the dot was a moment ago, which is where somebody who aims at it clicks.
             var now = Client.ResolveDependency<IGameTiming>().CurTime;
-            var seen = entity.Comp2.Topology.GetPosition(
-                crawlingSystem.GetLocation(entity, now - TimeSpan.FromSeconds(0.2), out _));
+            var seen = entity.Comp2.Topology.GetPosition(crawlingSystem.GetLocation(entity,
+                now - Content.Client._KS14.VentCrawling.KsVentCrawlingSystem.AimLag * 2 / 3, out _));
+            var moved = Vector2.Distance(seen, entity.Comp2.Topology.GetPosition(crawlingSystem.GetLocation(entity, now, out _)));
+            Assert.That(moved, Is.GreaterThan(0f), "precondition: the dot moved within the aim lag");
+
+            // Zoomed so that the click is well off where the dot is now, and only allowing for the lag can take it.
+            var radius = Content.Client._KS14.VentCrawling.KsVentCrawlingSystem.PickRadius * viewport.UIScale;
+            viewport.WorldToScreenMatrix = Matrix3x2.CreateTranslation(-centre) * Matrix3x2.CreateScale(2f * radius / moved) *
+                                           Matrix3x2.CreateTranslation(500f, 500f);
             var cursor = Vector2.Transform(seen, crawlingSystem.GetGridToScreen(entity, viewport));
 
             var eyeManager = Client.ResolveDependency<IEyeManager>();

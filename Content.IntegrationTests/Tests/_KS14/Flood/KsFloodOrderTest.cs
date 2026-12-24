@@ -98,7 +98,7 @@ public sealed class KsFloodOrderTest : GameTest
             pistol = SSpawnAtPosition(Pistol, At(map, 6, 1));
         });
 
-        await RunUntil(600, () => X(form) > 2f);
+        await RunUntil(Server.Timing.TickRate * 20, () => X(form) > 2f);
         await Server.WaitAssertion(() =>
         {
             Assert.That(X(form), Is.GreaterThan(2f), "The form never set off for the pistol.");
@@ -110,7 +110,7 @@ public sealed class KsFloodOrderTest : GameTest
 
         var armed = false;
         var reached = false;
-        await RunUntil(900, () =>
+        await RunUntil(Server.Timing.TickRate * 30, () =>
         {
             armed |= SEntMan.System<SharedHandsSystem>().IsHolding(form, pistol);
             reached |= Distance(form, SComp<TransformComponent>(human).Coordinates) < 1.5f;
@@ -209,7 +209,7 @@ public sealed class KsFloodOrderTest : GameTest
             SEntMan.System<SharedTransformSystem>().SetCoordinates(human, fledTo);
         });
 
-        await RunUntil(1200, () => Distance(form, ordered) < 1.5f);
+        await RunUntil(Server.Timing.TickRate * 40, () => Distance(form, ordered) < 1.5f);
         await Server.WaitAssertion(() =>
             Assert.That(Distance(form, ordered), Is.LessThan(1.5f), "The form never went to where it was ordered."));
 
@@ -255,7 +255,7 @@ public sealed class KsFloodOrderTest : GameTest
             Rally(overseer, destination);
         });
 
-        await RunUntil(900, () => !HasDestination(form));
+        await RunUntil(Server.Timing.TickRate * 30, () => !HasDestination(form));
         await Server.WaitAssertion(() =>
             Assert.That(Distance(form, destination), Is.LessThan(2f), "The form never arrived."));
 
@@ -306,7 +306,7 @@ public sealed class KsFloodOrderTest : GameTest
             Rally(overseer, destination);
         });
 
-        await RunUntil(600, () => X(form) > 3f);
+        await RunUntil(Server.Timing.TickRate * 20, () => X(form) > 3f);
         await Server.WaitAssertion(() =>
         {
             Assert.That(X(form), Is.InRange(3f, 8f), "The form should be on its way.");
@@ -316,7 +316,7 @@ public sealed class KsFloodOrderTest : GameTest
             htnSystem.SetHTNEnabled((form, SComp<HTNComponent>(form)), true);
         });
 
-        await RunUntil(900, () => !HasDestination(form));
+        await RunUntil(Server.Timing.TickRate * 30, () => !HasDestination(form));
         await Server.WaitAssertion(() =>
             Assert.That(Distance(form, destination), Is.LessThan(2f), "The form should have arrived."));
     }
@@ -335,7 +335,7 @@ public sealed class KsFloodOrderTest : GameTest
             Rally(overseer, At(map, 11, 1));
         });
 
-        await RunUntil(600, () => X(form) > 3f);
+        await RunUntil(Server.Timing.TickRate * 20, () => X(form) > 3f);
         await Server.WaitAssertion(() =>
         {
             Assert.That(X(form), Is.InRange(3f, 8f), "The form should be on its way.");
@@ -343,7 +343,7 @@ public sealed class KsFloodOrderTest : GameTest
             Rally(overseer, second);
         });
 
-        await RunUntil(900, () => !HasDestination(form));
+        await RunUntil(Server.Timing.TickRate * 30, () => !HasDestination(form));
         await Server.WaitAssertion(() =>
         {
             Assert.That(HasDestination(form), Is.False, "The form never arrived.");

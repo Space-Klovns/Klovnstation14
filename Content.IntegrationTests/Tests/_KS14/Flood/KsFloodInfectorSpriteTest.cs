@@ -53,7 +53,8 @@ public sealed class KsFloodInfectorSpriteTest : GameTest
             var aboveCentre = (frame / 2f - (rows.Min() + rows.Max() + 1) / 2f) / EyeManager.PixelsPerMeter;
 
             var shape = (PhysShapeCircle)CEntMan.GetComponent<FixturesComponent>(uid).Fixtures["fix1"].Shape;
-            Assert.That(sprite.Offset.Y + layer.Offset.Y + aboveCentre, Is.EqualTo(shape.Position.Y).Within(shape.Radius / 4f),
+            var drawn = sprite.Offset.Y + sprite.Scale.Y * (layer.Offset.Y + layer.Scale.Y * aboveCentre);
+            Assert.That(drawn, Is.EqualTo(shape.Position.Y).Within(shape.Radius / 4f),
                 "the sac is drawn off its hitbox");
             Assert.That(fireLayer!.Offset, Is.EqualTo(layer.Offset), "its flames are drawn off the sac");
         });

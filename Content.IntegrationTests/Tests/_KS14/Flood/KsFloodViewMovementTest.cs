@@ -25,7 +25,6 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     protected override string PlayerPrototype => "KsFloodOverseer";
 
     private const string View = "KsTestFloodView";
-    private const string FastView = "KsTestFloodFastView";
     private const string Carpet = "KsTestFloodViewCarpet";
 
     [TestPrototypes]
@@ -40,15 +39,6 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     edgeMargin: 0.05
     carpetOnly: true
 
-- type: entity
-  parent: KsFloodView
-  id: {FastView}
-  components:
-  - type: KsFloodView
-    speed: 60 # two tiles a tick, which would land on the far patch
-    edgeMargin: 0.05
-    carpetOnly: true
-
 # Carpet spreading during a test would fill the gap that it lays out.
 - type: entity
   parent: KsFloodCarpet
@@ -60,7 +50,6 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
 ";
 
     private readonly EntProtoId _viewPrototype = View;
-    private readonly EntProtoId _fastViewPrototype = FastView;
     private readonly EntProtoId _carpetPrototype = Carpet;
     private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
 
@@ -91,15 +80,22 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     /// <summary>
     /// Holds buttons on a new view at the origin, and returns where it got to, in tiles from the origin's corner.
     /// </summary>
-    private async Task<Vector2> Hold(EntProtoId prototype, MoveButtons buttons)
+    private async Task<Vector2> Hold(EntProtoId prototype, MoveButtons buttons, float? speed = null)
     {
         EntityUid viewUid = default;
         await Server.WaitPost(() =>
         {
             viewUid = SEntMan.SpawnAtPosition(prototype, Centre(Vector2i.Zero));
+            if (speed is { } tilesPerSecond)
+            {
+#pragma warning disable RA0002 // Chosen from the tickrate, which a prototype can't be.
+                SEntMan.GetComponent<KsFloodViewComponent>(viewUid).Speed = tilesPerSecond;
+#pragma warning restore RA0002
+            }
+
             SEntMan.GetComponent<InputMoverComponent>(viewUid).HeldMoveButtons = buttons;
         });
-        await RunTicks(60);
+        await RunTicks(Server.Timing.TickRate * 2);
 
         Vector2 result = default;
         await Server.WaitAssertion(() =>
@@ -137,9 +133,9 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     [Test]
     public async Task NoSpeedSkipsAGap()
     {
-        Assert.That(60f / Server.Timing.TickRate, Is.EqualTo(2f), "precondition: one step spans the gap");
         await PlaceCarpet(new Vector2i(0, 0), new Vector2i(2, 0));
-        var position = await Hold(_fastViewPrototype, MoveButtons.Right);
+        // Two tiles a tick, which would land on the far patch.
+        var position = await Hold(_viewPrototype, MoveButtons.Right, speed: 2f * Server.Timing.TickRate);
         Assert.That(position.X, Is.LessThan(1f));
     }
 

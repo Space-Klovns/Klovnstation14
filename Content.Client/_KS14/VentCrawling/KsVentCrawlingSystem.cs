@@ -26,7 +26,7 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
     /// <summary>
     /// How near to a marker counts as on it, in pixels before UI scaling.
     /// </summary>
-    private const float PickRadius = 20f;
+    public const float PickRadius = 20f;
 
     /// <summary>
     /// How far markers of outlets that are out of view are kept from the edge of it, in pixels before UI scaling.
@@ -41,7 +41,7 @@ public sealed partial class KsVentCrawlingSystem : KsSharedVentCrawlingSystem
     /// <summary>
     /// How far back a click on their own dot still counts, as a click aimed at a moving dot lands behind it.
     /// </summary>
-    private static readonly TimeSpan AimLag = TimeSpan.FromSeconds(0.3);
+    public static readonly TimeSpan AimLag = TimeSpan.FromSeconds(0.3);
 
     private const int AimSamples = 6;
 
