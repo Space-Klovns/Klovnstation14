@@ -113,13 +113,7 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             if (!TryGetAmmo(ammoId.Value, out var ammo))
                 return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = KsGunUnsupported.NotAProjectile };
 
-            // Rifles are shot wielded: their wield bonus is how steady they are.
-            var spread = KsGunSpread.FromGun(gunComponent);
-            if (settings.Wielded && gunPrototype.TryComp<GunWieldBonusComponent>(out var wieldComponent, Factory))
-                spread = spread.Wielded(wieldComponent);
-
-            spread = spread.Clamped();
-
+            var spread = GetSpread(gunPrototype, gunComponent, settings.Wielded);
             var fullAuto = gunComponent.SelectedMode == SelectiveFire.FullAuto;
             var fireRate = fullAuto ? gunComponent.FireRate : MathF.Min(gunComponent.FireRate, settings.SemiAutoCap);
             gunPrototype.TryComp<KsGunProjectileFalloffComponent>(out var gunFalloffComponent, Factory);
@@ -147,6 +141,18 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         {
             QueueDel(gunUid);
         }
+    }
+
+    /// <summary>
+    ///     The gun's spread held in both hands (rifles are shot that way) or in one, as the game itself works it out.
+    /// </summary>
+    private KsGunSpread GetSpread(EntityPrototype gunPrototype, GunComponent gunComponent, bool wielded)
+    {
+        var spread = KsGunSpread.FromGun(gunComponent);
+        if (gunPrototype.TryComp<GunWieldBonusComponent>(out var bonusComponent, Factory))
+            spread = wielded ? spread.Wielded(bonusComponent) : spread.OneHanded(bonusComponent, gunComponent.FireRate);
+
+        return spread.Clamped();
     }
 
     /// <summary>

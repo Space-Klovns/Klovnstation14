@@ -4,6 +4,7 @@ using Content.Server._KS14.GunBalance;
 using Content.Shared.Armor;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
@@ -32,6 +33,7 @@ public sealed class KsGunBalanceTest : GameTest
     private readonly EntProtoId _wildGun = "KsGunBalanceTestWildGun";
     private readonly EntProtoId _shellGun = "KsGunBalanceTestShellGun";
     private readonly EntProtoId _falloffGun = "KsGunBalanceTestFalloffGun";
+    private readonly EntProtoId _wieldedGun = "KsGunBalanceTestWieldedGun";
     private readonly EntProtoId _emptyGun = "KsGunBalanceTestEmptyGun";
     private readonly EntProtoId _bullet = "KsGunBalanceTestBullet";
     private readonly EntProtoId _shell = "KsGunBalanceTestShell";
@@ -109,6 +111,14 @@ public sealed class KsGunBalanceTest : GameTest
     minMultiplier: 0.5
 
 - type: entity
+  parent: KsGunBalanceTestWildGun
+  id: KsGunBalanceTestWieldedGun
+  components:
+  - type: GunWieldBonus
+    minAngle: -39
+    maxAngle: -45
+
+- type: entity
   id: KsGunBalanceTestEmptyGun
   components:
   - type: Item
@@ -135,6 +145,29 @@ public sealed class KsGunBalanceTest : GameTest
             Assert.That(profile.Capacity, Is.EqualTo(Capacity));
             Assert.That(profile.Pellets, Is.EqualTo(1));
             Assert.That((float) profile.Damage.GetTotal(), Is.EqualTo(BulletDamage));
+        });
+    }
+
+    /// <summary>
+    ///     The spread is the one the game shoots with, in one hand and in two: here two hands take the widest angle below
+    ///         the narrowest, which no gun has.
+    /// </summary>
+    [Test]
+    public async Task TestProfileHasTheSpreadTheGameShootsWith()
+    {
+        await Server.WaitPost(() =>
+        {
+            using var session = System.BeginSession();
+            var wielded = System.GetProfile(_wieldedGun, _settings with { Wielded = true });
+            var oneHanded = System.GetProfile(_wieldedGun, _settings with { Wielded = false });
+
+            var gunUid = Server.EntMan.Spawn(_wieldedGun);
+            var gunComponent = Server.EntMan.GetComponent<GunComponent>(gunUid);
+            Assert.That(oneHanded.MinAngle.Theta, Is.EqualTo(gunComponent.MinAngleModified.Theta).Within(0.0001));
+            Assert.That(oneHanded.AngleIncrease.Theta, Is.EqualTo(gunComponent.AngleIncreaseModified.Theta).Within(0.0001));
+            Assert.That(wielded.MinAngle.Theta, Is.LessThan(oneHanded.MinAngle.Theta));
+            Assert.That(wielded.MaxAngle, Is.EqualTo(wielded.MinAngle));
+            Server.EntMan.DeleteEntity(gunUid);
         });
     }
 
