@@ -237,7 +237,9 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
 > Pumps push liquid along with the gas. Passive valves, regulators and pressure-controlled valves let liquid through
 > by the pressure difference across them, separately from the gas.
 
-- **Pumps, filters, mixers** move liquid as part of the packet, through `TransferMoles`.
+- **Pumps and filters** move liquid as part of the packet, through `TransferMoles`.
+- **Mixers and TEG circulators** work out their flow from gas and vapor, and sweep along the same share of the liquid
+  (`KsRemoveGasShare`).
 - **Passive devices** (passive gate, regulator, pressure-controlled valve, passive vent) move liquid separately, by the
   orifice law, in `KsLiquidFlowSystem.Transfer`: `conductance * √ΔP * dt` units, bisected so the flow can't overshoot
   the pressures it equalises. `DefaultLiquidConductance` gives 100 u/s at 100 kPa. The regulator passes
