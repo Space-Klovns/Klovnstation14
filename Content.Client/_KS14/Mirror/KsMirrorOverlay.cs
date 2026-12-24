@@ -91,7 +91,7 @@ public sealed partial class KsMirrorOverlay : Overlay
     /// </summary>
     private const int Levels = 20;
 
-    private const int LevelShift = 3;
+    internal const int LevelShift = 3;
 
     /// <summary>
     ///     How opaque a pixel of a sprite has to be to hide the reflections of what is further away.
@@ -840,7 +840,7 @@ public sealed partial class KsMirrorOverlay : Overlay
         _worldHandle.SetTransform(Matrix3x2.Identity);
     }
 
-    private LevelShaders GetLevelShaders(int level)
+    internal LevelShaders GetLevelShaders(int level)
     {
         if (_levelShaders[level] is { } shaders)
             return shaders;
@@ -848,16 +848,18 @@ public sealed partial class KsMirrorOverlay : Overlay
         var reference = level << LevelShift;
         var strength = (float)level / Levels;
 
+        // Take the parameters from the original: a duplicate draws with the same ones, but says it has the default ones, with
+        //     the stencil off.
         var mask = _stencilMaskShader.Duplicate();
-        mask.Stencil = mask.Stencil with { Ref = reference };
+        mask.Stencil = _stencilMaskShader.Stencil with { Ref = reference };
 
         var opaque = _reflectionShader.Duplicate();
-        opaque.Stencil = opaque.Stencil with { Ref = reference, Op = StencilOp.Zero };
+        opaque.Stencil = _reflectionShader.Stencil with { Ref = reference, Op = StencilOp.Zero };
         opaque.SetParameter("STRENGTH", strength);
         opaque.SetParameter("MIN_ALPHA", OpaqueAlpha);
 
         var translucent = _reflectionShader.Duplicate();
-        translucent.Stencil = translucent.Stencil with { Ref = reference };
+        translucent.Stencil = _reflectionShader.Stencil with { Ref = reference };
         translucent.SetParameter("STRENGTH", strength);
         translucent.SetParameter("MIN_ALPHA", 0.004f);
 
@@ -1020,7 +1022,7 @@ public sealed partial class KsMirrorOverlay : Overlay
 
     /// <param name="Opaque">Draws the solid parts of sprites, each pixel only once.</param>
     /// <param name="Translucent">Draws the rest.</param>
-    private sealed record LevelShaders(ShaderInstance Mask, ShaderInstance Opaque, ShaderInstance Translucent);
+    internal sealed record LevelShaders(ShaderInstance Mask, ShaderInstance Opaque, ShaderInstance Translucent);
 
     /// <param name="Frame">Rotation on screen of <paramref name="AtlasBox"/>, i.e. what is undone to draw it square.</param>
     /// <param name="Box">Bounds of the sprite, in view space.</param>

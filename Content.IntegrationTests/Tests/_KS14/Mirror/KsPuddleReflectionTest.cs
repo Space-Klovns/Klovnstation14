@@ -34,10 +34,17 @@ public sealed class KsPuddleReflectionTest : GameTest
   desc: reagent-desc-water
   physicalDesc: reagent-physical-desc-translucent
   ksReflectivity: 0
+
+- type: reagent
+  id: KsTestMirrorPlain
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
 ";
 
     private readonly ProtoId<ReagentPrototype> _shiny = "KsTestMirrorShiny";
     private readonly ProtoId<ReagentPrototype> _dull = "KsTestMirrorDull";
+    private readonly ProtoId<ReagentPrototype> _plain = "KsTestMirrorPlain";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
     private static readonly ProtoId<ReagentPrototype> InsectBloodReagent = "InsectBlood";
@@ -76,7 +83,7 @@ public sealed class KsPuddleReflectionTest : GameTest
     {
         await Pair.Server.WaitAssertion(() =>
         {
-            var defaultReflectivity = new ReagentPrototype().KsReflectivity;
+            var defaultReflectivity = SProtoMan.Index(_plain).KsReflectivity;
             var water = SProtoMan.Index(WaterReagent);
             var blood = SProtoMan.Index(BloodReagent);
 
