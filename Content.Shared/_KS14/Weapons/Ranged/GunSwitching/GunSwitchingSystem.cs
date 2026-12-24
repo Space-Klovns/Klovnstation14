@@ -9,6 +9,7 @@ using Content.Shared.Wieldable;
 using Content.Shared.Wieldable.Components;
 using Robust.Shared.Collections;
 using Robust.Shared.Containers;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
@@ -19,6 +20,7 @@ namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 
 public sealed partial class GunSwitchingSystem : EntitySystem
 {
+    [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedWieldableSystem _wieldableSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
 
@@ -47,6 +49,10 @@ public sealed partial class GunSwitchingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnEntRemovedFromContainer(Entity<GunSwitchingComponent> entity, ref EntRemovedFromContainerMessage args)
     {
+        // The server already chose what comes next, and that choice is in the state being applied.
+        if (_gameTiming.ApplyingState)
+            return;
+
         if (entity.Comp.Slots.Count == 0 ||
             !entity.Comp.Slots.Contains(args.Container.ID))
             return;
@@ -329,6 +335,6 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         if (TryComp<WieldableComponent>(uid, out var wieldableComponent))
             _wieldableSystem.KsSetWieldedUnsafe((uid, wieldableComponent), true);
 
-        AddComp<ActiveGunSwitchingTargetComponent>(uid);
+        EnsureComp<ActiveGunSwitchingTargetComponent>(uid);
     }
 }
