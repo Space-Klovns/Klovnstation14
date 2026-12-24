@@ -4,8 +4,11 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.TTS;
+using Content.Server.Chat.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.TTS;
+using Content.Shared.Chat;
+using Content.Shared.Ghost;
 using Robust.Client;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -28,6 +31,8 @@ public sealed class KsTtsSpeechTests : GameTest
 
     private KsFakeTtsEndpoint _endpoint = default!;
     private EntityUid _speakerUid;
+    private EntityUid _listenerUid;
+    private MapCoordinates _origin;
 
     [SetUp]
     public async Task SetUpSpeaker()
@@ -41,11 +46,12 @@ public sealed class KsTtsSpeechTests : GameTest
         await OverrideCVar(Side.Server, KsCCVars.TtsEnabled, true);
 
         var map = await Pair.CreateTestMap();
+        _origin = map.MapCoords;
         await Server.WaitPost(() =>
         {
-            _speakerUid = SEntMan.SpawnEntity("MobHuman", map.MapCoords);
-            var listenerUid = SEntMan.SpawnEntity("MobHuman", new MapCoordinates(map.MapCoords.Position + new Vector2(1f, 0f), map.MapId));
-            Server.PlayerMan.SetAttachedEntity(ServerSession!, listenerUid);
+            _speakerUid = SEntMan.SpawnEntity("MobHuman", _origin);
+            _listenerUid = SEntMan.SpawnEntity("MobHuman", _origin.Offset(new Vector2(1f, 0f)));
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, _listenerUid);
         });
 
         await Pair.RunTicksSync(10);
@@ -132,6 +138,37 @@ public sealed class KsTtsSpeechTests : GameTest
 
         Assert.That(_endpoint.RequestsFor("right after"), Has.Count.EqualTo(1),
             "a line with nothing to voice sends nothing and leaves the speaker free to talk");
+    }
+
+    private async Task<int> ClientPlayedClips()
+    {
+        var count = 0;
+        await Client.WaitPost(() => count = Client.System<ClientTtsSystem>().PlayedClipCount);
+        return count;
+    }
+
+    // The whisper ranges are 2 tiles clear and 5 muffled.
+    [TestCase(1f, false, InGameICChatType.Whisper, true)]
+    [TestCase(4f, false, InGameICChatType.Whisper, false)]
+    [TestCase(4f, true, InGameICChatType.Whisper, true)]
+    [TestCase(4f, false, InGameICChatType.Speak, true)]
+    public async Task WhispersAreVoicedOnlyForThoseWhoHearTheWords(float distance, bool observer, InGameICChatType chatType, bool heard)
+    {
+        await Server.WaitPost(() =>
+        {
+            Server.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, _origin.Offset(new Vector2(distance, 0f)));
+            if (observer)
+                SEntMan.EnsureComponent<GhostHearingComponent>(_listenerUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        var before = await ClientPlayedClips();
+        await Server.WaitPost(() => Server.System<ChatSystem>()
+            .TrySendInGameICMessage(_speakerUid, "a quiet word", chatType, hideChat: false));
+        await Settle(50);
+
+        Assert.That(_endpoint.Requests.Any(request => request.Text.Contains("quiet word")), "the line reached TTS");
+        Assert.That(await ClientPlayedClips() - before, Is.EqualTo(heard ? 1 : 0));
     }
 
     // An Opus clip is still being decoded when the client disconnects; a Vorbis one is already queued.

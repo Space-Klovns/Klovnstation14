@@ -1,7 +1,7 @@
 # Text-to-speech
 
 Speech is voiced by an external TTS endpoint. The server asks it for each line and relays the clip to everyone
-who can see the speaker. Players pick their character's voice in the character editor, and can hear it first
+who can see the speaker (see [Who hears a line](#who-hears-a-line)). Players pick their character's voice in the character editor, and can hear it first
 from a preview.
 
 ## Voices
@@ -30,6 +30,13 @@ A voice is a `ttsVoice` prototype (`Resources/Prototypes/_KS14/TTS/voices.yml`):
 - **On spawn.** `TtsSystem` copies the voice onto the body's `TtsVoiceComponent` (`PlayerSpawnCompleteEvent`).
 - **Random voices.** A body with no voice gets a random selectable one the first time it speaks. The same happens to
   a body whose voice a prototype reload has since removed.
+
+## Who hears a line
+
+- **Speech** is voiced for everyone who can see the speaker.
+- **Whispers**, which include headset radio speech, are voiced only for those the chat shows the words to: observers,
+  and players within `WhisperClearRange` of the speaker when the line is said.
+- **Exotic languages** aren't voiced at all.
 
 ## The endpoint
 
@@ -151,5 +158,6 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
 - **`KsTtsSpeechTests`**
   - the cooldown;
   - truncation;
+  - who hears a whisper;
   - no clip outliving a disconnect;
   - clients playing clips in all three modes.

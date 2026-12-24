@@ -10,6 +10,7 @@ using Content.Shared._KS14.TTS;
 using Content.Shared._KS14.WordFilter;
 using Content.Shared.Chat;
 using Content.Shared.GameTicking;
+using Content.Shared.Ghost;
 using Content.Shared.Preferences;
 using Robust.Shared.Configuration;
 using Robust.Shared.Player;
@@ -26,6 +27,9 @@ public sealed partial class TtsSystem : SharedTtsSystem
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private WordFilterSystem _wordFilterSystem = default!;
+    [Dependency] private ISharedPlayerManager _playerManager = default!;
+
+    [Dependency] private EntityQuery<GhostHearingComponent> _ghostHearingQuery = default!;
 
     private readonly HttpClient _httpClient = new();
     private readonly Dictionary<string, TtsClip> _cache = new();
@@ -161,10 +165,14 @@ public sealed partial class TtsSystem : SharedTtsSystem
             component.Id = _robustRandom.Pick(_voiceIds); // lol
         }
 
-        TrySpeak(args.Source, component.Id.Value, args.Message);
+        TrySpeak(args.Source, component.Id.Value, args.Message, whispered: args.ObfuscatedMessage != null);
     }
 
-    public void TrySpeak(EntityUid speakerUid, ProtoId<TtsVoicePrototype> voiceProto, string text)
+    /// <summary>
+    ///     Voices <paramref name="text"/> for everyone who can see the speaker, or, if <paramref name="whispered"/>,
+    ///         only for those a whisper reaches in clear.
+    /// </summary>
+    public void TrySpeak(EntityUid speakerUid, ProtoId<TtsVoicePrototype> voiceProto, string text, bool whispered = false)
     {
         // First, so a line of nothing voiceable costs no cooldown, and the cooldown and cut count only what is voiced.
         text = KsTtsTextFilter.Filter(text, _alphabet);
@@ -185,6 +193,9 @@ public sealed partial class TtsSystem : SharedTtsSystem
 
         component.CooldownEnd = _gameTiming.CurTime + BaselineCooldown + (CooldownPerChar * text.Length);
 
+        // Who is in earshot is settled now, as the chat line was, not once the endpoint has answered.
+        var listeners = whispered ? GetClearWhisperListeners(speakerUid) : null;
+
         // grimnuke alloc
         var filteredText = new string(text.ToCharArray());
 
@@ -194,13 +205,45 @@ public sealed partial class TtsSystem : SharedTtsSystem
         if (_wordFilterSystem.FilterAndReplaceString(ref filteredText, WordFilterCategory.Slur))
         {
             baseTtsCategory = TtsFilteredCategory.WaitForFiltered;
-            _ = Speak(speakerUid, voiceProto, filteredText, TtsFilteredCategory.Filtered);
+            _ = Speak(speakerUid, voiceProto, filteredText, TtsFilteredCategory.Filtered, listeners);
         }
 
-        _ = Speak(speakerUid, voiceProto, text, baseTtsCategory);
+        _ = Speak(speakerUid, voiceProto, text, baseTtsCategory, listeners);
     }
 
-    public async Task Speak(EntityUid speakerUid, ProtoId<TtsVoicePrototype> voiceProto, string text, TtsFilteredCategory category)
+    /// <summary>
+    ///     The players the chat loop shows a whisper's words to: those within
+    ///         <see cref="SharedChatSystem.WhisperClearRange"/> of the speaker, and observers, on the speaker's map.
+    /// </summary>
+    private Filter GetClearWhisperListeners(EntityUid speakerUid)
+    {
+        var speakerTransform = Transform(speakerUid);
+
+        return Filter.Empty().AddWhere(session =>
+        {
+            if (session.AttachedEntity is not { Valid: true } listenerUid)
+                return false;
+
+            var listenerTransform = Transform(listenerUid);
+            if (listenerTransform.MapID != speakerTransform.MapID)
+                return false;
+
+            return _ghostHearingQuery.HasComp(listenerUid) ||
+                   speakerTransform.Coordinates.TryDistance(EntityManager, listenerTransform.Coordinates, out var distance) &&
+                   distance <= SharedChatSystem.WhisperClearRange;
+        }, _playerManager);
+    }
+
+    /// <summary>
+    ///     Synthesises a line and sends it to <paramref name="listeners"/>, or to everyone who can see the speaker when
+    ///         null.
+    /// </summary>
+    public async Task Speak(
+        EntityUid speakerUid,
+        ProtoId<TtsVoicePrototype> voiceProto,
+        string text,
+        TtsFilteredCategory category,
+        Filter? listeners = null)
     {
         if (string.IsNullOrWhiteSpace(text) ||
             !ProtoMan.TryIndex(voiceProto, out var proto))
@@ -213,7 +256,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
         if (TerminatingOrDeleted(speakerUid))
             return;
 
-        RaiseNetworkEvent(new PlayTtsEvent(GetNetEntity(speakerUid), clip.Data, category, clip.Codec), Filter.Pvs(speakerUid));
+        RaiseNetworkEvent(new PlayTtsEvent(GetNetEntity(speakerUid), clip.Data, category, clip.Codec), listeners ?? Filter.Pvs(speakerUid));
     }
 
     /// <summary>
