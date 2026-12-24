@@ -16,7 +16,7 @@ public sealed partial class KsFloodIgnoreWeaponOperator : KsInstantOperator
     /// Blackboard key holding the weapon.
     /// </summary>
     [DataField]
-    public string TargetKey = "FloodWeapon";
+    public string TargetKey = "KsFloodWeapon";
 
     protected override void OnStartup(EntityUid ownerUid, NPCBlackboard blackboard)
     {

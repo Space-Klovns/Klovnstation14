@@ -52,13 +52,13 @@
         true
       NavInteract: !type:Bool
         true
-      FloodGrenadeMaximum: !type:Single
+      KsFloodGrenadeMaximum: !type:Single
         7.0
-      FloodGrenadeRange: !type:Single
+      KsFloodGrenadeRange: !type:Single
         5.0
-      FloodGrenadeMinimum: !type:Single
+      KsFloodGrenadeMinimum: !type:Single
         3.0
-      FloodGrenadeClearance: !type:Single # of other forms around the target
+      KsFloodGrenadeClearance: !type:Single # of other forms around the target
         4.0
   - type: KsFloodForm
     form: Combat

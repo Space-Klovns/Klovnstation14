@@ -47,7 +47,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     /// <summary>
     /// Blackboard key for the post a guard holds.
     /// </summary>
-    public const string GuardPositionKey = "FloodGuardPosition";
+    public const string GuardPositionKey = "KsFloodGuardPosition";
 
     private TimeSpan _nextUpdate;
 

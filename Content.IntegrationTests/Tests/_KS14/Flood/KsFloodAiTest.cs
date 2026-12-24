@@ -332,7 +332,7 @@ public sealed class KsFloodAiTest : GameTest
             // Out of reach, so the pickup fails.
             var pickup = SProtoMan.Index(_findWeapon).Branches[0].Tasks.OfType<HTNPrimitiveTask>().Last().Operator;
             var board = SComp<HTNComponent>(form).Blackboard;
-            board.SetValue("FloodWeapon", axe);
+            board.SetValue("KsFloodWeapon", axe);
             Assert.That(pickup.Update(board, 0f), Is.EqualTo(HTNOperatorStatus.Failed));
 
             upgrades.Clear();
@@ -405,7 +405,7 @@ public sealed class KsFloodAiTest : GameTest
         });
 
         bool SeeksCorpse() => SComp<HTNComponent>(infector).Plan?.Tasks
-            .Any(task => task.Operator is MoveToOperator { TargetKey: "FloodCorpseCoordinates" }) == true;
+            .Any(task => task.Operator is MoveToOperator { TargetKey: "KsFloodCorpseCoordinates" }) == true;
 
         EntityUid enemy = default;
         // An infector's attack is to latch on.

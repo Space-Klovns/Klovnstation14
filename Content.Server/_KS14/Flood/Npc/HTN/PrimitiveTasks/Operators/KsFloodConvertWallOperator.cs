@@ -16,7 +16,7 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFloodWallConversionSystem _wallConversionSystem = default!;
 
-    private const string FinishKey = "FloodWallFinishAt";
+    private const string FinishKey = "KsFloodWallFinishAt";
 
     /// <summary>
     /// Blackboard key holding the wall to convert.

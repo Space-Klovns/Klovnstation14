@@ -87,11 +87,11 @@
       NavInteract: !type:Bool
         true
       # Must stay below KsFloodInfector's latchRange.
-      FloodLatchRange: !type:Single
+      KsFloodLatchRange: !type:Single
         1.25
-      FloodEnemyReach: !type:Single # an enemy this close comes before a corpse
+      KsFloodEnemyReach: !type:Single # an enemy this close comes before a corpse
         2.5
-      FloodLatchWait: !type:Single
+      KsFloodLatchWait: !type:Single
         0.5
   - type: KsAimedApartFromMount
   - type: ActionGrant

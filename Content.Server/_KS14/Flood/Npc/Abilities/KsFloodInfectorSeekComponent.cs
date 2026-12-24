@@ -25,5 +25,5 @@ public sealed partial class KsFloodInfectorSeekComponent : Component
     /// The NPC blackboard key for how close a living enemy must be to come before a corpse.
     /// </summary>
     [DataField]
-    public string EnemyReachKey = "FloodEnemyReach";
+    public string EnemyReachKey = "KsFloodEnemyReach";
 }
