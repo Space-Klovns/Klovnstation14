@@ -17,7 +17,7 @@ namespace Content.IntegrationTests.Tests._KS14.Audio;
 [TestOf(typeof(AudioEffectSystem))]
 public sealed class KsAudioEffectRemovalTest : GameTest
 {
-    private static readonly ProtoId<AudioPresetPrototype> Preset = "KsTestAudioEffectRemoval";
+    private readonly ProtoId<AudioPresetPrototype> _preset = "KsTestAudioEffectRemoval";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -39,7 +39,7 @@ public sealed class KsAudioEffectRemovalTest : GameTest
             Assert.That(sound, Is.Not.Null);
             var audioEntity = new Entity<AudioComponent>(sound!.Value.Entity, sound.Value.Component);
 
-            Assert.That(audioEffectSystem.TryAddEffect(audioEntity, Preset), Is.True);
+            Assert.That(audioEffectSystem.TryAddEffect(audioEntity, _preset), Is.True);
             Assert.That(audioEntity.Comp.Auxiliary, Is.Not.Null);
             var auxiliaryCount = server.EntMan.AllEntities<AudioAuxiliaryComponent>().Count();
 
