@@ -349,7 +349,7 @@ vapor at room temperature, and leaves pipes as smoke.
   - `HeatCapacityDirty`
 - `LiquidUnits` and `VaporMoles` can be recounted from the dictionary alone. `HeatCapacity` needs the property table,
   so it is refreshed in the phase step or in `GetHeatCapacity`, both of which have access to the system.
-- Quiescence state: `LastTemperature`, `LastPressure`, `CompositionChanged`.
+- Quiescence state: `LastTemperature`, `LastPressure`, `NeedsPhaseStep` (composition, or reloaded properties).
 - Linear operations, none of which need prototypes:
   - `RemoveRatio(ratio)` returns a new mixture: a new dictionary sized to `Count`. Amounts below the minimums are
     dropped on both sides, and the caches scale.
@@ -452,7 +452,7 @@ the pipe, via the tile system below.
 
 `UpdatePhases(GasMixture mixture, IGasMixtureHolder? holder)` runs for every fluid mixture on every `React`:
 
-1. **Skip when quiescent**: if `!CompositionChanged`, `|T - LastT| < 0.05 K` and the relative pressure change is
+1. **Skip when quiescent**: if `!NeedsPhaseStep`, `|T - LastT| < 0.05 K` and the relative pressure change is
    below 0.1%, return. Pressure captures gas merged in from outside.
 2. Refresh the heat capacity if it is dirty. If the fluid is empty, set `mixture.Fluid = null`.
 3. For each volatile reagent above its `MinActiveTemperature`: the dictionary entries, plus each linked gas with
@@ -498,7 +498,7 @@ the pipe, via the tile system below.
    - Solids are excluded from Raoult's `x_i`.
    - **Sublimation**: a solid with no liquid of the same reagent evaporates from the same `Psat` curve, at `x = 1`. A
      CO2 or ice block in vacuum therefore sublimes.
-5. Store `LastT` and `LastP`, and clear `CompositionChanged`.
+5. Store `LastT` and `LastP`, and `MarkPhaseStepped`.
 
 `dt` is the time since this mixture's last `React`, using the atmos process interval the pipe net, canister or tank
 already runs at.

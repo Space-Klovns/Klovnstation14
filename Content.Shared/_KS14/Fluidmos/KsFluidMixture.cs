@@ -38,9 +38,19 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     private int _heatCapacityVersion = -1;
 
     /// <summary>
+    ///     <see cref="KsFluidmosPropertiesSystem.Version"/> of the properties <see cref="_heatCapacity"/> was worked out from.
+    /// </summary>
+    private int _heatCapacityPropertiesVersion = -1;
+
+    /// <summary>
     ///     The table's version when the last phase step finished.
     /// </summary>
     private int _phaseVersion = -1;
+
+    /// <summary>
+    ///     <see cref="KsFluidmosPropertiesSystem.Version"/> when the last phase step finished.
+    /// </summary>
+    private int _phasePropertiesVersion = -1;
 
     /// <summary>
     ///     Temperature at the last phase step, for skipping quiescent mixtures.
@@ -105,10 +115,13 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
-    ///     Whether reagents have entered, left or changed phase since the last phase step finished.
+    ///     Whether reagents have entered, left or changed phase since the last phase step finished, or their properties have
+    ///         been reloaded.
     /// </summary>
-    [ViewVariables]
-    public bool CompositionChanged => Reagents.Version != _phaseVersion;
+    public bool NeedsPhaseStep(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        return Reagents.Version != _phaseVersion || propertiesSystem.Version != _phasePropertiesVersion;
+    }
 
     [ViewVariables]
     public float LiquidUnits => Reagents.LiquidTotal;
@@ -155,12 +168,13 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
-    ///     Records that a phase step has just finished, so <see cref="CompositionChanged"/> reads false until the next
+    ///     Records that a phase step has just finished, so <see cref="NeedsPhaseStep"/> reads false until the next
     ///         change.
     /// </summary>
-    public void MarkPhaseStepped()
+    public void MarkPhaseStepped(KsFluidmosPropertiesSystem propertiesSystem)
     {
         _phaseVersion = Reagents.Version;
+        _phasePropertiesVersion = propertiesSystem.Version;
     }
 
     /// <summary>
@@ -188,7 +202,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public float GetHeatCapacity(KsFluidmosPropertiesSystem propertiesSystem)
     {
-        if (_heatCapacityVersion == Reagents.Version)
+        if (HasHeatCapacity && _heatCapacityPropertiesVersion == propertiesSystem.Version)
             return _heatCapacity;
 
         var heatCapacity = 0f;
@@ -205,7 +219,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
                 heatCapacity += VaporHeatCapacity(amount, properties);
         }
 
-        SetHeatCapacity(heatCapacity);
+        SetHeatCapacity(heatCapacity, propertiesSystem.Version);
         return heatCapacity;
     }
 
@@ -219,9 +233,10 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
 
     private bool HasHeatCapacity => _heatCapacityVersion == Reagents.Version;
 
-    private void SetHeatCapacity(float heatCapacity)
+    private void SetHeatCapacity(float heatCapacity, int propertiesVersion)
     {
         _heatCapacity = heatCapacity;
+        _heatCapacityPropertiesVersion = propertiesVersion;
         _heatCapacityVersion = Reagents.Version;
     }
 
@@ -276,13 +291,14 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         if (fraction <= 0f || other.IsEmpty)
             return;
 
-        var carryHeatCapacity = HasHeatCapacity && other.HasHeatCapacity;
+        var carryHeatCapacity = HasHeatCapacity && other.HasHeatCapacity &&
+                                _heatCapacityPropertiesVersion == other._heatCapacityPropertiesVersion;
         var heatCapacity = _heatCapacity + other._heatCapacity * fraction;
 
         Reagents.AddScaled(other.Reagents, fraction);
 
         if (carryHeatCapacity)
-            SetHeatCapacity(heatCapacity);
+            SetHeatCapacity(heatCapacity, _heatCapacityPropertiesVersion);
     }
 
     /// <summary>
@@ -296,13 +312,13 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         Reagents.Scale(multiplier);
 
         if (carryHeatCapacity)
-            SetHeatCapacity(heatCapacity);
+            SetHeatCapacity(heatCapacity, _heatCapacityPropertiesVersion);
     }
 
     public void Clear()
     {
         Reagents.Clear();
-        SetHeatCapacity(0f);
+        SetHeatCapacity(0f, _heatCapacityPropertiesVersion);
     }
 
     public void CopyFrom(KsFluidMixture other)
@@ -310,7 +326,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         Reagents.CopyFrom(other.Reagents);
 
         if (other.HasHeatCapacity)
-            SetHeatCapacity(other._heatCapacity);
+            SetHeatCapacity(other._heatCapacity, other._heatCapacityPropertiesVersion);
     }
 
     public KsFluidMixture Clone()

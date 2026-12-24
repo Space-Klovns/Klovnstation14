@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Atmos;
 using Content.Shared._KS14.Fluidmos;
@@ -28,6 +29,19 @@ public sealed class KsFluidMixtureTests : GameTest
     private static readonly ProtoId<GasPrototype> WaterVaporGas = "WaterVapor";
     private static readonly ProtoId<GasPrototype> AmmoniaGas = "Ammonia";
     private static readonly ProtoId<ReagentPrototype> AmmoniaReagent = "Ammonia";
+
+    private readonly ProtoId<ReagentPrototype> _reloadedReagent = "KsTestReloadedFluid";
+
+    [TestPrototypes]
+    private const string ReloadedReagent = @"
+- type: reagent
+  id: KsTestReloadedFluid
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
+  specificHeat: 2
+  meltingPoint: 100
+";
 
     private const float Tolerance = 0.01f;
 
@@ -238,6 +252,71 @@ public sealed class KsFluidMixtureTests : GameTest
                 Assert.That(cachedHeatCapacity, Is.EqualTo(fluid.GetHeatCapacity(propertiesSystem)).Within(Tolerance));
             }
         });
+    }
+
+    /// <summary>
+    ///     Reloading a reagent refreshes the heat capacity of the fluid that holds it, and wakes fluid that had settled into
+    ///         its phases.
+    /// </summary>
+    [Test]
+    public async Task ReloadedPropertiesReachExistingFluid()
+    {
+        var server = Pair.Server;
+        var propertiesSystem = server.System<KsFluidmosPropertiesSystem>();
+        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var key = new KsFluidReagentKey(_reloadedReagent, null);
+        const float units = 10f;
+
+        await server.WaitAssertion(() =>
+        {
+            var pipe = new GasMixture(200f) { Temperature = Atmospherics.T20C, FluidCapable = true, Fluid = new KsFluidMixture() };
+            pipe.AdjustMoles(Gas.Nitrogen, 5f);
+            pipe.Fluid.AddLiquid(key, units);
+            for (var i = 0; i < 3; i++)
+                phaseSystem.UpdatePhases(pipe, null);
+
+            Assert.That(pipe.Fluid.PhaseSettled, "The fluid didn't settle, so this proves nothing.");
+            Assert.That(pipe.Fluid.SolidUnits, Is.Zero);
+
+            var old = new KsFluidMixture();
+            old.AddLiquid(key, units);
+            var oldHeatCapacity = old.GetHeatCapacity(propertiesSystem);
+            var merged = old.Clone();
+
+            // Twice the heat capacity, and solid at the pipe's temperature.
+            Reload(ReloadedReagent.Replace("specificHeat: 2", "specificHeat: 4").Replace("meltingPoint: 100", "meltingPoint: 400"));
+            try
+            {
+                var fresh = new KsFluidMixture();
+                fresh.AddLiquid(key, units);
+                fresh.GetHeatCapacity(propertiesSystem);
+                fresh.Add(merged);
+                pipe.Fluid.LastPhaseTime = null; // No time passes between these updates, and a first step assumes some.
+                phaseSystem.UpdatePhases(pipe, null);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(old.GetHeatCapacity(propertiesSystem), Is.EqualTo(2f * oldHeatCapacity).Within(0.1f).Percent,
+                        "The fluid kept its heat capacity from before the reload.");
+                    Assert.That(fresh.GetHeatCapacity(propertiesSystem), Is.EqualTo(4f * oldHeatCapacity).Within(0.1f).Percent,
+                        "A merge summed heat capacities from before and after the reload.");
+                    Assert.That(pipe.Fluid.SolidUnits, Is.GreaterThan(0f), "Settled fluid slept through the reload.");
+                }
+            }
+            finally
+            {
+                Reload(ReloadedReagent);
+            }
+        });
+        return;
+
+        void Reload(string prototypes)
+        {
+            var changes = new Dictionary<Type, HashSet<string>>();
+            server.ProtoMan.LoadString(prototypes, overwrite: true, changed: changes);
+            server.ProtoMan.ResolveResults();
+            server.ProtoMan.ReloadPrototypes(changes);
+        }
     }
 
     /// <summary>
