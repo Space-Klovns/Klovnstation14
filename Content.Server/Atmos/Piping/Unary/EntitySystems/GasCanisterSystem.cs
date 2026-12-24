@@ -166,6 +166,7 @@ public sealed partial class GasCanisterSystem : SharedGasCanisterSystem
     /// </summary>
     public void MixContainerWithPipeNet(GasMixture containerAir, GasMixture pipeNetAir)
     {
+        var ksHeldFluid = KsTakeFluidFor(containerAir, pipeNetAir); // KS14: a container that cannot hold fluid leaves it in the net
         var buffer = new GasMixture(pipeNetAir.Volume + containerAir.Volume) { FluidCapable = true /* KS14: added */ };
 
         _atmos.Merge(buffer, pipeNetAir);
@@ -178,6 +179,7 @@ public sealed partial class GasCanisterSystem : SharedGasCanisterSystem
         containerAir.Clear();
         _atmos.Merge(containerAir, buffer);
         containerAir.Multiply(containerAir.Volume / buffer.Volume);
+        KsReturnFluid(pipeNetAir, ksHeldFluid); // KS14
     }
 
     private void CalculateCanisterPrice(EntityUid uid, GasCanisterComponent component, ref PriceCalculationEvent args)
