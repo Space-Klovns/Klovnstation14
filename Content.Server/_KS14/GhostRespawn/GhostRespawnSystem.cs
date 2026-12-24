@@ -295,7 +295,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         _respawnTimes.Clear();
         _gates.Clear();
 
-        var bodyEnumerator = EntityManager.AllEntityQueryEnumerator<KsGhostRespawnBodyComponent>();
+        var bodyEnumerator = AllEntityQuery<KsGhostRespawnBodyComponent>();
         while (bodyEnumerator.MoveNext(out var bodyUid, out var bodyComponent))
             RemCompDeferred(bodyUid, bodyComponent);
     }
