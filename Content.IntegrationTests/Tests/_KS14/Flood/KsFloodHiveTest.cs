@@ -26,17 +26,24 @@ public sealed class KsFloodHiveTest : GameTest
         => await Server.WaitAssertion(() =>
         {
             var hive = SEntMan.System<KsFloodHiveSystem>();
-            var stages = hive.GetState().Stages;
-            Assert.That(stages, Is.Not.Empty);
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            hive.EnsureHive().Comp.Stages =
+            [
+                new KsFloodStage { Carpet = 10, InfectedHosts = 3 },
+                new KsFloodStage { Carpet = 30, InfectedHosts = 7 },
+            ];
+#pragma warning restore RA0002
+
             Assert.That(hive.GetStage(0, 0), Is.Zero);
-            for (var i = 0; i < stages.Count; i++)
-            {
-                // Either measure reaches a stage on its own.
-                Assert.That(hive.GetStage(stages[i].Carpet, 0), Is.EqualTo(i + 1));
-                Assert.That(hive.GetStage(stages[i].Carpet - 1, 0), Is.EqualTo(i));
-                Assert.That(hive.GetStage(0, stages[i].InfectedHosts), Is.EqualTo(i + 1));
-                Assert.That(hive.GetStage(0, stages[i].InfectedHosts - 1), Is.EqualTo(i));
-            }
+            // Either measure reaches a stage on its own.
+            Assert.That(hive.GetStage(9, 0), Is.Zero);
+            Assert.That(hive.GetStage(10, 0), Is.EqualTo(1));
+            Assert.That(hive.GetStage(29, 0), Is.EqualTo(1));
+            Assert.That(hive.GetStage(30, 0), Is.EqualTo(2));
+            Assert.That(hive.GetStage(0, 2), Is.Zero);
+            Assert.That(hive.GetStage(0, 3), Is.EqualTo(1));
+            Assert.That(hive.GetStage(0, 6), Is.EqualTo(1));
+            Assert.That(hive.GetStage(0, 7), Is.EqualTo(2));
         });
 
     [Test]
