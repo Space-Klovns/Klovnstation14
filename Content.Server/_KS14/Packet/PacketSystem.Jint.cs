@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading;
 using Content.Server._KS14.Packet.Components;
 using Content.Shared.Containers.ItemSlots;
@@ -161,21 +162,21 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Re-creates engine, loading basic module + all modules from item slots.
+    /// Re-creates engine, loading its own modules, the basic one and all modules from item slots.
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="slotsComponent"></param>
     private void ReloadEngine(Entity<PacketExecutorComponent> ent, ItemSlotsComponent slotsComponent)
     {
         DisposeEngine(ent);
-        ent.Comp.Modules.Add("BasePacketModule"); // Basic firmware.
+        ent.Comp.SlotModules.Add("BasePacketModule"); // Basic firmware.
 
         foreach (var moduleSlot in slotsComponent.Slots.Values)
         {
             if (!TryComp<ExecutorModuleComponent>(moduleSlot.Item, out var moduleName))
-                return;
+                continue;
 
-            ent.Comp.Modules.Add(moduleName.ModuleName);
+            ent.Comp.SlotModules.Add(moduleName.ModuleName);
         }
 
         EnsureEngine(ent);
@@ -183,7 +184,7 @@ public sealed partial class PacketSystem
 
     private void DisposeEngine(Entity<PacketExecutorComponent> ent)
     {
-        ent.Comp.Modules.Clear();
+        ent.Comp.SlotModules.Clear();
         RemComp<DeviceLinkSinkComponent>(ent);
         RemoveEngine(ent)?.Dispose();
     }
@@ -196,11 +197,10 @@ public sealed partial class PacketSystem
     {
         var engine = EnsureEngine(ent);
 
-        foreach (var moduleName in ent.Comp.Modules)
+        foreach (var moduleName in ent.Comp.Modules.Union(ent.Comp.SlotModules))
         {
-
             if (!TryGetMethods(ent, moduleName, out var methods))
-                return;
+                continue;
 
             foreach (var method in methods)
             {

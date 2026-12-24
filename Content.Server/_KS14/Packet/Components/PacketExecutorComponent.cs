@@ -22,6 +22,12 @@ public sealed partial class PacketExecutorComponent : Component
     public List<string> Modules = new();
 
     /// <summary>
+    /// Modules loaded besides <see cref="Modules"/>, from the items in the executor's slots when it was last reloaded.
+    /// </summary>
+    [DataField]
+    public List<string> SlotModules = new();
+
+    /// <summary>
     /// Next message(s) to be logged. Logged message(s) are checked every tick.
     /// </summary>
     [DataField]
