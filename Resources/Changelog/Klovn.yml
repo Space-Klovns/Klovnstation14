@@ -3783,3 +3783,19 @@ Entries:
         small shuttles you stand on.
   id: 314
   time: '2026-12-20T17:19:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The lobby's server info is now shown in the player's own language.
+    - type: Fix
+      message: Language names in character setup are translated into Russian.
+  id: 315
+  time: '2026-12-23T19:13:52.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: More guns, magazines and filled medkits at the extraction fence.
+    - type: Tweak
+      message: Extraction NT troopers and the Redacted fire in bursts at range.
+  id: 316
+  time: '2026-12-23T19:15:59.0000000+00:00'
