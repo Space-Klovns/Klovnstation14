@@ -157,11 +157,15 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
 
     private void OnRunLevelChanged(object? sender, RunLevelChangedEventArgs args)
     {
-        if (args.NewLevel != ClientRunLevel.Connected) // well obv ServerTime isn't correct when not fully connected
+        // Connected rather than earlier, as ServerTime isn't correct before it; Initialize is where a disconnect ends,
+        //      and these sources belong to no entity that would be cleaned up with the game.
+        if (args.NewLevel is not (ClientRunLevel.Connected or ClientRunLevel.Initialize))
             return;
 
         foreach (var entry in _activeEntryData.Keys)
             RemoveEntry(entry);
+
+        _endedEntries.Clear();
     }
 
     internal void OnDataUpdate(KsAdminMusicDataMessage message)

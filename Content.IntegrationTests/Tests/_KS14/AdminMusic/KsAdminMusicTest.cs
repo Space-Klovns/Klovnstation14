@@ -5,6 +5,7 @@ using Content.Client._KS14.AdminMusic.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.AdminMusic;
+using Robust.Client;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Timing;
@@ -135,5 +136,17 @@ public sealed class KsAdminMusicTest : GameTest
 
             Receive();
         });
+    }
+
+    [Test]
+    public async Task DisconnectingStopsEveryTrack()
+    {
+        await Client.WaitPost(() => Receive(NewEntry(1f)));
+        await Client.WaitAssertion(() => Assert.That(Manager.ActiveEntryData, Has.Count.EqualTo(1)));
+
+        await Client.WaitPost(() => Client.ResolveDependency<IBaseClient>().DisconnectFromServer("test"));
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() => Assert.That(Manager.ActiveEntryData, Is.Empty));
     }
 }
