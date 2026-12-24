@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
@@ -130,7 +131,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Hostile or no hostile, this is not to be cut short by anything less than one turning up: see OverCombat.
         bool blown;
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
         {
             blown = RunCharge(issuerUid, plan, hunt.BlastAction, settings, now);
         }
@@ -1141,7 +1142,7 @@ public sealed partial class NpcSquadTacticsSystem
         {
             if (memberUid == pick.PlanterUid)
             {
-                SetOrder(memberUid, issuerUid, NpcOrderKind.PlantCharge, site.StandCoordinates, site.LocalFacing, PlantOrderRange, site.TargetUid, now, toolUid: pick.Charge.ChargeUid);
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.PlantCharge, site.StandCoordinates, site.LocalFacing, PlantOrderRange, site.TargetUid, now, toolUid: pick.Charge.ChargeUid);
                 continue;
             }
 
@@ -1182,7 +1183,7 @@ public sealed partial class NpcSquadTacticsSystem
                 (nearCharge || !HasComeAlong(charge, memberUid)) &&
                 TryGetFollowSpot(memberUid, issuerUid, charge, out var followCoordinates, out _))
             {
-                SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, OrderRange, null, now);
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, NpcSquadOrderSystem.OrderRange, null, now);
 
                 if (nearCharge)
                     everyoneClear &= !InSightOfChargeSite(memberUid, site, settings);
@@ -1197,7 +1198,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             // Out of sight of the floor in front of it. Of the charge itself would do for nobody: nothing can see into a wall.
-            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, site.StandCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, site.StandCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
             everyoneClear &= !InSightOfChargeSite(memberUid, site, settings);
         }
 
@@ -1218,9 +1219,9 @@ public sealed partial class NpcSquadTacticsSystem
         var clearAndPatient = planterClear && sincePlanted >= settings.ClearingTime + settings.ClearingTime / 2;
 
         if (inPlaceAndSafe || clearAndPatient)
-            SetOrder(pick.PlanterUid, issuerUid, NpcOrderKind.Detonate, planterCoordinates, facing, OrderRange, null, now, toolUid: activatorUid);
+            _npcSquadOrderSystem.SetOrder(pick.PlanterUid, issuerUid, NpcOrderKind.Detonate, planterCoordinates, facing, NpcSquadOrderSystem.OrderRange, null, now, toolUid: activatorUid);
         else
-            SetOrder(pick.PlanterUid, issuerUid, NpcOrderKind.Stage, pick.StandOffCoordinates, facing, StandOffRange, null, now);
+            _npcSquadOrderSystem.SetOrder(pick.PlanterUid, issuerUid, NpcOrderKind.Stage, pick.StandOffCoordinates, facing, StandOffRange, null, now);
     }
 
     /// <summary>
@@ -1236,7 +1237,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private void HoldStill(EntityUid memberUid, EntityUid issuerUid, Vector2i tile, NpcHunt hunt, TimeSpan now)
     {
-        OrderWatchToward(memberUid, issuerUid, _transformSystem.ToMapCoordinates(GetTileCoordinates(hunt.GridUid!.Value, tile)), now);
+        _npcSquadOrderSystem.OrderWatchToward(memberUid, issuerUid, _transformSystem.ToMapCoordinates(GetTileCoordinates(hunt.GridUid!.Value, tile)), now);
     }
 
     /// <summary>

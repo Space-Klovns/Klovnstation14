@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Threading;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Voices;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.NPC;
@@ -162,7 +163,7 @@ public sealed partial class NpcSquadTacticsSystem
                 return false;
         }
 
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
         {
             FollowFlankRoutes(issuerUid, fightComponent, now);
         }
@@ -214,7 +215,7 @@ public sealed partial class NpcSquadTacticsSystem
             return;
         }
 
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
         {
             UpdatePush(issuerUid, leaderUid, fightComponent, hostileUid, hostileCoordinates, settings, now);
             UpdateFlank(issuerUid, leaderUid, fightComponent, hostileUid, hostileCoordinates, settings, now);
@@ -489,7 +490,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (!TryFindStandSpot(_fighterShotMasks[pusherIndex], hostileCoordinates, pusherBearing + bearing, settings.PushStandoff, StandSpotTurns, out var spot))
                 continue;
 
-            SetOrder(pusherUid, issuerUid, NpcOrderKind.Push, spot, Angle.Zero, FightOrderRange, hostileUid, now);
+            _npcSquadOrderSystem.SetOrder(pusherUid, issuerUid, NpcOrderKind.Push, spot, Angle.Zero, FightOrderRange, hostileUid, now);
             fightComponent.Pushers.Add(pusherUid);
         }
 
@@ -926,7 +927,7 @@ public sealed partial class NpcSquadTacticsSystem
         fightComponent.FlankTargetUid = hostileUid;
         fightComponent.FlankStartedAt = now;
 
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
         {
             FollowFlankRoutes(issuerUid, fightComponent, now);
         }
@@ -1100,7 +1101,7 @@ public sealed partial class NpcSquadTacticsSystem
                 route.Next++;
             }
 
-            SetOrder(route.FlankerUid,
+            _npcSquadOrderSystem.SetOrder(route.FlankerUid,
                 issuerUid,
                 NpcOrderKind.Flank,
                 route.Waypoints[route.Next],
@@ -1341,7 +1342,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
             orderComponent.Order is { Kind: NpcOrderKind.Push or NpcOrderKind.Flank } order &&
             order.IssuerUid == issuerUid)
-            ClearOrder((memberUid, orderComponent));
+            _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent));
     }
 
     private static bool IsFightOrder(NpcOrderComponent orderComponent)

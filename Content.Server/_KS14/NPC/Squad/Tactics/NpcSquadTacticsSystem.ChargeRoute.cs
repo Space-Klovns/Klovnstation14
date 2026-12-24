@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.Components;
@@ -259,7 +260,7 @@ public sealed partial class NpcSquadTacticsSystem
         // Just out of the blast already.
         if (HasComeAlong(charge, memberUid))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, GetFollowChargeRange(charge.Settings), null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, GetFollowChargeRange(charge.Settings), null, now);
             return;
         }
 
@@ -269,7 +270,7 @@ public sealed partial class NpcSquadTacticsSystem
             TryGetFollowSpot(memberUid, issuerUid, charge, out var followCoordinates, out var followSteps) &&
             followSteps > planterLeft + LeadMargin)
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, OrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, NpcSquadOrderSystem.OrderRange, null, now);
             return;
         }
 
@@ -293,7 +294,7 @@ public sealed partial class NpcSquadTacticsSystem
             target = order.Coordinates;
         }
 
-        SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, target, charge.Pick.Site.LocalFacing, TrailRange, null, now);
+        _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, target, charge.Pick.Site.LocalFacing, TrailRange, null, now);
     }
 
     /// <summary>
@@ -307,7 +308,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (_planterRoute.Contains(memberTile) && TryGetAsideTile(charge, memberTile, memberSteps, out var asideTile))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, GetTileCoordinates(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, GetTileCoordinates(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, now);
             return;
         }
 
@@ -378,7 +379,7 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
-            orderComponent.Order is { Kind: NpcOrderKind.Stage, Range: OrderRange } order &&
+            orderComponent.Order is { Kind: NpcOrderKind.Stage, Range: NpcSquadOrderSystem.OrderRange } order &&
             order.IssuerUid == issuerUid &&
             _transformSystem.GetGrid(order.Coordinates) == grid.Owner &&
             _mapSystem.TileIndicesFor(grid, order.Coordinates) is var orderTile &&
@@ -415,6 +416,6 @@ public sealed partial class NpcSquadTacticsSystem
     {
         return charge.RouteSteps.TryGetValue(tile, out var steps) &&
             steps <= FollowChargeWalk &&
-            (tile - charge.Pick.Site.Tile).Length * grid.Comp.TileSize >= charge.Settings.ChargeDangerRange + OrderRange;
+            (tile - charge.Pick.Site.Tile).Length * grid.Comp.TileSize >= charge.Settings.ChargeDangerRange + NpcSquadOrderSystem.OrderRange;
     }
 }

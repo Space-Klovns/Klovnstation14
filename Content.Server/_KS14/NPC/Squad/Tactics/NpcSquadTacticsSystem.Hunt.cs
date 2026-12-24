@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
@@ -15,11 +16,6 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
-    /// <summary>
-    ///     How close to the spot it was sent to a member has to be for that to count as there.
-    /// </summary>
-    private const float OrderRange = 1f;
-
     /// <summary>
     ///     How close to a turn on its way round the room a member has to get before it is sent on to the next. A
     ///         little short of arriving, so it rounds the corner instead of stopping at it.
@@ -201,7 +197,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (!_orderQuery.TryComp(memberUid, out var orderComponent) || keepFightOrders && IsFightOrder(orderComponent))
                 continue;
 
-            ClearOrder((memberUid, orderComponent), issuerUid);
+            _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent), issuerUid);
         }
     }
 
@@ -306,7 +302,7 @@ public sealed partial class NpcSquadTacticsSystem
                 ? hunt.PredictedCoordinates
                 : hunt.ShutOutCoordinates ?? _transformSystem.GetMoverCoordinates(memberUid);
 
-            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, now);
         }
     }
 
@@ -407,29 +403,29 @@ public sealed partial class NpcSquadTacticsSystem
             if (!_npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) ||
                 contact.State != NpcContactState.Lost)
             {
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, issuerUid);
                 continue;
             }
 
             var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
-            var towardsPredicted = GetFacing(memberMapCoordinates, predictedMapCoordinates, _transformSystem.GetWorldRotation(memberUid));
+            var towardsPredicted = _npcSquadOrderSystem.GetFacing(memberMapCoordinates, predictedMapCoordinates, _transformSystem.GetWorldRotation(memberUid));
 
             if (contact.ObserverWasMoving)
             {
                 // Keep facing the way it ran, once there.
-                var facing = GetFacing(lastKnownMapCoordinates, predictedMapCoordinates, towardsPredicted);
-                SetOrder(memberUid,
+                var facing = _npcSquadOrderSystem.GetFacing(lastKnownMapCoordinates, predictedMapCoordinates, towardsPredicted);
+                _npcSquadOrderSystem.SetOrder(memberUid,
                     issuerUid,
                     NpcOrderKind.Investigate,
                     hunt.PredictedCoordinates,
-                    ToLocalFacing(hunt.PredictedCoordinates, facing),
-                    OrderRange,
+                    _npcSquadOrderSystem.ToLocalFacing(hunt.PredictedCoordinates, facing),
+                    NpcSquadOrderSystem.OrderRange,
                     null,
                     now);
                 continue;
             }
 
-            OrderWatch(memberUid, issuerUid, towardsPredicted, now);
+            _npcSquadOrderSystem.OrderWatch(memberUid, issuerUid, towardsPredicted, now);
         }
     }
 
@@ -744,7 +740,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging) || hunt.GridUid is not { } gridUid)
             {
                 // Joined since, or no way round to any way in: it searches once the rest go in.
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, issuerUid);
                 continue;
             }
 
@@ -762,7 +758,7 @@ public sealed partial class NpcSquadTacticsSystem
                     : entrance.StageCoordinates.Position;
                 var turnCoordinates = GetTileCoordinates(gridUid, turnTile);
 
-                SetOrder(memberUid,
+                _npcSquadOrderSystem.SetOrder(memberUid,
                     issuerUid,
                     NpcOrderKind.Stage,
                     turnCoordinates,
@@ -853,7 +849,7 @@ public sealed partial class NpcSquadTacticsSystem
             {
                 breaching |= _npcDoorSystem.IsBreaching(memberUid, doorUid);
 
-                SetOrder(memberUid,
+                _npcSquadOrderSystem.SetOrder(memberUid,
                     issuerUid,
                     NpcOrderKind.Breach,
                     Transform(doorUid).Coordinates,

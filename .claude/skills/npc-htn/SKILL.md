@@ -871,7 +871,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - **Drive systems by hand.** Test mobs keep HTN disabled and are asleep, so systems that only update active NPCs
   leave them alone. Move things along explicitly:
   - `NpcPerceptionSystem.UpdateNow`, and `SetContact` to stage a belief without staging the scene;
-  - `NpcSquadTacticsSystem.UpdateNow`, `UpdatesPaused`, and `IssueOrder` to give an order by hand.
+  - `NpcSquadTacticsSystem.UpdateNow` and `UpdatesPaused`, and `NpcSquadOrderSystem.IssueOrder` to give an order by hand.
   - A pause like `UpdatesPaused` must reset on `RoundRestartCleanupEvent`, or it leaks into the next test on the
     same pooled server.
 - **`[Access]` reaches through members.** Writing `component.Tactics.WatchTime` from a test is an `RA0002` write to

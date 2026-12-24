@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using System.Numerics;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Shared._KS14.NPC;
@@ -63,14 +64,14 @@ public sealed partial class NpcSquadTacticsSystem
             hit.HitEntity == lockerUid)
         {
             // Over combat, as for glass: one that can see the hostile once it is out has no business with lockers by then.
-            if (_givingPlanOrders)
+            if (_npcSquadOrderSystem.GivingPlanOrders)
             {
-                SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, OrderRange, lockerUid, now);
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, lockerUid, now);
             }
             else
             {
-                using var planOrders = GivePlanOrders();
-                SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, OrderRange, lockerUid, now);
+                using var planOrders = _npcSquadOrderSystem.GivePlanOrders();
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, lockerUid, now);
             }
 
             return true;
@@ -78,7 +79,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Up to it first, as near as it would get to open it, but no nearer than it needs to be to shoot.
         var approachRange = MathF.Max(LockerOrderRange, settings.SearchBreakLockerRange - 1f);
-        SetOrder(memberUid, issuerUid, NpcOrderKind.Search, lockerCoordinates, Angle.Zero, approachRange, null, now);
+        _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Search, lockerCoordinates, Angle.Zero, approachRange, null, now);
         return true;
     }
 

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Disposal.Components;
 using Content.Shared.Doors.Components;
@@ -549,12 +550,12 @@ public sealed partial class NpcSquadTacticsSystem
             if (TryOrderLockerBreak(memberUid, issuerUid, hunt, point, settings, now))
                 return;
 
-            SetOrder(memberUid,
+            _npcSquadOrderSystem.SetOrder(memberUid,
                 issuerUid,
                 NpcOrderKind.Search,
                 point.Coordinates,
                 Angle.Zero,
-                point.StorageUid == null ? OrderRange : LockerOrderRange,
+                point.StorageUid == null ? NpcSquadOrderSystem.OrderRange : LockerOrderRange,
                 point.StorageUid,
                 now);
             return;
@@ -562,7 +563,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (hunt.Sweeps.TryGetValue(memberUid, out var sweep) && hunt.GridUid is { } gridUid)
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, GetTileCoordinates(gridUid, sweep.Tile), Angle.Zero, OrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Search, GetTileCoordinates(gridUid, sweep.Tile), Angle.Zero, NpcSquadOrderSystem.OrderRange, null, now);
             return;
         }
 
@@ -571,12 +572,12 @@ public sealed partial class NpcSquadTacticsSystem
         //      Watching from back there watched nothing, and left one member to search alone with the rest stood about.
         if (!CanWatchSearch(hunt, memberUid, settings))
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, settings.HoldAreaRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, settings.HoldAreaRange, null, now);
             return;
         }
 
         // Nothing left for it: keep an eye on the room while the others finish.
-        OrderWatchToward(memberUid,
+        _npcSquadOrderSystem.OrderWatchToward(memberUid,
             issuerUid,
             _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates),
             _transformSystem.GetWorldRotation(memberUid),
@@ -652,7 +653,7 @@ public sealed partial class NpcSquadTacticsSystem
 
             if (mustReach
                     ? memberMapCoordinates.MapId == pointMapCoordinates.MapId &&
-                      (pointMapCoordinates.Position - memberMapCoordinates.Position).Length() <= OrderRange + SearchReachSlack
+                      (pointMapCoordinates.Position - memberMapCoordinates.Position).Length() <= NpcSquadOrderSystem.OrderRange + SearchReachSlack
                     : SeesClearly(memberMapCoordinates, pointMapCoordinates, settings))
                 return true;
         }

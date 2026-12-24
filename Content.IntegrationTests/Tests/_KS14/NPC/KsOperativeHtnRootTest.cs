@@ -17,6 +17,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
@@ -540,8 +541,9 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             {
                 var lockerUid = SpawnAt(entManager, "ClosetSteelBase", gridUid, 2, 2);
                 var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+                var orderSystem = entManager.System<NpcSquadOrderSystem>();
                 tacticsSystem.UpdatesPaused = true;
-                tacticsSystem.IssueOrder(mobUid,
+                orderSystem.IssueOrder(mobUid,
                     NpcOrderKind.Search,
                     entManager.GetComponent<TransformComponent>(lockerUid).Coordinates,
                     lockerUid);
@@ -682,8 +684,9 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
             {
                 var lockerUid = SpawnAt(entManager, "ClosetSteelBase", gridUid, 2, 2);
                 var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+                var orderSystem = entManager.System<NpcSquadOrderSystem>();
                 tacticsSystem.UpdatesPaused = true;
-                tacticsSystem.IssueOrder(mobUid,
+                orderSystem.IssueOrder(mobUid,
                     NpcOrderKind.Search,
                     entManager.GetComponent<TransformComponent>(lockerUid).Coordinates,
                     lockerUid);
@@ -1757,8 +1760,9 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
                 StageVisibleHostile(entManager, mobUid, gridUid);
 
                 var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+                var orderSystem = entManager.System<NpcSquadOrderSystem>();
                 tacticsSystem.UpdatesPaused = true;
-                tacticsSystem.IssueOrder(mobUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, new System.Numerics.Vector2(2.5f, 2.5f)), overCombat: overCombat);
+                orderSystem.IssueOrder(mobUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, new System.Numerics.Vector2(2.5f, 2.5f)), overCombat: overCombat);
             });
 
         Assert.Multiple(() =>
@@ -1822,8 +1826,9 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
                     now, now, now, entManager.GetComponent<TransformComponent>(hostileUid).Coordinates, default, null, Reacted: true));
 
                 var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+                var orderSystem = entManager.System<NpcSquadOrderSystem>();
                 tacticsSystem.UpdatesPaused = true;
-                tacticsSystem.IssueOrder(mobUid, kind, new EntityCoordinates(gridUid, new System.Numerics.Vector2(1.5f, 2.5f)), targetUid: hostileUid, overCombat: true);
+                orderSystem.IssueOrder(mobUid, kind, new EntityCoordinates(gridUid, new System.Numerics.Vector2(1.5f, 2.5f)), targetUid: hostileUid, overCombat: true);
             });
 
         Assert.Multiple(() =>
@@ -2278,6 +2283,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     {
         var chargeOn = false;
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var now = Robust.Shared.IoC.IoCManager.Resolve<IGameTiming>().CurTime;
         var line = new System.Text.StringBuilder(prefix);
         EntityUid? planterUid = null;
@@ -2305,7 +2311,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         foreach (var mobUid in mobs)
         {
             var position = entManager.GetComponent<TransformComponent>(mobUid).LocalPosition;
-            var order = tacticsSystem.TryGetOrder(mobUid, out var mobOrder) ? $"{mobOrder.Kind}@{mobOrder.Coordinates.Position:0.#}/{mobOrder.Range:0.#}" : "-";
+            var order = orderSystem.TryGetOrder(mobUid, out var mobOrder) ? $"{mobOrder.Kind}@{mobOrder.Coordinates.Position:0.#}/{mobOrder.Range:0.#}" : "-";
             line.Append($" | {(mobUid == planterUid ? "*" : "")}{position.X:0.0},{position.Y:0.0} {order}");
         }
 
@@ -3256,8 +3262,9 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
     private static void StageOrder(IEntityManager entManager, EntityUid mobUid, EntityUid gridUid, NpcOrderKind kind)
     {
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         tacticsSystem.UpdatesPaused = true;
-        tacticsSystem.IssueOrder(mobUid, kind, new EntityCoordinates(gridUid, new System.Numerics.Vector2(2.5f, 2.5f)));
+        orderSystem.IssueOrder(mobUid, kind, new EntityCoordinates(gridUid, new System.Numerics.Vector2(2.5f, 2.5f)));
     }
 
     /// <summary>
@@ -3276,13 +3283,14 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var htnSystem = entManager.System<HTNSystem>();
         var npcSystem = entManager.System<NPCSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         EntityUid gridUid = default;
 
         await Pair.Server.WaitPost(() =>
         {
             gridUid = entManager.GetComponent<TransformComponent>(mobUid).ParentUid;
             tacticsSystem.UpdatesPaused = true;
-            tacticsSystem.IssueOrder(mobUid, NpcOrderKind.Watch, new EntityCoordinates(gridUid, new System.Numerics.Vector2(4.5f, 3.5f)));
+            orderSystem.IssueOrder(mobUid, NpcOrderKind.Watch, new EntityCoordinates(gridUid, new System.Numerics.Vector2(4.5f, 3.5f)));
 
             // The operative root, not the test mob's idle one; set here rather than in a prototype, which would
             //      fail to load without the private submodule.
@@ -3299,14 +3307,14 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
         var firstId = 0;
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(tacticsSystem.TryGetOrder(mobUid, out var firstOrder));
+            Assert.That(orderSystem.TryGetOrder(mobUid, out var firstOrder));
             firstId = firstOrder.Id;
 
             var blackboard = entManager.GetComponent<HTNComponent>(mobUid).Blackboard;
             Assert.That(blackboard.TryGetValue<int>("OrderId", out var plannedId, entManager) && plannedId == firstId,
                 "the operative should be carrying out its first order");
 
-            tacticsSystem.IssueOrder(mobUid, NpcOrderKind.Watch, new EntityCoordinates(gridUid, new System.Numerics.Vector2(1.5f, 1.5f)));
+            orderSystem.IssueOrder(mobUid, NpcOrderKind.Watch, new EntityCoordinates(gridUid, new System.Numerics.Vector2(1.5f, 1.5f)));
         });
 
         // A replan happens every 0.45s anyway, and lands on the same branch: only the recheck makes it give way.
@@ -3314,7 +3322,7 @@ public sealed partial class KsOperativeHtnRootTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(tacticsSystem.TryGetOrder(mobUid, out var secondOrder) && secondOrder.Id != firstId);
+            Assert.That(orderSystem.TryGetOrder(mobUid, out var secondOrder) && secondOrder.Id != firstId);
 
             var blackboard = entManager.GetComponent<HTNComponent>(mobUid).Blackboard;
             blackboard.TryGetValue<int>("OrderId", out var plannedId, entManager);

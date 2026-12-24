@@ -136,7 +136,7 @@ public sealed class KsOperativeStrayTest : GameTest
                 foreach (var uid in operatives)
                     KeepLoaded(entManager, uid);
 
-                var order = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.NpcOrderComponent>(strayUid, out var orderComponent) && orderComponent.Order is { } o ? o.Kind.ToString() : "-";
+                var order = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.Orders.NpcOrderComponent>(strayUid, out var orderComponent) && orderComponent.Order is { } o ? o.Kind.ToString() : "-";
                 var htn = entManager.GetComponent<HTNComponent>(strayUid);
                 log.AppendLine($"fight +{tick}: stray {transformSystem.GetWorldPosition(strayUid):0.0} order={order} plan=[{(htn.Plan == null ? "" : string.Join(",", htn.Plan.BranchTraversalRecord))}] {htn.Plan?.CurrentOperator.GetType().Name} toLeader={Distance(strayUid, leaderUid):0.0}");
                 movedAt10 = (transformSystem.GetWorldPosition(strayUid) - strayStart).Length();
@@ -159,7 +159,7 @@ public sealed class KsOperativeStrayTest : GameTest
                 far = operatives.Where(uid => uid != leaderUid).Max(uid => Distance(uid, leaderUid));
                 var members = string.Join(" ", operatives.Select(uid =>
                 {
-                    var kind = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.NpcOrderComponent>(uid, out var oc) && oc.Order is { } o ? o.Kind.ToString() : "-";
+                    var kind = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.Orders.NpcOrderComponent>(uid, out var oc) && oc.Order is { } o ? o.Kind.ToString() : "-";
                     return $"{(uid == leaderUid ? "L" : uid == strayUid ? "S" : "m")}{transformSystem.GetWorldPosition(uid):0}/{kind}";
                 }));
                 log.AppendLine($"after +{tick}: farthest {far:0.0} {members}");

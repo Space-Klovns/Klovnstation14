@@ -186,7 +186,7 @@ public sealed partial class NpcSquadTacticsSystem
         var plan = hunt.Soften!;
 
         bool done;
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
         {
             done = RunThrow(issuerUid, plan, hunt.SoftenAction, settings, now);
         }

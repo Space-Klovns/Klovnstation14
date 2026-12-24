@@ -5,6 +5,7 @@ using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.HTN;
@@ -50,9 +51,9 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
-    [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcGridSystem _npcGridSystem = default!;
     [Dependency] private NpcSquadCoverSystem _npcSquadCoverSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
     [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
@@ -69,26 +70,13 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private EntityQuery<NpcOrderComponent> _orderQuery = default!;
     [Dependency] private EntityQuery<NpcSquadMemberComponent> _squadMemberQuery = default!;
     [Dependency] private EntityQuery<NpcPerceptionComponent> _perceptionQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<EntityStorageComponent> _entityStorageQuery = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
     [Dependency] private EntityQuery<AirlockComponent> _airlockQuery = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
-    /// <summary>
-    ///     How far an order's spot has to move, in tiles, to be a new order rather than the same one restated.
-    /// </summary>
-    private const float OrderMoveTolerance = 0.5f;
-
-    /// <summary>
-    ///     How far an order's facing has to turn, in degrees, to be a new order.
-    /// </summary>
-    private const double OrderTurnTolerance = 20;
-
     private TimeSpan _nextUpdate;
-
-    private int _lastOrderId;
 
     /// <summary>
     ///     The members of the group being updated: a squad's, or one NPC on its own.
@@ -159,7 +147,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             if (!_npcSquadSystem.TryGetLeader((squadUid, squadComponent), out var leader) ||
                 _members.Count == 0)
             {
-                ClearOrders(squadUid, _members);
+                _npcSquadOrderSystem.ClearOrders(squadUid, _members);
                 DropPlan(squadUid);
                 continue;
             }
@@ -238,7 +226,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         // Seen: better than the guess.
         keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
 
-        using (GivePlanOrders())
+        using (_npcSquadOrderSystem.GivePlanOrders())
             UpdateHunt(issuerUid, leaderUid, keptHunt, settings, now);
 
         return true;
@@ -309,7 +297,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
                 orderComponent.Order is { } order &&
                 order.IssuerUid != issuerUid)
-                ClearOrder((memberUid, orderComponent));
+                _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent));
         }
     }
 
@@ -338,7 +326,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             if (!_npcRecoverySystem.IsRecovering(memberUid))
                 continue;
 
-            ClearOrder(memberUid, issuerUid);
+            _npcSquadOrderSystem.ClearOrder(memberUid, issuerUid);
             movedTo?.Add(memberUid);
             _members.RemoveAt(i);
             removed++;
@@ -374,38 +362,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     private EntityUid GetWalker(EntityUid? leaderUid)
     {
         return leaderUid ?? _members[0];
-    }
-
-    #region Orders
-
-    /// <summary>
-    ///     The order <paramref name="uid"/> has, if any.
-    /// </summary>
-    public bool TryGetOrder(Entity<NpcOrderComponent?> entity, out NpcOrder order)
-    {
-        order = default;
-
-        if (!_orderQuery.Resolve(entity.Owner, ref entity.Comp, false) || entity.Comp.Order is not { } current)
-            return false;
-
-        order = current;
-        return true;
-    }
-
-    /// <summary>
-    ///     The order <paramref name="ownerUid"/> has, if it is the one with <paramref name="orderId"/>.
-    /// </summary>
-    public bool TryGetCurrentOrder(EntityUid ownerUid, int orderId, out NpcOrder order)
-    {
-        return TryGetOrder(ownerUid, out order) && order.Id == orderId;
-    }
-
-    /// <summary>
-    ///     Whether the order <paramref name="ownerUid"/> has is the one with <paramref name="orderId"/>.
-    /// </summary>
-    public bool IsOrderCurrent(EntityUid ownerUid, int orderId)
-    {
-        return TryGetCurrentOrder(ownerUid, orderId, out _);
     }
 
     /// <summary>
@@ -466,174 +422,13 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Gives <paramref name="memberUid"/> an order from itself, as if it had worked it out on its own. For tests;
-    ///         <see cref="UpdatesPaused"/> keeps it from being cleared again.
-    /// </summary>
-    internal void IssueOrder(EntityUid memberUid,
-        NpcOrderKind kind,
-        EntityCoordinates coordinates,
-        EntityUid? targetUid = null,
-        EntityUid? toolUid = null,
-        bool overCombat = false)
-    {
-        using var planOrders = GivePlanOrders(overCombat);
-        SetOrder(memberUid, memberUid, kind, coordinates, Angle.Zero, OrderRange, targetUid, _gameTiming.CurTime, toolUid: toolUid);
-    }
-
-    /// <summary>
-    ///     Gives <paramref name="memberUid"/> an order, and has it replan for it - unless it already has this one, in
-    ///         which case nothing changes, the order keeps its id, and whatever the member is doing about it carries on.
-    /// </summary>
-    private void SetOrder(EntityUid memberUid,
-        EntityUid issuerUid,
-        NpcOrderKind kind,
-        EntityCoordinates coordinates,
-        Angle facing,
-        float range,
-        EntityUid? targetUid,
-        TimeSpan now,
-        EntityUid? toolUid = null)
-    {
-        var orderComponent = EnsureComp<NpcOrderComponent>(memberUid);
-
-        if (orderComponent.Order is { } existing &&
-            existing.Kind == kind &&
-            existing.IssuerUid == issuerUid &&
-            existing.TargetUid == targetUid &&
-            existing.ToolUid == toolUid &&
-            existing.OverCombat == _givingPlanOrders &&
-            existing.Range == range && // how near is enough is part of the order: one told to come closer has to replan for it
-            Math.Abs(Angle.ShortestDistance(existing.Facing, facing).Degrees) < OrderTurnTolerance &&
-            existing.Coordinates.TryDistance(EntityManager, _transformSystem, coordinates, out var moved) &&
-            moved < OrderMoveTolerance)
-            return;
-
-        // Forcing a door on its way, the new order waits: it would end the move, the breach with it, and the move it gives
-        //      would likely start the same breach over - for good, on a search that keeps moving members on. Orders are
-        //      given again every update, so it gets this one once the door is open or the breach has failed. Taking cover
-        //      from a blast does not wait.
-        if (orderComponent.Order != null && kind != NpcOrderKind.TakeCover && _npcDoorSystem.IsBreachingOnTheWay(memberUid))
-            return;
-
-        orderComponent.Order = new NpcOrder(++_lastOrderId, kind, issuerUid, coordinates, facing, range, targetUid, now, toolUid, _givingPlanOrders);
-        _npcSensorSystem.RequestReplan(memberUid);
-    }
-
-    /// <summary>
-    ///     Holding a spot on purpose: once there, a member told to watch from it, wait outside a room, force a door or hold
-    ///         the area stays put until the hunt moves it on. One that never got there is not holding anything.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnGetDeliberateHold(Entity<NpcOrderComponent> entity, ref NpcGetDeliberateHoldEvent args)
-    {
-        if (args.Holding ||
-            entity.Comp.Order is not { } order ||
-            order.Kind is not (NpcOrderKind.Watch or NpcOrderKind.Stage or NpcOrderKind.Breach or NpcOrderKind.HoldArea))
-            return;
-
-        args.Holding = order.Coordinates.TryDistance(EntityManager, _transformSystem, Transform(entity).Coordinates, out var distance) &&
-                       distance <= MathF.Max(order.Range, OrderRange) + HoldSlack;
-    }
-
-    /// <summary>
-    ///     How much further than an order's range a member can stand, in tiles, and still be holding its spot: pushed
-    ///         about by squadmates, or stopped just short.
-    /// </summary>
-    private const float HoldSlack = 1f;
-
-    private void ClearOrder(Entity<NpcOrderComponent> entity)
-    {
-        if (entity.Comp.Order == null)
-            return;
-
-        entity.Comp.Order = null;
-        _npcSensorSystem.RequestReplan(entity.Owner);
-    }
-
-    /// <summary>
-    ///     Clears every order <paramref name="issuerUid"/> gave to <paramref name="memberUids"/>.
-    /// </summary>
-    private void ClearOrders(EntityUid issuerUid, List<EntityUid> memberUids)
-    {
-        foreach (var memberUid in memberUids)
-        {
-            ClearOrder(memberUid, issuerUid);
-        }
-    }
-
-    private void ClearOrder(EntityUid memberUid, EntityUid issuerUid)
-    {
-        if (_orderQuery.TryComp(memberUid, out var orderComponent))
-            ClearOrder((memberUid, orderComponent), issuerUid);
-    }
-
-    private void ClearOrder(Entity<NpcOrderComponent> entity, EntityUid issuerUid)
-    {
-        if (entity.Comp.Order?.IssuerUid == issuerUid)
-            ClearOrder(entity);
-    }
-
-    /// <summary>
-    ///     Marks the orders given until it is disposed as ones for a plan (<see cref="NpcOrder.OverCombat"/>), or as ordinary ones
-    ///         with <paramref name="overCombat"/> false. Used with <c>using</c>, so the mark always comes off again.
-    /// </summary>
-    private PlanOrderScope GivePlanOrders(bool overCombat = true)
-    {
-        return new PlanOrderScope(this, overCombat);
-    }
-
-    private readonly ref struct PlanOrderScope
-    {
-        private readonly NpcSquadTacticsSystem _system;
-
-        public PlanOrderScope(NpcSquadTacticsSystem system, bool overCombat)
-        {
-            _system = system;
-            system._givingPlanOrders = overCombat;
-        }
-
-        public void Dispose()
-        {
-            _system._givingPlanOrders = false;
-        }
-    }
-
-    /// <summary>
-    ///     Tells <paramref name="memberUid"/> to stay where it stands, facing <paramref name="worldFacing"/>.
-    /// </summary>
-    private void OrderWatch(EntityUid memberUid, EntityUid issuerUid, Angle worldFacing, TimeSpan now)
-    {
-        var standCoordinates = _transformSystem.GetMoverCoordinates(memberUid);
-        SetOrder(memberUid, issuerUid, NpcOrderKind.Watch, standCoordinates, ToLocalFacing(standCoordinates, worldFacing), OrderRange, null, now);
-    }
-
-    /// <summary>
-    ///     Tells <paramref name="memberUid"/> to stay where it stands, facing <paramref name="target"/>. The angle is the plain
-    ///         one from the member: see the overload with a fallback for a target that may be on another map or on the spot.
-    /// </summary>
-    private void OrderWatchToward(EntityUid memberUid, EntityUid issuerUid, MapCoordinates target, TimeSpan now)
-    {
-        var facing = (target.Position - _transformSystem.GetMapCoordinates(memberUid).Position).ToWorldAngle();
-        OrderWatch(memberUid, issuerUid, facing, now);
-    }
-
-    /// <summary>
-    ///     The same, but facing <paramref name="fallback"/> if <paramref name="target"/> is on another map or on the spot
-    ///         (see <see cref="GetFacing"/>).
-    /// </summary>
-    private void OrderWatchToward(EntityUid memberUid, EntityUid issuerUid, MapCoordinates target, Angle fallback, TimeSpan now)
-    {
-        OrderWatch(memberUid, issuerUid, GetFacing(_transformSystem.GetMapCoordinates(memberUid), target, fallback), now);
-    }
-
-    /// <summary>
     ///     Sends <paramref name="memberUid"/> to the spot in front of its way in <paramref name="entrance"/> (or inside it with
     ///         <paramref name="useEntry"/>), facing into the room, with an order of <paramref name="kind"/>.
     /// </summary>
     private void OrderAtEntrance(EntityUid memberUid, EntityUid issuerUid, NpcHuntEntrance entrance, NpcOrderKind kind, bool useEntry, TimeSpan now)
     {
         var coordinates = useEntry ? entrance.EntryCoordinates : entrance.StageCoordinates;
-        SetOrder(memberUid, issuerUid, kind, coordinates, entrance.LocalFacing, OrderRange, null, now);
+        _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, kind, coordinates, entrance.LocalFacing, NpcSquadOrderSystem.OrderRange, null, now);
     }
 
     /// <summary>
@@ -647,33 +442,5 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
 
         OrderAtEntrance(memberUid, issuerUid, hunt.Entrances[staging.EntranceIndex], kind, useEntry, now);
         return true;
-    }
-
-    private bool HasOrder(EntityUid memberUid, NpcOrderKind kind)
-    {
-        return _orderQuery.TryComp(memberUid, out var orderComponent) && orderComponent.Order?.Kind == kind;
-    }
-
-    #endregion
-
-    /// <summary>
-    ///     <paramref name="worldFacing"/> as an order's facing: relative to whatever <paramref name="coordinates"/> are
-    ///         relative to - a grid, usually - so it still points the same way into the room after a moving grid turns.
-    /// </summary>
-    private Angle ToLocalFacing(EntityCoordinates coordinates, Angle worldFacing)
-    {
-        return TerminatingOrDeleted(coordinates.EntityId)
-            ? worldFacing
-            : worldFacing - _transformSystem.GetWorldRotation(coordinates.EntityId);
-    }
-
-    /// <summary>
-    ///     The world angle from <paramref name="from"/> to <paramref name="to"/>, or <paramref name="fallback"/> if they
-    ///         are on different maps or in the same spot.
-    /// </summary>
-    private Angle GetFacing(MapCoordinates from, MapCoordinates to, Angle fallback)
-    {
-        var direction = to.Position - from.Position;
-        return from.MapId != to.MapId || direction.LengthSquared() < 0.01f ? fallback : direction.ToWorldAngle();
     }
 }

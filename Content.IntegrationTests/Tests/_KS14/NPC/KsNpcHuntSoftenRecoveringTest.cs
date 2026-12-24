@@ -4,6 +4,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -74,6 +75,7 @@ public sealed class KsNpcHuntSoftenRecoveringTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var map = await Pair.CreateTestMap();
 
         EntityUid gridUid = default, firstUid = default, secondUid = default, thirdUid = default, targetUid = default, doorUid = default;
@@ -156,13 +158,13 @@ public sealed class KsNpcHuntSoftenRecoveringTest : GameTest
             if (recoveringByTheLanding)
             {
                 Assert.That(hunt.Phase, Is.Not.EqualTo(NpcHuntPhase.Soften), "no grenade goes in on top of a squadmate");
-                Assert.That(tacticsSystem.TryGetOrder(throwerUid, out var noThrow) && noThrow.Kind == NpcOrderKind.ThrowGrenade, Is.False);
+                Assert.That(orderSystem.TryGetOrder(throwerUid, out var noThrow) && noThrow.Kind == NpcOrderKind.ThrowGrenade, Is.False);
                 return;
             }
 
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Soften), "with everyone out of the blast, the grenade goes in ahead");
             Assert.That(hunt.SoftenAction, Is.EqualTo(NpcSquadAction.FragRoom));
-            Assert.That(tacticsSystem.TryGetOrder(throwerUid, out var order) && order.Kind == NpcOrderKind.ThrowGrenade,
+            Assert.That(orderSystem.TryGetOrder(throwerUid, out var order) && order.Kind == NpcOrderKind.ThrowGrenade,
                 "the one with the grenade should be told to throw it");
         });
     }

@@ -5,6 +5,7 @@ using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._KS14.NPC;
@@ -70,11 +71,6 @@ public sealed partial class NpcSquadTacticsSystem
     ///     How close to the hostile the search for a way to it has to get.
     /// </summary>
     private const float ProbeRange = 1.5f;
-
-    /// <summary>
-    ///     Whether the orders being given now are for a plan. Set around the hunt's own code, which gives them.
-    /// </summary>
-    private bool _givingPlanOrders;
 
     private readonly List<EntityUid> _combatContacts = new();
     private readonly List<EntityUid> _carried = new();
@@ -523,7 +519,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private bool RunPlanSteps(EntityUid issuerUid, NpcSquadPlan plan, NpcSquadTacticsSettings settings, TimeSpan now)
     {
-        using var planOrders = GivePlanOrders();
+        using var planOrders = _npcSquadOrderSystem.GivePlanOrders();
 
         for (var i = 0; i < NpcSquadGoap.MaxSteps; i++)
         {
@@ -666,7 +662,7 @@ public sealed partial class NpcSquadTacticsSystem
             TerminatingOrDeleted(plan.TargetUid))
             return;
 
-        OrderWatchToward(watcherUid, issuerUid, _transformSystem.GetMapCoordinates(plan.TargetUid), now);
+        _npcSquadOrderSystem.OrderWatchToward(watcherUid, issuerUid, _transformSystem.GetMapCoordinates(plan.TargetUid), now);
     }
 
     /// <summary>
@@ -733,7 +729,7 @@ public sealed partial class NpcSquadTacticsSystem
         {
             if (memberUid == toThrow.ThrowerUid && !holdTheThrow)
             {
-                SetOrder(memberUid, issuerUid, NpcOrderKind.ThrowGrenade, toThrow.Coordinates, Angle.Zero, OrderRange, null, now, toolUid: toThrow.GrenadeUid);
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.ThrowGrenade, toThrow.Coordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, null, now, toolUid: toThrow.GrenadeUid);
                 continue;
             }
 
@@ -852,7 +848,7 @@ public sealed partial class NpcSquadTacticsSystem
         foreach (var memberUid in _members)
         {
             if (chosen.Contains(memberUid))
-                SetOrder(memberUid, issuerUid, kind, Transform(memberUid).Coordinates, Angle.Zero, OrderRange, null, now);
+                _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, kind, Transform(memberUid).Coordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, null, now);
             else
                 HoldStagedMember(memberUid, issuerUid, plan.Hunt!, now);
         }
@@ -958,7 +954,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         foreach (var memberUid in _members)
         {
-            SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.TakeCover, threatCoordinates, Angle.Zero, settings.CoverOrderRange, null, now);
         }
 
         return false;
@@ -1026,11 +1022,11 @@ public sealed partial class NpcSquadTacticsSystem
         {
             if (!plan.Breakers.TryGetValue(memberUid, out var barrierUid))
             {
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, issuerUid);
                 continue;
             }
 
-            SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, Transform(barrierUid).Coordinates, Angle.Zero, OrderRange, barrierUid, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, Transform(barrierUid).Coordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, barrierUid, now);
         }
 
         return false;
@@ -1687,14 +1683,14 @@ public sealed partial class NpcSquadTacticsSystem
     {
         var targetMapCoordinates = _transformSystem.GetMapCoordinates(targetUid);
 
-        using var planOrders = GivePlanOrders();
+        using var planOrders = _npcSquadOrderSystem.GivePlanOrders();
 
         foreach (var memberUid in _members)
         {
             if (_npcRecoverySystem.IsRecovering(memberUid))
                 continue;
 
-            OrderWatchToward(memberUid, issuerUid, targetMapCoordinates, now);
+            _npcSquadOrderSystem.OrderWatchToward(memberUid, issuerUid, targetMapCoordinates, now);
         }
 
         return true;
@@ -1724,7 +1720,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <param name="holdOff">Whether it came to nothing: see <see cref="NpcSquadPlan.HoldsOff"/>.</param>
     private void EndPlan(EntityUid issuerUid, NpcSquadPlan plan, TimeSpan cooldown, TimeSpan now, string reason, bool holdOff = false)
     {
-        ClearOrders(issuerUid, _members);
+        _npcSquadOrderSystem.ClearOrders(issuerUid, _members);
         ReleaseCharge(plan);
 
         plan.State = NpcSquadPlanState.Cooldown;
