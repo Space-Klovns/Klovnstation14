@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Pair;
 using Robust.Client.Console;
 using Robust.Client.GameObjects;
 using Robust.Shared.Network;
@@ -33,9 +34,10 @@ public sealed class KsReconnectReleasesOldWorldTest : GameTest
         // Widgets and overlays that only look their systems up again when they next draw or update get the chance to.
         await Pair.RunTicksSync(30);
         // Not what this test is about, and the pair clears them on cleanup: engine leaks content cannot reach, see
-        //      TestPair.Klovn.SpriteLeak.cs and TestPair.Klovn.ParallelJobLeak.cs.
+        //      TestPair.Klovn.SpriteLeak.cs, TestPair.Klovn.ParallelJobLeak.cs and TestPair.Klovn.ContactArrayLeak.cs.
         await Pair.ReleaseLeakedClientSprites();
         await Pair.ReleaseIdleClientParallelJobs();
+        TestPair.ReleaseIdleContactArrays();
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
