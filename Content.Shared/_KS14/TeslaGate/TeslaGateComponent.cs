@@ -10,19 +10,19 @@ namespace Content.Shared._KS14.TeslaGate;
 /// <summary>
 ///     This is used for tesla gate and storing the time it has to / from the next pulse
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class TeslaGateComponent : Component
 {
     /// <summary>
     ///     When can the gate pulse again?
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), ViewVariables(VVAccess.ReadWrite)]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan NextPulse = TimeSpan.Zero;
 
     /// <summary>
     ///     Last time the gate turned on.
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), ViewVariables(VVAccess.ReadOnly)]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, ViewVariables(VVAccess.ReadOnly)]
     public TimeSpan LastShockTime = TimeSpan.Zero;
 
     [DataField]
