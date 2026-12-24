@@ -115,7 +115,12 @@ public sealed partial class GasCanisterSystem : SharedGasCanisterSystem
         if (entity.Comp.SafetyValveOpen)
         {
             var environment = _atmos.GetContainingMixture(entity.Owner, args.Grid, args.Map, false, true);
-            _atmos.FlowGas(entity.Comp.Air, environment, args.dt, ReleaseArea);
+            // KS14 start: FlowGas into the environment would drop the canister's fluid, which a tile cannot hold
+            /* _atmos.FlowGas(entity.Comp.Air, environment, args.dt, ReleaseArea); */
+            var ksPressureDelta = entity.Comp.Air.Pressure - (environment?.Pressure ?? 0f);
+            if (_atmos.FlowGas(entity.Comp.Air, ksPressureDelta, args.dt, ReleaseArea) is { } ksReleased)
+                _ksFluidmosTileSystem.MergeIntoAir(entity.Owner, environment, ksReleased);
+            // KS14 end
             if (entity.Comp.Air.Pressure < entity.Comp.SafetyPressure)
                 ToggleSafetyValve(entity, false);
         }
@@ -126,7 +131,7 @@ public sealed partial class GasCanisterSystem : SharedGasCanisterSystem
                 : CompOrNull<GasTankComponent>(entity.Comp.GasTankSlot.Item.Value)?.Air;
 
             // Only let gas flow one way!
-            _atmos.ReleaseGasTo(entity.Comp.Air, output, entity.Comp.ReleasePressure, ksThrottle: true /* KS14: added */);
+            _atmos.ReleaseGasTo(entity.Comp.Air, output, entity.Comp.ReleasePressure, ksThrottle: true /* KS14: added */, ksDeviceUid: entity.Owner /* KS14: added */);
         }
 
         // If last pressure is very close to the current pressure, do nothing.
