@@ -114,9 +114,9 @@ public sealed partial class NpcSquadTacticsSystem
     ///         its hands (a door on the way, or the charge itself). How long it has been at it says nothing: the way round can be
     ///         long, and slow through a door, and nearer each time is bound to get there.
     /// </summary>
-    private bool IsPlanterGettingThere(NpcSquadCharge charge, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool IsPlanterGettingThere(NpcSquadGroup group, NpcSquadCharge charge, NpcHunt hunt)
     {
-        RefreshChargeRoute(charge, hunt, now);
+        RefreshChargeRoute(charge, hunt, group.Now);
 
         var planterUid = charge.Pick.PlanterUid;
         var planterCoordinates = _transformSystem.GetMoverCoordinates(planterUid);
@@ -138,11 +138,11 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (progressed)
         {
-            charge.ProgressAt = now;
+            charge.ProgressAt = group.Now;
             charge.ProgressCoordinates = planterCoordinates;
         }
 
-        return now - charge.ProgressAt < settings.PlanChargeTimeout;
+        return group.Now - charge.ProgressAt < group.Settings.PlanChargeTimeout;
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         hands. Once it is there, that is how long it has to press it. Not a set time from when the charge went on: getting
     ///         there can be slow, past the rest of the squad, and an order to press it can wait on them being clear.
     /// </summary>
-    private bool IsPlanterGettingClear(NpcSquadCharge charge, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool IsPlanterGettingClear(NpcSquadGroup group, NpcSquadCharge charge)
     {
         var planterUid = charge.Pick.PlanterUid;
         var progressed = _activeDoAfterQuery.HasComp(planterUid);
@@ -164,9 +164,9 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         if (progressed)
-            charge.ProgressAt = now;
+            charge.ProgressAt = group.Now;
 
-        return now - charge.ProgressAt < settings.PlanChargeTimeout;
+        return group.Now - charge.ProgressAt < group.Settings.PlanChargeTimeout;
     }
 
     /// <summary>
@@ -245,7 +245,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         planter leads, and the rest go in through the hole after it.
     /// </summary>
     /// <param name="planterSteps">How far the planter has to go, from <see cref="TracePlanterRoute"/>.</param>
-    private void OrderChargeFollower(EntityUid memberUid, EntityUid issuerUid, NpcSquadCharge charge, NpcHunt hunt, int? planterSteps, TimeSpan now)
+    private void OrderChargeFollower(NpcSquadGroup group, EntityUid memberUid, NpcSquadCharge charge, NpcHunt hunt, int? planterSteps)
     {
         var site = charge.Pick.Site;
 
@@ -253,48 +253,48 @@ public sealed partial class NpcSquadTacticsSystem
         if (TryGetStepsToCharge(charge, memberUid, out var memberSteps, out var memberTile) &&
             (planterSteps is not { } leadSteps || memberSteps < leadSteps - LeadMargin))
         {
-            GiveWay(memberUid, issuerUid, charge, hunt, memberTile, memberSteps, now);
+            GiveWay(group, memberUid, charge, hunt, memberTile, memberSteps);
             return;
         }
 
         // Just out of the blast already.
         if (HasComeAlong(charge, memberUid))
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, GetFollowChargeRange(charge.Settings), null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, site.StandCoordinates, site.LocalFacing, GetFollowChargeRange(charge.Settings), null, group.Now);
             return;
         }
 
         // To the edge of the blast, on this one's side of it, once the planter is past that. Before then it is where the planter
         //      is going, and this one would be in its way again: until then, after the planter.
         if (planterSteps is { } planterLeft &&
-            TryGetFollowSpot(memberUid, issuerUid, charge, out var followCoordinates, out var followSteps) &&
+            TryGetFollowSpot(memberUid, group.IssuerUid, charge, out var followCoordinates, out var followSteps) &&
             followSteps > planterLeft + LeadMargin)
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, NpcSquadOrderSystem.OrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, followCoordinates, site.LocalFacing, NpcSquadOrderSystem.OrderRange, null, group.Now);
             return;
         }
 
-        TrailPlanter(memberUid, issuerUid, charge, now);
+        TrailPlanter(group, memberUid, charge);
     }
 
     /// <summary>
     ///     Sends <paramref name="memberUid"/> after the planter, to just behind where it is. Not again for every step it takes:
     ///         only once it is <see cref="TrailSlack"/> on from where this one was sent last.
     /// </summary>
-    private void TrailPlanter(EntityUid memberUid, EntityUid issuerUid, NpcSquadCharge charge, TimeSpan now)
+    private void TrailPlanter(NpcSquadGroup group, EntityUid memberUid, NpcSquadCharge charge)
     {
         var target = _transformSystem.GetMoverCoordinates(charge.Pick.PlanterUid);
 
         if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
             orderComponent.Order is { Kind: NpcOrderKind.Stage } order &&
-            order.IssuerUid == issuerUid &&
+            order.IssuerUid == group.IssuerUid &&
             order.Range == TrailRange &&
             NpcCoordinates.IsWithin(order.Coordinates, target, TrailSlack, EntityManager, _transformSystem))
         {
             target = order.Coordinates;
         }
 
-        _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, target, charge.Pick.Site.LocalFacing, TrailRange, null, now);
+        _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, target, charge.Pick.Site.LocalFacing, TrailRange, null, group.Now);
     }
 
     /// <summary>
@@ -302,31 +302,31 @@ public sealed partial class NpcSquadTacticsSystem
     ///         is walking. Never further on, where the planter is going. Where there is none, as in a corridor a tile wide, or
     ///         where it is off that way already, it stands still: the planter gets past one standing still.
     /// </summary>
-    private void GiveWay(EntityUid memberUid, EntityUid issuerUid, NpcSquadCharge charge, NpcHunt hunt, Vector2i memberTile, int memberSteps, TimeSpan now)
+    private void GiveWay(NpcSquadGroup group, EntityUid memberUid, NpcSquadCharge charge, NpcHunt hunt, Vector2i memberTile, int memberSteps)
     {
         var site = charge.Pick.Site;
 
-        if (_planterRoute.Contains(memberTile) && TryGetAsideTile(charge, memberTile, memberSteps, out var asideTile))
+        if (_planterRoute.Contains(memberTile) && TryGetAsideTile(group, charge, memberTile, memberSteps, out var asideTile))
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Stage, GetTileCoordinates(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, GetTileCoordinates(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, group.Now);
             return;
         }
 
         // Stepping aside already: it carries on, rather than be told to stand still half way.
         if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
             orderComponent.Order is { Kind: NpcOrderKind.Stage, Range: AsideOrderRange } order &&
-            order.IssuerUid == issuerUid &&
+            order.IssuerUid == group.IssuerUid &&
             !NpcCoordinates.IsWithin(_transformSystem.GetMoverCoordinates(memberUid), order.Coordinates, AsideOrderRange, EntityManager, _transformSystem))
             return;
 
-        HoldStill(memberUid, issuerUid, site.Tile, hunt, now);
+        HoldStill(group, memberUid, site.Tile, hunt);
     }
 
     /// <summary>
     ///     A tile next to <paramref name="memberTile"/> off the planter's way, that nobody is on: to the side, or else back the
     ///         way the planter is coming.
     /// </summary>
-    private bool TryGetAsideTile(NpcSquadCharge charge, Vector2i memberTile, int memberSteps, out Vector2i asideTile)
+    private bool TryGetAsideTile(NpcSquadGroup group, NpcSquadCharge charge, Vector2i memberTile, int memberSteps, out Vector2i asideTile)
     {
         asideTile = default;
 
@@ -341,7 +341,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (_planterRoute.Contains(tile) ||
                 !charge.RouteSteps.TryGetValue(tile, out var steps) ||
                 steps < memberSteps ||
-                IsAnyMemberOn(grid, tile))
+                IsAnyMemberOn(group, grid, tile))
                 continue;
 
             aside.Offer(tile, steps - memberSteps);

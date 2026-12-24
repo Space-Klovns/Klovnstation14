@@ -28,10 +28,10 @@ public sealed partial class NpcSquadTacticsSystem
     ///         to be, and what the last of them to see it made of it.
     /// </summary>
     /// <remarks>
-    ///     Of the group being updated (<see cref="GetEveryMember"/>): only means anything inside that group's update.
+    ///     Of the group being updated (<see cref="NpcSquadGroup.GetEveryMember"/>): only means anything inside that group's update.
     /// </remarks>
     /// <returns>Whether any member knows anything of it.</returns>
-    public bool TryGetSquadBelief(EntityUid targetUid, out NpcContactTraits traits, out EntityCoordinates believedCoordinates)
+    public bool TryGetSquadBelief(NpcSquadGroup group, EntityUid targetUid, out NpcContactTraits traits, out EntityCoordinates believedCoordinates)
     {
         traits = NpcContactTraits.None;
         believedCoordinates = default;
@@ -41,7 +41,7 @@ public sealed partial class NpcSquadTacticsSystem
         var latestTraitsSeen = TimeSpan.MinValue;
         EntityUid? latestObserverUid = null;
 
-        foreach (var memberUid in GetEveryMember())
+        foreach (var memberUid in group.GetEveryMember())
         {
             if (!_npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact))
                 continue;
@@ -87,9 +87,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     What a hunt's softening goes by: the squad's belief, or nothing for a hostile nobody knows anything of.
     /// </summary>
-    private NpcSofteningTarget GetBelievedSofteningTarget(NpcHunt hunt)
+    private NpcSofteningTarget GetBelievedSofteningTarget(NpcSquadGroup group, NpcHunt hunt)
     {
-        return hunt.TargetUid is { } targetUid && TryGetSquadBelief(targetUid, out var traits, out var believedCoordinates)
+        return hunt.TargetUid is { } targetUid && TryGetSquadBelief(group, targetUid, out var traits, out var believedCoordinates)
             ? new NpcSofteningTarget(believedCoordinates, traits)
             : default;
     }
@@ -100,10 +100,10 @@ public sealed partial class NpcSquadTacticsSystem
     ///         is what a plan would pick, at the same costs. Only once a hunt.
     /// </summary>
     /// <returns>Whether it started.</returns>
-    private bool TryStartSoften(NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool TryStartSoften(NpcSquadGroup group, NpcHunt hunt)
     {
-        if (!settings.Planning ||
-            !settings.HuntSoftening ||
+        if (!group.Settings.Planning ||
+            !group.Settings.HuntSoftening ||
             hunt.SoftenTried ||
             hunt.TargetUid is not { } targetUid ||
             hunt.StagedMembers.Count == 0)
@@ -111,7 +111,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         hunt.SoftenTried = true;
 
-        if (!TryGetSquadBelief(targetUid, out var traits, out var believedCoordinates) ||
+        if (!TryGetSquadBelief(group, targetUid, out var traits, out var believedCoordinates) ||
             (traits & NpcContactTraits.Armed) == 0x0 ||
             !IsBelievedInRoom(hunt, believedCoordinates) ||
             (GetWayInFacts(hunt) & NpcSquadFact.ThrowLine) == 0x0)
@@ -120,18 +120,18 @@ public sealed partial class NpcSquadTacticsSystem
         var plan = new NpcSquadPlan
         {
             TargetUid = targetUid,
-            StartedAt = now,
-            StepStartedAt = now,
+            StartedAt = group.Now,
+            StepStartedAt = group.Now,
             State = NpcSquadPlanState.Running,
             Hunt = hunt,
-            MemberCount = _members.Count,
+            MemberCount = group.Members.Count,
             Reason = "softening the room",
         };
 
         hunt.Soften = plan;
-        FindThrowers(plan, settings, new NpcSofteningTarget(believedCoordinates, traits));
+        FindThrowers(group, plan, group.Settings, new NpcSofteningTarget(believedCoordinates, traits));
 
-        if (PickSoftener(plan, settings) is not { } action)
+        if (PickSoftener(plan, group.Settings) is not { } action)
         {
             hunt.Soften = null;
             return false;
@@ -139,7 +139,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         hunt.SoftenAction = action;
         hunt.SoftenGaveUp = false;
-        SetPhase(hunt, NpcHuntPhase.Soften, now);
+        SetPhase(hunt, NpcHuntPhase.Soften, group.Now);
         return true;
     }
 
@@ -181,22 +181,22 @@ public sealed partial class NpcSquadTacticsSystem
     ///         nothing: either way, they go in.
     /// </summary>
     /// <returns>Whether to go on to the next phase in the same update.</returns>
-    private bool UpdateSoften(EntityUid issuerUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool UpdateSoften(NpcSquadGroup group, NpcHunt hunt)
     {
         var plan = hunt.Soften!;
 
         bool done;
         using (_npcSquadOrderSystem.GivePlanOrders())
         {
-            done = RunThrow(issuerUid, plan, hunt.SoftenAction, settings, now);
+            done = RunThrow(group, plan, hunt.SoftenAction);
         }
 
-        if (!done && !hunt.SoftenGaveUp && now - hunt.PhaseStartedAt < GetSoftenTimeLimit(settings))
+        if (!done && !hunt.SoftenGaveUp && group.Now - hunt.PhaseStartedAt < GetSoftenTimeLimit(group.Settings))
             return false;
 
         hunt.Softened |= plan.ThrownAt != null;
         hunt.Soften = null;
-        SetPhase(hunt, NpcHuntPhase.Entry, now);
+        SetPhase(hunt, NpcHuntPhase.Entry, group.Now);
         return true;
     }
 }

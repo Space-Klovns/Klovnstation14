@@ -51,7 +51,7 @@ public sealed partial class NpcSquadTacticsSystem
     private readonly NpcSightField _coverageSightField = new();
 
     /// <summary>
-    ///     What each member can see from where it stands, by its index in <see cref="_members"/>, for
+    ///     What each member can see from where it stands, by its index in <see cref="NpcSquadGroup.Members"/>, for
     ///         <see cref="NpcSquadTacticsSettings.SearchCohesion"/>. Grown as needed and reused.
     /// </summary>
     private readonly List<NpcSightField> _cohesionSightFields = new();
@@ -62,57 +62,57 @@ public sealed partial class NpcSquadTacticsSystem
     ///     The watch is over and the hostile has not shown itself: work out where it went - which room, and the ways
     ///         into it - and what in there needs checking, then either stack up outside or go straight in.
     /// </summary>
-    private void PrepareSearch(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void PrepareSearch(NpcSquadGroup group, NpcHunt hunt)
     {
-        var walkerUid = GetWalker(leaderUid);
-        var grid = PrepareRoom(leaderUid, hunt, settings);
+        var walkerUid = GetWalker(group, group.LeaderUid);
+        var grid = PrepareRoom(group, hunt);
 
         // Nothing leads from there to here, through any door. Searching would send someone towards it to get nowhere, then
         //      have it stand there unable to plan a way, with nobody else doing anything at all.
-        if (TryPrepareSealedRoom(hunt, walkerUid, hunt.PredictedCoordinates))
+        if (TryPrepareSealedRoom(group, hunt, walkerUid, hunt.PredictedCoordinates))
         {
             hunt.Entrances.Clear();
-            ExhaustShutOut(leaderUid, hunt, settings, now);
+            ExhaustShutOut(group, group.LeaderUid, hunt);
             return;
         }
 
         // Or it is they who are walled in, and every spot to search is somewhere they would only walk into a wall trying to get to.
-        if (IsSealedIn(walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(hunt)))
+        if (IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(group, hunt)))
         {
             SealIn(hunt, walkerUid);
-            ExhaustShutOut(leaderUid, hunt, settings, now);
+            ExhaustShutOut(group, group.LeaderUid, hunt);
             return;
         }
 
-        BuildSearchPoints(walkerUid, hunt, grid, settings);
+        BuildSearchPoints(group, walkerUid, hunt, grid);
 
-        var anyoneInside = AnyoneInRoom(hunt);
+        var anyoneInside = AnyoneInRoom(group, hunt);
 
         // Stacking up is for a team going into a room they are not in yet. Anyone already inside, or anyone on their
         //      own, just starts looking.
         // A room every way into is shut to all of them - no access, nothing to force it with - is not getting
         //      searched: they hold outside it and give up.
-        if (!anyoneInside && hunt.Entrances.Count > 0 && !CanAnyoneGetIn(hunt))
+        if (!anyoneInside && hunt.Entrances.Count > 0 && !CanAnyoneGetIn(group, hunt))
         {
-            ExhaustShutOut(leaderUid, hunt, settings, now);
+            ExhaustShutOut(group, group.LeaderUid, hunt);
             return;
         }
 
-        if (settings.CanStackUp && _members.Count >= settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
+        if (group.Settings.CanStackUp && group.Members.Count >= group.Settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
         {
-            SetPhase(hunt, NpcHuntPhase.Stage, now);
-            AssignEntrances(hunt, settings);
+            SetPhase(hunt, NpcHuntPhase.Stage, group.Now);
+            AssignEntrances(group, hunt);
 
             if (hunt.StagedMembers.Count > 0)
                 return;
         }
 
-        SetPhase(hunt, NpcHuntPhase.Search, now);
+        SetPhase(hunt, NpcHuntPhase.Search, group.Now);
     }
 
-    private bool AnyoneInRoom(NpcHunt hunt)
+    private bool AnyoneInRoom(NpcSquadGroup group, NpcHunt hunt)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (IsInRoom(hunt, memberUid))
                 return true;
@@ -124,9 +124,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Works out which room the hostile is in and the ways into it. Returns the grid it is on, if there is a room.
     /// </summary>
-    private Entity<MapGridComponent>? PrepareRoom(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings)
+    private Entity<MapGridComponent>? PrepareRoom(NpcSquadGroup group, NpcHunt hunt)
     {
-        var walkerUid = GetWalker(leaderUid);
+        var walkerUid = GetWalker(group, group.LeaderUid);
         var walkerCoordinates = Transform(walkerUid).Coordinates;
         var coverSettings = _squadMemberQuery.TryComp(walkerUid, out var squadMemberComponent) ? squadMemberComponent.Cover : new NpcSquadCoverSettings();
 
@@ -147,10 +147,10 @@ public sealed partial class NpcSquadTacticsSystem
             {
                 hunt.ThresholdTiles.UnionWith(threshold.Tiles);
 
-                var stagePosition = threshold.Center - threshold.InwardNormal * settings.StageDistance;
+                var stagePosition = threshold.Center - threshold.InwardNormal * group.Settings.StageDistance;
                 hunt.Entrances.Add(new NpcHuntEntrance(
                     new EntityCoordinates(room.GridUid, stagePosition),
-                    new EntityCoordinates(room.GridUid, threshold.Center + threshold.InwardNormal * settings.EntryDepth),
+                    new EntityCoordinates(room.GridUid, threshold.Center + threshold.InwardNormal * group.Settings.EntryDepth),
                     _mapSystem.TileIndicesFor(grid.Value, new EntityCoordinates(room.GridUid, stagePosition)),
                     threshold.InwardNormal.ToWorldAngle(),
                     FindDoor(grid.Value, threshold.Tiles)));
@@ -195,9 +195,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether any member can get through any way in - by hand, or forcing it with what it carries.
     /// </summary>
-    private bool CanAnyoneGetIn(NpcHunt hunt)
+    private bool CanAnyoneGetIn(NpcSquadGroup group, NpcHunt hunt)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             foreach (var entrance in hunt.Entrances)
             {
@@ -272,13 +272,13 @@ public sealed partial class NpcSquadTacticsSystem
     ///         closed locker it could have got into, then where it should be by now and where it was last seen. The rest
     ///         of the room is swept.
     /// </summary>
-    private void BuildSearchPoints(EntityUid walkerUid, NpcHunt hunt, Entity<MapGridComponent>? grid, NpcSquadTacticsSettings settings)
+    private void BuildSearchPoints(NpcSquadGroup group, EntityUid walkerUid, NpcHunt hunt, Entity<MapGridComponent>? grid)
     {
         var lastKnownMapCoordinates = _transformSystem.ToMapCoordinates(hunt.LastKnownCoordinates);
         var predictedMapCoordinates = _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates);
 
         // Lockers a member saw it get into, or vanish beside.
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (hunt.TargetUid is { } targetUid &&
                 _npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) &&
@@ -287,7 +287,7 @@ public sealed partial class NpcSquadTacticsSystem
                 AddLockerPoint(hunt, believedStorageUid);
         }
 
-        GetSearchArea(hunt, grid, settings, predictedMapCoordinates, out var searchCenter, out var searchRadius);
+        GetSearchArea(hunt, grid, group.Settings, predictedMapCoordinates, out var searchCenter, out var searchRadius);
 
         _lockers.Clear();
         AddHidingPlaces(_nearbyStorages,
@@ -300,7 +300,7 @@ public sealed partial class NpcSquadTacticsSystem
             storage => !storage.Comp.Open && _entityStorageSystem.CanOpen(walkerUid, storage.Owner, silent: true));
 
         // Disposal units anyone could tell something might be in: lit up full, or with no power to light up at all.
-        if (settings.SearchOccupiedDisposals || settings.SearchUnpoweredDisposals)
+        if (group.Settings.SearchOccupiedDisposals || group.Settings.SearchUnpoweredDisposals)
         {
             AddHidingPlaces(_nearbyDisposals,
                 NpcSearchPointKind.Disposal,
@@ -309,7 +309,7 @@ public sealed partial class NpcSquadTacticsSystem
                 searchCenter,
                 searchRadius,
                 lastKnownMapCoordinates,
-                disposal => IsDisposalWorthSearching(disposal, settings));
+                disposal => IsDisposalWorthSearching(disposal, group.Settings));
         }
 
         _lockers.Sort((a, b) => a.DistanceSquared.CompareTo(b.DistanceSquared));
@@ -321,8 +321,8 @@ public sealed partial class NpcSquadTacticsSystem
         AddSpotPoint(hunt, NpcSearchPointKind.Predicted, hunt.PredictedCoordinates);
         AddSpotPoint(hunt, NpcSearchPointKind.LastKnown, hunt.LastKnownCoordinates);
 
-        if (hunt.SearchPoints.Count > settings.MaxSearchPoints)
-            hunt.SearchPoints.RemoveRange(settings.MaxSearchPoints, hunt.SearchPoints.Count - settings.MaxSearchPoints);
+        if (hunt.SearchPoints.Count > group.Settings.MaxSearchPoints)
+            hunt.SearchPoints.RemoveRange(group.Settings.MaxSearchPoints, hunt.SearchPoints.Count - group.Settings.MaxSearchPoints);
     }
 
     /// <summary>
@@ -418,7 +418,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         Worked out in the grid's own frame, then put into the world with the grid's current transform, so it is
     ///         right on a moving grid too.
     /// </summary>
-    private void UpdateCoverage(NpcHunt hunt, NpcSquadTacticsSettings settings)
+    private void UpdateCoverage(NpcSquadGroup group, NpcHunt hunt)
     {
         if (hunt.UnseenTiles.Count == 0 ||
             !_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
@@ -426,18 +426,18 @@ public sealed partial class NpcSquadTacticsSystem
 
         var gridUid = grid.Owner;
         var (_, _, worldMatrix, invWorldMatrix) = _transformSystem.GetWorldPositionRotationMatrixWithInv(gridUid);
-        var clearRangeSquared = settings.ClearRange * settings.ClearRange;
+        var clearRangeSquared = group.Settings.ClearRange * group.Settings.ClearRange;
 
         _newlySeenTiles.Clear();
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
             var memberLocalPosition = Vector2.Transform(memberMapCoordinates.Position, invWorldMatrix);
 
             // One gathering of what could block the member's sight, then a few tests a tile, rather than a tile walk
             //      a tile: the same answers, for a fraction of the work over a room.
-            _npcLineOfSightSystem.BuildSightField(memberMapCoordinates, settings.ClearRange, _coverageSightField);
+            _npcLineOfSightSystem.BuildSightField(memberMapCoordinates, group.Settings.ClearRange, _coverageSightField);
 
             foreach (var tile in hunt.UnseenTiles)
             {
@@ -471,30 +471,30 @@ public sealed partial class NpcSquadTacticsSystem
     ///         member has seen from close enough counts as checked, so most of a room is searched just by walking into
     ///         it. Nothing left to check means the hostile is not here. Returns whether the search is over.
     /// </summary>
-    private bool UpdateSearch(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool UpdateSearch(NpcSquadGroup group, NpcHunt hunt)
     {
-        var pointsLeft = RefreshSearchPoints(hunt, settings, now);
+        var pointsLeft = RefreshSearchPoints(group, hunt);
 
-        UpdateSweeps(hunt, settings, now);
+        UpdateSweeps(group, hunt);
 
-        if (!pointsLeft && GetCoverage(hunt) >= settings.SearchCoverage)
+        if (!pointsLeft && GetCoverage(hunt) >= group.Settings.SearchCoverage)
         {
-            Exhaust(leaderUid, hunt, now);
+            Exhaust(group, group.LeaderUid, hunt);
             return true;
         }
 
-        AssignSearchPoints(hunt, now);
-        AssignSweeps(hunt, settings, now);
+        AssignSearchPoints(group, hunt);
+        AssignSweeps(group, hunt);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
-            OrderSearcher(memberUid, issuerUid, hunt, settings, now);
+            OrderSearcher(group, memberUid, hunt);
 
             // A charge going on a locker (NpcSquadTacticsSystem.Lockers.cs): the search is on hold, and the blast gives everyone
             //      their orders from now, those already told to search included.
             if (hunt.Phase == NpcHuntPhase.Blast)
             {
-                UpdateBlast(issuerUid, leaderUid, hunt, settings, now);
+                UpdateBlast(group, hunt);
                 return false;
             }
         }
@@ -506,7 +506,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Marks the search points that are done - checked, or given up on - and lets go of the ones whose member is gone or
     ///         has run out of time on them. Returns whether any point is left to check.
     /// </summary>
-    private bool RefreshSearchPoints(NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool RefreshSearchPoints(NpcSquadGroup group, NpcHunt hunt)
     {
         var pointsLeft = false;
 
@@ -515,16 +515,16 @@ public sealed partial class NpcSquadTacticsSystem
             if (point.Cleared)
                 continue;
 
-            if (point.AssigneeUid is { } assigneeUid && (!_members.Contains(assigneeUid) || now - point.AssignedAt >= settings.SearchPointTimeout))
+            if (point.AssigneeUid is { } assigneeUid && (!group.Members.Contains(assigneeUid) || group.Now - point.AssignedAt >= group.Settings.SearchPointTimeout))
             {
                 // Gone, or could not get there: either way, nobody is checking it any more. A member that ran out of
                 //      time on it is not sent back.
                 point.AssigneeUid = null;
-                point.Cleared = _members.Contains(assigneeUid);
+                point.Cleared = group.Members.Contains(assigneeUid);
             }
 
             if (!point.Cleared)
-                point.Cleared = IsSearched(point, settings, mustReach: IsDisturbanceSpot(hunt, point));
+                point.Cleared = IsSearched(group, point, mustReach: IsDisturbanceSpot(hunt, point));
 
             if (point.Cleared)
             {
@@ -542,46 +542,46 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Tells one member what to search: the spot it was given, else the tile it is sweeping towards, else - with nothing
     ///         left for it - to help look or to keep an eye on the room.
     /// </summary>
-    private void OrderSearcher(EntityUid memberUid, EntityUid issuerUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void OrderSearcher(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt)
     {
         if (TryGetAssignedPoint(hunt, memberUid, out var point))
         {
             // A locker it is believed to be in that nobody can open is shot open instead: see NpcSquadTacticsSystem.Lockers.cs.
-            if (TryOrderLockerBreak(memberUid, issuerUid, hunt, point, settings, now))
+            if (TryOrderLockerBreak(group, memberUid, hunt, point))
                 return;
 
             _npcSquadOrderSystem.SetOrder(memberUid,
-                issuerUid,
+                group.IssuerUid,
                 NpcOrderKind.Search,
                 point.Coordinates,
                 Angle.Zero,
                 point.StorageUid == null ? NpcSquadOrderSystem.OrderRange : LockerOrderRange,
                 point.StorageUid,
-                now);
+                group.Now);
             return;
         }
 
         if (hunt.Sweeps.TryGetValue(memberUid, out var sweep) && hunt.GridUid is { } gridUid)
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Search, GetTileCoordinates(gridUid, sweep.Tile), Angle.Zero, NpcSquadOrderSystem.OrderRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Search, GetTileCoordinates(gridUid, sweep.Tile), Angle.Zero, NpcSquadOrderSystem.OrderRange, null, group.Now);
             return;
         }
 
         // Nothing left for it, and nowhere it could keep an eye on things from: still back where it heard the noise,
         //      with the search begun at once - out in the open, with no room to stack up on. It comes up to help look.
         //      Watching from back there watched nothing, and left one member to search alone with the rest stood about.
-        if (!CanWatchSearch(hunt, memberUid, settings))
+        if (!CanWatchSearch(hunt, memberUid, group.Settings))
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, settings.HoldAreaRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Search, hunt.PredictedCoordinates, Angle.Zero, group.Settings.HoldAreaRange, null, group.Now);
             return;
         }
 
         // Nothing left for it: keep an eye on the room while the others finish.
         _npcSquadOrderSystem.OrderWatchToward(memberUid,
-            issuerUid,
+            group.IssuerUid,
             _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates),
             _transformSystem.GetWorldRotation(memberUid),
-            now);
+            group.Now);
     }
 
     /// <summary>
@@ -625,7 +625,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether any member has had a good look at <paramref name="point"/>, or with <paramref name="mustReach"/>, has got to it.
     /// </summary>
-    private bool IsSearched(NpcHuntSearchPoint point, NpcSquadTacticsSettings settings, bool mustReach = false)
+    private bool IsSearched(NpcSquadGroup group, NpcHuntSearchPoint point, bool mustReach = false)
     {
         // No seeing into one: searched once a member has emptied it, or it is gone.
         if (point.Kind == NpcSearchPointKind.Disposal)
@@ -647,14 +647,14 @@ public sealed partial class NpcSquadTacticsSystem
 
         var pointMapCoordinates = _transformSystem.ToMapCoordinates(point.Coordinates);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
 
             if (mustReach
                     ? memberMapCoordinates.MapId == pointMapCoordinates.MapId &&
                       (pointMapCoordinates.Position - memberMapCoordinates.Position).Length() <= NpcSquadOrderSystem.OrderRange + SearchReachSlack
-                    : SeesClearly(memberMapCoordinates, pointMapCoordinates, settings))
+                    : SeesClearly(memberMapCoordinates, pointMapCoordinates, group.Settings))
                 return true;
         }
 
@@ -664,11 +664,11 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Hands each spot nobody is checking, most likely first, to the nearest member not checking anything.
     /// </summary>
-    private void AssignSearchPoints(NpcHunt hunt, TimeSpan now)
+    private void AssignSearchPoints(NpcSquadGroup group, NpcHunt hunt)
     {
         _freeMembers.Clear();
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!TryGetAssignedPoint(hunt, memberUid, out _))
                 _freeMembers.Add(memberUid);
@@ -697,7 +697,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             point.AssigneeUid = _freeMembers[bestIndex];
-            point.AssignedAt = now;
+            point.AssignedAt = group.Now;
             hunt.Sweeps.Remove(_freeMembers[bestIndex]);
             _freeMembers.RemoveAt(bestIndex);
         }
@@ -707,19 +707,19 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Drops sweeps that are done - the tile has been seen - and gives up on ones that are taking too long, which
     ///         most likely means the tile cannot be got to.
     /// </summary>
-    private void UpdateSweeps(NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void UpdateSweeps(NpcSquadGroup group, NpcHunt hunt)
     {
         _freeMembers.Clear();
 
         foreach (var (memberUid, sweep) in hunt.Sweeps)
         {
-            if (!_members.Contains(memberUid) || !hunt.UnseenTiles.Contains(sweep.Tile))
+            if (!group.Members.Contains(memberUid) || !hunt.UnseenTiles.Contains(sweep.Tile))
             {
                 _freeMembers.Add(memberUid);
                 continue;
             }
 
-            if (now - sweep.AssignedAt < settings.SearchPointTimeout)
+            if (group.Now - sweep.AssignedAt < group.Settings.SearchPointTimeout)
                 continue;
 
             hunt.UnseenTiles.Remove(sweep.Tile);
@@ -737,7 +737,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         others are sweeping towards where it can. With <see cref="NpcSquadTacticsSettings.SearchCohesion"/>, a
     ///         tile no squadmate can see counts as that much further, so they sweep in sight of each other.
     /// </summary>
-    private void AssignSweeps(NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void AssignSweeps(NpcSquadGroup group, NpcHunt hunt)
     {
         if (hunt.UnseenTiles.Count == 0 ||
             !_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
@@ -745,19 +745,19 @@ public sealed partial class NpcSquadTacticsSystem
 
         var gridUid = grid.Owner;
         var (_, _, worldMatrix, invWorldMatrix) = _transformSystem.GetWorldPositionRotationMatrixWithInv(gridUid);
-        var cohesive = settings.SearchCohesion > 0f && _members.Count > 1;
+        var cohesive = group.Settings.SearchCohesion > 0f && group.Members.Count > 1;
         var cohesionFieldsBuilt = false;
 
-        for (var memberIndex = 0; memberIndex < _members.Count; memberIndex++)
+        for (var memberIndex = 0; memberIndex < group.Members.Count; memberIndex++)
         {
-            var memberUid = _members[memberIndex];
+            var memberUid = group.Members[memberIndex];
             if (hunt.Sweeps.ContainsKey(memberUid) || TryGetAssignedPoint(hunt, memberUid, out _))
                 continue;
 
             // Only once some member needs a sweep, and then once for all of them.
             if (cohesive && !cohesionFieldsBuilt)
             {
-                BuildCohesionSightFields(settings);
+                BuildCohesionSightFields(group);
                 cohesionFieldsBuilt = true;
             }
 
@@ -776,8 +776,8 @@ public sealed partial class NpcSquadTacticsSystem
                 if (cohesive)
                 {
                     var tileMapCoordinates = new MapCoordinates(Vector2.Transform(tilePosition, worldMatrix), memberMapCoordinates.MapId);
-                    if (!InSquadmatesSight(memberIndex, tileMapCoordinates))
-                        distance += settings.SearchCohesion;
+                    if (!InSquadmatesSight(group, memberIndex, tileMapCoordinates))
+                        distance += group.Settings.SearchCohesion;
                 }
 
                 if (IsNearOtherSweep(hunt, grid, tilePosition))
@@ -799,7 +799,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             if ((best ?? bestCrowded) is { } chosen)
-                hunt.Sweeps[memberUid] = new NpcHuntSweep(chosen, now);
+                hunt.Sweeps[memberUid] = new NpcHuntSweep(chosen, group.Now);
         }
     }
 
@@ -807,16 +807,16 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Fills <see cref="_cohesionSightFields"/>: what each member can see, out to
     ///         <see cref="NpcSquadTacticsSettings.SearchCohesionRange"/>.
     /// </summary>
-    private void BuildCohesionSightFields(NpcSquadTacticsSettings settings)
+    private void BuildCohesionSightFields(NpcSquadGroup group)
     {
-        while (_cohesionSightFields.Count < _members.Count)
+        while (_cohesionSightFields.Count < group.Members.Count)
         {
             _cohesionSightFields.Add(new NpcSightField());
         }
 
-        for (var i = 0; i < _members.Count; i++)
+        for (var i = 0; i < group.Members.Count; i++)
         {
-            _npcLineOfSightSystem.BuildSightField(_transformSystem.GetMapCoordinates(_members[i]), settings.SearchCohesionRange, _cohesionSightFields[i]);
+            _npcLineOfSightSystem.BuildSightField(_transformSystem.GetMapCoordinates(group.Members[i]), group.Settings.SearchCohesionRange, _cohesionSightFields[i]);
         }
     }
 
@@ -824,9 +824,9 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Whether any member but the one at <paramref name="memberIndex"/> can see <paramref name="coordinates"/>, as
     ///         <see cref="BuildCohesionSightFields"/> last worked out.
     /// </summary>
-    private bool InSquadmatesSight(int memberIndex, MapCoordinates coordinates)
+    private bool InSquadmatesSight(NpcSquadGroup group, int memberIndex, MapCoordinates coordinates)
     {
-        for (var i = 0; i < _members.Count; i++)
+        for (var i = 0; i < group.Members.Count; i++)
         {
             if (i != memberIndex && _npcLineOfSightSystem.InLineOfSight(_cohesionSightFields[i], coordinates))
                 return true;

@@ -79,15 +79,9 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     private TimeSpan _nextUpdate;
 
     /// <summary>
-    ///     The members of the group being updated: a squad's, or one NPC on its own.
+    ///     The group being updated. Handed down to everything that works on it, and never read from here.
     /// </summary>
-    private readonly List<EntityUid> _members = new();
-
-    /// <summary>
-    ///     Members of the group being updated that a plan has left out of <see cref="_members"/> while their meds work. Still
-    ///         standing where they were, so still in the way of a grenade.
-    /// </summary>
-    private readonly List<EntityUid> _recovering = new();
+    private readonly NpcSquadGroup _group = new();
 
     /// <summary>
     ///     Stops the periodic update, so a test can give orders by hand without them being taken straight back.
@@ -128,8 +122,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         var squadEnumerator = EntityQueryEnumerator<NpcSquadComponent>();
         while (squadEnumerator.MoveNext(out var squadUid, out var squadComponent))
         {
-            _members.Clear();
-            _recovering.Clear();
+            _group.Clear();
 
             foreach (var memberUid in squadComponent.Members)
             {
@@ -141,18 +134,19 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
                 DropPlan(memberUid);
 
                 if (_perceptionQuery.HasComp(memberUid) && _mobStateSystem.IsAlive(memberUid))
-                    _members.Add(memberUid);
+                    _group.Members.Add(memberUid);
             }
 
             if (!_npcSquadSystem.TryGetLeader((squadUid, squadComponent), out var leader) ||
-                _members.Count == 0)
+                _group.Members.Count == 0)
             {
-                _npcSquadOrderSystem.ClearOrders(squadUid, _members);
+                _npcSquadOrderSystem.ClearOrders(squadUid, _group.Members);
                 DropPlan(squadUid);
                 continue;
             }
 
-            UpdateGroup(squadUid, leader.Owner, leader.Comp.Tactics, now);
+            _group.SetOwner(squadUid, leader.Owner, leader.Comp.Tactics, now);
+            UpdateGroup(_group);
         }
 
         var lonerEnumerator = EntityQueryEnumerator<NpcSquadMemberComponent, NpcPerceptionComponent, ActiveNPCComponent>();
@@ -161,73 +155,70 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
             if (squadMemberComponent.Squad != null || !_mobStateSystem.IsAlive(uid))
                 continue;
 
-            _members.Clear();
-            _recovering.Clear();
-            _members.Add(uid);
-            UpdateGroup(uid, leaderUid: null, squadMemberComponent.Tactics, now);
+            _group.Clear();
+            _group.Members.Add(uid);
+            _group.SetOwner(uid, leaderUid: null, squadMemberComponent.Tactics, now);
+            UpdateGroup(_group);
         }
     }
 
     /// <summary>
-    ///     Works out orders for <see cref="_members"/>.
+    ///     Works out orders for the members of <paramref name="group"/>.
     /// </summary>
-    /// <param name="issuerUid">Whoever holds the hunt and issues the orders: the squad, or the lone NPC itself.</param>
-    /// <param name="leaderUid">The squad's leader. Null for an NPC on its own.</param>
-    private void UpdateGroup(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void UpdateGroup(NpcSquadGroup group)
     {
-        _groupSight = null;
-        ClearForeignOrders(issuerUid);
+        ClearForeignOrders(group);
 
         // A hostile nobody can get at is the one fight that needs orders, so this comes before the check below.
-        if (UpdateSquadPlan(issuerUid, leaderUid, settings, now))
+        if (UpdateSquadPlan(group))
         {
-            EndFight(issuerUid, settings, now);
+            EndFight(group);
             return;
         }
 
-        if (TryKeepHuntThroughSighting(issuerUid, leaderUid, settings, now))
+        if (TryKeepHuntThroughSighting(group))
             return;
 
-        if (TryRunFight(issuerUid, leaderUid, settings, now))
+        if (TryRunFight(group))
             return;
 
         // Nobody in sight of it, but a flank is on and the front only ducked a moment ago: the flankers keep going, and the
         //      hunt waits. It goes by when the hostile was lost, so waiting costs it nothing.
-        if (KeepFlankWhileUnseen(issuerUid, settings, now))
+        if (KeepFlankWhileUnseen(group))
             return;
 
-        EndFight(issuerUid, settings, now);
+        EndFight(group);
 
         // Waiting for its meds to work: it will not come, so nothing below may count on it or wait for it. Only after
         //      the check above, because one with a hostile in sight is still in the fight. Kept aside, as a plan keeps them:
         //      a hunt that softens a room goes by them too (the blast, the gas, what they last saw).
-        RemoveRecovering(issuerUid, movedTo: _recovering);
+        RemoveRecovering(group);
 
-        if (_members.Count == 0)
+        if (group.Members.Count == 0)
             return;
 
-        if (TryRunHunt(issuerUid, leaderUid, settings, now))
+        if (TryRunHunt(group))
             return;
 
-        UpdateRegroup(issuerUid, leaderUid, settings, now);
+        UpdateRegroup(group);
     }
 
     /// <summary>
     ///     Whether a hostile seen from the room the squad is getting into keeps the hunt going, and the hunt was updated.
     /// </summary>
-    private bool TryKeepHuntThroughSighting(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool TryKeepHuntThroughSighting(NpcSquadGroup group)
     {
         // A hostile seen in the room the squad is getting into, and nobody can hit it: the way in is still the way to it.
         //      Its orders come over combat, as a plan's do, or each member would drop them to stare at it. Not while a push
         //      or a flank is on, which have the fight in hand.
-        if (IsFightLive(issuerUid) || !AnyoneInCombat() || !KeepsHuntThroughSighting(issuerUid, out var keptHunt, out var seenUid))
+        if (IsFightLive(group.IssuerUid) || !AnyoneInCombat(group) || !KeepsHuntThroughSighting(group, out var keptHunt, out var seenUid))
             return false;
 
         // Seen: better than the guess.
         keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
 
         using (_npcSquadOrderSystem.GivePlanOrders())
-            UpdateHunt(issuerUid, leaderUid, keptHunt, settings, now);
+            UpdateHunt(group, keptHunt);
 
         return true;
     }
@@ -235,7 +226,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     /// <summary>
     ///     Whether the group is in a fight, which has the update: combat comes first, and the push or flank goes on over it.
     /// </summary>
-    private bool TryRunFight(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool TryRunFight(NpcSquadGroup group)
     {
         // A fight on: combat comes first, and a hostile in sight is not lost. What the squad does together in it, it does
         //      over that (see NpcSquadTacticsSystem.Fight.cs).
@@ -243,16 +234,16 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         //      A group too small to push or flank, with neither going, has no use for the fighters and only asks. One going
         //      is kept up or ended whatever the settings say now: they are the leader's, and a new leader that does neither
         //      would otherwise leave the old one's flankers on their orders for as long as the fight lasts.
-        var gathering = (settings.Pushing || settings.Flanking) && _members.Count >= settings.FightMinMembers || IsFightLive(issuerUid);
-        if (!(gathering ? GatherFight() : AnyoneInCombat()))
+        var gathering = (group.Settings.Pushing || group.Settings.Flanking) && group.Members.Count >= group.Settings.FightMinMembers || IsFightLive(group.IssuerUid);
+        if (!(gathering ? GatherFight(group) : AnyoneInCombat(group)))
             return false;
 
-        EndHunt(issuerUid, keepFightOrders: true);
+        EndHunt(group, keepFightOrders: true);
 
         if (gathering)
-            UpdateFight(issuerUid, leaderUid, settings, now);
+            UpdateFight(group);
 
-        UpdateCloseUp(issuerUid, settings, now);
+        UpdateCloseUp(group);
 
         return true;
     }
@@ -260,29 +251,29 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     /// <summary>
     ///     Whether there is a hunt to run, the one it was on or a new one, and it was updated.
     /// </summary>
-    private bool TryRunHunt(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool TryRunHunt(NpcSquadGroup group)
     {
-        _huntQuery.TryComp(issuerUid, out var huntComponent);
+        _huntQuery.TryComp(group.IssuerUid, out var huntComponent);
         var hunt = huntComponent?.Hunt;
 
         // Over once one of them knows it is dead - not the moment it dies, out of sight, where none of them could know.
-        if (hunt?.TargetUid is { } huntedUid && IsHuntedGone(huntedUid))
+        if (hunt?.TargetUid is { } huntedUid && IsHuntedGone(group, huntedUid))
         {
-            EndHunt(issuerUid);
+            EndHunt(group);
             hunt = null;
         }
 
-        if (hunt == null && !TryStartHunt(issuerUid, leaderUid, settings, now, out hunt))
-            TryStartDisturbanceHunt(issuerUid, leaderUid, settings, now, out hunt);
+        if (hunt == null && !TryStartHunt(group, out hunt))
+            TryStartDisturbanceHunt(group, out hunt);
 
         if (hunt == null)
             return false;
 
-        UpdateHunt(issuerUid, leaderUid, hunt, settings, now);
+        UpdateHunt(group, hunt);
 
         // What the update just worked out, for anyone watching - and nothing built if nobody is.
-        if (GetHunt(issuerUid) == hunt && _npcHuntDebugSystem.IsTracking(issuerUid, _members))
-            _npcHuntDebugSystem.SendFrame(issuerUid, hunt, _members);
+        if (GetHunt(group.IssuerUid) == hunt && _npcHuntDebugSystem.IsTracking(group.IssuerUid, group.Members))
+            _npcHuntDebugSystem.SendFrame(group.IssuerUid, hunt, group.Members);
 
         return true;
     }
@@ -290,20 +281,20 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     /// <summary>
     ///     Clears the orders from somewhere else - the NPC's own, from before it joined this squad, or an old squad's.
     /// </summary>
-    private void ClearForeignOrders(EntityUid issuerUid)
+    private void ClearForeignOrders(NpcSquadGroup group)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
                 orderComponent.Order is { } order &&
-                order.IssuerUid != issuerUid)
+                order.IssuerUid != group.IssuerUid)
                 _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent));
         }
     }
 
-    private bool AnyoneInCombat()
+    private bool AnyoneInCombat(NpcSquadGroup group)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_npcPerceptionSystem.InCombatContact(memberUid))
                 return true;
@@ -313,31 +304,31 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Takes the members who are waiting for their meds to work out of <see cref="_members"/>, clearing the orders
-    ///         <paramref name="issuerUid"/> gave them, and adds them to <paramref name="movedTo"/> if given. Returns how many.
+    ///     Takes the members who are waiting for their meds to work out of <see cref="NpcSquadGroup.Members"/> and into
+    ///         <see cref="NpcSquadGroup.Recovering"/>, clearing the orders the group gave them. Returns how many.
     /// </summary>
-    private int RemoveRecovering(EntityUid issuerUid, List<EntityUid>? movedTo)
+    private int RemoveRecovering(NpcSquadGroup group)
     {
         var removed = 0;
 
-        for (var i = _members.Count - 1; i >= 0; i--)
+        for (var i = group.Members.Count - 1; i >= 0; i--)
         {
-            var memberUid = _members[i];
+            var memberUid = group.Members[i];
             if (!_npcRecoverySystem.IsRecovering(memberUid))
                 continue;
 
-            _npcSquadOrderSystem.ClearOrder(memberUid, issuerUid);
-            movedTo?.Add(memberUid);
-            _members.RemoveAt(i);
+            _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
+            group.Recovering.Add(memberUid);
+            group.Members.RemoveAt(i);
             removed++;
         }
 
         return removed;
     }
 
-    private bool AnyoneKnowsDead(EntityUid targetUid)
+    private bool AnyoneKnowsDead(NpcSquadGroup group, EntityUid targetUid)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_npcPerceptionSystem.IsKnownDead(memberUid, targetUid))
                 return true;
@@ -351,17 +342,17 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     ///         of them could know. Not <see cref="IsHostileDown"/> (an incapacitated hostile is still hunted) nor
     ///         <see cref="IsHostileOutOfAction"/> (which does not ask what the members know): the three are kept distinct.
     /// </summary>
-    private bool IsHuntedGone(EntityUid huntedUid)
+    private bool IsHuntedGone(NpcSquadGroup group, EntityUid huntedUid)
     {
-        return TerminatingOrDeleted(huntedUid) || AnyoneKnowsDead(huntedUid);
+        return TerminatingOrDeleted(huntedUid) || AnyoneKnowsDead(group, huntedUid);
     }
 
     /// <summary>
     ///     Who walks for the group where it matters: the leader, or the first member for one on its own.
     /// </summary>
-    private EntityUid GetWalker(EntityUid? leaderUid)
+    private EntityUid GetWalker(NpcSquadGroup group, EntityUid? leaderUid)
     {
-        return leaderUid ?? _members[0];
+        return leaderUid ?? group.Members[0];
     }
 
     /// <summary>
@@ -425,22 +416,22 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     ///     Sends <paramref name="memberUid"/> to the spot in front of its way in <paramref name="entrance"/> (or inside it with
     ///         <paramref name="useEntry"/>), facing into the room, with an order of <paramref name="kind"/>.
     /// </summary>
-    private void OrderAtEntrance(EntityUid memberUid, EntityUid issuerUid, NpcHuntEntrance entrance, NpcOrderKind kind, bool useEntry, TimeSpan now)
+    private void OrderAtEntrance(NpcSquadGroup group, EntityUid memberUid, NpcHuntEntrance entrance, NpcOrderKind kind, bool useEntry)
     {
         var coordinates = useEntry ? entrance.EntryCoordinates : entrance.StageCoordinates;
-        _npcSquadOrderSystem.SetOrder(memberUid, issuerUid, kind, coordinates, entrance.LocalFacing, NpcSquadOrderSystem.OrderRange, null, now);
+        _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, kind, coordinates, entrance.LocalFacing, NpcSquadOrderSystem.OrderRange, null, group.Now);
     }
 
     /// <summary>
     ///     <see cref="OrderAtEntrance"/> for a member that has a way in in <paramref name="hunt"/>. Returns false, and orders
     ///         nothing, for one that has not.
     /// </summary>
-    private bool TryOrderAtEntrance(EntityUid memberUid, EntityUid issuerUid, NpcHunt hunt, NpcOrderKind kind, bool useEntry, TimeSpan now)
+    private bool TryOrderAtEntrance(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt, NpcOrderKind kind, bool useEntry)
     {
         if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
             return false;
 
-        OrderAtEntrance(memberUid, issuerUid, hunt.Entrances[staging.EntranceIndex], kind, useEntry, now);
+        OrderAtEntrance(group, memberUid, hunt.Entrances[staging.EntranceIndex], kind, useEntry);
         return true;
     }
 }
