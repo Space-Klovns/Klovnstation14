@@ -160,6 +160,11 @@ public sealed partial class SleepingSystem : EntitySystem
         var ev = new SleepStateChangedEvent(true);
         RaiseLocalEvent(ent, ref ev);
         _blindableSystem.UpdateIsBlind(ent.Owner);
+        // KS14 start: the server's state brings the action itself, and the container it goes in may not be there yet
+        if (_gameTiming.ApplyingState)
+            return;
+        // KS14 end
+
         _actionsSystem.AddAction(ent, ref ent.Comp.WakeAction, WakeActionId, ent);
     }
 
