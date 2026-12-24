@@ -1,41 +1,35 @@
 using Content.Shared._KS14.MassDriver;
 using Content.Shared._KS14.MassDriver.Components;
 using Content.Shared._KS14.MassDriver.EntitySystems;
-using Robust.Shared.GameStates;
-using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.MassDriver.EntitySystems;
 
 public sealed partial class MassDriverSystem : SharedMassDriverSystem
 {
-    [Dependency] private SharedUserInterfaceSystem _ui = default!;
+    [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
-    /// <summary>
-    /// Handles the component state being received from the server.
-    /// </summary>
-    /// <param name="uid">Mass Driver</param>
-    /// <param name="component">Mass Driver Component</param>
-    /// <param name="args">Event args</param>
     [SubscribeLocalEvent]
-    private void OnHandleState(EntityUid uid, MassDriverComponent component, ref ComponentHandleState args)
+    private void OnDriverState(Entity<MassDriverComponent> entity, ref AfterAutoHandleStateEvent args)
     {
-        if (args.Current is not MassDriverComponentState state)
-            return;
+        // Asked of the consoles rather than of the driver, which remembers only the last console linked to it.
+        var consoleEnumerator = AllEntityQuery<MassDriverConsoleComponent>();
+        while (consoleEnumerator.MoveNext(out var consoleUid, out var consoleComponent))
+        {
+            if (consoleComponent.MassDrivers.Contains(entity.Owner))
+                UpdateUi((consoleUid, consoleComponent));
+        }
+    }
 
-        component.CurrentThrowSpeed = state.CurrentThrowSpeed;
-        component.CurrentThrowDistance = state.CurrentThrowDistance;
-        component.MaxThrowSpeed = state.MaxThrowSpeed;
-        component.MaxThrowDistance = state.MaxThrowDistance;
-        component.MinThrowSpeed = state.MinThrowSpeed;
-        component.MinThrowDistance = state.MinThrowDistance;
-        component.Mode = state.CurrentMassDriverMode;
-        component.Hacked = state.Hacked;
-        component.Console = GetEntity(state.Console);
+    [SubscribeLocalEvent]
+    private void OnConsoleState(Entity<MassDriverConsoleComponent> entity, ref AfterAutoHandleStateEvent args)
+    {
+        UpdateUi(entity);
+    }
 
-        if (component.Console == null)
-            return;
-
-        _ui.ClientSendUiMessage(component.Console.Value, MassDriverConsoleUiKey.Key, new MassDriverUpdateUIMessage(state)); // Update UI on Component State
+    protected override void UpdateUi(Entity<MassDriverConsoleComponent> console)
+    {
+        if (_userInterfaceSystem.TryGetOpenUi(console.Owner, MassDriverConsoleUiKey.Key, out var boundUserInterface))
+            boundUserInterface.Update();
     }
 
     public override void ChangePowerLoad(EntityUid uid, MassDriverComponent component, float powerLoad) { } // Server side implementation only
