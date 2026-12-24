@@ -1,4 +1,3 @@
-using System.Linq;
 using Robust.Shared.Player;
 using System.Numerics;
 using Content.Server.NPC.Systems;
@@ -20,13 +19,13 @@ namespace Content.Server._KS14.Flood.Overseer;
 public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
 {
     [Dependency] private KsFloodFormSystem _formSystem = default!;
-    [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
 
     private readonly HashSet<Entity<KsFloodFormComponent>> _nearbyAllies = new();
 
@@ -78,11 +77,10 @@ public sealed partial class KsFloodOrderSystem : KsSharedFloodOrderSystem
         }
 
         var listeners = Filter.Empty();
-        foreach (var session in _playerManager.Sessions)
+        foreach (var (allyUid, _) in _nearbyAllies)
         {
-            if (session.AttachedEntity is { } listenerUid && listenerUid != overseer.Owner &&
-                _nearbyAllies.Any(ally => ally.Owner == listenerUid))
-                listeners.AddPlayer(session);
+            if (allyUid != overseer.Owner && _actorQuery.TryComp(allyUid, out var actorComponent))
+                listeners.AddPlayer(actorComponent.PlayerSession);
         }
 
         AudioSystem.PlayGlobal(overseer.Comp.OrderSound, listeners, recordReplay: true);
