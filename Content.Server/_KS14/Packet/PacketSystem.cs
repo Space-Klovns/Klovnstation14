@@ -72,8 +72,10 @@ public sealed partial class PacketSystem : EntitySystem
 
         SubscribeLocalEvent<PacketExecutorComponent, SignalReceivedEvent>(OnExecutorSignal);
 
+        SubscribeLocalEvent<PacketExecutorComponent, ComponentShutdown>(OnExecutorShutdown);
 
         SubscribeLocalEvent<PacketNetworkComponent, MapInitEvent>(OnPacketInit);
+        SubscribeLocalEvent<PacketNetworkComponent, ComponentShutdown>(OnPacketShutdown);
 
         SubscribeLocalEvent<FrequenciesPaperComponent, MapInitEvent>(OnFrequencyPaperInit);
 
@@ -222,6 +224,18 @@ public sealed partial class PacketSystem : EntitySystem
     {
         SetupAddress(ent);
         ReloadFrequencies(ent);
+    }
+
+    private void OnPacketShutdown(Entity<PacketNetworkComponent> ent, ref ComponentShutdown ev)
+    {
+        // One that never got an address of its own still has the default, which another can have by chance.
+        if (_packetEntities.TryGetValue(ent.Comp.Address, out var addressed) && addressed.Owner == ent.Owner)
+            _packetEntities.Remove(ent.Comp.Address);
+    }
+
+    private void OnExecutorShutdown(Entity<PacketExecutorComponent> ent, ref ComponentShutdown ev)
+    {
+        Cancel(ent);
     }
 
     private void OnFrequencyPaperInit(Entity<FrequenciesPaperComponent> ent, ref MapInitEvent ev)
