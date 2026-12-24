@@ -125,7 +125,8 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
 
             if (massDriverComponent.Mode == MassDriverMode.Auto)
                 EnsureComp<ActiveMassDriverComponent>(massDriverUid);
-            RemComp<ActiveMassDriverComponent>(massDriverUid);
+            else
+                RemComp<ActiveMassDriverComponent>(massDriverUid);
         }
     }
 

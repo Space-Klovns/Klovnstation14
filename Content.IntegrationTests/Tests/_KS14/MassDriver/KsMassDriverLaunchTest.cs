@@ -1,0 +1,182 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.MassDriver.EntitySystems;
+using Content.Server.Power.Components;
+using Content.Shared._KS14.MassDriver;
+using Content.Shared._KS14.MassDriver.Components;
+using Content.Shared.Audio;
+using Content.Shared.DeviceLinking;
+using Content.Shared.DeviceLinking.Events;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.MassDriver;
+
+/// <summary>
+///     When a mass driver runs, what stops it, and which way it throws.
+/// </summary>
+[TestOf(typeof(MassDriverSystem))]
+public sealed class KsMassDriverLaunchTest : GameTest
+{
+    private static readonly EntProtoId LiveDriver = "MassDriver";
+    private readonly EntProtoId _driver = "KsMassDriverLaunchTestDriver";
+    private readonly EntProtoId _console = "KsMassDriverLaunchTestConsole";
+    private readonly EntProtoId _item = "KsMassDriverLaunchTestItem";
+
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    // Each item after the first takes more off than there is, so two are enough to go below every minimum.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsMassDriverLaunchTestDriver
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: '-0.3,-0.3,0.3,0.3'
+        hard: false
+  - type: Appearance
+  - type: ApcPowerReceiver
+    needsPower: false
+  - type: AmbientSound
+    enabled: false
+    sound:
+      path: /Audio/_KS14/Effects/mass_driver_launching.ogg
+  - type: DeviceLinkSink
+    ports:
+    - MassDriverConsoleReceiver
+    - Launch
+  - type: MassDriver
+    mode: Manual
+    throwDelay: 0.5
+    throwCountDelta: 50
+
+- type: entity
+  id: KsMassDriverLaunchTestConsole
+  components:
+  - type: DeviceLinkSource
+    ports:
+    - MassDriverConsoleSender
+  - type: MassDriverConsole
+
+- type: entity
+  id: KsMassDriverLaunchTestItem
+  components:
+  - type: Physics
+    bodyType: Dynamic
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.1
+        density: 10
+        hard: false
+";
+
+    /// <summary>What can set a driver running.</summary>
+    public enum Starter
+    {
+        LaunchButton,
+        LaunchSignal,
+        AutoMode,
+    }
+
+    [Test]
+    public async Task ChoosingAutoStartsTheDriver()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        var itemUid = await SpawnItem(driverUid);
+
+        await Start(Starter.AutoMode, driverUid, consoleUid);
+        await RunUntil(() => HasLeft(itemUid, driverUid), "the item on an automatic driver was never thrown");
+
+        await Server.WaitAssertion(() => Assert.That(IsActive(driverUid), "an automatic driver keeps waiting for the next item"));
+    }
+
+    private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid driverUid = default;
+        EntityUid consoleUid = default;
+        await Server.WaitPost(() =>
+        {
+            driverUid = SEntMan.SpawnEntity(_driver, map.GridCoords);
+            consoleUid = SEntMan.SpawnEntity(_console, map.GridCoords.Offset(new Vector2(0f, 2f)));
+            SEntMan.System<SharedDeviceLinkSystem>().LinkDefaults(null, consoleUid, driverUid);
+        });
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() => Assert.That(SComp<MassDriverConsoleComponent>(consoleUid).MassDrivers, Is.EqualTo(new[] { driverUid })));
+        return (driverUid, consoleUid);
+    }
+
+    private async Task<EntityUid> SpawnItem(EntityUid driverUid)
+    {
+        EntityUid itemUid = default;
+        await Server.WaitPost(() => itemUid = SEntMan.SpawnEntity(_item, SComp<TransformComponent>(driverUid).Coordinates));
+        return itemUid;
+    }
+
+    private Task Start(Starter starter, EntityUid driverUid, EntityUid consoleUid)
+    {
+        return Server.WaitPost(() =>
+        {
+            switch (starter)
+            {
+                case Starter.LaunchButton:
+                    SEntMan.EventBus.RaiseLocalEvent(consoleUid, new MassDriverLaunchMessage());
+                    break;
+                case Starter.LaunchSignal:
+                    var ev = new SignalReceivedEvent(SComp<MassDriverComponent>(driverUid).LaunchPort);
+                    SEntMan.EventBus.RaiseLocalEvent(driverUid, ref ev);
+                    break;
+                case Starter.AutoMode:
+                    SEntMan.EventBus.RaiseLocalEvent(consoleUid, new MassDriverModeMessage(MassDriverMode.Auto));
+                    break;
+            }
+        });
+    }
+
+    private Vector2 Offset(EntityUid itemUid, EntityUid driverUid)
+    {
+        var transformSystem = SEntMan.System<SharedTransformSystem>();
+        return transformSystem.GetWorldPosition(itemUid) - transformSystem.GetWorldPosition(driverUid);
+    }
+
+    /// <summary>Further than any item lies from the driver without being thrown.</summary>
+    private bool HasLeft(EntityUid itemUid, EntityUid driverUid) => Offset(itemUid, driverUid).Length() > 0.5f;
+
+    private bool IsActive(EntityUid driverUid) => SEntMan.HasComponent<ActiveMassDriverComponent>(driverUid);
+
+    private bool IsLaunching(EntityUid driverUid)
+    {
+        return SEntMan.System<SharedAppearanceSystem>().TryGetData<bool>(driverUid, MassDriverVisuals.Launching, out var launching) && launching;
+    }
+
+    private async Task RunUntil(Func<bool> condition, string message)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            var met = false;
+            await Server.WaitPost(() => met = condition());
+            if (met)
+                return;
+
+            await RunTicksSync(5);
+        }
+
+        Assert.Fail(message);
+    }
+}
