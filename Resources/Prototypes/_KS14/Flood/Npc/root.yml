@@ -156,9 +156,6 @@
     - !type:HTNPrimitiveTask
       operator: !type:KsFloodConvertWallOperator
         targetKey: FloodWallTarget
-        replacement: KsFloodWall
-        windowReplacement: KsFloodWindow
-        reinforcedReplacement: KsFloodReinforcedWall
   # There is no way to the best one: ignore it for a while, so the next search finds another.
   - tasks:
     - !type:HTNPrimitiveTask

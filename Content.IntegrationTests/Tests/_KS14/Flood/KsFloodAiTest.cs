@@ -59,7 +59,6 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId FloodWindow = "KsFloodWindow";
     private static readonly EntProtoId FloodReinforcedWall = "KsFloodReinforcedWall";
     private static readonly EntProtoId ReinforcedBuildAction = "KsFloodActionReinforcedWall";
-    private readonly ProtoId<HTNCompoundPrototype> _constructorAssault = "KsFloodConstructorAssault";
     private static readonly EntProtoId Grille = "Grille";
     private static readonly EntProtoId Pane = "WindowDirectional";
 
@@ -459,7 +458,8 @@ public sealed class KsFloodAiTest : GameTest
     {
         var map = await CreateRoom(7, 5);
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().IsConvertible(SSpawnAtPosition(prototype, At(map, 3, 2))),
+            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().TryGetConversion(SSpawnAtPosition(Constructor, At(map, 1, 2)),
+                    SSpawnAtPosition(prototype, At(map, 3, 2)), out _),
                 Is.EqualTo(convertible)));
     }
 
@@ -579,20 +579,22 @@ public sealed class KsFloodAiTest : GameTest
         var map = await CreateRoom(7, 5);
         EntityUid reinforced = default;
         var stage = 0;
-        KsFloodConvertWallOperator operatorTemplate = default!;
+        TimeSpan duration = default;
+        TimeSpan reinforcedDuration = default;
         await Server.WaitPost(() =>
         {
-            SSpawnAtPosition(Constructor, At(map, 3, 2));
+            var constructor = SSpawnAtPosition(Constructor, At(map, 3, 2));
             reinforced = SSpawnAtPosition(ReinforcedWall, At(map, 4, 2));
 
             var action = SProtoMan.Index(ReinforcedBuildAction);
             Assert.That(action.TryComp<WorldTargetActionComponent>(out var actionComponent, SEntMan.ComponentFactory));
             stage = ((KsFloodBuildActionEvent)actionComponent!.Event!).MinimumStage;
-            operatorTemplate = SProtoMan.Index(_constructorAssault).Branches.SelectMany(branch => branch.Tasks)
-                .OfType<HTNPrimitiveTask>().Select(task => task.Operator).OfType<KsFloodConvertWallOperator>().Single();
+            var conversions = SComp<KsFloodWallConverterComponent>(constructor).Conversions;
+            duration = conversions.Single(conversion => conversion.Replacement == FloodWall).Duration;
+            reinforcedDuration = conversions.Single(conversion => conversion.Replacement == FloodReinforcedWall).Duration;
         });
         Assert.That(stage, Is.GreaterThan(0));
-        Assert.That(operatorTemplate.ReinforcedDuration, Is.GreaterThan(operatorTemplate.Duration));
+        Assert.That(reinforcedDuration, Is.GreaterThan(duration));
 
         int Ticks(TimeSpan time) => (int)(time.TotalSeconds * Server.Timing.TickRate);
         var slack = TimeSpan.FromSeconds(5);
@@ -605,15 +607,15 @@ public sealed class KsFloodAiTest : GameTest
         });
 
         await SetStage(stage - 1);
-        await Server.WaitRunTicks(Ticks(operatorTemplate.ReinforcedDuration + slack));
+        await Server.WaitRunTicks(Ticks(reinforcedDuration + slack));
         await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted before the stage."));
 
         await SetStage(stage);
         // Not done in the time an ordinary wall takes.
-        await Server.WaitRunTicks(Ticks(operatorTemplate.Duration + slack));
+        await Server.WaitRunTicks(Ticks(duration + slack));
         await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted too fast."));
 
-        await RunUntil(Ticks(operatorTemplate.ReinforcedDuration + slack), () => SEntMan.Deleted(reinforced));
+        await RunUntil(Ticks(reinforcedDuration + slack), () => SEntMan.Deleted(reinforced));
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.Deleted(reinforced), Is.True, "The reinforced wall was left alone.");
