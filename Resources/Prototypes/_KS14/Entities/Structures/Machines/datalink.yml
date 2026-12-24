@@ -18,7 +18,8 @@
     drawdepth: Overdoors
     layers:
     - state: transmitter_off
-    - state: transmitter
+    - state: transmitter_unlit
+      shader: unshaded
       map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
   - type: GenericVisualizer
@@ -88,7 +89,8 @@
     drawdepth: Overdoors
     layers:
     - state: beacon_off
-    - state: beacon
+    - state: beacon_unlit
+      shader: unshaded
       map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
   - type: GenericVisualizer
@@ -133,7 +135,9 @@
     sprite: _KS14/Structures/Machines/datalink.rsi
     drawdepth: Overdoors
     layers:
-    - state: beacon
+    - state: beacon_off
+    - state: beacon_unlit
+      shader: unshaded
   - type: Appearance
   - type: Godmode
   - type: KsDatalinkTransmitter
@@ -161,7 +165,8 @@
     drawdepth: Overdoors
     layers:
     - state: receiver_off
-    - state: receiver
+    - state: receiver_unlit
+      shader: unshaded
       map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
   - type: GenericVisualizer
