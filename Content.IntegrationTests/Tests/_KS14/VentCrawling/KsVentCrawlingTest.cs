@@ -53,6 +53,9 @@ public sealed class KsVentCrawlingTest : GameTest
     enterTime: 0.2
     leaveTime: 0.2
     speed: 4
+    enterRange: 1.5
+    leaveSound:
+      collection: KsVentScuttle
 ";
 
     private readonly EntProtoId _crawler = "KsVentTestCrawler";
@@ -698,17 +701,21 @@ public sealed class KsVentCrawlingTest : GameTest
     {
         await Server.WaitAssertion(() =>
         {
+            var pumps = 0;
             foreach (var prototype in SProtoMan.EnumeratePrototypes<EntityPrototype>())
             {
                 if (prototype.Abstract || !prototype.TryGetComponent<GasVentPumpComponent>(out var ventComponent, SEntMan.ComponentFactory))
                     continue;
 
+                pumps++;
                 Assert.That(prototype.TryGetComponent<KsVentOpeningComponent>(out var openingComponent, SEntMan.ComponentFactory), Is.True,
                     $"{prototype.ID} cannot be crawled into");
                 Assert.That(prototype.TryGetComponent<NodeContainerComponent>(out var nodes, SEntMan.ComponentFactory), Is.True);
                 Assert.That(nodes!.Nodes.GetValueOrDefault(openingComponent!.Node), Is.InstanceOf<PipeNode>(), prototype.ID);
                 Assert.That(openingComponent.Node, Is.EqualTo(ventComponent!.Inlet), prototype.ID);
             }
+
+            Assert.That(pumps, Is.GreaterThan(0), "precondition: no vent pumps were found");
         });
     }
 }
