@@ -12,6 +12,7 @@ public sealed partial class ReactorPartSystem : SharedReactorPartSystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private Content.Server._KS14.Fluidmos.KsFluidmosTileSystem _ksFluidmosTileSystem = default!; // KS14
 
     /// <summary>
     /// Processes gas flowing through a reactor part.
@@ -58,11 +59,13 @@ public sealed partial class ReactorPartSystem : SharedReactorPartSystem
             if (reactorPart.Melted)
             {
                 var T = _atmosphereSystem.GetTileMixture(reactorEnt.Owner, excite: true);
-                if (T != null)
-                    _atmosphereSystem.Merge(T, reactorPart.AirContents);
+                /* if (T != null) */ // KS14: removed, fluid needs no air to land in
+                _ksFluidmosTileSystem.MergeIntoAir(reactorEnt.Owner, T, reactorPart.AirContents); // KS14: Merge -> MergeIntoAir, a tile holds no fluid
             }
             else
                 ProcessedGas = reactorPart.AirContents;
+
+            reactorPart.AirContents = null; // KS14: added, it has left; kept, it would leave again every update without inflow
         }
 
         if (inGas != null && _atmosphereSystem.GetThermalEnergy(inGas) > 0)
@@ -70,7 +73,7 @@ public sealed partial class ReactorPartSystem : SharedReactorPartSystem
             reactorPart.AirContents = inGas.RemoveVolume(Math.Min(reactorPart.GasVolume * _atmosphereSystem.PumpSpeedup() * args.dt, inGas.Volume));
             reactorPart.AirContents.Volume = reactorPart.GasVolume;
 
-            if (reactorPart.AirContents != null && reactorPart.AirContents.TotalMoles < 1)
+            if (reactorPart.AirContents != null && reactorPart.AirContents.TransferMoles /* KS14: TotalMoles -> TransferMoles, liquid coolant is worth holding on to */ < 1)
             {
                 if (ProcessedGas != null)
                 {
@@ -80,7 +83,7 @@ public sealed partial class ReactorPartSystem : SharedReactorPartSystem
                 else
                 {
                     ProcessedGas = reactorPart.AirContents;
-                    reactorPart.AirContents.Clear();
+                    reactorPart.AirContents = null; // KS14: AirContents.Clear() -> null, which cleared what was just handed over
                 }
             }
         }

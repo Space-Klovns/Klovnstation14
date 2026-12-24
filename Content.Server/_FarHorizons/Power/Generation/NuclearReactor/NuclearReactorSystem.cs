@@ -336,7 +336,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
 
         comp.Melted = true;
         var MeltdownBadness = 0f;
-        comp.AirContents ??= new();
+        comp.AirContents ??= new() { FluidCapable = true /* KS14: added */ };
 
         for (var x = 0; x < _gridWidth; x++)
         {
@@ -472,13 +472,14 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
             DebugTools.Assert(reactor.AirContents.Temperature > 0 && reactor.Temperature > 0, "Reactor casing temperature calculation resulted in sub-zero value.");
 
             ProcessedGas = reactor.AirContents;
+            reactor.AirContents = null; // KS14: added, it has left; kept, it would leave again every update without inflow
         }
 
         if (inGas != null && _atmosphereSystem.GetThermalEnergy(inGas) > 0)
         {
             reactor.AirContents = inGas.RemoveVolume(Math.Min(reactor.ReactorVesselGasVolume * _atmosphereSystem.PumpSpeedup() * args.dt, inGas.Volume));
 
-            if (reactor.AirContents != null && reactor.AirContents.TotalMoles < 1)
+            if (reactor.AirContents != null && reactor.AirContents.TransferMoles /* KS14: TotalMoles -> TransferMoles, liquid coolant is worth holding on to */ < 1)
             {
                 if (ProcessedGas != null)
                 {
@@ -488,7 +489,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
                 else
                 {
                     ProcessedGas = reactor.AirContents;
-                    reactor.AirContents.Clear();
+                    reactor.AirContents = null; // KS14: AirContents.Clear() -> null, which cleared what was just handed over
                 }
             }
         }
