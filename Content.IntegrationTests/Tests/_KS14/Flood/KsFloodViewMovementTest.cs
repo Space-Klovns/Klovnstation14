@@ -24,19 +24,32 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodOverseer";
 
+    private const string View = "KsTestFloodView";
     private const string FastView = "KsTestFloodFastView";
 
     [TestPrototypes]
     private const string Prototypes = $@"
 - type: entity
   parent: KsFloodView
+  id: {View}
+  components:
+  - type: KsFloodView
+    speed: 10 # crosses any patch here well within the wait, in steps shorter than a tile
+    walkSpeed: 5
+    edgeMargin: 0.05
+    carpetOnly: true
+
+- type: entity
+  parent: KsFloodView
   id: {FastView}
   components:
   - type: KsFloodView
     speed: 60 # two tiles a tick, which would land on the far patch
+    edgeMargin: 0.05
+    carpetOnly: true
 ";
 
-    private readonly EntProtoId _viewPrototype = "KsFloodView";
+    private readonly EntProtoId _viewPrototype = View;
     private readonly EntProtoId _fastViewPrototype = FastView;
     private readonly EntProtoId _carpetPrototype = "KsFloodCarpet";
     private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
@@ -114,6 +127,7 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     [Test]
     public async Task NoSpeedSkipsAGap()
     {
+        Assert.That(60f / Server.Timing.TickRate, Is.EqualTo(2f), "precondition: one step spans the gap");
         await PlaceCarpet(new Vector2i(0, 0), new Vector2i(2, 0));
         var position = await Hold(_fastViewPrototype, MoveButtons.Right);
         Assert.That(position.X, Is.LessThan(1f));
@@ -156,6 +170,9 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
         NetEntity action = default;
         await Server.WaitPost(() =>
         {
+#pragma warning disable RA0002 // Room for the new infector.
+            SEntMan.System<Content.Server._KS14.Flood.Hive.KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = 30;
+#pragma warning restore RA0002
             var overseerComponent = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer);
             var viewUid = overseerComponent.View!.Value;
             SEntMan.System<SharedTransformSystem>().SetLocalPosition(viewUid,

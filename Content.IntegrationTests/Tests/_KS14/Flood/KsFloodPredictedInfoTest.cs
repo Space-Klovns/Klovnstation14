@@ -33,6 +33,16 @@ public abstract class KsFloodClientInfoTest : GameTest
     protected async Task SetUpMap()
         => Center = (await Pair.CreateTestMap()).GridCoords;
 
+    /// <summary>
+    /// Leaves the hive room for more forms, so that the cap holds no growth.
+    /// </summary>
+    protected async Task PinPopulationCap()
+    {
+#pragma warning disable RA0002
+        await Server.WaitPost(() => SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = 30);
+#pragma warning restore RA0002
+    }
+
     protected async Task<EntityUid> SpawnAtCenter(string prototype)
     {
         EntityUid uid = default;
@@ -119,6 +129,7 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
     public async Task GrowthCountdownIsExaminedOnlyByThoseWhoMayKnow(string viewer)
     {
         await SetUpMap();
+        await PinPopulationCap();
         await AttachTo(viewer);
         var growthUid = await SpawnAtCenter(Growth);
 
@@ -262,6 +273,7 @@ public sealed class KsFloodGrowthSwellTest : KsFloodClientInfoTest
     public async Task GrowthSwellsTowardsItsCarrierForTheFloodOnly()
     {
         await SetUpMap();
+        await PinPopulationCap();
         await AttachTo(Form);
         var growthUid = await SpawnAtCenter(Growth);
 
