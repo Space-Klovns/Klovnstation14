@@ -1,4 +1,6 @@
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests.Helpers;
+using Content.Server._KS14.Construction.Completions;
 using Content.Shared._KS14.Klovnmed.Emotes;
 using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared.Body;
@@ -60,8 +62,34 @@ public sealed class KsOrganEmoteBlockerTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Surgery makes the patient scream as the head comes off, which takes a head.
+    /// </summary>
+    [Test]
+    public async Task SurgicalBeheadingStillScreams()
+    {
+        var testMap = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var humanUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            SEntMan.EnsureComponent<TestListenerComponent>(humanUid);
+
+            var takeOrgan = new TakeOrgan { Category = Head, Emote = Scream };
+            SEntMan.EntitySysManager.DependencyCollection.InjectDependencies(takeOrgan, oneOff: true);
+            takeOrgan.PerformAction(humanUid, null, SEntMan);
+
+            Assert.That(SEntMan.GetComponent<BodyComponent>(humanUid).PresentOrganCategories.ContainsKey(Head), Is.False,
+                "the test needs the head to come off");
+            Assert.That(SEntMan.System<KsTestEmoteListenerSystem>().Count(humanUid, ev => ev.Emote.ID == Scream), Is.EqualTo(1),
+                "the patient should scream as their head is taken off");
+        });
+    }
+
     private bool Emote(EntityUid uid, ProtoId<EmotePrototype> emote)
     {
         return SEntMan.System<SharedChatSystem>().TryEmoteWithoutChat(uid, emote.Id, ignoreActionBlocker: true);
     }
 }
+
+public sealed partial class KsTestEmoteListenerSystem : TestListenerSystem<EmoteEvent>;

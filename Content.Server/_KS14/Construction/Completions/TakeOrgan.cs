@@ -52,11 +52,13 @@ public sealed partial class TakeOrgan : IGraphAction
             !_containerSystem.TryGetContainingContainer(organEntity.Value.Owner, out var organContainer))
             return;
 
+        // Before the organ is out: some emotes need it (KsOrganEmoteBlocker), a scream the head.
+        if (Emote is { } emote)
+            _chatSystem.TryEmoteWithChat(uid, emote.Id, ignoreActionBlocker: true, forceEmote: true);
+
         _containerSystem.Remove(organEntity.Value.Owner, organContainer, force: true, destination: entityManager.GetComponent<TransformComponent>(uid).Coordinates);
 
         _surgicalWoundsSystem.AddWound(uid, Category, Damage, Bleed, userUid);
-        if (Emote is { } emote)
-            _chatSystem.TryEmoteWithChat(uid, emote.Id, ignoreActionBlocker: true, forceEmote: true);
 
         // This needs to be deferred to next tick because lol the organ isnt removed from body on client and thus cant be inserted into hand
         // yet otherwise 220 things break :joy: thank you rt

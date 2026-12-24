@@ -61,4 +61,30 @@ public sealed class KsClothingGrantComponentTest : GameTest
             }
         });
     }
+
+    [Test]
+    public async Task PocketedGarmentLeavesItsWearerAlone()
+    {
+        var testMap = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var inventorySystem = SEntMan.System<InventorySystem>();
+            var glassesUid = SEntMan.SpawnEntity("KsTestGrantingGlasses", testMap.GridCoords);
+
+            // Worn properly by somebody else first, so that it has a record of granting things.
+            var previousUid = SEntMan.SpawnEntity("KsTestGrantWearer", testMap.GridCoords);
+            Assert.That(inventorySystem.TryEquip(previousUid, glassesUid, "eyes", silent: true, force: true), Is.True);
+            Assert.That(inventorySystem.TryUnequip(previousUid, "eyes", silent: true, force: true), Is.True);
+
+            var clumsyUid = SEntMan.SpawnEntity("KsTestGrantWearer", testMap.GridCoords);
+            SEntMan.AddComponent<ClumsyComponent>(clumsyUid);
+            Assert.That(inventorySystem.TryEquip(clumsyUid, glassesUid, "pocket1", silent: true, force: true), Is.True);
+            Assert.That(SEntMan.HasComponent<GunDodgerComponent>(clumsyUid), Is.False, "a garment in a pocket should grant nothing");
+
+            Assert.That(inventorySystem.TryUnequip(clumsyUid, "pocket1", silent: true, force: true), Is.True);
+            Assert.That(SEntMan.HasComponent<ClumsyComponent>(clumsyUid), Is.True,
+                "taking a garment out of a pocket should not take the holder's own clumsiness");
+        });
+    }
 }

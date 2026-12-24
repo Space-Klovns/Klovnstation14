@@ -64,7 +64,11 @@ public sealed partial class ClothingGrantingSystem : EntitySystem
         if (_gameTiming.ApplyingState)
             return;
 
-        // KS14 start: remove only what was granted. With no record (worn since before this client or this save
+        // KS14 start: worn in a slot it isn't for, such as a pocket, it granted nothing, and its record is of an earlier wearer.
+        if (!TryComp<ClothingComponent>(uid, out var clothing) || !clothing.Slots.HasFlag(args.SlotFlags))
+            return;
+
+        // Remove only what was granted. With no record (worn since before this client or this save
         //      saw it) the client leaves removal to the server, and the server removes everything listed.
         foreach (var (name, _) in component.Components)
         {
