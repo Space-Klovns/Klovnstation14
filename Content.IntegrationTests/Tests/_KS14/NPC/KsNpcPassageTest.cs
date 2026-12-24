@@ -32,7 +32,7 @@ public sealed class KsNpcPassageTest : GameTest
     private static readonly EntProtoId LadderUp = "KsLadderWall";
     private static readonly EntProtoId LadderDown = "KsLadderFloor";
     private static readonly EntProtoId StockPortal = "PortalRed";
-    private static readonly EntProtoId ViewPortal = "KsViewPortal";
+    private static readonly EntProtoId ViewPortal = "KsViewDoorway";
 
     // Ids that exist only in the test prototypes below.
     private readonly EntProtoId _walker = "KsNpcPassageTestWalker";

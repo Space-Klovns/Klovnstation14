@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Portal;
 using Content.Shared._KS14.Portal;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
@@ -84,7 +85,8 @@ public sealed class KsPortalTravelTest : GameTest
         - Impassable
 ";
 
-    private const string PortalProto = "KsViewPortal";
+    private const string PortalProto = "KsViewDoorway";
+    private const string AdminPortalProto = "KsViewPortal";
     private const float Speed = 4f;
 
     private static readonly Vector2 FirstPosition = Vector2.Zero;
@@ -479,6 +481,53 @@ public sealed class KsPortalTravelTest : GameTest
             }
         });
     }
+
+    #region Spawned view portals
+
+    /// <summary>
+    ///     A pair of <c>KsViewPortal</c>s spawned and linked as an admin does it, with none of the hand teleporter's
+    ///         setup: the doorway still faces whoever walks in, from any side, on a turned grid too.
+    /// </summary>
+    [Test]
+    public async Task TestSpawnedViewPortalIsCrossedFromAnySide(
+        [Values(0f, 45f)] float degrees,
+        [Values(0, 1, 2, 3)] int side)
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        // Turned with the portals, so two of the sides run along a fixed doorway's line, which a walker never crosses.
+        var approach = Angle.FromDegrees(degrees + 90 * side).ToVec();
+        var across = new Vector2(-approach.Y, approach.X) * 0.3f;
+
+        await server.WaitPost(() =>
+        {
+            var transformSystem = server.EntMan.System<TransformSystem>();
+            var first = server.EntMan.SpawnEntity(AdminPortalProto, new MapCoordinates(FirstPosition, testMap.MapId));
+            var second = server.EntMan.SpawnEntity(AdminPortalProto, new MapCoordinates(SecondPosition, testMap.MapId));
+            transformSystem.SetWorldRotation(first, Angle.FromDegrees(degrees));
+            transformSystem.SetWorldRotation(second, Angle.FromDegrees(degrees));
+
+            Assert.That(server.EntMan.System<KsPortalLinkSystem>().TryLinkExclusive(first, second), Is.True);
+        });
+
+        var mob = await SpawnMobAsync(FirstPosition + approach * 1.5f + across, -approach * Speed, testMap.MapId);
+
+        await Pair.RunTicksSync(30);
+
+        await server.WaitAssertion(() =>
+        {
+            var offset = Sample(mob).Position - SecondPosition;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(offset.Length(), Is.LessThan(3f), $"The mob did not come out of the linked portal; it is at {offset} from it.");
+                Assert.That(Vector2.Dot(offset, approach), Is.LessThan(0f), "The mob came out on the side it went in on.");
+                Assert.That(Across(offset, approach), Is.EqualTo(0.3f).Within(0.05f), "The mob was not carried straight through.");
+            }
+        });
+    }
+
+    #endregion
 
     #region Player-made portals
 
