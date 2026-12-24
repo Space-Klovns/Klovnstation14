@@ -151,4 +151,21 @@ public sealed partial class KsPacketExecutorTest
             Assert.That(reactorComponent.ControlRodInsertion, Is.Zero);
         });
     }
+
+    /// <summary>
+    ///     A negative injection would add fuel to the jar.
+    /// </summary>
+    [Test]
+    public async Task AmeCallKeepsWithinTheControllersLimits([Values(int.MinValue, -5, int.MaxValue)] int injection)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var controller = SEntMan.Spawn(AmeControllerId);
+            var controllerComponent = SEntMan.GetComponent<AmeControllerComponent>(controller);
+            var limit = Server.System<PacketSystem>().AmeControllerSystem.GetMaxInjectionAmount((controller, controllerComponent));
+
+            Call(controller, new AmeControlCall { Injection = injection });
+            Assert.That(controllerComponent.InjectionAmount, Is.InRange(0, limit));
+        });
+    }
 }
