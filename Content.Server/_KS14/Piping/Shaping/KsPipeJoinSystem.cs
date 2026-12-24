@@ -45,8 +45,7 @@ public sealed partial class KsPipeJoinSystem : EntitySystem
     /// included, since they link once opened.
     /// </summary>
     /// <remarks>
-    /// TODO: the node must already point back because nothing reshapes an existing pipe yet. Once pipes reshape
-    /// themselves, a pipe that could turn to point back joins too, and that belongs here.
+    /// The node must already point back: nothing reshapes an existing pipe.
     /// </remarks>
     public bool CanJoin(EntityUid uid, KsPipeNetwork network, PipeDirection towards)
     {
