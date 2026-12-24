@@ -656,6 +656,6 @@ public sealed class KsFloodInfectionTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That((float)SEntMan.System<DamageableSystem>()
                     .GetPositiveDamage((human, SComp<DamageableComponent>(human))).DamageDict["Blunt"],
-                Is.GreaterThanOrEqualTo(bites), "Bites came late."));
+                Is.InRange(bites, bites * 2), "Bites did not keep to their interval."));
     }
 }
