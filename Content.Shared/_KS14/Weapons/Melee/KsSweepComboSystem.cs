@@ -33,12 +33,17 @@ public sealed partial class KsSweepComboSystem : EntitySystem
 
     private void OnSweepStart(KsSweepStartEvent msg, EntitySessionEventArgs args)
     {
+        // The client's word, and a position's NaN arrives as sent.
+        var coordinates = GetCoordinates(msg.Coordinates);
+        if (!_transformSystem.IsValid(coordinates))
+            return;
+
         if (args.SenderSession.AttachedEntity is not { } user ||
             !_combatModeSystem.IsInCombatMode(user) ||
             !_meleeWeaponSystem.TryGetWeapon(user, out var weaponUid, out _) ||
             weaponUid != GetEntity(msg.Weapon) ||
             !_sweepComboQuery.TryComp(weaponUid, out var sweepComboComponent) ||
-            !TryGetDirection(user, _transformSystem.ToMapCoordinates(GetCoordinates(msg.Coordinates)), out var direction))
+            !TryGetDirection(user, _transformSystem.ToMapCoordinates(coordinates), out var direction))
         {
             return;
         }
@@ -127,7 +132,8 @@ public sealed partial class KsSweepComboSystem : EntitySystem
 
         var offset = aim.Position - userPosition.Position;
 
-        if (offset.LengthSquared() <= 0f)
+        var distanceSquared = offset.LengthSquared();
+        if (!float.IsFinite(distanceSquared) || distanceSquared <= 0f)
             return false;
 
         direction = offset.ToWorldAngle();
