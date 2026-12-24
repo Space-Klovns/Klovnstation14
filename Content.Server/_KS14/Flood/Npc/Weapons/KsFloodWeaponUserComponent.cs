@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Flood.Npc.Weapons;
 /// <summary>
 /// A form that, when autonomous, picks up better weapons and holds its best one.
 /// </summary>
-[RegisterComponent, Access(typeof(KsFloodWeaponSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsFloodWeaponSystem))]
 public sealed partial class KsFloodWeaponUserComponent : Component
 {
     /// <summary>
@@ -44,4 +44,22 @@ public sealed partial class KsFloodWeaponUserComponent : Component
     /// </summary>
     [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> IgnoredWeapons = new();
+
+    /// <summary>
+    /// How long an answer to whether there is a hostile to fight stands before it is looked into again.
+    /// </summary>
+    [DataField]
+    public TimeSpan HostileCheckInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>
+    /// Whether there was a hostile to fight when it last looked.
+    /// </summary>
+    [ViewVariables]
+    public bool HostileNear;
+
+    /// <summary>
+    /// When it next looks for one.
+    /// </summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan NextHostileCheck;
 }

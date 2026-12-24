@@ -83,7 +83,19 @@ public sealed partial class KsFloodWeaponSystem
         entity.Comp.IgnoredWeapons[itemUid] = now + entity.Comp.IgnoreDuration;
     }
 
+    // Asked every tick while fetching a weapon, so the lookup and the rays are only done now and then. The coordination
+    // pass knows the threats too, but leaves out forms under an order.
     private bool IsHostileNear(Entity<KsFloodWeaponUserComponent> entity)
+    {
+        if (_gameTiming.CurTime < entity.Comp.NextHostileCheck)
+            return entity.Comp.HostileNear;
+
+        entity.Comp.NextHostileCheck = _gameTiming.CurTime + entity.Comp.HostileCheckInterval;
+        entity.Comp.HostileNear = FindHostileNear(entity);
+        return entity.Comp.HostileNear;
+    }
+
+    private bool FindHostileNear(Entity<KsFloodWeaponUserComponent> entity)
     {
         _nearbyHostiles.Clear();
         _npcFactionSystem.GetNearbyHostiles(entity.Owner, entity.Comp.FightRange, _nearbyHostiles);
