@@ -18,6 +18,7 @@ using NUnit.Framework;
 using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Packets;
@@ -27,7 +28,7 @@ namespace Content.IntegrationTests.Tests._KS14.Packets;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(PacketSystem))]
-public sealed class KsPacketExecutorTest : GameTest
+public sealed partial class KsPacketExecutorTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
@@ -137,9 +138,9 @@ public sealed class KsPacketExecutorTest : GameTest
         Assert.That(executor.Comp.Widgets.Keys, Has.Member(id), $"The script showing the widget '{id}' didn't get to it.");
     }
 
-    private Entity<PacketExecutorComponent> SpawnExecutor()
+    private Entity<PacketExecutorComponent> SpawnExecutor(MapCoordinates? coordinates = null)
     {
-        var uid = SEntMan.Spawn(ExecutorId);
+        var uid = SEntMan.Spawn(ExecutorId, coordinates ?? MapCoordinates.Nullspace);
         return (uid, SEntMan.GetComponent<PacketExecutorComponent>(uid));
     }
 
