@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Content.Client._KS14.Graphics;
 using Content.Client.Graphics;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -72,6 +73,12 @@ public sealed partial class KsMirrorOverlay : Overlay
 
     private int _drawCount;
     private const int PendingReadbackRetryDraws = 60;
+
+    /// <summary>
+    ///     Enough that somebody pacing at the edge of the view does not have theirs made again each time.
+    /// </summary>
+    private const int MaxUnusedMirrorTargetDraws = 60;
+
     private List<Entity<MapGridComponent>> _grids = [];
     private List<(Entity<MapGridComponent> Entity, Box2 LocalAABB, Matrix3x2 WorldMatrix)> _gridCache = [];
 
@@ -87,15 +94,20 @@ public sealed partial class KsMirrorOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return _entityManager.EntityQuery<KsMirrorReflectorComponent>().Any();
+        if (_entityManager.EntityQuery<KsMirrorReflectorComponent>().Any())
+            return true;
+
+        // Nothing left to reflect in, and so no more draws for the targets to go unused in: let go of them all.
+        _resources.Dispose();
+        return false;
     }
 
     protected override void Draw(in OverlayDrawArgs args)
     {
         var viewport = args.Viewport;
 
-        var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
-        var mirrorTargetDict = res.MirrorTargets;
+        var res = _resources.GetForViewport(viewport, _ => new CachedResources(_clyde));
+        res.MirrorTargets.BeginDraw();
         var target = viewport.RenderTarget;
 
         if (res.PuddleMonoTarget?.Texture.Size != target.Size)
@@ -171,11 +183,9 @@ public sealed partial class KsMirrorOverlay : Overlay
 
                 var uid = entity.Owner;
 
-                if (!mirrorTargetDict.TryGetValue(uid, out var mirrorTarget))
-                {
-                    mirrorTarget = _clyde.CreateRenderTarget(pixelSize, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "mirror-copy-target-" + uid.ToString());
-                    mirrorTargetDict[uid] = mirrorTarget;
-                }
+                // Nothing of it to be seen, so nothing to reflect.
+                if (!res.MirrorTargets.Resolve(uid, pixelSize, out var mirrorTarget))
+                    continue;
 
                 var worldEntRotation = gridRotation + transformComponent.LocalRotation;
                 animHashCode.Add(worldEntRotation.GetDir());
@@ -381,23 +391,26 @@ public sealed partial class KsMirrorOverlay : Overlay
         base.DisposeBehavior();
     }
 
-    private sealed class CachedResources : IDisposable
+    private sealed class CachedResources(IClyde clyde) : IDisposable
     {
         public IRenderTexture? PuddleMonoTarget = null;
         public IRenderTexture? ReflectionTarget = null;
 
-        public Dictionary<EntityUid, IRenderTexture> MirrorTargets = [];
+        /// <summary>
+        ///     What each entity is drawn into before it is flipped over.
+        /// </summary>
+        public readonly KsRenderTargetCache<EntityUid> MirrorTargets = new(
+            (uid, size) => clyde.CreateRenderTarget(
+                size,
+                new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb),
+                name: "mirror-copy-target-" + uid.ToString()),
+            maxUnusedDraws: MaxUnusedMirrorTargetDraws);
 
         public void Dispose()
         {
             PuddleMonoTarget?.Dispose();
             ReflectionTarget?.Dispose();
-
-            foreach (var (_, target) in MirrorTargets)
-                target.Dispose();
-
-            MirrorTargets.Clear();
-            MirrorTargets.TrimExcess();
+            MirrorTargets.Dispose();
         }
     }
 
