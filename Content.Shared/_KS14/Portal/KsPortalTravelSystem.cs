@@ -470,6 +470,18 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             Dirty(traveller);
     }
 
+    /// <summary>
+    ///     Forgets a portal that is going away for everyone near it. Travellers name their portals over the network,
+    ///         and a state made before their next look at it would name one that no longer exists.
+    /// </summary>
+    public void ForgetPortalEverywhere(EntityUid portalUid)
+    {
+        // Paused ones too: their state is sent all the same.
+        var query = AllEntityQuery<KsPortalTravellerComponent>();
+        while (query.MoveNext(out var travellerUid, out var travellerComponent))
+            ForgetPortal((travellerUid, travellerComponent), portalUid);
+    }
+
     /// <param name="portalRotation">The portal's own rotation, which is what where the traveller lands follows.</param>
     /// <param name="doorwayRotation">The rotation of the doorway it crossed, which differs for a facing doorway.</param>
     private bool TryTravel(
