@@ -12,13 +12,45 @@
   products:
     Sorium: 4
 
-# TODO KS14 CHEM: stabilising agent
+- type: reaction
+  id: KsStabilizingAgent
+  reactants:
+    Iron:
+      amount: 1
+    Oxygen:
+      amount: 1
+    Hydrogen:
+      amount: 1
+  products:
+    KsStabilizingAgent: 3
+
 - type: reaction
   id: SoriumExplosion
   impact: High
   priority: 8
   quantized: true
   minTemp: 72.2
+  ksInhibitors:
+  - KsStabilizingAgent
+  reactants:
+    Sorium:
+      amount: 1
+  effects:
+  - !type:SpawnEntity
+    entity: KsSoriumEffectGravityPulse
+  - !type:PopupMessage
+    type: Pvs
+    messages:
+    - sorium-effect-boom
+
+# Hot enough to overcome the stabilising agent. The priority is above SoriumExplosion's so this one is taken
+#   once both can happen.
+- type: reaction
+  id: KsSoriumExplosionHeated
+  impact: High
+  priority: 9
+  quantized: true
+  minTemp: 474
   reactants:
     Sorium:
       amount: 1
