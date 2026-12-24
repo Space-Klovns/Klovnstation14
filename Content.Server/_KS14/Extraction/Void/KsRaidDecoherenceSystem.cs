@@ -30,7 +30,7 @@ namespace Content.Server._KS14.Extraction.Void;
 public sealed partial class KsRaidDecoherenceSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
-    [Dependency] private KsRaidLayoutSystem _layoutSystem = default!;
+    [Dependency] private KsRaidMapQuerySystem _mapQuerySystem = default!;
     [Dependency] private KsRaidTravelSystem _travelSystem = default!;
     [Dependency] private SharedStunSystem _stunSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
@@ -220,7 +220,7 @@ public sealed partial class KsRaidDecoherenceSystem : EntitySystem
     /// </summary>
     private void Relocate(Entity<KsRaidDecoherenceComponent> mob, Entity<KsRaidMapComponent> raidMap, KsRaidDecoherenceSettings settings)
     {
-        if (!_layoutSystem.TryPickRelocationTile(raidMap.AsNullable(), out var destination)
+        if (!_mapQuerySystem.TryPickRelocationTile(raidMap.AsNullable(), out var destination)
             || !_travelSystem.TryTravel(mob.Owner, destination, settings.RelocationEffects))
             return;
 
