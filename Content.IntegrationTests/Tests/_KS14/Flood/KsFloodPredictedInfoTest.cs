@@ -67,7 +67,51 @@ public abstract class KsFloodClientInfoTest : GameTest
 [TestOf(typeof(KsSharedFloodInfectorSystem))]
 public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
 {
-    private const string Growth = "KsFloodGrowth";
+    // Nothing may hold the growth or release a carrier of its own accord while a test looks at it.
+    private const string Growth = "KsTestFloodExaminedGrowth";
+
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: entity
+  parent: KsFloodGrowth
+  id: {Growth}
+  components:
+  - type: Sprite
+    scale: 1,1
+    color: ""#FFFFFFFF""
+  - type: KsFloodGrowth
+    spawnInterval: 600
+    warningTime: 1
+    maxOffspring: 100
+    crowdLimit: 100
+    carpetLaying:
+      interval: 600
+      tiles: 1
+      limit: 1
+      range: 1
+";
+
+    private const string Infector = "KsTestFloodExaminedInfector";
+
+    // No bite or conversion comes due while the test examines.
+    [TestPrototypes]
+    private const string InfectorPrototypes = @$"
+- type: entity
+  parent: KsFloodInfector
+  id: {Infector}
+  components:
+  - type: KsFloodInfector
+    latchRange: 1
+    biteInterval: 600
+    conversionTime: 600
+    biteDamage:
+      types:
+        Piercing: 1
+  - type: KsFloodSwarm
+    maxMembers: 6
+    mergeRange: 1
+    mergeInterval: 600
+";
 
     [Test]
     [TestCase(Form)]
@@ -112,7 +156,7 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
         await Server.WaitPost(() =>
         {
             hostUid = SEntMan.SpawnAtPosition(Human, Center);
-            infectorUid = SEntMan.SpawnAtPosition("KsFloodInfector", Center);
+            infectorUid = SEntMan.SpawnAtPosition(Infector, Center);
             var infectorComponent = SEntMan.GetComponent<KsFloodInfectorComponent>(infectorUid);
             Assert.That(SEntMan.System<KsFloodInfectorSystem>().TryLatch((infectorUid, infectorComponent), hostUid));
         });
@@ -138,7 +182,7 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
         await SetUpMap();
         // A ghost, as a lone infector goes for living crew instead of waiting to merge.
         await AttachTo("MobObserver");
-        var swarmUid = await SpawnAtCenter("KsFloodInfector");
+        var swarmUid = await SpawnAtCenter(Infector);
 
         async Task AssertCount(int count)
         {
@@ -149,7 +193,7 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
 
         await Server.WaitPost(() =>
         {
-            var otherUid = SEntMan.SpawnAtPosition("KsFloodInfector", Center);
+            var otherUid = SEntMan.SpawnAtPosition(Infector, Center);
 #pragma warning disable RA0002 // Skip the wait before merging.
             SEntMan.GetComponent<KsFloodSwarmComponent>(swarmUid).NextMerge = TimeSpan.Zero;
             SEntMan.GetComponent<KsFloodSwarmComponent>(otherUid).NextMerge = TimeSpan.Zero;
@@ -160,7 +204,7 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
 
         await Server.WaitPost(() =>
         {
-            var otherUid = SEntMan.SpawnAtPosition("KsFloodInfector", Center);
+            var otherUid = SEntMan.SpawnAtPosition(Infector, Center);
 #pragma warning disable RA0002
             SEntMan.GetComponent<KsFloodSwarmComponent>(swarmUid).NextMerge = TimeSpan.Zero;
             SEntMan.GetComponent<KsFloodSwarmComponent>(otherUid).NextMerge = TimeSpan.Zero;
@@ -190,12 +234,36 @@ public sealed class KsFloodClientExamineTest : KsFloodClientInfoTest
 [TestOf(typeof(Content.Client._KS14.Flood.Biomass.KsFloodGrowthSystem))]
 public sealed class KsFloodGrowthSwellTest : KsFloodClientInfoTest
 {
+    // Nothing may hold the growth or release a carrier of its own accord while a test looks at it.
+    private const string Growth = "KsTestFloodSwellingGrowth";
+
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: entity
+  parent: KsFloodGrowth
+  id: {Growth}
+  components:
+  - type: Sprite
+    scale: 1,1
+    color: ""#FFFFFFFF""
+  - type: KsFloodGrowth
+    spawnInterval: 600
+    warningTime: 1
+    maxOffspring: 100
+    crowdLimit: 100
+    carpetLaying:
+      interval: 600
+      tiles: 1
+      limit: 1
+      range: 1
+";
+
     [Test]
     public async Task GrowthSwellsTowardsItsCarrierForTheFloodOnly()
     {
         await SetUpMap();
         await AttachTo(Form);
-        var growthUid = await SpawnAtCenter("KsFloodGrowth");
+        var growthUid = await SpawnAtCenter(Growth);
 
         SpriteComponent Sprite() => CEntMan.GetComponent<SpriteComponent>(ClientUid(growthUid));
         var original = (await GetPrototypeSprite()).Item1;
@@ -246,7 +314,7 @@ public sealed class KsFloodGrowthSwellTest : KsFloodClientInfoTest
         var result = (0f, Color.White);
         await Client.WaitPost(() =>
         {
-            var uid = CEntMan.SpawnEntity("KsFloodGrowth", MapCoordinates.Nullspace);
+            var uid = CEntMan.SpawnEntity(Growth, MapCoordinates.Nullspace);
             var spriteComponent = CEntMan.GetComponent<SpriteComponent>(uid);
             result = (spriteComponent.Scale.X, spriteComponent.Color);
             CEntMan.DeleteEntity(uid);
