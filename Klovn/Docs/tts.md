@@ -84,7 +84,7 @@ lives in the lobby and the net message has to be registered before anyone connec
 - **Once.** The server bakes one clip per selectable voice, the first time TTS is on. It asks one voice at a time,
   so as not to bury the endpoint.
 - **On failure.** It stops at the first failure and tries again after a minute. That's one warning per attempt, not
-  one per voice.
+  one per voice. Voices that failed are tried last, so one the endpoint can't say doesn't hold back the others.
 - **On a prototype reload.** Previews for voices that were removed, made unselectable, or pointed at a different
   `voice` are dropped, and clients get the full set again. Missing voices are then baked.
 
