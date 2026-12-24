@@ -29,12 +29,17 @@ public sealed partial class KsEmissiveCacheComponent : Component
     public Angle EyeRotation;
 
     /// <summary>
-    ///     Whether an eye at <see cref="SightEyePosition"/> sees the emitter past the walls.
+    ///     Holds all of <see cref="Layers"/> as the sprite draws them, without the light's glow radius.
     /// </summary>
-    public bool InSight;
+    public Box2 GlowBounds;
 
     /// <summary>
-    ///     When <see cref="InSight"/> is asked again, in real time. Zero after the emitter moves.
+    ///     How much of <see cref="GlowBounds"/> an eye at <see cref="SightEyePosition"/> sees past the walls.
+    /// </summary>
+    public KsEmissiveVisibility Visibility;
+
+    /// <summary>
+    ///     When <see cref="Visibility"/> is asked again, in real time. Zero after the emitter moves.
     /// </summary>
     public TimeSpan SightExpiresAt;
 

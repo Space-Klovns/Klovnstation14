@@ -22,9 +22,9 @@ public sealed partial class EmissiveOverlay
 {
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(0.05);
 
-    // Sight is asked again when the eye is further than this from where it was asked for, in metres. Further than anyone
-    //      walks within CacheLifetime: it is there to tell another viewport's eye from this one's.
-    private const float SightEyeTolerance = 0.5f;
+    // Sight is asked again when the eye is further than this from where it was asked for, in metres: enough for rounding
+    //      in the grid's frame. Near a corner a small step uncovers a lot, so walking always asks.
+    private const float SightEyeTolerance = 0.005f;
 
     /// <summary>
     ///     Spreads the emitters' expiry over half the lifetime, so those first seen together don't all expire together.
@@ -52,29 +52,30 @@ public sealed partial class EmissiveOverlay
         return stamp.ToHashCode();
     }
 
-    internal bool UpdateSight(in ComponentTreeEntry<EmissiveLayersComponent> entry,
+    /// <summary>
+    ///     How much of an emitter's glowing layers an eye sees past the walls, for the eye and bounds
+    ///         <see cref="KsEmissiveSightSystem.Begin"/> was given.
+    /// </summary>
+    /// <param name="localEyePosition">The eye's position in the grid's frame.</param>
+    internal KsEmissiveVisibility UpdateSight(in ComponentTreeEntry<EmissiveLayersComponent> entry,
         KsEmissiveCacheComponent cacheComponent,
-        MapCoordinates eyeCoordinates,
+        Vector2 localEyePosition,
         Matrix3x2 gridWorldMatrix,
         int occluderStamp,
         TimeSpan now)
     {
-        if (now < cacheComponent.SightExpiresAt
+        // One that is partly hidden has to be asked about in every pass, to be in its mask.
+        if (cacheComponent.Visibility != KsEmissiveVisibility.Partial
+            && now < cacheComponent.SightExpiresAt
             && cacheComponent.SightOccluderStamp == occluderStamp
-            && (cacheComponent.SightEyePosition - eyeCoordinates.Position).LengthSquared() < SightEyeTolerance * SightEyeTolerance)
-            return cacheComponent.InSight;
+            && (cacheComponent.SightEyePosition - localEyePosition).LengthSquared() < SightEyeTolerance * SightEyeTolerance)
+            return cacheComponent.Visibility;
 
         cacheComponent.SightExpiresAt = GetExpiry(entry.Uid, now);
         cacheComponent.SightOccluderStamp = occluderStamp;
-        cacheComponent.SightEyePosition = eyeCoordinates.Position;
-
-        // An emitter inside the occluder it's mounted on still counts.
-        cacheComponent.InSight = _examineSystem.InRangeUnOccluded(eyeCoordinates,
-            new MapCoordinates(Vector2.Transform(entry.Transform.LocalPosition, gridWorldMatrix), eyeCoordinates.MapId),
-            0f,
-            0,
-            static (_, _) => false);
-        return cacheComponent.InSight;
+        cacheComponent.SightEyePosition = localEyePosition;
+        cacheComponent.Visibility = _sightSystem.GetVisibility(cacheComponent.GlowBounds, gridWorldMatrix);
+        return cacheComponent.Visibility;
     }
 
     /// <param name="localEyeRotation">The eye's rotation relative to the grid.</param>
@@ -116,6 +117,7 @@ public sealed partial class EmissiveOverlay
             ? spriteToGridMatrix
             : spriteToGridMatrix * Matrix3x2.CreateTranslation(localRotation.RotateVec(emissiveComponent.LightOffset));
 
+        Box2? glowBounds = null;
         foreach (var layerId in emissiveComponent.Layers)
         {
             if (!TryGetEmissiveLayer((entry.Uid, spriteComponent), layerId, out var layer) || !layer.Visible)
@@ -137,13 +139,23 @@ public sealed partial class EmissiveOverlay
                 ? Box2.CenteredAround(emissiveComponent.LightOffset, textureSize)
                 : bloomBox;
 
+            var layerToGridMatrix = layerMatrix * spriteToGridMatrix;
+            var layerBounds = layerToGridMatrix.TransformBox(bloomBox);
+            glowBounds = glowBounds?.Union(layerBounds) ?? layerBounds;
+
             cacheComponent.Layers.Add(new KsCachedEmissiveLayer(lightToGridMatrix,
-                layerMatrix * spriteToGridMatrix,
+                layerToGridMatrix,
                 texture,
                 lightBox.Enlarged(glowRadius),
                 bloomBox,
                 GetEmittedColor(spriteComponent, layer, layerParams),
                 shader));
         }
+
+        if (glowBounds is not { } newBounds || newBounds == cacheComponent.GlowBounds)
+            return;
+
+        cacheComponent.GlowBounds = newBounds;
+        cacheComponent.SightExpiresAt = TimeSpan.Zero;
     }
 }

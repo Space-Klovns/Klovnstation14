@@ -38,7 +38,7 @@ public sealed partial class EmissiveOverlay : Overlay
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
-    [Dependency] private Content.Shared.Examine.ExamineSystemShared _examineSystem = default!;
+    [Dependency] private KsEmissiveSightSystem _sightSystem = default!;
     [Dependency] private KsEmissiveOcclusionSystem _occlusionSystem = default!;
     [Dependency] private KsAmbientOcclusionCasterSystem _ambientOcclusionCasterSystem = default!;
 
@@ -89,6 +89,7 @@ public sealed partial class EmissiveOverlay : Overlay
     private Matrix3x2 _bloomMatrix;
     private Angle _eyeRotation;
     private bool _occludeBloom;
+    private bool _maskBloom;
 
     public static readonly int ContentZIndex = BeforeLightingZIndex.Emissive.ToZIndex();
 
@@ -131,10 +132,9 @@ public sealed partial class EmissiveOverlay : Overlay
 
         var eyeRotation = args.Viewport.Eye?.Rotation ?? new();
 
-        // Only bloom is culled by sight, and only when it's drawn and the eye has FOV to match.
+        // Only bloom is hidden by walls, and only when it's drawn and the eye has FOV to match.
         var bloomActive = OverlayManager.TryGetOverlay<KsEmissiveBloomOverlay>(out var bloomOverlay) && bloomOverlay.Active;
         var cullBloom = viewport.Eye!.DrawFov && bloomActive;
-        var eyeCoordinates = viewport.Eye.Position;
 
         // Whatever is drawn over an emitter covers its bloom too, by drawing it black into the bloom target in sprite
         //      order. Not on a lower z-level: at a quarter of the resolution, scaled down, the difference can't be seen.
@@ -150,7 +150,14 @@ public sealed partial class EmissiveOverlay : Overlay
         //      lit world, they'd wash it out.
         _draws.Clear();
         var now = _timing.RealTime;
-        var occluderStamp = cullBloom ? GetOccluderStamp(_grids) : 0;
+        var occluderStamp = 0;
+        _maskBloom = false;
+        if (cullBloom)
+        {
+            occluderStamp = GetOccluderStamp(_grids);
+            _sightSystem.Begin(new MapCoordinates(viewport.Eye.Position.Position, mapId), bounds.CalcBoundingBox());
+        }
+
         using (_prof.Group("Emissive gather"))
         {
             foreach (var grid in _grids)
@@ -178,6 +185,7 @@ public sealed partial class EmissiveOverlay : Overlay
                 var gridWorldMatrix = _transformSystem.GetWorldMatrix(grid.Owner);
 
                 var localEyeRotation = eyeRotation - gridInvMatrix.Rotation();
+                var localEyePosition = Vector2.Transform(viewport.Eye.Position.Position, gridInvMatrix);
                 _inViewEmitters.Clear();
 
                 foreach (var entry in _entities)
@@ -190,9 +198,17 @@ public sealed partial class EmissiveOverlay : Overlay
                     if (cacheComponent.Layers.Count == 0) // nothing lit up: no ray either
                         continue;
 
-                    // A halo is blurred in screen space, so it would spread past a wall onto its far side. Bloom only
-                    //      what the eye can see, like FOV does.
-                    var inView = !cullBloom || UpdateSight(entry, cacheComponent, eyeCoordinates, gridWorldMatrix, occluderStamp, now);
+                    // A halo is blurred in screen space, so it would spread past a wall onto its near side. Bloom only
+                    //      what the eye can see: an emitter that is wholly hidden is left out here, and the hidden part
+                    //      of one that isn't is masked before the blur.
+                    var inView = true;
+                    if (cullBloom)
+                    {
+                        var visibility = UpdateSight(entry, cacheComponent, localEyePosition, gridWorldMatrix, occluderStamp, now);
+                        inView = visibility != KsEmissiveVisibility.Hidden;
+                        _maskBloom |= visibility == KsEmissiveVisibility.Partial;
+                    }
+
                     foreach (var layer in cacheComponent.Layers)
                     {
                         _draws.Add(new EmissiveDraw(layer.LightToGridMatrix * gridWorldMatrix,
@@ -293,6 +309,13 @@ public sealed partial class EmissiveOverlay : Overlay
                 _worldHandle.SetTransform(draw.LayerToWorldMatrix * _bloomMatrix);
                 _worldHandle.DrawTextureRect(draw.Texture, draw.BloomBox, modulate: draw.Color);
             }
+        }
+
+        // Black over what the walls hide, so only the pixels the eye sees feed the blur.
+        if (_maskBloom)
+        {
+            _worldHandle.SetTransform(_bloomMatrix);
+            _worldHandle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, _sightSystem.GetMask(), Color.Black);
         }
 
         _worldHandle.UseShader(null);
