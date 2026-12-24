@@ -76,6 +76,32 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "KsFloodConstructor";
 
+    // Two traps within reach of a third make it one too many; with one of them gone there is room again.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodSporeTrap
+  id: KsTestFloodPinnedSporeTrap
+  components:
+  - type: KsFloodSporeTrap
+    crowdLimit: 2
+    crowdRadius: 3
+    minSpacing: 1
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsTestFloodActionSporeTrap
+  components:
+  - type: Action
+    useDelay: 60
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsTestFloodPinnedSporeTrap
+";
+
+    private readonly EntProtoId _trapPrototype = "KsTestFloodPinnedSporeTrap";
+    private readonly EntProtoId _trapAction = "KsTestFloodActionSporeTrap";
+
     private static NetEntity[] Floors(IEntityManager entities)
     {
         var floors = new List<NetEntity>();
@@ -115,20 +141,19 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
             {
                 var nearby = tile + new Vector2i(x, 0);
                 MapSystem.SetTile(grid, nearby, MapData.Tile.Tile);
-                var trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, nearby));
+                var trap = SEntMan.SpawnAtPosition(_trapPrototype, MapSystem.GridTileToLocal(grid, grid.Comp, nearby));
                 if (x == 1)
                     first = trap;
             }
 
             var actions = SEntMan.System<SharedActionsSystem>();
-            action = SEntMan.GetNetEntity(actions.GetActions(SPlayer).Single(a =>
-                actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" }).Owner);
+            action = SEntMan.GetNetEntity(actions.AddAction(SPlayer, _trapAction)!.Value);
         });
         await RunTicks(15);
 
         // Both peers know about the anchored traps. A rejected action must
         // leave the cooldown free, rather than predicting a third trap.
-        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsTestFloodPinnedSporeTrap" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -144,7 +169,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(first));
         await RunTicks(15);
-        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodSporeTrap" });
+        await RequestAction(ev => ev is KsFloodBuildActionEvent { Prototype.Id: "KsTestFloodPinnedSporeTrap" });
         await Server.WaitAssertion(() =>
         {
             Assert.That(CountTraps(SEntMan), Is.EqualTo(2));
@@ -176,7 +201,10 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
             var floor = actions.GetActions(SPlayer).Single(a =>
                 actions.GetEvent(a.Owner) is KsFloodBuildActionEvent { Prototype.Id: "KsFloodCarpet" });
             action = SEntMan.GetNetEntity(floor.Owner);
+            // Still cooling down when the server has answered.
+            actions.SetUseDelay((floor, floor), TimeSpan.FromSeconds(60));
         });
+        await RunTicks(5);
 
         await Client.WaitPost(() =>
         {
@@ -261,9 +289,25 @@ public sealed class KsFloodOverseerTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodFormSystem))]
 public sealed class KsFloodScoutTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodScout";
+    protected override string PlayerPrototype => "KsTestFloodPinnedScout";
 
-    private readonly EntProtoId _scoutPrototype = "KsFloodScout";
+    // A scout that stays one for the whole test, and moves a fraction of a tile in a tick.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodScout
+  id: KsTestFloodPinnedScout
+  components:
+  - type: KsFloodView
+    carpetOnly: false
+    speed: 6
+    walkSpeed: 3
+  - type: KsFloodScout
+    placeTime: 300
+    placeWarningTime: 60
+";
+
+    private readonly EntProtoId _scoutPrototype = "KsTestFloodPinnedScout";
 
     [Test]
     public async Task ClientStepsOnlyItsOwnView()
@@ -332,11 +376,17 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
     [Test]
     public async Task PlacementRequiresAStationAndTransfersTheScout()
     {
+        var useDelay = TimeSpan.FromSeconds(1);
         await Server.WaitPost(() =>
         {
             var minds = SEntMan.System<SharedMindSystem>();
             minds.TransferTo(minds.CreateMind(ServerSession.UserId), SPlayer);
+
+            var actions = SEntMan.System<SharedActionsSystem>();
+            var place = actions.GetActions(SPlayer).Single(a => actions.GetEvent(a.Owner) is KsFloodPlaceActionEvent);
+            actions.SetUseDelay((place, place), useDelay);
         });
+        await RunTicks(5);
 
         await RequestAction(action => action is KsFloodPlaceActionEvent);
         await Server.WaitAssertion(() =>
@@ -347,9 +397,6 @@ public sealed class KsFloodScoutTest : KsFloodActionTest
         });
 
         // The refused attempt delays the next one.
-        var useDelay = TimeSpan.Zero;
-        await Server.WaitPost(() => useDelay = SEntMan.System<SharedActionsSystem>().GetActions(SPlayer)
-            .Max(action => action.Comp.UseDelay) ?? TimeSpan.Zero);
         await RunSeconds((float)useDelay.TotalSeconds + 0.5f);
 
         await RequestAction(action => action is KsFloodPlaceActionEvent);
@@ -426,7 +473,11 @@ public sealed class KsFloodSilencePrivacyTest : KsFloodActionTest
             networkOther = SEntMan.GetNetEntity(other);
             var forms = SEntMan.System<Content.Server._KS14.Flood.Forms.KsFloodFormSystem>();
             // The hive restores silenced forms at its next update unless it is recovering.
-            SEntMan.System<Content.Server._KS14.Flood.Hive.KsFloodHiveSystem>().StartRecovery();
+            var hiveSystem = SEntMan.System<Content.Server._KS14.Flood.Hive.KsFloodHiveSystem>();
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            hiveSystem.EnsureHive().Comp.RecoveryTime = TimeSpan.FromMinutes(1);
+#pragma warning restore RA0002
+            hiveSystem.StartRecovery();
             forms.SetSilenced((SPlayer, SEntMan.GetComponent<KsFloodFormComponent>(SPlayer)), true);
             forms.SetSilenced((other, SEntMan.GetComponent<KsFloodFormComponent>(other)), true);
         });
@@ -446,6 +497,25 @@ public sealed class KsFloodHostPredictionTest : KsFloodActionTest
 {
     protected override string PlayerPrototype => "MobHuman";
 
+    // In reach from where it is spawned, and too gentle and slow a biter to bring its host down.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodInfector
+  id: KsTestFloodPinnedInfector
+  components:
+  - type: MeleeWeapon
+    range: 1.5
+  - type: KsFloodInfector
+    latchRange: 1.5
+    biteInterval: 60
+    biteDamage:
+      types:
+        Blunt: 1
+";
+
+    private readonly EntProtoId _infectorPrototype = "KsTestFloodPinnedInfector";
+
     [Test]
     public async Task ResistInputReconcilesTheLatchOnBothPeers()
     {
@@ -454,7 +524,7 @@ public sealed class KsFloodHostPredictionTest : KsFloodActionTest
         await Server.WaitAssertion(() =>
         {
             var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
-            infector = SEntMan.SpawnAtPosition("KsFloodInfector", position.Offset(new Vector2(0.4f, 0f)));
+            infector = SEntMan.SpawnAtPosition(_infectorPrototype, position.Offset(new Vector2(0.4f, 0f)));
             networkInfector = SEntMan.GetNetEntity(infector);
             SEntMan.RemoveComponent<HTNComponent>(infector);
             SEntMan.System<SharedCombatModeSystem>().SetInCombatMode(infector, true);
