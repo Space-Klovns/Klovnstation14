@@ -40,9 +40,89 @@ public sealed class KsFloodInfectionTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Infector = "KsFloodInfector";
+    // The forms that the Flood tests use, with every number they depend on. Shared by the other Flood fixtures.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodInfector
+  id: KsTestFloodInfector
+  components:
+  - type: KsFloodInfector
+    latchRange: 1.5
+    latchCooldown: 1
+    biteInterval: 60
+    biteDamage:
+      types:
+        Blunt: 1
+    conversionTime: 60
+    reanimateRange: 2
+  - type: KsFloodInfectorSeek
+    interval: 0.5
+  - type: KsFloodSwarm
+    maxMembers: 6
+    mergeInterval: 0
+    mergeRange: 1
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      10: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+  - type: MeleeWeapon
+    range: 1.5
+    angle: 60
+    damage:
+      types:
+        Blunt: 1
+
+- type: entity
+  parent: KsTestFloodInfector
+  id: KsTestFloodQuickInfector
+  components:
+  - type: KsFloodInfector
+    conversionTime: 3
+
+- type: entity
+  parent: KsFloodCombat
+  id: KsTestFloodCombat
+  components:
+  - type: MeleeWeapon
+    range: 1.5
+    angle: 60
+    attackRate: 0.5
+    damage:
+      types:
+        Blunt: 15
+
+- type: entity
+  parent: KsFloodStalker
+  id: KsTestFloodStalker
+  components:
+  - type: KsFloodForm
+    convertedHealthMultiplier: 2
+
+- type: entity
+  parent: KsFloodCarrier
+  id: KsTestFloodCarrier
+  components:
+  - type: KsFloodCarrier
+    infectorPrototype: KsTestFloodInfector
+    infectors:
+      min: 3
+      max: 3
+  - type: MeleeWeapon
+    range: 1.5
+    angle: 60
+    damage:
+      types:
+        Blunt: 5
+";
+
+    private readonly EntProtoId Infector = "KsTestFloodInfector";
+    private readonly EntProtoId _quickInfector = "KsTestFloodQuickInfector";
     private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Combat = "KsFloodCombat";
+    private readonly EntProtoId Combat = "KsTestFloodCombat";
     private static readonly EntProtoId Borg = "BorgChassisGeneric";
 
     [Test]
@@ -392,17 +472,18 @@ public sealed class KsFloodInfectionTest : GameTest
             pen = SSpawnAtPosition("Pen", center);
             Assert.That(SEntMan.System<SharedStorageSystem>().Insert(storage, pen, out _, playSound: false), Is.True);
             SEntMan.System<MobStateSystem>().ChangeMobState(human, MobState.Dead);
-            infector = SSpawnAtPosition(Infector, center);
+            infector = SSpawnAtPosition(_quickInfector, center);
         });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate * 11);
+        // Most of the way through the three seconds of the conversion.
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(human));
             Assert.That(SEntMan.System<ActionBlockerSystem>().CanMove(infector), Is.False, "It can walk off its corpse.");
         });
 
-        await Pair.RunTicksSync(Server.Timing.TickRate * 3);
+        await Pair.RunTicksSync(Server.Timing.TickRate * 2);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(human), Is.False);
@@ -433,10 +514,6 @@ public sealed class KsFloodInfectionTest : GameTest
             second = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
             SEntMan.RemoveComponent<HTNComponent>(first);
             SEntMan.RemoveComponent<HTNComponent>(second);
-#pragma warning disable RA0002 // Skip the wait before the first merge.
-            SComp<KsFloodSwarmComponent>(first).NextMerge = TimeSpan.Zero;
-            SComp<KsFloodSwarmComponent>(second).NextMerge = TimeSpan.Zero;
-#pragma warning restore RA0002
             unitHealth = thresholds.GetThresholdForState(first, MobState.Dead);
             damage.SetDamage(first, new DamageSpecifier { DamageDict = { ["Blunt"] = unitHealth * 0.4f } });
         });
@@ -467,9 +544,12 @@ public sealed class KsFloodInfectionTest : GameTest
         var hive = SEntMan.System<KsFloodHiveSystem>();
         EntityUid corpse = default;
         EntityUid infector = default;
-        var oldCap = 0;
+        const int cap = 10;
         await Server.WaitPost(() =>
         {
+#pragma warning disable RA0002 // Room for the form, whatever the hive allows by default.
+            hive.EnsureHive().Comp.PopulationCap = cap;
+#pragma warning restore RA0002
             corpse = SSpawnAtPosition(Human, map.GridCoords.Offset(new Vector2(0.7f, 0.5f)));
             SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
             infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
@@ -482,7 +562,6 @@ public sealed class KsFloodInfectionTest : GameTest
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.EqualTo(corpse));
             Assert.That(SEntMan.HasComponent<JitteringComponent>(corpse), Is.True, "The corpse lies still.");
 #pragma warning disable RA0002 // Fill the hive, and skip most of the conversion.
-            oldCap = hive.GetState().PopulationCap;
             hive.EnsureHive().Comp.PopulationCap = 0;
             SComp<KsFloodInfectorComponent>(infector).ConvertAt = Server.Timing.CurTime;
 #pragma warning restore RA0002
@@ -501,7 +580,7 @@ public sealed class KsFloodInfectionTest : GameTest
         {
             Assert.That(SComp<KsFloodInfectorComponent>(infector).Host, Is.Null, "It went back to a corpse it can't convert.");
 #pragma warning disable RA0002
-            hive.EnsureHive().Comp.PopulationCap = oldCap;
+            hive.EnsureHive().Comp.PopulationCap = cap;
 #pragma warning restore RA0002
         });
 
@@ -526,6 +605,7 @@ public sealed class KsFloodInfectionTest : GameTest
             infector = SSpawnAtPosition(Infector, center);
             // Only what it does by itself, without its planner attacking the enemy.
             SEntMan.System<NPCSystem>().SleepNPC(infector);
+            SEntMan.System<NPCSystem>().SetBlackboard(infector, "KsFloodEnemyReach", 1f);
         });
 
         await Pair.RunTicksSync(Server.Timing.TickRate * 2);
@@ -552,7 +632,7 @@ public sealed class KsFloodInfectionTest : GameTest
             var infector = SSpawnAtPosition(Infector, map.GridCoords.Offset(new Vector2(0.3f, 0.5f)));
             SEntMan.RemoveComponent<HTNComponent>(infector);
             var infectorComponent = SComp<KsFloodInfectorComponent>(infector);
-#pragma warning disable RA0002
+#pragma warning disable RA0002 // Faster than the other tests want.
             infectorComponent.BiteInterval = interval;
             infectorComponent.BiteDamage = new DamageSpecifier { DamageDict = { ["Blunt"] = 1 } };
 #pragma warning restore RA0002

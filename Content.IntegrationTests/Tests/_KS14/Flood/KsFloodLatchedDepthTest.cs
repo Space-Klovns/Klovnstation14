@@ -22,7 +22,7 @@ public sealed class KsFloodLatchedDepthTest : KsFloodActionTest
     protected override string PlayerPrototype => "MobHuman";
 
     private readonly EntProtoId _hostPrototype = "MobHuman";
-    private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
+    private readonly EntProtoId _infectorPrototype = "KsTestFloodInfector";
 
     private EntityUid _hostUid;
     private EntityUid _infectorUid;
@@ -85,7 +85,12 @@ public sealed class KsFloodLatchedDepthTest : KsFloodActionTest
     [Test]
     public async Task DrawnAboveAHostThatComesIntoView()
     {
-        await Server.WaitPost(() => Server.CfgMan.SetCVar(CVars.NetPVS, true));
+        await Server.WaitPost(() =>
+        {
+            Server.CfgMan.SetCVar(CVars.NetPVS, true);
+            // Far less than how far off the two are spawned.
+            Server.CfgMan.SetCVar(CVars.NetMaxUpdateRange, 20f);
+        });
         await Spawn(new Vector2(200f, 0f));
         await Latch();
         await Client.WaitAssertion(() => Assert.That(

@@ -24,7 +24,7 @@ public sealed class KsFloodLatchMovementTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Infector = "KsFloodInfector";
+    private readonly EntProtoId Infector = "KsTestFloodInfector";
     private readonly EntProtoId _mouse = "MobMouse";
 
     /// <summary>

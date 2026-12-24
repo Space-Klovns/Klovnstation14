@@ -73,7 +73,7 @@ public abstract class KsFloodFriendlyFireActionTest : KsFloodActionTest
 [TestOf(typeof(KsMeleeImmuneToSystem))]
 public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCombat";
+    protected override string PlayerPrototype => "KsTestFloodCombat";
 
     [Test]
     public async Task WideSwingSparesKinAndHitsCrew()
@@ -172,7 +172,7 @@ public sealed class KsFloodFriendlyFireTest : KsFloodFriendlyFireActionTest
 [TestOf(typeof(KsMeleeImmuneToSystem))]
 public sealed class KsFloodCarrierFriendlyFireTest : KsFloodFriendlyFireActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCarrier";
+    protected override string PlayerPrototype => "KsTestFloodCarrier";
 
     [Test]
     public async Task SwingAtKinDoesNotRupture()

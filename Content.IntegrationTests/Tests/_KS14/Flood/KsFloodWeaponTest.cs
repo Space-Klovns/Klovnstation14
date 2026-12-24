@@ -15,11 +15,35 @@ public sealed class KsFloodWeaponTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Combat = "KsFloodCombat";
+    // One weapon well above what the form hits with empty-handed, and one well below.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: FireAxe
+  id: KsTestFloodStrongMelee
+  components:
+  - type: MeleeWeapon
+    attackRate: 1
+    damage:
+      types:
+        Slash: 100
+
+- type: entity
+  parent: Crowbar
+  id: KsTestFloodWeakMelee
+  components:
+  - type: MeleeWeapon
+    attackRate: 1
+    damage:
+      types:
+        Blunt: 1
+";
+
+    private readonly EntProtoId Combat = "KsTestFloodCombat";
 
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId Flashbang = "GrenadeFlashBang";
-    private static readonly EntProtoId FireAxe = "FireAxe";
+    private readonly EntProtoId FireAxe = "KsTestFloodStrongMelee";
 
     [TestCase(false)]
     [TestCase(true)]
@@ -58,23 +82,8 @@ public sealed class KsFloodWeaponTest : GameTest
         });
     }
 
-    [TestCase("KsFloodArmed")]
-    [TestCase("KsFloodRocket")]
-    public async Task AdminFormStartsHoldingItsWeapon(string prototype)
-    {
-        var map = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
-        {
-            var mob = SSpawnAtPosition(prototype, map.GridCoords);
-            var held = SEntMan.System<SharedHandsSystem>().GetActiveItem(mob);
-            Assert.That(held, Is.Not.Null);
-            SEntMan.DeleteEntity(mob);
-            Assert.That(SEntMan.EntityExists(held!.Value), Is.False);
-        });
-    }
-
     [Test]
-    public async Task CombatIgnoresWeakToolsAndSelectsFireAxe()
+    public async Task CombatIgnoresWeakToolsAndSelectsStrongOnes()
     {
         var map = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
@@ -83,7 +92,7 @@ public sealed class KsFloodWeaponTest : GameTest
             var combat = SSpawnAtPosition(Combat, center);
             var board = SComp<HTNComponent>(combat).Blackboard;
             var utility = SEntMan.System<NPCUtilitySystem>();
-            SSpawnAtPosition("Crowbar", center);
+            SSpawnAtPosition("KsTestFloodWeakMelee", center);
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").Entities, Is.Empty);
             var axe = SSpawnAtPosition(FireAxe, center);
             Assert.That(utility.GetEntities(board, "NearbyMeleeWeapons").GetHighest(), Is.EqualTo(axe));

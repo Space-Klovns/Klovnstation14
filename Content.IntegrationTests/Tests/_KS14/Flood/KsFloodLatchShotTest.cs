@@ -30,7 +30,7 @@ public sealed class KsFloodLatchShotTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Infector = "KsFloodInfector";
+    private readonly EntProtoId Infector = "KsTestFloodInfector";
 
     // Less than any shot deals, and more than the lack of air does to a body meanwhile.
     private const float HitDamage = 5f;
@@ -38,9 +38,27 @@ public sealed class KsFloodLatchShotTest : GameTest
     // Seven of the 14 rows of pixels that the sac takes up, less the outermost half pixel.
     private const float DrawnHalfHeight = 6.5f / 32f;
 
-    // No spread, so that every shot goes where it is aimed.
+    // No spread, so that every shot goes where it is aimed, and damage well over HitDamage.
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  parent: BulletPistol
+  id: KsTestFloodBullet
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 20
+
+- type: entity
+  parent: RedLaser
+  id: KsTestFloodLaser
+  components:
+  - type: HitscanBasicDamage
+    damage:
+      types:
+        Heat: 20
+
 - type: entity
   id: KsTestFloodBulletGun
   components:
@@ -50,7 +68,7 @@ public sealed class KsFloodLatchShotTest : GameTest
     maxAngle: 0
     angleIncrease: 0
   - type: BasicEntityAmmoProvider
-    proto: BulletPistol
+    proto: KsTestFloodBullet
     capacity: 1
     count: 1
 
@@ -63,7 +81,7 @@ public sealed class KsFloodLatchShotTest : GameTest
     maxAngle: 0
     angleIncrease: 0
   - type: BasicEntityAmmoProvider
-    proto: RedLaser
+    proto: KsTestFloodLaser
     capacity: 1
     count: 1
 ";

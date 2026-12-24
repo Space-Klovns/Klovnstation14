@@ -24,7 +24,34 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(Content.Client._KS14.Flood.Biomass.KsFloodBuildingSystem))]
 public sealed class KsFloodAimTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodConstructor";
+    // Actions of a range that reaches the near clicks and not the far ones.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodActionWall
+  id: KsTestFloodActionWall
+  components:
+  - type: TargetAction
+    range: 2
+
+- type: entity
+  parent: KsFloodActionSporeTrap
+  id: KsTestFloodActionSporeTrap
+  components:
+  - type: TargetAction
+    range: 2
+
+- type: entity
+  parent: KsFloodConstructor
+  id: KsTestFloodConstructor
+  components:
+  - type: ActionGrant
+    actions:
+    - KsTestFloodActionWall
+    - KsTestFloodActionSporeTrap
+";
+
+    protected override string PlayerPrototype => "KsTestFloodConstructor";
 
     private static readonly EntProtoId Wall = "KsFloodWall";
     private static readonly EntProtoId Spores = "KsFloodSporeTrap";
@@ -52,7 +79,9 @@ public sealed class KsFloodAimTest : KsFloodActionTest
     {
         var actions = CEntMan.System<ActionsSystem>();
         return actions.GetClientActions()
-            .Single(a => actions.GetEvent(a.Owner) is KsFloodBuildActionEvent ev && ev.Prototype.Id == structure.Id)
+            // The constructor keeps the live actions too, and only the test's have the range pinned.
+            .Single(a => actions.GetEvent(a.Owner) is KsFloodBuildActionEvent ev && ev.Prototype.Id == structure.Id &&
+                         CEntMan.GetComponent<MetaDataComponent>(a.Owner).EntityPrototype!.ID.StartsWith("KsTest"))
             .Owner;
     }
 

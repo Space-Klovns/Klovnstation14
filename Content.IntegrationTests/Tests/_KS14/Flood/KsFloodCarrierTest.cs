@@ -31,12 +31,39 @@ public sealed class KsFloodCarrierTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Infector = "KsFloodInfector";
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
+    // Long enough to see it half swollen, with a cloud that is still there to be counted afterwards.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodSporeTrap
+  id: KsTestFloodSporeTrap
+  components:
+  - type: KsFloodSporeTrap
+    swellTime: 1
+    infectorPrototype: KsTestFloodInfector
+    infectors: 2
+  - type: KsFloodSporeRelease
+    duration: 30
+    spreadAmount: 0
+
+- type: entity
+  parent: KsFloodGrowth
+  id: KsTestFloodGrowth
+  components:
+  - type: KsFloodGrowth
+    spawnInterval: 100
+    warningTime: 10
+    maxOffspring: 3
+    crowdLimit: 2
+    crowdRange: 3
+";
+
+    private readonly EntProtoId Infector = "KsTestFloodInfector";
+    private readonly EntProtoId Growth = "KsTestFloodGrowth";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
-    private static readonly EntProtoId Carrier = "KsFloodCarrier";
-    private static readonly EntProtoId Spores = "KsFloodSporeTrap";
+    private readonly EntProtoId Carrier = "KsTestFloodCarrier";
+    private readonly EntProtoId Spores = "KsTestFloodSporeTrap";
     private static readonly EntProtoId SporeCloud = "KsFloodSporeCloud";
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
 
@@ -53,6 +80,26 @@ public sealed class KsFloodCarrierTest : GameTest
         return total;
     }
 
+    private int CountClouds()
+    {
+        var total = 0;
+        var query = SEntMan.EntityQueryEnumerator<SmokeComponent, MetaDataComponent>();
+        while (query.MoveNext(out _, out _, out var metaDataComponent))
+        {
+            if (metaDataComponent.EntityPrototype?.ID == SporeCloud.Id)
+                total++;
+        }
+
+        return total;
+    }
+
+    private void SetPopulationCap(int cap)
+    {
+#pragma warning disable RA0002 // The hive is made on demand, so no prototype of the test's can set it.
+        SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = cap;
+#pragma warning restore RA0002
+    }
+
     [Test]
     public async Task CarrierCannotReleaseTwiceOrOverfillTheHive()
     {
@@ -60,7 +107,9 @@ public sealed class KsFloodCarrierTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
-            var cap = SEntMan.System<KsFloodHiveSystem>().GetState().PopulationCap;
+            // The carrier holds three, and there is room for one of them.
+            const int cap = 4;
+            SetPopulationCap(cap);
             for (var i = 0; i < cap - 1; i++)
                 SSpawnAtPosition(Infector, center);
 
@@ -86,6 +135,7 @@ public sealed class KsFloodCarrierTest : GameTest
         var released = 0;
         await Server.WaitAssertion(() =>
         {
+            SetPopulationCap(10);
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
             trap = SSpawnAtPosition(Spores, center);
             var trapComponent = SComp<KsFloodSporeTrapComponent>(trap);
@@ -101,46 +151,18 @@ public sealed class KsFloodCarrierTest : GameTest
         });
 
         await Pair.RunSeconds(swellSeconds / 2);
-        await Server.WaitAssertion(() => Assert.That(CountInfectors(), Is.Zero));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountInfectors(), Is.Zero);
+            Assert.That(CountClouds(), Is.Zero);
+        });
         await Pair.RunSeconds(swellSeconds / 2 + 1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(trap), Is.False);
             Assert.That(CountInfectors(), Is.EqualTo(released));
+            Assert.That(CountClouds(), Is.EqualTo(1));
         });
-    }
-
-    private int CountClouds()
-    {
-        var total = 0;
-        var query = SEntMan.EntityQueryEnumerator<SmokeComponent, MetaDataComponent>();
-        while (query.MoveNext(out _, out _, out var metaDataComponent))
-        {
-            if (metaDataComponent.EntityPrototype?.ID == SporeCloud.Id)
-                total++;
-        }
-
-        return total;
-    }
-
-    [Test]
-    public async Task ASporeTrapLetsOutOneCloudAsItBursts()
-    {
-        var map = await Pair.CreateTestMap();
-        var swellSeconds = 0f;
-        await Server.WaitAssertion(() =>
-        {
-            var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
-            var trap = SSpawnAtPosition(Spores, center);
-            swellSeconds = (float)SComp<KsFloodSporeTrapComponent>(trap).SwellTime.TotalSeconds;
-            var step = new StepTriggeredOnEvent(trap, SSpawnAtPosition(Human, center));
-            SEntMan.EventBus.RaiseLocalEvent(trap, ref step);
-            Assert.That(CountClouds(), Is.Zero);
-        });
-
-        // The cloud does not last long, so look just after the burst.
-        await Pair.RunSeconds(swellSeconds + 0.5f);
-        await Server.WaitAssertion(() => Assert.That(CountClouds(), Is.EqualTo(1)));
     }
 
     [Test]
@@ -152,7 +174,8 @@ public sealed class KsFloodCarrierTest : GameTest
         {
             trap = SSpawnAtPosition(Spores, map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
             var damage = new DamageSpecifier();
-            damage.DamageDict.Add(Blunt, 100);
+            // Far more than destroys it.
+            damage.DamageDict.Add(Blunt, 10000);
             SEntMan.System<DamageableSystem>().TryChangeDamage(trap, damage);
             Assert.That(SEntMan.IsQueuedForDeletion(trap), Is.True, "The trap was not destroyed.");
             SEntMan.System<DestructibleSystem>().DestroyEntity(trap);
@@ -172,7 +195,8 @@ public sealed class KsFloodCarrierTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
-            var cap = SEntMan.System<KsFloodHiveSystem>().GetState().PopulationCap;
+            const int cap = 2;
+            SetPopulationCap(cap);
             for (var i = 0; i < cap; i++)
                 fillers.Add(SSpawnAtPosition(Infector, center));
 
@@ -211,6 +235,7 @@ public sealed class KsFloodCarrierTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var center = map.GridCoords.Offset(new Vector2(0.5f, 0.5f));
+            SetPopulationCap(10);
             nest = SSpawnAtPosition(Growth, center);
             deadline = SComp<KsFloodGrowthComponent>(nest).NextSpawn;
             for (var i = 0; i < SComp<KsFloodGrowthComponent>(nest).CrowdLimit; i++)
@@ -250,6 +275,7 @@ public sealed class KsFloodCarrierTest : GameTest
         EntityUid last = default;
         await Server.WaitAssertion(() =>
         {
+            SetPopulationCap(10);
             nest = SSpawnAtPosition(Growth, center);
             var growth = SComp<KsFloodGrowthComponent>(nest);
             Assert.That(growths.GetSecondsLeft((nest, growth)), Is.EqualTo((int)growth.SpawnInterval.TotalSeconds));

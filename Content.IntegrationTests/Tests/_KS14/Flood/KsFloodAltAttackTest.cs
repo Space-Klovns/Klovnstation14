@@ -21,7 +21,7 @@ namespace Content.IntegrationTests.Tests._KS14.Flood;
 [TestOf(typeof(MeleeWeaponSystem))]
 public sealed class KsFloodAltAttackTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCombat";
+    protected override string PlayerPrototype => "KsTestFloodCombat";
 
     private EntityUid SpawnAt(string prototype, Vector2 offset)
         => SEntMan.SpawnAtPosition(prototype, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(offset));
@@ -218,7 +218,7 @@ public sealed class KsFloodAltAttackTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodInfectorSystem))]
 public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodInfector";
+    protected override string PlayerPrototype => "KsTestFloodInfector";
 
     private EntityUid _first;
     private EntityUid _second;
@@ -275,7 +275,7 @@ public sealed class KsFloodInfectorSwingTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodCarrierSystem))]
 public sealed class KsFloodCarrierSwingTest : KsFloodActionTest
 {
-    protected override string PlayerPrototype => "KsFloodCarrier";
+    protected override string PlayerPrototype => "KsTestFloodCarrier";
 
     [TestCase(false)]
     [TestCase(true)]
