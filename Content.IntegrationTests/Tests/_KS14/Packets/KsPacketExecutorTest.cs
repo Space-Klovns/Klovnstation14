@@ -85,4 +85,76 @@ public sealed class KsPacketExecutorTest : GameTest
         var call = new LatheExtractCall { Materials = materials, Amount = amount };
         call.UpdateCall(storageUid, Server.System<PacketSystem>(), (EntityManager)SEntMan, SProtoMan, new PacketExecutorComponent());
     }
+
+    /// <summary>
+    ///     KILL ends the running script for good, and the executor still runs the next one.
+    ///         The scripts wait, since only those notice a cancellation. Shown widgets tell which script ran.
+    /// </summary>
+    [Test]
+    public async Task ExecutorRunsWaitingScriptsAfterTerminate()
+    {
+        Entity<PacketExecutorComponent> executor = default;
+        await Server.WaitAssertion(() =>
+        {
+            executor = SpawnExecutor();
+            Execute(executor, @"
+                async function loop() { while (true) { await sleep(10); init_widget(new Widget('killed')); } }
+                loop();");
+        });
+        await WaitForWidget(executor, "killed");
+
+        await Server.WaitAssertion(() =>
+        {
+            Send(executor, new TerminateExecutorMessage());
+            executor.Comp.Widgets.Clear();
+            Execute(executor, @"
+                async function next() { await sleep(200); init_widget(new Widget('next')); }
+                next();");
+        });
+        await WaitForWidget(executor, "next");
+
+        Assert.That(executor.Comp.Widgets.Keys, Has.No.Member("killed"), "The next script resumed the killed one.");
+    }
+
+    private async Task WaitForWidget(Entity<PacketExecutorComponent> executor, string id)
+    {
+        // Scripts sleep in real time.
+        for (var i = 0; i < 200 && !executor.Comp.Widgets.ContainsKey(id); i++)
+        {
+            await Task.Delay(25);
+            await Server.WaitRunTicks(1);
+        }
+
+        Assert.That(executor.Comp.Widgets.Keys, Has.Member(id), $"The script showing the widget '{id}' didn't get to it.");
+    }
+
+    private Entity<PacketExecutorComponent> SpawnExecutor()
+    {
+        var uid = SEntMan.Spawn(ExecutorId);
+        return (uid, SEntMan.GetComponent<PacketExecutorComponent>(uid));
+    }
+
+    private void Execute(Entity<PacketExecutorComponent> executor, string script)
+    {
+        Assert.That(Server.System<PacketSystem>().TryExecute(script, executor, executor.Owner), Is.True);
+    }
+
+    /// <summary>
+    ///     Raises a message on the executor as its interface does when a client sends one.
+    /// </summary>
+    private void Send(Entity<PacketExecutorComponent> executor, BoundUserInterfaceMessage message)
+    {
+        SEntMan.EventBus.RaiseLocalEvent(executor.Owner, (object)message);
+    }
+
+    /// <summary>
+    ///     Returns what the executor logged since the last call. Only complete within one tick, since the system
+    ///         empties the log into the interface every update.
+    /// </summary>
+    private static string TakeLog(Entity<PacketExecutorComponent> executor)
+    {
+        var log = executor.Comp.Log;
+        executor.Comp.Log = string.Empty;
+        return log;
+    }
 }

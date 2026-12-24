@@ -64,12 +64,33 @@ public sealed partial class PacketSystem
         }
     }
 
+    /// <summary>
+    /// Kills everything the executor is running. The next execution gets a new engine, because the old one would
+    /// resume the killed scripts with it.
+    /// </summary>
     private void Cancel(Entity<PacketExecutorComponent> executor)
     {
-        var engine = EnsureEngine(executor);
-        var cts = EnsureToken(engine);
+        RemoveEngine(executor);
+    }
 
-        cts.Cancel();
+    /// <summary>
+    /// Cancels what the executor's engine is running and forgets the engine, with everything that belongs to it.
+    /// The token's source isn't disposed, because a script that is still stopping holds its token.
+    /// </summary>
+    /// <returns>The removed engine, null if there was none.</returns>
+    private Engine? RemoveEngine(Entity<PacketExecutorComponent> executor)
+    {
+        executor.Comp.ListeningPorts.Clear(); // They hold the engine's functions.
+        _modules.Remove(executor);
+        _methods.Remove(executor);
+
+        if (!_executorEntities.Remove(executor, out var engine))
+            return null;
+
+        if (_engineCts.Remove(engine, out var cts))
+            cts.Cancel();
+
+        return engine;
     }
 
     /// <summary>
@@ -161,14 +182,7 @@ public sealed partial class PacketSystem
     {
         ent.Comp.Modules.Clear();
         RemComp<DeviceLinkSinkComponent>(ent);
-        _modules.Remove(ent);
-        _methods.Remove(ent);
-
-        if (!_executorEntities.Remove(ent, out var engine))
-            return;
-
-        _engineCts.Remove(engine);
-        engine.Dispose();
+        RemoveEngine(ent)?.Dispose();
     }
 
     /// <summary>
