@@ -145,11 +145,14 @@ public sealed partial class KsRaidWatchTest : GameTest
         return count;
     }
 
-    private async Task<int> CountAllLabels()
+    /// <summary>
+    ///     The text of every popup the client shows, so a failure names the one that should not be there.
+    /// </summary>
+    private async Task<List<string>> GetAllLabels()
     {
-        var count = 0;
-        await Client.WaitPost(() => count = CEntMan.System<PopupSystem>().WorldLabels.Count);
-        return count;
+        var labels = new List<string>();
+        await Client.WaitPost(() => labels.AddRange(CEntMan.System<PopupSystem>().WorldLabels.Select(label => label.Text)));
+        return labels;
     }
 
     private async Task<string> ExamineWatch()
@@ -236,7 +239,7 @@ public sealed partial class KsRaidWatchTest : GameTest
         await Server.WaitPost(() => end = SEntMan.GetComponent<KsRaidWatchComponent>(_watchUid).EndTime);
 
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, (float) buzzInterval.TotalSeconds * 1.5f));
-        Assert.That(await CountAllLabels(), Is.Zero, "the control: off the raid map, nothing buzzes however long the wait");
+        Assert.That(await GetAllLabels(), Is.Empty, "the control: off the raid map, nothing buzzes however long the wait");
 
         // Onto it: it buzzes with whatever time is left, within a few ticks. Every time it could say meanwhile.
         var candidates = new HashSet<string>();
@@ -293,7 +296,7 @@ public sealed partial class KsRaidWatchTest : GameTest
 
         // Long enough for the earlier popups to fade and for several buzzes it must not make.
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 6f + (float) buzzInterval.TotalSeconds * 3f));
-        Assert.That(await CountAllLabels(), Is.Zero, "a watch in a bag still buzzes its old wearer");
+        Assert.That(await GetAllLabels(), Is.Empty, "a watch in a bag still buzzes its old wearer");
 
         // Out into a hand.
         await Server.WaitPost(() =>
@@ -335,7 +338,7 @@ public sealed partial class KsRaidWatchTest : GameTest
         var otherMapUid = EntityUid.Invalid;
         await Server.WaitPost(() => otherMapUid = SEntMan.System<SharedMapSystem>().CreateMap());
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 6f));
-        Assert.That(await CountAllLabels(), Is.Zero, "precondition: the earlier popups have faded");
+        Assert.That(await GetAllLabels(), Is.Empty, "precondition: the earlier popups have faded");
 
         await Server.WaitPost(() =>
         {
@@ -343,7 +346,7 @@ public sealed partial class KsRaidWatchTest : GameTest
             Raise(new KsRaidPowerChangedEvent(_ruleUid, otherMapUid, Powered: false));
         });
         await Pair.RunTicksSync(5);
-        Assert.That(await CountAllLabels(), Is.Zero, "a response or a power change on another raid is not this wearer's");
+        Assert.That(await GetAllLabels(), Is.Empty, "a response or a power change on another raid is not this wearer's");
     }
 
     /// <summary>
