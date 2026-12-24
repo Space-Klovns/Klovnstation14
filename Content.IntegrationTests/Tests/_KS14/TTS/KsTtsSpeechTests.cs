@@ -36,7 +36,10 @@ public sealed class KsTtsSpeechTests : GameTest
 
     private const string Voice = "en_GB-alan-medium";
 
-    private const string RecordedLine = "ks-tts-test-recorded";
+    /// <summary>
+    ///     A real string: ids in a prototype are checked, those of tests included.
+    /// </summary>
+    private const string RecordedLine = "ks-operative-nt-line-sacrifice-4";
     private const string UnrecordedLine = "ks-tts-test-unrecorded";
 
     [TestPrototypes]
@@ -223,9 +226,10 @@ public sealed class KsTtsSpeechTests : GameTest
         });
         await Settle();
 
+        var recordedText = Server.ResolveDependency<ILocalizationManager>().GetString(RecordedLine);
         Assert.Multiple(() =>
         {
-            Assert.That(RequestsNaming(RecordedLine), Is.Zero, "the line has a clip of its own");
+            Assert.That(RequestsNaming(recordedText), Is.Zero, "the line has a clip of its own");
             Assert.That(RequestsNaming(UnrecordedLine), Is.EqualTo(1), "a line without a clip is still voiced");
         });
     }
