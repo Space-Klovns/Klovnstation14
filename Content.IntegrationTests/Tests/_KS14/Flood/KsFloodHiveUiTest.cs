@@ -39,6 +39,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     private readonly EntProtoId _formless = "KsFloodHivePanelFormless";
     private static readonly EntProtoId RallyMarker = "KsFloodRallyMarker";
     private static readonly EntProtoId AttackMarker = "KsFloodAttackMarker";
+    private static readonly EntProtoId View = "KsFloodView";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -340,6 +341,13 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         return markerComponent.Label;
     }
 
+    private string ViewLabel()
+    {
+        Assert.That(Client.ProtoMan.Index(View).TryComp<KsFloodViewComponent>(out var viewComponent,
+            Client.EntMan.ComponentFactory));
+        return viewComponent.Label;
+    }
+
     [Test]
     public async Task OverlayFontHasEveryMarker()
     {
@@ -349,7 +357,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
                 Client.ResolveDependency<IResourceCache>().GetResource<FontResource>(KsFloodLabelOverlay.FontPath), 11);
             string[] markers =
             [
-                KsFloodOrderOverlay.ViewMarker, MarkerLabel(RallyMarker), MarkerLabel(AttackMarker),
+                ViewLabel(), MarkerLabel(RallyMarker), MarkerLabel(AttackMarker),
             ];
             foreach (var rune in string.Concat(markers).EnumerateRunes())
             {

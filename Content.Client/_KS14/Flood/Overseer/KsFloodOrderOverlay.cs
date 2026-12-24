@@ -13,11 +13,6 @@ namespace Content.Client._KS14.Flood.Overseer;
 /// </summary>
 public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
 {
-    /// <summary>
-    /// Marks an overseer's view.
-    /// </summary>
-    public const string ViewMarker = "◊";
-
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -49,10 +44,10 @@ public sealed partial class KsFloodOrderOverlay : KsFloodLabelOverlay
 
         var matrix = args.ViewportControl.GetWorldToScreenMatrix();
         var viewQuery = _entityManager.EntityQueryEnumerator<KsFloodViewComponent>();
-        while (viewQuery.MoveNext(out var viewUid, out _))
+        while (viewQuery.MoveNext(out var viewUid, out var viewComponent))
         {
             if (MarksView(viewUid))
-                AddMarker(args, viewUid, matrix, ViewMarker, Color.LightGreen);
+                AddMarker(args, viewUid, matrix, viewComponent.Label, viewComponent.Color);
         }
 
         var orderQuery = _entityManager.EntityQueryEnumerator<KsFloodOrderMarkerComponent>();

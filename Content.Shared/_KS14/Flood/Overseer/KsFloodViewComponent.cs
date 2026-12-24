@@ -31,4 +31,16 @@ public sealed partial class KsFloodViewComponent : Component
     /// </summary>
     [DataField]
     public bool CarpetOnly = true;
+
+    /// <summary>
+    /// The glyph that marks this view for those who see the hive's plans.
+    /// </summary>
+    [DataField]
+    public string Label = "◊";
+
+    /// <summary>
+    /// The color of <see cref="Label"/>.
+    /// </summary>
+    [DataField]
+    public Color Color = Color.LightGreen;
 }
