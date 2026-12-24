@@ -1,4 +1,3 @@
-
 namespace Content.Server._KS14.NPC.Perception;
 
 /// <summary>
