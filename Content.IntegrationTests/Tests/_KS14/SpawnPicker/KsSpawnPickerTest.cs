@@ -39,6 +39,8 @@ public sealed class KsSpawnPickerTest : GameTest
         IdealCrewDistance = 10f,
         ChoiceSpacing = 0f,
         TopChoices = 1000,
+        RandomCandidates = 200,
+        SecureAccess = new() { "Armory" },
     };
 
     private Entity<MapGridComponent> Grid => _map.Grid;
@@ -240,6 +242,10 @@ public sealed class KsSpawnPickerTest : GameTest
         settings.TopChoices = 1;
         settings.SuggestionRange = 0f;
         settings.SuggestionWeight = 100f;
+        settings.DistanceWeight = 1f;
+        settings.QuietWeight = 1f;
+        settings.RoomWeight = 1f;
+        settings.VentWeight = 1f;
         // The end of the corridor has the least room, so it only wins on the suggestion.
         var suggested = new Vector2i(0, 0);
         await Server.WaitAssertion(() => Assert.That(Pick(Request(settings, suggested))?.Tile, Is.EqualTo(suggested)));
