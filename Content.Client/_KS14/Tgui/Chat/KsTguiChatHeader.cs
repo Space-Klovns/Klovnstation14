@@ -20,7 +20,12 @@ public sealed partial class KsTguiChatHeader : PanelContainer
     /// <summary>
     ///     On the message output, for the sheetlet's font rule.
     /// </summary>
-    public const string StyleClassOutput = "KsTguiChatOutput";
+    private const string StyleClassOutput = "KsTguiChatOutput";
+
+    /// <summary>
+    ///     The class that gives an output panel the font of a message size, which its lines are measured with.
+    /// </summary>
+    public static string StyleClassOutputSize(int size) => $"{StyleClassOutput}{size}";
 
     private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(1);
 
