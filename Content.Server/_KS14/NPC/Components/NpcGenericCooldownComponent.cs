@@ -5,7 +5,7 @@ namespace Content.Server._KS14.NPC.Components;
 /// <summary>
 ///     An NPC's named cooldowns. See <see cref="NpcGenericCooldownSystem"/>.
 /// </summary>
-[RegisterComponent, Access(typeof(NpcGenericCooldownSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(NpcGenericCooldownSystem))]
 public sealed partial class NpcGenericCooldownComponent : Component
 {
     /// <summary>
@@ -13,5 +13,6 @@ public sealed partial class NpcGenericCooldownComponent : Component
     ///         next, so this is never saved.
     /// </summary>
     [ViewVariables]
+    [AutoPausedField]
     public Dictionary<int, TimeSpan> CooldownEndTimes = new();
 }
