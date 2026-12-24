@@ -57,7 +57,10 @@
   id: KsWallSolidConcreteGrey
   name: greyish concrete wall
   components:
-  # TODO LCDC STALKERWALLS: icon shader
+  # Icons take no shader, so this one is desaturated already, to match the Noir-shaded wall.
+  - type: Icon
+    sprite: _KS14/Structures/Walls/concrete_grey_icon.rsi
+    state: full
   - type: IconSmooth
     shader: Noir
 
