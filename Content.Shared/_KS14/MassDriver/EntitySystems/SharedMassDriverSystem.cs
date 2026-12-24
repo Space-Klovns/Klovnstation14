@@ -87,14 +87,11 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
                 // Disable mass driver if we throw all entities
                 if (activeMassDriver.NextThrowTime != TimeSpan.Zero)
                 {
-                    if (TryComp<AmbientSoundComponent>(uid, out var ambient))
-                        _audioSystem.SetAmbience(uid, false, ambient);
                     activeMassDriver.NextThrowTime = TimeSpan.Zero;
-                    _appearance.SetData(uid, MassDriverVisuals.Launching, false);
-                    ChangePowerLoad(uid, massDriver, massDriver.MassDriverPowerLoad);
+                    EndLaunch((uid, massDriver));
                 }
                 if (massDriver.Mode == MassDriverMode.Manual)
-                    RemComp<ActiveMassDriverComponent>(uid);
+                    RemCompDeferred<ActiveMassDriverComponent>(uid);
                 continue;
             }
 
@@ -114,6 +111,16 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             if (TryComp<AmbientSoundComponent>(uid, out var ambientSound))
                 _audioSystem.SetAmbience(uid, true, ambientSound);
         }
+    }
+
+    /// <summary>
+    ///     Puts the driver back to its idle sound, look and power load. Does nothing to one that is not launching.
+    /// </summary>
+    protected void EndLaunch(Entity<MassDriverComponent> entity)
+    {
+        _audioSystem.SetAmbience(entity.Owner, false);
+        _appearance.SetData(entity.Owner, MassDriverVisuals.Launching, false);
+        ChangePowerLoad(entity.Owner, entity.Comp, entity.Comp.MassDriverPowerLoad);
     }
 
     /// <summary>

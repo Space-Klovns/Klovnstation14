@@ -106,6 +106,38 @@ public sealed class KsMassDriverLaunchTest : GameTest
         await Server.WaitAssertion(() => Assert.That(IsActive(driverUid), "an automatic driver keeps waiting for the next item"));
     }
 
+    [Test]
+    public async Task StoppingMidLaunchEndsTheLaunch([Values] bool byPowerLoss)
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        await Start(Starter.AutoMode, driverUid, consoleUid);
+        await SpawnItem(driverUid);
+        await RunUntil(() => IsLaunching(driverUid), "the driver never launched");
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<ApcPowerReceiverComponent>(driverUid).Load, Is.EqualTo(SComp<MassDriverComponent>(driverUid).LaunchPowerLoad));
+
+            if (byPowerLoss)
+                SComp<ApcPowerReceiverComponent>(driverUid).PowerDisabled = true;
+            else
+                SEntMan.EventBus.RaiseLocalEvent(consoleUid, new MassDriverModeMessage(MassDriverMode.Manual));
+        });
+        await RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(IsActive(driverUid), Is.False, "the driver still runs");
+                Assert.That(IsLaunching(driverUid), Is.False, "the driver still looks like it is launching");
+                Assert.That(SComp<AmbientSoundComponent>(driverUid).Enabled, Is.False, "the launch hum still plays");
+                Assert.That(SComp<ApcPowerReceiverComponent>(driverUid).Load, Is.EqualTo(SComp<MassDriverComponent>(driverUid).MassDriverPowerLoad),
+                    "the driver still draws its launch load");
+            });
+        });
+    }
+
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
     {
         var map = await Pair.CreateTestMap();

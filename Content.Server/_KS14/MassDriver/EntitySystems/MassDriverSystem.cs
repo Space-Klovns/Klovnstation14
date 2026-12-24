@@ -75,6 +75,16 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
     #region Logic
 
     /// <summary>
+    ///     However the driver stops, by its mode, its power or having nothing left to throw, its launch ends with it.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnActiveShutdown(Entity<ActiveMassDriverComponent> entity, ref ComponentShutdown args)
+    {
+        if (!TerminatingOrDeleted(entity.Owner) && TryComp<MassDriverComponent>(entity.Owner, out var massDriverComponent))
+            EndLaunch((entity.Owner, massDriverComponent));
+    }
+
+    /// <summary>
     /// Change power load of mass driver
     /// </summary>
     public override void ChangePowerLoad(EntityUid uid, MassDriverComponent component, float powerLoad)
