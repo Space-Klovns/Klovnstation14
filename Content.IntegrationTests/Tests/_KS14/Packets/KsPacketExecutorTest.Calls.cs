@@ -190,4 +190,55 @@ public sealed partial class KsPacketExecutorTest
             Assert.That(solution.GetTotalPrototypeQuantity(Oil), Is.EqualTo(oil), "Only the water had an amount.");
         });
     }
+
+    [Test]
+    public async Task SolutionStateListsTheReagentsOfTheSolutionAskedFor()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var chemMaster = SEntMan.Spawn(ChemMasterId);
+            var solution = SEntMan.GetComponent<SolutionComponent>(chemMaster).Solution;
+
+            foreach (var name in new[] { null, BufferSolution })
+            {
+                var state = Call(chemMaster, new SolutionState { SolutionName = name });
+                Assert.That(state.Reagents, Is.EquivalentTo(new[] { Water, Oil }));
+                Assert.That(state.Quantity[Array.IndexOf(state.Reagents, Oil)],
+                    Is.EqualTo((float)solution.GetTotalPrototypeQuantity(Oil)));
+            }
+
+            Assert.That(Call(chemMaster, new SolutionState { SolutionName = "other" }).Reagents, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task VendingMachineStateListsTheStock()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var state = Call(SEntMan.SpawnEntity(VendingMachineId, testMap.GridCoords), new VendingMachineState());
+            Assert.That(state.Items, Is.EquivalentTo(new[] { SourceId, StorageId }));
+            Assert.That(state.Amount[Array.IndexOf(state.Items, SourceId)], Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task GasNodeStateListsOnlyThePresentGases()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid pipe = default;
+        await Server.WaitPost(() => pipe = SEntMan.SpawnEntity(PipeId, testMap.GridCoords));
+        await Server.WaitRunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            var node = (PipeNode)SEntMan.GetComponent<NodeContainerComponent>(pipe).Nodes["pipe"];
+            node.Air.AdjustMoles(Gas.Plasma, 5f);
+
+            var state = Call(pipe, new GasNodeState());
+            Assert.That(state.Gas, Is.EqualTo(new[] { nameof(Gas.Plasma) }));
+            Assert.That(state.Moles, Is.EqualTo(new[] { 5f }));
+        });
+    }
 }

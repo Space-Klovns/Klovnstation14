@@ -10,6 +10,12 @@ namespace Content.Server._KS14.Packet.States;
 
 public sealed class SolutionState : DeviceCall
 {
+    /// <summary>
+    /// The solution to read, "buffer" for a chem master's. All of the device's solutions if not given.
+    /// </summary>
+    [PacketField(PacketFieldType.Accepts)]
+    public string? SolutionName;
+
     [PacketField(PacketFieldType.Returns)]
     public ProtoId<ReagentPrototype>[] Reagents = [];
     [PacketField(PacketFieldType.Returns)]
@@ -17,13 +23,21 @@ public sealed class SolutionState : DeviceCall
 
     protected override void GetCall(EntityUid entity, PacketSystem packetSystem, EntityManager entityMan, IPrototypeManager protoMan, PacketExecutorComponent executor)
     {
-        if (!entityMan.TryGetComponent<SolutionComponent>(entity, out var solution))
-            return;
-
-        for (var i = 0; i < solution.Solution.Contents.Count; i++)
+        var reagents = new List<ProtoId<ReagentPrototype>>();
+        var quantities = new List<float>();
+        foreach (var (name, solutionEntity) in packetSystem.SolutionContainerSystem.EnumerateSolutions(entity))
         {
-            Quantity[i] = solution.Solution.Contents[i].Quantity.Float();
-            Reagents[i] = solution.Solution.Contents[i].Reagent.Prototype;
+            if (SolutionName != null && name != SolutionName)
+                continue;
+
+            foreach (var (reagent, quantity) in solutionEntity.Comp.Solution.Contents)
+            {
+                reagents.Add(reagent.Prototype);
+                quantities.Add((float)quantity);
+            }
         }
+
+        Reagents = reagents.ToArray();
+        Quantity = quantities.ToArray();
     }
 }

@@ -16,6 +16,7 @@ using Content.Server.Radio.EntitySystems;
 using Content.Server.VendingMachines;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.GameTicking;
@@ -44,6 +45,7 @@ public sealed partial class PacketSystem : EntitySystem
     [Dependency] internal GasPressurePumpSystem GasPressurePumpSystem = default!;
     [Dependency] internal GasVolumePumpSystem GasVolumePumpSystem = default!;
     [Dependency] internal NuclearReactorSystem NuclearReactorSystem = default!;
+    [Dependency] internal SharedSolutionContainerSystem SolutionContainerSystem = default!;
     [Dependency] internal RadioSystem RadioSystem = default!;
     [Dependency] internal UserInterfaceSystem UserInterfaceSystem = default!;
 
