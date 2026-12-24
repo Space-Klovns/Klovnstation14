@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation at https://github.com/tgstation/tgstation/blob/f21773ffff42c1a0268ac6aa237b67228581dbbf/icons/obj/machines/telecomms.dmi, states renamed and the receiver rewind written out for Klovnstation 14",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "transmitter"
+    },
+    {
+      "name": "transmitter_off"
+    },
+    {
+      "name": "receiver",
+      "delays": [
+        [
+          1.0,
+          0.2,
+          0.2,
+          0.4,
+          0.2,
+          0.2
+        ]
+      ]
+    },
+    {
+      "name": "receiver_off"
+    },
+    {
+      "name": "beacon",
+      "delays": [
+        [
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1,
+          0.1
+        ]
+      ]
+    },
+    {
+      "name": "beacon_off"
+    }
+  ]
+}
