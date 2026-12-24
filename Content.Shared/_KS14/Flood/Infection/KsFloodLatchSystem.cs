@@ -8,6 +8,7 @@ using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Pulling.Events;
 using Robust.Shared.Map;
+using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
@@ -27,6 +28,7 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
     [Dependency] private PullingSystem _pullingSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsFloodHostComponent> _hostQuery = default!;
     [Dependency] private EntityQuery<KsFloodLatchedComponent> _latchedQuery = default!;
     [Dependency] private EntityQuery<PullableComponent> _pullableQuery = default!;
@@ -37,6 +39,13 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
     /// Where on a body an attached infector sits.
     /// </summary>
     public static readonly Vector2 Offset = new(0f, 0.1f);
+
+    /// <summary>
+    /// The hitbox of an attached infector: all of the sac as drawn, for shots at it to hit, and still within its host's own.
+    /// </summary>
+    public const float LatchedRadius = 0.25f;
+
+    private const string HitboxFixture = "fix1";
 
     /// <summary>
     /// Whether the infector is attached to anything.
@@ -78,6 +87,7 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         // Moved before the component is added, as a latched infector that changes parent comes off.
         var latchedComponent = Factory.GetComponent<KsFloodLatchedComponent>();
         latchedComponent.Host = hostUid;
+        latchedComponent.LooseRadius = SwapHitboxRadius(infectorUid, LatchedRadius);
         _transformSystem.SetCoordinates(infectorUid, new EntityCoordinates(hostUid, Offset));
         AddComp(infectorUid, latchedComponent, overwrite: true);
         Dirty(infectorUid, latchedComponent);
@@ -95,6 +105,18 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         // Everything else follows from the shutdown, so that no way off skips it.
         if (IsLatched(infectorUid))
             RemComp<KsFloodLatchedComponent>(infectorUid);
+    }
+
+    // Resized, not joined by a second fixture, as lag compensation only looks at the first one a shot can hit.
+    private float? SwapHitboxRadius(EntityUid uid, float radius)
+    {
+        if (!_fixturesQuery.TryComp(uid, out var fixturesComponent) ||
+            !fixturesComponent.Fixtures.TryGetValue(HitboxFixture, out var fixture))
+            return null;
+
+        var oldRadius = fixture.Shape.Radius;
+        _physicsSystem.SetRadius(uid, HitboxFixture, fixture, fixture.Shape, radius, manager: fixturesComponent);
+        return oldRadius;
     }
 
     // Nothing may carry an infector off its host, such as an explosion's push.
@@ -139,6 +161,10 @@ public sealed partial class KsFloodLatchSystem : EntitySystem
         {
             _actionBlockerSystem.UpdateCanMove(entity);
             _alertsSystem.ClearAlert(entity.Owner, LatchedAlert);
+
+            // A state brings its own fixtures.
+            if (!_gameTiming.ApplyingState && entity.Comp.LooseRadius is { } looseRadius)
+                SwapHitboxRadius(entity, looseRadius);
 
             // A state brings its own transform.
             if (!_gameTiming.ApplyingState && !TerminatingOrDeleted(hostUid) && Transform(entity).ParentUid == hostUid)

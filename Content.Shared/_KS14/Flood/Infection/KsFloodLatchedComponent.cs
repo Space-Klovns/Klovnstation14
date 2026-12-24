@@ -14,4 +14,10 @@ public sealed partial class KsFloodLatchedComponent : Component
     /// </summary>
     [DataField, AutoNetworkedField]
     public EntityUid Host;
+
+    /// <summary>
+    /// The radius its hitbox had before, given back when it comes off.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float? LooseRadius;
 }

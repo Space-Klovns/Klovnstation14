@@ -36,7 +36,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 
 - An infector latches by attacking. It can take a corpse, someone in critical condition or a living host. It refuses anything without a body and blood (such as borgs and mechs), the Flood itself and anyone inside a container.
 - It bites a living host until they die, then converts the corpse. A living host can shake it off, and a player's infector can let go. Reviving the victim restarts the conversion.
-- A shot aimed at a latched infector passes its host, so crew can shoot it off.
+- A shot aimed at a latched infector passes its host, so crew can shoot it off. Its hitbox grows to the whole drawn sac while it is attached.
 - Humanoids and monkeys become combat forms that look like their species; other suitable animals become carriers. A converted player keeps playing in the new form.
 - Converting spends the infector. A player infector moves into the new body if it has no mind. A swarm (merged infectors) spends one member instead.
 - An infector can instead revive a fallen combat form, once per body. This adds no conversion to the objective.
