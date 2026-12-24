@@ -34,6 +34,16 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     private bool _muted;
 
     /// <summary>
+    ///     The entries playing or about to. For tests.
+    /// </summary>
+    internal IReadOnlyDictionary<KsAdminMusicEntry, KsAdminMusicEntryData> ActiveEntryData => _activeEntryData;
+
+    /// <summary>
+    ///     How many stopped entries the server still lists. For tests.
+    /// </summary>
+    internal int EndedEntryCount => _endedEntries.Count;
+
+    /// <summary>
     ///     Silences all admin music without stopping it, e.g. during a cinematic.
     /// </summary>
     public bool Muted
@@ -42,20 +52,27 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         set
         {
             _muted = value;
-            foreach (var (entry, data) in _activeEntryData)
+            foreach (var data in _activeEntryData.Values)
             {
-                if (data.AudioSource is { } audioSource)
-                    ApplyVolume(entry, audioSource);
+                ApplyVolume(data);
             }
         }
     }
 
-    private void ApplyVolume(KsAdminMusicEntry entry, IAudioSource audioSource)
+    private void ApplyVolume(KsAdminMusicEntryData data)
     {
-        if (_muted)
-            audioSource.Gain = 0f;
-        else
-            audioSource.Volume = entry.Volume;
+        // Gain, not Volume, which is decibels.
+        if (data.AudioSource is { } audioSource)
+            audioSource.Gain = _muted ? 0f : data.Gain;
+    }
+
+    private void OnPopupVolumeChanged(KsAdminMusicEntry entry, float gain)
+    {
+        if (!_activeEntryData.TryGetValue(entry, out var data))
+            return;
+
+        data.Gain = gain;
+        ApplyVolume(data);
     }
 
     public void Initialise()
@@ -110,15 +127,14 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         {
             audioSource = _audioManager.CreateAudioSource(audioResource)!;
             audioSource.Global = true;
-            ApplyVolume(entry, audioSource: audioSource);
-
             audioSource.StartPlaying();
         }
 
         audioSource.PlaybackPosition = playbackPosition;
 
-        var entryData = new KsAdminMusicEntryData(audioSource, null, audioResource);
+        var entryData = new KsAdminMusicEntryData(audioSource, null, audioResource, entry.Volume);
         _activeEntryData[entry] = entryData;
+        ApplyVolume(entryData);
 
         if (ContainerControl is { })
             AddToPopupContainer(entry);
@@ -148,7 +164,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
             RemoveEntry(entry);
     }
 
-    private void OnDataUpdate(KsAdminMusicDataMessage message)
+    internal void OnDataUpdate(KsAdminMusicDataMessage message)
     {
         var updatedSet = message.Entries.ToHashSet();
 
@@ -173,8 +189,13 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         }
     }
 
-    public sealed class KsAdminMusicEntryData(IAudioSource? audioSource, KsAdminMusicPopup? popup, AudioResource audioResource)
+    public sealed class KsAdminMusicEntryData(IAudioSource? audioSource, KsAdminMusicPopup? popup, AudioResource audioResource, float gain)
     {
+        /// <summary>
+        ///     The listener's volume for this track, as linear gain: the admin's until they move the slider.
+        /// </summary>
+        public float Gain = gain;
+
         public IAudioSource? AudioSource = audioSource;
 
         public KsAdminMusicPopup? Popup = popup;

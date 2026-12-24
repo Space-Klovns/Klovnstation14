@@ -63,13 +63,14 @@ public sealed partial class KsAdminMusicManager
             return false;
         }
 
-        if (entryData.AudioSource is not { } audioSource ||
+        if (entryData.AudioSource is null ||
             !_resourceCache.TryGetResource<AudioResource>(entry.SoundPath.CanonPath, out var audioResource))
             return false;
 
         var popup = new KsAdminMusicPopup();
-        popup.SetData(entry, audioResource.AudioStream, audioSource);
+        popup.SetData(entry, audioResource.AudioStream, entryData.Gain);
         popup.OnCancelPressed += OnPopupCancelPressed;
+        popup.OnVolumeChanged += OnPopupVolumeChanged;
 
         ContainerControl!.AddChild(popup);
 
