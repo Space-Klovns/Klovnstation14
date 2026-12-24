@@ -22,7 +22,6 @@
   branches:
   - preconditions:
     - !type:KsFloodLatchedPrecondition
-      latched: true
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:StaticWaitOperator
@@ -30,7 +29,6 @@
       recheckPreconditions: true
       preconditions:
       - !type:KsFloodLatchedPrecondition
-        latched: true
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedAttack
@@ -66,7 +64,7 @@
       recheckPreconditions: true
       preconditions:
       - !type:KsFloodLatchedPrecondition
-        latched: false
+        invert: true
       - !type:KsFloodCorpsePrecondition
   - tasks:
     - !type:HTNCompoundTask
