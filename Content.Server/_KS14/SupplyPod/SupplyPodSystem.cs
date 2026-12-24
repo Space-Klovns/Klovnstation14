@@ -66,14 +66,14 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         while (eqe.MoveNext(out var uid, out var activeSupplyPodComponent, out var supplyPodComponent))
         {
             // Pre-impact
-            if (curTime >= activeSupplyPodComponent.FallSoundTime)
+            if (activeSupplyPodComponent.FallSoundTime is { } fallSoundTime && curTime >= fallSoundTime)
             {
                 _audioSystem.PlayPvs(
                     supplyPodComponent.FallSound,
                     activeSupplyPodComponent.DestinationCoordinates
                 );
 
-                activeSupplyPodComponent.FallSoundTime = TimeSpan.MaxValue;
+                activeSupplyPodComponent.FallSoundTime = null;
                 Dirty(uid, activeSupplyPodComponent);
             }
 
@@ -229,7 +229,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         activeComponent.LaunchFinishTime = curTime + supplyPodComponent.LaunchDuration;
 
         // The fall sound belongs to the way down.
-        activeComponent.FallSoundTime = TimeSpan.MaxValue;
+        activeComponent.FallSoundTime = null;
         activeComponent.Angle = _robustRandom.NextAngle(-supplyPodComponent.AngularDeviation, supplyPodComponent.AngularDeviation);
 
         AddComp(entity.Owner, activeComponent);
