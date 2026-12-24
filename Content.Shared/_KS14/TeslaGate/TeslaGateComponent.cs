@@ -76,15 +76,18 @@ public sealed partial class TeslaGateComponent : Component
     public List<string> EnabledAlertLevels = new() { "red", "violet", "epsilon", "delta" };
 
 
+    /// <summary>
+    ///     Time between pulses while the wires are left alone.
+    /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan PulseInterval = TimeSpan.FromSeconds(3);
 
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan ShockLength = TimeSpan.FromSeconds(1);
 
-
-    [DataField, ViewVariables(VVAccess.ReadWrite)]
-    public TimeSpan DefaultPulseInterval = TimeSpan.FromSeconds(3);
+    /// <summary>
+    ///     Time between pulses while <see cref="IsIntervalHacked"/>.
+    /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan HackedPulseInterval = TimeSpan.FromSeconds(1.5);
 

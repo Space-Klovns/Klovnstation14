@@ -18,6 +18,10 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
 
     public bool IsFinishedShocking(TeslaGateComponent teslaGateComponent) => _gameTiming.CurTime > teslaGateComponent.LastShockTime + teslaGateComponent.ShockLength;
 
+    /// <returns>The time to the next pulse, which the safety wire can change.</returns>
+    protected static TimeSpan GetPulseInterval(TeslaGateComponent teslaGateComponent)
+        => teslaGateComponent.IsIntervalHacked ? teslaGateComponent.HackedPulseInterval : teslaGateComponent.PulseInterval;
+
     protected void UpdateAppearance(Entity<TeslaGateComponent> teslaGate, bool active)
     {
         _appearanceSystem.SetData(teslaGate, TeslaGateVisuals.ShockingState, active ? TeslaGateVisualState.Active : TeslaGateVisualState.Inactive);
@@ -76,7 +80,7 @@ public abstract partial class SharedTeslaGateSystem : EntitySystem
 
     protected void ResetAccumulator(TeslaGateComponent teslaGateComponent)
     {
-        teslaGateComponent.NextPulse = _gameTiming.CurTime + teslaGateComponent.PulseInterval;
+        teslaGateComponent.NextPulse = _gameTiming.CurTime + GetPulseInterval(teslaGateComponent);
         teslaGateComponent.LastShockTime = TimeSpan.MinValue;
     }
 }
