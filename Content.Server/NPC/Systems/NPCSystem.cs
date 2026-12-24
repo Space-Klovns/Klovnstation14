@@ -137,6 +137,8 @@ namespace Content.Server.NPC.Systems
                     _htn.ShutdownPlan(htn);
                     htn.Plan = null;
                 }
+
+                _htn.KsDiscardStalePlanning(htn); // KS14: it was asked for before the sleep
             }
 
             Log.Debug($"Sleeping {ToPrettyString(uid)}");
