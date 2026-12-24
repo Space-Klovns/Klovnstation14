@@ -168,4 +168,26 @@ public sealed partial class KsPacketExecutorTest
             Assert.That(controllerComponent.InjectionAmount, Is.InRange(0, limit));
         });
     }
+
+    [Test]
+    public async Task ChemMasterCallSkipsWhatHasNoAmount()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var chemMaster = SEntMan.Spawn(ChemMasterId);
+            var solution = SEntMan.GetComponent<SolutionComponent>(chemMaster).Solution;
+            var water = solution.GetTotalPrototypeQuantity(Water);
+            var oil = solution.GetTotalPrototypeQuantity(Oil);
+
+            Call(chemMaster, new ChemMasterTransferCall
+            {
+                Mode = "Discard",
+                Reagents = [Oil, Oil, Water, Oil],
+                Amount = [float.NaN, -10f, 10f],
+            });
+
+            Assert.That(solution.GetTotalPrototypeQuantity(Water), Is.EqualTo(water - 10));
+            Assert.That(solution.GetTotalPrototypeQuantity(Oil), Is.EqualTo(oil), "Only the water had an amount.");
+        });
+    }
 }
