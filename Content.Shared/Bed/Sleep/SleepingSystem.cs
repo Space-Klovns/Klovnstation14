@@ -145,6 +145,11 @@ public sealed partial class SleepingSystem : EntitySystem
         //     logs "Deleting an already deleted component", and there is nothing left to clean up.
         if (TerminatingOrDeleted(ent.Owner))
             return;
+
+        // The server's state says itself which of these go. Removing them here took them from under the client's state
+        //     code, which then logged the same as it came to each, and lost a knockdown the server had kept.
+        if (_gameTiming.ApplyingState)
+            return;
         // KS14 end
 
         _stun.TryUnstun(ent.Owner);

@@ -68,7 +68,7 @@ public sealed class KsNpcSsdSleepTest : GameTest
 }
 
 /// <summary>
-///     The client runs the SSD sleep too, so it has to know when the server turns <c>ic.ssd_sleep</c> off. When it did not,
+///     A client leaves SSD bodies standing with <c>ic.ssd_sleep</c> off. It once ran the sleep itself without being told:
 ///         the server never set a sleep time, and the client took every SSD body for overdue and knocked it down again
 ///         every tick.
 /// </summary>
@@ -125,7 +125,7 @@ public sealed class KsSsdSleepDisabledPredictionTest : GameTest
         });
     }
 
-    /// <summary>The client predicts when an SSD body falls asleep, so it needs the server's wait.</summary>
+    /// <summary>The client sets the sleep time too as its player leaves a body, so it needs the server's wait.</summary>
     [Test]
     public async Task TestClientIsToldHowLongSsdSleepTakes()
     {

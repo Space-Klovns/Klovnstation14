@@ -1,6 +1,7 @@
 using Content.Shared.CCVar;
 using Content.Shared.StatusEffectNew;
 using Robust.Shared.Configuration;
+using Robust.Shared.Network; // KS14
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -16,6 +17,7 @@ public sealed partial class SSDIndicatorSystem : EntitySystem
 
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _netManager = default!; // KS14
     [Dependency] private StatusEffectsSystem _statusEffects = default!;
 
     private bool _icSsdSleep;
@@ -70,6 +72,12 @@ public sealed partial class SSDIndicatorSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+
+        // KS14 start: the server alone puts them to sleep. Nobody's input causes it, and a client's guess is undone and made
+        //     again every tick until the server's arrives, the body falling and dropping what it holds each time.
+        if (_netManager.IsClient)
+            return;
+        // KS14 end
 
         if (!_icSsdSleep)
             return;
