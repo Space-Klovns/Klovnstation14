@@ -34,17 +34,15 @@ public sealed partial class KsEmissiveCacheComponent : Component
     public Box2 GlowBounds;
 
     /// <summary>
-    ///     How much of <see cref="GlowBounds"/> an eye at <see cref="SightEyePosition"/> sees past the walls.
+    ///     How much of <see cref="GlowBounds"/> the eye sees past the walls, as of <see cref="SightVersion"/>.
     /// </summary>
     public KsEmissiveVisibility Visibility;
 
     /// <summary>
-    ///     When <see cref="Visibility"/> is asked again, in real time. Zero after the emitter moves.
+    ///     The version of the walls and eye, from <see cref="KsEmissiveSightSystem.Begin"/>, that <see cref="Visibility"/>
+    ///         is for. 0 for none, after the emitter moves.
     /// </summary>
-    public TimeSpan SightExpiresAt;
-
-    public Vector2 SightEyePosition;
-    public int SightOccluderStamp;
+    public uint SightVersion;
 }
 
 /// <summary>

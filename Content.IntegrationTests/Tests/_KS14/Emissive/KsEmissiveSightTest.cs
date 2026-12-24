@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Content.Client._KS14.Emissive;
@@ -65,7 +66,7 @@ public sealed class KsEmissiveSightTest : GameTest
             var sightSystem = CEntMan.System<KsEmissiveSightSystem>();
             var gridMatrix = CEntMan.System<SharedTransformSystem>().GetWorldMatrix(gridUid);
             var eye = new MapCoordinates(Vector2.Transform(EyePosition, gridMatrix), CEntMan.GetComponent<TransformComponent>(gridUid).MapID);
-            sightSystem.Begin(eye, gridMatrix.TransformBox(new Box2(0f, 0f, 7f, 7f)));
+            sightSystem.Begin(eye, gridMatrix.TransformBox(new Box2(0f, 0f, 7f, 7f)), occluderStamp: 0, TimeSpan.Zero);
 
             KsEmissiveVisibility GetVisibility(float left, float bottom)
             {

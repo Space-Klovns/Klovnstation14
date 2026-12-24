@@ -139,8 +139,8 @@ public sealed class KsEmissiveCacheTest : GameTest
             var localEyePosition = new Vector2(4.5f, 0.5f);
             var eye = new MapCoordinates(Vector2.Transform(localEyePosition, gridMatrix),
                 CEntMan.GetComponent<TransformComponent>(clientEmitter).MapID);
-            CEntMan.System<KsEmissiveSightSystem>().Begin(eye, gridMatrix.TransformBox(new Box2(0f, 0f, 5f, 4f)));
-            return overlay.UpdateSight(GetEntry(), cache, localEyePosition, gridMatrix, stamp, now) != KsEmissiveVisibility.Hidden;
+            var version = CEntMan.System<KsEmissiveSightSystem>().Begin(eye, gridMatrix.TransformBox(new Box2(0f, 0f, 5f, 4f)), stamp, now);
+            return overlay.UpdateSight(cache, gridMatrix, version) != KsEmissiveVisibility.Hidden;
         }
 
         await Client.WaitAssertion(() =>

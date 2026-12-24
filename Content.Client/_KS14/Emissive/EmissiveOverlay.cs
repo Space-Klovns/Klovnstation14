@@ -71,7 +71,7 @@ public sealed partial class EmissiveOverlay : Overlay
 
     // The emission map: in-view emitters that drew a layer, on the grid being gathered and on every grid this pass, and
     //      the sprites drawn over them, in the engine's draw order.
-    private List<ComponentTreeEntry<EmissiveLayersComponent>> _inViewEmitters = [];
+    private readonly List<KsInViewEmitter> _inViewEmitters = [];
     private readonly HashSet<EntityUid> _inViewEmitterUids = [];
     private readonly List<KsEmissionSprite> _emissionSprites = [];
 
@@ -150,12 +150,14 @@ public sealed partial class EmissiveOverlay : Overlay
         //      lit world, they'd wash it out.
         _draws.Clear();
         var now = _timing.RealTime;
-        var occluderStamp = 0;
+        var sightVersion = 0u;
         _maskBloom = false;
         if (cullBloom)
         {
-            occluderStamp = GetOccluderStamp(_grids);
-            _sightSystem.Begin(new MapCoordinates(viewport.Eye.Position.Position, mapId), bounds.CalcBoundingBox());
+            sightVersion = _sightSystem.Begin(new MapCoordinates(viewport.Eye.Position.Position, mapId),
+                bounds.CalcBoundingBox(),
+                GetOccluderStamp(_grids),
+                now);
         }
 
         using (_prof.Group("Emissive gather"))
@@ -185,7 +187,6 @@ public sealed partial class EmissiveOverlay : Overlay
                 var gridWorldMatrix = _transformSystem.GetWorldMatrix(grid.Owner);
 
                 var localEyeRotation = eyeRotation - gridInvMatrix.Rotation();
-                var localEyePosition = Vector2.Transform(viewport.Eye.Position.Position, gridInvMatrix);
                 _inViewEmitters.Clear();
 
                 foreach (var entry in _entities)
@@ -204,7 +205,7 @@ public sealed partial class EmissiveOverlay : Overlay
                     var inView = true;
                     if (cullBloom)
                     {
-                        var visibility = UpdateSight(entry, cacheComponent, localEyePosition, gridWorldMatrix, occluderStamp, now);
+                        var visibility = UpdateSight(cacheComponent, gridWorldMatrix, sightVersion);
                         inView = visibility != KsEmissiveVisibility.Hidden;
                         _maskBloom |= visibility == KsEmissiveVisibility.Partial;
                     }
@@ -223,7 +224,7 @@ public sealed partial class EmissiveOverlay : Overlay
 
                     if (occludeBloom && inView)
                     {
-                        _inViewEmitters.Add(entry);
+                        _inViewEmitters.Add(new KsInViewEmitter(entry, cacheComponent.GlowBounds));
                         _inViewEmitterUids.Add(entry.Uid);
                     }
                 }
@@ -409,7 +410,7 @@ public sealed partial class EmissiveOverlay : Overlay
             }
 
             if (drewGlow)
-                _glowBounds.Add(emissionSprite.WorldBounds);
+                _glowBounds.Add(emissionSprite.GlowBounds);
         }
     }
 

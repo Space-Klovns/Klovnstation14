@@ -22,10 +22,6 @@ public sealed partial class EmissiveOverlay
 {
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(0.05);
 
-    // Sight is asked again when the eye is further than this from where it was asked for, in metres: enough for rounding
-    //      in the grid's frame. Near a corner a small step uncovers a lot, so walking always asks.
-    private const float SightEyeTolerance = 0.005f;
-
     /// <summary>
     ///     Spreads the emitters' expiry over half the lifetime, so those first seen together don't all expire together.
     /// </summary>
@@ -35,8 +31,8 @@ public sealed partial class EmissiveOverlay
     }
 
     /// <summary>
-    ///     Changes when an occluder in view of any of the grids being drawn moves, appears, goes, or is switched on or off
-    ///         (a door), so a cached sight check is asked again at once.
+    ///     Changes when an occluder on any of the grids being drawn moves, appears, goes, or is switched on or off (a
+    ///         door), or a grid moves, so a cached sight check is asked again at once.
     /// </summary>
     internal int GetOccluderStamp(List<Entity<MapGridComponent>> grids)
     {
@@ -45,6 +41,8 @@ public sealed partial class EmissiveOverlay
         stamp.Add(_ambientOcclusionCasterSystem.OccluderVersion);
         foreach (var grid in grids)
         {
+            stamp.Add(grid.Owner);
+            stamp.Add(_transformSystem.GetWorldMatrix(grid.Owner));
             if (_occluderTreeQuery.TryComp(grid.Owner, out var treeComponent))
                 stamp.Add(treeComponent.Tree.Count);
         }
@@ -53,27 +51,16 @@ public sealed partial class EmissiveOverlay
     }
 
     /// <summary>
-    ///     How much of an emitter's glowing layers an eye sees past the walls, for the eye and bounds
-    ///         <see cref="KsEmissiveSightSystem.Begin"/> was given.
+    ///     How much of an emitter's glowing layers the eye of the current <see cref="KsEmissiveSightSystem"/> pass sees past
+    ///         the walls.
     /// </summary>
-    /// <param name="localEyePosition">The eye's position in the grid's frame.</param>
-    internal KsEmissiveVisibility UpdateSight(in ComponentTreeEntry<EmissiveLayersComponent> entry,
-        KsEmissiveCacheComponent cacheComponent,
-        Vector2 localEyePosition,
-        Matrix3x2 gridWorldMatrix,
-        int occluderStamp,
-        TimeSpan now)
+    /// <param name="sightVersion">What <see cref="KsEmissiveSightSystem.Begin"/> returned.</param>
+    internal KsEmissiveVisibility UpdateSight(KsEmissiveCacheComponent cacheComponent, Matrix3x2 gridWorldMatrix, uint sightVersion)
     {
-        // One that is partly hidden has to be asked about in every pass, to be in its mask.
-        if (cacheComponent.Visibility != KsEmissiveVisibility.Partial
-            && now < cacheComponent.SightExpiresAt
-            && cacheComponent.SightOccluderStamp == occluderStamp
-            && (cacheComponent.SightEyePosition - localEyePosition).LengthSquared() < SightEyeTolerance * SightEyeTolerance)
+        if (cacheComponent.SightVersion == sightVersion)
             return cacheComponent.Visibility;
 
-        cacheComponent.SightExpiresAt = GetExpiry(entry.Uid, now);
-        cacheComponent.SightOccluderStamp = occluderStamp;
-        cacheComponent.SightEyePosition = localEyePosition;
+        cacheComponent.SightVersion = sightVersion;
         cacheComponent.Visibility = _sightSystem.GetVisibility(cacheComponent.GlowBounds, gridWorldMatrix);
         return cacheComponent.Visibility;
     }
@@ -93,7 +80,7 @@ public sealed partial class EmissiveOverlay
             || cacheComponent.LocalRotation != localRotation
             || cacheComponent.ParentUid != transformComponent.ParentUid;
         if (moved)
-            cacheComponent.SightExpiresAt = TimeSpan.Zero;
+            cacheComponent.SightVersion = 0;
         else if (now < cacheComponent.LayersExpireAt && cacheComponent.EyeRotation == localEyeRotation)
             return;
 
@@ -156,6 +143,6 @@ public sealed partial class EmissiveOverlay
             return;
 
         cacheComponent.GlowBounds = newBounds;
-        cacheComponent.SightExpiresAt = TimeSpan.Zero;
+        cacheComponent.SightVersion = 0;
     }
 }
