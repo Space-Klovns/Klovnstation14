@@ -238,8 +238,9 @@ public sealed partial class EmissiveOverlay : Overlay
             resources.Target?.Dispose();
             resources.BlurBuffer?.Dispose();
             var format = new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb);
-            resources.Target = _clyde.CreateRenderTarget(targetSize, format, name: "emissive-target");
-            resources.BlurBuffer = _clyde.CreateRenderTarget(targetSize, format, name: "emissive-blur-target");
+            var sampling = new Robust.Shared.Graphics.TextureSampleParameters { Filter = true }; // the blur's taps are between texels
+            resources.Target = _clyde.CreateRenderTarget(targetSize, format, sampling, "emissive-target");
+            resources.BlurBuffer = _clyde.CreateRenderTarget(targetSize, format, sampling, "emissive-blur-target");
         }
 
         var target = resources.Target;
