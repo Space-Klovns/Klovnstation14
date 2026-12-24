@@ -551,25 +551,17 @@ public sealed class KsAirHeatExchangeTests : GameTest
         });
         await server.WaitRunTicks(TicksPerSecond * 5);
 
-        EntityUid sealedPuddleUid = default;
-        EntityUid openPuddleUid = default;
         var iceSystem = server.System<KsIceSheetSystem>();
         await server.WaitPost(() =>
         {
             Assert.That(server.System<AtmosphereSystem>().GetTileMixture(testMap.Grid.Owner, testMap.MapUid, sealedTile), Is.Null,
                 "The wall's tile has air, so this proves nothing.");
 
-            var puddleSystem = server.System<PuddleSystem>();
             foreach (var tile in new[] { sealedTile, openTile })
             {
                 iceSystem.AddIce(mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile),
                     new Solution(WaterReagent.Id, FixedPoint2.New(5)) { Temperature = 250f });
             }
-
-            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, sealedTile),
-                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out sealedPuddleUid, sound: false, tileReact: false));
-            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, openTile),
-                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out openPuddleUid, sound: false, tileReact: false));
         });
         await server.WaitRunTicks(2);
 
@@ -581,6 +573,13 @@ public sealed class KsAirHeatExchangeTests : GameTest
                 Assert.That(server.System<SharedSolutionContainerSystem>().ResolveSolution(puddleUid, puddleComponent.SolutionName, ref puddleComponent.Solution, out var solution));
                 return solution!.Temperature;
             }
+
+            // In the same tick as the exchange, or the game's own heat pass may come first and leave nothing to give.
+            var puddleSystem = server.System<PuddleSystem>();
+            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, sealedTile),
+                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out var sealedPuddleUid, sound: false, tileReact: false));
+            Assert.That(puddleSystem.TrySpillAt(mapSystem.GetTileRef(testMap.Grid.Owner, testMap.Grid.Comp, openTile),
+                new Solution(_inertReagent.Id, FixedPoint2.New(10)) { Temperature = puddleTemperature }, out var openPuddleUid, sound: false, tileReact: false));
 
             var openBefore = Temperature(openPuddleUid);
             var sealedBefore = Temperature(sealedPuddleUid);
