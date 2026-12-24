@@ -472,7 +472,6 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
             DebugTools.Assert(reactor.AirContents.Temperature > 0 && reactor.Temperature > 0, "Reactor casing temperature calculation resulted in sub-zero value.");
 
             ProcessedGas = reactor.AirContents;
-            reactor.AirContents = null; // KS14: added, it has left; kept, it would leave again every update without inflow
         }
 
         if (inGas != null && _atmosphereSystem.GetThermalEnergy(inGas) > 0)

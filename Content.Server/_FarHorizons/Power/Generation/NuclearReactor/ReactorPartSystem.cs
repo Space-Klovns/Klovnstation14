@@ -64,8 +64,6 @@ public sealed partial class ReactorPartSystem : SharedReactorPartSystem
             }
             else
                 ProcessedGas = reactorPart.AirContents;
-
-            reactorPart.AirContents = null; // KS14: added, it has left; kept, it would leave again every update without inflow
         }
 
         if (inGas != null && _atmosphereSystem.GetThermalEnergy(inGas) > 0)
