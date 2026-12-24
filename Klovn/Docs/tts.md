@@ -37,6 +37,10 @@ A voice is a `ttsVoice` prototype (`Resources/Prototypes/_KS14/TTS/voices.yml`):
 - **Whispers**, which include headset radio speech, are voiced only for those the chat shows the words to: observers,
   and players within `WhisperClearRange` of the speaker when the line is said.
 - **Exotic languages** aren't voiced at all.
+- **Lines with a sound of their own** aren't voiced. Before voicing, `TtsSystem` raises `KsCanVoiceSpeechEvent` on
+  the speaker, and whatever supplies the other sound cancels it. An NPC does so for the lines its recorded speaker has
+  a clip of: whatever says such a line holds `NpcVoiceSystem.ExpectRecording` across it, as `SpeakLine` does. Its
+  lines without a clip are voiced as usual.
 
 ## The endpoint
 
@@ -124,7 +128,7 @@ The button updates live while the editor is open.
 ## Rate limit and length
 
 - **Cooldown.** A speaker's lines go unvoiced for 0.5 s plus 21 ms per character after each voiced line
-  (`TtsVoiceComponent.CooldownEnd`).
+  (`TtsVoiceComponent.CooldownEnd`). A line that isn't voiced costs none.
 - **Length.** Lines are cut to their first 50 characters.
 
 Both of these were broken before this work:
@@ -159,5 +163,6 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
   - the cooldown;
   - truncation;
   - who hears a whisper;
+  - lines with a recorded clip going unvoiced;
   - no clip outliving a disconnect;
   - clients playing clips in all three modes.

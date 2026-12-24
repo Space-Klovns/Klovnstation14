@@ -3,15 +3,20 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.NPC.Voices;
 using Content.Server._KS14.TTS;
 using Content.Server.Chat.Systems;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.TTS;
 using Content.Shared.Chat;
 using Content.Shared.Ghost;
+using Content.Server.NPC;
 using Robust.Client;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Utility;
 using ClientTtsSystem = Content.Client._KS14.TTS.TtsSystem;
@@ -28,6 +33,28 @@ public sealed class KsTtsSpeechTests : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Destructive = true };
 
     private const string Voice = "en_GB-alan-medium";
+
+    private const string RecordedLine = "ks-tts-test-recorded";
+    private const string UnrecordedLine = "ks-tts-test-unrecorded";
+
+    [TestPrototypes]
+    private const string Prototypes = @$"
+- type: npcVoiceSet
+  id: KsTtsTestVoiceSet
+
+- type: npcVoiceRecording
+  id: KsTtsTestRecording
+  lines:
+    {RecordedLine}: /Audio/Voice/Talk/lizard.ogg
+
+- type: entity
+  parent: MobHuman
+  id: KsTtsTestRecordedNpc
+  components:
+  - type: NpcVoiceSet
+    set: KsTtsTestVoiceSet
+    speaker: KsTtsTestRecording
+";
 
     private KsFakeTtsEndpoint _endpoint = default!;
     private EntityUid _speakerUid;
@@ -169,6 +196,55 @@ public sealed class KsTtsSpeechTests : GameTest
 
         Assert.That(_endpoint.Requests.Any(request => request.Text.Contains("quiet word")), "the line reached TTS");
         Assert.That(await ClientPlayedClips() - before, Is.EqualTo(heard ? 1 : 0));
+    }
+
+    /// <summary>
+    ///     Requests for the two test lines. They have no locale string, so their ids are what is said.
+    /// </summary>
+    private int RequestsNaming(string line)
+        => _endpoint.Requests.Count(request => request.Text.Contains(line, StringComparison.OrdinalIgnoreCase));
+
+    [Test]
+    public async Task RecordedLinesAreNotVoiced([Values] bool fromHtn)
+    {
+        var npcUid = EntityUid.Invalid;
+        await Server.WaitPost(() => npcUid = SEntMan.SpawnEntity("KsTtsTestRecordedNpc", _origin));
+        await Pair.RunTicksSync(5);
+
+        // Back to back: the refused line must not have cost the speaker a cooldown either.
+        await Server.WaitPost(() =>
+        {
+            Speak(npcUid, RecordedLine, fromHtn);
+            Speak(npcUid, UnrecordedLine, fromHtn);
+        });
+        await Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(RequestsNaming(RecordedLine), Is.Zero, "the line has a clip of its own");
+            Assert.That(RequestsNaming(UnrecordedLine), Is.EqualTo(1), "a line without a clip is still voiced");
+        });
+    }
+
+    private void Speak(EntityUid npcUid, string line, bool fromHtn)
+    {
+        if (!fromHtn)
+        {
+            Server.System<NpcVoiceSystem>().SpeakLine(npcUid, line);
+            return;
+        }
+
+        var speakOperator = new SpeakOperator
+        {
+            Speech = new SpeakOperator.SpeakOperatorSpeech.SingleSpeakOperatorSpeech { Line = line },
+        };
+        var systemManager = Server.ResolveDependency<IEntitySystemManager>();
+        systemManager.DependencyCollection.InjectDependencies(speakOperator, oneOff: true);
+        speakOperator.Initialize(systemManager);
+
+        var blackboard = new NPCBlackboard();
+        blackboard.SetValue(NPCBlackboard.Owner, npcUid);
+        speakOperator.Update(blackboard, 0f);
     }
 
     // An Opus clip is still being decoded when the client disconnects; a Vorbis one is already queued.

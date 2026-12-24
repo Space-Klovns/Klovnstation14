@@ -154,6 +154,12 @@ public sealed partial class TtsSystem : SharedTtsSystem
         if (args.KsLanguage != null)
             return;
 
+        // Something else is already sounding this line, such as a recorded clip.
+        var canVoiceEvent = new KsCanVoiceSpeechEvent();
+        RaiseLocalEvent(args.Source, ref canVoiceEvent);
+        if (canVoiceEvent.Cancelled)
+            return;
+
         var component = EnsureComp<TtsVoiceComponent>(args.Source);
 
         // Unset, or set to a voice a prototype reload has since removed.
