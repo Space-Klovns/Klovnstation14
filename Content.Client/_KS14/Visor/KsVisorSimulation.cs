@@ -65,10 +65,8 @@ public sealed class KsVisorSimulation
     ///     The most drops on the visor at once. The shader's arrays are this long.
     /// </summary>
     /// <remarks>
-    ///     The shader's <c>vec2</c> arrays each take a fragment uniform vector per element, and GLSL ES 2 (compatibility
-    ///         mode) only guarantees 224 of those, shared with the engine's own. Three arrays with two values sharing a
-    ///         float (<see cref="Pack"/>) take 96; four plain arrays would take 128, which hasn't been checked in a
-    ///         running client.
+    ///     Each drop takes an element of three arrays, not four, to use fewer uniforms: two values share a float
+    ///         (<see cref="Pack"/>). Four plain arrays should work too, but check them in compatibility mode first.
     /// </remarks>
     public const int MaxDrops = 32;
 

@@ -8,10 +8,8 @@ light_mode unshaded;
 uniform sampler2D SCREEN_TEXTURE;
 
 uniform lowp int drop_count;
-// Three arrays, not four: each vec2 element takes a whole fragment uniform vector, and GLSL ES 2 (compatibility mode)
-//      only guarantees 224, shared with the engine's own. Three arrays take 96; four plain ones would take 128, which
-//      hasn't been checked in a running client. Two values from 0 to 1 share a float instead; see unpack below and
-//      KsVisorSimulation.Pack.
+// Three arrays, not four, to use fewer uniforms: two values from 0 to 1 share a float; see unpack below and
+//      KsVisorSimulation.Pack. Four plain arrays should work too, but check them in compatibility mode first.
 // Centre, 0 to 1 across the screen, y up.
 uniform highp vec2[32] drop_positions;
 // x: radius in screen heights. y: opacity, and how far it has gathered from a splat into a running drop.
