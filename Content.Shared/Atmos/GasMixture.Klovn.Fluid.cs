@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Fluidmos;
+using Robust.Shared.Utility;
 
 namespace Content.Shared.Atmos;
 
@@ -127,14 +128,29 @@ public sealed partial class GasMixture
     /// </summary>
     public void ReturnFluidTo(GasMixture origin)
     {
-        if (Fluid is { } fluid && !fluid.IsEmpty)
-        {
-            origin.Fluid ??= new KsFluidMixture(fluid.Count);
-            origin.Fluid.Add(fluid);
-        }
+        var returned = origin.KsTryAddFluid(Fluid);
+        DebugTools.Assert(returned, "Fluid returned to a mixture that cannot hold it, which it cannot have come from.");
 
         Fluid = null;
         FluidCapable = false;
+    }
+
+    /// <summary>
+    ///     Adds <paramref name="fraction"/> of every phase of <paramref name="fluid"/>, which is not modified. The caller
+    ///         merges the temperature.
+    /// </summary>
+    /// <returns>False if there was fluid to add and this mixture cannot hold any, in which case nothing changed.</returns>
+    public bool KsTryAddFluid(KsFluidMixture? fluid, float fraction = 1f)
+    {
+        if (fluid is not { IsEmpty: false })
+            return true;
+
+        if (!FluidCapable)
+            return false;
+
+        Fluid ??= new KsFluidMixture(fluid.Count);
+        Fluid.Add(fluid, fraction);
+        return true;
     }
 
     /// <summary>

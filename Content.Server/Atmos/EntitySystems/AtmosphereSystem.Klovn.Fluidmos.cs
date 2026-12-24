@@ -1,6 +1,5 @@
 using Content.Server._KS14.Atmos;
 using Content.Server._KS14.Fluidmos;
-using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Robust.Shared.Utility;
 
@@ -18,16 +17,7 @@ public sealed partial class AtmosphereSystem
     /// </summary>
     private static void KsDivideFluidInto(GasMixture source, GasMixture receiver, float fraction)
     {
-        if (source.Fluid is not { } fluid || fluid.IsEmpty)
-            return;
-
-        if (!receiver.FluidCapable)
-        {
-            DebugTools.Assert(false, "A pipe net divided its fluid into a mixture that cannot hold it.");
-            return;
-        }
-
-        receiver.Fluid ??= new KsFluidMixture(fluid.Count);
-        receiver.Fluid.Add(fluid, fraction);
+        var divided = receiver.KsTryAddFluid(source.Fluid, fraction);
+        DebugTools.Assert(divided, "A pipe net divided its fluid into a mixture that cannot hold it.");
     }
 }
