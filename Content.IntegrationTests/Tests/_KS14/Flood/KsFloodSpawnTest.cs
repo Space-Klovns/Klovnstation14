@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.SpawnPicker;
@@ -28,20 +29,37 @@ public sealed class KsFloodSpawnRuleTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private static readonly EntProtoId Outbreak = "KsFloodOutbreak";
-
     private readonly EntProtoId _human = "MobHuman";
 
     private const string ShortOutbreak = "KsTestFloodShortOutbreak";
+    private const string RuleSpawner = "KsTestFloodRuleSpawner";
+
+    private const float MinCrewDistance = 10f;
+    private const int OutbreakSeconds = 6;
 
     [TestPrototypes]
-    private const string Prototypes = $@"
+    private static readonly string Prototypes = $@"
 - type: entity
   parent: KsFloodOutbreak
   id: {ShortOutbreak}
   components:
   - type: StationEvent
-    duration: 14
+    duration: {OutbreakSeconds}
+    maxDuration: {OutbreakSeconds}
+  - type: KsFloodOutbreakRule
+    spawner: {RuleSpawner}
+
+- type: entity
+  parent: KsFloodScoutSpawner
+  id: {RuleSpawner}
+  components:
+  - type: KsFloodScoutRole
+    followerPrototype: KsFloodCombat
+    retryInterval: 1
+    site:
+      minCrewDistance: {MinCrewDistance}
+      fallbackCrewDistance: 7
+      sightRange: 20
 ";
 
     private readonly EntProtoId _shortOutbreak = ShortOutbreak;
@@ -75,7 +93,7 @@ public sealed class KsFloodSpawnRuleTest : GameTest
             Assert.That(SEntMan.AllEntities<KsFloodScoutRoleComponent>().Count(), Is.Zero,
                 "precondition: an early attempt should keep to the rules"));
 
-        await RunSeconds(16);
+        await RunSeconds(OutbreakSeconds + 2);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.AllEntities<KsFloodScoutRoleComponent>().Count(), Is.EqualTo(1),
                 "The outbreak was lost."));
@@ -99,7 +117,7 @@ public sealed class KsFloodSpawnRuleTest : GameTest
         {
             KsSpawnTestRoom.SetBreathable(SEntMan, map.MapUid, map.Grid);
             var gameTicker = SEntMan.System<GameTicker>();
-            var ruleUid = gameTicker.AddGameRule(Outbreak);
+            var ruleUid = gameTicker.AddGameRule(_shortOutbreak);
             SEntMan.GetComponent<GameRuleComponent>(ruleUid).Delay = null;
             gameTicker.StartGameRule(ruleUid);
         });
@@ -124,7 +142,7 @@ public sealed class KsFloodSpawnRuleTest : GameTest
 
             var scouts = SEntMan.AllEntities<KsFloodScoutComponent>().ToList();
             Assert.That(scouts, Has.Count.EqualTo(1));
-            Assert.That(Math.Abs(TileOf(scouts[0], map.Grid).X - crewTile.X), Is.GreaterThan(6));
+            Assert.That(Math.Abs(TileOf(scouts[0], map.Grid).X - crewTile.X), Is.GreaterThanOrEqualTo((int)MinCrewDistance));
         });
     }
 
@@ -136,16 +154,32 @@ public sealed class KsFloodSpawnRuleTest : GameTest
 public sealed class KsFloodSpawnPlacementTest : InteractionTest
 {
     private const string TestScout = "KsTestFloodSiteScout";
+    private const string TestSite = "KsTestFloodSiteSpawner";
+
+    private const int PlaceSeconds = 4;
+    private const int AbandonSeconds = 3;
 
     [TestPrototypes]
-    private const string Prototypes = $@"
+    private static readonly string Prototypes = $@"
 - type: entity
   parent: KsFloodScout
   id: {TestScout}
   components:
   - type: KsFloodScout
-    placeTime: 4
+    siteSpawner: {TestSite}
+    placeTime: {PlaceSeconds}
     placeWarningTime: 2
+    abandonDelay: {AbandonSeconds}
+
+- type: entity
+  id: {TestSite}
+  components:
+  - type: KsFloodScoutRole
+    followerPrototype: KsFloodScout
+    retryInterval: 1
+    site:
+      secureAccess:
+      - Armory
 ";
 
     private readonly EntProtoId _secureDoor = "AirlockArmoryLocked";
@@ -173,10 +207,11 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
     public async Task PlacingIsRefusedInASecureRoom()
     {
         await Build();
+        var doors = new List<EntityUid>();
         await Server.WaitPost(() =>
         {
             for (var y = 0; y < 3; y++)
-                KsSpawnTestRoom.Spawn(SEntMan, MapData.Grid, _secureDoor, 3, y);
+                doors.Add(KsSpawnTestRoom.Spawn(SEntMan, MapData.Grid, _secureDoor, 3, y));
 
             var mapSystem = SEntMan.System<SharedMapSystem>();
             Transform.SetCoordinates(SPlayer, mapSystem.GridTileToLocal(MapData.Grid, MapData.Grid, new Vector2i(1, 1)));
@@ -187,6 +222,16 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
             var place = new KsFloodPlaceActionEvent { Performer = SPlayer };
             SEntMan.EventBus.RaiseLocalEvent(SPlayer, (object)place);
             Assert.That(place.Handled, Is.False);
+
+            foreach (var doorUid in doors)
+                SEntMan.DeleteEntity(doorUid);
+        });
+        await RunTicks(10);
+        await Server.WaitAssertion(() =>
+        {
+            var place = new KsFloodPlaceActionEvent { Performer = SPlayer };
+            SEntMan.EventBus.RaiseLocalEvent(SPlayer, (object)place);
+            Assert.That(place.Handled, Is.True, "control: only the doors stood in the way");
         });
     }
 
@@ -195,7 +240,7 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
     {
         await Build();
         var scoutUid = SPlayer;
-        await RunSeconds(8);
+        await RunSeconds(PlaceSeconds + 3);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(scoutUid), Is.False);
@@ -211,7 +256,6 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
         await Build();
         var scoutUid = SPlayer;
         var mindUid = EntityUid.Invalid;
-        var delay = TimeSpan.Zero;
         await Server.WaitPost(() =>
         {
             var mindSystem = SEntMan.System<SharedMindSystem>();
@@ -220,15 +264,9 @@ public sealed class KsFloodSpawnPlacementTest : InteractionTest
                 mindSystem.TransferTo(mindUid, null);
 
             Server.PlayerMan.SetAttachedEntity(ServerSession, null);
-            var scoutComponent = SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid);
-            delay = TimeSpan.FromSeconds(3);
-#pragma warning disable RA0002 // The minute itself is tuning.
-            scoutComponent.AbandonDelay = delay;
-            scoutComponent.AbandonAt = null;
-#pragma warning restore RA0002
         });
 
-        await RunSeconds((float)delay.TotalSeconds + 2f);
+        await RunSeconds(AbandonSeconds + 2);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.EntityExists(scoutUid), Is.False);
@@ -313,8 +351,7 @@ public sealed class KsFloodScoutRetryTest : InteractionTest
         await Server.WaitPost(() =>
         {
 #pragma warning disable RA0002 // The fixture's scout never relents, so the other test can watch it retry.
-            SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid).LastResortAfter =
-                new KsFloodScoutComponent().LastResortAfter;
+            SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid).LastResortAfter = 2;
 #pragma warning restore RA0002
             Server.PlayerMan.SetAttachedEntity(ServerSession, null);
         });
@@ -340,10 +377,14 @@ public sealed class KsFloodScoutRetryTest : InteractionTest
             var actionsSystem = SEntMan.System<SharedActionsSystem>();
             var actionEntity = actionsSystem.GetActions(SPlayer)
                 .Single(action => SEntMan.GetComponent<MetaDataComponent>(action).EntityPrototype?.ID == _placeAction.Id);
+            var useDelay = TimeSpan.FromSeconds(10);
+            actionsSystem.SetUseDelay(actionEntity.AsNullable(), useDelay);
             // No station, so the attempt is refused.
             actionsSystem.PerformAction(SPlayer, actionEntity);
             Assert.That(SEntMan.EntityExists(SPlayer), Is.True);
-            Assert.That(actionEntity.Comp.Cooldown, Is.Not.Null);
+            var cooldown = actionEntity.Comp.Cooldown;
+            Assert.That(cooldown, Is.Not.Null);
+            Assert.That(cooldown!.Value.End - cooldown.Value.Start, Is.EqualTo(useDelay));
         });
     }
 
