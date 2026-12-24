@@ -17,3 +17,4 @@ signal-port-name-executor-4 = Executor Port 4
 signal-port-description-executor = Used for invoking executor methods.
 
 executor-log-widget-arguments-too-long = The panel sent too much text. The button was ignored.
+executor-log-widget-too-large = The widget has too many elements, or they are nested too deeply. It was not shown.

@@ -12,8 +12,11 @@ using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Materials;
 using Content.Shared._KS14.Packets.BUI;
+using Content.Shared._KS14.Packets.Widgets;
 using NUnit.Framework;
+using Robust.Server.GameObjects;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Packets;
@@ -37,6 +40,9 @@ public sealed class KsPacketExecutorTest : GameTest
   id: {ExecutorId}
   components:
   - type: UserInterface
+    interfaces:
+      enum.ExecutorUiKey.Key:
+        type: ExecutorBoundUserInterface
   - type: PacketExecutor
     executionCooldown: 0
     modules:
@@ -327,5 +333,93 @@ public sealed class KsPacketExecutorTest : GameTest
             {ButtonWidget("onClick")}
             widget.Elements = [widget.Elements[0], new WidgetTextEdit('{TextEditId}')];");
         return executor;
+    }
+
+    /// <summary>
+    ///     The finite trees come first: with the limits broken they fail the test, while the endless one ends the process.
+    /// </summary>
+    [Test]
+    public void WidgetTreeStopsAtItsLimits()
+    {
+        const int maxDepth = 3;
+        const int maxElements = 10;
+        const string leafId = "leaf";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(WidgetTree.Copy(Nest(maxDepth), maxDepth, maxElements), Is.Not.Null);
+            Assert.That(WidgetTree.Find<WidgetLabel>(Nest(maxDepth), leafId, maxDepth, maxElements), Is.Not.Null);
+            Assert.That(WidgetTree.Copy(Nest(maxDepth + 1), maxDepth, maxElements), Is.Null, "Copied too deep a tree.");
+            Assert.That(WidgetTree.Find<WidgetLabel>(Nest(maxDepth + 1), leafId, maxDepth, maxElements), Is.Null,
+                "Looked too deep into a tree.");
+
+            var wide = new WidgetContainer("wide", new WidgetElement[maxElements]);
+            Array.Fill(wide.Elements, new WidgetLabel("other"));
+            wide.Elements[^1] = new WidgetLabel(leafId);
+            Assert.That(WidgetTree.Copy(wide, maxDepth, maxElements), Is.Null, "Copied too many elements.");
+            Assert.That(WidgetTree.Find<WidgetLabel>(wide, leafId, maxDepth, maxElements), Is.Null,
+                "Looked at too many elements.");
+
+            Assert.That(WidgetTree.Copy(new WidgetContainer("empty", [null]), maxDepth, maxElements), Is.Null);
+        });
+
+        var endless = new WidgetContainer("endless");
+        endless.Elements = [endless, endless];
+        Assert.That(WidgetTree.Copy(endless, maxDepth, maxElements), Is.Null);
+        Assert.That(WidgetTree.Find<WidgetLabel>(endless, leafId, maxDepth, maxElements), Is.Null);
+
+        WidgetElement Nest(int depth)
+        {
+            return depth == 0 ? new WidgetLabel(leafId) : new WidgetContainer($"container{depth}", [Nest(depth - 1)]);
+        }
+    }
+
+    [Test]
+    public async Task ExecutorRefusesWidgetsOverItsLimits()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            var tooLarge = Loc.GetString("executor-log-widget-too-large");
+            var nest = $@"
+                var nested = new WidgetLabel('leaf');
+                for (var i = 0; i < {executor.Comp.MaxWidgetDepth}; i++)
+                    nested = new WidgetContainer('container' + i, [nested]);
+                var widget = new Widget('widget');";
+
+            Execute(executor, nest + "widget.Elements = [nested]; init_widget(widget);");
+            Assert.That(executor.Comp.Widgets, Is.Empty, "A widget nested too deeply was shown.");
+            Assert.That(TakeLog(executor), Does.Contain(tooLarge));
+
+            Execute(executor, "update_element(new WidgetContainer('outer', [nested]));");
+            Assert.That(TakeLog(executor), Does.Contain(tooLarge), "An element nested too deeply was sent.");
+
+            // Changing a widget that is already shown gets past init_widget, but not to a client that opens the window.
+            Execute(executor, "init_widget(new Widget('fine')); widget.Elements = []; init_widget(widget); widget.Elements = [nested];");
+            Assert.That(executor.Comp.Widgets, Has.Count.EqualTo(2));
+            SEntMan.EventBus.RaiseLocalEvent(executor.Owner,
+                (object)new BoundUIOpenedEvent(ExecutorUiKey.Key, executor, executor));
+            Server.System<UserInterfaceSystem>().TryGetUiState<ExecutorBoundUserInterfaceState>(executor.Owner,
+                ExecutorUiKey.Key,
+                out var state);
+            Assert.That(Array.ConvertAll(state.Widgets, widget => widget.Id), Is.EqualTo(new[] { "fine" }),
+                "The window's state should have only the widgets within the limits.");
+        });
+    }
+
+    [Test]
+    public async Task ExecutorShowsNoMoreThanItsMaximumOfWidgets()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            var maxWidgets = executor.Comp.MaxWidgetCount;
+            Execute(executor, $"for (var i = 0; i < {maxWidgets + 3}; i++) init_widget(new Widget('widget' + i));");
+            Assert.That(executor.Comp.Widgets, Has.Count.EqualTo(maxWidgets));
+
+            var before = executor.Comp.Widgets["widget0"];
+            Execute(executor, "init_widget(new Widget('widget0'));");
+            Assert.That(executor.Comp.Widgets["widget0"], Is.Not.SameAs(before), "A full executor should still replace a widget.");
+        });
     }
 }

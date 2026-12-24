@@ -190,13 +190,21 @@ public sealed partial class PacketSystem : EntitySystem
         var maxMemory = ent.Comp.MemoryAllocation;
         var command = ent.Comp.Command;
 
+        // Scripts can still change a widget after showing it, so each is checked again.
+        var widgets = new List<Widget>();
+        foreach (var widget in ent.Comp.Widgets.Values)
+        {
+            if (TryCopyWidgetElement(ent.Comp, widget, out var copy))
+                widgets.Add(copy);
+        }
+
         UserInterfaceSystem.SetUiState(ent.Owner,
             ExecutorUiKey.Key,
             new ExecutorBoundUserInterfaceState(
                 maxStatements,
                 maxMemory,
                 command,
-                [.. ent.Comp.Widgets.Values]));
+                widgets.ToArray()));
     }
 
     private void OnRoundStart(RoundStartingEvent ev)

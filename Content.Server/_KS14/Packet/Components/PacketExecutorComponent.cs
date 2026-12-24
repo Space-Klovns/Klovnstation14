@@ -98,6 +98,18 @@ public sealed partial class PacketExecutorComponent : Component
     public int MaxWidgetCount = 6;
 
     /// <summary>
+    /// How deep a script can nest elements inside a widget.
+    /// </summary>
+    [DataField]
+    public int MaxWidgetDepth = 8;
+
+    /// <summary>
+    /// How many elements one widget can have, itself and nested ones included.
+    /// </summary>
+    [DataField]
+    public int MaxWidgetElements = 128;
+
+    /// <summary>
     /// How long after a widget button's click the next one is ignored. Every click runs a script, so this bounds
     /// how many a client can start. Much shorter than <see cref="ExecutionCooldown"/>, for control panels to be usable.
     /// </summary>

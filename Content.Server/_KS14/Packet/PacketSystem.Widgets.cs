@@ -12,33 +12,21 @@ public sealed partial class PacketSystem
         widgetElement = null;
         foreach (var widget in ent.Comp.Widgets.Values)
         {
-            if (FindWidgetElement<T>(widget.Elements, id) is { } t)
-            {
-                widgetElement = t;
+            widgetElement = WidgetTree.Find<T>(widget, id, ent.Comp.MaxWidgetDepth, ent.Comp.MaxWidgetElements);
+            if (widgetElement != null)
                 return true;
-            }
         }
 
         return false;
     }
 
-    private T? FindWidgetElement<T>(WidgetElement[] widgetElements, string id) where T : WidgetElement
+    /// <summary>
+    /// Copies a script's widget or element for sending it to clients, if it is within the executor's limits.
+    /// </summary>
+    public bool TryCopyWidgetElement<T>(PacketExecutorComponent executor, T element, [NotNullWhen(returnValue: true)] out T? copy) where T : WidgetElement
     {
-        foreach (var widgetEl in widgetElements)
-        {
-            if (widgetEl is WidgetContainer widgetContainerEl)
-            {
-                if (FindWidgetElement<T>(widgetContainerEl.Elements, id) is { } el)
-                    return el;
-            }
-            else
-            {
-                if (widgetEl.Id == id && widgetEl is T el)
-                    return el;
-            }
-        }
-
-        return null;
+        copy = WidgetTree.Copy(element, executor.MaxWidgetDepth, executor.MaxWidgetElements);
+        return copy != null;
     }
 
     /// <summary>

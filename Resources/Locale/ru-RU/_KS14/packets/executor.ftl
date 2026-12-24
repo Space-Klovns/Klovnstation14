@@ -17,3 +17,4 @@ signal-port-name-executor-3 = Порт Исполнителя 3
 signal-port-name-executor-4 = Порт Исполнителя 4
 
 executor-log-widget-arguments-too-long = Панель отправила слишком много текста. Нажатие кнопки проигнорировано.
+executor-log-widget-too-large = В виджете слишком много элементов, или их вложенность слишком глубокая. Он не был показан.

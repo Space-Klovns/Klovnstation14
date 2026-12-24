@@ -16,16 +16,21 @@ public sealed class InitWidgetMethod : ModuleMethod
         if (Module is not {  } module)
             return;
 
-        if (module.Executor.Comp1.Widgets.Count > module.Executor.Comp1.MaxWidgetCount + 1)
+        var executorComponent = module.Executor.Comp1;
+        if (!executorComponent.Widgets.ContainsKey(widget.Id) && executorComponent.Widgets.Count >= executorComponent.MaxWidgetCount)
             return;
 
-        module.Executor.Comp1.Widgets.Remove(widget.Id);
+        if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, widget, out var copy))
+        {
+            module.Log(LogState.Error, "executor-log-widget-too-large");
+            return;
+        }
 
-        module.Executor.Comp1.Widgets.Add(widget.Id, widget);
+        executorComponent.Widgets[widget.Id] = widget;
         module.PacketSystem.TryWrapSystemCall(() => module.PacketSystem.UserInterfaceSystem.ServerSendUiMessage(
             module.Executor.Owner,
             ExecutorUiKey.Key,
-            new WidgetSendMessage(widget)));
+            new WidgetSendMessage(copy)));
     }
 
     public InitWidgetMethod(PacketModule? module) : base(module)
