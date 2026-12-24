@@ -72,10 +72,16 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
     private (Control Control, ICursor? Cursor)? _hiddenOn;
 
     /// <summary>
-    ///     The viewport the crosshair is shown in. Null while there is none to show: no such gun, not in combat mode, or
+    ///     The viewport the crosshair stands in for the cursor in. Null while there is no need: no gun with recoil, not in combat mode, or
     ///         the mouse is over something else.
     /// </summary>
     public IViewportControl? Viewport { get; private set; }
+
+    /// <summary>
+    ///     The viewport a gun is aimed in, one without recoil included: the ordinary crosshair and the cursor stay for that
+    ///         one, but the ring shows its spread all the same.
+    /// </summary>
+    private IViewportControl? _aimedViewport;
 
     public EntityUid GunUid { get; private set; }
 
@@ -115,6 +121,7 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
 
         // The viewport and its cursor outlive this system.
         Viewport = null;
+        _aimedViewport = null;
         ShowCursor();
         _overlayManager.KsRemoveAndDisposeOverlay<KsAimCrosshairOverlay>();
         _blankCursor?.Dispose();
@@ -176,7 +183,7 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
         if (mouseMap.MapId == MapId.Nullspace || mouseMap.MapId != mapId)
             return false;
 
-        if (Viewport != viewport || !EntityManager.TransformQuery.HasComp(AimerUid))
+        if (_aimedViewport != viewport || !EntityManager.TransformQuery.HasComp(AimerUid))
             return true;
 
         var aimerMap = _transformSystem.GetMapCoordinates(AimerUid);
@@ -207,22 +214,24 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
             viewport != _eyeManager.MainViewport ||
             _stateManager.CurrentState is not GameplayStateBase ||
             !_combatModeSystem.IsInCombatMode() ||
-            !_gunSystem.KsTryGetLocalAimedGun(out var gun, out var aimerUid) ||
-            !_aimRecoilQuery.TryComp(gun, out var aimRecoilComponent))
+            !_gunSystem.KsTryGetLocalAimedGun(out var gun, out var aimerUid))
         {
             Viewport = null;
+            _aimedViewport = null;
             return;
         }
 
-        var offset = _aimRecoilSystem.GetOffset((gun.Owner, aimRecoilComponent));
-        var spread = _gunSystem.KsGetNextSpread(gun.Comp);
+        var offset = _aimRecoilSystem.GetOffset(gun.Owner);
+        var aim = _eyeManager.PixelToMap(_inputManager.MouseScreenPosition).Position - _transformSystem.GetWorldPosition(aimerUid);
+        var spread = _gunSystem.KsGetNextSpread(gun, aimerUid, offset.RotateVec(aim));
 
         // Nothing to ease from on the first frame of a gun.
-        var share = Viewport == null || GunUid != gun.Owner ? 1.0 : 1.0 - (double)MathF.Exp(-frameTime / SmoothingTime);
+        var share = _aimedViewport == null || GunUid != gun.Owner ? 1.0 : 1.0 - (double)MathF.Exp(-frameTime / SmoothingTime);
         Offset = new Angle(Offset.Theta + (offset.Theta - Offset.Theta) * share);
         Spread = new Angle(Spread.Theta + (spread.Theta - Spread.Theta) * share);
 
-        Viewport = viewport;
+        _aimedViewport = viewport;
+        Viewport = _aimRecoilQuery.HasComp(gun) ? viewport : null;
         GunUid = gun.Owner;
         AimerUid = aimerUid;
     }

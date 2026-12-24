@@ -1,0 +1,74 @@
+# How much wider a player's shots go while they move (KsMovementSpread), in degrees at a full run. Going sideways costs
+# nothing on any of them: dodging is how a gunfight is meant to be fought. Klovn/Docs/gun_recoil.md.
+
+# Made to be fired on the move.
+- type: !PartialOnly entity
+  id: BaseWeaponPistol
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: BaseWeaponRevolver
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: BaseWeaponSubMachineGun
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: BaseWeaponShotgun
+  components:
+  - type: KsMovementSpread
+    toward: 2
+    away: 4
+
+- type: !PartialOnly entity
+  id: BaseWeaponRifle
+  components:
+  - type: KsMovementSpread
+    toward: 3
+    away: 6
+
+- type: !PartialOnly entity
+  id: BaseWeaponBattery
+  components:
+  - type: KsMovementSpread
+    toward: 3
+    away: 6
+
+- type: !PartialOnly entity
+  id: BaseWeaponPowerCell
+  components:
+  - type: KsMovementSpread
+    toward: 3
+    away: 6
+
+# Made to be fired standing.
+- type: !PartialOnly entity
+  id: BaseWeaponSniper
+  components:
+  - type: KsMovementSpread
+    toward: 5
+    away: 10
+
+- type: !PartialOnly entity
+  id: BaseWeaponLightMachineGun
+  components:
+  - type: KsMovementSpread
+    toward: 6
+    away: 10
+
+- type: !PartialOnly entity
+  id: BaseWeaponHeavyMachineGun
+  components:
+  - type: KsMovementSpread
+    toward: 6
+    away: 10

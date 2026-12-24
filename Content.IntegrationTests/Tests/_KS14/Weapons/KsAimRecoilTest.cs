@@ -321,7 +321,7 @@ public sealed class KsAimRecoilTest : InteractionTest
                 }
 
                 fired++;
-                _shownSpread = gunSystem.KsGetNextSpread(gunComponent);
+                _shownSpread = gunSystem.KsGetNextSpread((gunUid, gunComponent), SPlayer, Vector2.UnitX);
             });
             await RunTicks(1);
         }

@@ -92,7 +92,7 @@ public abstract partial class SharedGunSystem
         var random = GetRandom(uid).NextFloat(-0.5f, 0.5f);
 
         var spread = comp.CurrentAngle.Theta * random;
-        var angle = new Angle(direction.Theta + comp.CurrentAngle.Theta * random);
+        var angle = new Angle(direction.Theta + (comp.CurrentAngle.Theta + KsGetMovementSpread(uid, user, direction).Theta /* KS14: added */) * random);
         DebugTools.Assert(spread <= comp.MaxAngleModified.Theta);
         return angle;
     }

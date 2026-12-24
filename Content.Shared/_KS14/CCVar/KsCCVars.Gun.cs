@@ -54,6 +54,14 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.gun.aim_recoil_scale", 1f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
+    ///     How much moving widens a player's shots (KsMovementSpread): 1 as each gun says, 0 not at all. Read by shared code,
+    ///         and the client predicts its shots, so it is replicated.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> GunMovementSpreadScale =
+        CVarDef.Create("klovn.gun.movement_spread_scale", 1f, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
     ///     Whether the mouse cursor is hidden over the game while the recoil crosshair stands in for it.
     /// </summary>
     public static readonly CVarDef<bool> GunCrosshairHidesCursor =

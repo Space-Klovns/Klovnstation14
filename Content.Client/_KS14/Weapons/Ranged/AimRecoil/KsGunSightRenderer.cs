@@ -7,14 +7,15 @@ using Robust.Shared.Timing;
 namespace Content.Client._KS14.Weapons.Ranged.AimRecoil;
 
 /// <summary>
-///     Draws the round gun crosshair with its arcs going around it. The gap the sprite has in its lower right, where the
-///         held gun's icon shows, stays where it is: an arc goes out of sight as it reaches it, and comes out on the other
-///         side.
+///     Draws the round gun crosshair with its arcs going around it. Upstream's sprite has a wide gap in its lower right, for
+///         the held gun's icon. The one drawn here is the same with that gap closed (_KS14/Interface/Misc), so that it does
+///         not go around too, and the gap is left out here: an arc goes out of sight as it reaches it, and comes out on the
+///         other side.
 /// </summary>
 public sealed partial class KsGunSightRenderer
 {
     /// <summary>
-    ///     Where the gap starts and ends, clockwise from the right, as the sprite has it.
+    ///     Where the gap starts and ends, clockwise from the right, as upstream's sprite has it.
     /// </summary>
     public static readonly Angle GapStart = Angle.FromDegrees(27);
 

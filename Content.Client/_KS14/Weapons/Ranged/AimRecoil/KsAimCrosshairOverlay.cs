@@ -17,7 +17,7 @@ namespace Content.Client._KS14.Weapons.Ranged.AimRecoil;
 /// </summary>
 public sealed partial class KsAimCrosshairOverlay : Overlay
 {
-    private static readonly ResPath SightsPath = new("/Textures/Interface/Misc/crosshair_pointers.rsi");
+    private static readonly ResPath SightsPath = new("/Textures/_KS14/Interface/Misc/crosshair_pointers.rsi");
     private static readonly SpriteSpecifier.Rsi GunSight = new(SightsPath, "gun_sight");
     private static readonly SpriteSpecifier.Rsi GunBoltSight = new(SightsPath, "gun_bolt_sight");
 
