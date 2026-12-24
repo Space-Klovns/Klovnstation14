@@ -189,8 +189,10 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         foreach (var removedEntry in removedEntries)
         {
             RemoveEntry(removedEntry);
-            _endedEntries.Remove(removedEntry);
         }
+
+        // A stopped entry is no longer active, so it is only forgotten once the server drops it.
+        _endedEntries.IntersectWith(updatedSet);
     }
 
     public sealed class KsAdminMusicEntryData(IAudioSource? audioSource, KsAdminMusicPopup? popup, AudioResource audioResource, float gain)

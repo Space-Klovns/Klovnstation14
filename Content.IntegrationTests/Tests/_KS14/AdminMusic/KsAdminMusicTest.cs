@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._KS14.AdminMusic;
 using Content.Client._KS14.AdminMusic.UI;
@@ -108,6 +109,29 @@ public sealed class KsAdminMusicTest : GameTest
             Assert.That(second.Children.OfType<KsAdminMusicPopup>().Count(), Is.EqualTo(1));
 
             Receive();
+        });
+    }
+
+    [Test]
+    public async Task AStoppedTrackIsForgottenOnceTheServerDropsIt()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var manager = Manager;
+            var entry = NewEntry(1f);
+            var container = NewContainer();
+            manager.SetPopupContainer(container);
+            Receive(entry);
+
+            var button = Named<Button>(PopupIn(container), "StopMusicButton");
+            var onPressed = typeof(BaseButton).GetField("OnPressed", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            ((Action<BaseButton.ButtonEventArgs>)onPressed.GetValue(button)!)(null!);
+
+            Receive(entry);
+            Assert.That(manager.ActiveEntryData, Is.Empty, "a stopped track doesn't start again");
+
+            Receive();
+            Assert.That(manager.EndedEntryCount, Is.Zero);
         });
     }
 
