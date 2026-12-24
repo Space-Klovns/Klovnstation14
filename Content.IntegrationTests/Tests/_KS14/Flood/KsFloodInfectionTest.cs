@@ -125,6 +125,18 @@ public sealed class KsFloodInfectionTest : GameTest
     private readonly EntProtoId Combat = "KsTestFloodCombat";
     private static readonly EntProtoId Borg = "BorgChassisGeneric";
 
+    // Room in the hive for every form these make, whatever its cap is tuned to.
+    [SetUp]
+    public async Task MakeRoomInTheHive()
+    {
+        await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // No setter.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.PopulationCap = 10;
+#pragma warning restore RA0002
+        });
+    }
+
     [Test]
     public async Task APersonUnderSiliconLawsCanBeInfectedAndABorgCannot()
     {
