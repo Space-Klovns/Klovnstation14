@@ -28,6 +28,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Localization;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -69,7 +70,37 @@ public abstract class KsFloodFeedbackTest : KsFloodActionTest
 [TestOf(typeof(KsSharedFloodBuildingSystem))]
 public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
 {
-    protected override string PlayerPrototype => "KsFloodConstructor";
+    protected override string PlayerPrototype => "KsTestFloodRefusalConstructor";
+
+    // Builds a tile away, and its ribbed wall waits for a stage that a fresh hive has not reached.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodConstructor
+  id: KsTestFloodRefusalConstructor
+  components:
+  - type: KsFloodBuilder
+    range: 2
+  - type: ActionGrant
+    actions:
+    - KsTestFloodRefusalWallAction
+
+# Its own structure, so that the action is not taken for the live one the builder also has.
+- type: entity
+  parent: KsFloodReinforcedWall
+  id: KsTestFloodRefusalWall
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsTestFloodRefusalWallAction
+  components:
+  - type: Action
+    useDelay: 30
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsTestFloodRefusalWall
+      minimumStage: 2
+";
 
     [Test]
     public async Task ClientRefusesABlockedBuildAndSaysWhyOnce()
@@ -90,17 +121,10 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
     public async Task ReinforcedWallWaitsForTheHivesStage()
     {
         static bool IsReinforced(BaseActionEvent? ev)
-            => ev is KsFloodBuildActionEvent { Prototype.Id: "KsFloodReinforcedWall" };
+            => ev is KsFloodBuildActionEvent { Prototype.Id: "KsTestFloodRefusalWall" };
 
-        var stage = 0;
-        await Server.WaitPost(() =>
-        {
-            var actions = SEntMan.System<SharedActionsSystem>();
-            stage = actions.GetActions(SPlayer).Select(action => actions.GetEvent(action.Owner))
-                .OfType<KsFloodBuildActionEvent>().Single(IsReinforced).MinimumStage;
-            SEntMan.System<KsFloodHiveSystem>().RequestCensus();
-        });
-        Assert.That(stage, Is.GreaterThan(0));
+        const int stage = 2;
+        await Server.WaitPost(() => SEntMan.System<KsFloodHiveSystem>().RequestCensus());
         await RunTicks(15);
 
         bool PreviewAllowed()
@@ -118,7 +142,7 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
             var ev = new KsFloodBuildActionEvent
             {
                 Performer = SPlayer,
-                Prototype = "KsFloodReinforcedWall",
+                Prototype = "KsTestFloodRefusalWall",
                 MinimumStage = stage,
                 Target = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(Vector2.UnitX),
             };
@@ -185,13 +209,41 @@ public sealed class KsFloodBuildRefusalTest : KsFloodFeedbackTest
 [TestOf(typeof(KsSharedFloodEvolutionSystem))]
 public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
 {
-    protected override string PlayerPrototype => "KsFloodCombat";
+    protected override string PlayerPrototype => "KsTestFloodRefusalCombat";
+
+    // Needs carpet, and then a stage that a fresh hive has not reached.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodCombat
+  id: KsTestFloodRefusalCombat
+  components:
+  - type: ActionGrant
+    actions:
+    - KsTestFloodRefusalEvolveAction
+
+- type: entity
+  parent: KsFloodStalker
+  id: KsTestFloodRefusalStalker
+
+- type: entity
+  parent: BaseAction
+  id: KsTestFloodRefusalEvolveAction
+  components:
+  - type: Action
+    useDelay: 1
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsTestFloodRefusalStalker
+      minimumStage: 2
+      needsCarpet: true
+";
 
     [Test]
     public async Task RefusalsOfClientAndServerBothGiveTheirReason()
     {
         // The client can see that there is no carpet.
-        await PredictAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsFloodStalker" }, action =>
+        await PredictAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsTestFloodRefusalStalker" }, action =>
         {
             Assert.That(CountPopups("ks-flood-refused-carpet"), Is.EqualTo(1));
             Assert.That(IsCoolingDown(action), Is.False);
@@ -209,14 +261,8 @@ public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.GetComponent<KsFloodHiveStatusComponent>(CPlayer).Report, Is.Not.Null,
                 "precondition: the client has the report"));
-        var stage = 0;
-        await Server.WaitPost(() =>
-        {
-            var actions = SEntMan.System<SharedActionsSystem>();
-            stage = actions.GetActions(SPlayer).Select(a => actions.GetEvent(a.Owner)).OfType<KsFloodEvolveActionEvent>()
-                .Single(ev => ev.Prototype.Id == "KsFloodStalker").MinimumStage;
-        });
-        await PredictAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsFloodStalker" }, _ =>
+        const int stage = 2;
+        await PredictAction(ev => ev is KsFloodEvolveActionEvent { Prototype.Id: "KsTestFloodRefusalStalker" }, _ =>
             Assert.That(CountPopups("ks-flood-refused-stage", ("stage", stage)), Is.EqualTo(1)));
         await RunTicks(15);
         await Client.WaitAssertion(() =>
@@ -228,15 +274,41 @@ public sealed class KsFloodEvolveRefusalTest : KsFloodFeedbackTest
 [TestOf(typeof(KsSharedFloodViewSystem))]
 public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
 {
-    protected override string PlayerPrototype => "KsFloodOverseer";
+    protected override string PlayerPrototype => "KsTestFloodRefusalOverseer";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: KsFloodOverseer
+  id: KsTestFloodRefusalOverseer
+  components:
+  - type: KsFloodOverseer
+    orderRange: 5
+    commandRange: 10
+";
+
+    /// <summary>
+    /// Sets how long one of the player's actions cools down for.
+    /// </summary>
+    private void SetUseDelay<T>(TimeSpan useDelay) where T : BaseActionEvent
+    {
+        var actions = SEntMan.System<SharedActionsSystem>();
+        var action = actions.GetActions(SPlayer).Single(a => actions.GetEvent(a.Owner) is T);
+        actions.SetUseDelay((action, action), useDelay);
+    }
 
     [Test]
     public async Task ClientLeavesTheViewWithoutWaiting()
     {
-        await Server.WaitPost(() => SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates));
+        await Server.WaitPost(() =>
+        {
+            SetUseDelay<KsFloodViewActionEvent>(TimeSpan.FromSeconds(1));
+            SEntMan.SpawnAtPosition("KsFloodCarpet", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
+        });
         await RunTicks(15);
         await RequestAction(ev => ev is KsFloodViewActionEvent);
-        await RunTicks(Server.Timing.TickRate * 2);
+        // Until the view can be toggled again.
+        await RunSeconds(2);
         await Client.WaitAssertion(() =>
         {
             Assert.That(CEntMan.GetComponent<EyeComponent>(CPlayer).Target, Is.Not.Null);
@@ -331,8 +403,9 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
         await Server.WaitAssertion(() =>
         {
             var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
-            var range = SEntMan.GetComponent<KsFloodOverseerComponent>(SPlayer).OrderRange;
-            var distant = SEntMan.SpawnAtPosition("MobHuman", position.Offset(new Vector2(range + 2f, 0f)));
+            SetUseDelay<KsFloodOrderActionEvent>(TimeSpan.FromSeconds(60));
+            // Past the order range of 5.
+            var distant = SEntMan.SpawnAtPosition("MobHuman", position.Offset(new Vector2(7f, 0f)));
             var near = SEntMan.SpawnAtPosition("MobHuman", position);
             var actions = SEntMan.System<SharedActionsSystem>();
             var order = actions.GetActions(SPlayer).Single(a => actions.GetEvent(a.Owner) is KsFloodOrderActionEvent);
@@ -355,6 +428,7 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
         await Server.WaitAssertion(() =>
         {
             var position = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
+            SetUseDelay<KsFloodOrderActionEvent>(TimeSpan.FromSeconds(60));
             var victim = SEntMan.SpawnAtPosition("MobHuman", position);
             SEntMan.SpawnAtPosition("KsFloodCombat", position);
             Point(victim);
@@ -377,7 +451,28 @@ public sealed class KsFloodOverseerFeedbackTest : KsFloodFeedbackTest
 [TestOf(typeof(KsSharedFloodSporeTrapSystem))]
 public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
 {
-    protected override string PlayerPrototype => "MobHuman";
+    protected override string PlayerPrototype => "KsTestFloodSporeVictim";
+
+    // Fast enough to reach the trap in the time allowed, and the trap swells for longer than the test runs.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  parent: MobHuman
+  id: KsTestFloodSporeVictim
+  components:
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 2.5
+    baseSprintSpeed: 4.5
+
+- type: entity
+  parent: KsFloodSporeTrap
+  id: KsTestFloodRefusalSporeTrap
+  components:
+  - type: KsFloodSporeTrap
+    swellTime: 10
+";
+
+    private readonly EntProtoId _trapPrototype = "KsTestFloodRefusalSporeTrap";
 
     // Far enough that the client's guess of when its own key press took effect has been corrected by the server
     // before it gets there. A step it only finds while replaying an old tick shows no popup.
@@ -401,7 +496,7 @@ public sealed class KsFloodSporeWarningTest : KsFloodFeedbackTest
             // Without gravity the walking mob would go nowhere.
             var gravityComponent = SEntMan.EnsureComponent<GravityComponent>(grid);
             SEntMan.System<GravitySystem>().EnableGravity(grid, gravityComponent);
-            trap = SEntMan.SpawnAtPosition("KsFloodSporeTrap", MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(TrapDistance, 0)));
+            trap = SEntMan.SpawnAtPosition(_trapPrototype, MapSystem.GridTileToLocal(grid, grid.Comp, tile + new Vector2i(TrapDistance, 0)));
         });
         await RunTicks(15);
 
