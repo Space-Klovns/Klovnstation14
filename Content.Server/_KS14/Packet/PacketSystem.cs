@@ -230,6 +230,13 @@ public sealed partial class PacketSystem : EntitySystem
 
     private void Dispose()
     {
+        // Scripts of the old round must not act on the next one.
+        foreach (var cts in _engineCts.Values)
+        {
+            cts.Cancel();
+        }
+
+        _callQueue.Clear();
         _packetEntities.Clear();
         _executorEntities.Clear();
         _methods.Clear();

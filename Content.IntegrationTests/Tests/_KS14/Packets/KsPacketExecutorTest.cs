@@ -10,6 +10,7 @@ using Content.Server._KS14.Packet.Prototypes;
 using Content.Server._KS14.Packet.States.Calls;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
+using Content.Shared.GameTicking;
 using Content.Shared.Materials;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
@@ -421,5 +422,37 @@ public sealed class KsPacketExecutorTest : GameTest
             Execute(executor, "init_widget(new Widget('widget0'));");
             Assert.That(executor.Comp.Widgets["widget0"], Is.Not.SameAs(before), "A full executor should still replace a widget.");
         });
+    }
+
+    [Test]
+    public async Task ThrowingQueuedCallDoesNotStopTheNextOne()
+    {
+        var packetSystem = Server.System<PacketSystem>();
+        var ran = false;
+
+        await Server.WaitPost(() =>
+        {
+            packetSystem.WrapSystemCall(() => throw new InvalidOperationException("Expected by the test"));
+            packetSystem.WrapSystemCall(() => ran = true);
+            packetSystem.Update(0f);
+        });
+
+        Assert.That(ran, Is.True, "A queued call that threw stopped the one after it.");
+    }
+
+    [Test]
+    public async Task RoundCleanupDropsQueuedCalls()
+    {
+        var packetSystem = Server.System<PacketSystem>();
+        var ran = false;
+
+        await Server.WaitPost(() =>
+        {
+            packetSystem.WrapSystemCall(() => ran = true);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent());
+            packetSystem.Update(0f);
+        });
+
+        Assert.That(ran, Is.False, "A call queued before the round cleanup ran after it.");
     }
 }
