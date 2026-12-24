@@ -72,7 +72,7 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
     /// <summary>
     /// Time is up, or the scout was left without a player, so the overseer takes root where the picker says. A mind the
     /// scout still has goes with it; otherwise a ghost can take it over. The scout is deleted if the hive can no longer
-    /// take a leader or there is no station, and tries again later if no place will do.
+    /// take a leader or there is no station, and tries again later if no place will do, in time settling for any open floor.
     /// </summary>
     private void PlaceForThem(Entity<KsFloodScoutComponent> entity)
     {
@@ -87,8 +87,12 @@ public sealed partial class KsFloodScoutSystem : KsSharedFloodScoutSystem
 
         var siteRole = GetSiteRole(entity.Comp);
         entity.Comp.NextPlaceAttempt = _gameTiming.CurTime + siteRole.RetryInterval;
-        if (!_spawnSiteSystem.TryPick(grid, siteRole.Site, out var pick))
+        var lastResort = entity.Comp.FailedPlaceAttempts >= entity.Comp.LastResortAfter;
+        if (!_spawnSiteSystem.TryPick(grid, siteRole.Site, out var pick, lastResort: lastResort))
+        {
+            entity.Comp.FailedPlaceAttempts++;
             return;
+        }
 
         Entity<MindComponent>? mind = _mindSystem.TryGetMind(entity, out var mindUid, out var mindComponent)
             ? (mindUid, mindComponent)

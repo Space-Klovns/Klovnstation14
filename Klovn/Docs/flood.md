@@ -8,7 +8,7 @@ Player-facing rules are in the guidebook (`Resources/ServerInfo/_KS14/Guidebook/
 
 1. **The event.** `KsFloodOutbreak` is a rare, high-threat event that comes at most once a round. Both the moderate-antagonist event table and Dynamic's midround pool can start it, under the same player and time limits.
 2. **The spawn.** The rule picks a place on the station's largest grid that crew can reach but are not watching, and puts a ghost role there. It keeps trying while the event lasts, and on its last attempt takes the best open floor even if crew are near or watching, so the event is never lost.
-3. **The scout.** Whoever wins the raffle is a drifting presence that moves through walls, looks for a nest and takes root as the overseer. If time runs out, or the scout is left without a player, it is placed for them.
+3. **The scout.** Whoever wins the raffle is a drifting presence that moves through walls, looks for a nest and takes root as the overseer. If time runs out, or the scout is left without a player, it is placed for them, on any open floor if a few tries find no fair place.
 4. **Spread.** Infectors convert bodies, constructors build, growths release carriers. Conversions and carpet raise the hive's stage, which unlocks evolutions and triggers station alerts.
 5. **End.** The hive's objective counts converted hosts, and the outcome is reported at round end.
 

@@ -268,6 +268,7 @@ public sealed class KsFloodScoutRetryTest : InteractionTest
     siteSpawner: {NowhereSpawner}
     abandonDelay: 1
     placeTime: 300
+    lastResortAfter: 1000
 ";
 
     protected override string PlayerPrototype => NowhereScout;
@@ -299,6 +300,36 @@ public sealed class KsFloodScoutRetryTest : InteractionTest
             Assert.That(scoutComponent.PlaceBy, Is.EqualTo(deadline), "The player's time was cut short.");
         });
     }
+
+    [Test]
+    public async Task AnAbandonedScoutWithNowhereFairStillBecomesTheOverseer()
+    {
+        await Server.WaitPost(() => SEntMan.System<StationSystem>().InitializeNewStation(
+            new StationConfig { StationPrototype = "StandardNanotrasenStation" },
+            new[] { MapData.Grid.Owner }));
+        await RunTicks(5);
+
+        var scoutUid = SPlayer;
+        await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // The fixture's scout never relents, so the other test can watch it retry.
+            SEntMan.GetComponent<KsFloodScoutComponent>(scoutUid).LastResortAfter =
+                new KsFloodScoutComponent().LastResortAfter;
+#pragma warning restore RA0002
+            Server.PlayerMan.SetAttachedEntity(ServerSession, null);
+        });
+
+        await RunSeconds(6);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(scoutUid), Is.True, "The scout never stopped looking.");
+            Assert.That(SEntMan.AllEntities<MetaDataComponent>()
+                    .Count(entity => entity.Comp.EntityPrototype?.ID == _overseer.Id),
+                Is.EqualTo(1));
+        });
+    }
+
+    private readonly EntProtoId _overseer = "KsFloodOverseer";
 
     [Test]
     public async Task ARefusedAttemptIsDelayedToo()

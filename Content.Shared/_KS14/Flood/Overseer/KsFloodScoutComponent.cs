@@ -35,6 +35,18 @@ public sealed partial class KsFloodScoutComponent : Component
     public TimeSpan NextPlaceAttempt;
 
     /// <summary>
+    /// How many times placing the overseer for the scout may find no fair place before any open floor will do.
+    /// </summary>
+    [DataField]
+    public int LastResortAfter = 3;
+
+    /// <summary>
+    /// How many times placing the overseer for the scout has found no place.
+    /// </summary>
+    [DataField]
+    public int FailedPlaceAttempts;
+
+    /// <summary>
     /// How long a player has to place the overseer.
     /// </summary>
     [DataField]
