@@ -630,7 +630,7 @@ public abstract partial class SharedGunSystem : EntitySystem
                         CreateAndFireProjectiles(uid, cartridge);
                         _npcSensorSystem.DoDisturbance(fromCoordinates, gun.Comp.SoundGunshotModified?.Params.MaxDistance ?? 0f, source: user); // KS14: ANK: AI sensors
 
-                        RaiseLocalEvent(gun /* KS14: use gun UID instead of the actual ammo UID*/, new AmmoShotEvent()
+                        RaiseLocalEvent(ent!.Value, new AmmoShotEvent()
                         {
                             FiredProjectiles = shotProjectiles,
                         });
@@ -706,7 +706,7 @@ public abstract partial class SharedGunSystem : EntitySystem
                 RaiseLocalEvent(firedAmmoUid.Value, ref ammoUsedEv);
             }
 
-            // Once per shot, where AmmoShotEvent above is raised again for every cartridge.
+            // Once per shot, whatever it fired.
             var firedProjectilesEv = new _KS14.Weapons.Ranged.KsGunFiredProjectilesEvent(shotProjectiles, user);
             RaiseLocalEvent(gun, ref firedProjectilesEv);
         }
