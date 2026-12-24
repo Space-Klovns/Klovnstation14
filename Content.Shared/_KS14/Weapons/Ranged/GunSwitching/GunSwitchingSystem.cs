@@ -21,6 +21,7 @@ namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 public sealed partial class GunSwitchingSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private SharedWieldableSystem _wieldableSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
 
@@ -67,10 +68,8 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         if (entity.Comp.SelectedUid != args.Entity)
             return;
 
-        // default to trying to go to the next option/wrapping around. if impossible then just deselect
-        if (!TryGetNextOption(entity, out var nextSlot) ||
-            !TrySelectOptionInternal(entity!, nextSlot!.ID!, nextSlot.Item!.Value))
-            DeselectCurrent(entity!);
+        TryGetNextOption(entity, out var option);
+        SelectOption(entity, option);
     }
 
     [SubscribeLocalEvent]
@@ -212,40 +211,40 @@ public sealed partial class GunSwitchingSystem : EntitySystem
         RaiseLocalEvent(selectedUid, ref args);
     }
 
-    // TODO LCDC: Fix this, its broken
     /// <summary>
-    ///     Tries to get the next available option. If the next option exists and is a slot, then <paramref name="targetedSlot"/> is notnull - if the next option exists but is the main gun and not a slot, then it is null.
-    ///         If no option is available, it is null too, but false is returned.
+    ///     What comes after the current selection: the next slot with something in it, or the main gun after the last.
     /// </summary>
-    /// <param name="entity"></param>
-    /// <returns>False if nothing can be done, otherwise true.</returns>
-    public bool TryGetNextOption(Entity<GunSwitchingComponent> entity, [MaybeNullWhen(false)] out ItemSlot? targetedSlot)
+    /// <param name="requireAmmo">Pass over slots with nothing left to fire. The main gun is never passed over.</param>
+    /// <returns>False if the main gun is selected and there is nothing to switch to.</returns>
+    public bool TryGetNextOption(Entity<GunSwitchingComponent> entity, out KsGunSwitchOption option, bool requireAmmo = false)
     {
-        if (entity.Comp.Slots.Count == 0 ||
-            !TryComp<ItemSlotsComponent>(entity, out var itemSlotsComponent))
-            goto fuck;
+        option = default;
+        var selectedIndex = entity.Comp.SelectedSlotId is { } selectedSlotId ? entity.Comp.Slots.IndexOf(selectedSlotId) : -1;
+        if (!TryComp<ItemSlotsComponent>(entity, out var itemSlotsComponent))
+            return selectedIndex >= 0;
 
-        // next slot
-        var targetedSlotIndex = entity.Comp.SelectedSlotId is { } selectedSlotId ?
-            entity.Comp.Slots.IndexOf(selectedSlotId) + 1 :
-            0;
-
-        for (; targetedSlotIndex < entity.Comp.Slots.Count; targetedSlotIndex++)
+        for (var i = selectedIndex + 1; i < entity.Comp.Slots.Count; i++)
         {
-            var targetedSlotId = entity.Comp.Slots[targetedSlotIndex];
-            if (!_itemSlotsSystem.TryGetSlot(entity, targetedSlotId, out targetedSlot, component: itemSlotsComponent) ||
-                !targetedSlot.HasItem)
+            var slotId = entity.Comp.Slots[i];
+            if (!_itemSlotsSystem.TryGetSlot(entity, slotId, out var slot, component: itemSlotsComponent) ||
+                slot.Item is not { } gunUid ||
+                TerminatingOrDeleted(gunUid) ||
+                requireAmmo && !_gunSystem.KsHasLiveAmmo(gunUid))
                 continue;
 
-            // valid option found: one of the slots
+            option = new KsGunSwitchOption(slotId, gunUid);
             return true;
         }
 
-        targetedSlot = null;
-        return false;
-    fuck:
-        targetedSlot = null;
-        return false;
+        return selectedIndex >= 0;
+    }
+
+    private void SelectOption(Entity<GunSwitchingComponent> entity, KsGunSwitchOption option)
+    {
+        if (option is { SlotId: { } slotId, GunUid: { } gunUid })
+            TrySelectOptionInternal(entity!, slotId, gunUid);
+        else
+            DeselectCurrent(entity!);
     }
 
     /// <summary>
