@@ -106,14 +106,19 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         await SetOpen(true);
         await Client.WaitPost(() => Window().FindControl<LineEdit>("Input").Text = draft);
 
-        var tiles = 0;
-        var hosts = 0;
+        const int tiles = 40;
+        const int hosts = 3;
+        const int lastHosts = 6;
         await Server.WaitPost(() =>
         {
             var hiveSystem = SEntMan.System<KsFloodHiveSystem>();
-            var first = hiveSystem.GetState().Stages[0];
-            tiles = first.Carpet;
-            hosts = first.InfectedHosts;
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            hiveSystem.EnsureHive().Comp.Stages =
+            [
+                new KsFloodStage { Carpet = tiles, InfectedHosts = hosts },
+                new KsFloodStage { Carpet = tiles * 2, InfectedHosts = lastHosts },
+            ];
+#pragma warning restore RA0002
             hiveSystem.RequestCensus();
         });
         await RunTicks(10);
@@ -130,8 +135,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
         await Server.WaitPost(() =>
         {
             var hiveSystem = SEntMan.System<KsFloodHiveSystem>();
-            var total = hiveSystem.GetState().Stages[^1].InfectedHosts;
-            for (var i = 0; i < total; i++)
+            for (var i = 0; i < lastHosts; i++)
                 hiveSystem.AddInfectedHost();
 
             hiveSystem.RequestCensus();
@@ -200,7 +204,15 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     [Test]
     public async Task DirectiveIsPredictedAndTheCooldownAnswered()
     {
-        await Server.WaitPost(() => SEntMan.System<KsFloodHiveSystem>().RequestCensus());
+        // Far longer than the test, so the second directive is always inside it.
+        await Server.WaitPost(() =>
+        {
+            var hiveSystem = SEntMan.System<KsFloodHiveSystem>();
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            hiveSystem.EnsureHive().Comp.DirectiveCooldown = TimeSpan.FromMinutes(1);
+#pragma warning restore RA0002
+            hiveSystem.RequestCensus();
+        });
         await RunTicks(10);
         await SetOpen(true);
 
@@ -359,6 +371,7 @@ public sealed class KsFloodHiveUiTest : InteractionTest
             [
                 ViewLabel(), MarkerLabel(RallyMarker), MarkerLabel(AttackMarker),
             ];
+            Assert.That(markers, Has.All.Not.Empty, "There is no glyph to look for.");
             foreach (var rune in string.Concat(markers).EnumerateRunes())
             {
                 Assert.That(font.GetCharMetrics(rune, 1f, fallback: false), Is.Not.Null,
