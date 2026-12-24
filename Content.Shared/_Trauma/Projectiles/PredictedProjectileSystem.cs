@@ -409,12 +409,15 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
                 continue;
 
             float flatReduction = 0f;
-            float percentileResistCoeff = 0f;
+            float percentileResistCoeff = 1f;
 
             if (modifierSet != null)
             {
                 modifierSet.FlatReductions.TryGetValue(type, out flatReduction);
-                modifierSet.Coefficients.TryGetValue(type, out percentileResistCoeff);
+
+                // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
+                if (modifierSet.Coefficients.TryGetValue(type, out var coefficient))
+                    percentileResistCoeff = coefficient;
             }
 
             float flatPen = 0f;
@@ -431,9 +434,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
             else
                 flatReduction -= flatPen;
 
-            float percentileMultiplier = 1f;
-            if (percentileResistCoeff != 0f)
-                percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
+            float percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
 
             float zeroThreshold = flatReduction > 0f ? flatReduction / baseDamage : 0f;
             float switchThreshold = flatReduction > 0f && percentileMultiplier < 1f
