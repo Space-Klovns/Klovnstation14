@@ -52,11 +52,25 @@ public sealed class KsFloodAlertTest : GameTest
             stationUid = SEntMan.System<StationSystem>()
                 .InitializeNewStation(stationConfig, [stationMap.Grid.Owner], "Test Station");
 
+            // One stage, out of reach of the station's own carpet.
+            const int needed = 3;
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            SEntMan.System<KsFloodHiveSystem>().EnsureHive().Comp.Stages =
+            [
+                new KsFloodStage
+                {
+                    Carpet = needed,
+                    InfectedHosts = 100,
+                    Announcement = "ks-flood-alert-1",
+                    AnnouncementColor = Color.Orange,
+                },
+            ];
+#pragma warning restore RA0002
+
             SSpawnAtPosition(Carpet, stationMap.GridCoords);
 
             // The carpet that reaches the first stage grows away from any station.
             var mapSystem = SEntMan.System<SharedMapSystem>();
-            var needed = SEntMan.System<KsFloodHiveSystem>().GetState().Stages[0].Carpet;
             for (var i = 0; i < needed; i++)
             {
                 var tile = new Vector2i(i, 0);
@@ -71,7 +85,7 @@ public sealed class KsFloodAlertTest : GameTest
         {
             Assert.That(SEntMan.TryGetComponent<KsFloodStationAlertComponent>(stationUid, out var alert), Is.True,
                 "A station with any carpet should get the hive's alert.");
-            Assert.That(alert!.AnnouncedStage, Is.EqualTo(SEntMan.System<KsFloodHiveSystem>().GetState().Stage));
+            Assert.That(alert!.AnnouncedStage, Is.EqualTo(1));
         });
     }
 }
