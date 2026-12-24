@@ -332,6 +332,18 @@ effects and reactions, not through `KsFluidMixture`.
 | Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetSystem`: exchanges heat with its air and its puddle, melts into the puddle, sublimes into the air capped at the frost point | `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs` |
 | Cold liquid boils off into its gas | `KsVaporizeTileReaction` (sprays, e.g. the CO2 extinguisher) and `BoilTileEffect` | `Content.Server/_KS14/TileEffects/KsVaporizeTileReaction.cs` |
 
+**Small puddles.** A solution can't lose less than 0.01u, and a puddle under about 2.7u of water evaporates less than that
+in one update even in a dry room. What an update falls short by is carried to the next, per reagent, in
+`KsTileEffectCarryComponent` on the puddle, so the puddle dries at the rate the law gives.
+
+- What is carried is a debt, not matter: it is still in the puddle, and takes no heat and adds no gas until it is spent.
+- The puddle pays the latent heat of what the current update evaporates, as far as its dew point. The air pays for what was
+  carried, never below the dew point either. A tiny puddle that paid for 0.01u at once would freeze.
+- It is dropped when evaporation stops (saturated air, a puddle at its dew point, a foam blanket, a sealed tile), when the air
+  can't pay, and when the reagent has all gone (frozen, mopped up). Merging keeps the surviving puddle's own; what is
+  split off a puddle owes nothing.
+- A puddle above its boiling point with too little excess heat to boil off 0.01u evaporates by the same law instead.
+
 Puddles also conduct heat to their neighbours (`PuddleSystem.Klovn.Conduction.cs`). Ice sheets are cached per tile like
 puddles.
 
