@@ -86,4 +86,27 @@ public sealed class KsAdminMusicTest : GameTest
             Receive();
         });
     }
+
+    [Test]
+    public async Task ATrackStartedOffTheGameScreenGetsAPopupOnTheNextOne()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var manager = Manager;
+            var first = NewContainer();
+            manager.SetPopupContainer(first);
+            manager.TryClearPopupContainer();
+
+            Receive(NewEntry(1f));
+
+            var second = NewContainer();
+            manager.SetPopupContainer(second);
+            manager.TryPopulatePopupContainer();
+
+            Assert.That(first.Children, Is.Empty);
+            Assert.That(second.Children.OfType<KsAdminMusicPopup>().Count(), Is.EqualTo(1));
+
+            Receive();
+        });
+    }
 }

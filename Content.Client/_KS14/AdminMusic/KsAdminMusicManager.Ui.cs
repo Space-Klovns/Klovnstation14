@@ -37,6 +37,9 @@ public sealed partial class KsAdminMusicManager
             data.Popup = null;
         }
 
+        // The screen is only removed, not disposed, so a track starting now would otherwise get a popup in it.
+        ContainerControl = null;
+
         return true;
     }
 
