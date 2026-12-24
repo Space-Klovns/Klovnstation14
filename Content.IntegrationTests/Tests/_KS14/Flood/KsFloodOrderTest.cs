@@ -30,29 +30,27 @@ public sealed class KsFloodOrderTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private const string TestOverseer = "KsTestFloodOrderOverseer";
+    private const string SlowUserOverseerId = "KsTestFloodAbilityOverseer";
+    private const float UseIntervalSeconds = 4f;
 
-    // Short orders, and no forms or constructors of its own getting in the way.
     [TestPrototypes]
-    private const string Prototypes = $@"
+    private static readonly string Prototypes = $@"
 - type: entity
-  parent: KsFloodOverseer
-  id: {TestOverseer}
+  parent: {KsFloodAiTest.OverseerId}
+  id: {SlowUserOverseerId}
   components:
-  - type: KsFloodOverseer
-    orderDuration: 20
-    orderTargetMemory: 3
-    orderHoldDuration: 10
   - type: KsFloodAbilityUser
-    useInterval: 10000
+    useInterval: {UseIntervalSeconds}
+    builderRange: 5
+    nearbyBuilderLimit: 2
 ";
 
-    private readonly EntProtoId _overseer = TestOverseer;
+    private readonly EntProtoId _slowUserOverseer = SlowUserOverseerId;
+    private readonly EntProtoId _overseer = KsFloodAiTest.OverseerId;
+    private readonly EntProtoId _combat = KsFloodAiTest.CombatId;
+    private readonly EntProtoId _human = KsFloodAiTest.HumanId;
+    private readonly EntProtoId _growth = KsFloodAiTest.GrowthId;
 
-    private static readonly EntProtoId LiveOverseer = "KsFloodOverseer";
-    private static readonly EntProtoId Combat = "KsFloodCombat";
-    private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId Wall = "WallSolid";
     private static readonly ProtoId<NpcFactionPrototype> FloodFaction = "KsFlood";
@@ -64,10 +62,10 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
-            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 2, 2));
             SEntMan.System<NPCSystem>().SleepNPC(form);
-            SSpawnAtPosition(Human, At(map, 3, 2));
-            var ordered = SSpawnAtPosition(Human, At(map, 8, 2));
+            SSpawnAtPosition(_human, At(map, 3, 2));
+            var ordered = SSpawnAtPosition(_human, At(map, 8, 2));
             var board = SComp<HTNComponent>(form).Blackboard;
             var utilitySystem = SEntMan.System<NPCUtilitySystem>();
 
@@ -96,7 +94,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitPost(() =>
         {
             overseer = SSpawnAtPosition(_overseer, At(map, 0, 9));
-            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            form = SSpawnAtPosition(_combat, At(map, 0, 1));
             pistol = SSpawnAtPosition(Pistol, At(map, 6, 1));
         });
 
@@ -104,7 +102,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(X(form), Is.GreaterThan(2f), "The form never set off for the pistol.");
-            human = SSpawnAtPosition(Human, At(map, 2, 8));
+            human = SSpawnAtPosition(_human, At(map, 2, 8));
             SEntMan.EnsureComponent<GodmodeComponent>(human);
             PointAt(overseer, human);
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
@@ -136,22 +134,23 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
-            SSpawnAtPosition(Growth, At(map, 2, 3));
-            form = SSpawnAtPosition(Combat, At(map, 3, 3));
+            SSpawnAtPosition(_growth, At(map, 2, 3));
+            form = SSpawnAtPosition(_combat, At(map, 3, 3));
             SEntMan.System<NPCSystem>().SleepNPC(form);
-            human = SSpawnAtPosition(Human, At(map, 6, 3));
+            human = SSpawnAtPosition(_human, At(map, 6, 3));
             PointAt(overseer, human);
         });
 
-        // Well past the 3 seconds it remembers a target it cannot see, and short of the 20 an order lasts.
-        await RunSeconds(8);
+        // Well past the time it remembers a target it cannot see, and short of the time an order lasts, twice over.
+        const float wait = KsFloodAiTest.OrderMemorySeconds * 2f + 2f;
+        await RunSeconds(wait);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "A target in sight keeps the order.");
             SEntMan.System<SharedTransformSystem>().SetCoordinates(human, elsewhere.GridCoords);
         });
 
-        await RunSeconds(8);
+        await RunSeconds(wait);
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 
@@ -165,9 +164,9 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
-            form = SSpawnAtPosition(Combat, At(map, 1, 3));
+            form = SSpawnAtPosition(_combat, At(map, 1, 3));
             SEntMan.System<NPCSystem>().SleepNPC(form);
-            human = SSpawnAtPosition(Human, At(map, 6, 3));
+            human = SSpawnAtPosition(_human, At(map, 6, 3));
             PointAt(overseer, human);
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order was not taken.");
         });
@@ -175,8 +174,8 @@ public sealed class KsFloodOrderTest : GameTest
         await RunSeconds(1);
         await Server.WaitPost(() => SEntMan.DeleteEntity(human));
 
-        // Short of the 10 seconds a rallied form holds, and the 20 an order lasts.
-        await RunSeconds(3);
+        // Short of the time a rallied form holds, and of the time an order lasts.
+        await RunSeconds(KsFloodAiTest.OrderHoldSeconds * 0.3f);
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 
@@ -199,10 +198,10 @@ public sealed class KsFloodOrderTest : GameTest
                 SSpawnAtPosition(Wall, At(map, 12, y));
 
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 8));
-            form = SSpawnAtPosition(Combat, At(map, 1, 1));
+            form = SSpawnAtPosition(_combat, At(map, 1, 1));
             ordered = At(map, 8, 1);
             fledTo = At(map, 14, 1);
-            var human = SSpawnAtPosition(Human, ordered);
+            var human = SSpawnAtPosition(_human, ordered);
             // The room has no air, and an order ends with its target.
             SEntMan.EnsureComponent<GodmodeComponent>(human);
             PointAt(overseer, human);
@@ -214,8 +213,8 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That(Distance(form, ordered), Is.LessThan(1.5f), "The form never went to where it was ordered."));
 
-        // Past the 3 seconds it remembers the target, and short of the 20 an order lasts.
-        await RunSeconds(6);
+        // Past the time it remembers the target, and short of the time an order lasts.
+        await RunSeconds(KsFloodAiTest.OrderMemorySeconds * 2f);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.False, "The order never ran out."));
     }
@@ -228,17 +227,17 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
-            SSpawnAtPosition(Growth, At(map, 2, 3));
-            form = SSpawnAtPosition(Combat, At(map, 3, 3));
+            SSpawnAtPosition(_growth, At(map, 2, 3));
+            form = SSpawnAtPosition(_combat, At(map, 3, 3));
             SEntMan.System<NPCSystem>().SleepNPC(form);
             Rally(overseer, At(map, 10, 3));
         });
 
-        await RunSeconds(10);
+        await RunSeconds(KsFloodAiTest.OrderDurationSeconds / 2f);
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order should still stand."));
 
-        await RunSeconds(14);
+        await RunSeconds(KsFloodAiTest.OrderDurationSeconds / 2f + 4f);
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 
@@ -251,7 +250,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitPost(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
-            form = SSpawnAtPosition(Combat, At(map, 1, 1));
+            form = SSpawnAtPosition(_combat, At(map, 1, 1));
             destination = At(map, 11, 1);
             Rally(overseer, destination);
         });
@@ -260,15 +259,15 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That(Distance(form, destination), Is.LessThan(2f), "The form never arrived."));
 
-        // Short of the 10 seconds it holds for.
-        await RunSeconds(7);
+        // Short of the time it holds for.
+        await RunSeconds(KsFloodAiTest.OrderHoldSeconds * 0.7f);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodOrderedComponent>(form), Is.True, "The order ended on arrival.");
             Assert.That(Distance(form, destination), Is.LessThan(2f), "The form wandered off the rally point.");
         });
 
-        await RunSeconds(5);
+        await RunSeconds(KsFloodAiTest.OrderHoldSeconds * 0.5f);
         await Server.WaitAssertion(() => AssertOrderOver(form));
     }
 
@@ -279,10 +278,10 @@ public sealed class KsFloodOrderTest : GameTest
         var map = await CreateRoom(12, 5);
         await Server.WaitAssertion(() =>
         {
-            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 2, 2));
             SEntMan.System<NPCSystem>().SleepNPC(form);
-            var near = SSpawnAtPosition(Human, At(map, 2 + tiles, 2));
-            var focus = SSpawnAtPosition(Human, At(map, 9, 2));
+            var near = SSpawnAtPosition(_human, At(map, 2 + tiles, 2));
+            var focus = SSpawnAtPosition(_human, At(map, 9, 2));
             var board = SComp<HTNComponent>(form).Blackboard;
             board.SetValue(KsFloodCoordinationSystem.FocusKey, focus);
             var utilitySystem = SEntMan.System<NPCUtilitySystem>();
@@ -302,7 +301,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitPost(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 5));
-            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            form = SSpawnAtPosition(_combat, At(map, 0, 1));
             destination = At(map, 11, 1);
             Rally(overseer, destination);
         });
@@ -332,7 +331,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitPost(() =>
         {
             overseer = SSpawnAtPosition(_overseer, At(map, 0, 9));
-            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            form = SSpawnAtPosition(_combat, At(map, 0, 1));
             Rally(overseer, At(map, 11, 1));
         });
 
@@ -356,16 +355,13 @@ public sealed class KsFloodOrderTest : GameTest
     public async Task NewFormsWaitBeforeUsingAbilities()
     {
         var map = await CreateRoom(9, 9);
-        EntityUid overseer = default;
-        await Server.WaitPost(() => overseer = SSpawnAtPosition(LiveOverseer, At(map, 4, 4)));
-        var interval = 0f;
-        await Server.WaitPost(() => interval = (float)SComp<KsFloodAbilityUserComponent>(overseer).UseInterval.TotalSeconds);
+        await Server.WaitPost(() => SSpawnAtPosition(_slowUserOverseer, At(map, 4, 4)));
 
-        await RunSeconds(interval * 0.8f);
+        await RunSeconds(UseIntervalSeconds * 0.8f);
         await Server.WaitAssertion(() =>
             Assert.That(CountConstructors(), Is.Zero, "A new form should wait before using an ability."));
 
-        await RunSeconds(interval * 0.2f + 2f);
+        await RunSeconds(UseIntervalSeconds * 0.2f + 2f);
         await Server.WaitAssertion(() =>
             Assert.That(CountConstructors(), Is.GreaterThan(0), "It should then use one."));
     }
@@ -377,6 +373,7 @@ public sealed class KsFloodOrderTest : GameTest
         {
             var factionSystem = SEntMan.System<NpcFactionSystem>();
             var protoManager = Server.ProtoMan;
+            var checkedFactions = 0;
             Assert.Multiple(() =>
             {
                 foreach (var factionId in protoManager.Index(FloodFaction).Hostile)
@@ -386,12 +383,14 @@ public sealed class KsFloodOrderTest : GameTest
                     if (faction.Hostile.Count == 0)
                         continue;
 
+                    checkedFactions++;
                     Assert.That(factionSystem.IsFactionHostile(faction.ID, FloodFaction.Id), Is.True,
                         $"{faction.ID} does not fight back against the Flood.");
                     Assert.That(faction.Hostile.Any(other => other != FloodFaction), Is.True,
                         $"{faction.ID} lost its other enemies.");
                 }
             });
+            Assert.That(checkedFactions, Is.GreaterThan(0), "The Flood is at war with nobody who fights.");
         });
     }
 
@@ -427,7 +426,7 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
-            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 2, 2));
             SEntMan.System<NPCSystem>().SleepNPC(form);
             var target = SSpawnAtPosition(prototype, At(map, 8, 2));
 
@@ -451,11 +450,11 @@ public sealed class KsFloodOrderTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var overseer = SSpawnAtPosition(_overseer, At(map, 0, 4));
-            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 2, 2));
             SEntMan.System<NPCSystem>().SleepNPC(form);
             var target = At(map, 8, 2);
-            var closest = SSpawnAtPosition(Human, target.Offset(new Vector2(0.1f * side, 0f)));
-            SSpawnAtPosition(Human, target.Offset(new Vector2(-0.6f * side, 0f)));
+            var closest = SSpawnAtPosition(_human, target.Offset(new Vector2(0.1f * side, 0f)));
+            SSpawnAtPosition(_human, target.Offset(new Vector2(-0.6f * side, 0f)));
 
             Rally(overseer, target);
 
