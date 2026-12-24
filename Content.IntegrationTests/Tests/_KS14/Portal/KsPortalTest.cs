@@ -46,7 +46,7 @@ public sealed class KsPortalTest : GameTest
         - Impassable
 ";
 
-    private const string PortalProto = "KsViewPortal";
+    private const string PortalProto = "KsViewDoorway";
     private const string MobProto = "KsTestPortalMob";
 
     private static readonly Vector2 FarAway = new(60f, 0f);
