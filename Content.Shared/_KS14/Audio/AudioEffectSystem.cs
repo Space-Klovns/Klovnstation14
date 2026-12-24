@@ -46,12 +46,6 @@ public sealed partial class AudioEffectSystem : EntitySystem
     //      listen server, and must never hand each other their entities.
     private readonly Dictionary<ProtoId<AudioPresetPrototype>, (EntityUid AuxiliaryUid, EntityUid EffectUid)> CachedEffects = new();
 
-    /// <summary>
-    ///     An auxiliary with no effect; for removing effects.
-    /// </summary>
-    // TODO: remove this when an rt method to actually remove effects gets added
-    private EntityUid _cachedBlankAuxiliaryUid;
-
     public override void Initialize()
     {
         base.Initialize();
@@ -105,13 +99,7 @@ public sealed partial class AudioEffectSystem : EntitySystem
             TryQueueDel(cache.Value.EffectUid);
         }
         CachedEffects.Clear();
-
-        if (_cachedBlankAuxiliaryUid.IsValid())
-            TryQueueDel(_cachedBlankAuxiliaryUid);
-
-        _cachedBlankAuxiliaryUid = EntityUid.Invalid;
     }
-
 
     /// <summary>
     ///     Figures out whether auxiliaries are safe to use. Returns
@@ -221,11 +209,7 @@ public sealed partial class AudioEffectSystem : EntitySystem
             !existingAuxiliaryUid.IsValid())
             return true;
 
-        // resolve the cached auxiliary
-        if (!_cachedBlankAuxiliaryUid.IsValid())
-            _cachedBlankAuxiliaryUid = _audioSystem.CreateAuxiliary().Entity;
-
-        _audioSystem.SetAuxiliary(entity, entity.Comp, _cachedBlankAuxiliaryUid);
+        _audioSystem.SetAuxiliary(entity, entity.Comp, null);
         return true;
     }
 
