@@ -43,6 +43,7 @@ public sealed class KsMortarTest : GameTest
     private readonly EntProtoId _priorityTarget = "KsTestMortarPriorityTarget";
     private readonly EntProtoId _impact = "KsTestMortarImpact";
     private readonly EntProtoId _defender = "KsTestMortarDefender";
+    private readonly EntProtoId _capturer = "KsTestMortarCapturer";
     private readonly EntProtoId _mortarLongDescent = "KsTestMortarLongDescent";
     private readonly EntProtoId _mortarShortDescent = "KsTestMortarShortDescent";
     private readonly EntProtoId _dissolvingCrew = "KsTestMortarDissolvingCrew";
@@ -187,6 +188,14 @@ public sealed class KsMortarTest : GameTest
   components:
   - type: KsNpcTargetPriority
     priority: 1
+
+# Of neither the crewman's factions nor an abandoned mortar's.
+- type: entity
+  id: KsTestMortarCapturer
+  components:
+  - type: NpcFactionMember
+    factions:
+    - Zombie
 
 - type: entity
   id: KsTestMortarDefender
@@ -829,6 +838,54 @@ public sealed class KsMortarTest : GameTest
             Assert.That(SEntMan.GetComponent<NpcFactionMemberComponent>(mortarUid).Factions,
                 Is.EquivalentTo(SEntMan.GetComponent<NpcFactionMemberComponent>(defenderUid).Factions), "it stays the defender's");
             Assert.That(SEntMan.EntityExists(targetUid), Is.True);
+        });
+    }
+
+    /// <summary>
+    ///     A crewman's death is the end of its mortar being its own: revived and killed again, it does not take the
+    ///         mortar back off whoever has fired it since.
+    /// </summary>
+    [Test]
+    public async Task ACrewmanDyingTwiceDoesNotTakeItsMortarBack()
+    {
+        await SetUpMap();
+        EntityUid crewUid = default, capturerUid = default;
+        var system = SEntMan.System<KsMortarSystem>();
+        var mobStateSystem = SEntMan.System<MobStateSystem>();
+
+        await Server.WaitPost(() =>
+        {
+            crewUid = SEntMan.SpawnEntity(_crew, new EntityCoordinates(_map.Grid.Owner, 0.5f, 0.5f));
+            SEntMan.SpawnEntity(_target, new EntityCoordinates(_map.Grid.Owner, 10.5f, 0.5f));
+            capturerUid = SEntMan.SpawnEntity(_capturer, new EntityCoordinates(_map.Grid.Owner, 1.5f, 0.5f));
+        });
+
+        EntityUid mortarUid = default;
+        for (var tick = 0; tick < Ticks(3f) && mortarUid == default; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => mortarUid = FindMortar() ?? default);
+        }
+
+        Assert.That(mortarUid, Is.Not.EqualTo(default(EntityUid)), "the crewman should have set its mortar up");
+        await Server.WaitPost(() => mobStateSystem.ChangeMobState(crewUid, MobState.Dead));
+
+        // Past its crew interval, for it to be ready for whoever comes to it.
+        await Pair.RunTicksSync(Ticks(1f));
+
+        await Server.WaitAssertion(() =>
+        {
+            var mortar = new Entity<KsMortarComponent>(mortarUid, SEntMan.GetComponent<KsMortarComponent>(mortarUid));
+            var capturerFactions = SEntMan.GetComponent<NpcFactionMemberComponent>(capturerUid).Factions;
+            Assert.That(capturerFactions, Is.Not.EquivalentTo(mortar.Comp.AbandonedFactions), "precondition: told apart from an abandoned one");
+            Assert.That(system.TryFireAt(mortar, capturerUid, Angle.FromDegrees(180), 10f), Is.True, "an abandoned mortar should fire");
+
+            mobStateSystem.ChangeMobState(crewUid, MobState.Alive);
+            mobStateSystem.ChangeMobState(crewUid, MobState.Dead);
+
+            Assert.That(SEntMan.GetComponent<NpcFactionMemberComponent>(mortarUid).Factions, Is.EquivalentTo(capturerFactions),
+                "its first crewman dying again should leave the mortar with whoever took it");
+            Assert.That(SEntMan.GetComponent<KsMortarCrewComponent>(crewUid).MortarUid, Is.Null, "a dead crewman should have lost its mortar");
         });
     }
 }
