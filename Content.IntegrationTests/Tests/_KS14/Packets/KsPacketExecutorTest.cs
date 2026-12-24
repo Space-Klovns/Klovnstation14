@@ -55,7 +55,7 @@ public sealed class KsPacketExecutorTest : GameTest
   components:
   - type: DeviceLinkSource
     ports:
-    - Pressed
+    - {SourcePort}
 ";
 
     private static readonly ProtoId<MaterialPrototype> Steel = "Steel";
@@ -225,4 +225,30 @@ public sealed class KsPacketExecutorTest : GameTest
         var ev = new SignalReceivedEvent(SinkPort);
         SEntMan.EventBus.RaiseLocalEvent(executor.Owner, ref ev);
     }
+
+    [Test]
+    public async Task ThrowingListenerDoesNotStopTheSendersOtherSinks()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var throwing = SpawnExecutor();
+            Execute(throwing, "function onSignal() { throw new Error('broken'); } listen(0, 'onSignal');");
+            var other = SpawnExecutor();
+            Execute(other, "function onSignal() { log('heard'); } listen(0, 'onSignal');");
+
+            var linkSystem = Server.System<DeviceLinkSystem>();
+            var sourceUid = SEntMan.Spawn(SourceId);
+            foreach (var sink in new[] { throwing, other })
+            {
+                linkSystem.SaveLinks(null, sourceUid, sink, [(SourcePort, SinkPort)]);
+            }
+
+            Assert.DoesNotThrow(() => linkSystem.InvokePort(sourceUid, SourcePort),
+                "A script's error escaped into the signal's sender.");
+            Assert.That(TakeLog(throwing), Does.Contain("broken"), "The player should see the script's error.");
+            Assert.That(TakeLog(other), Does.Contain("heard"), "The second sink got no signal.");
+        });
+    }
+
+    private const string SourcePort = "Pressed";
 }

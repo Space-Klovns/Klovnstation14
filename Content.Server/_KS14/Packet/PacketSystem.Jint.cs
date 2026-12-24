@@ -68,8 +68,13 @@ public sealed partial class PacketSystem
         }
         catch (Exception e)
         {
-            executor.Comp.Log += e.Message + '\n';
+            LogScriptError(executor, e);
         }
+    }
+
+    private static void LogScriptError(Entity<PacketExecutorComponent> executor, Exception exception)
+    {
+        executor.Comp.Log += exception.Message + '\n';
     }
 
     /// <summary>

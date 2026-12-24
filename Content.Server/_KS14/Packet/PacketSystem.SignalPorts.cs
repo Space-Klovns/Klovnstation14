@@ -53,7 +53,16 @@ public sealed partial class PacketSystem
             return;
 
         var engine = EnsureEngine(ent);
-        engine.Invoke(func);
+
+        // The sender still has other sinks to signal, so a failing script must not throw through it.
+        try
+        {
+            engine.Invoke(func);
+        }
+        catch (Exception e)
+        {
+            LogScriptError(ent, e);
+        }
     }
 
     private void InvokeAction(string func, Entity<PacketExecutorComponent> ent)
