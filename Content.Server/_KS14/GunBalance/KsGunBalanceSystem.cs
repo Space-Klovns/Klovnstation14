@@ -44,8 +44,6 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
 
-    [Dependency] private EntityQuery<CartridgeAmmoComponent> _cartridgeQuery = default!;
-
     private EntityUid? _scratchMapUid;
     private readonly Dictionary<string, EntityUid> _dummies = new();
 
@@ -83,35 +81,11 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         var gunUid = SpawnAtPosition(gunId, coordinates);
         try
         {
-            var countEvent = new GetAmmoCountEvent();
-            RaiseLocalEvent(gunUid, ref countEvent);
-
-            var ammoList = new List<(EntityUid? Entity, IShootable Shootable)>();
-            var takeEvent = new TakeAmmoEvent(1, ammoList, coordinates, null);
-            RaiseLocalEvent(gunUid, takeEvent);
-
-            EntProtoId? ammoId = null;
-            EntProtoId? cartridgeId = null;
-            if (ammoList.Count > 0 && ammoList[0].Entity is { } ammoUid)
-            {
-                ammoId = MetaData(ammoUid).EntityPrototype?.ID;
-                cartridgeId = _cartridgeQuery.HasComp(ammoUid) ? ammoId : null;
-                QueueDel(ammoUid);
-            }
-            var hasMagazine = TryGetMagazineCartridge(gunUid, out var magazineCartridgeId, out var magazineCapacity, out var magazineId);
-            if (ammoId == null && hasMagazine)
-            {
-                // A magazine-fed gun with its chamber empty gives nothing yet: read the round from its magazine.
-                ammoId = magazineCartridgeId;
-                cartridgeId = magazineCartridgeId;
-                countEvent.Capacity = Math.Max(countEvent.Capacity, magazineCapacity);
-            }
-
-            if (ammoId == null)
+            if (TakeRound(gunUid, coordinates) is not { } round)
                 return new KsGunProfile { GunId = gunId, Unsupported = KsGunUnsupported.NoAmmo };
 
-            if (!TryGetAmmo(ammoId.Value, out var ammo))
-                return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = KsGunUnsupported.NotAProjectile };
+            if (!TryGetAmmo(round.AmmoId, out var ammo))
+                return new KsGunProfile { GunId = gunId, AmmoId = round.AmmoId, Unsupported = KsGunUnsupported.NotAProjectile };
 
             var spread = GetSpread(gunPrototype, gunComponent, settings.Wielded);
             var fullAuto = gunComponent.SelectedMode == SelectiveFire.FullAuto;
@@ -121,12 +95,12 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             return new KsGunProfile
             {
                 GunId = gunId,
-                AmmoId = cartridgeId ?? ammoId,
-                MagazineId = magazineId,
+                AmmoId = round.AmmoId,
+                MagazineId = round.MagazineId,
                 ProjectileId = ammo.ProjectileId,
                 FireRate = fireRate,
                 FullAuto = fullAuto,
-                Capacity = Math.Max(1, countEvent.Capacity),
+                Capacity = Math.Max(1, round.Capacity),
                 Pellets = ammo.Pellets,
                 PelletSpread = ammo.PelletSpread,
                 Damage = ammo.Damage,
@@ -141,6 +115,36 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         {
             QueueDel(gunUid);
         }
+    }
+
+    /// <summary>
+    ///     Takes one round from the gun as it is, or, for a magazine-fed gun with its chamber empty, which gives nothing yet,
+    ///         reads the round from its magazine. Null if it has none.
+    /// </summary>
+    private (EntProtoId AmmoId, int Capacity, EntProtoId? MagazineId)? TakeRound(EntityUid gunUid, EntityCoordinates coordinates)
+    {
+        var countEvent = new GetAmmoCountEvent();
+        RaiseLocalEvent(gunUid, ref countEvent);
+
+        var ammoList = new List<(EntityUid? Entity, IShootable Shootable)>();
+        var takeEvent = new TakeAmmoEvent(1, ammoList, coordinates, null);
+        RaiseLocalEvent(gunUid, takeEvent);
+
+        EntProtoId? ammoId = null;
+        if (ammoList.Count > 0 && ammoList[0].Entity is { } ammoUid)
+        {
+            ammoId = MetaData(ammoUid).EntityPrototype?.ID;
+            QueueDel(ammoUid);
+        }
+
+        var capacity = countEvent.Capacity;
+        if (TryGetMagazineCartridge(gunUid, out var magazineCartridgeId, out var magazineCapacity, out var magazineId) && ammoId == null)
+        {
+            ammoId = magazineCartridgeId;
+            capacity = Math.Max(capacity, magazineCapacity);
+        }
+
+        return ammoId is { } takenId ? (takenId, capacity, magazineId) : null;
     }
 
     /// <summary>
