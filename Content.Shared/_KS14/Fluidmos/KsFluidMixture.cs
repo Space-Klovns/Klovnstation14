@@ -352,8 +352,8 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
                 continue;
 
             solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Liquid -= (float)quantity;
-            Reagents.Set(key, amount);
+            amount.Liquid = KsFluidAmount.Remainder(amount.Liquid, (float)quantity);
+            Reagents.Set(key, amount, keepTraces: true);
         }
 
         return solution;
@@ -374,8 +374,8 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
                 continue;
 
             solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Solid -= (float)quantity;
-            Reagents.Set(key, amount);
+            amount.Solid = KsFluidAmount.Remainder(amount.Solid, (float)quantity);
+            Reagents.Set(key, amount, keepTraces: true);
         }
 
         return solution;
@@ -405,8 +405,8 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
                 continue;
 
             solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Vapor = MathF.Max(0f, amount.Vapor - (float)quantity * molesPerUnit);
-            Reagents.Set(key, amount);
+            amount.Vapor = KsFluidAmount.Remainder(amount.Vapor, (float)quantity * molesPerUnit);
+            Reagents.Set(key, amount, keepTraces: true);
         }
 
         return solution;

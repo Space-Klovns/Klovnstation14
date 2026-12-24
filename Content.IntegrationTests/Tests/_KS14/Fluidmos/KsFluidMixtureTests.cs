@@ -240,6 +240,95 @@ public sealed class KsFluidMixtureTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Draws whose share, or whose leftovers, are too small to exist on their own destroy neither.
+    /// </summary>
+    [TestCase(0.5f)]
+    [TestCase(1.5f)]
+    public void SmallSharesAreNotDestroyed(float minimums)
+    {
+        const int draws = 100;
+        const float drawRatio = 0.001f;
+        var liquid = minimums * KsFluidmos.MinLiquidUnits / drawRatio;
+        var vapor = minimums * KsFluidmos.MinVaporMoles / drawRatio;
+        var ethanolKey = new KsFluidReagentKey(EthanolReagent, null);
+
+        var drawn = new KsFluidMixture();
+        drawn.SetAmount(ethanolKey, new KsFluidAmount(0f, liquid, vapor));
+        var source = drawn.Clone();
+        var taken = new KsFluidMixture();
+        for (var i = 0; i < draws; i++)
+            taken.Add(drawn.RemoveRatio(drawRatio));
+
+        var almostAll = source.RemoveRatio(1f - 0.5f * drawRatio / minimums);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drawn.LiquidUnits + taken.LiquidUnits, Is.EqualTo(liquid).Within(0.1f).Percent, "Small draws destroyed liquid.");
+            Assert.That(drawn.VaporMoles + taken.VaporMoles, Is.EqualTo(vapor).Within(0.1f).Percent, "Small draws destroyed vapor.");
+            Assert.That(almostAll.LiquidUnits, Is.EqualTo(liquid), "The last trace of the liquid didn't go with the rest.");
+            Assert.That(almostAll.VaporMoles, Is.EqualTo(vapor), "The last trace of the vapor didn't go with the rest.");
+            Assert.That(source.IsEmpty, "A mixture drained to a trace isn't empty.");
+        }
+    }
+
+    /// <summary>
+    ///     A net dividing into pipes whose shares are below the minimums gives each its share all the same.
+    /// </summary>
+    [Test]
+    public void ManyWayDivisionConservesTraces()
+    {
+        const int pipes = 10;
+        var net = new KsFluidMixture();
+        net.SetAmount(new KsFluidReagentKey(EthanolReagent, null),
+            new KsFluidAmount(2f * KsFluidmos.MinLiquidUnits, 3f * KsFluidmos.MinLiquidUnits, 4f * KsFluidmos.MinVaporMoles));
+
+        var rejoined = new KsFluidMixture();
+        for (var i = 0; i < pipes; i++)
+        {
+            var pipe = new KsFluidMixture();
+            pipe.Add(net, 1f / pipes);
+            rejoined.Add(pipe);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rejoined.SolidUnits, Is.EqualTo(net.SolidUnits).Within(0.1f).Percent, "Dividing destroyed solid.");
+            Assert.That(rejoined.LiquidUnits, Is.EqualTo(net.LiquidUnits).Within(0.1f).Percent, "Dividing destroyed liquid.");
+            Assert.That(rejoined.VaporMoles, Is.EqualTo(net.VaporMoles).Within(0.1f).Percent, "Dividing destroyed vapor.");
+        }
+    }
+
+    /// <summary>
+    ///     Taking fluid as a solution leaves behind what the solution can't hold, but nothing where only float rounding is
+    ///         left.
+    /// </summary>
+    [Test]
+    public void TakingASolutionLeavesTheTruncatedTrace()
+    {
+        const float whole = 12.34f;
+        const float trace = 0.5f * KsFluidmos.MinLiquidUnits;
+        var waterKey = new KsFluidReagentKey(WaterReagent, null);
+        var traced = new KsFluidMixture();
+        traced.SetAmount(waterKey, new KsFluidAmount(whole + trace, whole + trace, 0f));
+        var dry = new KsFluidMixture();
+        dry.SetAmount(waterKey, new KsFluidAmount(whole, whole, 0f));
+
+        var liquid = traced.TakeLiquidAsSolution(traced.LiquidUnits);
+        var solid = traced.TakeSolidAsSolution();
+        dry.TakeLiquidAsSolution(dry.LiquidUnits);
+        dry.TakeSolidAsSolution();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((float)liquid.Volume, Is.EqualTo(whole).Within(0.0001f));
+            Assert.That(traced.LiquidUnits, Is.EqualTo(trace).Within(1f).Percent, "Taking the liquid destroyed a trace of it.");
+            Assert.That((float)solid.Volume, Is.EqualTo(whole).Within(0.0001f));
+            Assert.That(traced.SolidUnits, Is.EqualTo(trace).Within(1f).Percent, "Taking the solid destroyed a trace of it.");
+            Assert.That(dry.IsEmpty, "A mixture drained of everything isn't empty.");
+        }
+    }
+
     [Test]
     public async Task MapSerializerRoundTrips()
     {
