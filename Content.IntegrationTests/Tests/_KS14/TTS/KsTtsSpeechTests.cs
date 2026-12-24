@@ -5,6 +5,8 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.TTS;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.TTS;
+using Robust.Client;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -130,6 +132,35 @@ public sealed class KsTtsSpeechTests : GameTest
 
         Assert.That(_endpoint.RequestsFor("right after"), Has.Count.EqualTo(1),
             "a line with nothing to voice sends nothing and leaves the speaker free to talk");
+    }
+
+    // An Opus clip is still being decoded when the client disconnects; a Vorbis one is already queued.
+    [TestCase(TtsCodec.Opus)]
+    [TestCase(TtsCodec.Vorbis)]
+    public async Task NoClipOutlivesADisconnect(TtsCodec codec)
+    {
+        var data = KsTtsFixtures.ReferenceOggOpus;
+        if (codec == TtsCodec.Vorbis)
+        {
+            using var stream = Server.ResolveDependency<IResourceManager>().ContentFileRead(new ResPath("/Audio/Voice/Talk/lizard.ogg"));
+            data = stream.CopyToArray();
+        }
+
+        var speakerNetEntity = SEntMan.GetNetEntity(_speakerUid);
+        ClientTtsSystem clientSystem = null!;
+
+        await Client.WaitPost(() =>
+        {
+            clientSystem = Client.System<ClientTtsSystem>();
+            CEntMan.EventBus.RaiseEvent(EventSource.Network,
+                new PlayTtsEvent(speakerNetEntity, data, TtsFilteredCategory.DontProcess, codec));
+            Client.ResolveDependency<IBaseClient>().DisconnectFromServer("test");
+        });
+
+        // The decode runs off the game thread, so give it real time to come back.
+        await Settle();
+
+        Assert.That(clientSystem.QueuedClipCount, Is.Zero);
     }
 
     [Test]

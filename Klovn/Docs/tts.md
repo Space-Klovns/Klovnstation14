@@ -151,4 +151,5 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
 - **`KsTtsSpeechTests`**
   - the cooldown;
   - truncation;
+  - no clip outliving a disconnect;
   - clients playing clips in all three modes.
