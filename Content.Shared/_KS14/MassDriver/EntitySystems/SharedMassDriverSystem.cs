@@ -99,7 +99,7 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
             ChangePowerLoad(uid, massDriver, massDriver.LaunchPowerLoad);
             _appearance.SetData(uid, MassDriverVisuals.Launching, true);
 
-            ThrowEntities(uid, massDriver, _targets);
+            ThrowEntities((uid, massDriver), _targets);
 
             if (TryComp<AmbientSoundComponent>(uid, out var ambientSound))
                 _audioSystem.SetAmbience(uid, true, ambientSound);
@@ -117,20 +117,23 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
     }
 
     /// <summary>
-    /// Throws All entities in list.
+    ///     Throws every target the way the driver faces. Each one after the first takes from the distance and the speed,
+    ///         but never below the driver's minimums: a full driver throws weakly, not backwards.
     /// </summary>
-    /// <param name="massDriver">Mass Driver</param>
-    /// <param name="massDriverComponent">Mass Driver Component</param>
-    /// <param name="targets">Targets List</param>
-    private void ThrowEntities(EntityUid massDriver, MassDriverComponent massDriverComponent, HashSet<EntityUid> targets)
+    private void ThrowEntities(Entity<MassDriverComponent> entity, HashSet<EntityUid> targets)
     {
-        var xform = Transform(massDriver);
-        var throwing = xform.LocalRotation.ToWorldVec() * (massDriverComponent.CurrentThrowDistance - (massDriverComponent.ThrowCountDelta * (targets.Count - 1)));
-        var direction = xform.Coordinates.Offset(throwing);
-        var speed = massDriverComponent.Hacked ? massDriverComponent.HackedSpeedRewrite : massDriverComponent.CurrentThrowSpeed - (massDriverComponent.ThrowCountDelta * (targets.Count - 1));
+        var massDriverComponent = entity.Comp;
+        var crowding = massDriverComponent.ThrowCountDelta * (targets.Count - 1);
+        var distance = MathF.Max(massDriverComponent.CurrentThrowDistance - crowding, massDriverComponent.MinThrowDistance);
+        var speed = massDriverComponent.Hacked
+            ? massDriverComponent.HackedSpeedRewrite
+            : MathF.Max(massDriverComponent.CurrentThrowSpeed - crowding, massDriverComponent.MinThrowSpeed);
 
-        foreach (var entity in targets)
-            _throwing.TryThrow(entity, direction, speed);
+        var transformComponent = Transform(entity.Owner);
+        var destination = transformComponent.Coordinates.Offset(transformComponent.LocalRotation.ToWorldVec() * distance);
+
+        foreach (var targetUid in targets)
+            _throwing.TryThrow(targetUid, destination, speed);
     }
 
     public abstract void ChangePowerLoad(EntityUid uid, MassDriverComponent component, float powerLoad); // Server side implementation only

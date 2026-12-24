@@ -185,6 +185,23 @@ public sealed class KsMassDriverLaunchTest : GameTest
         await Server.WaitAssertion(() => Assert.That(HasLeft(itemUid, driverUid), Is.False, "a driver that never had power threw the item"));
     }
 
+    [Test]
+    public async Task CrowdedDriverStillThrowsForwards()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        var itemUids = new List<EntityUid> { await SpawnItem(driverUid), await SpawnItem(driverUid) };
+
+        await Start(Starter.LaunchButton, driverUid, consoleUid);
+        await RunUntil(() => itemUids.All(itemUid => HasLeft(itemUid, driverUid)), "the items were never thrown");
+
+        await Server.WaitAssertion(() =>
+        {
+            var facing = SComp<TransformComponent>(driverUid).LocalRotation.ToWorldVec();
+            foreach (var itemUid in itemUids)
+                Assert.That(Vector2.Dot(Offset(itemUid, driverUid), facing), Is.GreaterThan(0f), "an item was thrown backwards");
+        });
+    }
+
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
     {
         var map = await Pair.CreateTestMap();
