@@ -126,7 +126,7 @@ namespace Content.Server.Atmos.EntitySystems
                 if (MathF.Abs(receiver.Temperature - source.Temperature) > Atmospherics.MinimumTemperatureDeltaToConsider)
                 {
                     // Often this divides a pipe net into new and completely empty pipe nets
-                    if (receiver.TotalMoles == 0)
+                    if (receiver.TotalMoles == 0 && receiver.Fluid is null or { IsEmpty: true } /* KS14: added, a net of liquid alone holds heat too */)
                         receiver.Temperature = source.Temperature;
                     else
                     {
