@@ -42,22 +42,15 @@ public abstract partial class SharedMassDriverSystem : EntitySystem
     #region Logic
 
     /// <summary>
-    /// Handle power changing to disable or enable mass driver, so it can't work without power
+    ///     Losing power stops the driver in either mode. Getting it back starts only an automatic one.
     /// </summary>
-    /// <param name="uid">Mass Driver</param>
-    /// <param name="component">Mass Driver Component</param>
-    /// <param name="args">Event arguments</param>
     [SubscribeLocalEvent]
-    private void OnPowerChanged(EntityUid uid, MassDriverComponent component, ref PowerChangedEvent args)
+    private void OnPowerChanged(Entity<MassDriverComponent> entity, ref PowerChangedEvent args)
     {
-        if (component.Mode != MassDriverMode.Auto)
-            return;
-
-        var hasComp = HasComp<ActiveMassDriverComponent>(uid);
-        if (hasComp && !args.Powered)
-            RemComp<ActiveMassDriverComponent>(uid);
-        else if (!hasComp && args.Powered)
-            EnsureComp<ActiveMassDriverComponent>(uid);
+        if (!args.Powered)
+            RemComp<ActiveMassDriverComponent>(entity.Owner);
+        else if (entity.Comp.Mode == MassDriverMode.Auto)
+            EnsureComp<ActiveMassDriverComponent>(entity.Owner);
     }
 
     /// <summary>

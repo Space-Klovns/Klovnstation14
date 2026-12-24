@@ -60,19 +60,25 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
     /// <summary>
     /// Handle signal receive, for launch some objects.
     /// </summary>
-    /// <param name="uid">Mass Driver</param>
-    /// <param name="component">Mass Driver Component</param>
-    /// <param name="args">Event arguments</param>
     [SubscribeLocalEvent]
-    private void OnSignalReceived(EntityUid uid, MassDriverComponent component, ref SignalReceivedEvent args)
+    private void OnSignalReceived(Entity<MassDriverComponent> entity, ref SignalReceivedEvent args)
     {
-        if (args.Port == component.LaunchPort && component.Mode == MassDriverMode.Manual)
-            EnsureComp<ActiveMassDriverComponent>(uid);
+        if (args.Port == entity.Comp.LaunchPort && entity.Comp.Mode == MassDriverMode.Manual)
+            TryStart(entity.Owner);
     }
 
     #endregion
 
     #region Logic
+
+    /// <summary>
+    ///     Sets the driver running, unless it has no power.
+    /// </summary>
+    private void TryStart(EntityUid driverUid)
+    {
+        if (HasComp<MassDriverComponent>(driverUid) && _powerReceiver.IsPowered(driverUid))
+            EnsureComp<ActiveMassDriverComponent>(driverUid);
+    }
 
     /// <summary>
     ///     However the driver stops, by its mode, its power or having nothing left to throw, its launch ends with it.
@@ -134,7 +140,7 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
             Dirty(massDriverUid, massDriverComponent);
 
             if (massDriverComponent.Mode == MassDriverMode.Auto)
-                EnsureComp<ActiveMassDriverComponent>(massDriverUid);
+                TryStart(massDriverUid);
             else
                 RemComp<ActiveMassDriverComponent>(massDriverUid);
         }
@@ -147,7 +153,7 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
     private void OnLaunch(EntityUid uid, MassDriverConsoleComponent component, MassDriverLaunchMessage args)
     {
         foreach (var massDriverUid in component.MassDrivers)
-            EnsureComp<ActiveMassDriverComponent>(massDriverUid);
+            TryStart(massDriverUid);
     }
 
     /// <summary>

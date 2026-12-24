@@ -138,6 +138,53 @@ public sealed class KsMassDriverLaunchTest : GameTest
         });
     }
 
+    [Test]
+    public async Task UnpoweredDriverDoesNotLaunch([Values] Starter starter)
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        await Server.WaitPost(() => SComp<ApcPowerReceiverComponent>(driverUid).PowerDisabled = true);
+        await RunTicksSync(3);
+        var itemUid = await SpawnItem(driverUid);
+
+        await Start(starter, driverUid, consoleUid);
+        await RunSeconds(5f);
+        await Server.WaitAssertion(() => Assert.That(HasLeft(itemUid, driverUid), Is.False, "a driver without power threw the item"));
+
+        // The control: with power, the same thing throws it.
+        await Server.WaitPost(() => SComp<ApcPowerReceiverComponent>(driverUid).PowerDisabled = false);
+        await RunTicksSync(3);
+        await Start(starter, driverUid, consoleUid);
+        await RunUntil(() => HasLeft(itemUid, driverUid), "the driver did not throw the item with power either");
+    }
+
+    [Test]
+    public async Task ManualDriverStopsChargingWhenPowerIsLost()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        var itemUid = await SpawnItem(driverUid);
+        await Start(Starter.LaunchButton, driverUid, consoleUid);
+        await RunUntil(() => SEntMan.TryGetComponent<ActiveMassDriverComponent>(driverUid, out var active) && active.NextThrowTime != default,
+            "the driver never started charging");
+
+        await Server.WaitPost(() => SComp<ApcPowerReceiverComponent>(driverUid).PowerDisabled = true);
+        await RunSeconds(5f);
+
+        await Server.WaitAssertion(() => Assert.That(HasLeft(itemUid, driverUid), Is.False, "the driver threw the item after losing power"));
+    }
+
+    /// <summary>Content check: the live driver waits for power instead of starting out running.</summary>
+    [Test]
+    public async Task LiveDriverPlacedWithoutPowerDoesNotLaunch()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid driverUid = default;
+        await Server.WaitPost(() => driverUid = SEntMan.SpawnEntity(LiveDriver, map.GridCoords));
+        var itemUid = await SpawnItem(driverUid);
+
+        await RunSeconds((float)SComp<MassDriverComponent>(driverUid).ThrowDelay.TotalSeconds + 3f);
+        await Server.WaitAssertion(() => Assert.That(HasLeft(itemUid, driverUid), Is.False, "a driver that never had power threw the item"));
+    }
+
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
     {
         var map = await Pair.CreateTestMap();
