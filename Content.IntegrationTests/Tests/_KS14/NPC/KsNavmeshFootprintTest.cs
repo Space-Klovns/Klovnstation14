@@ -99,6 +99,34 @@ public sealed class KsNavmeshFootprintTest : GameTest
     }
 
     /// <summary>
+    ///     A vehicle is in the way of neither whoever rides it nor whoever walks up to its rider, who would otherwise stop
+    ///         short of them for want of a path into the vehicle's own tiles.
+    /// </summary>
+    [Test]
+    public async Task TestStraightWalkToAndFromARiderIgnoresTheirVehicle()
+    {
+        var steeringSystem = SEntMan.System<NPCSteeringSystem>();
+        var (gridUid, vehicleUid) = await SpawnWreck(ParkedVehicle);
+
+        await Server.WaitAssertion(() =>
+        {
+            var beside = new EntityCoordinates(gridUid, new Vector2(9.3f, 10.5f));
+            var walkerUid = SEntMan.SpawnEntity(Walker, beside);
+            var riderUid = SEntMan.SpawnEntity(Walker, new EntityCoordinates(vehicleUid, Vector2.Zero));
+            var behindVehicle = new EntityCoordinates(gridUid, new Vector2(11.2f, 10.5f));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(steeringSystem.KsIsStraightWalkClear(walkerUid, new EntityCoordinates(riderUid, Vector2.Zero), 2f),
+                    "the rider's vehicle should not keep a walker from them");
+                Assert.That(steeringSystem.KsIsStraightWalkClear(riderUid, beside, 2f), "nor the rider from anyone else");
+                Assert.That(steeringSystem.KsIsStraightWalkClear(walkerUid, behindVehicle, 2f), Is.False,
+                    "a ridden vehicle is still in the way of what is behind it");
+            });
+        });
+    }
+
+    /// <summary>
     ///     A body moved a long way at once, on the same grid, leaves nothing blocked behind it.
     /// </summary>
     [Test]

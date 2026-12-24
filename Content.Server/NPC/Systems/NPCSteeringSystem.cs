@@ -105,7 +105,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     {
         base.Initialize();
 
-        _ksIsLoose = otherUid => otherUid == _ksBeelineGoalUid || !Transform(otherUid).Anchored && !_pathfindingSystem.KsBlocksOtherTiles(otherUid) /* KS14: unless the navmesh blocks its tiles, as under a parked vehicle */; // KS14: see KsIsBeelineClear
+        _ksIsLoose = KsIsOutOfTheWay; // KS14: see KsIsBeelineClear
         Log.Level = LogLevel.Info;
 
         for (var i = 0; i < InterestDirections; i++)
@@ -470,9 +470,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     }
 
     /// <summary>
-    /// Ignores <see cref="_ksBeelineGoalUid"/>, and anything not anchored in place unless the navmesh counts it on several
-    /// tiles (<see cref="Pathfinding.PathfindingSystem.KsBlocksOtherTiles"/>), for <see cref="KsIsStraightWalkClear"/>.
-    /// Made once, not per call.
+    /// <see cref="KsIsOutOfTheWay"/>, for <see cref="KsIsStraightWalkClear"/>. Made once, not per call.
     /// </summary>
     private SharedInteractionSystem.Ignored _ksIsLoose = default!;
 
