@@ -23,7 +23,6 @@ public sealed partial class GasTileOverlaySystem
 
     private void KsInitializeFades()
     {
-        // The rate is not replicated, so a server that changes it only makes the blend end early or late.
         Subs.CVar(ConfMan, CCVars.NetGasOverlayTickRate, value => _ksFadeDuration = value > 1f ? 1f / value : 1f, true);
     }
 
