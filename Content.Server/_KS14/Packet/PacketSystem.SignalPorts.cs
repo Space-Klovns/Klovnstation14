@@ -29,7 +29,7 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Links function to sink port.
+    /// Links function to sink port, replacing the one it had.
     /// </summary>
     /// <param name="port"></param>
     /// <param name="funName"></param>
@@ -39,7 +39,7 @@ public sealed partial class PacketSystem
         var engine = EnsureEngine(ent);
         var value = engine.GetValue(funName);
 
-        ent.Comp.ListeningPorts.TryAdd(port, value);
+        ent.Comp.ListeningPorts[port] = value;
     }
 
     /// <summary>

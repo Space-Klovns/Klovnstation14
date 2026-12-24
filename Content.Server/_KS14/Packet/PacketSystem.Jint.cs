@@ -39,18 +39,26 @@ public sealed partial class PacketSystem
         if (command.Length >= executor.Comp.MaxCommandLength)
             return false;
 
+        ResetListeners(executor);
         ExecuteCommand(command, executor);
         executor.Comp.CurrentCooldown += executor.Comp.ExecutionCooldown;
 
         return true;
     }
 
-    private async void ExecuteCommand(string command, Entity<PacketExecutorComponent> executor)
+    /// <summary>
+    /// Forgets the ports and frequencies the last program set up, for the next one to set up its own.
+    /// Not for code run as part of a program, such as a widget button's method.
+    /// </summary>
+    private void ResetListeners(Entity<PacketExecutorComponent> executor)
     {
-        executor.Comp.ListeningPorts.Clear(); // Dispose ports to init them again.
+        executor.Comp.ListeningPorts.Clear();
         if (TryComp<PacketNetworkComponent>(executor, out var receiver))
             ReloadFrequencies((executor, receiver));
+    }
 
+    private async void ExecuteCommand(string command, Entity<PacketExecutorComponent> executor)
+    {
         var engine = EnsureEngine(executor);
         var cts = EnsureToken(engine);
 

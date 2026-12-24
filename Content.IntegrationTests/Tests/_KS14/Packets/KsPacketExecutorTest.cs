@@ -4,11 +4,13 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Packet;
 using Content.Server._KS14.Packet.Components;
+using Content.Server._KS14.Packet.Prototypes;
 using Content.Server._KS14.Packet.States.Calls;
 using Content.Server.DeviceLinking.Systems;
 using Content.Server.Materials;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared.DeviceLinking;
+using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Materials;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -156,5 +158,71 @@ public sealed class KsPacketExecutorTest : GameTest
         var log = executor.Comp.Log;
         executor.Comp.Log = string.Empty;
         return log;
+    }
+
+    [Test]
+    public async Task WidgetButtonKeepsSignalListenersAndFrequencies()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            var networkComponent = SEntMan.GetComponent<PacketNetworkComponent>(executor);
+            Execute(executor, @"
+                function onSignal() { log('heard'); }
+                function onClick() { log('clicked'); }
+                listen(0, 'onSignal');
+                frequency(SELF_FREQ, 'DENY');" + ButtonWidget("onClick"));
+            var frequencies = new List<ProtoId<PacketFrequencyPrototype>>(networkComponent.ListeningFrequencies);
+
+            Click(executor);
+            Assert.That(TakeLog(executor), Does.Contain("clicked"));
+            Signal(executor);
+            Assert.That(TakeLog(executor), Does.Contain("heard"), "A button click made the executor deaf to signals.");
+            Assert.That(networkComponent.ListeningFrequencies, Is.EqualTo(frequencies),
+                "A button click undid the script's frequency rules.");
+        });
+    }
+
+    [Test]
+    public async Task WidgetButtonCanRebindListener()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, @"
+                function before() { log('before'); }
+                function after() { log('after'); }
+                function onClick() { listen(0, 'after'); }
+                listen(0, 'before');" + ButtonWidget("onClick"));
+
+            Click(executor);
+            Signal(executor);
+            Assert.That(TakeLog(executor), Does.Contain("after"), "The port kept the function it had.");
+        });
+    }
+
+    private const string ButtonId = "button";
+    private const string SinkPort = "ExecutorPort0";
+
+    /// <summary>
+    ///     A script that shows a widget with one button, which runs <paramref name="method"/>.
+    /// </summary>
+    private static string ButtonWidget(string method)
+    {
+        return $@"
+            var widget = new Widget('widget');
+            widget.Elements = [new WidgetButton('{ButtonId}', 'text', '{method}')];
+            init_widget(widget);";
+    }
+
+    private void Click(Entity<PacketExecutorComponent> executor, Dictionary<string, string> arguments = null)
+    {
+        Send(executor, new WidgetButtonClickedMessage(ButtonId, arguments ?? new Dictionary<string, string>()));
+    }
+
+    private void Signal(Entity<PacketExecutorComponent> executor)
+    {
+        var ev = new SignalReceivedEvent(SinkPort);
+        SEntMan.EventBus.RaiseLocalEvent(executor.Owner, ref ev);
     }
 }
