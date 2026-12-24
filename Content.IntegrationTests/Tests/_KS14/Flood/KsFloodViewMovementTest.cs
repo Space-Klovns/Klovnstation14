@@ -26,6 +26,7 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
 
     private const string View = "KsTestFloodView";
     private const string FastView = "KsTestFloodFastView";
+    private const string Carpet = "KsTestFloodViewCarpet";
 
     [TestPrototypes]
     private const string Prototypes = $@"
@@ -47,11 +48,20 @@ public sealed class KsFloodViewMovementTest : KsFloodActionTest
     speed: 60 # two tiles a tick, which would land on the far patch
     edgeMargin: 0.05
     carpetOnly: true
+
+# Carpet spreading during a test would fill the gap that it lays out.
+- type: entity
+  parent: KsFloodCarpet
+  id: {Carpet}
+  components:
+  - type: KsFloodCarpet
+    minSpreadInterval: 1000
+    maxSpreadInterval: 1000
 ";
 
     private readonly EntProtoId _viewPrototype = View;
     private readonly EntProtoId _fastViewPrototype = FastView;
-    private readonly EntProtoId _carpetPrototype = "KsFloodCarpet";
+    private readonly EntProtoId _carpetPrototype = Carpet;
     private readonly EntProtoId _infectorPrototype = "KsFloodInfector";
 
     private readonly EntProtoId _humanPrototype = "MobHuman";

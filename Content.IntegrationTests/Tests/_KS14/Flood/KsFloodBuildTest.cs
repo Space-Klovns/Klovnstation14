@@ -96,11 +96,11 @@ public sealed class KsFloodBuildTest : GameTest
     recovery: 0
 ";
 
-    private static readonly EntProtoId Constructor = "KsTestFloodBuildConstructor";
+    private readonly EntProtoId Constructor = "KsTestFloodBuildConstructor";
     private readonly EntProtoId _autoConstructor = "KsTestFloodAutoBuildConstructor";
     private static readonly EntProtoId Wall = "KsFloodWall";
     private static readonly EntProtoId Carpet = "KsFloodCarpet";
-    private static readonly EntProtoId Spores = "KsTestFloodBuildSporeTrap";
+    private readonly EntProtoId Spores = "KsTestFloodBuildSporeTrap";
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly EntProtoId Monkey = "MobMonkey";
     private static readonly EntProtoId StationWall = "WallSolid";

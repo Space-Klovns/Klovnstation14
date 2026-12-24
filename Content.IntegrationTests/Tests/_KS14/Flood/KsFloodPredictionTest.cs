@@ -90,7 +90,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 
 - type: entity
   parent: KsBaseFloodBuildAction
-  id: KsTestFloodActionSporeTrap
+  id: KsTestFloodPredictionActionSporeTrap
   components:
   - type: Action
     useDelay: 60
@@ -100,7 +100,7 @@ public sealed class KsFloodPredictionTest : KsFloodActionTest
 ";
 
     private readonly EntProtoId _trapPrototype = "KsTestFloodPinnedSporeTrap";
-    private readonly EntProtoId _trapAction = "KsTestFloodActionSporeTrap";
+    private readonly EntProtoId _trapAction = "KsTestFloodPredictionActionSporeTrap";
 
     private static NetEntity[] Floors(IEntityManager entities)
     {

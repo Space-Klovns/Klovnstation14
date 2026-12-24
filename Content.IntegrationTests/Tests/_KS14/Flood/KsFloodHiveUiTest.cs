@@ -50,6 +50,25 @@ public sealed class KsFloodHiveUiTest : InteractionTest
     interfaces:
       enum.KsFloodUiKey.Hive:
         type: KsFloodHiveBoundUserInterface
+
+# The panel lists every form's evolutions, so this gives it one of a known stage.
+- type: entity
+  parent: KsFloodActionEvolveStalker
+  id: KsTestFloodHivePanelActionEvolve
+  components:
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodStalker
+      minimumStage: 1
+      needsCarpet: true
+
+- type: entity
+  parent: KsFloodCombat
+  id: KsTestFloodHivePanelForm
+  components:
+  - type: ActionGrant
+    actions:
+    - KsTestFloodHivePanelActionEvolve
 ";
 
     protected override string PlayerPrototype => "KsFloodOverseer";
@@ -336,9 +355,10 @@ public sealed class KsFloodHiveUiTest : InteractionTest
                     targets++;
                     var name = localizationManager.GetLocalizedPrototypeName(Client.ProtoMan.Index(evolveEvent.Prototype));
                     name = char.ToUpperInvariant(name[0]) + name[1..];
-                    var row = rows.SingleOrDefault(cells => cells[0] == source && cells[1] == name);
-                    Assert.That(row, Is.Not.Null, $"The panel leaves out an evolution of {prototype.ID}.");
-                    Assert.That(row[3] == carpetRequired, Is.EqualTo(evolveEvent.NeedsCarpet));
+                    // Forms that share a name, as test copies of live ones do, share rows that may differ.
+                    var matching = rows.Where(cells => cells[0] == source && cells[1] == name).ToList();
+                    Assert.That(matching, Is.Not.Empty, $"The panel leaves out an evolution of {prototype.ID}.");
+                    Assert.That(matching.Select(row => row[3] == carpetRequired), Does.Contain(evolveEvent.NeedsCarpet));
                 }
             }
 

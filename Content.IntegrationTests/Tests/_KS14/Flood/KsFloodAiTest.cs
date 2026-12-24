@@ -42,12 +42,12 @@ public sealed class KsFloodAiTest : GameTest
 
     // Every value the Flood tests depend on is pinned here, so that balance changes leave them alone. Shared with the
     // other Flood AI fixtures.
-    internal const string CombatId = "KsTestFloodCombat";
+    internal const string CombatId = "KsTestFloodAiCombat";
     internal const string OverseerId = "KsTestFloodOverseer";
-    internal const string InfectorId = "KsTestFloodInfector";
-    internal const string ConstructorId = "KsTestFloodConstructor";
+    internal const string InfectorId = "KsTestFloodAiInfector";
+    internal const string ConstructorId = "KsTestFloodAiConstructor";
     internal const string HumanId = "KsTestFloodHuman";
-    internal const string GrowthId = "KsTestFloodGrowth";
+    internal const string GrowthId = "KsTestFloodAiGrowth";
     internal const string GrenadeId = "KsTestFloodGrenade";
     internal const string AxeId = "KsTestFloodAxe";
     private const string ReinforcedBuildActionId = "KsTestFloodActionReinforcedWall";
@@ -123,6 +123,21 @@ public sealed class KsFloodAiTest : GameTest
     orderDuration: {OrderDurationSeconds}
     orderTargetMemory: {OrderMemorySeconds}
     orderHoldDuration: {OrderHoldSeconds}
+  # It acts on its own too, and may walk up to and hit whoever a test has it point at.
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    attackRate: 0.5
+    range: 1.5
+    angle: 60
+    damage:
+      types:
+        Blunt: 10
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
   # No forms or carpet of its own getting in the way.
   - type: KsFloodAbilityUser
     useInterval: 10000
