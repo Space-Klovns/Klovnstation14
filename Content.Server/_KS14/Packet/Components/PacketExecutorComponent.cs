@@ -1,8 +1,9 @@
-using Content.Shared._KS14.Packets.Widgets;
 using Content.Shared.DeviceLinking;
+using Content.Shared._KS14.Packets.Widgets;
 using Jint.Native;
 using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Server._KS14.Packet.Components;
 
@@ -10,7 +11,7 @@ namespace Content.Server._KS14.Packet.Components;
 /// Handles the execution of JavaScript commands (see jint part of <see cref="PacketModule"/>).
 /// Can't work without <see cref="PacketNetworkComponent"/>, Frequencies 0-10 are reserved for executors.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class PacketExecutorComponent : Component
 {
     /// <summary>
@@ -95,6 +96,28 @@ public sealed partial class PacketExecutorComponent : Component
 
     [DataField]
     public int MaxWidgetCount = 6;
+
+    /// <summary>
+    /// How long after a widget button's click the next one is ignored. Every click runs a script, so this bounds
+    /// how many a client can start. Much shorter than <see cref="ExecutionCooldown"/>, for control panels to be usable.
+    /// </summary>
+    [DataField]
+    public TimeSpan WidgetButtonCooldown = TimeSpan.FromSeconds(0.2);
+
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan NextWidgetButtonTime;
+
+    /// <summary>
+    /// How many text edits' contents a client can send with one button click.
+    /// </summary>
+    [DataField]
+    public int MaxWidgetArguments = 32;
+
+    /// <summary>
+    /// Maximum amount of characters in one text edit's contents sent with a button click.
+    /// </summary>
+    [DataField]
+    public int MaxWidgetArgumentLength = 4096;
 
     [DataField]
     public Dictionary<string, Widget> Widgets = new();

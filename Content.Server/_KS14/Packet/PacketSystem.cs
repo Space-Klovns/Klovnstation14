@@ -147,10 +147,17 @@ public sealed partial class PacketSystem : EntitySystem
 
     private void OnWidgetButton(Entity<PacketExecutorComponent> ent, ref WidgetButtonClickedMessage ev)
     {
-        if (!TryFindWidgetElement<WidgetButton>(ent, ev.Button,  out var widget))
+        if (_gameTiming.CurTime < ent.Comp.NextWidgetButtonTime)
             return;
 
-        LoadVariables(ent, ev.Arguments);
+        if (!TryFindWidgetElement<WidgetButton>(ent, ev.Button, out var widget))
+            return;
+
+        ent.Comp.NextWidgetButtonTime = _gameTiming.CurTime + ent.Comp.WidgetButtonCooldown;
+
+        if (!TryLoadArguments(ent, ev.Arguments))
+            return;
+
         InvokeAction(widget.MethodName, ent);
     }
 

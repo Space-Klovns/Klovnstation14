@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.DeviceLinking.Systems;
+using Content.Server.Materials;
 using Content.Server._KS14.Packet;
 using Content.Server._KS14.Packet.Components;
 using Content.Server._KS14.Packet.Prototypes;
 using Content.Server._KS14.Packet.States.Calls;
-using Content.Server.DeviceLinking.Systems;
-using Content.Server.Materials;
-using Content.Shared._KS14.Packets.BUI;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Materials;
+using Content.Shared._KS14.Packets.BUI;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -251,4 +251,81 @@ public sealed class KsPacketExecutorTest : GameTest
     }
 
     private const string SourcePort = "Pressed";
+
+    [Test]
+    public async Task WidgetButtonHasACooldown()
+    {
+        Entity<PacketExecutorComponent> executor = default;
+        await Server.WaitAssertion(() =>
+        {
+            executor = SpawnExecutor();
+            Execute(executor, "function onClick() { log('clicked'); }" + ButtonWidget("onClick"));
+
+            Click(executor);
+            Assert.That(TakeLog(executor), Does.Contain("clicked"));
+            Click(executor);
+            Assert.That(TakeLog(executor), Is.Empty, "A click within the cooldown ran the script again.");
+        });
+
+        await Server.WaitRunTicks((int)(executor.Comp.WidgetButtonCooldown.TotalSeconds * SGameTiming.TickRate) + 1);
+
+        await Server.WaitAssertion(() =>
+        {
+            Click(executor);
+            Assert.That(TakeLog(executor), Does.Contain("clicked"), "The button should work again after its cooldown.");
+        });
+    }
+
+    [Test]
+    public async Task WidgetButtonLoadsOnlyTheTextOfTextEdits()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnArgumentExecutor();
+            Click(executor, new Dictionary<string, string> { { TextEditId, "typed" }, { "unknown", "made up" } });
+            Assert.That(TakeLog(executor), Does.Contain("typed undefined"),
+                "The script should see the text edit's contents, and no variable named by the client.");
+        });
+    }
+
+    [Test]
+    public async Task WidgetButtonRefusesTooManyOrTooLongArguments()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var tooLong = SpawnArgumentExecutor();
+            Click(tooLong, new Dictionary<string, string>
+            {
+                { TextEditId, new string('a', tooLong.Comp.MaxWidgetArgumentLength + 1) },
+            });
+            Assert.That(TakeLog(tooLong), Does.Not.Contain(ClickMarker), "A click with a too long argument ran the script.");
+
+            var tooMany = SpawnArgumentExecutor();
+            var arguments = new Dictionary<string, string>();
+            for (var i = 0; i <= tooMany.Comp.MaxWidgetArguments; i++)
+            {
+                arguments.Add($"argument{i}", string.Empty);
+            }
+
+            Click(tooMany, arguments);
+            Assert.That(TakeLog(tooMany), Does.Not.Contain(ClickMarker), "A click with too many arguments ran the script.");
+        });
+    }
+
+    private const string TextEditId = "field";
+    private const string ClickMarker = "clicked with";
+
+    /// <summary>
+    ///     An executor whose button logs <see cref="ClickMarker"/>, the text edit's variable and one that nothing defines.
+    /// </summary>
+    private Entity<PacketExecutorComponent> SpawnArgumentExecutor()
+    {
+        var executor = SpawnExecutor();
+        Execute(executor, $@"
+            function onClick() {{ log('{ClickMarker} ' + VAR_{TextEditId} + ' ' + typeof VAR_unknown); }}
+            var VAR_{TextEditId} = '';
+            {ButtonWidget("onClick")}
+            widget.Elements = [widget.Elements[0], new WidgetTextEdit('{TextEditId}')];");
+        return executor;
+    }
 }

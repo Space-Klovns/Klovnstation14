@@ -15,3 +15,5 @@ signal-port-name-executor-3 = Executor Port 3
 signal-port-name-executor-4 = Executor Port 4
 
 signal-port-description-executor = Used for invoking executor methods.
+
+executor-log-widget-arguments-too-long = The panel sent too much text. The button was ignored.

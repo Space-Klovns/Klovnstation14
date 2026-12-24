@@ -149,16 +149,6 @@ public sealed partial class PacketSystem
         return cts;
     }
 
-    private void LoadVariables(Entity<PacketExecutorComponent> executor, Dictionary<string, string> variables)
-    {
-        var engine = EnsureEngine(executor);
-
-        foreach (var variable in variables)
-        {
-            engine.SetValue("VAR_" + variable.Key, variable.Value);
-        }
-    }
-
     private void SetConstants(Entity<PacketExecutorComponent> executor)
     {
         var engine = EnsureEngine(executor);
