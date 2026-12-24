@@ -7,7 +7,6 @@ using Content.Server._KS14.Flood.Npc.Abilities;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Npc.HTN.PrimitiveTasks.Operators;
 using Content.Shared._KS14.Flood.Biomass;
-using Content.Shared.Actions.Components;
 using Content.Server.Gravity;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
@@ -41,24 +40,254 @@ public sealed class KsFloodAiTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
-    private static readonly EntProtoId Combat = "KsFloodCombat";
-    private static readonly EntProtoId Overseer = "KsFloodOverseer";
-    private static readonly EntProtoId Window = "Window";
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
-    private static readonly EntProtoId Grenade = "ExGrenade";
-    private static readonly EntProtoId FireAxe = "FireAxe";
-    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
-    private static readonly EntProtoId Human = "MobHuman";
-    private static readonly EntProtoId Infector = "KsFloodInfector";
+    // Every value the Flood tests depend on is pinned here, so that balance changes leave them alone. Shared with the
+    // other Flood AI fixtures.
+    internal const string CombatId = "KsTestFloodCombat";
+    internal const string OverseerId = "KsTestFloodOverseer";
+    internal const string InfectorId = "KsTestFloodInfector";
+    internal const string ConstructorId = "KsTestFloodConstructor";
+    internal const string HumanId = "KsTestFloodHuman";
+    internal const string GrowthId = "KsTestFloodGrowth";
+    internal const string GrenadeId = "KsTestFloodGrenade";
+    internal const string AxeId = "KsTestFloodAxe";
+    private const string ReinforcedBuildActionId = "KsTestFloodActionReinforcedWall";
+
+    internal const float OrderRange = 15f;
+    internal const float OrderDurationSeconds = 20f;
+    internal const float OrderMemorySeconds = 3f;
+    internal const float OrderHoldSeconds = 10f;
+
+    private const float OrdinaryConversionSeconds = 8f;
+    private const float ReinforcedConversionSeconds = 20f;
+    private const int ReinforcedStage = 2;
+
+    [TestPrototypes]
+    private static readonly string Prototypes = $@"
+- type: entity
+  parent: KsFloodCombat
+  id: {CombatId}
+  components:
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 4
+    baseSprintSpeed: 4
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MeleeWeapon
+    attackRate: 1
+    range: 1.5
+    damage:
+      types:
+        Blunt: 15
+  - type: KsFloodAssignment
+    radius: 8
+    guardRingTiles: 2
+    guardSightRange: 3
+    maxGuardsPerAnchor: 4
+    growthGuardPenalty: 65
+  - type: KsFloodWeaponUser
+    pickupRange: 1.5
+    fightRange: 5
+    fightingSearchRange: 3
+    ignoreDuration: 10
+  - type: HTN
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      VisionRadius: !type:Single
+        10
+      AggroVisionRadius: !type:Single
+        10
+      MeleeRange: !type:Single
+        1
+      KsFloodGrenadeMaximum: !type:Single
+        7
+      KsFloodGrenadeRange: !type:Single
+        5
+      KsFloodGrenadeMinimum: !type:Single
+        3
+      KsFloodGrenadeClearance: !type:Single
+        4
+
+- type: entity
+  parent: KsFloodOverseer
+  id: {OverseerId}
+  components:
+  - type: KsFloodOverseer
+    orderRange: {OrderRange}
+    commandRange: 35
+    enemySnapRange: 0.75
+    orderDuration: {OrderDurationSeconds}
+    orderTargetMemory: {OrderMemorySeconds}
+    orderHoldDuration: {OrderHoldSeconds}
+  # No forms or carpet of its own getting in the way.
+  - type: KsFloodAbilityUser
+    useInterval: 10000
+  - type: KsFloodAutoBuilder
+    carpetLaying:
+      interval: 10000
+      tiles: 1
+      limit: 1
+      range: 1
+
+- type: entity
+  parent: KsFloodInfector
+  id: {InfectorId}
+  components:
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+  - type: KsFloodInfector
+    latchRange: 1.5
+  - type: KsFloodAssignment
+    radius: 8
+    nonHumanoidCorpsePenalty: 65
+    criticalBodyPenalty: 16
+    currentCorpseBonus: 4
+  - type: HTN
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      VisionRadius: !type:Single
+        10
+      AggroVisionRadius: !type:Single
+        10
+      MeleeRange: !type:Single
+        1
+      KsFloodLatchRange: !type:Single
+        1.25
+      KsFloodEnemyReach: !type:Single
+        2.5
+      KsFloodLatchWait: !type:Single
+        0.5
+
+- type: entity
+  parent: KsFloodConstructor
+  id: {ConstructorId}
+  components:
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  # Only converting walls: nothing spawned or carpeted meanwhile.
+  - type: KsFloodAbilityUser
+    useInterval: 10000
+  - type: KsFloodAutoBuilder
+    carpetLaying:
+      interval: 10000
+      tiles: 1
+      limit: 1
+      range: 1
+  - type: KsFloodWallConverter
+    ignoreDuration: 10
+    conversions:
+    - whitelist:
+        components:
+        - ReinforcedWallReplacementMarker
+      replacement: KsFloodReinforcedWall
+      duration: {ReinforcedConversionSeconds}
+      buildAction: {ReinforcedBuildActionId}
+    - whitelist:
+        components:
+        - WallReplacementMarker
+      replacement: KsFloodWall
+      duration: {OrdinaryConversionSeconds}
+    - prototypes:
+      - Window
+      replacement: KsFloodWindow
+      duration: {OrdinaryConversionSeconds}
+  - type: HTN
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      VisionRadius: !type:Single
+        10
+      AggroVisionRadius: !type:Single
+        10
+      MeleeRange: !type:Single
+        1
+      InteractRange: !type:Single
+        1.5
+
+- type: entity
+  parent: KsFloodActionReinforcedWall
+  id: {ReinforcedBuildActionId}
+  components:
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodReinforcedWall
+      minimumStage: {ReinforcedStage}
+
+- type: entity
+  parent: MobHuman
+  id: {HumanId}
+  components:
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Critical
+      200: Dead
+
+- type: entity
+  parent: KsFloodGrowth
+  id: {GrowthId}
+  components:
+  - type: KsFloodGrowth
+    spawnInterval: 10000
+    carpetLaying:
+      interval: 10000
+      tiles: 1
+      limit: 1
+      range: 1
+
+- type: entity
+  parent: ExGrenade
+  id: {GrenadeId}
+  components:
+  - type: TimerTrigger
+    delay: 3
+  - type: Explosive
+    maxIntensity: 10
+    intensitySlope: 3
+    totalIntensity: 120
+
+# Better than a form's bare hands.
+- type: entity
+  parent: FireAxe
+  id: {AxeId}
+  components:
+  - type: MeleeWeapon
+    attackRate: 1
+    damage:
+      types:
+        Blunt: 10
+        Slash: 20
+";
+
+    private readonly EntProtoId _combat = CombatId;
+    private readonly EntProtoId _overseer = OverseerId;
+    private readonly EntProtoId _infector = InfectorId;
+    private readonly EntProtoId _constructor = ConstructorId;
+    private readonly EntProtoId _human = HumanId;
+    private readonly EntProtoId _growth = GrowthId;
+    private readonly EntProtoId _grenade = GrenadeId;
+    private readonly EntProtoId _axe = AxeId;
     private readonly ProtoId<HTNCompoundPrototype> _findWeapon = "KsFloodFindWeapon";
 
-    private static readonly EntProtoId Constructor = "KsFloodConstructor";
+    private static readonly EntProtoId LiveConstructor = "KsFloodConstructor";
+    private static readonly EntProtoId Window = "Window";
+    private static readonly EntProtoId Pistol = "WeaponPistolMk58";
     private static readonly EntProtoId OrdinaryWall = "WallSolid";
     private static readonly EntProtoId ReinforcedWall = "WallReinforced";
     private static readonly EntProtoId FloodWall = "KsFloodWall";
     private static readonly EntProtoId FloodWindow = "KsFloodWindow";
     private static readonly EntProtoId FloodReinforcedWall = "KsFloodReinforcedWall";
-    private static readonly EntProtoId ReinforcedBuildAction = "KsFloodActionReinforcedWall";
     private static readonly EntProtoId Grille = "Grille";
     private static readonly EntProtoId Pane = "WindowDirectional";
 
@@ -72,7 +301,7 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid window = default;
         await Server.WaitPost(() =>
         {
-            form = SSpawnAtPosition(Combat, At(map, 0, 1));
+            form = SSpawnAtPosition(_combat, At(map, 0, 1));
             window = SSpawnAtPosition(Window, At(map, 7, 1));
         });
 
@@ -88,7 +317,7 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That(SComp<TransformComponent>(form).LocalPosition.X, Is.GreaterThan(0.75f), "The form never set off."));
 
-        await RunUntil(240, () => IsDamaged(window));
+        await RunUntil(Server.Timing.TickRate * 10, () => IsDamaged(window));
         await Server.WaitAssertion(() =>
             Assert.That(IsDamaged(window), Is.True, "A form that set off for a window should reach it and hit it."));
     }
@@ -100,8 +329,8 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid form = default;
         await Server.WaitPost(() =>
         {
-            SSpawnAtPosition(Growth, At(map, 2, 3));
-            form = SSpawnAtPosition(Combat, At(map, 3, 3));
+            SSpawnAtPosition(_growth, At(map, 2, 3));
+            form = SSpawnAtPosition(_combat, At(map, 3, 3));
             SSpawnAtPosition(Window, At(map, 9, 3));
             SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
         });
@@ -128,18 +357,18 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
         {
             // A guard holds its post, so only the danger can move it: an idle form may wander off by chance.
-            SSpawnAtPosition(Growth, At(map, 10, 8));
-            form = SSpawnAtPosition(Combat, At(map, 10, 10));
+            SSpawnAtPosition(_growth, At(map, 10, 8));
+            form = SSpawnAtPosition(_combat, At(map, 10, 10));
             SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
             var post = SComp<KsFloodAssignmentComponent>(form).GuardPosition;
             Assert.That(post, Is.Not.Null, "The form should be a guard.");
 
             SEntMan.System<SharedTransformSystem>().SetCoordinates(form, post!.Value);
-            grenade = SSpawnAtPosition(Grenade, post.Value);
+            grenade = SSpawnAtPosition(_grenade, post.Value);
             Assert.That(SEntMan.System<NpcGrenadeSystem>().TryThrow(form, grenade, post.Value.Offset(new Vector2(3f, 0f))), Is.True);
         });
 
-        await RunUntil(600, () => SEntMan.Deleted(grenade));
+        await RunUntil(Server.Timing.TickRate * 10, () => SEntMan.Deleted(grenade));
         await RunUntil(5, () => false);
 
         await Server.WaitAssertion(() =>
@@ -157,9 +386,9 @@ public sealed class KsFloodAiTest : GameTest
         {
             var transformSystem = SEntMan.System<SharedTransformSystem>();
             // Spawned first, so it is also assigned first.
-            var passer = SSpawnAtPosition(Combat, At(map, 0, 3));
-            SSpawnAtPosition(Overseer, At(map, 15, 3));
-            var guard = SSpawnAtPosition(Combat, At(map, 13, 3));
+            var passer = SSpawnAtPosition(_combat, At(map, 0, 3));
+            SSpawnAtPosition(_overseer, At(map, 15, 3));
+            var guard = SSpawnAtPosition(_combat, At(map, 13, 3));
             var coordinationSystem = SEntMan.System<KsFloodCoordinationSystem>();
 
             coordinationSystem.CoordinateHive();
@@ -183,13 +412,13 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid grenade = default;
         await Server.WaitAssertion(() =>
         {
-            form = SSpawnAtPosition(Combat, At(map, 2, 2));
-            var target = SSpawnAtPosition(Human, At(map, 7, 2));
+            form = SSpawnAtPosition(_combat, At(map, 2, 2));
+            var target = SSpawnAtPosition(_human, At(map, 7, 2));
             // Asleep, with a target left over from an earlier plan.
             SEntMan.System<NPCSystem>().SleepNPC(form);
             SComp<HTNComponent>(form).Blackboard.SetValue("Target", target);
 
-            grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            grenade = SSpawnAtPosition(_grenade, At(map, 2, 2));
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(form, grenade), Is.True);
         });
 
@@ -199,7 +428,7 @@ public sealed class KsFloodAiTest : GameTest
                 "A form that is not planning should not throw."));
 
         await Server.WaitPost(() => SEntMan.System<NPCSystem>().WakeNPC(form));
-        await RunUntil(300, () => SEntMan.Deleted(grenade) || !SEntMan.System<SharedHandsSystem>().IsHolding(form, grenade));
+        await RunUntil(Server.Timing.TickRate * 10, () => SEntMan.Deleted(grenade) || !SEntMan.System<SharedHandsSystem>().IsHolding(form, grenade));
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.HasComponent<NpcThrownGrenadeComponent>(grenade), Is.True,
                 "A planning form should throw its grenade at an enemy in range."));
@@ -212,17 +441,17 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid human = default;
         await Server.WaitAssertion(() =>
         {
-            var form = SSpawnAtPosition(Combat, At(map, 2, 2));
-            human = SSpawnAtPosition(Human, At(map, 3, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 2, 2));
+            human = SSpawnAtPosition(_human, At(map, 3, 2));
             var handsSystem = SEntMan.System<SharedHandsSystem>();
-            Assert.That(handsSystem.TryPickupAnyHand(form, SSpawnAtPosition(FireAxe, At(map, 2, 2))), Is.True);
-            var grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            Assert.That(handsSystem.TryPickupAnyHand(form, SSpawnAtPosition(_axe, At(map, 2, 2))), Is.True);
+            var grenade = SSpawnAtPosition(_grenade, At(map, 2, 2));
             Assert.That(handsSystem.TryPickupAnyHand(form, grenade), Is.True);
             Assert.That(handsSystem.IsHolding(form, grenade, out var hand), Is.True);
             handsSystem.TrySetActiveHand(form, hand);
         });
 
-        await RunUntil(300, () => SlashDamage(human) > 0);
+        await RunUntil(Server.Timing.TickRate * 10, () => SlashDamage(human) > 0);
         await Server.WaitAssertion(() =>
             Assert.That(SlashDamage(human), Is.GreaterThan(0), "The form should have used its axe, not stood there with a grenade."));
     }
@@ -236,17 +465,17 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid human = default;
         await Server.WaitAssertion(() =>
         {
-            form = SSpawnAtPosition(Combat, At(map, 2, 2));
-            human = SSpawnAtPosition(Human, At(map, 7, 2));
+            form = SSpawnAtPosition(_combat, At(map, 2, 2));
+            human = SSpawnAtPosition(_human, At(map, 7, 2));
             SEntMan.EnsureComponent<GodmodeComponent>(human);
-            SEntMan.System<NPCSystem>().SleepNPC(SSpawnAtPosition(Combat, At(map, 8, 2)));
-            grenade = SSpawnAtPosition(Grenade, At(map, 2, 2));
+            SEntMan.System<NPCSystem>().SleepNPC(SSpawnAtPosition(_combat, At(map, 8, 2)));
+            grenade = SSpawnAtPosition(_grenade, At(map, 2, 2));
             Assert.That(SEntMan.System<SharedHandsSystem>().TryPickupAnyHand(form, grenade), Is.True);
         });
 
         var thrown = false;
         var reached = false;
-        await RunUntil(600, () =>
+        await RunUntil(Server.Timing.TickRate * 20, () =>
         {
             thrown |= SEntMan.Deleted(grenade) || SEntMan.HasComponent<NpcThrownGrenadeComponent>(grenade);
             reached |= Distance(form, human) < 2f;
@@ -269,15 +498,21 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid human = default;
         await Server.WaitPost(() =>
         {
-            form = SSpawnAtPosition(Combat, At(map, 4, 2));
-            human = SSpawnAtPosition(Human, At(map, 1, 2));
-            SEntMan.EnsureComponent<GodmodeComponent>(human);
+            form = SSpawnAtPosition(_combat, At(map, 4, 2));
             pistol = SSpawnAtPosition(Pistol, At(map, 11, 2));
+
+            // Asked before there is an enemy, which narrows the search.
+            var upgrades = new HashSet<EntityUid>();
+            SEntMan.System<KsFloodWeaponSystem>().GetUpgrades(form, 8f, upgrades);
+            Assert.That(upgrades, Does.Contain(pistol), "The pistol should be an upgrade.");
+
+            human = SSpawnAtPosition(_human, At(map, 1, 2));
+            SEntMan.EnsureComponent<GodmodeComponent>(human);
         });
 
         var armed = false;
         var reached = false;
-        await RunUntil(600, () =>
+        await RunUntil(Server.Timing.TickRate * 20, () =>
         {
             armed |= SEntMan.System<SharedHandsSystem>().IsHolding(form, pistol);
             reached |= Distance(form, human) < 1.5f;
@@ -305,12 +540,12 @@ public sealed class KsFloodAiTest : GameTest
             for (var y = 0; y < 5; y++)
                 mapSystem.SetTile(map.Grid, new Vector2i(x, y), Tile.Empty);
 
-            form = SSpawnAtPosition(Combat, At(map, 5, 2));
+            form = SSpawnAtPosition(_combat, At(map, 5, 2));
             SSpawnAtPosition(Pistol, At(map, 11, 2));
-            axe = SSpawnAtPosition(FireAxe, At(map, 1, 2));
+            axe = SSpawnAtPosition(_axe, At(map, 1, 2));
         });
 
-        await RunUntil(600, () => SEntMan.System<SharedHandsSystem>().IsHolding(form, axe));
+        await RunUntil(Server.Timing.TickRate * 20, () => SEntMan.System<SharedHandsSystem>().IsHolding(form, axe));
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<SharedHandsSystem>().IsHolding(form, axe), Is.True,
                 "A gun it cannot get to kept the form from the axe behind it."));
@@ -322,8 +557,8 @@ public sealed class KsFloodAiTest : GameTest
         var map = await CreateRoom(9, 5);
         await Server.WaitAssertion(() =>
         {
-            var form = SSpawnAtPosition(Combat, At(map, 1, 2));
-            var axe = SSpawnAtPosition(FireAxe, At(map, 6, 2));
+            var form = SSpawnAtPosition(_combat, At(map, 1, 2));
+            var axe = SSpawnAtPosition(_axe, At(map, 6, 2));
             var weaponSystem = SEntMan.System<KsFloodWeaponSystem>();
             var upgrades = new HashSet<EntityUid>();
             weaponSystem.GetUpgrades(form, 8f, upgrades);
@@ -349,15 +584,15 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid wall = default;
         await Server.WaitPost(() =>
         {
-            builder = SSpawnAtPosition(Constructor, At(map, 2, 2));
+            builder = SSpawnAtPosition(_constructor, At(map, 2, 2));
             wall = SSpawnAtPosition(OrdinaryWall, At(map, 3, 2));
         });
 
-        await Server.WaitRunTicks(Server.Timing.TickRate * 4);
+        await Server.WaitRunTicks((int)(Server.Timing.TickRate * OrdinaryConversionSeconds / 2));
         await Server.WaitAssertion(() =>
         {
             var utility = SEntMan.System<NPCUtilitySystem>();
-            var other = SSpawnAtPosition(Constructor, At(map, 4, 2));
+            var other = SSpawnAtPosition(_constructor, At(map, 4, 2));
             Assert.That(utility.GetEntities(SComp<HTNComponent>(builder).Blackboard, "KsFloodConvertibleWalls").GetHighest(),
                 Is.EqualTo(wall));
             Assert.That(utility.GetEntities(SComp<HTNComponent>(other).Blackboard, "KsFloodConvertibleWalls").GetHighest(),
@@ -374,7 +609,7 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid infector = default;
         await Server.WaitPost(() =>
         {
-            body = SSpawnAtPosition(Human, At(map, 8, 2));
+            body = SSpawnAtPosition(_human, At(map, 8, 2));
             SEntMan.System<DamageableSystem>().SetDamage(body, new DamageSpecifier { DamageDict = { ["Blunt"] = blunt } });
         });
 
@@ -383,7 +618,7 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<MobStateComponent>(body).CurrentState, Is.EqualTo(state));
-            infector = SSpawnAtPosition(Infector, At(map, 2, 2));
+            infector = SSpawnAtPosition(_infector, At(map, 2, 2));
         });
 
         bool Latched() => SEntMan.System<KsFloodLatchSystem>().IsLatchedTo(infector, body);
@@ -399,8 +634,8 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid infector = default;
         await Server.WaitPost(() =>
         {
-            infector = SSpawnAtPosition(Infector, At(map, 2, 2));
-            var corpse = SSpawnAtPosition(Human, At(map, 8, 2));
+            infector = SSpawnAtPosition(_infector, At(map, 2, 2));
+            var corpse = SSpawnAtPosition(_human, At(map, 8, 2));
             SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
         });
 
@@ -415,7 +650,7 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SeeksCorpse(), Is.True, "It never set off for the corpse.");
-            enemy = SSpawnAtPosition(Human, SComp<TransformComponent>(infector).Coordinates.Offset(new Vector2(0f, 1f)));
+            enemy = SSpawnAtPosition(_human, SComp<TransformComponent>(infector).Coordinates.Offset(new Vector2(0f, 1f)));
         });
 
         await RunUntil(Server.Timing.TickRate * 3, Attacks);
@@ -430,7 +665,7 @@ public sealed class KsFloodAiTest : GameTest
         EntityUid window = default;
         await Server.WaitPost(() =>
         {
-            SSpawnAtPosition(Constructor, At(map, 2, 2));
+            SSpawnAtPosition(_constructor, At(map, 2, 2));
             SSpawnAtPosition(Grille, At(map, 4, 2));
             window = SSpawnAtPosition(Window, At(map, 4, 2));
         });
@@ -458,32 +693,29 @@ public sealed class KsFloodAiTest : GameTest
     {
         var map = await CreateRoom(7, 5);
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().TryGetConversion(SSpawnAtPosition(Constructor, At(map, 1, 2)),
+            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().TryGetConversion(SSpawnAtPosition(LiveConstructor, At(map, 1, 2)),
                     SSpawnAtPosition(prototype, At(map, 3, 2)), out _),
                 Is.EqualTo(convertible)));
     }
 
     [Test]
-    public async Task IdleConstructorConvertsOrdinaryButNotReinforcedWalls()
+    public async Task IdleConstructorConvertsAnOrdinaryWallOverTime()
     {
         var map = await CreateRoom(7, 5);
         EntityUid normal = default;
-        EntityUid reinforced = default;
-        await Server.WaitAssertion(() =>
+        await Server.WaitPost(() =>
         {
-            SSpawnAtPosition(Constructor, At(map, 3, 2));
+            SSpawnAtPosition(_constructor, At(map, 3, 2));
             normal = SSpawnAtPosition(OrdinaryWall, At(map, 4, 2));
-            reinforced = SSpawnAtPosition(ReinforcedWall, At(map, 2, 2));
         });
 
-        await Server.WaitRunTicks(Server.Timing.TickRate * 10);
-        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(normal), Is.False));
+        await Server.WaitRunTicks((int)(Server.Timing.TickRate * OrdinaryConversionSeconds / 2));
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(normal), Is.False, "Converted too fast."));
 
-        await RunUntil(Server.Timing.TickRate * 15, () => SEntMan.Deleted(normal));
+        await RunUntil((int)(Server.Timing.TickRate * OrdinaryConversionSeconds * 2), () => SEntMan.Deleted(normal));
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.Deleted(normal), Is.True, "Ordinary wall should be converted after uninterrupted work.");
-            Assert.That(SEntMan.Deleted(reinforced), Is.False);
             var maps = SEntMan.System<SharedMapSystem>();
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
                 .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
@@ -505,7 +737,7 @@ public sealed class KsFloodAiTest : GameTest
             transformSystem.SetWorldPosition(otherGrid, transformSystem.ToWorldPosition(At(map, 7, 2)) - new Vector2(0.5f, 0.5f));
             var elsewhere = SSpawnAtPosition(OrdinaryWall, mapSystem.GridTileToLocal(otherGrid, otherGrid.Comp, Vector2i.Zero));
 
-            var constructor = SSpawnAtPosition(Constructor, At(map, 6, 2));
+            var constructor = SSpawnAtPosition(_constructor, At(map, 6, 2));
             reachable = SSpawnAtPosition(OrdinaryWall, At(map, 2, 2));
             Assert.That(Distance(constructor, elsewhere), Is.LessThan(Distance(constructor, reachable)));
             Assert.That(SEntMan.System<NPCUtilitySystem>()
@@ -524,7 +756,7 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitPost(() =>
         {
             // Within reach and in plain sight, but behind the pane on the constructor's own tile.
-            SSpawnAtPosition(Constructor, At(map, 4, 2));
+            SSpawnAtPosition(_constructor, At(map, 4, 2));
             var pane = SSpawnAtPosition(Pane, At(map, 4, 2));
             SEntMan.System<SharedTransformSystem>().SetLocalRotation(pane, Direction.East.ToAngle());
             SSpawnAtPosition(OrdinaryWall, At(map, 5, 2));
@@ -550,7 +782,7 @@ public sealed class KsFloodAiTest : GameTest
             for (var y = 0; y < 5; y++)
                 mapSystem.SetTile(map.Grid, new Vector2i(x, y), Tile.Empty);
 
-            constructor = SSpawnAtPosition(Constructor, At(map, 6, 2));
+            constructor = SSpawnAtPosition(_constructor, At(map, 6, 2));
             unreachable = SSpawnAtPosition(OrdinaryWall, At(map, 10, 2));
             reachable = SSpawnAtPosition(OrdinaryWall, At(map, 1, 2));
         });
@@ -585,7 +817,7 @@ public sealed class KsFloodAiTest : GameTest
             for (var y = 0; y < 9; y++)
                 SSpawnAtPosition(Window, At(map, x, y));
 
-            SSpawnAtPosition(Constructor, At(map, 9, 4));
+            SSpawnAtPosition(_constructor, At(map, 9, 4));
             reachable = SSpawnAtPosition(OrdinaryWall, At(map, 0, 4));
         });
 
@@ -606,23 +838,14 @@ public sealed class KsFloodAiTest : GameTest
     {
         var map = await CreateRoom(7, 5);
         EntityUid reinforced = default;
-        var stage = 0;
-        TimeSpan duration = default;
-        TimeSpan reinforcedDuration = default;
         await Server.WaitPost(() =>
         {
-            var constructor = SSpawnAtPosition(Constructor, At(map, 3, 2));
+            SSpawnAtPosition(_constructor, At(map, 3, 2));
             reinforced = SSpawnAtPosition(ReinforcedWall, At(map, 4, 2));
-
-            var action = SProtoMan.Index(ReinforcedBuildAction);
-            Assert.That(action.TryComp<WorldTargetActionComponent>(out var actionComponent, SEntMan.ComponentFactory));
-            stage = ((KsFloodBuildActionEvent)actionComponent!.Event!).MinimumStage;
-            var conversions = SComp<KsFloodWallConverterComponent>(constructor).Conversions;
-            duration = conversions.Single(conversion => conversion.Replacement == FloodWall).Duration;
-            reinforcedDuration = conversions.Single(conversion => conversion.Replacement == FloodReinforcedWall).Duration;
         });
-        Assert.That(stage, Is.GreaterThan(0));
-        Assert.That(reinforcedDuration, Is.GreaterThan(duration));
+
+        var duration = TimeSpan.FromSeconds(OrdinaryConversionSeconds);
+        var reinforcedDuration = TimeSpan.FromSeconds(ReinforcedConversionSeconds);
 
         int Ticks(TimeSpan time) => (int)(time.TotalSeconds * Server.Timing.TickRate);
         var slack = TimeSpan.FromSeconds(5);
@@ -634,11 +857,11 @@ public sealed class KsFloodAiTest : GameTest
 #pragma warning restore RA0002
         });
 
-        await SetStage(stage - 1);
+        await SetStage(ReinforcedStage - 1);
         await Server.WaitRunTicks(Ticks(reinforcedDuration + slack));
         await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted before the stage."));
 
-        await SetStage(stage);
+        await SetStage(ReinforcedStage);
         // Not done in the time an ordinary wall takes.
         await Server.WaitRunTicks(Ticks(duration + slack));
         await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(reinforced), Is.False, "Converted too fast."));
