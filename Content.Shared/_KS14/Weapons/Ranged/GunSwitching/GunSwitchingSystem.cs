@@ -194,12 +194,13 @@ public sealed partial class GunSwitchingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAfterInteract(Entity<GunSwitchingComponent> entity, ref AfterInteractEvent args)
     {
-        if (entity.Comp.SelectedUid is not { } selectedUid)
+        if (args.Handled ||
+            entity.Comp.SelectedUid is not { } selectedUid)
             return;
 
-        // This assumes AfterInteractEvent is always gonna be fully readonly
         var relayedEv = new AfterInteractEvent(args.User, selectedUid, args.Target, args.ClickLocation, args.CanReach);
         RaiseLocalEvent(selectedUid, relayedEv);
+        args.Handled = relayedEv.Handled;
     }
 
     private void RelayEventToSwitchedGunHandled<TEntityEventArgs>(Entity<GunSwitchingComponent> entity, ref TEntityEventArgs args) where TEntityEventArgs : HandledEntityEventArgs
