@@ -596,6 +596,21 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     }
 
     /// <summary>
+    /// The ghost is gone with its candidate unresolved (it despawned, or was deleted): the real target is hit as
+    /// itself again, or the round would go through it. <see cref="RemoveGhost"/> and <see cref="CleanupGhosts"/>
+    /// take the ghost off the projectile first, so there is nothing left to do for theirs.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGhostShutdown(Entity<LagCompensationGhostComponent> ghost, ref ComponentShutdown args)
+    {
+        if (TryComp<LagCompensatingProjectileComponent>(ghost.Comp.Projectile, out var projectileComponent) &&
+            projectileComponent.Ghosts.Remove(ghost.Owner))
+        {
+            projectileComponent.IgnoredRealTargets.Remove(ghost.Comp.Target);
+        }
+    }
+
+    /// <summary>
     /// Re-raises the same <see cref="PreventCollideEvent"/> the physics engine would for a direct
     /// projectile/target collision, since the ghost stood in for the target instead. Lets faction/dodge/
     /// require-target/etc. rules still apply to the redirected hit.
