@@ -226,7 +226,7 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
         sprays.ExceptWith(oldSprays);
         Assert.That(clientHitTick, Is.Not.Null, "the shooter's client never stuck the dart in the target");
         Assert.That(serverHitTick, Is.Not.Null, "the server never stuck the dart in the target");
-        Assert.That(serverHitTick, Is.GreaterThan(clientHitTick + 1),
+        Assert.That(serverHitTick, Is.GreaterThan(clientHitTick!.Value + 1),
             "precondition: the client's hit comes at least two ticks before the server's, or no state is applied between them");
         Assert.That(sprays, Has.Count.EqualTo(1), "the hit sprayed blood on the shooter's client this many times, not once");
     }
