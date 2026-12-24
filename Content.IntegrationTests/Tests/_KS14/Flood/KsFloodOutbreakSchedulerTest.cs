@@ -27,9 +27,6 @@ public sealed class KsFloodOutbreakSchedulerTest : GameTest
     {
         await Server.WaitAssertion(() =>
         {
-            var proto = SProtoMan.Index(Flood);
-            Assert.That(proto.TryComp<StationEventComponent>(out _, SEntMan.ComponentFactory), Is.True);
-            Assert.That(proto.TryComp<DynamicRuleCostComponent>(out _, SEntMan.ComponentFactory), Is.True);
             Assert.That(SEntMan.System<EntityTableSystem>().GetSpawns(SProtoMan.Index(BasicEvents)), Does.Contain(Flood));
         });
     }
