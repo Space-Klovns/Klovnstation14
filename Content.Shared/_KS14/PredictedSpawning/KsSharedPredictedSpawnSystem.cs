@@ -65,6 +65,11 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     private EntityUid? _scopeUser;
 
     /// <summary>
+    ///     Whether what is running is some user's own predicted input: a <see cref="BeginUserPrediction"/> scope is open.
+    /// </summary>
+    public bool InUserPrediction => _scopeUser != null;
+
+    /// <summary>
     ///     Entities created while the scope is open. Only those can be a fresh spawn of the user's prediction; an
     ///         entity that already existed (an arrow taken from a quiver, say) has no client-side copy to keep.
     /// </summary>

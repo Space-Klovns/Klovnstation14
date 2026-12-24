@@ -57,6 +57,11 @@ public sealed partial class CombatModeIndicatorsOverlay : Overlay
         if (!_combat.IsInCombatMode())
             return false;
 
+        // KS14 start: a gun with recoil has a crosshair of its own
+        if (_entMan.System<Content.Client._KS14.Weapons.Ranged.AimRecoil.KsAimCrosshairSystem>().Viewport != null)
+            return false;
+        // KS14 end
+
         return base.BeforeDraw(in args);
     }
 

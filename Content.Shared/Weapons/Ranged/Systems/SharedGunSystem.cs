@@ -277,8 +277,14 @@ public abstract partial class SharedGunSystem : EntitySystem
             return;
 
         ent.Comp.ShotCounter = 0;
-        ent.Comp.ShootCoordinates = null;
-        ent.Comp.Target = null;
+        // KS14 start: not mid-burst. The rest of it is still fired, and with its aim gone it flew off in the gun's default
+        //      direction, as when the mouse left the game's view for a moment.
+        if (!ent.Comp.BurstActivated)
+        {
+            ent.Comp.ShootCoordinates = null;
+            ent.Comp.Target = null;
+        }
+        // KS14 end
         ent.Comp.LastShotWasEmpty = false; // MNET
         DirtyFields(ent!, null, nameof(GunComponent.ShotCounter), nameof(GunComponent.LastShotWasEmpty));
     }
@@ -420,6 +426,7 @@ public abstract partial class SharedGunSystem : EntitySystem
             return false;
 
         var fromCoordinates = fromCoordinatesOverride ?? Transform(user).Coordinates;
+        toCoordinates = KsPushAim(gun, fromCoordinates, toCoordinates.Value); // KS14: recoil turns a player's aim, see KsAimRecoilComponent
         // Remove ammo
         var ev = new TakeAmmoEvent(shots, [], fromCoordinates, user);
 
@@ -531,6 +538,11 @@ public abstract partial class SharedGunSystem : EntitySystem
         Shoot(gun, ev.Ammo, fromCoordinates, toCoordinates.Value, out var userImpulse, user, throwItems: attemptEv.ThrowItems);
         var shotEv = new GunShotEvent(user, ev.Ammo, fromCoordinates, toCoordinates.Value); // KS14: Added fromCoordinates and toCoordinates
         RaiseLocalEvent(gun, ref shotEv, broadcast: true /* KS14: now broadcasted */);
+
+        // KS14 start: after the shot, so it turns the next one's aim. From when the gun is ready again, less a burst's cooldown.
+        if (userImpulse)
+            KsKickAim(gun, newNextFire);
+        // KS14 end
 
         if (!userImpulse || !TryComp<PhysicsComponent>(user, out var userPhysics))
             return true;

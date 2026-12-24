@@ -44,4 +44,18 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Debug)]
     public static readonly CVarDef<bool> ProjectileDamageFalloffEverywhere =
         CVarDef.Create("klovn.projectile.damage_falloff_everywhere", false, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     How hard guns push their shooter's aim (KsAimRecoil): 1 as each gun says, 0 not at all. Read by shared code, and
+    ///         the client predicts its shots, so it is replicated.
+    /// </summary>
+    [CVarControl(AdminFlags.Debug)]
+    public static readonly CVarDef<float> GunAimRecoilScale =
+        CVarDef.Create("klovn.gun.aim_recoil_scale", 1f, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     Whether the mouse cursor is hidden over the game while the recoil crosshair stands in for it.
+    /// </summary>
+    public static readonly CVarDef<bool> GunCrosshairHidesCursor =
+        CVarDef.Create("klovn.gun.crosshair_hides_cursor", true, CVar.CLIENTONLY | CVar.ARCHIVE);
 }

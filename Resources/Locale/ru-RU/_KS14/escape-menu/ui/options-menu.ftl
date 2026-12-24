@@ -2,6 +2,8 @@
 
 ks-ui-options-action-folders = Включить папки с файлами действий
 ks-ui-options-combat-hud-buttons = Показывать кнопки броска и сопротивления
+ks-ui-options-crosshair-hides-cursor = Скрывать курсор за прицелом оружия
+ks-ui-options-crosshair-hides-cursor-tooltip = Оружие с отдачей, сбивающей прицел, показывает перекрестие там, куда оно действительно направлено. Отключите, чтобы видеть и курсор.
 ks-ui-options-action-layout-persistence = Запомните расположение панели действий и папок
 ks-ui-options-ambient-occlusion = Включить фоновое затенение
 ks-ui-options-ambient-occlusion-entities = Фоновое затенение у предметов и конструкций

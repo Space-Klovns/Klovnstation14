@@ -1,0 +1,47 @@
+# Recoil that pushes the shooter's aim (KsAimRecoil), and the random spread that goes on top of it. The patterns start
+# gently, so a short burst stays on target, then swing out and back. Klovn/Docs/gun_recoil.md.
+
+# Decay has to take less off between two rounds than increase adds, or full auto never spreads at all: at 6 rounds a second,
+# 24 a second is 4 a round against 5.
+- type: !PartialOnly entity
+  id: BaseWeaponRifle
+  components:
+  - type: Gun
+    angleDecay: 24
+  - type: KsAimRecoil
+    pattern: [ 0.3, 0.6, 1.0, 1.4, 1.5, 1.2, -0.6, -1.2, -1.6, -1.6, -1.0 ]
+
+- type: !PartialOnly entity
+  id: WeaponRifleM90GrenadeLauncher
+  components:
+  - type: Gun
+    angleIncrease: 4.8
+
+# 4 rounds a second: 0.6 a round against 1.
+- type: !PartialOnly entity
+  id: WeaponRifleLecter
+  components:
+  - type: Gun
+    angleDecay: 2.4
+
+# Fires bursts of 3 at 14 a second, and settles between them.
+- type: !PartialOnly entity
+  id: WeaponRifleEstoc
+  components:
+  - type: Gun
+    angleIncrease: 2.4
+
+# Less spread than before, as the push now does part of its work.
+- type: !PartialOnly entity
+  id: BaseWeaponSubMachineGun
+  components:
+  - type: Gun
+    maxAngle: 10
+  - type: KsAimRecoil
+    pattern: [ 0.3, 0.5, 0.8, 0.9, 0.9, 0.7, -0.5, -0.9, -1.0, -1.0, -0.7 ]
+
+- type: !PartialOnly entity
+  id: WeaponSubMachineGunC20r
+  components:
+  - type: Gun
+    maxAngle: 10
