@@ -13,6 +13,7 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
+    [Dependency] private EntityQuery<KsFloodLooseBiomassComponent> _looseQuery = default!;
 
     // A structure that seems to have lost its support is only removed if it still has none a tick later. That lets
     // its transform and grid settle.
@@ -45,16 +46,15 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     /// Whether a structure stands on a floor, anchored to it unless it lies loose.
     /// </summary>
     private bool IsSupported(EntityUid uid)
-        => _biomassQuery.TryComp(uid, out var biomassComponent) && biomassComponent.Loose
+        => _looseQuery.HasComp(uid)
             ? _tileSystem.IsOnFloor(uid)
             : _tileSystem.IsAnchoredToFloor(uid);
 
     // A grid that splits, or goes away, moves loose structures without unanchoring anything.
     [SubscribeLocalEvent]
-    private void OnParentChanged(Entity<KsFloodBiomassComponent> entity, ref EntParentChangedMessage args)
+    private void OnParentChanged(Entity<KsFloodLooseBiomassComponent> entity, ref EntParentChangedMessage args)
     {
-        if (entity.Comp.Loose)
-            CheckLater(entity);
+        CheckLater(entity);
     }
 
     [SubscribeLocalEvent]
@@ -92,10 +92,10 @@ public sealed partial class KsFloodBiomassSystem : EntitySystem
     /// </summary>
     private void CheckLooseLater(EntityUid gridUid)
     {
-        var query = AllEntityQuery<KsFloodBiomassComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var biomassComponent, out var transformComponent))
+        var query = AllEntityQuery<KsFloodLooseBiomassComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
         {
-            if (biomassComponent.Loose && transformComponent.ParentUid == gridUid)
+            if (transformComponent.ParentUid == gridUid)
                 CheckLater(uid);
         }
     }

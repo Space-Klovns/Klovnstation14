@@ -200,8 +200,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
 
         grid = (gridUid, gridComponent);
         // A loose structure lies where it was aimed; everything else fills its tile.
-        spot = ProtoMan.Index(prototype).TryComp<KsFloodBiomassComponent>(out var biomassComponent, Factory) &&
-               biomassComponent.Loose
+        spot = ProtoMan.Index(prototype).TryComp<KsFloodLooseBiomassComponent>(out _, Factory)
             ? _transformSystem.WithEntityId(target, gridUid)
             : _mapSystem.GridTileToLocal(gridUid, gridComponent, _mapSystem.TileIndicesFor(gridUid, gridComponent, target));
         return true;

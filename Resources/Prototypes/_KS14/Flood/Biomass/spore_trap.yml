@@ -13,7 +13,7 @@
     drawdepth: HighFloorObjects
     state: spores
   - type: KsFloodBiomass
-    loose: true
+  - type: KsFloodLooseBiomass
   - type: StepTrigger
     requiredTriggeredSpeed: 0
     stepOn: true
