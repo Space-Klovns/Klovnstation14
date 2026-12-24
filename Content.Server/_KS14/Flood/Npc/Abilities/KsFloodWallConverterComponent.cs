@@ -16,7 +16,8 @@ public sealed partial class KsFloodWallConverterComponent : Component
     public List<KsFloodWallConversion> Conversions = new();
 
     /// <summary>
-    /// How long it ignores a wall it could not get to or work on. Short, as a path can also fail only for a moment.
+    /// How long it ignores a wall it could not get to or work on. Short, as a path can also fail only for a moment. Each
+    /// wall it gives up on starts this again for those it is still ignoring.
     /// </summary>
     [DataField]
     public TimeSpan IgnoreDuration = TimeSpan.FromSeconds(10);

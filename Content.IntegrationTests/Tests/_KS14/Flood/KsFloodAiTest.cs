@@ -566,6 +566,34 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(passedOver, Is.True, "It kept choosing the wall it has no way to."));
     }
 
+    [Test]
+    public async Task ConstructorIsNotStuckOnManyWallsItHasNoWayTo()
+    {
+        var map = await CreateRoom(17, 9);
+        EntityUid reachable = default;
+        await Server.WaitPost(() =>
+        {
+            // More windows across a gap than it can give up on, one a plan, in a few seconds. Windows do not hide each
+            // other, so it sees them all, and each is nearer than the one it can get to.
+            map.Grid.Comp.CanSplit = false;
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = 10; x < 13; x++)
+            for (var y = 0; y < 9; y++)
+                mapSystem.SetTile(map.Grid, new Vector2i(x, y), Tile.Empty);
+
+            for (var x = 13; x < 17; x++)
+            for (var y = 0; y < 9; y++)
+                SSpawnAtPosition(Window, At(map, x, y));
+
+            SSpawnAtPosition(Constructor, At(map, 9, 4));
+            reachable = SSpawnAtPosition(OrdinaryWall, At(map, 0, 4));
+        });
+
+        await RunUntil(Server.Timing.TickRate * 60, () => SEntMan.Deleted(reachable));
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.Deleted(reachable), Is.True, "It kept going back over the walls it has no way to."));
+    }
+
     private async Task AssertConverts(EntityUid wall)
     {
         await RunUntil(Server.Timing.TickRate * 40, () => SEntMan.Deleted(wall));

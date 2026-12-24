@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Numerics;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
@@ -130,7 +131,16 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
 
         var now = _gameTiming.CurTime;
         NpcExpiringMap.PruneExpired(entity.Comp.IgnoredWalls, now);
-        entity.Comp.IgnoredWalls[wall] = now + entity.Comp.IgnoreDuration;
+
+        // It gives up on one wall a plan. Left to lapse one by one, the first of many would be back before it got to the
+        // last, and it would never reach a wall beyond them.
+        var until = now + entity.Comp.IgnoreDuration;
+        foreach (var ignoredUid in entity.Comp.IgnoredWalls.Keys.ToArray())
+        {
+            entity.Comp.IgnoredWalls[ignoredUid] = until;
+        }
+
+        entity.Comp.IgnoredWalls[wall] = until;
     }
 
     /// <summary>
