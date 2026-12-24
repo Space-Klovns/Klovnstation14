@@ -83,10 +83,17 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         SubscribeLocalEvent<ProjectileComponent, ComponentStartup>(KsOnProjectileStartup);
         SubscribeLocalEvent<ProjectileComponent, MapInitEvent>(KsOnProjectileMapInit);
         SubscribeLocalEvent<ProjectileComponent, _KS14.RayCollision.KsRayCollisionEvent>(KsOnRayCollision);
+        KsInitializeDeferredHits();
         // KS14 end
     }
 
     // KS14 start
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        KsHitDeferred();
+    }
+
     /// <summary>
     ///     Looked ahead of from startup, on a map that is initialised; on one that is not, from its map init
     ///         (<see cref="KsOnProjectileMapInit"/>).
@@ -122,6 +129,9 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         // KS14: already hit, by looking ahead before this step (KsRayCollisionSystem)
         if (_ksRayCollisionSystem.WasSwept(uid, args.OtherEntity))
+            return;
+
+        if (KsTryDeferHit(uid, args.OtherEntity)) // KS14: added, no hit is dealt while a state is applied
             return;
 
         DoHit((uid, component, args.OurBody), args.OtherEntity, args.OtherFixture);
@@ -294,6 +304,11 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         {
             comp.ProjectileSpent = true;
         }
+
+        // KS14 start: networked, so that a hit this client predicted is undone by the next state and made again
+        if (!keptCopy)
+            Dirty(uid, comp);
+        // KS14 end
 
         // KS14 start: the server's copy's hit is sent to its user; a kept client copy's plays at once, unless that hit already did
         var playImpact = _ksPredictedSpawnSystem.ClaimImpact(uid, target);
