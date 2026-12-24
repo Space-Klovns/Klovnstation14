@@ -17,10 +17,9 @@ public abstract partial class KsSharedFloodHiveStatusSystem : EntitySystem
     [Dependency] private SharedUserInterfaceSystem _userInterfaceSystem = default!;
 
     [SubscribeLocalEvent]
-    private void OnDirective(Entity<KsFloodFormComponent> entity, ref KsFloodDirectiveMessage args)
+    private void OnDirective(Entity<KsFloodHiveStatusComponent> entity, ref KsFloodDirectiveMessage args)
     {
         if (args.Actor != entity.Owner || !HasComp<KsFloodOverseerComponent>(entity) ||
-            !TryComp<KsFloodHiveStatusComponent>(entity, out var statusComponent) ||
             EntityManager.IsQueuedForDeletion(entity.Owner) ||
             !_userInterfaceSystem.IsUiOpen(entity.Owner, KsFloodUiKey.Hive, entity.Owner) ||
             !IsValidDirective(args.Text))
@@ -29,17 +28,17 @@ public abstract partial class KsSharedFloodHiveStatusSystem : EntitySystem
         // The window skips input validation, so that dead members can use it.
         if (!_actionBlockerSystem.CanInteract(entity.Owner, entity.Owner))
         {
-            _formSystem.Refuse(entity, KsPopupMessage.Create("ks-flood-directive-unable"));
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-directive-unable"));
             return;
         }
 
-        if (GameTiming.CurTime < GetNextDirective((entity.Owner, statusComponent)))
+        if (GameTiming.CurTime < GetNextDirective(entity))
         {
-            _formSystem.Refuse(entity, KsPopupMessage.Create("ks-flood-directive-cooldown"));
+            _formSystem.Refuse(entity.Owner, KsPopupMessage.Create("ks-flood-directive-cooldown"));
             return;
         }
 
-        SetDirective((entity.Owner, statusComponent), args.Text.Trim());
+        SetDirective(entity, args.Text.Trim());
     }
 
     /// <summary>
