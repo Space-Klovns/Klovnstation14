@@ -41,6 +41,9 @@ public sealed partial class PacketSystem : EntitySystem
     [Dependency] internal ChatSystem ChatSystem = default!;
     [Dependency] internal AmeControllerSystem AmeControllerSystem = default!;
     [Dependency] internal ChemMasterSystem ChemMasterSystem = default!;
+    [Dependency] internal GasPressurePumpSystem GasPressurePumpSystem = default!;
+    [Dependency] internal GasVolumePumpSystem GasVolumePumpSystem = default!;
+    [Dependency] internal NuclearReactorSystem NuclearReactorSystem = default!;
     [Dependency] internal RadioSystem RadioSystem = default!;
     [Dependency] internal UserInterfaceSystem UserInterfaceSystem = default!;
 
@@ -66,6 +69,7 @@ public sealed partial class PacketSystem : EntitySystem
         SubscribeLocalEvent<PacketExecutorComponent, ExecutorRequestCallsInfoMessage>(OnDeviceCallsRequest);
 
         SubscribeLocalEvent<PacketExecutorComponent, SignalReceivedEvent>(OnExecutorSignal);
+
 
         SubscribeLocalEvent<PacketNetworkComponent, MapInitEvent>(OnPacketInit);
 
