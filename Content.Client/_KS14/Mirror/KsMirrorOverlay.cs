@@ -421,9 +421,11 @@ public sealed partial class KsMirrorOverlay : Overlay
     /// </summary>
     private bool HasLook(SpriteComponent spriteComponent)
     {
-        foreach (var entry in _spriteSystem.GetPostShaders(spriteComponent))
+        // Not a foreach, which would allocate an enumerator for every sprite.
+        var entries = _spriteSystem.GetPostShaders(spriteComponent);
+        for (var i = 0; i < entries.Count; i++)
         {
-            if (IsLook(entry))
+            if (IsLook(entries[i]))
                 return true;
         }
 
@@ -445,8 +447,10 @@ public sealed partial class KsMirrorOverlay : Overlay
         var density = _view.Density;
         var packer = new KsMirrorMath.ShelfPacker(AtlasWidth, AtlasMaxHeight);
         var kept = 0;
-        foreach (var reflected in _reflected)
+        for (var i = 0; i < _reflected.Count; i++)
         {
+            var reflected = _reflected[i];
+
             // A clear pixel on every side, so neighbours don't bleed into each other.
             var size = new Vector2i(
                 (int)MathF.Ceiling(reflected.Box.Width * density - 0.01f),
