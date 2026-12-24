@@ -127,6 +127,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         {
             audioSource = _audioManager.CreateAudioSource(audioResource)!;
             audioSource.Global = true;
+            audioSource.Gain = _muted ? 0f : entry.Volume; // before it plays, or it starts at full volume
             audioSource.StartPlaying();
         }
 
@@ -157,15 +158,21 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
 
     private void OnRunLevelChanged(object? sender, RunLevelChangedEventArgs args)
     {
-        // Connected rather than earlier, as ServerTime isn't correct before it; Initialize is where a disconnect ends,
-        //      and these sources belong to no entity that would be cleaned up with the game.
         if (args.NewLevel is not (ClientRunLevel.Connected or ClientRunLevel.Initialize))
             return;
 
-        foreach (var entry in _activeEntryData.Keys)
+        var entries = _activeEntryData.Keys.ToList();
+        foreach (var entry in entries)
             RemoveEntry(entry);
 
-        _endedEntries.Clear();
+        // Initialize is where a disconnect ends: these sources belong to no entity that would be cleaned up with the game.
+        if (args.NewLevel == ClientRunLevel.Initialize)
+            return;
+
+        // The server sends what is playing before the client counts as connected, when ServerTime isn't correct yet, so
+        //      play it again from the right place.
+        foreach (var entry in entries)
+            AddAndPlayEntry(entry);
     }
 
     internal void OnDataUpdate(KsAdminMusicDataMessage message)

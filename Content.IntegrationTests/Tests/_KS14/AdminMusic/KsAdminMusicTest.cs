@@ -9,8 +9,10 @@ using Content.Shared._KS14.AdminMusic;
 using Robust.Client;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
+using ServerAdminMusicManager = Content.Server._KS14.AdminMusic.KsAdminMusicManager;
 
 namespace Content.IntegrationTests.Tests._KS14.AdminMusic;
 
@@ -172,5 +174,33 @@ public sealed class KsAdminMusicTest : GameTest
         await Pair.RunTicksSync(5);
 
         await Client.WaitAssertion(() => Assert.That(Manager.ActiveEntryData, Is.Empty));
+    }
+
+    [Test]
+    public async Task JoiningDuringATrackPlaysItFromWhereItIs()
+    {
+        var clientNetManager = Client.ResolveDependency<IClientNetManager>();
+        var userName = ServerSession!.Name;
+
+        await Client.WaitPost(() => Client.ResolveDependency<IBaseClient>().DisconnectFromServer("test"));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitPost(() =>
+        {
+            var startTime = Server.ResolveDependency<IGameTiming>().RealTime - TimeSpan.FromSeconds(20);
+            Server.ResolveDependency<ServerAdminMusicManager>().AddEntry(new KsAdminMusicEntry(new ResPath(Track), 0.5f, startTime));
+        });
+
+        Client.SetConnectTarget(Server);
+        await Client.WaitPost(() => clientNetManager.ClientConnect(null!, 0, userName));
+        await Pair.RunTicksSync(30);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Manager.ActiveEntryData, Has.Count.EqualTo(1), "somebody joining should hear the track that is playing");
+            var source = Manager.ActiveEntryData.Values.Single().AudioSource!;
+            Assert.That(source.Gain, Is.EqualTo(0.5f));
+            Assert.That(source.PlaybackPosition, Is.EqualTo(20f).Within(10f), "it should be played from where it is by now");
+        });
     }
 }

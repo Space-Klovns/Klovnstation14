@@ -15,6 +15,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Server.NPC;
 using Robust.Client;
+using Robust.Shared;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -179,9 +180,11 @@ public sealed class KsTtsSpeechTests : GameTest
     [TestCase(1f, false, InGameICChatType.Whisper, true)]
     [TestCase(4f, false, InGameICChatType.Whisper, false)]
     [TestCase(4f, true, InGameICChatType.Whisper, true)]
+    [TestCase(500f, true, InGameICChatType.Whisper, false)] // an observer reads it in chat, but is too far to hear it
     [TestCase(4f, false, InGameICChatType.Speak, true)]
     public async Task WhispersAreVoicedOnlyForThoseWhoHearTheWords(float distance, bool observer, InGameICChatType chatType, bool heard)
     {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true); // off in tests, which makes everybody near
         await Server.WaitPost(() =>
         {
             Server.System<SharedTransformSystem>().SetMapCoordinates(_listenerUid, _origin.Offset(new Vector2(distance, 0f)));

@@ -1,18 +1,20 @@
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using Content.Server.Chat.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.TTS;
 using Content.Shared._KS14.WordFilter;
 using Content.Shared.Chat;
 using Content.Shared.GameTicking;
-using Content.Shared.Ghost;
 using Content.Shared.Preferences;
 using Robust.Shared.Configuration;
+using Robust.Shared.Enums;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -27,9 +29,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private WordFilterSystem _wordFilterSystem = default!;
-    [Dependency] private ISharedPlayerManager _playerManager = default!;
-
-    [Dependency] private EntityQuery<GhostHearingComponent> _ghostHearingQuery = default!;
+    [Dependency] private ChatSystem _chatSystem = default!;
 
     private readonly HttpClient _httpClient = new();
     private readonly Dictionary<string, TtsClip> _cache = new();
@@ -225,26 +225,20 @@ public sealed partial class TtsSystem : SharedTtsSystem
     }
 
     /// <summary>
-    ///     The players the chat loop shows a whisper's words to: those within
-    ///         <see cref="SharedChatSystem.WhisperClearRange"/> of the speaker, and observers, on the speaker's map.
+    ///     The players the chat shows a whisper's words to, less the observers too far away to hear anything of it.
     /// </summary>
     private Filter GetClearWhisperListeners(EntityUid speakerUid)
     {
-        var speakerTransform = Transform(speakerUid);
+        var nearbySessions = Filter.Pvs(speakerUid).Recipients.ToHashSet();
+        var listeners = Filter.Empty();
 
-        return Filter.Empty().AddWhere(session =>
+        foreach (var (session, observer) in _chatSystem.KsGetClearWhisperListeners(speakerUid))
         {
-            if (session.AttachedEntity is not { Valid: true } listenerUid)
-                return false;
+            if (!observer || nearbySessions.Contains(session))
+                listeners.AddPlayer(session);
+        }
 
-            var listenerTransform = Transform(listenerUid);
-            if (listenerTransform.MapID != speakerTransform.MapID)
-                return false;
-
-            return _ghostHearingQuery.HasComp(listenerUid) ||
-                   speakerTransform.Coordinates.TryDistance(EntityManager, listenerTransform.Coordinates, out var distance) &&
-                   distance <= SharedChatSystem.WhisperClearRange;
-        }, _playerManager);
+        return listeners;
     }
 
     /// <summary>
@@ -268,6 +262,9 @@ public sealed partial class TtsSystem : SharedTtsSystem
         // The speaker may have gone while the endpoint was answering.
         if (TerminatingOrDeleted(speakerUid))
             return;
+
+        // Chosen when the line was said, so somebody may have left since.
+        listeners?.RemoveWhere(session => session.Status == SessionStatus.Disconnected);
 
         RaiseNetworkEvent(new PlayTtsEvent(GetNetEntity(speakerUid), clip.Data, category, clip.Codec), listeners ?? Filter.Pvs(speakerUid));
     }

@@ -34,8 +34,9 @@ A voice is a `ttsVoice` prototype (`Resources/Prototypes/_KS14/TTS/voices.yml`):
 ## Who hears a line
 
 - **Speech** is voiced for everyone who can see the speaker.
-- **Whispers**, which include headset radio speech, are voiced only for those the chat shows the words to: observers,
-  and players within `WhisperClearRange` of the speaker when the line is said.
+- **Whispers**, which include headset radio speech, are voiced only for those the chat shows the words to when the
+  line is said (`ChatSystem.KsGetClearWhisperListeners`): players within `WhisperClearRange` of the speaker, in person
+  or through a camera, AI eye or vehicle, and observers near enough to have the speaker in view.
 - **Exotic languages** aren't voiced at all.
 - **Lines with a sound of their own** aren't voiced. Before voicing, `TtsSystem` raises `KsCanVoiceSpeechEvent` on
   the speaker, and whatever supplies the other sound cancels it. An NPC does so for the lines its recorded speaker has
