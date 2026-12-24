@@ -1,4 +1,4 @@
-# Favours the target in the blackboard's KsPreferredTarget key, which the Flood hive sets to a group's focus.
+# Favours the target in the blackboard's KsPreferredTarget key, such as a group's focus.
 # The queries take the n-th root of the product of their n other scores, so each lowScore is 0.05^n: a candidate
 # that is not preferred has to be twenty times as good to be picked.
 - type: !PartialOnly utilityQuery

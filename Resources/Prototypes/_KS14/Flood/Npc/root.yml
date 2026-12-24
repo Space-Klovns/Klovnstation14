@@ -22,15 +22,13 @@
   branches:
   - preconditions:
     - !type:KsFloodLatchedPrecondition
-      latched: true
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:StaticWaitOperator
-        key: FloodLatchWait
+        key: KsFloodLatchWait
       recheckPreconditions: true
       preconditions:
       - !type:KsFloodLatchedPrecondition
-        latched: true
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodOrderedAttack
@@ -43,7 +41,7 @@
       preconditions:
       - !type:TargetInRangePrecondition
         targetKey: Target
-        rangeKey: FloodEnemyReach
+        rangeKey: KsFloodEnemyReach
       operator: !type:CopyKeyOperator
         originKey: TargetCoordinates
         targetKey: LastKnownThreatCoordinates
@@ -56,17 +54,17 @@
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodNearbyCorpses
-        key: FloodCorpse
-        keyCoordinates: FloodCorpseCoordinates
+        key: KsFloodCorpse
+        keyCoordinates: KsFloodCorpseCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: FloodCorpseCoordinates
-        rangeKey: FloodLatchRange
+        targetKey: KsFloodCorpseCoordinates
+        rangeKey: KsFloodLatchRange
         requireLosForRangeCheck: true
       recheckPreconditions: true
       preconditions:
       - !type:KsFloodLatchedPrecondition
-        latched: false
+        invert: true
       - !type:KsFloodCorpsePrecondition
   - tasks:
     - !type:HTNCompoundTask
@@ -146,29 +144,26 @@
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodConvertibleWalls
-        key: FloodWallTarget
-        keyCoordinates: FloodWallCoordinates
+        key: KsFloodWallTarget
+        keyCoordinates: KsFloodWallCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: FloodWallCoordinates
+        targetKey: KsFloodWallCoordinates
         rangeKey: InteractRange
         requireLosForRangeCheck: false
     - !type:HTNPrimitiveTask
       operator: !type:KsFloodConvertWallOperator
-        targetKey: FloodWallTarget
-        replacement: KsFloodWall
-        windowReplacement: KsFloodWindow
-        reinforcedReplacement: KsFloodReinforcedWall
+        targetKey: KsFloodWallTarget
   # There is no way to the best one: ignore it for a while, so the next search finds another.
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodConvertibleWalls
-        key: FloodWallTarget
-        keyCoordinates: FloodWallCoordinates
+        key: KsFloodWallTarget
+        keyCoordinates: KsFloodWallCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:KsFloodIgnoreWallOperator
-        targetKey: FloodWallTarget
+        targetKey: KsFloodWallTarget
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound

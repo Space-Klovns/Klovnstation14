@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Queries.Considerations;
@@ -29,7 +30,12 @@ public sealed class KsFloodTargetQueryPartialTest : GameTest
             var preferred = considerations.OfType<KsPreferredTargetCon>().ToList();
 
             Assert.That(preferred, Has.Count.EqualTo(1), $"{queryId} gets it once.");
-            Assert.That(((BoolCurve)preferred[0].Curve).LowScore, Is.GreaterThan(0f), $"{queryId} must not veto.");
+            var lowScore = ((BoolCurve)preferred[0].Curve).LowScore;
+            Assert.That(lowScore, Is.GreaterThan(0f), $"{queryId} must not veto.");
+
+            // lowScore is 0.05^n for n other considerations, so its n-th root shifts if upstream adds or removes one.
+            Assert.That(Math.Pow(lowScore, 1.0 / (considerations.Count - 1)), Is.EqualTo(0.05).Within(0.001),
+                $"{queryId} has {considerations.Count - 1} other considerations, which lowScore's exponent must match.");
             Assert.That(considerations.OfType<TargetDistanceCon>(), Is.Not.Empty, $"{queryId} keeps upstream's.");
             Assert.That(considerations.OfType<TargetAccessibleCon>(), Is.Not.Empty, $"{queryId} keeps upstream's.");
         }

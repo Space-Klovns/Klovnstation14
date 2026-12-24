@@ -20,6 +20,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodCoordinationSystem _coordinationSystem = default!;
+    [Dependency] private KsFloodConversionSystem _conversionSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodInfectorSystem _infectorSystem = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
@@ -73,7 +74,7 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
         if (_coordinationSystem.TryGetAssignedCorpse(entity, out var assignedUid) &&
             _coordinationSystem.CanSeekCorpseFor(entity, assignedUid))
         {
-            _infectorSystem.TryLatch(entity, assignedUid);
+            TryLatchWithRoom(entity, assignedUid);
             return true;
         }
 
@@ -82,10 +83,14 @@ public sealed partial class KsFloodInfectorSeekSystem : EntitySystem
         _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.LatchRange, _corpseCandidates);
         foreach (var (corpseUid, _) in _corpseCandidates)
         {
-            if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && _infectorSystem.TryLatch(entity, corpseUid))
+            if (_coordinationSystem.CanSeekCorpseFor(entity, corpseUid) && TryLatchWithRoom(entity, corpseUid))
                 return true;
         }
 
         return false;
     }
+
+    // Seeking goes by the room the hive had at its last pass, which another infector may have taken since.
+    private bool TryLatchWithRoom(Entity<KsFloodInfectorComponent> entity, EntityUid corpseUid)
+        => _conversionSystem.CanConvert(corpseUid) && _infectorSystem.TryLatch(entity, corpseUid);
 }

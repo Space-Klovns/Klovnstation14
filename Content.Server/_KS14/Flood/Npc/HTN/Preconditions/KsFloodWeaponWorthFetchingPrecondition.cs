@@ -16,7 +16,7 @@ public sealed partial class KsFloodWeaponWorthFetchingPrecondition : HTNPrecondi
     /// Blackboard key holding the weapon.
     /// </summary>
     [DataField]
-    public string TargetKey = "FloodWeapon";
+    public string TargetKey = "KsFloodWeapon";
 
     public override bool IsMet(NPCBlackboard blackboard)
         => blackboard.TryGetValue<EntityUid>(TargetKey, out var weaponUid, _entityManager) &&

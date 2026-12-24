@@ -6,15 +6,15 @@
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: FloodGuardPosition
+        targetKey: KsFloodGuardPosition
         rangeKey: MovementRangeClose
         removeKeyOnFinish: false
       recheckPreconditions: true
       preconditions:
       - !type:KeyExistsPrecondition
-        key: FloodGuardPosition
+        key: KsFloodGuardPosition
       - !type:CoordinatesNotInRangePrecondition
-        targetKey: FloodGuardPosition
+        targetKey: KsFloodGuardPosition
         rangeKey: MovementRangeClose
   - tasks:
     - !type:HTNPrimitiveTask
@@ -23,7 +23,7 @@
       recheckPreconditions: true
       preconditions:
       - !type:CoordinatesInRangePrecondition
-        targetKey: FloodGuardPosition
+        targetKey: KsFloodGuardPosition
         rangeKey: MovementRangeClose
 
 # Both branches start the cooldown, so it is one roll per cooldown rather than one per plan.
@@ -44,20 +44,20 @@
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodWindows
-        key: FloodWindow
-        keyCoordinates: FloodWindowCoordinates
+        key: KsFloodWindow
+        keyCoordinates: KsFloodWindowCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
-        targetKey: FloodWindowCoordinates
+        targetKey: KsFloodWindowCoordinates
         rangeKey: MeleeRange
         removeKeyOnFinish: false
     - !type:HTNPrimitiveTask
       operator: !type:MeleeOperator
-        targetKey: FloodWindow
+        targetKey: KsFloodWindow
       recheckPreconditions: true
       preconditions:
       - !type:TargetInRangePrecondition
-        targetKey: FloodWindow
+        targetKey: KsFloodWindow
         rangeKey: MeleeRange
   - preconditions: # the moment passes
     - !type:CooldownPrecondition

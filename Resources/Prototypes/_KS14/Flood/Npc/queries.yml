@@ -58,19 +58,8 @@
 - type: utilityQuery
   id: KsFloodConvertibleWalls
   query:
-  - !type:ComponentQuery
-    components:
-    - type: WallReplacementMarker
-  - !type:ComponentQuery
-    components:
-    - type: ReinforcedWallReplacementMarker
-  # Windows. The consideration below picks out the ordinary ones.
-  - !type:ComponentQuery
-    components:
-    - type: DeltaPressure
+  - !type:KsFloodConvertibleWallsQuery
   considerations:
-  - !type:KsFloodWallCon
-    curve: !type:BoolCurve
   - !type:TargetDistanceCon
     curve: !type:PresetCurve
       preset: TargetDistance

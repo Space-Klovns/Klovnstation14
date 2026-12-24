@@ -10,8 +10,8 @@
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodWeapons
-        key: FloodWeapon
-        keyCoordinates: FloodWeaponCoordinates
+        key: KsFloodWeapon
+        keyCoordinates: KsFloodWeaponCoordinates
     - !type:HTNPrimitiveTask
       preconditions: # an order to attack comes first
       - !type:KeyNotExistsPrecondition
@@ -19,7 +19,7 @@
       - !type:KsFloodWeaponWorthFetchingPrecondition
       recheckPreconditions: true
       operator: !type:MoveToOperator
-        targetKey: FloodWeaponCoordinates
+        targetKey: KsFloodWeaponCoordinates
         rangeKey: InteractRange
         requireLosForRangeCheck: true
     - !type:HTNPrimitiveTask
@@ -35,8 +35,8 @@
     - !type:HTNPrimitiveTask
       operator: !type:UtilityOperator
         proto: KsFloodWeapons
-        key: FloodWeapon
-        keyCoordinates: FloodWeaponCoordinates
+        key: KsFloodWeapon
+        keyCoordinates: KsFloodWeaponCoordinates
     - !type:HTNPrimitiveTask
       operator: !type:KsFloodIgnoreWeaponOperator
 
@@ -60,13 +60,13 @@
       preconditions:
       - !type:TargetInRangePrecondition
         targetKey: Target
-        rangeKey: FloodGrenadeMinimum
+        rangeKey: KsFloodGrenadeMinimum
         invert: true
       - !type:KsTargetClearOfFriendliesPrecondition
-        rangeKey: FloodGrenadeClearance
+        rangeKey: KsFloodGrenadeClearance
       - !type:TargetInLOSPrecondition
         targetKey: Target
-        rangeKey: FloodGrenadeMaximum
+        rangeKey: KsFloodGrenadeMaximum
         opaqueKey: false # glass stops a grenade
       operator: !type:CooldownOperator
         id: KsFloodGrenadeThrow
@@ -87,12 +87,12 @@
       preconditions:
       - !type:TargetInRangePrecondition
         targetKey: Target
-        rangeKey: FloodGrenadeMinimum
+        rangeKey: KsFloodGrenadeMinimum
         invert: true
       - !type:KsTargetClearOfFriendliesPrecondition
-        rangeKey: FloodGrenadeClearance
+        rangeKey: KsFloodGrenadeClearance
       operator: !type:MoveToOperator
         targetKey: TargetCoordinates
-        rangeKey: FloodGrenadeRange
+        rangeKey: KsFloodGrenadeRange
         requireLosForRangeCheck: true
         removeKeyOnFinish: false

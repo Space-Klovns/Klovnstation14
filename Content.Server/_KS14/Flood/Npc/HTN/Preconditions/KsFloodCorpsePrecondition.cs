@@ -16,7 +16,7 @@ public sealed partial class KsFloodCorpsePrecondition : HTNPrecondition
     /// Blackboard key holding the corpse.
     /// </summary>
     [DataField]
-    public string TargetKey = "FloodCorpse";
+    public string TargetKey = "KsFloodCorpse";
 
     public override bool IsMet(NPCBlackboard blackboard)
         => blackboard.TryGetValue<EntityUid>(TargetKey, out var corpseUid, _entityManager) &&

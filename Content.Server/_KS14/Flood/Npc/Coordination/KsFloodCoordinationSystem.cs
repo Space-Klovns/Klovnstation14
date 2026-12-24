@@ -20,7 +20,9 @@ namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
 /// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector
-/// and a guard post for each idle fighter. The results are mirrored onto each blackboard, where HTN reads them.
+/// and a guard post for each idle fighter. The enemy and the post are mirrored onto each blackboard, where HTN reads
+/// them. A corpse is not: an infector's plan still searches around itself, ruling out bodies reserved for others, so
+/// one with no reservation can go for an unclaimed body beyond the assignment radius.
 /// </summary>
 public sealed partial class KsFloodCoordinationSystem : EntitySystem
 {
@@ -45,7 +47,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     /// <summary>
     /// Blackboard key for the post a guard holds.
     /// </summary>
-    public const string GuardPositionKey = "FloodGuardPosition";
+    public const string GuardPositionKey = "KsFloodGuardPosition";
 
     private TimeSpan _nextUpdate;
 
@@ -54,10 +56,13 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     private readonly List<(Entity<KsFloodAssignmentComponent> Entity, NPCBlackboard Board)> _corpseSeekers = new();
     private readonly Dictionary<EntityUid, int> _threatVotes = new();
     private readonly HashSet<EntityUid> _nearbyThreats = new();
-    
+
     // Corpse -> the infector it is reserved for. Rebuilt each pass.
     private readonly Dictionary<EntityUid, EntityUid> _corpseClaims = new();
 
+    // Whether the hive had room for another converted form at the last pass. Counting the hive again for every body and
+    // every infector's plan would be too slow.
+    private bool _hasRoom;
 
     // Gathered once per pass: looking around each form would also go through every carpet tile of a nest.
     private readonly List<EntityUid> _corpses = new();
@@ -85,6 +90,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _corpseClaims.Clear();
         _guardSlots.Clear();
         _guardCounts.Clear();
+        _hasRoom = _hiveSystem.CanSpawn(infectors: false);
 
         GatherForms();
         GatherCorpses();
@@ -151,7 +157,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         var query = EntityQueryEnumerator<MobStateComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (_infectorSystem.IsAvailableBody(uid) && _conversionSystem.CanConvert(uid))
+            if (IsUsableBody(uid))
                 _corpses.Add(uid);
         }
     }

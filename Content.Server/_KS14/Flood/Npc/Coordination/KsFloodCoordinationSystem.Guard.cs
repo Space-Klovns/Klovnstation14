@@ -118,12 +118,11 @@ public sealed partial class KsFloodCoordinationSystem
                 continue;
 
             var tile = center + new Vector2i(x, y);
-            if (!IsUsablePost(entity, grid, anchorUid, tile))
-                continue;
-
             var offset = tile - here;
             var distance = (float)offset.X * offset.X + (float)offset.Y * offset.Y;
-            if (distance >= bestDistance)
+
+            // The distance first, as whether the post is usable takes two rays.
+            if (distance >= bestDistance || !IsUsablePost(entity, grid, anchorUid, tile))
                 continue;
 
             best = tile;

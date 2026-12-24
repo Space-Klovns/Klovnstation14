@@ -17,7 +17,7 @@ public sealed partial class KsFloodPickupOperator : HTNOperator
     /// Blackboard key holding the weapon to pick up.
     /// </summary>
     [DataField]
-    public string TargetKey = "FloodWeapon";
+    public string TargetKey = "KsFloodWeapon";
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {

@@ -29,7 +29,13 @@ public sealed partial class KsFloodConversionSystem : EntitySystem
     /// Whether the hive has room for what a host would turn into. There is always room for a player.
     /// </summary>
     public bool CanConvert(EntityUid hostUid)
-        => _mindSystem.TryGetMind(hostUid, out _, out _) || _hiveSystem.CanSpawn(infectors: false);
+        => IsExemptFromCap(hostUid) || _hiveSystem.CanSpawn(infectors: false);
+
+    /// <summary>
+    /// Whether a host may be converted even when the hive is full, as it has a player's mind.
+    /// </summary>
+    public bool IsExemptFromCap(EntityUid hostUid)
+        => _mindSystem.TryGetMind(hostUid, out _, out _);
 
     /// <summary>
     /// Replaces a host with the form its body makes, and uses up one infector.
