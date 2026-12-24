@@ -165,6 +165,28 @@ public sealed class KsNetworkedProjectilePredictionTest : InteractionTest
     }
 
     /// <summary>
+    ///     A shooter sees each hit's impact once, whoever predicted it: one their client asked for plays it itself, and one
+    ///         only the server made (an action, a trap), which their client knows nothing of, is sent it.
+    /// </summary>
+    [Test]
+    public async Task ShooterSeesEachImpactOnce()
+    {
+        var (gunNetEntity, targetUid, dartUids, shooterPosition) = await SetUpShot(0f);
+
+        await RequestShot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+        Assert.That(await CountImpactEffects(dartUids[0], targetUid), Is.EqualTo(1), "impacts shown of a shot the client asked for");
+
+        await ShootOnServer(gunNetEntity, dartUids[1], SPlayer, shooterPosition);
+        Assert.That(await CountImpactEffects(dartUids[1], targetUid), Is.EqualTo(1), "impacts shown of a shot only the server made");
+
+        // Asked for by the client the last time, which says nothing about this time.
+        await Detach(dartUids[0]);
+        await ShootOnServer(gunNetEntity, dartUids[0], SPlayer, shooterPosition);
+        Assert.That(await CountImpactEffects(dartUids[0], targetUid), Is.EqualTo(1),
+            "impacts shown of a shot only the server made, of a dart the client had shot before");
+    }
+
+    /// <summary>
     ///     A client predicts a dart only while it is its own shot: once it is someone else's, it would run ahead of
     ///         where the server has it.
     /// </summary>
