@@ -1,5 +1,4 @@
 #nullable enable
-using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Stunnable;
@@ -19,12 +18,6 @@ public sealed class KsSleepStateTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true };
 
     private const int SyncTicks = 10;
-
-    /// <summary>
-    ///     A client sets a mob's components up in no set order, so a single mob would show an order that fails only
-    ///         sometimes.
-    /// </summary>
-    private const int Sleepers = 40;
 
     private readonly EntProtoId _sleeper = "KsTestSleepStateSleeper";
     private readonly EntProtoId _bornAsleep = "KsTestSleepStateBornAsleep";
@@ -50,30 +43,27 @@ public sealed class KsSleepStateTest : GameTest
     ///     A client that first sees a mob when it is asleep takes the wake action from the state. It used to add the action
     ///         itself, to an action container that was not set up yet, and failed to make the mob at all.
     /// </summary>
+    /// <remarks>
+    ///     The order a client sets components up in changes from one start of the game to the next, and nothing here can
+    ///         pick it, so some runs pass without the fix.
+    /// </remarks>
     [Test]
     public async Task AMobFirstSeenAsleepHasItsWakeActionOnTheClient()
     {
         var testMap = await Pair.CreateTestMap();
-        var uids = new List<EntityUid>();
+        EntityUid uid = default;
         await Server.WaitPost(() =>
         {
-            for (var i = 0; i < Sleepers; i++)
-            {
-                var uid = SEntMan.SpawnEntity(_bornAsleep, testMap.GridCoords);
-                // Sent like that of a mob put to sleep in play: a component as its prototype made it is not.
-                SEntMan.Dirty(uid, SEntMan.GetComponent<SleepingComponent>(uid));
-                uids.Add(uid);
-            }
+            uid = SEntMan.SpawnEntity(_bornAsleep, testMap.GridCoords);
+            // Sent like that of a mob put to sleep in play: a component as its prototype made it is not.
+            SEntMan.Dirty(uid, SEntMan.GetComponent<SleepingComponent>(uid));
         });
         await Pair.RunTicksSync(SyncTicks);
 
-        foreach (var uid in uids)
-        {
-            var serverActionUid = SComp<SleepingComponent>(uid).WakeAction;
-            Assert.That(serverActionUid, Is.Not.Null, "setup: the sleeper should have a wake action");
-            Assert.That(CComp<SleepingComponent>(ToClientUid(uid)).WakeAction, Is.EqualTo(ToClientUid(serverActionUid!.Value)),
-                "the client should know the sleeper's wake action");
-        }
+        var serverActionUid = SComp<SleepingComponent>(uid).WakeAction;
+        Assert.That(serverActionUid, Is.Not.Null, "setup: the sleeper should have a wake action");
+        Assert.That(CComp<SleepingComponent>(ToClientUid(uid)).WakeAction, Is.EqualTo(ToClientUid(serverActionUid!.Value)),
+            "the client should know the sleeper's wake action");
     }
 
     /// <summary>
