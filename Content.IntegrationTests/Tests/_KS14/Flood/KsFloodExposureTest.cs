@@ -34,16 +34,25 @@ public sealed class KsFloodExposureTest : GameTest
     private static readonly EntProtoId ScoutView = "KsFloodScout";
     private static readonly EntProtoId RallyMarker = "KsFloodRallyMarker";
     private static readonly EntProtoId AttackMarker = "KsFloodAttackMarker";
-    private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Body = "KsFloodCombat";
 
-    // Only exists in the test prototypes below.
+    // Only exist in the test prototypes below.
+    private readonly EntProtoId _growth = "KsTestFloodExposureGrowth";
     private readonly EntProtoId _control = "KsTestFloodExposureControl";
 
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
   id: KsTestFloodExposureControl
+
+# Gives birth long after any case is over, so its countdown is running throughout.
+- type: entity
+  parent: KsFloodGrowth
+  id: KsTestFloodExposureGrowth
+  components:
+  - type: KsFloodGrowth
+    spawnInterval: 600
+    warningTime: 10
 ";
 
     private EntityCoordinates _center;
@@ -78,6 +87,13 @@ public sealed class KsFloodExposureTest : GameTest
                 hidden[prototype] = SEntMan.GetNetEntity(SSpawnAtPosition(prototype, _center));
         });
         await Pair.RunTicksSync(10);
+
+        // One that had already gone would pass for one that was never sent.
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var (prototype, netEntity) in hidden)
+                Assert.That(SEntMan.EntityExists(SEntMan.GetEntity(netEntity)), Is.True, $"precondition: {prototype} is still there");
+        });
 
         await Client.WaitAssertion(() =>
         {
@@ -141,7 +157,7 @@ public sealed class KsFloodExposureTest : GameTest
     {
         await SetUpViewer(Human);
         EntityUid growthUid = default;
-        await Server.WaitPost(() => growthUid = SSpawnAtPosition(Growth, _center));
+        await Server.WaitPost(() => growthUid = SSpawnAtPosition(_growth, _center));
         await Pair.RunTicksSync(10);
 
         var growthNetEntity = SEntMan.GetNetEntity(growthUid);
