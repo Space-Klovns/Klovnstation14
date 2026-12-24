@@ -86,7 +86,7 @@
         true
       NavInteract: !type:Bool
         true
-      # Must stay below KsFloodInfector's latchRange and KsFloodInfectorSeek's corpseSearchRange.
+      # Must stay below KsFloodInfector's latchRange.
       FloodLatchRange: !type:Single
         1.25
       FloodEnemyReach: !type:Single # an enemy this close comes before a corpse

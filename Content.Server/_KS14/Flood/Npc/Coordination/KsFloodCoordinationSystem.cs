@@ -20,7 +20,9 @@ namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
 /// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector
-/// and a guard post for each idle fighter. The results are mirrored onto each blackboard, where HTN reads them.
+/// and a guard post for each idle fighter. The enemy and the post are mirrored onto each blackboard, where HTN reads
+/// them. A corpse is not: an infector's plan still searches around itself, ruling out bodies reserved for others, so
+/// one with no reservation can go for an unclaimed body beyond the assignment radius.
 /// </summary>
 public sealed partial class KsFloodCoordinationSystem : EntitySystem
 {
