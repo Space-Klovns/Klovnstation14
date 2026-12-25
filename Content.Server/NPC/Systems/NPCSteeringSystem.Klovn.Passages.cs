@@ -95,8 +95,8 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>
-    ///     <paramref name="direction"/>, or the way round if a portal's doorway other than the one it is making for is in it.
-    ///         The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
+    ///     <paramref name="direction"/>, or the way round if a portal's doorway to another map, other than the one it is making for,
+    ///         is in it. The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
     ///         would walk back into it, over and over.
     /// </summary>
     private Vector2 KsRoundDoorways(EntityUid uid, Vector2 worldPosition, Vector2 direction)
