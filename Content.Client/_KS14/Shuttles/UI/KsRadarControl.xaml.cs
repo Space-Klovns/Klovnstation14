@@ -984,7 +984,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         foreach (var (intelId, value) in contact.Intel)
         {
             if (_protoManager.TryIndex(intelId, out var proto) && KsReadoutDetail >= proto.Detail)
-                lines.Add(($"{Loc.GetString(proto.Label)}: {value.Format(_localizationManager)}", 0.6f, KsHud.ReadoutDetailAlpha));
+                lines.Add(($"{Loc.GetString(proto.Label)}: {KsReadoutText(value)}", 0.6f, KsHud.ReadoutDetailAlpha));
         }
 
         if (lines.Count == 0)
@@ -1091,6 +1091,12 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         }
     }
 
+    /// <summary>An intel readout as this client reads it.</summary>
+    internal string KsReadoutText(KsIntelReadout readout) => readout.Format(_localizationManager);
+
+    /// <summary>A sensor's name as this client reads it.</summary>
+    internal string KsSensorNameText(KsSensorName sensorName) => sensorName.Format(_protoManager, _contentLocalizationManager);
+
     /// <summary>
     ///     The full roster, not only detected lines: labels are a fixed panel, so an
     ///         unresolved quantity reads as a dimmed blank slot instead of dropping its
@@ -1116,7 +1122,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 {
                     if (intelId.Id == proto.ID)
                     {
-                        value = v.Format(_localizationManager);
+                        value = KsReadoutText(v);
                         break;
                     }
                 }
@@ -1196,7 +1202,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         foreach (var source in best.Sources)
         {
-            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", source.SensorName.Format(_protoManager, _contentLocalizationManager)), ("grid", source.SourceGridName ?? _ksUnknownText));
+            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", KsSensorNameText(source.SensorName)), ("grid", source.SourceGridName ?? _ksUnknownText));
             if (source.Hops > 0)
                 line += " " + Loc.GetString("ks-sensor-contact-hops", ("hops", source.Hops));
 

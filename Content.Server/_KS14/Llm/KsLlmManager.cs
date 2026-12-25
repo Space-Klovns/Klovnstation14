@@ -416,7 +416,9 @@ public sealed partial class KsLlmManager
         }
         catch (Exception exception)
         {
-            _sawmill.Warning($"Handling a completion threw: {exception}");
+            // Those two are what a broken answer throws. Anything else is a bug here, and tests fail on error logs.
+            var logLevel = exception is JsonException or InvalidOperationException ? LogLevel.Warning : LogLevel.Error;
+            _sawmill.Log(logLevel, $"Handling a completion threw: {exception}");
             if (_activeTurn == turn)
                 FailTurn(turn);
         }
@@ -607,10 +609,16 @@ public sealed partial class KsLlmManager
         }
 
         // Drops a request still out, which would otherwise keep the backend busy while the next turn's time runs.
-        turn.CancellationTokenSource.Cancel();
-        turn.CancellationTokenSource.Dispose();
-
-        InvokeOnComplete(turn.Request, result);
+        try
+        {
+            turn.CancellationTokenSource.Cancel();
+        }
+        finally
+        {
+            // Cancel rethrows whatever a registered callback threw: the turn's owner is still told it ended.
+            turn.CancellationTokenSource.Dispose();
+            InvokeOnComplete(turn.Request, result);
+        }
     }
 
     private void FailAllTurns()
