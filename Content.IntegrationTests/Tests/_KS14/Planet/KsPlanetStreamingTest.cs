@@ -427,4 +427,48 @@ public sealed class KsPlanetStreamingTest : GameTest
             }
         });
     }
+
+    /// <summary>
+    ///     Chunks that were in but not yet filled when the round starts are filled there and then.
+    /// </summary>
+    [Test]
+    public async Task RoundStartFinishesHalfFilledChunks()
+    {
+        var server = Pair.Server;
+        // Next to no time to spend, so that chunks come in faster than they are filled.
+        await OverrideCVar(Side.Server, KsCCVars.PlanetStreamBudget, 0f);
+        var mapSystem = server.System<SharedMapSystem>();
+        EntityUid planet = default;
+        var mapId = MapId.Nullspace;
+
+        await server.WaitPost(() =>
+        {
+            planet = mapSystem.CreateMap(out mapId, runMapInit: false);
+            // Tile 0, 0 is the station's, which is kept clear.
+            server.System<KsPlanetSystem>().MakePlanet(planet, "KsTestPlanetSolid", seed: 4, footprints: [new Box2i(0, 0, 1, 1)]);
+        });
+
+        var unfilled = new List<Vector2i>();
+
+        for (var tick = 0; tick < 600 && unfilled.Count == 0; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await server.WaitPost(() =>
+            {
+                unfilled.AddRange(from x in Enumerable.Range(-64, 128)
+                    from y in Enumerable.Range(-64, 128)
+                    let tile = new Vector2i(x, y)
+                    where tile != Vector2i.Zero && HasTile(planet, tile) && !HasBoulder(planet, tile)
+                    select tile);
+
+                if (unfilled.Count == 0)
+                    return;
+
+                mapSystem.InitializeMap(mapId);
+                Assert.That(unfilled.Where(tile => !HasBoulder(planet, tile)), Is.Empty, "the round starts with every chunk filled");
+            });
+        }
+
+        Assert.That(unfilled, Is.Not.Empty, "the control: some chunk was in but not filled before the round");
+    }
 }
