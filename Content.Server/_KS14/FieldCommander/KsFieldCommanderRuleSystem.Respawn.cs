@@ -68,14 +68,13 @@ public sealed partial class KsFieldCommanderRuleSystem
     [SubscribeLocalEvent]
     private void OnCanGhostRespawn(ref KsCanGhostRespawnEvent args)
     {
-        var curTime = _gameTiming.CurTime;
         var query = EntityQueryEnumerator<KsFieldCommanderRespawnWindowComponent, KsFieldCommanderRuleComponent, ActiveGameRuleComponent>();
         while (query.MoveNext(out var windowComponent, out var ruleComponent, out _))
         {
             if (windowComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
-            if (!IsRespawnWindowOpen(windowComponent, ruleComponent, curTime, out var opensAt))
+            if (!IsRespawnWindowOpen(windowComponent, ruleComponent, GetCommanderTime(ruleComponent), out var opensAt))
                 args.Deny(windowComponent.Reason, opensAt);
         }
     }
@@ -88,27 +87,30 @@ public sealed partial class KsFieldCommanderRuleSystem
     }
 
     /// <summary>
-    ///     Whether the respawn window before the next wave is open now; if not, <paramref name="opensAt"/> is when it
+    ///     Whether the respawn window before the next wave is open at <paramref name="commanderTime"/>, which stands
+    ///         still while the commander is paused, and the window with it; if it is not open, <paramref name="opensAt"/> is when it
     ///         will, or null if that can't be told. With no wave scheduled, open only if
     ///         <see cref="KsFieldCommanderRespawnWindowComponent.OpenWhileNoWaveScheduled"/>.
     /// </summary>
     private static bool IsRespawnWindowOpen(
         KsFieldCommanderRespawnWindowComponent windowComponent,
         KsFieldCommanderRuleComponent ruleComponent,
-        TimeSpan curTime,
+        TimeSpan commanderTime,
         out TimeSpan? opensAt)
     {
         opensAt = null;
 
-        // A stopped clock (no wave scheduled, or a paused timeline) gives no time to wait for.
         if (ruleComponent.NextWaveTime == TimeSpan.MaxValue)
             return windowComponent.OpenWhileNoWaveScheduled;
 
         var windowOpens = ruleComponent.NextWaveTime - windowComponent.Window;
-        if (curTime >= windowOpens)
+        if (commanderTime >= windowOpens)
             return true;
 
-        opensAt = windowOpens;
+        // A stopped clock gives no time to wait for.
+        if (ruleComponent.PausedAt == null)
+            opensAt = windowOpens;
+
         return false;
     }
 

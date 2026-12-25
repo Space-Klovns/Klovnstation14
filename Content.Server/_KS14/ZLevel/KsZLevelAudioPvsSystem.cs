@@ -48,6 +48,8 @@ public sealed partial class KsZLevelAudioPvsSystem : EntitySystem
     /// </remarks>
     private readonly Dictionary<MapId, List<(ICommonSession Session, Vector2 Position)>> _listenersUnder = [];
 
+    private readonly List<ICommonSession> _leavingSessions = [];
+
     public override void Initialize()
     {
         base.Initialize();
@@ -64,18 +66,67 @@ public sealed partial class KsZLevelAudioPvsSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (_maximumLevels <= 0)
-            return;
-
         GatherListeners();
+        TakeBackOverrides();
+        GiveOverrides();
+    }
 
+    /// <summary>
+    ///     Stops sending sounds to whoever no longer listens from under them. Most are deleted long before that, but
+    ///         a loop lasts all round, and would drag its parents along to a player who left the stack long ago.
+    /// </summary>
+    private void TakeBackOverrides()
+    {
+        var query = AllEntityQuery<KsZLevelLeakedAudioComponent, TransformComponent>();
+        while (query.MoveNext(out var audioUid, out var leakedComponent, out var transformComponent))
+        {
+            if (leakedComponent.Listeners.Count == 0)
+                continue;
+
+            var worldPosition = _transformSystem.GetWorldPosition(transformComponent);
+            _listenersUnder.TryGetValue(transformComponent.MapID, out var listeners);
+
+            _leavingSessions.Clear();
+            foreach (var session in leakedComponent.Listeners)
+            {
+                if (!IsHeardBy(session, worldPosition, listeners))
+                    _leavingSessions.Add(session);
+            }
+
+            foreach (var session in _leavingSessions)
+            {
+                leakedComponent.Listeners.Remove(session);
+                _pvsOverrideSystem.RemoveSessionOverride(audioUid, session);
+            }
+        }
+    }
+
+    private bool IsHeardBy(ICommonSession session, Vector2 worldPosition, List<(ICommonSession Session, Vector2 Position)>? listeners)
+    {
+        if (listeners == null)
+            return false;
+
+        foreach (var (listeningSession, listenerPosition) in listeners)
+        {
+            if (listeningSession == session)
+                return (listenerPosition - worldPosition).Length() <= _sendRange;
+        }
+
+        return false;
+    }
+
+    private void GiveOverrides()
+    {
         if (_listenersUnder.Count == 0)
             return;
 
         var query = AllEntityQuery<AudioComponent, TransformComponent>();
-        while (query.MoveNext(out var audioUid, out _, out var transformComponent))
+        while (query.MoveNext(out var audioUid, out var audioComponent, out var transformComponent))
         {
+            // A filtered sound already has an override for each of its recipients, which is not this system's to
+            //      take back, and is not meant for anyone else.
             if (transformComponent.MapID == MapId.Nullspace ||
+                audioComponent.IncludedEntities != null ||
                 !_listenersUnder.TryGetValue(transformComponent.MapID, out var listeners))
             {
                 continue;
@@ -88,9 +139,9 @@ public sealed partial class KsZLevelAudioPvsSystem : EntitySystem
                 if ((listenerPosition - worldPosition).Length() > _sendRange)
                     continue;
 
-                // A set add, so repeating it every tick for the life of the sound costs nothing. The engine
-                //      drops the entry itself when the sound entity is deleted.
-                _pvsOverrideSystem.AddSessionOverride(audioUid, session);
+                // The engine drops the entry itself when the sound entity is deleted.
+                if (EnsureComp<KsZLevelLeakedAudioComponent>(audioUid).Listeners.Add(session))
+                    _pvsOverrideSystem.AddSessionOverride(audioUid, session);
             }
         }
     }

@@ -3,6 +3,8 @@ using Content.Shared.Maps;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
 using Robust.Shared.Audio;
+using Robust.Shared.Network;
+using Robust.Shared.Player;
 
 namespace Content.Shared.Movement.Systems;
 
@@ -11,6 +13,9 @@ namespace Content.Shared.Movement.Systems;
 //      in TryGetSound; it is only split out here so it can be reached without walking anywhere first.
 public abstract partial class SharedMoverController
 {
+    [Dependency] private INetManager _netManager = default!;
+    [Dependency] private ISharedPlayerManager _playerManager = default!;
+
     /// <summary>
     ///     Resolves the footstep sound an entity would make standing exactly where it is.
     /// </summary>
@@ -65,7 +70,7 @@ public abstract partial class SharedMoverController
     ///         <see cref="InputMoverComponent.SprintingSoundModifier"/> are for an ordinary step.
     /// </param>
     /// <param name="tileDefinition">The tile being stood on, if the caller already has it.</param>
-    /// <returns>Whether a footstep was played.</returns>
+    /// <returns>Whether a footstep was played here; on a client, only for the local player's own.</returns>
     public bool TryPlayFootstep(
         Entity<TransformComponent?, MobMoverComponent?> entity,
         float volumeModifier = InputMoverComponent.WalkingSoundModifier,
@@ -86,8 +91,14 @@ public abstract partial class SharedMoverController
         // As with an ordinary step, a relay target's sound is predicted for whoever is driving it - the mech,
         //      not the pilot, is what makes the noise, but the pilot is the one predicting it.
         RelayTargetQuery.TryComp(entity.Owner, out var relayTargetComponent);
+        var predictingUid = relayTargetComponent?.Source ?? entity.Owner;
 
-        _audio.PlayPredicted(sound, entity.Owner, relayTargetComponent?.Source ?? entity.Owner, audioParams);
+        // The server sends its copy to everyone but the one predicting, and PlayPredicted plays on any client that
+        //      calls it: a bystander's client simulating this step too would hear it twice.
+        if (_netManager.IsClient && predictingUid != _playerManager.LocalEntity)
+            return false;
+
+        _audio.PlayPredicted(sound, entity.Owner, predictingUid, audioParams);
         return true;
     }
 }
