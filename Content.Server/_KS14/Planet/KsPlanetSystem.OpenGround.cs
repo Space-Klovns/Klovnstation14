@@ -84,18 +84,30 @@ public sealed partial class KsPlanetSystem
         if (!Resolve(planet, ref planet.Comp, false) || planet.Comp.Terrain is not { } terrain)
             return;
 
-        for (var y = area.Bottom; y < area.Top; y += KsPlanetRegion.Size / 2)
+        if (area.Width <= 0 || area.Height <= 0)
+            return;
+
+        var first = RegionCornerOf(terrain, area.BottomLeft);
+
+        for (var y = first.Y; y < area.Top; y += KsPlanetRegion.Size)
         {
-            for (var x = area.Left; x < area.Right; x += KsPlanetRegion.Size / 2)
+            for (var x = first.X; x < area.Right; x += KsPlanetRegion.Size)
             {
                 EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(x, y));
             }
-
-            EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(area.Right - 1, y));
         }
+    }
 
-        EnsureRegionAt((planet, planet.Comp), terrain, new Vector2i(area.Left, area.Top - 1));
-        EnsureRegionAt((planet, planet.Comp), terrain, area.TopRight - Vector2i.One);
+    /// <summary>
+    ///     The south-west tile of the region a tile is in, past the planet's edges too.
+    /// </summary>
+    private static Vector2i RegionCornerOf(KsPlanetTerrain terrain, Vector2i tile)
+    {
+        var offset = tile - terrain.Origin;
+
+        return tile - new Vector2i(
+            KsPlanetWrap.Mod(offset.X, KsPlanetRegion.Size),
+            KsPlanetWrap.Mod(offset.Y, KsPlanetRegion.Size));
     }
 
     private void EnsureRegionAt(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain terrain, Vector2i tile)
