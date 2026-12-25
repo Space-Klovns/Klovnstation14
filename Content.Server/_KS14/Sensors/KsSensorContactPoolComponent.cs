@@ -25,15 +25,6 @@ public sealed partial class KsSensorContactPoolComponent : Component
     public bool Changed;
 
     /// <summary>
-    ///     The next emitter designation number this pool hands out ("E-004"). Persistent
-    ///         rather than derived from <see cref="Contacts"/>: records are pruned when
-    ///         target grids die, so the contact count is not monotonic and reusing a dead
-    ///         emitter's number would relabel history on every linked console.
-    /// </summary>
-    [ViewVariables]
-    public int NextDesignation = 1;
-
-    /// <summary>
     ///     The grid's emission log, oldest first, capped by the emission-log CVar. Fed by
     ///         this pool's own contact transitions (an emitter-class track appearing or
     ///         going silent) and the grid's own jam state edges, never by the global

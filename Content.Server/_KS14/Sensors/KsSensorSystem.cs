@@ -7,6 +7,7 @@ using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
+using Content.Shared.GameTicking;
 using Content.Shared.Maps;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
@@ -125,6 +126,13 @@ public sealed partial class KsSensorSystem : EntitySystem
     private readonly Dictionary<EntityUid, (List<Vector2>? World, bool Emitting)> _fanCache = new();
 
     /// <summary>
+    ///     The next emitter designation number ("E-004"). One counter for every pool, so two grids that each
+    ///         heard a different emitter never give both the same label, which a datalink would then put side by
+    ///         side on one console. It only goes up: a number a dead emitter had would relabel history.
+    /// </summary>
+    private int _nextDesignation = 1;
+
+    /// <summary>
     ///     Scratch, rebuilt each expiry pass: every operational sensor grouped by
     ///         the grid it rides, so a grid's memory ghosts can be tested against
     ///         its own sensors' current view (the "look and it's gone" prune).
@@ -234,6 +242,12 @@ public sealed partial class KsSensorSystem : EntitySystem
             status = "ks-sensor-examine-operational";
 
         args.PushMarkup(Loc.GetString(status));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent args)
+    {
+        _nextDesignation = 1;
     }
 
     public override void Update(float frameTime)
@@ -575,8 +589,8 @@ public sealed partial class KsSensorSystem : EntitySystem
         // for a zero-hop source, SourceGridNet IS the pool grid.
         if (record.Designation == null && IsEmitterClass(source.Type))
         {
-            record.Designation = $"E-{pool.NextDesignation:000}";
-            pool.NextDesignation++;
+            record.Designation = $"E-{_nextDesignation:000}";
+            _nextDesignation++;
             record.FirstSeen = source.LastSeen;
             record.DesignatedBy = source.SourceGridNet;
             pool.Changed = true;

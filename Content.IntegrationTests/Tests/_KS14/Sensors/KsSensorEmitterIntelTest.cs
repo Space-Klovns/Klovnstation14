@@ -337,6 +337,68 @@ public sealed class KsSensorEmitterIntelTest : GameTest
     }
 
     /// <summary>
+    ///     Two listeners that each heard a different emitter gave them different labels, so linking the
+    ///         listeners doesn't put one label on two emitters.
+    /// </summary>
+    [Test]
+    public async Task TestLinkedListenersDontShareALabelBetweenEmitters()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+
+        var map = await Pair.CreateTestMap();
+
+        var listenerUid = EntityUid.Invalid;
+        var allyUid = EntityUid.Invalid;
+        var emitterUid = EntityUid.Invalid;
+        var allyEmitterUid = EntityUid.Invalid;
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+
+            // Each emitter is within reach of its own listener only.
+            listenerUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            allyUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            emitterUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            allyEmitterUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            xformSystem.SetLocalPosition(emitterUid, new Vector2(0f, -120f));
+            xformSystem.SetLocalPosition(allyUid, new Vector2(0f, 600f));
+            xformSystem.SetLocalPosition(allyEmitterUid, new Vector2(0f, 720f));
+
+            entManager.SpawnEntity("KsIntelTestElint", new EntityCoordinates(listenerUid, new Vector2(0.5f, 0.5f)));
+            entManager.SpawnEntity("KsIntelTestElint", new EntityCoordinates(allyUid, new Vector2(0.5f, 0.5f)));
+            entManager.SpawnEntity("KsIntelTestRadar", new EntityCoordinates(emitterUid, new Vector2(0.5f, 0.5f)));
+            entManager.SpawnEntity("KsIntelTestRadar", new EntityCoordinates(allyEmitterUid, new Vector2(0.5f, 0.5f)));
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitPost(() =>
+        {
+            var pool = entManager.GetComponent<KsSensorContactPoolComponent>(listenerUid);
+            Assert.That(pool.Contacts.ContainsKey(emitterUid), "the listener should have heard its emitter");
+            Assert.That(pool.Contacts.ContainsKey(allyEmitterUid), Is.False, "and not the ally's, before the link");
+
+            entManager.SpawnEntity("KsIntelTestTx", new EntityCoordinates(allyUid, new Vector2(2.5f, 0.5f)));
+            entManager.SpawnEntity("KsIntelTestRx", new EntityCoordinates(listenerUid, new Vector2(2.5f, 0.5f)));
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitAssertion(() =>
+        {
+            var contacts = entManager.GetComponent<KsSensorContactPoolComponent>(listenerUid).Contacts;
+            Assert.That(contacts.ContainsKey(allyEmitterUid), "the link should have brought the ally's emitter");
+            Assert.That(contacts[allyEmitterUid].Designation, Is.Not.Null);
+            Assert.That(contacts[allyEmitterUid].Designation, Is.Not.EqualTo(contacts[emitterUid].Designation),
+                "two emitters got the same label on one console");
+        });
+    }
+
+    /// <summary>
     ///     ELINT reads the heard emission's identity back: band and pattern land on
     ///         the contact; a grid nobody heard emit carries neither.
     /// </summary>
