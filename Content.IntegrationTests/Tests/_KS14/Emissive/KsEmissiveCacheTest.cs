@@ -172,4 +172,54 @@ public sealed class KsEmissiveCacheTest : GameTest
             Assert.That(stamp, Is.Not.EqualTo(oldStamp), "an occluder moved");
         });
     }
+
+    /// <summary>
+    ///     An emitter on something that stands on the grid is placed by its place on the grid, not on its parent, and
+    ///         follows when only the parent moves.
+    /// </summary>
+    [Test]
+    public async Task AnEmitterOnACarrierIsPlacedInItsTreesFrame()
+    {
+        var map = await Pair.CreateTestMap();
+        var transformSystem = SEntMan.System<SharedTransformSystem>();
+
+        EntityUid carrier = default;
+        EntityUid emitter = default;
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            for (var x = 0; x < 5; x++)
+                mapSystem.SetTile(map.Grid, new Vector2i(x, 0), map.Tile.Tile);
+
+            carrier = SEntMan.SpawnEntity(null, map.GridCoords.Offset(new Vector2(2.5f, 0.5f)));
+            emitter = SSpawnAtPosition(_emitterPrototype, map.GridCoords.Offset(new Vector2(0.5f, 0.5f)));
+            transformSystem.SetCoordinates(emitter, new EntityCoordinates(carrier, new Vector2(0.25f, 0f)));
+        });
+        await Pair.RunTicksSync(15);
+
+        var overlay = Client.ResolveDependency<IOverlayManager>().GetOverlay<EmissiveOverlay>();
+        var clientEmitter = ToClientUid(emitter);
+        var now = TimeSpan.FromSeconds(10);
+
+        float DrawnX()
+        {
+            var cache = CEntMan.GetComponent<KsEmissiveCacheComponent>(clientEmitter);
+            overlay.UpdateLayers(new ComponentTreeEntry<EmissiveLayersComponent>
+                {
+                    Component = CEntMan.GetComponent<EmissiveLayersComponent>(clientEmitter),
+                    Transform = CEntMan.GetComponent<TransformComponent>(clientEmitter),
+                },
+                CEntMan.GetComponent<SpriteComponent>(clientEmitter),
+                cache,
+                default,
+                now);
+            return cache.Layers[0].LayerToGridMatrix.Translation.X;
+        }
+
+        await Client.WaitAssertion(() => Assert.That(DrawnX(), Is.EqualTo(2.75f).Within(0.01f)));
+
+        await Server.WaitPost(() => transformSystem.SetCoordinates(carrier, map.GridCoords.Offset(new Vector2(3.5f, 0.5f))));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(DrawnX(), Is.EqualTo(3.75f).Within(0.01f), "only the carrier moved"));
+    }
 }
