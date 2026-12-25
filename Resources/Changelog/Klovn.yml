@@ -3897,3 +3897,21 @@ Entries:
         world in memory.
   id: 323
   time: '2026-12-25T16:12:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Pneumatic hammers and other gas pistons now hurt and throw people
+        standing in their way, in the right direction even on a turned ship.
+    - type: Fix
+      message: >-
+        NPCs no longer walk into portals they don't mean to use, or get stuck
+        going back and forth through one.
+    - type: Fix
+      message: NPCs no longer dive into fire, explosions or holes.
+    - type: Fix
+      message: >-
+        NPCs no longer keep teammates off cover they aren't going to use, and no
+        longer stall when a teammate takes their spot first.
+  id: 324
+  time: '2026-12-25T17:33:00.0000000+00:00'
