@@ -3925,3 +3925,19 @@ Entries:
       message: Flood infectors can travel through the station's vents and pipes.
   id: 325
   time: '2026-12-25T18:38:11.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Ore receivers no longer lose small shares of ore, and start again by
+        themselves after a pause.
+    - type: Fix
+      message: Different emitters no longer share a label on linked sensor consoles.
+    - type: Fix
+      message: Sensor readouts and sensor names now follow your language.
+    - type: Fix
+      message: Very long ships flying alongside are now picked up by sensors.
+    - type: Fix
+      message: The fax LLM no longer gets stuck after one bad answer.
+  id: 326
+  time: '2026-12-25T19:07:28.0000000+00:00'
