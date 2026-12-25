@@ -100,7 +100,10 @@ camping, retreat, and advance - not three separate C# classes. Its `Plan()` runs
 
 The claim is made when the task runs (`Update`), not while planning: most plans never run. Squadmates
 plan side by side, so the first to run has the spot; another that picked the very same one (or, with
-`ExclusiveClaims`, one within its clearance radius) fails there and plans again, knowing of the claim.
+`ExclusiveClaims`, one within its clearance radius) plans again at once, knowing of the claim. Its lost
+plan is dropped before any of it runs (`IKsContestedOperator`), or, if the spot goes while the tasks
+before this one are running, fails at this one. Only an NPC that has the spot turns another away, so two
+can't keep turning each other away.
 It lasts until the plan ends, so for the walk and the stay. If the walk outlives the plan
 (`shutdownState: Never`), the claim lasts as long as the NPC is still being steered to that spot.
 

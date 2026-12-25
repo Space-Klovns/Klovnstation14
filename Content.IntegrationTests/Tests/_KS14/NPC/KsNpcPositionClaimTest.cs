@@ -5,15 +5,19 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
+using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using NUnit.Framework;
+using Robust.Shared.CPUJob.JobQueues;
+using Robust.Shared.CPUJob.JobQueues.Queues;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 
@@ -29,6 +33,8 @@ public sealed class KsNpcPositionClaimTest : GameTest
 
     private const string Walker = "KsPositionClaimTestWalker";
     private const string BackgroundWalker = "KsPositionClaimTestBackgroundWalker";
+    private const string PatientWalker = "KsPositionClaimTestPatientWalker";
+    private const string PlansStartedMeter = "KsPositionClaimTestPlansStarted";
     private const string PostKey = "KsPositionClaimTestPost";
     private const float ExclusiveRadius = 3f;
 
@@ -37,12 +43,18 @@ public sealed class KsNpcPositionClaimTest : GameTest
     private static readonly Vector2 Post = new(9.5f, 0.5f);
 
     /// <summary>
-    ///     A walk to the free spot nearest the post: one that is the plan's last task, and one that outlives the plan.
+    ///     A walk to the free spot nearest the post, counting the plans that got to start: one that is the plan's last task,
+    ///         one that outlives the plan, and one by an NPC that never replans unless it is asked to.
     /// </summary>
     [TestPrototypes]
-    private static readonly string Prototypes = Walk(Walker, "TaskFinished") + Walk(BackgroundWalker, "Never");
+    private static readonly string Prototypes = @$"
+- type: npcMeter
+  id: {PlansStartedMeter}
+  max: 100
+  decayPerSecond: 0
+" + Walk(Walker, "TaskFinished") + Walk(BackgroundWalker, "Never") + Walk(PatientWalker, "TaskFinished", planCooldown: 100000);
 
-    private static string Walk(string id, string shutdownState)
+    private static string Walk(string id, string shutdownState, float planCooldown = 0.45f)
     {
         return @$"
 - type: htnCompound
@@ -52,6 +64,10 @@ public sealed class KsNpcPositionClaimTest : GameTest
     - !type:KeyExistsPrecondition
       key: {PostKey}
     tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:AddMeterOperator
+        meter: {PlansStartedMeter}
+        amount: 1
     - !type:HTNPrimitiveTask
       operator: !type:TacticalPositionOperator
         referenceCoordinatesKey: {PostKey}
@@ -75,6 +91,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
   - type: MovementSpeedModifier
   - type: HTN
     enabled: false
+    planCooldown: {planCooldown}
     rootTask:
       task: {id}Root
 ";
@@ -126,40 +143,74 @@ public sealed class KsNpcPositionClaimTest : GameTest
     }
 
     /// <summary>
-    ///     Two that plan side by side both pick the spot nearest the post. Only one gets it: the other goes no nearer to it
-    ///         than the clearance radius.
+    ///     Two that plan side by side both pick the spot nearest the post. Only the first to run gets it.
     /// </summary>
     [Test]
     public async Task TestTwoPlanningTogetherDoNotShareASpot()
     {
         var (entManager, gridUid) = await SetUpGrid();
         var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
-        var firstUid = await SpawnWalker(entManager, Walker, gridUid, 0, -1);
-        var secondUid = await SpawnWalker(entManager, Walker, gridUid, 0, 1);
-
-        for (var tick = 0; tick < 300; tick++)
+        var tacticalPositionOperator = new TacticalPositionOperator
         {
-            await Pair.RunTicksSync(1);
-            var bothWalking = false;
+            ReferenceCoordinatesKey = PostKey,
+            ClaimClearanceRadius = ExclusiveRadius,
+            ExclusiveClaims = true,
+        };
 
-            await Server.WaitAssertion(() =>
-            {
-                if (!entManager.TryGetComponent<NPCSteeringComponent>(firstUid, out var firstSteeringComponent) ||
-                    !entManager.TryGetComponent<NPCSteeringComponent>(secondUid, out var secondSteeringComponent))
-                    return;
+        var first = await PlanFor(entManager, tacticalPositionOperator, gridUid, 0, -1);
+        var second = await PlanFor(entManager, tacticalPositionOperator, gridUid, 0, 1);
 
-                bothWalking = true;
-                Assert.That(claimSystem.TryGetClaim(firstUid, out _) && claimSystem.TryGetClaim(secondUid, out _), "both should have claimed a spot");
-                Assert.That((firstSteeringComponent.Coordinates.Position - secondSteeringComponent.Coordinates.Position).Length(),
-                    Is.GreaterThanOrEqualTo(ExclusiveRadius),
-                    "one of them should have been turned away from the other's spot");
-            });
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(second.GetValue<EntityCoordinates>(tacticalPositionOperator.KeyCoordinates),
+                Is.EqualTo(first.GetValue<EntityCoordinates>(tacticalPositionOperator.KeyCoordinates)), "the test needs both to pick the same spot");
 
-            if (bothWalking)
-                return;
-        }
+            Assert.That(tacticalPositionOperator.Update(first, 0f), Is.EqualTo(HTNOperatorStatus.Finished), "the first should have the spot");
+            Assert.That(tacticalPositionOperator.Update(second, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "the second should be turned away");
 
-        Assert.Fail("they never both set off");
+            Assert.That(claimSystem.TryGetClaim(first.GetValue<EntityUid>(NPCBlackboard.Owner), out _), "the first should have claimed it");
+            Assert.That(claimSystem.TryGetClaim(second.GetValue<EntityUid>(NPCBlackboard.Owner), out _), Is.False, "the second should have no claim");
+        });
+    }
+
+    /// <summary>
+    ///     An NPC whose spot is taken between planning and running works out another plan at once, rather than when its next
+    ///         is due, and is off to a spot clear of the claim. A plan that has not started yet never does: nothing in it
+    ///         runs twice.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestLosingTheSpotReplansAtOnce(bool planRunning)
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+        var walkerUid = await SpawnWalker(entManager, PatientWalker, gridUid, 0, 0, planCooldown: 100000f);
+        var planJob = await WorkOutPlan(entManager, walkerUid);
+        EntityCoordinates lostCoordinates = default;
+
+        await Server.WaitPost(() =>
+        {
+            lostCoordinates = (EntityCoordinates)planJob.Result!.Effects[1]!["TacticalTargetCoordinates"];
+            entManager.System<NpcTacticalPositionClaimSystem>()
+                .Claim(SpawnAt(entManager, SyndicateMob, gridUid, 0, 3), lostCoordinates, TimeSpan.FromMinutes(5), ExclusiveRadius);
+
+            var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
+            if (planRunning)
+                htnComponent.Plan = planJob.Result;
+            else
+                htnComponent.PlanningJob = planJob;
+        });
+
+        await WaitUntilWalking(entManager, walkerUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That((entManager.GetComponent<NPCSteeringComponent>(walkerUid).Coordinates.Position - lostCoordinates.Position).Length(),
+                Is.GreaterThanOrEqualTo(ExclusiveRadius), "it should be off to a spot clear of the claim");
+
+            // The first task of the one put in as already running is taken as started, so the only count is of the plan after it.
+            Assert.That(entManager.System<NpcMeterSystem>().GetValue(walkerUid, PlansStartedMeter), Is.EqualTo(1f).Within(0.01f),
+                "only the plan it carried out should have started");
+        });
     }
 
     /// <summary>
@@ -171,26 +222,8 @@ public sealed class KsNpcPositionClaimTest : GameTest
         var (entManager, gridUid) = await SetUpGrid();
         var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
         var tacticalPositionOperator = new TacticalPositionOperator { ReferenceCoordinatesKey = PostKey };
-        var blackboard = new NPCBlackboard();
-        EntityUid npcUid = default;
-        Task<(bool Valid, Dictionary<string, object>? Effects)>? planTask = null;
-
-        await Server.WaitPost(() =>
-        {
-            entManager.EntitySysManager.DependencyCollection.InjectDependencies(tacticalPositionOperator, oneOff: true);
-            npcUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
-            StageBlackboard(blackboard, gridUid);
-            blackboard.SetValue(NPCBlackboard.Owner, npcUid);
-            planTask = tacticalPositionOperator.Plan(blackboard, CancellationToken.None);
-        });
-
-        for (var tick = 0; tick < 300 && !planTask!.IsCompleted; tick++)
-        {
-            await Pair.RunTicksSync(1);
-        }
-
-        Assert.That(planTask!.IsCompleted, "the plan never came back");
-        Assert.That((await planTask).Valid, "the test needs a spot to be found");
+        var blackboard = await PlanFor(entManager, tacticalPositionOperator, gridUid, 0, 0);
+        var npcUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
 
         await Server.WaitAssertion(() =>
         {
@@ -200,6 +233,68 @@ public sealed class KsNpcPositionClaimTest : GameTest
             tacticalPositionOperator.ConditionalShutdown(blackboard);
             Assert.That(claimSystem.TryGetClaim(npcUid, out _), "a plan that never got to its claim should not end another's");
         });
+    }
+
+    /// <summary>
+    ///     Spawns an NPC and has <paramref name="tacticalPositionOperator"/> plan for it.
+    /// </summary>
+    /// <returns>Its blackboard, as it would be when the task starts.</returns>
+    private async Task<NPCBlackboard> PlanFor(IEntityManager entManager, TacticalPositionOperator tacticalPositionOperator, EntityUid gridUid, int x, int y)
+    {
+        var blackboard = new NPCBlackboard();
+        Task<(bool Valid, Dictionary<string, object>? Effects)>? planTask = null;
+
+        await Server.WaitPost(() =>
+        {
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(tacticalPositionOperator, oneOff: true);
+            StageBlackboard(blackboard, gridUid);
+            blackboard.SetValue(NPCBlackboard.Owner, SpawnAt(entManager, SyndicateMob, gridUid, x, y));
+            planTask = tacticalPositionOperator.Plan(blackboard, CancellationToken.None);
+        });
+
+        for (var tick = 0; tick < 300 && !planTask!.IsCompleted; tick++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(planTask!.IsCompleted, "the plan never came back");
+        var (valid, effects) = await planTask;
+        Assert.That(valid, "the test needs a spot to be found");
+
+        await Server.WaitPost(() =>
+        {
+            foreach (var (key, value) in effects!)
+            {
+                blackboard.SetValue(key, value);
+            }
+        });
+
+        return blackboard;
+    }
+
+    /// <summary>
+    ///     Works out a plan for <paramref name="walkerUid"/>, as <see cref="HTNSystem"/> would, and does nothing with it.
+    /// </summary>
+    private async Task<HTNPlanJob> WorkOutPlan(IEntityManager entManager, EntityUid walkerUid)
+    {
+        var jobQueue = new JobQueue();
+        HTNPlanJob? planJob = null;
+
+        await Server.WaitPost(() =>
+        {
+            var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
+            planJob = new HTNPlanJob(1, Server.ResolveDependency<IPrototypeManager>(), htnComponent.RootTask, htnComponent.Blackboard.ShallowClone(), null);
+            jobQueue.EnqueueJob(planJob);
+        });
+
+        for (var tick = 0; tick < 300 && planJob!.Status != JobStatus.Finished; tick++)
+        {
+            await Server.WaitPost(() => jobQueue.Process());
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(planJob!.Result, Is.Not.Null, "the test needs a plan");
+        return planJob;
     }
 
     private async Task WaitUntilWalking(IEntityManager entManager, EntityUid walkerUid)
@@ -217,7 +312,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
         Assert.Fail("it never set off");
     }
 
-    private async Task<EntityUid> SpawnWalker(IEntityManager entManager, string prototype, EntityUid gridUid, int x, int y)
+    private async Task<EntityUid> SpawnWalker(IEntityManager entManager, string prototype, EntityUid gridUid, int x, int y, float planCooldown = 0f)
     {
         EntityUid walkerUid = default;
 
@@ -226,7 +321,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
             walkerUid = SpawnAt(entManager, prototype, gridUid, x, y);
             var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
             StageBlackboard(htnComponent.Blackboard, gridUid);
-            entManager.System<HTNSystem>().SetHTNEnabled((walkerUid, htnComponent), true);
+            entManager.System<HTNSystem>().SetHTNEnabled((walkerUid, htnComponent), true, planCooldown: planCooldown);
             entManager.System<NPCSystem>().WakeNPC(walkerUid, htnComponent);
         });
 

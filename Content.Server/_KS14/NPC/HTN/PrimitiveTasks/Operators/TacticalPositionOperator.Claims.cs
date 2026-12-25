@@ -18,7 +18,8 @@ public sealed partial class TacticalPositionOperator
 
     /// <summary>
     ///     Claims the spot. Here rather than in <see cref="Plan"/>, as most plans never run, and as squadmates plan side by
-    ///         side: the first to get here has the spot, and the rest fail and plan again, knowing of its claim.
+    ///         side: the first to get here has the spot, and the rest fail and plan again at once, knowing of its claim. Most
+    ///         never start: see <see cref="IsLost"/>. This is for one that loses it while the tasks before this one run.
     /// </summary>
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
@@ -29,10 +30,21 @@ public sealed partial class TacticalPositionOperator
 
         var owner = blackboard.GetOwner();
         if (GetClaimFactor(owner, picked) <= 0f)
+        {
+            // Or it would stand idle until its next replan was due.
+            _npcSensorSystem.RequestReplan(owner);
             return HTNOperatorStatus.Failed;
+        }
 
         _npcTacticalPositionClaimSystem.Claim(owner, picked, GetClaimTtl(blackboard), ClaimClearanceRadius, source: this);
         return HTNOperatorStatus.Finished;
+    }
+
+    /// <inheritdoc/>
+    public bool IsLost(NPCBlackboard blackboard, Dictionary<string, object> effects)
+    {
+        return effects.TryGetValue(PickedKey, out var picked) &&
+            GetClaimFactor(blackboard.GetOwner(), (EntityCoordinates) picked) <= 0f;
     }
 
     /// <summary>

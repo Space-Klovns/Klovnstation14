@@ -209,7 +209,7 @@ public sealed partial class HTNSystem : EntitySystem
                 continue;
             // KS14 End
 
-            if (comp.PlanningJob != null)
+            if (comp.PlanningJob != null && !KsDiscardLostPlan(comp) /* KS14: added */)
             {
                 if (comp.PlanningJob.Exception != null)
                 {

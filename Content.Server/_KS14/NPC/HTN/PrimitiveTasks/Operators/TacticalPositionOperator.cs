@@ -34,7 +34,7 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 /// (<see cref="PathfindingSystem.GetTacticalCandidates"/>) and scored with the same utility-curve machinery
 /// used for markers, plus a reservation-table penalty so concurrent NPCs don't converge on the same spot.
 /// </summary>
-public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditionalShutdown
+public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditionalShutdown, IKsContestedOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
@@ -50,6 +50,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
+    [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcTacticalPositionDebugSystem _npcTacticalPositionDebugSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
