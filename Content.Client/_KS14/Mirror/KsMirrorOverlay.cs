@@ -7,6 +7,7 @@ using Content.Client._KS14.Graphics;
 using Content.Client._KS14.Perks.Support;
 using Content.Shared._KS14.Mirror;
 using Content.Shared.Stealth.Components;
+using Content.Shared.Throwing;
 using Content.Shared.Wall;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
@@ -17,6 +18,7 @@ using Robust.Shared.Graphics;
 using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Utility;
 
 namespace Content.Client._KS14.Mirror;
@@ -43,6 +45,10 @@ namespace Content.Client._KS14.Mirror;
 ///     <para>
 ///         A wall between a thing and the floor hides the thing's reflection there. Whether the player sees the thing
 ///         itself doesn't matter: a mirror shows what is around a corner.
+///     </para>
+///     <para>
+///         What is in the air (thrown, or with <see cref="BodyStatus.InAir"/>) is reflected as if it levitated
+///         <see cref="AirborneHeight"/> above the floor, so there is a gap between it and its reflection.
 ///     </para>
 ///     <para>
 ///         Known limit: a sprite layer that glows is reflected as if it didn't.
@@ -72,7 +78,9 @@ public sealed partial class KsMirrorOverlay : Overlay
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<IconSmoothComponent> _iconSmoothQuery = default!;
     [Dependency] private EntityQuery<OccluderComponent> _occluderQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<StealthComponent> _stealthQuery = default!;
+    [Dependency] private EntityQuery<ThrownItemComponent> _thrownQuery = default!;
     [Dependency] private EntityQuery<WallMountComponent> _wallMountQuery = default!;
 
     // BeforeLighting is skipped without lighting. WorldSpaceBelowWorld isn't, and is just as harmless a place to draw
@@ -86,6 +94,11 @@ public sealed partial class KsMirrorOverlay : Overlay
     ///     How far above the view something can stand and still be reflected into it, in metres.
     /// </summary>
     private const float ReflectedMargin = 4f;
+
+    /// <summary>
+    ///     How far above the floor what is in the air is taken to be, in metres.
+    /// </summary>
+    internal const float AirborneHeight = 12f / EyeManager.PixelsPerMeter;
 
     private const int AtlasWidth = 2048;
     private const int AtlasMaxHeight = 4096;
@@ -322,7 +335,7 @@ public sealed partial class KsMirrorOverlay : Overlay
             // The floor line is never below the sprite's box, or, for what hangs on a wall, below the wall's, so this is as
             //     far down as the reflection can reach. Cheap, and throws out nearly everything when the reflectors in
             //     view are few.
-            var possible = new Box2(box.Left, box.Bottom - box.Height - (isWallMount ? 2f : 0f), box.Right, box.Top);
+            var possible = new Box2(box.Left, box.Bottom - box.Height - (isWallMount ? 2f : 2f * AirborneHeight), box.Right, box.Top);
             if (!_reflectorCells.Overlaps(possible))
                 continue;
 
@@ -362,8 +375,11 @@ public sealed partial class KsMirrorOverlay : Overlay
                 if (float.IsPositiveInfinity(floor))
                     continue; // nothing to see
 
-                var foot = new Vector2(position.X, floor);
-                var reflection = KsMirrorMath.GetReflection(foot, box.Top - floor, opacity);
+                // The floor under what is in the air is further down than its lowest pixel.
+                var lift = IsAirborne(uid) ? AirborneHeight : 0f;
+                var height = box.Top - floor;
+                floor -= lift;
+                var reflection = KsMirrorMath.GetReflection(new Vector2(position.X, floor), height, opacity) with { Lift = lift };
 
                 // It stands at its position: its lowest pixel can be drawn over a wall that is in front of it.
                 SetShape(new Box2Rotated(box));
@@ -426,6 +442,10 @@ public sealed partial class KsMirrorOverlay : Overlay
             _wallShadows.Add(polygon, Matrix3Helpers.CreateTransform(position, rotation));
         }
     }
+
+    private bool IsAirborne(EntityUid uid)
+        => _thrownQuery.HasComp(uid) ||
+           _physicsQuery.TryComp(uid, out var physicsComponent) && physicsComponent.BodyStatus == BodyStatus.InAir;
 
     private static bool IsOnGrid(TransformComponent transformComponent)
         => transformComponent.GridUid is { } gridUid && transformComponent.ParentUid == gridUid;

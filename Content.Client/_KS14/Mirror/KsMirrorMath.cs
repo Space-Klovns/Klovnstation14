@@ -33,11 +33,14 @@ public static class KsMirrorMath
     /// </summary>
     /// <param name="Foot">A point of the line the sprite is mirrored about.</param>
     /// <param name="Slope">Slope of that line. Level for all but the edges of turned tiles.</param>
-    /// <param name="Length">The height above the line that the reflection ends at.</param>
-    /// <param name="FloorAlpha">Opacity of the reflection at the line.</param>
+    /// <param name="Length">How much of the sprite's height is reflected, from <paramref name="Lift"/> up.</param>
+    /// <param name="FloorAlpha">Opacity of the reflection at the sprite's lowest point.</param>
     /// <param name="TopAlpha">Opacity of the reflection at its far end.</param>
     /// <param name="Left">What is further left isn't mirrored about this line.</param>
     /// <param name="Right">What is further right isn't mirrored about this line.</param>
+    /// <param name="Lift">
+    ///     How far above the line the sprite's lowest point is, for what is in the air. Its reflection is as far below it.
+    /// </param>
     public readonly record struct Reflection(
         Vector2 Foot,
         float Slope,
@@ -45,8 +48,14 @@ public static class KsMirrorMath
         float FloorAlpha,
         float TopAlpha,
         float Left = float.NegativeInfinity,
-        float Right = float.PositiveInfinity)
+        float Right = float.PositiveInfinity,
+        float Lift = 0f)
     {
+        /// <summary>
+        ///     How far below the line the reflection ends.
+        /// </summary>
+        public float Reach => Lift + Length;
+
         public float GetFloor(float x) => Slope == 0f ? Foot.Y : Foot.Y + (x - Foot.X) * Slope;
 
         public float GetHeight(Vector2 point) => point.Y - GetFloor(point.X);
@@ -59,7 +68,7 @@ public static class KsMirrorMath
         /// <summary>
         ///     Opacity of the reflection of what is at a height above the line.
         /// </summary>
-        public float GetAlpha(float height) => Length <= 0f ? 0f : MathHelper.Lerp(FloorAlpha, TopAlpha, Math.Clamp(height / Length, 0f, 1f));
+        public float GetAlpha(float height) => Length <= 0f ? 0f : MathHelper.Lerp(FloorAlpha, TopAlpha, Math.Clamp((height - Lift) / Length, 0f, 1f));
     }
 
     /// <param name="height">Height of the sprite above the line.</param>
@@ -164,8 +173,8 @@ public static class KsMirrorMath
 
             // Where a*x + b*y + c is above zero.
             var floor = reflection.GetFloor(0f);
-            Cut(ref count, new Vector2(-reflection.Slope, 1f), -floor);
-            Cut(ref count, new Vector2(reflection.Slope, -1f), floor + reflection.Length);
+            Cut(ref count, new Vector2(-reflection.Slope, 1f), -(floor + reflection.Lift));
+            Cut(ref count, new Vector2(reflection.Slope, -1f), floor + reflection.Reach);
             if (float.IsFinite(reflection.Left))
                 Cut(ref count, new Vector2(1f, 0f), -reflection.Left);
             if (float.IsFinite(reflection.Right))
@@ -316,7 +325,7 @@ public static class KsMirrorMath
                 return false;
 
             var standLine = new WallTop(stand, stand + new Vector2(1f, slope));
-            var bottom = MathF.Min(reflection.GetFloor(left), reflection.GetFloor(right)) - reflection.Length;
+            var bottom = MathF.Min(reflection.GetFloor(left), reflection.GetFloor(right)) - reflection.Reach;
             var top = MathF.Max(standLine.GetHeight(left), standLine.GetHeight(right));
             if (bottom >= top || !_wallCells.Overlaps(new Box2(left, bottom, right, top)))
                 return false;
@@ -348,8 +357,8 @@ public static class KsMirrorMath
                 }
 
                 // The reflection doesn't get as far as this wall.
-                if (wall.GetHeight(start) <= reflection.GetFloor(start) - reflection.Length &&
-                    wall.GetHeight(end) <= reflection.GetFloor(end) - reflection.Length)
+                if (wall.GetHeight(start) <= reflection.GetFloor(start) - reflection.Reach &&
+                    wall.GetHeight(end) <= reflection.GetFloor(end) - reflection.Reach)
                     continue;
 
                 _hiding.Add(new WallTop(new Vector2(start, wall.GetHeight(start)), new Vector2(end, wall.GetHeight(end))));
