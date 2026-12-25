@@ -197,6 +197,15 @@ public sealed class KsTguiLatheRecipeRow : BoxContainer
         return costs.Count == 0 ? null : KsTguiTooltip.Create(new KsTguiMaterialCostSequence(costs));
     }
 
+    /// <summary>
+    ///     A row dropped from the list loses the keyboard focus, which would otherwise commit a half-typed number.
+    /// </summary>
+    protected override void ExitedTree()
+    {
+        base.ExitedTree();
+        _maxButton.Finish(cancel: true);
+    }
+
     /// <param name="costs">What the design takes, for a given number of prints, with what the machine has.</param>
     /// <param name="displayControl">
     ///     Makes the icon, only when the row's recipe changes. This runs on every state, so on every change of materials, and a
@@ -205,6 +214,10 @@ public sealed class KsTguiLatheRecipeRow : BoxContainer
     public void SetRecipe(LatheRecipePrototype recipe, Func<int, IReadOnlyList<KsTguiMaterialCost>> costs, bool canProduce, bool canProduceFive,
         bool canProduceTen, int maxAmount, Func<Control> displayControl)
     {
+        // Rows are reused by their place in the list, so a number being typed was meant for the recipe that was here.
+        if (_recipeId != recipe.ID)
+            _maxButton.Finish(cancel: true);
+
         var sameRecipe = _recipeId == recipe.ID && _displayContainer.ChildCount > 0;
         _recipeId = recipe.ID;
         _nameLabel.Text = _latheSystem.GetRecipeName(recipe);
