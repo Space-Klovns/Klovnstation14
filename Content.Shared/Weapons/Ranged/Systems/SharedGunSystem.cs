@@ -225,7 +225,7 @@ public abstract partial class SharedGunSystem : EntitySystem
             return;
         // KS14 ghettomechs
 
-        StopShooting(userGun);
+        KsReleaseTrigger(userGun, args.SenderSession); // KS14: StopShooting(userGun) -> also tells the gun
     }
 
     public bool CanShoot(GunComponent component)
@@ -921,6 +921,8 @@ public abstract partial class SharedGunSystem : EntitySystem
         if (Containers.TryGetContainingContainer(gun.Owner, out var ksHolderContainer) &&
             _hands.IsHolding(ksHolderContainer.Owner, gun.Owner))
             RaiseLocalEvent(ksHolderContainer.Owner, ref ev);
+
+        KsClampSpread(ref ev); // a wield bonus could take the angles below zero
         // KS14 end
 
         if (comp.SoundGunshotModified != ev.SoundGunshot)

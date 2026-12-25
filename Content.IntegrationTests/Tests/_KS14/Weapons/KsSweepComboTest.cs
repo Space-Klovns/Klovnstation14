@@ -82,6 +82,26 @@ public sealed class KsSweepComboTest : InteractionTest
         Assert.That(TotalDamage(north), Is.EqualTo(single * 3), "a swing should not sweep from an earlier hold");
     }
 
+    /// <summary>
+    ///     Where the swing was pressed is the client's word, and a position's NaN arrives as sent. Taken, it makes every
+    ///         comparison with it false, so any swing sweeps.
+    /// </summary>
+    [Test]
+    public async Task SweepCannotStartNowhere()
+    {
+        var weapon = await PlaceInHands("Chainsaw");
+        await SetCombatMode(true);
+        await RunTicks(5);
+
+        var sweepComboComponent = SEntMan.GetComponent<KsSweepComboComponent>(SEntMan.GetEntity(weapon));
+
+        await StartSweep(weapon, new NetCoordinates(PlayerCoords.NetEntity, new Vector2(float.NaN, float.NaN)));
+        Assert.That(sweepComboComponent.SweepStart, Is.Null, "a hold pressed at no place should not start a sweep");
+
+        await StartSweep(weapon, TargetCoords);
+        Assert.That(sweepComboComponent.SweepStart, Is.Not.Null, "a hold pressed at a real place should start one, or this proves nothing");
+    }
+
     private async Task StartSweep(NetEntity weapon, NetCoordinates aim)
     {
         await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new KsSweepStartEvent(weapon, aim)));

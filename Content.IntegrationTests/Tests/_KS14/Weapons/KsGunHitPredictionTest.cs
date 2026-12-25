@@ -40,6 +40,7 @@ public sealed class KsGunHitPredictionTest : InteractionTest
 
     private const string TestGun = "KsGunHitPredictionTestGun";
     private const string TestSpreadGun = "KsGunHitPredictionTestSpreadGun";
+    private const string TestOneHandedGun = "KsGunHitPredictionTestOneHandedGun";
     private const string TestTarget = "KsGunHitPredictionTestTarget";
     private const string TestArmouredTarget = "KsGunHitPredictionTestArmouredTarget";
     private const string TestModifierSet = "KsGunHitPredictionTestModifierSet";
@@ -103,6 +104,15 @@ public sealed class KsGunHitPredictionTest : InteractionTest
     proto: CartridgePistol
     capacity: 10
     count: 10
+
+- type: entity
+  parent: {TestSpreadGun}
+  id: {TestOneHandedGun}
+  components:
+  - type: Wieldable
+  - type: GunWieldBonus
+    minAngle: 0
+    maxAngle: -75
 
 - type: entity
   id: {TestTarget}
@@ -462,12 +472,12 @@ public sealed class KsGunHitPredictionTest : InteractionTest
     ///         its predicted shots flew a narrower line than the server's.
     /// </summary>
     [Test]
-    public async Task SpreadBuildsTheSameOnClientAndServer()
+    public async Task SpreadBuildsTheSameOnClientAndServer([Values(TestSpreadGun, TestOneHandedGun)] string gun)
     {
         var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
         await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
 
-        var gunNetEntity = await PlaceInHands(TestSpreadGun);
+        var gunNetEntity = await PlaceInHands(gun);
         await SetCombatMode(true);
         await RunSeconds(2f); // the pickup cooldown
 
