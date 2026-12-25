@@ -133,6 +133,9 @@ public sealed partial class KsSensorSystem : EntitySystem
     /// </summary>
     private int _nextDesignation = 1;
 
+    /// <summary>Scratch: the sources of the relayed record being ingested that are within the hop limit.</summary>
+    private readonly List<KsSourceRecord> _ingestedSources = new();
+
     /// <summary>
     ///     Scratch, rebuilt each expiry pass: every operational sensor grouped by
     ///         the grid it rides, so a grid's memory ghosts can be tested against
@@ -946,91 +949,126 @@ public sealed partial class KsSensorSystem : EntitySystem
             // default-tier blip and rebroadcasts onward, cascading the target's position
             // past the hop cap HopLimit exists to enforce. Drop it before the record is
             // ever created.
-            var anySurvives = false;
-            foreach (var source in incoming.Sources.Values)
-            {
-                if (source.Hops + 1 <= hopLimit)
-                {
-                    anySurvives = true;
-                    break;
-                }
-            }
+            var freshestSeen = CollectSourcesWithinHopLimit(incoming, hopLimit);
+            if (_ingestedSources.Count == 0)
+                continue;
 
-            if (!anySurvives)
+            // The sighting the rest of the record comes from may be one that travelled too far. Its position must
+            // not arrive with an older source that didn't, and without a position there's no track to start.
+            var sightingSurvives = freshestSeen >= incoming.LastSeen;
+            if (!sightingSurvives && !pool.Contacts.ContainsKey(incoming.TargetGrid))
                 continue;
 
             var record = GetOrNewRecord(pool, incoming.TargetGrid);
 
-            if (incoming.LastSeen > record.LastSeen)
+            if (sightingSurvives)
             {
-                record.MapId = incoming.MapId;
-                record.WorldPosition = incoming.WorldPosition;
-                record.Rotation = incoming.Rotation;
-                record.LinearVelocity = incoming.LinearVelocity;
-                record.Static = incoming.Static;
-                record.LocalBounds = incoming.LocalBounds;
-                record.LocalCenter = incoming.LocalCenter;
-                record.LastSeen = incoming.LastSeen;
-                pool.Changed = true;
+                IngestSighting(pool, record, incoming);
+                IngestKnownIntel(pool, record, incoming);
             }
 
-            foreach (var source in incoming.Sources.Values)
+            foreach (var source in _ingestedSources)
             {
-                var hops = source.Hops + 1;
-                if (hops > hopLimit)
-                    continue;
-
-                if (UpsertSource(record, source with { Hops = hops }))
+                if (UpsertSource(record, source))
                     pool.Changed = true;
             }
 
-            // Sticky intel and name ride the relay so a receiver that later loses the
-            // source keeps the last-known readout, exactly as an own-sensor track does.
-            foreach (var (field, known) in incoming.KnownIntel)
-            {
-                if (record.KnownIntel.TryGetValue(field, out var existing) && known.Seen <= existing.Seen)
-                    continue;
+            IngestDesignation(pool, record, incoming);
+        }
+    }
 
-                record.KnownIntel[field] = known;
+    /// <summary>
+    ///     Fills <see cref="_ingestedSources"/> with the sources of a relayed record that are still within
+    ///         <paramref name="hopLimit"/> one hop on. Returns when the freshest of them saw the target.
+    /// </summary>
+    private TimeSpan CollectSourcesWithinHopLimit(KsContactRecord incoming, int hopLimit)
+    {
+        _ingestedSources.Clear();
+        var freshestSeen = TimeSpan.MinValue;
+
+        foreach (var source in incoming.Sources.Values)
+        {
+            if (source.Hops + 1 > hopLimit)
+                continue;
+
+            _ingestedSources.Add(source with { Hops = source.Hops + 1 });
+
+            if (source.LastSeen > freshestSeen)
+                freshestSeen = source.LastSeen;
+        }
+
+        return freshestSeen;
+    }
+
+    private static void IngestSighting(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        if (incoming.LastSeen <= record.LastSeen)
+            return;
+
+        record.MapId = incoming.MapId;
+        record.WorldPosition = incoming.WorldPosition;
+        record.Rotation = incoming.Rotation;
+        record.LinearVelocity = incoming.LinearVelocity;
+        record.Static = incoming.Static;
+        record.LocalBounds = incoming.LocalBounds;
+        record.LocalCenter = incoming.LocalCenter;
+        record.LastSeen = incoming.LastSeen;
+        pool.Changed = true;
+    }
+
+    /// <summary>
+    ///     Sticky intel and name ride the relay so a receiver that later loses the
+    ///         source keeps the last-known readout, exactly as an own-sensor track does.
+    /// </summary>
+    private static void IngestKnownIntel(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        foreach (var (field, known) in incoming.KnownIntel)
+        {
+            if (record.KnownIntel.TryGetValue(field, out var existing) && known.Seen <= existing.Seen)
+                continue;
+
+            record.KnownIntel[field] = known;
+            pool.Changed = true;
+        }
+
+        if (incoming.KnownName != null && incoming.KnownNameSeen > record.KnownNameSeen)
+        {
+            record.KnownName = incoming.KnownName;
+            record.KnownNameSeen = incoming.KnownNameSeen;
+            pool.Changed = true;
+        }
+    }
+
+    private static void IngestDesignation(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        // Designations converge fleet-wide on the earliest assignment: two grids that
+        // independently designated the same emitter settle on whoever filed it first,
+        // tie broken by the lower assigning grid so both sides pick the same winner
+        // (the TARGET entity is identical on both sides and cannot break the tie).
+        // The metadata is adopted even when the visible string happens to match (both
+        // pools independently picked "E-001"): otherwise the two sides keep different
+        // FirstSeen keys for one label and a later three-way conflict resolves
+        // differently on each.
+        if (incoming.Designation == null)
+            return;
+
+        var adopt = record.Designation == null
+            || incoming.FirstSeen < record.FirstSeen
+            || incoming.FirstSeen == record.FirstSeen && incoming.DesignatedBy.CompareTo(record.DesignatedBy) < 0;
+
+        if (adopt
+            && (record.Designation != incoming.Designation
+                || record.FirstSeen != incoming.FirstSeen
+                || record.DesignatedBy != incoming.DesignatedBy))
+        {
+            // Only a visible label change re-pushes consoles; the metadata
+            // alone renders nothing.
+            if (record.Designation != incoming.Designation)
                 pool.Changed = true;
-            }
 
-            if (incoming.KnownName != null && incoming.KnownNameSeen > record.KnownNameSeen)
-            {
-                record.KnownName = incoming.KnownName;
-                record.KnownNameSeen = incoming.KnownNameSeen;
-                pool.Changed = true;
-            }
-
-            // Designations converge fleet-wide on the earliest assignment: two grids that
-            // independently designated the same emitter settle on whoever filed it first,
-            // tie broken by the lower assigning grid so both sides pick the same winner
-            // (the TARGET entity is identical on both sides and cannot break the tie).
-            // The metadata is adopted even when the visible string happens to match (both
-            // pools independently picked "E-001"): otherwise the two sides keep different
-            // FirstSeen keys for one label and a later three-way conflict resolves
-            // differently on each.
-            if (incoming.Designation != null)
-            {
-                var adopt = record.Designation == null
-                    || incoming.FirstSeen < record.FirstSeen
-                    || incoming.FirstSeen == record.FirstSeen && incoming.DesignatedBy.CompareTo(record.DesignatedBy) < 0;
-
-                if (adopt
-                    && (record.Designation != incoming.Designation
-                        || record.FirstSeen != incoming.FirstSeen
-                        || record.DesignatedBy != incoming.DesignatedBy))
-                {
-                    // Only a visible label change re-pushes consoles; the metadata
-                    // alone renders nothing.
-                    if (record.Designation != incoming.Designation)
-                        pool.Changed = true;
-
-                    record.Designation = incoming.Designation;
-                    record.FirstSeen = incoming.FirstSeen;
-                    record.DesignatedBy = incoming.DesignatedBy;
-                }
-            }
+            record.Designation = incoming.Designation;
+            record.FirstSeen = incoming.FirstSeen;
+            record.DesignatedBy = incoming.DesignatedBy;
         }
     }
 
