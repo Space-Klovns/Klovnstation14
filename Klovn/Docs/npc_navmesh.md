@@ -116,7 +116,7 @@ same optimal tile to every NPC asking).
 
 - One claim per owning NPC (`NpcTacticalPositionClaimComponent`), so claiming/releasing is O(1). It notes what made
   it, so a plan ending never ends a claim the squad's cover plan made since, and a new cover plan never takes the claim
-  of a member whose own plan still holds one: it is assigned its cover all the same, for when it gets there.
+  of a member whose own plan still holds one: it is assigned its cover all the same, and claims it once it sets off there.
 - An NPC's own claim never counts against a spot, or each new search would drive it off the one it has. Nor
   does a hostile's: an NPC does not know what the other side has picked.
 - `GetClaimPenalty` linearly scans live claims on the same map, discouraging (not hard-excluding)

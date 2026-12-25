@@ -139,9 +139,12 @@ public sealed partial class DiveOperator : KsBaseActionOperator
         var search = new DiveSearch(ownerUid, ownerMapCoordinates, destinationMapCoordinates.Position, straight, distance, landingRules);
 
         // Out of what it is standing in if it can be; failing that, no worse off.
-        if (!TryFindDive(search, out var landing) &&
-            !TryFindDive(search with { LandingRules = IgnoreUnderfoot(ownerUid, landingRules) }, out landing))
-            return false;
+        if (!TryFindDive(search, out var landing))
+        {
+            var looserRules = IgnoreUnderfoot(ownerUid, landingRules);
+            if (looserRules == landingRules || !TryFindDive(search with { LandingRules = looserRules }, out landing))
+                return false;
+        }
 
         diveCoordinates = _transformSystem.ToCoordinates(landing);
         return true;

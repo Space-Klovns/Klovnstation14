@@ -4,8 +4,10 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Squad;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Systems;
+using Content.Server.NPC;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Examine;
 using Robust.Shared.GameObjects;
@@ -131,6 +133,56 @@ public sealed class KsNpcSquadCoverTest : GameTest
             Assert.That(busyClaim, Is.EqualTo(ownCoordinates), "the busy member's claim was replaced");
             Assert.That(claimSystem.TryGetClaim(idleUid, out var idleClaim), "the idle member should have claimed its cover");
             Assert.That(idleClaim, Is.EqualTo(idleAssignment.Coordinates));
+        });
+    }
+
+    /// <summary>
+    ///     A member that was busy when it was assigned its cover claims it once it sets off there, so that no one else takes it.
+    /// </summary>
+    [Test]
+    public async Task TestMemberClaimsItsCoverWhenItGoesThere()
+    {
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var coverSystem = entManager.System<NpcSquadCoverSystem>();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+        var busyUid = squadMembers[0];
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var ownCoordinates = entManager.GetComponent<TransformComponent>(busyUid).Coordinates;
+            claimSystem.Claim(busyUid, ownCoordinates, System.TimeSpan.FromMinutes(5), clearanceRadius: 1f, source: this);
+            Assert.That(coverSystem.TryGetAssignment(busyUid, out var assignment), "the busy member should be assigned cover");
+
+            var squadCoverOperator = new SquadCoverOperator();
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(squadCoverOperator, oneOff: true);
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, busyUid);
+            squadCoverOperator.Update(blackboard, 0f);
+
+            Assert.That(claimSystem.TryGetClaim(busyUid, out var claimCoordinates), "it has claimed nothing");
+            Assert.That(claimCoordinates, Is.EqualTo(assignment.Coordinates), "it should have claimed its cover");
+        });
+    }
+
+    /// <summary>
+    ///     What hostiles have claimed does not count against a spot for the squad, though what others have does.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestHostileClaimsDoNotMarkCoverDown(bool hostile)
+    {
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var gridUid = entManager.GetComponent<TransformComponent>(squadMembers[0]).GridUid!.Value;
+            var claimantUid = SpawnAt(entManager, hostile ? NanoTrasenMob : SyndicateMob, gridUid, 2, 2);
+            var coordinates = entManager.GetComponent<TransformComponent>(claimantUid).Coordinates;
+            claimSystem.Claim(claimantUid, coordinates, System.TimeSpan.FromMinutes(5), clearanceRadius: 1f);
+
+            var penalty = claimSystem.GetClaimPenalty(coordinates, clearanceRadius: 1f, allyUid: squadMembers[0]);
+            Assert.That(penalty, Is.EqualTo(hostile ? 1f : 0f));
         });
     }
 

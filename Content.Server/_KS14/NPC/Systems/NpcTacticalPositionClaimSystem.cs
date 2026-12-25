@@ -132,13 +132,16 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     /// 0 = coincides with a live claim. <paramref name="seekerUid"/>'s own claim, if given, is left out, and so are
     /// those of NPCs hostile to it: it does not know what they have picked, and need not keep out of their way.
     /// <paramref name="reservedPositions"/>, if given, count as claimed too: positions relative to what
-    /// <paramref name="candidate"/> is, such as spots just handed out to NPCs whose claims are elsewhere.
+    /// <paramref name="candidate"/> is, such as spots just handed out to NPCs whose claims are elsewhere. To leave out
+    /// hostile claims but not its own, as when picking for a whole squad, give <paramref name="allyUid"/> instead.
     /// </summary>
     public float GetClaimPenalty(EntityCoordinates candidate,
         float clearanceRadius,
         EntityUid? seekerUid = null,
-        List<Vector2>? reservedPositions = null)
+        List<Vector2>? reservedPositions = null,
+        EntityUid? allyUid = null)
     {
+        allyUid ??= seekerUid;
         var candidateMap = _transformSystem.ToMapCoordinates(candidate);
         var penalty = 1f;
 
@@ -163,7 +166,7 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
 
             var radius = MathF.Max(clearanceRadius, claim.ClearanceRadius);
             var claimPenalty = GetProximityPenalty(claimMap.Position, candidateMap.Position, radius);
-            if (claimPenalty >= penalty || seekerUid is { } seeker && _npcFactionSystem.IsEntityHostile(seeker, claimantUid))
+            if (claimPenalty >= penalty || allyUid is { } ally && _npcFactionSystem.IsEntityHostile(ally, claimantUid))
                 continue;
 
             penalty = claimPenalty;
