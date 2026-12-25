@@ -47,11 +47,10 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
 
     private static readonly int[] Seeds = [1, 7, 31337, 2, 3, 4];
 
-    // More, as the hand-built layouts are tiny and only the turns drawn from the seed decide which way a door faces.
-    private static readonly int[] ShutInSeeds = [1, 2, 3, 4, 5, 6, 7, 8];
-
-    // Most of these turn the pair's doors to each other, which few seeds do.
-    private static readonly int[] ShutInPairSeeds = [1, 4, 31, 35, 46, 47, 51, 54];
+    // Which rooms go where, and the turns that make a fixed door face the gap, are drawn. So the shut-in layouts are tried
+    // on seeds from 1 up until the case has come up a few times.
+    private const int MaxShutInSeeds = 100;
+    private const int WantedShutIn = 3;
 
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
@@ -154,6 +153,7 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
   ksDoors:
   - side: South
     offset: 2
+  ksTurns: [ 0, 2 ]
 
 - type: dungeonRoomPack
   id: KsTestSpecialPackShutIn
@@ -445,21 +445,7 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
     [Test]
     public async Task FixedDoorBetweenLinksIsJoined()
     {
-        var shutIn = 0;
-
-        foreach (var seed in ShutInSeeds)
-        {
-            await Generate(SProtoMan.Index(_shutIn), seed, (_, dungeon) =>
-            {
-                CheckSpecialRoomsLeadOut(dungeon, seed);
-
-                var links = dungeon.KsConnections.FindAll(connection => connection.Kind == KsDungeonConnectionKind.Link);
-                if (dungeon.KsConnections.Exists(connection => connection.Kind == KsDungeonConnectionKind.Spur && links.Exists(link => link.DoorA == connection.DoorB)))
-                    shutIn++;
-            });
-        }
-
-        Assert.That(shutIn, Is.GreaterThan(0), "no seed turned the door to the ground between the links, so the case is untested");
+        await CheckShutInSeeds(_shutIn, _ => true);
     }
 
     /// <summary>
@@ -469,24 +455,49 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
     [Test]
     public async Task FixedDoorsFacingEachOtherAreJoined()
     {
-        var facing = 0;
-
-        foreach (var seed in ShutInPairSeeds)
+        await CheckShutInSeeds(_shutInPair, dungeon =>
         {
-            await Generate(SProtoMan.Index(_shutInPair), seed, (_, dungeon) =>
+            var first = dungeon.KsSpecialRooms[0].Room;
+            var second = dungeon.KsSpecialRooms[1].Room;
+            return dungeon.KsConnections.Exists(connection => connection.Kind == KsDungeonConnectionKind.Spur &&
+                                                              (connection.RoomA, connection.RoomB) is var rooms &&
+                                                              (rooms == (first, second) || rooms == (second, first)));
+        });
+    }
+
+    /// <summary>
+    ///     Generates a shut-in layout on seed after seed, checking that its special rooms always lead out, until a few of
+    ///         them ran a corridor into a link passage and fit <paramref name="isCase"/>.
+    /// </summary>
+    private async Task CheckShutInSeeds(ProtoId<DungeonConfigPrototype> config, Predicate<Dungeon> isCase)
+    {
+        var found = 0;
+
+        for (var seed = 1; seed <= MaxShutInSeeds && found < WantedShutIn; seed++)
+        {
+            await Generate(SProtoMan.Index(config), seed, (_, dungeon) =>
             {
                 CheckSpecialRoomsLeadOut(dungeon, seed);
 
-                var first = dungeon.Rooms[dungeon.KsSpecialRooms[0].Room];
-                var second = dungeon.Rooms[dungeon.KsSpecialRooms[1].Room];
-                var distanceOfDoors = (first.Entrances[0] - second.Entrances[0]).Length;
-                var distanceOfRooms = (first.Center - second.Center).Length();
-                if (distanceOfDoors < distanceOfRooms / 2)
-                    facing++;
+                if (RunsIntoLink(dungeon) && isCase(dungeon))
+                    found++;
             });
         }
 
-        Assert.That(facing, Is.GreaterThan(0), "no seed turned the two doors to each other, so the case is untested");
+        Assert.That(found, Is.EqualTo(WantedShutIn), $"too few of {MaxShutInSeeds} seeds shut a door in between the links, so the case is untested");
+    }
+
+    /// <summary>
+    ///     Whether a corridor ends at a link passage, recorded as a spur to one of the link's doors.
+    /// </summary>
+    private static bool RunsIntoLink(Dungeon dungeon)
+    {
+        var linkDoors = dungeon.KsConnections
+            .Where(connection => connection.Kind == KsDungeonConnectionKind.Link)
+            .Select(connection => connection.DoorA)
+            .ToHashSet();
+
+        return dungeon.KsConnections.Exists(connection => connection.Kind == KsDungeonConnectionKind.Spur && linkDoors.Contains(connection.DoorB));
     }
 
     /// <summary>

@@ -33,8 +33,8 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Phase I, after every door was tried. Rooms with fixed doors that share a pocket (facing each other over the
-    ///         gap) are joined to each other and to nothing else: their group is joined to a passage. Returns false if
-    ///         the job was cancelled.
+    ///         gap) are joined to each other and to nothing else: their group is joined to a passage, again if what it leads
+    ///         to is cut off too. Returns false if the job was cancelled.
     /// </summary>
     private async Task<bool> KsJoinShutInRooms(KsCorridorNetworkState state)
     {
@@ -42,19 +42,20 @@ public sealed partial class DungeonJob
         {
             var door = state.CorridorDoors[doorIndex];
 
-            if (!state.ReachedDoors.Contains(doorIndex) ||
-                !state.Regions.IsConnector(door.Room) ||
-                state.PieceGroups.Find(door.Piece) == KsLargestGroup(state))
-            {
+            if (!state.ReachedDoors.Contains(doorIndex) || !state.Regions.IsConnector(door.Room))
                 continue;
+
+            // Ends: each passage joined is of another group, and merges it into this one.
+            while (state.PieceGroups.Find(door.Piece) != KsLargestGroup(state))
+            {
+                await SuspendDungeon();
+
+                if (!ValidateResume())
+                    return false;
+
+                if (!KsTryJoinDoorToPassage(state, doorIndex))
+                    break;
             }
-
-            await SuspendDungeon();
-
-            if (!ValidateResume())
-                return false;
-
-            KsTryJoinDoorToPassage(state, doorIndex);
         }
 
         return true;
