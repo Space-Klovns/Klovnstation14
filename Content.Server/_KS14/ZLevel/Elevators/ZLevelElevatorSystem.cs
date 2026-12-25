@@ -40,6 +40,18 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     private readonly List<EntityUid> _anchoredEntities = [];
 
     /// <summary>
+    ///     Elevators whose grid split, and the grids that came off them, to be stopped on the next update.
+    /// </summary>
+    private readonly List<(EntityUid ElevatorUid, EntityUid[] PieceUids)> _splitElevators = [];
+    private readonly List<(EntityUid ElevatorUid, EntityUid[] PieceUids)> _drainedSplitElevators = [];
+
+    /// <summary>
+    ///     What just came off the elevator now being stopped. It comes down in the same place, still inside the
+    ///         elevator's bounds, and is not in the way of anything.
+    /// </summary>
+    private readonly HashSet<EntityUid> _splitPieces = [];
+
+    /// <summary>
     ///     How far inside its own bounds the footprint is measured, so that merely bordering a tile does
     ///         not count as standing on it.
     /// </summary>
@@ -187,7 +199,7 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
 
         foreach (var otherGridEntity in _intersectingGrids)
         {
-            if (otherGridEntity.Owner == gridEntity.Owner)
+            if (otherGridEntity.Owner == gridEntity.Owner || _splitPieces.Contains(otherGridEntity.Owner))
                 continue;
 
             // Gathered before anything is removed: SetTile can split a grid, which rewrites the very
@@ -280,13 +292,44 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     ///         on its sweep would have half a lift travelling z-levels while the other half stayed behind on
     ///         the floor it was cut on, so the whole thing is brought to a halt instead and an admin or a
     ///         mapper can set it going again.
+    ///     Queued for the next update: the event comes from inside the engine's split, and stopping mid-leg moves
+    ///         the grid, deletes the gap map and cuts tiles. That can delete a new grid the event's other subscribers
+    ///         have yet to be told of, and one throwing there leaves the engine unable to split any grid again.
     /// </remarks>
     [SubscribeLocalEvent]
     private void OnGridSplit(ref GridSplitEvent args)
     {
-        if (!TryComp<ZLevelElevatorComponent>(args.Grid, out var elevatorComponent))
+        if (HasComp<ZLevelElevatorComponent>(args.Grid))
+            _splitElevators.Add((args.Grid, args.NewGrids));
+    }
+
+    /// <inheritdoc/>
+    public override void Update(float frameTime)
+    {
+        // Before the legs are advanced, so that a split elevator cannot finish one first.
+        StopSplitElevators();
+
+        base.Update(frameTime);
+    }
+
+    private void StopSplitElevators()
+    {
+        if (_splitElevators.Count == 0)
             return;
 
-        StopElevator((args.Grid, elevatorComponent));
+        // Through a second list, since landing one elevator can split another.
+        _drainedSplitElevators.Clear();
+        _drainedSplitElevators.AddRange(_splitElevators);
+        _splitElevators.Clear();
+
+        foreach (var (elevatorUid, pieceUids) in _drainedSplitElevators)
+        {
+            if (TerminatingOrDeleted(elevatorUid) || !TryComp<ZLevelElevatorComponent>(elevatorUid, out var elevatorComponent))
+                continue;
+
+            _splitPieces.UnionWith(pieceUids);
+            StopElevator((elevatorUid, elevatorComponent));
+            _splitPieces.Clear();
+        }
     }
 }
