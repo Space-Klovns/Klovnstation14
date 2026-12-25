@@ -36,14 +36,12 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         if (args.Container.ID != SharedPoweredLightSystem.LightBulbContainer)
             return;
 
-        var nightshiftLightComponent = AddComp<NightshiftBulbComponent>(args.Entity);
-        nightshiftLightComponent.OwningRuleUid = light.Comp.OwningRuleUid;
-        if (nightshiftLightComponent.OwningRuleUid is not { })
+        if (light.Comp.OwningRuleUid is not { } ruleUid ||
+            _nightshiftExemptBulbQuery.HasComponent(args.Entity) ||
+            !TryComp<LightBulbComponent>(args.Entity, out var bulbComponent))
             return;
 
-        var ruleComponent = Comp<NightshiftRuleComponent>(nightshiftLightComponent.OwningRuleUid!.Value);
-        ruleComponent.Bulbs.Add(args.Entity);
-        _bulbSystem.SetColor(args.Entity, ruleComponent.Color);
+        TintBulb((args.Entity, bulbComponent), (ruleUid, Comp<NightshiftRuleComponent>(ruleUid)));
     }
 
     [SubscribeLocalEvent]
@@ -116,14 +114,23 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
             var nightshiftLightComponent = AddComp<NightshiftLightComponent>(lightUid);
             nightshiftLightComponent.OwningRuleUid = ruleEntity;
 
-            ruleEntity.Comp.Bulbs.Add(bulbUid);
-            var nightshiftBulbComponent = AddComp<NightshiftBulbComponent>(bulbUid);
-            nightshiftBulbComponent.OwningRuleUid = ruleEntity;
-            nightshiftBulbComponent.OriginalColor = bulbComponent.Color;
-
-            _bulbSystem.SetColor(bulbUid, ruleEntity.Comp.Color, bulb: bulbComponent);
+            TintBulb((bulbUid, bulbComponent), ruleEntity);
             _poweredLightSystem.UpdateLightWithBulb((lightUid, poweredLightComponent), (bulbUid, bulbComponent), enabled: null /* use power state to determine this */);
         }
+    }
+
+    /// <summary>
+    ///     Gives a bulb the rule's colour, remembering its own for when it leaves the light or the nightshift ends.
+    /// </summary>
+    private void TintBulb(Entity<LightBulbComponent> bulbEntity, Entity<NightshiftRuleComponent> ruleEntity)
+    {
+        ruleEntity.Comp.Bulbs.Add(bulbEntity);
+
+        var nightshiftBulbComponent = AddComp<NightshiftBulbComponent>(bulbEntity);
+        nightshiftBulbComponent.OwningRuleUid = ruleEntity;
+        nightshiftBulbComponent.OriginalColor = bulbEntity.Comp.Color;
+
+        _bulbSystem.SetColor(bulbEntity, ruleEntity.Comp.Color, bulb: bulbEntity.Comp);
     }
 
     private void Disable(Entity<NightshiftRuleComponent> ruleEntity)

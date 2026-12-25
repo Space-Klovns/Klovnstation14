@@ -1,0 +1,174 @@
+#nullable enable
+using System.Threading.Tasks;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.StationEvents.Events;
+using Content.Server.AlertLevel;
+using Content.Server.GameTicking;
+using Content.Shared.Maps;
+using Content.Server.Station.Systems;
+using Content.Shared.Light.Components;
+using Content.Shared.Light.EntitySystems;
+using NUnit.Framework;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+
+namespace Content.IntegrationTests.Tests._KS14.StationEvents;
+
+/// <summary>
+///     A nightshift tints its station's lights and gives every bulb its own colour back.
+/// </summary>
+[TestFixture]
+[TestOf(typeof(NightshiftRule))]
+public sealed class KsNightshiftTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
+
+    private readonly EntProtoId _rule = "KsNightshiftTestRule";
+    private readonly EntProtoId _light = "KsNightshiftTestLight";
+    private readonly EntProtoId _bulb = "KsNightshiftTestBulb";
+    private readonly EntProtoId _otherBulb = "KsNightshiftTestOtherBulb";
+    private readonly EntProtoId _exemptBulb = "KsNightshiftTestExemptBulb";
+    private readonly ProtoId<GameMapPrototype> _stationMap = "KsNightshiftTestMap";
+
+    private const string SafeLevel = "green";
+    private const string DangerousLevel = "red";
+
+    private const string NightColor = "#102030";
+    private const string BulbColor = "#FF8040";
+    private const string OtherBulbColor = "#40FF80";
+
+    [TestPrototypes]
+    private const string Prototypes = $@"
+- type: entity
+  parent: BaseGameRule
+  id: KsNightshiftTestRule
+  components:
+  - type: NightshiftRule
+    color: '{NightColor}'
+    dangerousAlertLevels:
+    - {DangerousLevel}
+
+- type: entity
+  parent: PoweredlightEmpty
+  id: KsNightshiftTestLight
+
+- type: entity
+  parent: BaseLightTube
+  id: KsNightshiftTestBulb
+  components:
+  - type: LightBulb
+    color: '{BulbColor}'
+
+- type: entity
+  parent: BaseLightTube
+  id: KsNightshiftTestOtherBulb
+  components:
+  - type: LightBulb
+    color: '{OtherBulbColor}'
+
+- type: entity
+  parent: KsNightshiftTestOtherBulb
+  id: KsNightshiftTestExemptBulb
+  components:
+  - type: NightshiftExemptBulb
+
+- type: entity
+  parent: [ BaseStation, BaseStationAlertLevels ]
+  id: KsNightshiftTestStation
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: StationEventEligible
+
+- type: gameMap
+  id: KsNightshiftTestMap
+  minPlayers: 0
+  mapName: KsNightshiftTestMap
+  mapPath: /Maps/Test/empty.yml
+  stations:
+    Station:
+      mapNameTemplate: KsNightshiftTestMap
+      stationProto: KsNightshiftTestStation
+      components: []
+";
+
+    private EntityUid _stationUid;
+    private EntityUid _lightUid;
+    private EntityUid _bulbUid;
+
+    /// <summary>
+    ///     A station of one light, holding <see cref="_bulb"/>.
+    /// </summary>
+    private async Task SetUpStationAsync()
+    {
+        var testMap = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var stationConfig = SProtoMan.Index(_stationMap).Stations["Station"];
+            _stationUid = Server.System<StationSystem>().InitializeNewStation(stationConfig, [testMap.Grid.Owner], "Nightshift Test Station");
+            Server.System<AlertLevelSystem>().SetLevel(_stationUid, SafeLevel, playSound: false, announce: false, force: true);
+
+            _lightUid = SEntMan.SpawnEntity(_light, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            _bulbUid = FitBulb(_bulb);
+        });
+    }
+
+    /// <summary>
+    ///     Swaps whatever bulb the light has for a new one.
+    /// </summary>
+    private EntityUid FitBulb(EntProtoId bulbPrototype)
+    {
+        var lightSystem = Server.System<SharedPoweredLightSystem>();
+        lightSystem.EjectBulb(_lightUid);
+
+        var bulbUid = SEntMan.SpawnEntity(bulbPrototype, MapCoordinates.Nullspace);
+        Assert.That(lightSystem.InsertBulb(_lightUid, bulbUid), Is.True, "precondition: the bulb fits the light");
+        return bulbUid;
+    }
+
+    private EntityUid StartNightshift()
+    {
+        Assert.That(Server.System<GameTicker>().StartGameRule(_rule, out var ruleUid), Is.True, "precondition: the nightshift starts");
+        return ruleUid;
+    }
+
+    private Color GetColor(EntityUid bulbUid) => SComp<LightBulbComponent>(bulbUid).Color;
+
+    [Test]
+    public async Task ABulbFittedDuringANightshiftGetsItsOwnColourBack()
+    {
+        await SetUpStationAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            var ruleUid = StartNightshift();
+            Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(NightColor)), "precondition: the light's first bulb is tinted");
+
+            var secondBulbUid = FitBulb(_otherBulb);
+            Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(BulbColor)), "a bulb taken out goes back to its own colour");
+            Assert.That(GetColor(secondBulbUid), Is.EqualTo(Color.FromHex(NightColor)), "and the one put in is tinted");
+
+            Server.System<GameTicker>().EndGameRule(ruleUid);
+            Assert.That(GetColor(secondBulbUid), Is.EqualTo(Color.FromHex(OtherBulbColor)), "a bulb fitted during the nightshift lost its own colour");
+        });
+    }
+
+    [Test]
+    public async Task AnExemptBulbFittedDuringANightshiftIsLeftAlone()
+    {
+        await SetUpStationAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            var ruleUid = StartNightshift();
+            var exemptBulbUid = FitBulb(_exemptBulb);
+            Assert.That(GetColor(exemptBulbUid), Is.EqualTo(Color.FromHex(OtherBulbColor)), "an exempt bulb was tinted");
+
+            Server.System<GameTicker>().EndGameRule(ruleUid);
+            Assert.That(GetColor(exemptBulbUid), Is.EqualTo(Color.FromHex(OtherBulbColor)), "an exempt bulb lost its colour when the nightshift ended");
+        });
+    }
+}
