@@ -148,18 +148,30 @@ report anything visual as unverified until it has been seen in game.
 
 ```sh
 # one feature, Debug, with a readable failure list
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~_KS14.Portal" \
-  --logger "trx;LogFileName=portal.trx"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug \
+  --logger "trx;LogFileName=portal.trx" -- RunConfiguration.TreatNoTestsAsError=true NUnit.Where="test =~ '_KS14[.]Portal'"
 
 # a single test, when proving it red or when it only fails in a batch
-dotnet test ... -c Debug --filter "FullyQualifiedName~KsPortalTravelTest.TestWalkingMoverLoopsAHallway"
+dotnet test ... -c Debug -- NUnit.Where="test =~ 'KsPortalTravelTest[.]TestWalkingMoverLoopsAHallway'"
 ```
+
+- **`NUnit.Where`, not `--filter`**: `--filter` spends minutes choosing tests on this suite, which is why CI doesn't use it.
+  Two regexes join with `|`. There are no backslash escapes, so `\.` matches nothing: write `[.]`, and pass
+  `TreatNoTestsAsError` so that an empty selection fails instead of passing.
+- **A run has a time limit** (`MaximumTotalTestingTimeLimit` in `PoolManagerTestEventHandler`). Past it the pool shuts down, and every test still waiting fails
+  at once with "Pool manager has not been initialized". That is the limit, not those tests: split the run by folder or class.
+- **`--no-build` runs whatever is in `bin/`**, which Release and Debug share. Build Debug again after a Release build, and
+  stop when a build fails, or the tests pass on old code.
+- **Run new tests without the private modules too**, as one of CI's two runs does (swap the `_KsModule*` folders for empty
+  ones, and put them back). Build first and test with `--no-build`, as a build restores the modules unless
+  `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE` exists. What usually fails is a test prototype that leaves out a field whose default names a private
+  prototype: set every such field.
 
 - **A running client or server locks `bin/`.** Build into another folder two levels down, so the content root is
   still found at `../../`: `-p:OutputPath="<repo>/bin/kstest/"`. Delete it afterwards.
 - **"NotExecuted: Test was dirty-disposed"** in a batch can hide a real assertion failure. Rerun that test alone
   (the `npc-htn` skill has the details).
-- **A filter selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
+- **A `--filter` selecting more than 2000 cases runs the whole assembly.** Above its `AssemblySelectLimit`, the NUnit
   adapter runs every test and only reports the ones that match the filter. The run reports its own tests as passed,
   then keeps running unreported ones until a timeout kills it, and the kill shows as "Test host process crashed".
   Per-prototype tests reach that limit alone (`ConstructionComponentValid`, `TestDamageableComponents`). Append
@@ -189,13 +201,30 @@ left (`KsCrewVehicleDriveTestBase`'s `SimulateLatencyAsync` and `KsReleaseMoveme
 
 Finding the leaker:
 
-1. Run the failing test after one suspect: `--filter "FullyQualifiedName~Suspect|FullyQualifiedName~Victim"`.
+1. Run the failing test after one suspect: `NUnit.Where="test =~ 'Suspect|Victim'"`.
 2. Bisect the batch by halves until the smallest set that still fails is found.
 3. While hunting, assert the suspected state at the start of the victim (the key state, the pending inputs, a
    system's field): the run then names the leak instead of failing strangely two tests later.
 
 The rule: a test that changes pair-wide state restores it on teardown, preferably through a helper that does it
 (`KsReleaseMovementKeys`, `SimulateLatencyAsync`) rather than a line the next author has to remember.
+
+## Tests that fail now and then
+
+A test that fails at random has a cause, in the game or in the test. Find it: rerunning hides both kinds. The usual ones:
+
+- **A random seed nobody reports.** Set the seed, or put it in the assertion message, so a failure can be replayed.
+- **A random outcome tried once.** Loop until it happens, up to a generous cap.
+- **Someone else's message.** A pooled map has other creatures and devices on it: assert on the popup or sound your subject
+  makes, not on there being none.
+- **A gap between setting up and measuring.** A periodic pass (atmos, power, regeneration) can run in between. Do both in one
+  tick.
+- **A value still settling**, such as power on a large grid that has just started. Wait until it stops changing.
+- **Watching on after the point is proven.** What an NPC does next is its own business: stop at the thing you test.
+- **A wall-clock or allocation bound met once.** Take the quietest of several rounds; a real regression fails them all.
+
+Say in the message what was found (which popup, which entity), not only that something was. Most CI failures can't be rerun
+with a debugger.
 
 ## A test that never fails is worse than no test
 
@@ -219,6 +248,9 @@ The cheapest way to break the code and watch the test go red:
 2. Run just that test in Debug and see it fail **with the message you wrote**. A failure somewhere else means the
    test is broken, not proven.
 3. Put the line back, rerun, and see it pass.
+
+A fix with several parts is proven **one part at a time**: with all of them out, any single test goes red and says nothing
+about the rest. A part that nothing needs is either untested or not needed.
 
 If it can't be made to fail, it is checking something other than your code. Find the second route to the same
 outcome and pin the one you mean.

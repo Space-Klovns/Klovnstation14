@@ -257,5 +257,5 @@ Effects:
 - `KsLobbyContrastCVarTests`: the backdrop cvar puts each layout's own shader on the art and takes it off.
 - `KsLobbyContrastMathTests`, `KsLobbyCharacterPreviewPanelTests`.
 
-Smoke run: `--filter "FullyQualifiedName~Lobby|FullyQualifiedName~SandboxTest"`. Nothing headless draws: the shaders,
+Smoke run: `-- NUnit.Where="test =~ 'Lobby|SandboxTest'"`. Nothing headless draws: the shaders,
 the bloom and how either layout looks are only seen in a real client (the `game-screenshots` skill).

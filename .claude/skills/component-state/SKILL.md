@@ -119,7 +119,7 @@ A map save writes a component's `[DataField]`s and nothing else, so a `[ViewVari
 **`PrototypeSaveTest.UninitializedSaveTest`** spawns every map-savable prototype on an **uninitialised** map, saves each component and diffs it against the prototype; nothing else checks this. Run it after adding or changing a component or prototype:
 
 ```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'UninitializedSaveTest'"
 ```
 
 It fails with `modifies component on spawn: <Comp>. Modified yaml: ...`. Fixes:

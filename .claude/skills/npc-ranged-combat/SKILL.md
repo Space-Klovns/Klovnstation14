@@ -439,7 +439,7 @@ Patterns from `KsNpcTurretTrackingTest` (`GameTest`, `PoolSettings => PsDisconne
 
 `TestLaserLifecycle(true/false)` covers the laser: dark after MapInit, lit with a target, dark and lock cleared after the target is deleted or the combat component removed.
 
-Run: `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~KsNpcTurretTrackingTest"`.
+Run: `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'KsNpcTurretTrackingTest'"`.
 
 ### Prove the test fails
 
