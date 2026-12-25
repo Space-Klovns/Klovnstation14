@@ -28,7 +28,8 @@ public sealed class KsActionBarConfiguration
     public List<KsActionBarConfigurationEntry> Entries { get; set; } = [];
 
     /// <summary>
-    ///     Every action the player had when this layout was saved, placed or not.
+    ///     Every action the player had when this layout was saved, placed or not, then those they had when an earlier
+    ///         one was, latest first (<see cref="KsActionBarLayoutMerger"/>).
     /// </summary>
     /// <remarks>
     ///     This is what makes deliberate removal stick. An action listed here but absent from
@@ -39,11 +40,11 @@ public sealed class KsActionBarConfiguration
 }
 
 /// <summary>
-///     One slot of a saved bar: either a single action or a folder of them.
+///     One slot of a saved bar: a single action, a folder of them, or nothing.
 /// </summary>
 /// <remarks>
-///     Exactly one of <see cref="Action"/> and <see cref="Folder"/> is expected to be set. An entry with
-///         neither is skipped on read.
+///     At most one of <see cref="Action"/> and <see cref="Folder"/> is expected to be set. An entry with neither is an
+///         empty slot (<see cref="IsGap"/>), kept so that what comes after it stays on its key.
 /// </remarks>
 public sealed class KsActionBarConfigurationEntry
 {
@@ -56,6 +57,22 @@ public sealed class KsActionBarConfigurationEntry
     ///     The actions in this slot, if the slot holds a folder.
     /// </summary>
     public List<KsSavedActionIdentity>? Folder { get; set; }
+
+    /// <summary>
+    ///     Whether the slot is empty.
+    /// </summary>
+    public bool IsGap => Action == null && Folder is null or { Count: 0 };
+
+    /// <summary>
+    ///     Every action in this slot.
+    /// </summary>
+    public IEnumerable<KsSavedActionIdentity> GetActions()
+    {
+        if (Action != null)
+            return new[] { Action };
+
+        return Folder ?? [];
+    }
 }
 
 /// <summary>

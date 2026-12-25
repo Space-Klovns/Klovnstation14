@@ -18,6 +18,8 @@ namespace Content.Client.UserInterface.Systems.Actions;
 ///     An action recorded in <see cref="KsActionBarConfiguration.KnownActions"/> but absent from
 ///         <see cref="KsActionBarConfiguration.Entries"/> was taken off the bar on purpose, so it stays
 ///         off. Anything the saved layout has never seen auto-populates as usual.
+///     An action that isn't held leaves no empty slot on the bar, but keeps its place in the file
+///         (<see cref="KsActionBarLayoutMerger"/>), so it goes back there once it is held again.
 ///     Known limitation: the layout is one file per client install, scoped to neither server nor
 ///         character. The engine offers no stable server identity to key it on - <c>ServerInfo</c> only
 ///         carries a mutable display name - and keying it on a character name would break on a rename.
@@ -43,7 +45,12 @@ public sealed partial class ActionUIController
     private bool _actionConfigurationDirty;
 
     private KsActionBarLayoutStore? _layoutStore;
-    private KsActionBarConfiguration? _pendingActionConfiguration;
+
+    /// <summary>
+    ///     The layout last loaded or saved. The bar follows it as actions come and go, unless the player has changed
+    ///         something that isn't saved yet (<see cref="_actionConfigurationDirty"/>).
+    /// </summary>
+    private KsActionBarConfiguration? _savedActionConfiguration;
     private HashSet<KsActionBarKey>? _lastAppliedActionIdentities;
     private HashSet<EntityUid>? _lastAppliedActionUids;
 
@@ -71,7 +78,7 @@ public sealed partial class ActionUIController
         _hasLinkedActionSet = true;
         _isLeavingServer = false;
         _actionConfigurationDirty = false;
-        _pendingActionConfiguration = null;
+        _savedActionConfiguration = null;
         _lastAppliedActionIdentities = null;
         _lastAppliedActionUids = null;
         TryRestoreActionConfiguration();
@@ -87,7 +94,7 @@ public sealed partial class ActionUIController
         _hasLinkedActionSet = false;
         _isLeavingServer = false;
         _actionConfigurationDirty = false;
-        _pendingActionConfiguration = null;
+        _savedActionConfiguration = null;
         _lastAppliedActionIdentities = null;
         _lastAppliedActionUids = null;
     }
@@ -98,7 +105,6 @@ public sealed partial class ActionUIController
         if (enabled || !_hasLinkedActionSet)
             return;
 
-        _pendingActionConfiguration = null;
         FlattenActionFolders();
         RefreshActionBar();
         SaveActionConfigurationAfterChange();
@@ -107,9 +113,13 @@ public sealed partial class ActionUIController
     private void OnActionLayoutPersistenceEnabledChanged(bool enabled)
     {
         _actionLayoutPersistenceEnabled = enabled;
-        _pendingActionConfiguration = null;
-        if (enabled && _hasLinkedActionSet)
-            SaveActionConfigurationAfterChange();
+        _savedActionConfiguration = null;
+        if (!enabled || !_hasLinkedActionSet)
+            return;
+
+        // The bar on screen is the one to keep, but what the file has of actions that aren't held is kept too.
+        LoadSavedActionConfiguration();
+        SaveActionConfigurationAfterChange();
     }
 
     /// <summary>
@@ -120,9 +130,6 @@ public sealed partial class ActionUIController
         if (_isLeavingServer || !_actionLayoutPersistenceEnabled)
             return;
 
-        _pendingActionConfiguration = null;
-        _lastAppliedActionIdentities = null;
-        _lastAppliedActionUids = null;
         _actionConfigurationDirty = true;
     }
 
@@ -147,37 +154,14 @@ public sealed partial class ActionUIController
         {
             SyncOpenActionFolder();
             var identities = BuildActionIdentityMap();
-            var configuration = new KsActionBarConfiguration
-            {
-                KnownActions = identities.Values.ToList(),
-            };
-
             var rootActions = _rootFolderActions ?? _actions;
-            foreach (var actionUid in rootActions)
-            {
-                if (actionUid is not { } uid)
-                    continue;
+            var live = BuildLiveActionConfiguration(rootActions, identities);
 
-                if (EntityManager.TryGetComponent<KsActionFolderComponent>(uid, out var folder))
-                {
-                    var members = new List<KsSavedActionIdentity>();
-                    foreach (var memberUid in folder.Actions)
-                    {
-                        if (identities.TryGetValue(memberUid, out var memberIdentity))
-                            members.Add(memberIdentity);
-                    }
-
-                    if (members.Count > 0)
-                        configuration.Entries.Add(new KsActionBarConfigurationEntry { Folder = members });
-
-                    continue;
-                }
-
-                if (identities.TryGetValue(uid, out var identity))
-                    configuration.Entries.Add(new KsActionBarConfigurationEntry { Action = identity });
-            }
-
-            _layoutStore?.Save(configuration, rootActions.Count);
+            _savedActionConfiguration = _savedActionConfiguration is { } previous
+                ? KsActionBarLayoutMerger.Merge(live, previous)
+                : live;
+            MarkActionConfigurationApplied(identities);
+            _layoutStore?.Save(_savedActionConfiguration, live, rootActions.Count);
         }
         catch (Exception exception)
         {
@@ -187,6 +171,48 @@ public sealed partial class ActionUIController
         }
     }
 
+    /// <summary>
+    ///     The bar as it is now, as a layout. Empty slots are entries too, so what comes after one keeps its key.
+    /// </summary>
+    private KsActionBarConfiguration BuildLiveActionConfiguration(
+        List<EntityUid?> rootActions,
+        Dictionary<EntityUid, KsSavedActionIdentity> identities)
+    {
+        var configuration = new KsActionBarConfiguration
+        {
+            KnownActions = identities.Values.ToList(),
+        };
+
+        foreach (var actionUid in rootActions)
+        {
+            if (actionUid is not { } uid)
+            {
+                configuration.Entries.Add(new KsActionBarConfigurationEntry());
+                continue;
+            }
+
+            if (EntityManager.TryGetComponent<KsActionFolderComponent>(uid, out var folder))
+            {
+                var members = new List<KsSavedActionIdentity>();
+                foreach (var memberUid in folder.Actions)
+                {
+                    if (identities.TryGetValue(memberUid, out var memberIdentity))
+                        members.Add(memberIdentity);
+                }
+
+                if (members.Count > 0)
+                    configuration.Entries.Add(new KsActionBarConfigurationEntry { Folder = members });
+
+                continue;
+            }
+
+            if (identities.TryGetValue(uid, out var identity))
+                configuration.Entries.Add(new KsActionBarConfigurationEntry { Action = identity });
+        }
+
+        return configuration;
+    }
+
     private void TryRestoreActionConfiguration()
     {
         if (!_actionLayoutPersistenceEnabled || _actionsSystem == null)
@@ -194,13 +220,8 @@ public sealed partial class ActionUIController
 
         try
         {
-            if (_layoutStore?.TryLoad(out var configuration) != true)
-                return;
-
-            _pendingActionConfiguration = configuration;
-            _lastAppliedActionIdentities = null;
-            _lastAppliedActionUids = null;
-            TryApplyPendingActionConfiguration();
+            LoadSavedActionConfiguration();
+            TryApplySavedActionConfiguration();
         }
         catch (Exception exception)
         {
@@ -208,30 +229,45 @@ public sealed partial class ActionUIController
         }
     }
 
-    /// <summary>
-    ///     Re-applies the saved layout, if one is still pending and the live action set has moved on
-    ///         since it was last applied.
-    /// </summary>
-    private bool TryApplyPendingActionConfiguration()
+    private void LoadSavedActionConfiguration()
     {
-        if (_pendingActionConfiguration == null)
+        if (_layoutStore?.TryLoad(out var configuration) == true)
+            _savedActionConfiguration = configuration;
+    }
+
+    /// <summary>
+    ///     Re-applies the saved layout, if the bar is following one and the live action set has moved on since it was
+    ///         last applied.
+    /// </summary>
+    /// <returns>Whether the bar is following a saved layout.</returns>
+    private bool TryApplySavedActionConfiguration()
+    {
+        if (_savedActionConfiguration == null || _actionConfigurationDirty)
             return false;
 
-        var currentActions = _actionsSystem?.GetClientActions().Select(action => action.Owner).ToHashSet() ?? [];
         var identities = BuildActionIdentityMap();
-        var currentIdentities = identities.Values.Select(KsActionBarIdentity.ToKey).ToHashSet();
-
-        if (_lastAppliedActionUids == null ||
-            !_lastAppliedActionUids.SetEquals(currentActions) ||
-            _lastAppliedActionIdentities == null ||
-            !_lastAppliedActionIdentities.SetEquals(currentIdentities))
+        if (_lastAppliedActionUids?.SetEquals(GetClientActionUids()) != true ||
+            _lastAppliedActionIdentities?.SetEquals(identities.Values.Select(KsActionBarIdentity.ToKey)) != true)
         {
-            ApplyActionConfiguration(_pendingActionConfiguration, identities);
-            _lastAppliedActionUids = currentActions;
-            _lastAppliedActionIdentities = currentIdentities;
+            ApplyActionConfiguration(_savedActionConfiguration, identities);
+            MarkActionConfigurationApplied(identities);
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Notes that the bar and the saved layout agree for the action set the player has now.
+    /// </summary>
+    private void MarkActionConfigurationApplied(Dictionary<EntityUid, KsSavedActionIdentity> identities)
+    {
+        _lastAppliedActionUids = GetClientActionUids();
+        _lastAppliedActionIdentities = identities.Values.Select(KsActionBarIdentity.ToKey).ToHashSet();
+    }
+
+    private HashSet<EntityUid> GetClientActionUids()
+    {
+        return _actionsSystem?.GetClientActions().Select(action => action.Owner).ToHashSet() ?? [];
     }
 
     /// <summary>
@@ -249,10 +285,20 @@ public sealed partial class ActionUIController
 
         ResetActionFolders();
         var assigned = new HashSet<EntityUid>();
+        var held = identities.Values.Select(KsActionBarIdentity.ToKey).ToHashSet();
 
         _actions.Clear();
-        foreach (var entry in configuration.Entries)
+        for (var index = 0; index < configuration.Entries.Count; index++)
         {
+            var entry = configuration.Entries[index];
+            if (entry.IsGap)
+            {
+                if (KsActionBarLayoutMerger.IsGapShown(configuration.Entries, index, held))
+                    _actions.Add(null);
+
+                continue;
+            }
+
             if (entry.Action != null &&
                 TryResolveSavedAction(entry.Action, identities, assigned, out var actionUid))
             {

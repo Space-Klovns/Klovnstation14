@@ -263,9 +263,9 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
             StartTargeting((action, action, target));
 
         // KS14 start: replaces "if (_actions.Contains(action)) return; _actions.Add(action);".
-        // A late-granted action returns to its saved position if a saved layout is still pending,
+        // A late-granted action returns to its saved position if the bar follows a saved layout,
         // otherwise it lands at folder level zero.
-        if (TryApplyPendingActionConfiguration())
+        if (TryApplySavedActionConfiguration())
         {
             RefreshActionBar();
             return;
@@ -293,7 +293,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
 
         // KS14 start: replaces a direct _container.SetActionData. Action components can resolve after
         // the action-set link, and the bar has to keep its folder entries.
-        TryApplyPendingActionConfiguration();
+        TryApplySavedActionConfiguration();
         RefreshActionBar();
         // KS14 end
     }

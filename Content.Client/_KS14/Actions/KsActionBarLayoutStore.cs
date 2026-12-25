@@ -30,7 +30,8 @@ public sealed class KsActionBarLayoutStore(IWritableDirProvider userData, ISawmi
     private const long MaximumLayoutSize = 4L * 1024L * 1024L;
 
     /// <summary>
-    ///     Saved identity count past which a layout is reported as a likely runaway.
+    ///     Identity count past which the bar as it is now, without what is remembered of actions that aren't held, is
+    ///         reported as a likely runaway.
     /// </summary>
     /// <remarks>
     ///     A bar is bounded by the actions the player actually holds, so a count in the hundreds already
@@ -54,10 +55,12 @@ public sealed class KsActionBarLayoutStore(IWritableDirProvider userData, ISawmi
     /// <summary>
     ///     Writes the layout out, unless it is what was written last.
     /// </summary>
+    /// <param name="configuration">What to write, actions that aren't held included.</param>
+    /// <param name="live">The part of it that is on the bar now, for the runaway report.</param>
     /// <param name="slotCount">How many slots the bar has, for the reports.</param>
-    public void Save(KsActionBarConfiguration configuration, int slotCount)
+    public void Save(KsActionBarConfiguration configuration, KsActionBarConfiguration live, int slotCount)
     {
-        ReportRunaway(configuration, slotCount);
+        ReportRunaway(live, slotCount);
 
         // Serialized before the file is opened: OpenWriteText truncates, so anything thrown between
         // opening and writing would leave an empty layout behind - which is then discarded on the next
@@ -74,7 +77,7 @@ public sealed class KsActionBarLayoutStore(IWritableDirProvider userData, ISawmi
                 $"The action bar layout serialised to {json.Length} characters, past the " +
                 $"{MaximumLayoutSize} byte limit, so it has not been written. It holds " +
                 $"{configuration.Entries.Count} entries and {configuration.KnownActions.Count} known " +
-                $"actions, against {slotCount} bar slots. Please report this error with a screenshot of the message.");
+                $"actions, those not held now included, against {slotCount} bar slots. Please report this error with a screenshot of the message.");
             return;
         }
 
@@ -114,23 +117,23 @@ public sealed class KsActionBarLayoutStore(IWritableDirProvider userData, ISawmi
     }
 
     /// <summary>
-    ///     Reports a layout holding far more identities than the player has actions, once per doubling.
+    ///     Reports a bar holding far more identities than the player has actions, once per doubling.
     /// </summary>
     /// <remarks>
     ///     Both counts are reported because they are bounded by different things: <c>KnownActions</c> is
     ///         one identity per live action, while <c>Entries</c> is one per occupied bar slot, so which of
     ///         them ran away says which side of the feature produced it.
     /// </remarks>
-    private void ReportRunaway(KsActionBarConfiguration configuration, int slotCount)
+    private void ReportRunaway(KsActionBarConfiguration live, int slotCount)
     {
-        var savedCount = configuration.Entries.Count + configuration.KnownActions.Count;
+        var savedCount = live.Entries.Count + live.KnownActions.Count;
         if (savedCount < SuspiciousIdentityCount || savedCount < _reportedIdentityCount * 2)
             return;
 
         _reportedIdentityCount = savedCount;
         sawmill.Warning(
-            $"The action bar layout holds {configuration.Entries.Count} entries and " +
-            $"{configuration.KnownActions.Count} known actions across {slotCount} bar slots, far more than a " +
+            $"The action bar layout holds {live.Entries.Count} entries and " +
+            $"{live.KnownActions.Count} known actions across {slotCount} bar slots, far more than a " +
             "bar can account for. Please report it.");
     }
 
