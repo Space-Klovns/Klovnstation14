@@ -151,7 +151,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         var totalDamage = damage.GetTotal();
         var transformComponent = Transform(entity);
 
-        var throwVector = transformComponent.LocalRotation.ToWorldVec();
+        var throwVector = _transformSystem.GetWorldRotation(transformComponent).ToWorldVec(); // world space, as TryThrow takes it
         var throwForce = entity.Comp.MaxThrowForce * fraction;
 
         entity.Comp.CollidingUids.Clear();
