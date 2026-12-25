@@ -232,6 +232,11 @@ public sealed partial class KsClownCarSystem
             return;
 
         _physicsSystem.SetLinearVelocity(car.Owner, Vector2.Zero);
+
+        // Whoever is swallowed next has the whole struggle ahead of them.
+        car.Comp.ResistProgress = 0f;
+        DirtyField(car.Owner, car.Comp, nameof(KsClownCarComponent.ResistProgress));
+
         if (remainingDriver == null)
             return;
 

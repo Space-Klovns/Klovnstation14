@@ -124,6 +124,7 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         await RunTicksSync((int)Math.Ceiling(cooldown.TotalSeconds * SGameTiming.TickRate) + 2);
         var tickCount = (int)Math.Ceiling(cooldown.TotalSeconds * SGameTiming.TickRate) + 2;
         float beforeHold = 0, afterHold = 0;
+        var brokeOut = false;
         await Server.WaitPost(() =>
         {
             beforeHold = scene.Comp.ResistProgress;
@@ -134,10 +135,12 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         await Server.WaitPost(() =>
         {
             afterHold = scene.Comp.ResistProgress;
+            brokeOut = !InCarContainer(scene.Car, passenger);
             var mover = new Entity<InputMoverComponent>(passenger, SEntMan.GetComponent<InputMoverComponent>(passenger));
             SEntMan.System<SharedMoverController>().SetVelocityDirection(mover, Direction.East, subTick: 0, enabled: false);
         });
-        Assert.That(afterHold, Is.GreaterThan(beforeHold), "holding WASD keeps resisting at the cooldown cadence");
+        // Enough resisting breaks them out, which starts the progress over.
+        Assert.That(brokeOut || afterHold > beforeHold, "holding WASD keeps resisting at the cooldown cadence");
     }
 
     [Test]
@@ -209,6 +212,26 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
                 "the car is stopped by a successful resist");
             AssertEjectedOccupants(scene, occupants);
             AssertEjectionRing(scene, occupants);
+        });
+    }
+
+    /// <summary>
+    ///     A breakout uses the progress up: the next one swallowed starts from nothing.
+    /// </summary>
+    [Test]
+    public async Task ResistStartsOverAfterABreakout()
+    {
+        var (scene, driver, passenger) = await SpawnDriverAndPassengerAsync();
+        Assert.That(scene.Comp.ResistAmount, Is.LessThan(scene.Comp.ResistThreshold), "precondition: one resist isn't enough");
+        Assert.That(await ResistUntilEjectedAsync(scene, passenger, driver), "precondition: the first breakout");
+
+        await Server.WaitAssertion(() =>
+        {
+            var clownCarSystem = SEntMan.System<KsClownCarSystem>();
+            clownCarSystem.ForceInsert((scene.Car, scene.Comp), passenger);
+            Assert.That(InCarContainer(scene.Car, passenger), "precondition: swallowed again");
+            Assert.That(clownCarSystem.TryResist((scene.Car, scene.Comp), passenger), "precondition: the resist counts");
+            Assert.That(InCarContainer(scene.Car, passenger), "one resist after a breakout must not be another breakout");
         });
     }
 
