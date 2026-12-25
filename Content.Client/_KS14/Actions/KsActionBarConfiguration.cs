@@ -99,7 +99,8 @@ public sealed class KsSavedActionIdentity
     /// </summary>
     /// <remarks>
     ///     Two of the same item grant two actions with the same prototype and the same provider; this is
-    ///         what tells them apart. Assigned in
+    ///         what tells them apart. It stays the same while the action is held
+    ///         (<see cref="KsActionIdentityTracker"/>). Those gained at once are numbered in
     ///         <see cref="Content.Client.Actions.ActionsSystem.ActionComparer"/> order, because an
     ///         unstable order would swap the two items' slots from one session to the next.
     /// </remarks>

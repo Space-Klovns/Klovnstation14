@@ -4,9 +4,12 @@ using System.Linq;
 using System.Reflection;
 using Content.Client._KS14.Actions;
 using Content.Client.Gameplay;
+using Content.Client.UserInterface.Systems.Actions;
 using Content.Client.UserInterface.Systems.Actions.Controls;
 using Content.Client.UserInterface.Systems.Actions.Widgets;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.Actions;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
@@ -36,7 +39,18 @@ public sealed class KsActionBarLayoutTest : GameTest
     private const string GhostActionB = "KsActionBarLayoutTestGhostActionB";
     private const string Gap = "gap";
 
+    /// <summary>
+    ///     Before an action in a saved layout: it is off the bar.
+    /// </summary>
+    private const string TakenOff = "-";
+
+    /// <summary>
+    ///     A folder, or the back entry of an open one: neither has a prototype.
+    /// </summary>
+    private const string Folder = "folder";
+
     private readonly EntProtoId _body = "KsActionBarLayoutTestBody";
+    private readonly EntProtoId _item = "KsActionBarLayoutTestItem";
 
     // The priorities are the order a bar with no saved layout has.
     [TestPrototypes]
@@ -45,6 +59,9 @@ public sealed class KsActionBarLayoutTest : GameTest
   id: KsActionBarLayoutTestBody
   components:
   - type: Actions
+
+- type: entity
+  id: KsActionBarLayoutTestItem
 
 - type: entity
   abstract: true
@@ -153,26 +170,138 @@ public sealed class KsActionBarLayoutTest : GameTest
         await StartWithLayout(ActionC, ActionA, ActionB, ActionD);
 
         var bodyUid = await PossessWith(ActionA, ActionB, ActionC, ActionD);
-        await Server.WaitPost(() =>
-        {
-            var actionsSystem = Server.System<SharedActionsSystem>();
-            var actionUid = actionsSystem.GetActions(bodyUid)
-                .First(action => SEntMan.GetComponent<MetaDataComponent>(action).EntityPrototype?.ID == ActionA)
-                .Owner;
-            actionsSystem.RemoveAction(bodyUid, actionUid);
-        });
-        await RunTicksSync(5);
+        await Lose(bodyUid, ActionA);
         await AssertBar("an action that isn't held should leave no empty slot", ActionC, ActionB, ActionD);
 
         await TakeOffBar(ActionD);
-        await Server.WaitPost(() => Server.System<SharedActionsSystem>().AddAction(bodyUid, ActionA));
-        await RunTicksSync(5);
+        await Gain(bodyUid, ActionA);
         await AssertBar("the action should be back in its place", ActionC, ActionA, ActionB);
+    }
+
+    /// <summary>
+    ///     Two of the same item: with one's action off the bar, losing that item leaves the other's where it is.
+    /// </summary>
+    [Test]
+    public async Task TwinsActionStaysWhenTheOtherItemGoes()
+    {
+        await StartWithLayout(ActionB);
+
+        var bodyUid = await PossessWith(ActionB);
+        for (var item = 0; item < 2; item++)
+        {
+            await Server.WaitPost(() =>
+            {
+                var itemUid = SEntMan.SpawnEntity(_item, MapCoordinates.Nullspace);
+                EntityUid? actionUid = null;
+                Server.System<SharedActionsSystem>().AddAction(bodyUid, ref actionUid, ActionA, itemUid);
+            });
+            await RunTicksSync(5);
+        }
+
+        await AssertBar("precondition: both items' actions are on the bar", ActionB, ActionA, ActionA);
+
+        // The first of them, whose identity the other must not take over.
+        var offUid = await GetActionInSlot(1);
+        await TakeOffBar(ActionA);
+        await AssertBar("precondition: only the other's is left", ActionB, ActionA);
+
+        await Server.WaitPost(() => Server.System<SharedActionsSystem>().RemoveAction(bodyUid, offUid));
+        await RunTicksSync(5);
+        await AssertBar("the action of the item still held left the bar", ActionB, ActionA);
+    }
+
+    /// <summary>
+    ///     Actions no layout knows yet go to the end in the order they are gained, whatever their priorities, and are
+    ///         saved there.
+    /// </summary>
+    [Test]
+    public async Task NewActionsKeepTheKeysTheyGot()
+    {
+        await StartWithLayout(ActionB);
+
+        var bodyUid = await PossessWith(ActionB);
+        await Gain(bodyUid, ActionD);
+        await Gain(bodyUid, ActionA);
+        await AssertBar("a new action should go to the end", ActionB, ActionD, ActionA);
+
+        await PossessWith(ActionA, ActionB, ActionD);
+        await AssertBar("the places of the new actions should have been saved", ActionB, ActionD, ActionA);
+    }
+
+    /// <summary>
+    ///     An open folder stays open while actions come and go around it and in it.
+    /// </summary>
+    [Test]
+    public async Task OpenFolderStaysOpen()
+    {
+        await OverrideCVar(Side.Client, KsCCVars.ActionFoldersEnabled, true);
+        await StartWithLayout($"{ActionA},{ActionB}", ActionC);
+
+        var bodyUid = await PossessWith(ActionA, ActionB, ActionC);
+        await AssertBar("precondition: the folder is there", Folder, ActionC);
+        await PressSlot(0);
+        await AssertBar("precondition: the folder is open", Folder, ActionA, ActionB);
+
+        await Gain(bodyUid, ActionD);
+        await Lose(bodyUid, ActionC);
+        await AssertBar("the folder closed when other actions came and went", Folder, ActionA, ActionB);
+
+        await Lose(bodyUid, ActionA);
+        await AssertBar("a lost action should leave the open folder", Folder, ActionB);
+        await Gain(bodyUid, ActionA);
+        await AssertBar("a gained action should go back into the open folder", Folder, ActionA, ActionB);
+
+        await PressSlot(0);
+        await AssertBar("the bar under the folder should have followed", Folder, ActionD);
+
+        await PressSlot(0);
+        await Lose(bodyUid, ActionA);
+        await Lose(bodyUid, ActionB);
+        await AssertBar("a folder should go with its last action", ActionD);
+    }
+
+    /// <summary>
+    ///     An action in two slots stays in both when another is gained, and gets both back.
+    /// </summary>
+    [Test]
+    public async Task ActionInTwoSlotsStaysInBoth()
+    {
+        // The bar draws no more slots than there are actions held, so one of them has to be off it.
+        await StartWithLayout(ActionA, ActionA, ActionB, TakenOff + ActionC);
+
+        var bodyUid = await PossessWith(ActionA, ActionB, ActionC);
+        await AssertBar("the action should be put back in both slots", ActionA, ActionA, ActionB);
+
+        await Gain(bodyUid, ActionD);
+        await AssertBar("gaining another action should change neither", ActionA, ActionA, ActionB, ActionD);
+
+        await Lose(bodyUid, ActionA);
+        await AssertBar("a lost action should leave both slots", ActionB, ActionD);
+        await Gain(bodyUid, ActionA);
+        await AssertBar("the action should be back in both slots", ActionA, ActionA, ActionB, ActionD);
+    }
+
+    /// <summary>
+    ///     An empty slot made while an action isn't held stays, and stays where it is, when that action comes back.
+    /// </summary>
+    [Test]
+    public async Task EmptySlotStaysWithWhatIsHeld()
+    {
+        await StartWithLayout(ActionA, ActionC, Gap, ActionB);
+
+        // C and its gap go, then a change saves the bar without them.
+        await PossessWith(ActionA, ActionB, ActionD);
+        await TakeOffBar(ActionD);
+        await AssertBar("an action that isn't held should take its empty slot along", ActionA, ActionB);
+
+        await PossessWith(ActionA, ActionB, ActionC, ActionD);
+        await AssertBar("the action should bring its empty slot back", ActionA, ActionC, Gap, ActionB);
     }
 
     /// <summary>
     ///     Puts the game's own screen up, whose bar this is, with the layout saved from before.
     /// </summary>
+    /// <param name="slots">Actions, or several split by commas for a folder.</param>
     private async Task StartWithLayout(params string[] slots)
     {
         var configuration = new KsActionBarConfiguration();
@@ -184,9 +313,17 @@ public sealed class KsActionBarLayoutTest : GameTest
                 continue;
             }
 
-            var identity = new KsSavedActionIdentity { ActionPrototype = slot };
-            configuration.Entries.Add(new KsActionBarConfigurationEntry { Action = identity });
-            configuration.KnownActions.Add(identity);
+            if (slot.StartsWith(TakenOff))
+            {
+                configuration.KnownActions.Add(new KsSavedActionIdentity { ActionPrototype = slot[TakenOff.Length..] });
+                continue;
+            }
+
+            var members = slot.Split(',').Select(action => new KsSavedActionIdentity { ActionPrototype = action }).ToList();
+            configuration.Entries.Add(members.Count > 1
+                ? new KsActionBarConfigurationEntry { Folder = members }
+                : new KsActionBarConfigurationEntry { Action = members[0] });
+            configuration.KnownActions.AddRange(members);
         }
 
         await Client.WaitPost(() =>
@@ -217,6 +354,49 @@ public sealed class KsActionBarLayoutTest : GameTest
         });
         await RunTicksSync(10);
         return bodyUid;
+    }
+
+    private async Task Gain(EntityUid bodyUid, string action)
+    {
+        await Server.WaitPost(() => Server.System<SharedActionsSystem>().AddAction(bodyUid, action));
+        await RunTicksSync(5);
+    }
+
+    private async Task Lose(EntityUid bodyUid, string action)
+    {
+        await Server.WaitPost(() =>
+        {
+            var actionsSystem = Server.System<SharedActionsSystem>();
+            var actionUid = actionsSystem.GetActions(bodyUid)
+                .First(held => SEntMan.GetComponent<MetaDataComponent>(held).EntityPrototype?.ID == action)
+                .Owner;
+            actionsSystem.RemoveAction(bodyUid, actionUid);
+        });
+        await RunTicksSync(5);
+    }
+
+    /// <summary>
+    ///     The server's entity for the action in a slot.
+    /// </summary>
+    private async Task<EntityUid> GetActionInSlot(int slot)
+    {
+        var actionUid = EntityUid.Invalid;
+        await Client.WaitPost(() => actionUid = GetButtons().ElementAt(slot).Action!.Value.Owner);
+        return Pair.ToServerUid(actionUid);
+    }
+
+    /// <summary>
+    ///     Uses a slot as its hotkey does.
+    /// </summary>
+    private async Task PressSlot(int slot)
+    {
+        await Client.WaitPost(() =>
+        {
+            var controller = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ActionUIController>();
+            var trigger = typeof(ActionUIController).GetMethod("TriggerAction", BindingFlags.Instance | BindingFlags.NonPublic);
+            trigger!.Invoke(controller, new object[] { slot });
+        });
+        await RunTicksSync(2);
     }
 
     /// <summary>
@@ -255,7 +435,7 @@ public sealed class KsActionBarLayoutTest : GameTest
     private string GetSlot(ActionButton button)
     {
         return button.Action is { } action
-            ? CEntMan.GetComponent<MetaDataComponent>(action).EntityPrototype!.ID
+            ? CEntMan.GetComponent<MetaDataComponent>(action).EntityPrototype?.ID ?? Folder
             : Gap;
     }
 }

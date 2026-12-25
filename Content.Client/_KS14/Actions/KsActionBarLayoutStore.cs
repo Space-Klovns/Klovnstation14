@@ -95,7 +95,9 @@ public sealed class KsActionBarLayoutStore(IWritableDirProvider userData, ISawmi
     public bool TryLoad([NotNullWhen(true)] out KsActionBarConfiguration? configuration)
     {
         configuration = null;
-        if (!TryReadJson(out var json))
+        var read = TryReadJson(out var json);
+        _writtenJson = json;
+        if (!read || json == null)
             return false;
 
         if (!KsActionBarConfigurationJson.TryDeserialize(json, out var loaded))

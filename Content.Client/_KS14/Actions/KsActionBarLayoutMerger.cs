@@ -54,16 +54,6 @@ public static class KsActionBarLayoutMerger
         return merged;
     }
 
-    /// <summary>
-    ///     Whether the empty slot at <paramref name="index"/> shows on the bar of a player holding
-    ///         <paramref name="held"/>. It goes with the action or folder before it, or after it at the start of the bar:
-    ///         without that it closes up too, or a ghost's bar would start with a living body's gaps.
-    /// </summary>
-    public static bool IsGapShown(List<KsActionBarConfigurationEntry> entries, int index, HashSet<KsActionBarKey> held)
-    {
-        return GetGapOwner(entries, index) is { } owner && ContainsAny(owner, held);
-    }
-
     private static void CarryEntries(
         List<KsActionBarConfigurationEntry> merged,
         List<KsActionBarConfigurationEntry> previous,
@@ -78,13 +68,10 @@ public static class KsActionBarLayoutMerger
             var entry = previous[index];
             if (entry.IsGap)
             {
-                if (IsGapShown(previous, index, held))
-                {
-                    // It was on the bar, which has it still unless the player filled it.
-                    if (lastIndex + 1 < merged.Count && merged[lastIndex + 1].IsGap)
-                        lastIndex++;
-                }
-                else if (GetGapOwner(previous, index) is { } owner && ContainsAny(owner, carried))
+                // One that goes with something held is on the bar still, unless the player filled it.
+                if (GetGapOwner(previous, index) is { } owner && !KsActionBarPlacer.ContainsAny(owner, held) &&
+                    KsActionBarPlacer.ContainsAny(owner, carried) &&
+                    (lastIndex >= 0 || !StartsWithGap(merged)))
                 {
                     merged.Insert(++lastIndex, new KsActionBarConfigurationEntry());
                 }
@@ -92,11 +79,11 @@ public static class KsActionBarLayoutMerger
                 continue;
             }
 
-            var mergedIndex = FindHeldPart(merged, entry, held);
+            var mergedIndex = FindHeldPart(merged, previous, index, held);
             if (mergedIndex >= 0)
                 lastIndex = mergedIndex;
 
-            if (ContainsAny(entry, carried))
+            if (KsActionBarPlacer.ContainsAny(entry, carried))
                 CarryEntry(merged, entry, mergedIndex, ref lastIndex, carried);
         }
     }
@@ -111,6 +98,7 @@ public static class KsActionBarLayoutMerger
     {
         if (entry.Folder == null)
         {
+            SkipLiveGaps(merged, ref lastIndex);
             merged.Insert(++lastIndex, CopyEntry(entry));
             return;
         }
@@ -121,6 +109,7 @@ public static class KsActionBarLayoutMerger
             return;
         }
 
+        SkipLiveGaps(merged, ref lastIndex);
         var members = entry.Folder.Where(member => carried.Contains(KsActionBarIdentity.ToKey(member))).ToList();
         if (mergedIndex < 0)
         {
@@ -133,6 +122,29 @@ public static class KsActionBarLayoutMerger
         {
             merged.Insert(++lastIndex, new KsActionBarConfigurationEntry { Action = member });
         }
+    }
+
+    /// <summary>
+    ///     Moves past the empty slots the bar has after <paramref name="lastIndex"/>. They go with what is before them, so
+    ///         anything carried in between would take them away with it. At the start they go with what is after them, so
+    ///         that is passed too.
+    /// </summary>
+    private static void SkipLiveGaps(List<KsActionBarConfigurationEntry> merged, ref int lastIndex)
+    {
+        if (lastIndex < 0)
+        {
+            if (!StartsWithGap(merged))
+                return;
+
+            lastIndex = merged.FindIndex(entry => !entry.IsGap);
+        }
+
+        lastIndex += KsActionBarPlacer.CountGapsAfter(merged, lastIndex);
+    }
+
+    private static bool StartsWithGap(List<KsActionBarConfigurationEntry> merged)
+    {
+        return merged.Count > 0 && merged[0].IsGap && merged.Exists(entry => !entry.IsGap);
     }
 
     private static void CarryMembers(
@@ -157,22 +169,16 @@ public static class KsActionBarLayoutMerger
     }
 
     /// <summary>
-    ///     Where the bar now has any held action of <paramref name="entry"/>, looking in folders first, or -1.
+    ///     Where the bar now has any held action of the entry at <paramref name="previousIndex"/>, or -1.
     /// </summary>
     private static int FindHeldPart(
         List<KsActionBarConfigurationEntry> merged,
-        KsActionBarConfigurationEntry entry,
+        List<KsActionBarConfigurationEntry> previous,
+        int previousIndex,
         HashSet<KsActionBarKey> held)
     {
-        var heldPart = entry.GetActions().Select(KsActionBarIdentity.ToKey).Where(held.Contains).ToHashSet();
-        if (heldPart.Count == 0)
-            return -1;
-
-        var folderIndex = entry.Folder == null
-            ? -1
-            : merged.FindIndex(other => other.Folder != null && ContainsAny(other, heldPart));
-
-        return folderIndex >= 0 ? folderIndex : merged.FindIndex(other => ContainsAny(other, heldPart));
+        var heldPart = previous[previousIndex].GetActions().Select(KsActionBarIdentity.ToKey).Where(held.Contains).ToHashSet();
+        return heldPart.Count == 0 ? -1 : KsActionBarPlacer.FindCounterpart(previous, previousIndex, heldPart, merged);
     }
 
     private static KsActionBarConfigurationEntry? GetGapOwner(List<KsActionBarConfigurationEntry> entries, int index)
@@ -190,11 +196,6 @@ public static class KsActionBarLayoutMerger
         }
 
         return null;
-    }
-
-    private static bool ContainsAny(KsActionBarConfigurationEntry entry, HashSet<KsActionBarKey> keys)
-    {
-        return entry.GetActions().Any(action => keys.Contains(KsActionBarIdentity.ToKey(action)));
     }
 
     private static KsActionBarConfigurationEntry CopyEntry(KsActionBarConfigurationEntry entry)

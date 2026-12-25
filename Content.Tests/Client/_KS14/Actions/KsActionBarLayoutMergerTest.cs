@@ -1,8 +1,8 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Linq;
 using Content.Client._KS14.Actions;
 using NUnit.Framework;
+using static Content.Tests.Client._KS14.Actions.KsActionBarLayoutNotation;
 
 namespace Content.Tests.Client._KS14.Actions;
 
@@ -28,11 +28,16 @@ public sealed class KsActionBarLayoutMergerTest
     [TestCase("A _ J B", "A _ B", null, "A _ J B", TestName = "GapOnTheBarIsNotDoubled")]
     [TestCase("A _ B", "A B", null, "A B", TestName = "FilledGapIsGone")]
     [TestCase("A", "A _", null, "A", TestName = "TrailingGapIsDropped")]
+    [TestCase("A J C B F", "A _ B [F,C]", null, "A _ J B [F,C]", TestName = "NewGapStaysWithWhatIsHeld")]
+    [TestCase("J B", "_ B", null, "_ B J", TestName = "NewLeadingGapStaysWithWhatIsHeld")]
+    [TestCase("_ J B", "_ B", null, "_ B J", TestName = "LeadingGapOnTheBarIsNotDoubled")]
+    [TestCase("A [J,K] B", "A _ B", null, "A _ [J,K] B", TestName = "NewGapStaysWithWhatIsHeldBeforeAFolder")]
+    [TestCase("A A J", "A A", null, "A A J", TestName = "KeptAfterTheRightOneOfTwoSlots")]
     public void Merge(string previous, string live, string? liveKnown, string expected)
     {
         var merged = KsActionBarLayoutMerger.Merge(Layout(live, liveKnown), Layout(previous));
 
-        Assert.That(Describe(merged), Is.EqualTo(expected));
+        Assert.That(Describe(merged.Entries), Is.EqualTo(expected));
     }
 
     /// <summary>
@@ -67,42 +72,5 @@ public sealed class KsActionBarLayoutMergerTest
             Assert.That(layout.Entries.SelectMany(entry => entry.GetActions()).Select(action => action.ActionPrototype),
                 Is.EquivalentTo(new[] { "A10", "A9", "A8", "A7" }));
         });
-    }
-
-    private static KsActionBarConfiguration Layout(string slots, string? known = null)
-    {
-        var configuration = new KsActionBarConfiguration();
-        foreach (var slot in slots.Split(' '))
-        {
-            var entry = new KsActionBarConfigurationEntry();
-            if (slot.StartsWith('['))
-                entry.Folder = slot.Trim('[', ']').Split(',').Select(Identity).ToList();
-            else if (slot != "_")
-                entry.Action = Identity(slot);
-
-            configuration.Entries.Add(entry);
-        }
-
-        configuration.KnownActions = known == null
-            ? configuration.Entries.SelectMany(entry => entry.GetActions()).ToList()
-            : known.Split(' ').Select(Identity).ToList();
-        return configuration;
-    }
-
-    private static string Describe(KsActionBarConfiguration configuration)
-    {
-        return string.Join(' ', configuration.Entries.Select(entry =>
-        {
-            if (entry.IsGap)
-                return "_";
-
-            return entry.Action?.ActionPrototype ??
-                   $"[{string.Join(',', entry.Folder!.Select(member => member.ActionPrototype))}]";
-        }));
-    }
-
-    private static KsSavedActionIdentity Identity(string action)
-    {
-        return new KsSavedActionIdentity { ActionPrototype = action };
     }
 }
