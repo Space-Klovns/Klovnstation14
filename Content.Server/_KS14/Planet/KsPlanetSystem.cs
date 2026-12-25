@@ -42,6 +42,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         _streamWatch.Restart();
         UpdateStreaming();
         UpdateRegions();
+        UpdatePauseChecks();
 
         var elapsed = _streamWatch.Elapsed.TotalMilliseconds;
         Stats.StreamingTicks++;
@@ -297,6 +298,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         planet.Comp.Generator = null;
         planet.Comp.Terrain = null;
         _active.Remove(planet);
+        _pauseChecks.Remove(planet);
         _wanted.Remove(planet);
         _kept.Remove(planet);
     }
