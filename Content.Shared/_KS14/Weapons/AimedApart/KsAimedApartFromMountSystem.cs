@@ -44,6 +44,9 @@ public sealed partial class KsAimedApartFromMountSystem : EntitySystem
     private bool IsMountOf(EntityUid uid, EntityUid? targetUid)
         => targetUid is { } riderUid && TryGetMount(riderUid, out var mountUid) && mountUid == uid;
 
+    // TODO: judge the mount's standing as a lagging shooter saw it, as RequireProjectileTargetSystem.KsRequiresTarget does
+    //  for what is lying down. This reads the current state, for hitscan and projectiles alike, so around the moment a mount
+    //  goes down or gets up its rider can be hit or passed through against what the shooter saw.
     private bool IsHiddenByMount(EntityUid uid, EntityUid? targetUid)
         => uid != targetUid && TryGetMount(uid, out var mountUid) && !_standingStateSystem.IsDown(mountUid);
 
