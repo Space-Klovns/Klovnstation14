@@ -3871,3 +3871,21 @@ Entries:
         rivers.
   id: 321
   time: '2026-12-25T09:35:42.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The field commander's uplink is sent again if it found nowhere to land.
+    - type: Fix
+      message: Field commander waves that find nowhere to arrive are refunded.
+    - type: Fix
+      message: Pausing the game no longer uses up the field commander respawn wait.
+    - type: Fix
+      message: Raid reinforcements still come when the raid is extended.
+    - type: Fix
+      message: >-
+        Elevators that are blown in half stop instead of destroying the other
+        half.
+    - type: Fix
+      message: Landing on another z-level is heard once, not twice.
+  id: 322
+  time: '2026-12-25T16:12:19.0000000+00:00'
