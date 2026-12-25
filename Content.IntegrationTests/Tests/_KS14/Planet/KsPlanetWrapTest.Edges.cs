@@ -106,4 +106,50 @@ public sealed partial class KsPlanetWrapTest
         var grid = Pair.Server.EntMan.GetComponent<MapGridComponent>(planet);
         return Pair.Server.System<SharedMapSystem>().TryGetTileRef(planet, grid, tile, out var tileRef) && !tileRef.Tile.IsEmpty;
     }
+
+    /// <summary>
+    ///     Something at an edge that stops being solid, as an opening door does, can be walked through from across the
+    ///         seam as well; solid again, it blocks again.
+    /// </summary>
+    [Test]
+    public async Task SomethingThatOpensAtAnEdgeOpensAcrossIt()
+    {
+        var server = Pair.Server;
+        var physicsSystem = server.System<SharedPhysicsSystem>();
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        EntityUid door = default;
+
+        bool StandInCollides() => server.EntMan.GetComponent<PhysicsComponent>(
+            server.EntMan.EntityQuery<KsPlanetSeamProxyComponent>().Single(proxy => proxy.Source == door && !server.EntMan.IsQueuedForDeletion(proxy.Owner)).Owner).CanCollide;
+
+        await server.WaitPost(() => door = server.EntMan.SpawnEntity("KsTestWrapRock", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 0.5f))));
+        await Pair.RunTicksSync(1);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(StandInCollides(), "shut, its stand-in is solid");
+            physicsSystem.SetCanCollide(door, false);
+            Assert.That(StandInCollides(), Is.False, "opened, its stand-in isn't");
+        });
+
+        var through = await WalkAsync(mapId, new Vector2(0.5f, Edge - 2f), Direction.North);
+        Assert.That(await WalkUntilWrappedAsync(through, p => p.Y < 0f, p => p.Y > Edge + 1f), Is.Not.Null, "open, it is walked through from across the seam");
+
+        await server.WaitAssertion(() =>
+        {
+            server.EntMan.DeleteEntity(through);
+
+            // Put up again while open: the new stand-in starts open.
+            var transformSystem = server.System<SharedTransformSystem>();
+            transformSystem.Unanchor(door);
+            transformSystem.AnchorEntity(door);
+            physicsSystem.SetCanCollide(door, false);
+            Assert.That(StandInCollides(), Is.False, "anchored while open, its stand-in is open");
+            physicsSystem.SetCanCollide(door, true);
+            Assert.That(StandInCollides(), "shut again, its stand-in is solid again");
+        });
+
+        var held = await WalkAsync(mapId, new Vector2(0.5f, Edge - 2f), Direction.North);
+        await RunSecondsAsync(2f);
+        await server.WaitAssertion(() => Assert.That(PositionOf(held).Y, Is.InRange(Edge - 1f, Edge), "shut again, it holds a walker at the seam"));
+    }
 }

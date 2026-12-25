@@ -5,6 +5,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 
@@ -238,36 +239,65 @@ public sealed partial class KsPlanetSystem
             return;
 
         var (position, rotation) = _transform.GetWorldPositionRotation(xform);
+        var collides = _physicsQuery.TryComp(source, out var body) && body.CanCollide;
         var proxies = new List<EntityUid>();
 
         foreach (var shift in ShiftsFor(layout, indices))
         {
-            var proxy = Spawn(ProxyPrototype, new EntityCoordinates(planet, position + shift));
-            _transform.SetLocalRotation(proxy, rotation);
-            EnsureComp<KsPlanetSeamProxyComponent>(proxy).Source = source;
-
-            foreach (var (id, fixture) in fixtures.Fixtures)
-            {
-                if (!fixture.Hard)
-                    continue;
-
-                _fixtures.TryCreateFixture(proxy,
-                    _serialization.CreateCopy(fixture.Shape, notNullableOverride: true),
-                    id,
-                    density: fixture.Density,
-                    hard: true,
-                    collisionLayer: fixture.CollisionLayer,
-                    collisionMask: fixture.CollisionMask,
-                    friction: fixture.Friction,
-                    restitution: fixture.Restitution);
-            }
-
-            // Spawned with no fixtures, so collision starts off.
-            _physics.SetCanCollide(proxy, true);
-            proxies.Add(proxy);
+            proxies.Add(SpawnProxy(planet, (source, fixtures), position + shift, rotation, collides));
         }
 
         planet.Comp1.Proxies[source] = proxies;
+    }
+
+    private EntityUid SpawnProxy(EntityUid planet, Entity<FixturesComponent> source, Vector2 position, Angle rotation, bool collides)
+    {
+        var proxy = Spawn(ProxyPrototype, new EntityCoordinates(planet, position));
+        _transform.SetLocalRotation(proxy, rotation);
+        EnsureComp<KsPlanetSeamProxyComponent>(proxy).Source = source;
+
+        foreach (var (id, fixture) in source.Comp.Fixtures)
+        {
+            if (!fixture.Hard)
+                continue;
+
+            _fixtures.TryCreateFixture(proxy,
+                _serialization.CreateCopy(fixture.Shape, notNullableOverride: true),
+                id,
+                density: fixture.Density,
+                hard: true,
+                collisionLayer: fixture.CollisionLayer,
+                collisionMask: fixture.CollisionMask,
+                friction: fixture.Friction,
+                restitution: fixture.Restitution);
+        }
+
+        // Spawned with no fixtures, so collision starts off. An open door's stays off.
+        if (collides)
+            _physics.SetCanCollide(proxy, true);
+
+        return proxy;
+    }
+
+    /// <summary>
+    ///     A door near an edge that opens or shuts takes its stand-ins with it. Raised for every body there is, so anything
+    ///         not on a planet with stand-ins is turned away first.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCollisionChange(ref CollisionChangeEvent args)
+    {
+        if (!EntityManager.TransformQuery.TryComp(args.BodyUid, out var xform) ||
+            !_dataQuery.TryComp(xform.GridUid, out var data) ||
+            !data.Proxies.TryGetValue(args.BodyUid, out var proxies))
+        {
+            return;
+        }
+
+        foreach (var proxy in proxies)
+        {
+            if (!TerminatingOrDeleted(proxy))
+                _physics.SetCanCollide(proxy, args.CanCollide);
+        }
     }
 
     private void RemoveProxies(KsPlanetDataComponent data, EntityUid source)
