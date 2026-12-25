@@ -1,0 +1,8 @@
+# Entities/Objects/Weapons/Throwable/grenades.yml: the syndicate minibomb's blast gibs whoever is where it went off
+#     (KsSyndicateMinibomb in _KS14/explosion.yml). Upstream's Minibomb stays as it was for gas tanks, canisters and
+#     borgs.
+- type: !PartialOnly entity
+  id: SyndieMiniBomb
+  components:
+  - type: Explosive
+    explosionType: KsSyndicateMinibomb

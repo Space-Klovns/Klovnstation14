@@ -25,6 +25,7 @@ public sealed partial class PryingSystem : EntitySystem
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private AlertsSystem _alerts = default!;
+    [Dependency] private Content.Shared._KS14.Doors.KsDoorHoldOpenSystem _ksDoorHoldOpenSystem = default!; // KS14: hold-open verb
 
     public override void Initialize()
     {
@@ -65,6 +66,8 @@ public sealed partial class PryingSystem : EntitySystem
 
     private void OnDoorAltVerb(EntityUid uid, DoorComponent component, GetVerbsEvent<AlternativeVerb> args)
     {
+        _ksDoorHoldOpenSystem.AddVerbs((uid, component), args); // KS14: hold-open verb, added from here as this system owns the door's alternative verbs
+
         if (!args.CanInteract || !args.CanAccess)
             return;
 
@@ -82,7 +85,7 @@ public sealed partial class PryingSystem : EntitySystem
     /// <summary>
     /// Attempt to pry an entity.
     /// </summary>
-    public bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id, EntityUid tool)
+    public bool TryPry(EntityUid target, EntityUid user, out DoAfterId? id, EntityUid tool, bool ksHoldOpen = false /* KS14: added */)
     {
         id = null;
 
@@ -102,7 +105,7 @@ public sealed partial class PryingSystem : EntitySystem
             return true;
         }
 
-        StartPry(target, user, tool, comp.SpeedModifier, out id);
+        StartPry(target, user, tool, comp.SpeedModifier, out id, comp.KsInstantUnpowered, ksHoldOpen /* KS14: added both */);
 
         return true;
     }
@@ -151,17 +154,22 @@ public sealed partial class PryingSystem : EntitySystem
         return !canev.Cancelled;
     }
 
-    private bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id)
+    private bool StartPry(EntityUid target, EntityUid user, EntityUid? tool, float toolModifier, [NotNullWhen(true)] out DoAfterId? id, bool ksInstantUnpowered = false, bool ksHoldOpen = false /* KS14: added both */)
     {
         var modEv = new GetPryTimeModifierEvent(user);
 
         RaiseLocalEvent(target, ref modEv);
-        var doAfterArgs = new DoAfterArgs(EntityManager, user, modEv.BaseTime * modEv.PryTimeModifier / toolModifier, new DoorPryDoAfterEvent(), target, target, tool)
+        var doAfterArgs = new DoAfterArgs(EntityManager, user, modEv.BaseTime * modEv.PryTimeModifier / toolModifier, new DoorPryDoAfterEvent { KsHoldOpen = ksHoldOpen } /* KS14: added KsHoldOpen */, target, target, tool)
         {
             BreakOnDamage = true,
             BreakOnMove = true,
             NeedHand = tool != user,
         };
+
+        // KS14 start: PryingComponent.KsInstantUnpowered pries anything but a powered airlock at once
+        if (ksInstantUnpowered && !(TryComp<AirlockComponent>(target, out var airlock) && airlock.Powered))
+            doAfterArgs.Delay = TimeSpan.Zero;
+        // KS14 end
 
         if (tool != user && tool != null)
         {
@@ -183,6 +191,14 @@ public sealed partial class PryingSystem : EntitySystem
 
         TryComp<PryingComponent>(args.Used, out var comp);
 
+        // KS14 start: the door was opened while the hold-open verb pried it, so hold it rather than pry it shut again
+        if (args.KsHoldOpen && args.Used != null && door.State is DoorState.Open or DoorState.Opening)
+        {
+            _ksDoorHoldOpenSystem.StartHolding(uid, args.User, args.Used.Value);
+            return;
+        }
+        // KS14 end
+
         if (!CanPry(uid, args.User, out var message, comp))
         {
             if (!string.IsNullOrWhiteSpace(message))
@@ -197,6 +213,11 @@ public sealed partial class PryingSystem : EntitySystem
 
         var ev = new PriedEvent(args.User);
         RaiseLocalEvent(uid, ref ev);
+
+        // KS14 start: the hold-open verb pried this door, keep holding it
+        if (args.KsHoldOpen && args.Used != null)
+            _ksDoorHoldOpenSystem.StartHolding(uid, args.User, args.Used.Value);
+        // KS14 end
     }
 }
 

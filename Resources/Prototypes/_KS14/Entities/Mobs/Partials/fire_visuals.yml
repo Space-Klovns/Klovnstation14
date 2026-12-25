@@ -1,0 +1,83 @@
+# Burning mobs wear tgstation's fire (_KS14/Mobs/Effects/onfire.rsi) in place of upstream's: humanoids and monkeys a
+#     small fire that grows into a big one past FireVisuals' alternate stack count, everything else one generic fire.
+#     A child that names its own FireVisuals state in upstream's files keeps it over its parent's, so it has its own
+#     entry here.
+
+# Entities/Mobs/base.yml: the base of every mob that can burn.
+- type: !PartialOnly entity
+  id: MobFlammable
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+# Body/species_base.yml
+- type: !PartialOnly entity
+  id: BaseSpeciesMobOrganic
+  components:
+  - type: FireVisuals
+    normalState: human_small_fire
+    alternateState: human_big_fire
+
+# Body/Species/skeleton.yml: not a MobFlammable, so it names the sprite as well.
+- type: !PartialOnly entity
+  id: MobSkeletonPerson
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: human_small_fire
+    alternateState: human_big_fire
+
+# Entities/Mobs/NPCs/animals.yml
+- type: !PartialOnly entity
+  id: MobMothroach
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+- type: !PartialOnly entity
+  id: MobBaseAncestor
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: monkey_small_fire
+    alternateState: monkey_big_fire
+
+- type: !PartialOnly entity
+  id: MobMouse
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+- type: !PartialOnly entity
+  id: MobHamster
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+# Entities/Mobs/NPCs/argocyte.yml
+- type: !PartialOnly entity
+  id: BaseMobArgocyte
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+# Entities/Mobs/NPCs/regalrat.yml
+- type: !PartialOnly entity
+  id: MobRatServant
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire
+
+# Entities/Mobs/NPCs/space.yml
+- type: !PartialOnly entity
+  id: MobSnail
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Mobs/Effects/onfire.rsi
+    normalState: generic_fire

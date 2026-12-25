@@ -1,6 +1,8 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._KS14.Carrying;
+using Content.Client._KS14.Sprite;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Gravity;
 using Content.Shared._KS14.Carrying;
@@ -15,6 +17,7 @@ using Content.Shared.DragDrop;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Inventory.VirtualItem;
@@ -24,6 +27,8 @@ using Content.Shared.DoAfter;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using NUnit.Framework;
+using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -43,7 +48,7 @@ namespace Content.IntegrationTests.Tests._KS14.Grab;
 [TestOf(typeof(KsFiremanCarrySystem))]
 public sealed class KsFiremanCarryTest : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Dirty = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId Bed = "Bed";
 
@@ -354,6 +359,100 @@ public sealed class KsFiremanCarryTest : GameTest
 
         await Server.WaitAssertion(() =>
             Assert.That(IsCarried(carrierUid, victimUid), "Someone in crit must not be able to wriggle off."));
+    }
+
+    /// <summary>
+    ///     On the client, someone carried is drawn across the carrier's shoulders: lifted up the screen, over the carrier
+    ///         while it faces away from the viewer and under it otherwise, on a second carry too. Put down, they are drawn
+    ///         as before.
+    /// </summary>
+    [Test]
+    public async Task TheCarriedAreDrawnOnTheShoulders()
+    {
+        var (carrierUid, victimUid) = await SetUp(grab: true, prone: true);
+
+        // Every wound refreshes the depth, and the test map has no air: hurt, they would hide a refresh the carry itself
+        //     misses. The component alone, since turning godmode on would also get them to their feet.
+        await Server.WaitPost(() => SEntMan.EnsureComponent<GodmodeComponent>(victimUid));
+        await Pair.RunTicksSync(5);
+
+        var clientCarrier = ToClientUid(carrierUid);
+        var clientVictim = ToClientUid(victimUid);
+        var depthBefore = 0;
+        await Client.WaitPost(() =>
+        {
+            var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientVictim);
+            depthBefore = spriteComponent.DrawDepth;
+            // A mob's sprite doesn't turn, which would leave nothing to check of the way the lift is turned.
+            spriteComponent.NoRotation = false;
+        });
+
+        async Task Face(Angle rotation)
+        {
+            await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetWorldRotation(carrierUid, rotation));
+            await Pair.RunTicksSync(5);
+        }
+
+        int Depth(EntityUid uid) => CEntMan.GetComponent<SpriteComponent>(uid).DrawDepth;
+
+        void AssertLiftedUpTheScreen()
+        {
+            var lift = CEntMan.System<KsSpriteFrameOffsetSystem>().GetContribution(clientVictim, KsSpriteFrameOffset.Carried);
+            var screenRotation = CEntMan.System<SharedTransformSystem>().GetWorldRotation(clientVictim) +
+                                 Client.ResolveDependency<IEyeManager>().CurrentEye.Rotation;
+            var onScreen = screenRotation.RotateVec(lift) * EyeManager.PixelsPerMeter;
+
+            Assert.That(onScreen.X, Is.EqualTo(0f).Within(0.01f), "The carried body is lifted sideways.");
+            Assert.That(onScreen.Y, Is.EqualTo(KsFiremanCarryVisualsSystem.ShoulderLiftPixels).Within(0.01f),
+                "The carried body is not lifted onto the shoulders.");
+        }
+
+        // Angle zero faces south, towards the viewer; half a turn faces north, away.
+        var north = new Angle(Math.PI);
+        await Face(north);
+        await Lift(carrierUid, victimUid);
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            AssertLiftedUpTheScreen();
+            Assert.That(Depth(clientVictim), Is.GreaterThan(Depth(clientCarrier)), "Facing away, the body on the carrier's back should show.");
+        });
+
+        await Face(Angle.Zero);
+        await Client.WaitAssertion(() =>
+        {
+            AssertLiftedUpTheScreen();
+            Assert.That(Depth(clientVictim), Is.LessThan(Depth(clientCarrier)), "Facing the viewer, the carrier should hide the body behind them.");
+        });
+
+        await Face(north);
+
+        async Task PutDown()
+        {
+            await Server.WaitPost(() =>
+            {
+                var hands = SEntMan.System<SharedHandsSystem>();
+                hands.TryDrop(carrierUid, hands.EnumerateHeld(carrierUid).First(held => SEntMan.HasComponent<VirtualItemComponent>(held)));
+            });
+            await Pair.RunTicksSync(5);
+        }
+
+        await PutDown();
+
+        await Client.WaitAssertion(() =>
+        {
+            var lift = CEntMan.System<KsSpriteFrameOffsetSystem>().GetContribution(clientVictim, KsSpriteFrameOffset.Carried);
+            Assert.That(lift, Is.EqualTo(System.Numerics.Vector2.Zero), "Put down, the body is still lifted.");
+            Assert.That(Depth(clientVictim), Is.EqualTo(depthBefore), "Put down, the body keeps the carry's depth.");
+        });
+
+        // Lifted again by a carrier that hasn't turned since.
+        await Lift(carrierUid, victimUid);
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(Depth(clientVictim), Is.GreaterThan(Depth(clientCarrier)), "Carried again, the body is not raised over the carrier."));
     }
 
     [Test]

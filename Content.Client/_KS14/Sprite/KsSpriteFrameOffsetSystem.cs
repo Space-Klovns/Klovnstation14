@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client.Jittering;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Shared.Collections;
 
 namespace Content.Client._KS14.Sprite;
@@ -25,6 +26,7 @@ namespace Content.Client._KS14.Sprite;
 /// </remarks>
 public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
 {
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
 
     [Dependency] private EntityQuery<KsSpriteFrameOffsetComponent> _frameOffsetQuery = default!;
@@ -61,6 +63,38 @@ public sealed partial class KsSpriteFrameOffsetSystem : EntitySystem
             return;
 
         EnsureComp<KsSpriteFrameOffsetComponent>(uid).Contributions[source] = offset;
+    }
+
+    /// <summary>
+    ///     What <paramref name="source"/> displaces <paramref name="uid"/>'s sprite by, in the sprite's own frame; zero for
+    ///         nothing.
+    /// </summary>
+    public Vector2 GetContribution(EntityUid uid, KsSpriteFrameOffset source)
+    {
+        return _frameOffsetQuery.TryComp(uid, out var frameOffsetComponent) &&
+               frameOffsetComponent.Contributions.TryGetValue(source, out var offset)
+            ? offset
+            : Vector2.Zero;
+    }
+
+    /// <summary>
+    ///     The offset, in the sprite's own frame, that draws <paramref name="entity"/>'s sprite <paramref name="pixels"/> up
+    ///         the screen however the sprite and the eye are turned.
+    /// </summary>
+    public Vector2 GetScreenUpOffset(Entity<SpriteComponent, TransformComponent> entity, float pixels, Angle eyeRotation)
+    {
+        var (_, spriteComponent, transformComponent) = entity;
+        var offset = new Vector2(0f, pixels / EyeManager.PixelsPerMeter);
+        if (spriteComponent.NoRotation)
+            return offset;
+
+        // As SpriteSystem.RenderSprite turns the sprite: by its world rotation, less the cardinal it snaps to, then by
+        //     the eye.
+        var screenRotation = _transformSystem.GetWorldRotation(transformComponent) + eyeRotation;
+        if (spriteComponent.SnapCardinals)
+            screenRotation -= screenRotation.Reduced().FlipPositive().RoundToCardinalAngle();
+
+        return (-screenRotation).RotateVec(offset);
     }
 
     /// <summary>

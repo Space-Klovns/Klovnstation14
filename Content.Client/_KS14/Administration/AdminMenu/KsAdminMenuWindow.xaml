@@ -12,7 +12,7 @@
     xmlns:objectsTab="clr-namespace:Content.Client.Administration.UI.Tabs.ObjectsTab"
     xmlns:panic="clr-namespace:Content.Client.Administration.UI.Tabs.PanicBunkerTab"
     Title="{Loc 'admin-menu-title'}"
-    SetSize="1240 640"
+    SetSize="1000 560"
     MinSize="820 420">
     <BoxContainer Orientation="Vertical" Margin="6" SeparationOverride="6">
         <!-- tgui's top tabs sit inside a Section, never loose on the window -->

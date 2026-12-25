@@ -18,4 +18,5 @@ ks-ui-options-tab-ks = Klovnstation 14
 ks-ui-options-lobby-font = Шрифт лобби
 ks-ui-options-lobby-font-bender = Bender
 ks-ui-options-lobby-font-jura = Jura
+ks-ui-options-storage-squish = Сжатие хранилищ
 ks-ui-options-extraction-pulse-timer = Показывать таймер импульса на панели выходов

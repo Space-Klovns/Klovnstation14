@@ -1,0 +1,14 @@
+- type: listing
+  id: KsUplinkGrenadeFragSurplus
+  name: uplink-ks-surplus-frag-grenade-name
+  description: uplink-ks-surplus-frag-grenade-desc
+  productEntity: KsGrenadeFragSurplus
+  cost:
+    Telecrystal: 6
+  categories:
+  - UplinkExplosives
+  conditions:
+  - !type:StoreWhitelistCondition
+    blacklist:
+      tags:
+      - NukeOpsUplink

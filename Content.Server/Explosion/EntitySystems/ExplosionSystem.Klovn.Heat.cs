@@ -2,8 +2,10 @@ using System.Linq;
 using Content.Server.Chemistry.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.Temperature.Systems;
+using Content.Shared.Explosion;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Prototypes;
 
 namespace Content.Server.Explosion.EntitySystems;
 
@@ -15,16 +17,21 @@ public sealed partial class ExplosionSystem
 
     [Dependency] private EntityQuery<TemperatureComponent> _temperatureQuery = default!;
 
-    private const float JoulesPerFirestack = 62_000;
-
-    private void ExposeToHeat(EntityUid uid, float firestacks)
+    private void ExposeToHeat(EntityUid uid, float firestacks, ProtoId<ExplosionPrototype> explosionId)
     {
-        var heat = firestacks * JoulesPerFirestack;
-        if (_temperatureQuery.TryGetComponent(uid, out var temperatureComponent))
-            _temperatureSystem.ChangeHeat(uid, heat, ignoreHeatResistance: false, temperature: temperatureComponent);
+        if (!ProtoMan.TryIndex(explosionId, out var explosionPrototype))
+            return;
+
+        var bodyHeat = firestacks * explosionPrototype.KsBodyHeatPerFireStack;
+        if (bodyHeat != 0f && _temperatureQuery.TryGetComponent(uid, out var temperatureComponent))
+            _temperatureSystem.ChangeHeat(uid, bodyHeat, ignoreHeatResistance: false, temperature: temperatureComponent);
+
+        var solutionHeat = firestacks * explosionPrototype.KsSolutionHeatPerFireStack;
+        if (solutionHeat == 0f)
+            return;
 
         foreach (var (_, soln) in _solutionContainerSystem.EnumerateSolutions(uid).ToArray())
-            _solutionContainerSystem.AddThermalEnergy(soln, heat);
+            _solutionContainerSystem.AddThermalEnergy(soln, solutionHeat);
     }
 
     /// <summary>

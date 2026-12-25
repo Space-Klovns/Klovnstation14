@@ -1,0 +1,97 @@
+# A pulse rifle. Sprites and sounds from Battlefield14 (see their meta.json and attributions.yml). Its magazine is a pulse
+#     mag, a battery, so it is not a BaseWeaponRifle, whose ChamberMagazineAmmoProvider would fight the MagazineAmmoProvider.
+
+- type: entity
+  parent: [ BaseItem, BaseSyndicateContraband ]
+  id: WeaponRifleAR2
+  name: AR2
+  description: A pulse rifle that fires bolts of energy from rechargeable pulse mags.
+  components:
+  - type: Icon
+    sprite: _Battlefield14/Objects/Weapons/Guns/Rifles/AR2_alt.rsi
+    state: icon
+  - type: Sprite
+    sprite: _Battlefield14/Objects/Weapons/Guns/Rifles/AR2_alt.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-0
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: Clothing
+    sprite: _Battlefield14/Objects/Weapons/Guns/Rifles/AR2_alt.rsi
+    quickEquip: false
+    slots:
+    - Back
+    - suitStorage
+  - type: Item
+    size: Huge
+  - type: Wieldable
+    unwieldOnUse: false
+  - type: GunWieldBonus
+    minAngle: -19
+    maxAngle: -20
+  - type: AmmoCounter
+  - type: Gun
+    minAngle: 21
+    maxAngle: 35
+    angleIncrease: 1.5
+    availableModes:
+    - SemiAuto
+    - FullAuto
+    - Burst
+    selectedMode: FullAuto
+    fireRate: 6
+    projectileSpeed: 45
+    shotsPerBurst: 3
+    burstCooldown: 0.3
+    soundGunshot:
+      path: /Audio/_Battlefield14/Weapons/Guns/pulse/ar2_shot.ogg
+      params:
+        variation: 0.1
+    soundEmpty:
+      path: /Audio/_Battlefield14/Weapons/Guns/pulse/empty.ogg
+  - type: MagazineAmmoProvider
+    autoEject: true
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        startingItem: KsPulseMag
+        insertSound: /Audio/_Battlefield14/Weapons/Guns/pulse/mag_in.ogg
+        ejectSound: /Audio/_Battlefield14/Weapons/Guns/pulse/mag_out.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - KsPulseMag
+        whitelistFailPopup: gun-magazine-whitelist-fail
+  - type: ContainerContainer
+    containers:
+      gun_magazine: !type:ContainerSlot
+  - type: MagazineVisuals
+    magState: mag
+    steps: 3
+    zeroVisible: true
+  - type: Appearance
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_pickup1.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_KS14/Handling/gun/ballistics/rifle/rifle_drop1.ogg
+
+- type: entity
+  parent: WeaponRifleAR2
+  id: WeaponRifleAR2Empty
+  suffix: Empty
+  components:
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        name: Magazine
+        insertSound: /Audio/_Battlefield14/Weapons/Guns/pulse/mag_in.ogg
+        ejectSound: /Audio/_Battlefield14/Weapons/Guns/pulse/mag_out.ogg
+        priority: 2
+        whitelist:
+          tags:
+          - KsPulseMag
+        whitelistFailPopup: gun-magazine-whitelist-fail

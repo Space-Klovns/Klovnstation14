@@ -1,41 +1,137 @@
+using System.Numerics;
+using Content.Client._KS14.Sprite;
+using Content.Client._KS14.SpriteDepth;
+using Content.Client._KS14.Standing;
+using Content.Client.DamageState;
 using Content.Shared._KS14.Carrying;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 
 namespace Content.Client._KS14.Carrying;
 
 /// <summary>
-///     Draws someone carried over their carrier's back rather than under them.
+///     Draws someone carried across their carrier's shoulders: lifted up the screen, and over the carrier while it faces
+///         away from the viewer, under it otherwise, so the body hangs behind the carrier's head and arms.
 /// </summary>
 public sealed partial class KsFiremanCarryVisualsSystem : EntitySystem
 {
-    [Dependency] private SpriteSystem _spriteSystem = default!;
+    /// <summary>
+    ///     How far up the screen the carried body is drawn, in pixels: tg's fireman carry, lying.
+    /// </summary>
+    public const float ShoulderLiftPixels = 12f;
 
-    // ComponentStartup is a by-value class event, which has no Entity<T> handler form.
-    [SubscribeLocalEvent]
-    private void OnStartup(EntityUid uid, KsBeingCarriedComponent component, ComponentStartup args)
+    [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private KsDrawDepthSystem _drawDepthSystem = default!;
+    [Dependency] private KsSpriteFrameOffsetSystem _frameOffsetSystem = default!;
+
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
+    [Dependency] private EntityQuery<KsBeingCarriedComponent> _carriedQuery = default!;
+    [Dependency] private EntityQuery<KsScreenFacingDrawDepthComponent> _screenFacingQuery = default!;
+
+    public override void Initialize()
     {
-        if (!TryComp<SpriteComponent>(uid, out var sprite))
-            return;
+        base.Initialize();
 
-        // Already raised, by a carry that state is re-applying: the depth to restore is the one remembered then.
-        if (!EnsureComp<KsCarriedVisualsComponent>(uid, out var visuals))
-            visuals.OriginalDrawDepth = sprite.DrawDepth;
-
-        var carrierDepth = CompOrNull<SpriteComponent>(component.Carrier)?.DrawDepth ?? visuals.OriginalDrawDepth;
-        _spriteSystem.SetDrawDepth((uid, sprite), carrierDepth + 1);
+        // The lift is set each frame, so it must be in before the frame's displacements are added to the sprite.
+        UpdatesBefore.Add(typeof(KsSpriteFrameOffsetApplySystem));
     }
 
     [SubscribeLocalEvent]
-    private void OnCarryEnded(Entity<KsBeingCarriedComponent> carried, ref KsCarryEndedEvent args)
+    private void OnStartup(Entity<KsBeingCarriedComponent> carried, ref ComponentStartup args)
     {
-        var uid = carried.Owner;
-        if (TerminatingOrDeleted(uid) || !TryComp<KsCarriedVisualsComponent>(uid, out var visuals))
+        RefreshAgainstCarrier(carried);
+    }
+
+    // The carrier isn't known yet at startup, neither for a predicted lift nor for one arriving by state.
+    [SubscribeLocalEvent]
+    private void OnKsCarryStarted(Entity<KsBeingCarriedComponent> carried, ref KsCarryStartedEvent args)
+    {
+        RefreshAgainstCarrier(carried);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnAfterAutoHandleState(Entity<KsBeingCarriedComponent> carried, ref AfterAutoHandleStateEvent args)
+    {
+        RefreshAgainstCarrier(carried);
+    }
+
+    /// <summary>
+    ///     Lays the carried body's depth against its carrier, and has it laid again whenever the carrier turns.
+    /// </summary>
+    private void RefreshAgainstCarrier(Entity<KsBeingCarriedComponent> carried)
+    {
+        if (Exists(carried.Comp.Carrier))
+            _drawDepthSystem.EnsureScreenFacing(carried.Comp.Carrier);
+
+        _drawDepthSystem.Refresh(carried.Owner);
+    }
+
+    // Raised as the carried component shuts down, so the depth contributor below already gives nothing.
+    [SubscribeLocalEvent]
+    private void OnKsCarryEnded(Entity<KsBeingCarriedComponent> carried, ref KsCarryEndedEvent args)
+    {
+        if (TerminatingOrDeleted(carried.Owner))
             return;
 
-        if (TryComp<SpriteComponent>(uid, out var sprite))
-            _spriteSystem.SetDrawDepth((uid, sprite), visuals.OriginalDrawDepth);
+        _frameOffsetSystem.SetContribution(carried.Owner, KsSpriteFrameOffset.Carried, Vector2.Zero);
+        _drawDepthSystem.Refresh(carried.Owner);
+    }
 
-        // Nothing enumerates these, and the next carry must find it gone to remember the depth afresh.
-        RemComp(uid, visuals);
+    // The carried body's own base depth moves when they die: lay the limit again over the new one.
+    [SubscribeLocalEvent(after: [typeof(DamageStateVisualizerSystem), typeof(KsDownedDrawDepthSystem)])]
+    private void OnAppearanceChange(Entity<KsBeingCarriedComponent> carried, ref AppearanceChangeEvent args)
+    {
+        _drawDepthSystem.Refresh(carried.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnCarrierKsScreenFacingChanged(Entity<KsCarryingComponent> carrier, ref KsScreenFacingChangedEvent args)
+    {
+        RefreshCarried(carrier);
+    }
+
+    // The carrier's own depth moved (climbing onto a table, say): lay the carried body's again against it.
+    [SubscribeLocalEvent]
+    private void OnCarrierKsDrawDepthChanged(Entity<KsCarryingComponent> carrier, ref KsDrawDepthChangedEvent args)
+    {
+        RefreshCarried(carrier);
+    }
+
+    private void RefreshCarried(Entity<KsCarryingComponent> carrier)
+    {
+        if (_carriedQuery.HasComp(carrier.Comp.Carried))
+            _drawDepthSystem.Refresh(carrier.Comp.Carried);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnKsGetDrawDepth(Entity<KsBeingCarriedComponent> carried, ref KsGetDrawDepthEvent args)
+    {
+        // Still there while it shuts down, and no longer carried.
+        if (carried.Comp.LifeStage > ComponentLifeStage.Running ||
+            !_spriteQuery.TryComp(carried.Comp.Carrier, out var carrierSprite))
+        {
+            return;
+        }
+
+        if (_drawDepthSystem.GetScreenDirection(carried.Comp.Carrier) == Direction.North)
+            args.RaiseTo(carrierSprite.DrawDepth + 1);
+        else
+            args.LimitBelow(carrierSprite.DrawDepth - 1);
+    }
+
+    public override void FrameUpdate(float frameTime)
+    {
+        var eyeRotation = _eyeManager.CurrentEye.Rotation;
+
+        var query = AllEntityQuery<KsBeingCarriedComponent, SpriteComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var carriedComponent, out var spriteComponent, out var transformComponent))
+        {
+            // For a carrier that wasn't here yet when the carry arrived.
+            if (Exists(carriedComponent.Carrier) && !_screenFacingQuery.HasComp(carriedComponent.Carrier))
+                RefreshAgainstCarrier((uid, carriedComponent));
+
+            _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.Carried,
+                _frameOffsetSystem.GetScreenUpOffset((uid, spriteComponent, transformComponent), ShoulderLiftPixels, eyeRotation));
+        }
     }
 }

@@ -32,9 +32,11 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
     /// </summary>
     public KsAdminMenuPage CurrentPage { get; private set; } = KsAdminMenuPage.Admin;
 
-    // What the XAML asks for, kept because each opening may shrink the window to the screen and the next may not need to.
+    // What the XAML asks for, then what the player resizes to, kept because each opening may shrink the window to the screen
+    //     and the next may not need to.
     private Vector2 _wantedSize;
     private Vector2 _wantedMinSize;
+    private Vector2 _fittedSize;
     private bool _placed;
 
     public KsAdminMenuWindow()
@@ -113,7 +115,8 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
     /// <summary>
     ///     Sizes the window to the screen it opens on and puts all of it in view: the controller anchors the window at the
     ///         screen's centre, which puts its corner there and its right half off any screen narrower than twice the window. It
-    ///         is centred the first time and, once the player has moved it, kept where it was as far as the screen allows.
+    ///         is centred the first time and, once the player has moved or resized it, kept where and as large as it was, as far
+    ///         as the screen allows.
     /// </summary>
     private void FitToViewport()
     {
@@ -122,7 +125,11 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
 
         var room = parent.Size;
         MinSize = Vector2.Min(_wantedMinSize, room);
-        SetSize = Vector2.Min(_wantedSize, room);
+        // A SetSize other than the one given last time is the player's own.
+        if (_placed && SetSize != _fittedSize)
+            _wantedSize = SetSize;
+        _fittedSize = Vector2.Min(_wantedSize, room);
+        SetSize = _fittedSize;
         Measure(Vector2Helpers.Infinity);
         var size = Vector2.Min(DesiredSize, room);
 
@@ -130,12 +137,14 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
         var topLeft = Vector2.Clamp(wanted, Vector2.Zero, Vector2.Max(room - size, Vector2.Zero));
         _placed = true;
 
-        // From the top-left corner and not the centre, so the margins are the position and nothing else.
+        // From the top-left corner, with an empty margin box as every other window has, so SetSize alone sizes it. In a
+        //     margin box the size of the window, one made smaller than the box is centred in it: the window would slide
+        //     away from the edge being dragged.
         LayoutContainer.SetAnchorPreset(this, LayoutContainer.LayoutPreset.TopLeft);
         LayoutContainer.SetMarginLeft(this, topLeft.X);
         LayoutContainer.SetMarginTop(this, topLeft.Y);
-        LayoutContainer.SetMarginRight(this, topLeft.X + size.X);
-        LayoutContainer.SetMarginBottom(this, topLeft.Y + size.Y);
+        LayoutContainer.SetMarginRight(this, topLeft.X);
+        LayoutContainer.SetMarginBottom(this, topLeft.Y);
     }
 
     protected override void Dispose(bool disposing)

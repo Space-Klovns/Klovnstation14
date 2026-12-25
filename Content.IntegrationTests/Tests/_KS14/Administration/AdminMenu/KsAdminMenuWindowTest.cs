@@ -76,6 +76,75 @@ public sealed class KsAdminMenuWindowTest : KsAdminMenuTestBase
         Assert.That(menu.IsOpen, Is.False, "the second press closes it");
     }
 
+    /// <summary>
+    ///     A size the player chose is kept over a reopening, and a screen too small for it shrinks only that opening.
+    /// </summary>
+    [Test]
+    public async Task APlayersSizeOutlastsASmallerScreen()
+    {
+        await Promote();
+        var menu = GetMenu();
+
+        // Both between the window's minimum and the test screen, the second too small for the first.
+        var chosen = new Vector2(900f, 500f);
+        var small = new Vector2(860f, 460f);
+
+        await Client.WaitPost(() => menu.OpenCentered());
+        await Pair.RunTicksSync(10);
+        var openedAt = Vector2.Zero;
+        await Client.WaitPost(() =>
+        {
+            openedAt = menu.Position;
+            menu.SetSize = chosen;
+        });
+        await Pair.RunTicksSync(10);
+        await AssertSize(menu, chosen, "the window can be made smaller than it opened");
+        await Client.WaitAssertion(() =>
+            Assert.That((menu.Position - openedAt).Length(), Is.LessThan(1f), "resizing the window doesn't move its corner"));
+
+        await Client.WaitPost(() => menu.Close());
+        await Client.WaitPost(() => menu.OpenCentered());
+        await Pair.RunTicksSync(10);
+        await AssertSize(menu, chosen, "the chosen size is kept");
+
+        // Stands in for a smaller game window: a window already in a parent opens there.
+        LayoutContainer screen = null!;
+        await Client.WaitPost(() =>
+        {
+            menu.Close();
+            screen = new LayoutContainer { SetSize = small };
+            Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.AddChild(screen);
+        });
+        await Pair.RunTicksSync(10);
+        await Client.WaitPost(() =>
+        {
+            screen.AddChild(menu);
+            menu.Open();
+        });
+        await Pair.RunTicksSync(10);
+        await AssertSize(menu, small, "the window is shrunk to the screen");
+
+        await Client.WaitPost(() =>
+        {
+            menu.Close();
+            screen.Orphan();
+            menu.OpenCentered();
+        });
+        await Pair.RunTicksSync(10);
+        await AssertSize(menu, chosen, "back on the full screen it is the chosen size again");
+
+        await Client.WaitPost(() => menu.Close());
+    }
+
+    private async Task AssertSize(Control window, Vector2 expected, string message)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(window.Size.X, Is.EqualTo(expected.X).Within(1f), message);
+            Assert.That(window.Size.Y, Is.EqualTo(expected.Y).Within(1f), message);
+        });
+    }
+
     [Test]
     public async Task EveryPageIsThereAndExactlyOneIsShown()
     {

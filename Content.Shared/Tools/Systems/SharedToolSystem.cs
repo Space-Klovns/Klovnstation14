@@ -167,7 +167,7 @@ public abstract partial class SharedToolSystem : EntitySystem
             return false;
 
         var toolEvent = new ToolDoAfterEvent(fuel, doAfterEv, GetNetEntity(target));
-        var doAfterArgs = new DoAfterArgs(EntityManager, user, delay / toolComponent.SpeedModifier, toolEvent, tool, target: target, used: tool)
+        var doAfterArgs = new DoAfterArgs(EntityManager, user, KsGetUseDelay(toolComponent, delay) /* KS14: delay / SpeedModifier -> KsGetUseDelay, a modifier of 0 or less is instant */, toolEvent, tool, target: target, used: tool)
         {
             BreakOnDamage = true,
             BreakOnMove = true,
@@ -176,8 +176,13 @@ public abstract partial class SharedToolSystem : EntitySystem
             AttemptFrequency = fuel > 0 ? AttemptFrequency.EveryTick : AttemptFrequency.Never
         };
 
-        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id) /* KS14: added check */)
-            KsPlayStartSound(toolComponent, target ?? tool); // KS14
+        // KS14 start: the start and operating sounds play once the do-after starts
+        if (_doAfterSystem.TryStartDoAfter(doAfterArgs, out id))
+        {
+            KsPlayStartSound(toolComponent, target ?? tool);
+            KsPlayOperatingSound(toolComponent, target ?? tool, doAfterArgs.Delay, id.Value);
+        }
+        // KS14 end
         return true;
     }
 
@@ -269,6 +274,7 @@ public abstract partial class SharedToolSystem : EntitySystem
         base.Update(frameTime);
 
         UpdateWelders();
+        KsUpdateOperatingSounds(); // KS14
     }
 
     #region DoAfterEvents
