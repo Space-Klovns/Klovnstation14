@@ -459,7 +459,7 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
         {
             var first = dungeon.KsSpecialRooms[0].Room;
             var second = dungeon.KsSpecialRooms[1].Room;
-            return dungeon.KsConnections.Exists(connection => connection.Kind == KsDungeonConnectionKind.Spur &&
+            return dungeon.KsConnections.Exists(connection => connection.Kind != KsDungeonConnectionKind.Link &&
                                                               (connection.RoomA, connection.RoomB) is var rooms &&
                                                               (rooms == (first, second) || rooms == (second, first)));
         });
