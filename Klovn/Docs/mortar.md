@@ -120,8 +120,9 @@ The mode does not run the mortar; it hands one to an NPC crewman and reacts to t
 `KsFieldCommanderRuleSystem.Mortar.cs`:
 
 - `KsMortarDeployedEvent`: the unit stops taking orders and holds by the mortar.
-- `KsMortarLostEvent` (the mortar destroyed, or taken over by someone firing it while the crewman was down): the unit
-  is sent at the defenders again, its stand-off forgotten.
+- `KsMortarLostEvent` (the mortar destroyed, taken over by someone firing it while the crewman was down, or abandoned by
+  the crewman dying, which being revived does not undo): the unit is sent at the defenders again, its stand-off
+  forgotten.
 
 Mortars bought by the commander opt in to `dissolveWhenAbandoned`, so one left behind clears itself up; a standalone
 `KsMortar` does not.

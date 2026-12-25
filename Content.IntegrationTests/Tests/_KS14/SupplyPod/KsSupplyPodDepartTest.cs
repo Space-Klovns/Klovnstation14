@@ -62,34 +62,37 @@ public sealed class KsSupplyPodDepartTest : GameTest
     }
 
     /// <summary>
-    ///     A pod has no fall sound ahead of it while it climbs, and unpausing shifts its end times by the length of the
-    ///         pause: it must survive that with its arrival put off.
+    ///     A pod with no fall sound left to play, whether on its way up or already heard falling, sits out a paused map
+    ///         and carries on.
     /// </summary>
     [Test]
-    public async Task AClimbingPodSurvivesAPauseAndArrivesLater()
+    public async Task APodWithNoFallSoundToComeSurvivesItsMapPausing()
     {
         var testMap = await Pair.CreateTestMap();
         var supplyPodSystem = Server.System<SupplyPodSystem>();
         var mapSystem = Server.System<SharedMapSystem>();
 
-        EntityUid podUid = default;
-        TimeSpan finishTime = default;
+        EntityUid risingUid = default, fallingUid = default;
         await Server.WaitPost(() =>
         {
-            podUid = supplyPodSystem.SpawnUnlaunchedPod(_pod, testMap.GridCoords);
-            Assert.That(supplyPodSystem.TryLaunchPod(podUid), Is.True);
-            finishTime = SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid).LaunchFinishTime;
-            mapSystem.SetPaused(testMap.MapId, true);
+            risingUid = supplyPodSystem.SpawnUnlaunchedPod(_pod, testMap.GridCoords);
+            Assert.That(supplyPodSystem.TryLaunchPod(risingUid), Is.True);
+            fallingUid = SEntMan.SpawnEntity(_pod, testMap.GridCoords);
         });
 
+        // Its sound has no delay, so this plays it.
+        await Pair.RunTicksSync(3);
+        await Server.WaitPost(() => mapSystem.SetPaused(testMap.MapId, true));
         await Pair.RunTicksSync(5);
 
         await Server.WaitAssertion(() =>
         {
-            mapSystem.SetPaused(testMap.MapId, false);
-            var activeComponent = SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid);
-            Assert.That(activeComponent.Ascending, Is.True);
-            Assert.That(activeComponent.LaunchFinishTime, Is.GreaterThan(finishTime), "the pause should put the pod's arrival off");
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(risingUid).Ascending, Is.True, "precondition: still on its way up");
+            var landsAt = SEntMan.GetComponent<ActiveSupplyPodComponent>(fallingUid).LaunchFinishTime;
+
+            Assert.That(() => mapSystem.SetPaused(testMap.MapId, false), Throws.Nothing, "unpausing a map with supply pods in flight should not throw");
+            Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(fallingUid).LaunchFinishTime, Is.GreaterThan(landsAt),
+                "the falling pod should land later for having been paused");
         });
     }
 }

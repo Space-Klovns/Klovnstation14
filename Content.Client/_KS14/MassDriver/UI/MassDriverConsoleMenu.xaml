@@ -18,11 +18,11 @@
                 <BoxContainer Orientation="Vertical">
                     <BoxContainer Orientation="Horizontal">
                         <Label Text="{Loc 'mass-driver-ui-throw-distance-current'}" StyleClasses="StatusFieldTitle" />
-                        <Label Name="ThrowDistanceCurrentValue" Margin="5 0 0 0" />
+                        <Label Name="ThrowDistanceCurrentValue" Access="Public" Margin="5 0 0 0" />
                     </BoxContainer>
                     <BoxContainer Orientation="Horizontal" HorizontalExpand="True" VerticalAlignment="Center">
                         <Label Name="ThrowDistanceMinValue" Margin="0 0 5 0" StyleClasses="StatusFieldTitle" />
-                        <Slider Name="ThrowDistanceSlider" HorizontalExpand="True" />
+                        <Slider Name="ThrowDistanceSlider" Access="Public" HorizontalExpand="True" Rounded="True" RoundingDecimals="1" />
                         <Label Name="ThrowDistanceMaxValue" Margin="5 0 0 0" StyleClasses="StatusFieldTitle" />
                     </BoxContainer>
                 </BoxContainer>
@@ -30,11 +30,11 @@
                 <BoxContainer Orientation="Vertical" Margin="0 10 0 0">
                     <BoxContainer Orientation="Horizontal">
                         <Label Text="{Loc 'mass-driver-ui-throw-speed-current'}" StyleClasses="StatusFieldTitle" />
-                        <Label Name="ThrowSpeedCurrentValue" Margin="5 0 0 0" />
+                        <Label Name="ThrowSpeedCurrentValue" Access="Public" Margin="5 0 0 0" />
                     </BoxContainer>
                     <BoxContainer Orientation="Horizontal" HorizontalExpand="True" VerticalAlignment="Center">
                         <Label Name="ThrowSpeedMinValue" Margin="0 0 5 0" StyleClasses="StatusFieldTitle" />
-                        <Slider Name="ThrowSpeedSlider" HorizontalExpand="True" />
+                        <Slider Name="ThrowSpeedSlider" Access="Public" HorizontalExpand="True" Rounded="True" RoundingDecimals="1" />
                         <Label Name="ThrowSpeedMaxValue" Margin="5 0 0 0" StyleClasses="StatusFieldTitle" />
                     </BoxContainer>
                 </BoxContainer>
@@ -45,7 +45,7 @@
         </ScrollContainer>
     </BoxContainer>
     <PanelContainer Name="DisabledPanel" Access="Public" HorizontalExpand="True"
-                    VerticalExpand="True" Visible="False">
+                    VerticalExpand="True" Visible="False" MouseFilter="Stop">
         <PanelContainer.PanelOverride>
             <gfx:StyleBoxFlat BackgroundColor="#000000BF" />
         </PanelContainer.PanelOverride>

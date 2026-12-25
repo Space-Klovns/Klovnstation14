@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.CCVar;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.Portal;
 using Content.Shared.Teleportation.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared;
@@ -46,6 +47,7 @@ public sealed class KsPortalTest : GameTest
 ";
 
     private const string PortalProto = "KsViewDoorway";
+    private const string MobProto = "KsTestPortalMob";
 
     private static readonly Vector2 FarAway = new(60f, 0f);
 
@@ -186,5 +188,76 @@ public sealed class KsPortalTest : GameTest
                     subscribed => entityManager.GetComponent<TransformComponent>(subscribed).ParentUid == b),
                 "The viewer subscription outlived the player leaving range of A.");
         });
+    }
+
+    /// <summary>
+    ///     Two linked portals close together with a mob beside both, known to each as a traveller.
+    /// </summary>
+    private async Task<(EntityUid A, EntityUid B, EntityUid Mob)> SpawnTravellerNearBothPortalsAsync()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var (a, b, mapId) = await SpawnPortalsAsync(Vector2.Zero, new Vector2(2f, 0f));
+        await RunCommandAsync($"ksportallink {entityManager.GetNetEntity(a)} {entityManager.GetNetEntity(b)}");
+
+        EntityUid mob = default;
+        await server.WaitPost(() =>
+        {
+            mob = entityManager.SpawnEntity(MobProto, new MapCoordinates(new Vector2(1f, 1f), mapId));
+            entityManager.System<PhysicsSystem>().WakeBody(mob);
+        });
+        await Pair.RunTicksSync(5);
+
+        await server.WaitAssertion(() =>
+            Assert.That(entityManager.GetComponentOrNull<KsPortalTravellerComponent>(mob)?.Sides.Keys, Is.EquivalentTo(new[] { a, b }),
+                "precondition: the mob should be a traveller of both portals"));
+
+        return (a, b, mob);
+    }
+
+    /// <summary>
+    ///     A portal leaves everyone's memory as it goes rather than at their next look at it, since a traveller's
+    ///         portals are networked and the state made in between would name a deleted one.
+    /// </summary>
+    [Test]
+    public async Task TestDeletedPortalIsForgottenAtOnce()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var (a, b, mob) = await SpawnTravellerNearBothPortalsAsync();
+
+        await server.WaitAssertion(() =>
+        {
+            entityManager.DeleteEntity(a);
+            Assert.That(entityManager.GetComponent<KsPortalTravellerComponent>(mob).Sides.Keys, Is.EquivalentTo(new[] { b }),
+                "The traveller still names a deleted portal, which its next state would send.");
+        });
+    }
+
+    /// <summary>
+    ///     Both portals fizzling, as the hand teleporter's do, in the tick a traveller beside them changed: the state
+    ///         that sends the change must be made without an error, and reach the client.
+    /// </summary>
+    [Test]
+    public async Task TestBothPortalsFizzlingBesideATravellerStillSendsIt()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var (a, b, mob) = await SpawnTravellerNearBothPortalsAsync();
+        var moved = new Vector2(1f, -1f);
+
+        await server.WaitPost(() =>
+        {
+            // To the other side, which changes what the traveller remembers this tick.
+            entityManager.System<TransformSystem>().SetWorldPosition(mob, moved);
+            entityManager.QueueDeleteEntity(a);
+            entityManager.QueueDeleteEntity(b);
+        });
+        await Pair.RunTicksSync(10);
+
+        var clientMob = Pair.ToClientUid(mob);
+        await Pair.Client.WaitAssertion(() =>
+            Assert.That(Vector2.Distance(Pair.Client.EntMan.GetComponent<TransformComponent>(clientMob).LocalPosition, moved), Is.LessThan(0.1f),
+                "The client was not sent the traveller's move."));
     }
 }

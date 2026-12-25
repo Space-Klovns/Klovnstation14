@@ -16,7 +16,6 @@
     anchored: true
   - type: Appearance
   - type: MassDriver
-  - type: ActiveMassDriver
   - type: Physics
   - type: Fixtures
     fixtures:
