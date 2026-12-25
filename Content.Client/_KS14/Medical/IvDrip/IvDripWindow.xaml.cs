@@ -136,6 +136,8 @@ public sealed partial class IvDripWindow : FancyWindow
 
         if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
             SendAmount(FixedPoint2.New(amount));
+        else
+            AmountInput.Text = _lastAmountText; // Not a number: back to the setting, as no state rewrites it.
     }
 
     private void SubmitInterval(string text)
@@ -144,7 +146,10 @@ public sealed partial class IvDripWindow : FancyWindow
             return;
 
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) || !double.IsFinite(seconds))
+        {
+            IntervalInput.Text = _lastIntervalText;
             return;
+        }
 
         // Clamped in seconds, which a typed number can't overflow, then rounded as the server rounds it, so that the
         //      value sent up matches the one that comes back.

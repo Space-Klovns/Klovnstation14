@@ -56,6 +56,16 @@ public sealed class IvDripWindowTest : GameTest
             window.UpdateState(State(amount: 10, seconds: 1, volume: 85));
             Assert.That(amountInput.Text, Is.EqualTo("10.00"), "a clamped amount must be shown as clamped");
 
+            // Not a number: nothing is sent, and the box shows the setting again.
+            sent = FixedPoint2.Zero;
+            amountInput.Text = "abc";
+            amountInput.ForceSubmitText();
+            intervalInput.Text = "";
+            intervalInput.ForceSubmitText();
+            Assert.That(sent, Is.EqualTo(FixedPoint2.Zero), "a word must not be sent");
+            Assert.That(amountInput.Text, Is.EqualTo("10.00"), "a word must go back to the amount set");
+            Assert.That(intervalInput.Text, Is.EqualTo("1.00"), "a blank must go back to the interval set");
+
             window.Orphan();
         });
     }
