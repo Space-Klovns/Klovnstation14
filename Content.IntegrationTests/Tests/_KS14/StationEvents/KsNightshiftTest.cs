@@ -1,11 +1,14 @@
 #nullable enable
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.AutomaticNightshift;
+using Content.Server._KS14.StationEvents.Components;
 using Content.Server._KS14.StationEvents.Events;
 using Content.Server.AlertLevel;
 using Content.Server.GameTicking;
 using Content.Shared.Maps;
 using Content.Server.Station.Systems;
+using Content.Shared.GameTicking.Components;
 using Content.Shared.Light.Components;
 using Content.Shared.Light.EntitySystems;
 using NUnit.Framework;
@@ -19,7 +22,7 @@ namespace Content.IntegrationTests.Tests._KS14.StationEvents;
 
 /// <summary>
 ///     A nightshift tints its station's lights and gives every bulb its own colour back, waits for a dangerous alert to
-///         end.
+///         end, and is the only one on its station.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(NightshiftRule))]
@@ -95,6 +98,7 @@ public sealed class KsNightshiftTest : GameTest
       components: []
 ";
 
+    private EntityUid _mapUid;
     private EntityUid _stationUid;
     private EntityUid _lightUid;
     private EntityUid _bulbUid;
@@ -105,6 +109,7 @@ public sealed class KsNightshiftTest : GameTest
     private async Task SetUpStationAsync()
     {
         var testMap = await Pair.CreateTestMap();
+        _mapUid = testMap.MapUid;
 
         await Server.WaitAssertion(() =>
         {
@@ -190,5 +195,59 @@ public sealed class KsNightshiftTest : GameTest
             alertLevelSystem.SetLevel(_stationUid, SafeLevel, playSound: false, announce: false, force: true);
             Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(NightColor)), "the nightshift never came once the alert was over");
         });
+    }
+
+    [Test]
+    public async Task AnAutomaticNightshiftSkipsAStationThatHasOne()
+    {
+        await SetUpStationAsync();
+
+        await Server.WaitPost(() =>
+        {
+            SEntMan.EnsureComponent<LightCycleComponent>(_mapUid);
+            var automaticComponent = SEntMan.EnsureComponent<AutomaticNightshiftComponent>(_mapUid);
+            automaticComponent.Proto = _rule;
+            automaticComponent.StartTimeFraction = 0f; // due at any time of day
+        });
+
+        await WaitForAutomaticStartAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountNightshifts(), Is.EqualTo(1), "control: with none running, the automatic nightshift starts");
+            SComp<AutomaticNightshiftComponent>(_mapUid).NextAllowedStart = TimeSpan.MinValue;
+        });
+
+        await WaitForAutomaticStartAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(CountNightshifts(), Is.EqualTo(1), "a second nightshift started on a station that had one");
+            Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(NightColor)), "and the first goes on");
+        });
+    }
+
+    /// <summary>
+    ///     Runs until the automatic nightshift's time has come, which sets when the next one is.
+    /// </summary>
+    private async Task WaitForAutomaticStartAsync()
+    {
+        for (var second = 0; second < 60; second++)
+        {
+            if (SComp<AutomaticNightshiftComponent>(_mapUid).NextAllowedStart != TimeSpan.MinValue)
+                return;
+
+            await Server.WaitRunTicks(Server.Timing.TickRate);
+        }
+
+        Assert.Fail("the automatic nightshift never came due");
+    }
+
+    private int CountNightshifts()
+    {
+        var count = 0;
+        var query = SEntMan.EntityQueryEnumerator<NightshiftRuleComponent, ActiveGameRuleComponent>();
+        while (query.MoveNext(out _, out _))
+            count++;
+
+        return count;
     }
 }

@@ -6,6 +6,7 @@ using Content.Shared.Light.Components;
 using Content.Server.Light.EntitySystems;
 using Content.Server.AlertLevel;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 using Content.Shared.Light.EntitySystems;
 
 namespace Content.Server._KS14.StationEvents.Events;
@@ -92,6 +93,38 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         _poweredLightSystem.UpdateLight(Transform(entity.Owner).ParentUid);
     }
 
+    /// <summary>
+    ///     Whether a nightshift that hasn't ended owns the station. It owns every light it affects, so a station has at
+    ///         most one.
+    /// </summary>
+    private bool HasNightshift(EntityUid stationUid)
+    {
+        // An ended rule keeps its component but gives up its station.
+        var ruleQuery = EntityQueryEnumerator<NightshiftRuleComponent>();
+        while (ruleQuery.MoveNext(out var ruleComponent))
+        {
+            if (ruleComponent.StationUid == stationUid)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Starts a nightshift on a station of the caller's choosing, unless one is already running there.
+    /// </summary>
+    /// <param name="ruleProto">A game rule with a <see cref="NightshiftRuleComponent"/>.</param>
+    public bool TryStart(EntProtoId ruleProto, EntityUid stationUid)
+    {
+        if (HasNightshift(stationUid))
+            return false;
+
+        var ruleUid = GameTicker.AddGameRule(ruleProto);
+        Comp<NightshiftRuleComponent>(ruleUid).StationUid = stationUid;
+
+        return GameTicker.StartGameRule(ruleUid);
+    }
+
     private void Enable(Entity<NightshiftRuleComponent> ruleEntity)
     {
         ruleEntity.Comp.Enabled = true;
@@ -168,17 +201,7 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         EntityUid? stationUid = ruleComponent.StationUid;
         if (stationUid == EntityUid.Invalid)
         {
-            var ineligibleStations = new HashSet<EntityUid>();
-            var ruleQuery = EntityQueryEnumerator<NightshiftRuleComponent>();
-            while (ruleQuery.MoveNext(out var otherRuleComponent))
-            {
-                if (otherRuleComponent.StationUid == EntityUid.Invalid)
-                    continue;
-
-                ineligibleStations.Add(otherRuleComponent.StationUid);
-            }
-
-            if (!TryGetRandomStation(out stationUid, filter: (uid) => !ineligibleStations.Contains(uid)))
+            if (!TryGetRandomStation(out stationUid, filter: uid => !HasNightshift(uid)))
                 return;
         }
 
