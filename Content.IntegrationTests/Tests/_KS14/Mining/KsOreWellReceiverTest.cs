@@ -46,6 +46,7 @@ public sealed class KsOreWellReceiverTest : GameTest
     private const float HalfRate = 0.5f;
     private const float QuarterRate = 0.25f;
     private const float OverAStackRate = 4.5f;
+    private const float UnderOneRate = 0.05f;
 
     private static readonly EntProtoId ReceiverEnabled = "OreRetrievalMatrixEnabled";
     private static readonly EntProtoId ReceiverSwitchedOff = "OreRetrievalMatrix";
@@ -55,6 +56,9 @@ public sealed class KsOreWellReceiverTest : GameTest
     private readonly ProtoId<OreWellSettingPrototype> _halfPerSecond = "KsTestOreWellHalf";
     private readonly ProtoId<OreWellSettingPrototype> _quarterPerSecond = "KsTestOreWellQuarter";
     private readonly ProtoId<OreWellSettingPrototype> _overAStackPerCycle = "KsTestOreWellOverAStack";
+
+    private readonly ProtoId<OreWellSettingPrototype> _underOnePerCycle = "KsTestOreWellUnderOne";
+    private readonly ProtoId<OreWellSettingPrototype> _oneOrTwoTypes = "KsTestOreWellOneOrTwoTypes";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -79,6 +83,21 @@ public sealed class KsOreWellReceiverTest : GameTest
   resourceCountRange: 1,1
   possibleResourceTypes:
   - SteelOre
+
+- type: oreWellSetting
+  id: KsTestOreWellUnderOne
+  totalResourceRateRange: 0.05,0.05
+  resourceCountRange: 1,1
+  possibleResourceTypes:
+  - SteelOre
+
+- type: oreWellSetting
+  id: KsTestOreWellOneOrTwoTypes
+  totalResourceRateRange: 1,1
+  resourceCountRange: 1,2
+  possibleResourceTypes:
+  - SteelOre
+  - GoldOre
 ";
 
     /// <returns>What a well with this rate makes over one cycle.</returns>
@@ -356,5 +375,72 @@ public sealed class KsOreWellReceiverTest : GameTest
             Assert.That(stackCounts, Is.EqualTo(new[] { maxCount }), "one full stack, no oversized one");
             Assert.That(Receiver(receiver).Debt[SteelOre], Is.EqualTo(perCycle - maxCount).Within(0.0001f), "the rest is owed, not lost");
         });
+    }
+
+    [Test]
+    public async Task AShareUnderOneOreAddsUpOverCycles()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await SpawnWellAsync(testMap.Grid, _underOnePerCycle);
+        var receiver = await SpawnReceiverAsync(testMap.Grid, ReceiverEnabled, 0.5f, powered: true);
+
+        Assert.That(PerCycle(UnderOneRate), Is.EqualTo(0.5f).Within(0.0001f), "precondition: half an ore a cycle");
+
+        Assert.That(await RunUntilADeliveryAsync(), Is.True, "two halves make an ore");
+        await Server.WaitAssertion(() => Assert.That(OreAt(receiver), Is.EqualTo(1)));
+    }
+
+    [Test]
+    public async Task ADebtIsPaidWithoutAWellOfThatOre()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var receiver = await SpawnReceiverAsync(testMap.Grid, ReceiverEnabled, 0.5f, powered: true);
+        await Server.WaitPost(() => Receiver(receiver).Debt[SteelOre] = 5.5f);
+
+        Assert.That(await RunUntilADeliveryAsync(), Is.True, "what is owed must be paid though no well makes it any more");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(OreAt(receiver), Is.EqualTo(5));
+            Assert.That(Receiver(receiver).Debt[SteelOre], Is.EqualTo(0.5f).Within(0.0001f), "the fraction stays owed");
+        });
+    }
+
+    [Test]
+    public async Task APausedReceiverCarriesOnOnceUnpaused()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await SpawnWellAsync(testMap.Grid, _halfPerSecond);
+        var receiver = await SpawnReceiverAsync(testMap.Grid, ReceiverEnabled, 0.5f, powered: true);
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+
+        await Server.WaitPost(() => mapSystem.SetPaused(testMap.MapId, true));
+        await RunTwoCyclesAsync();
+        await Server.WaitAssertion(() => Assert.That(OreEverywhere(), Is.Zero, "precondition: nothing is delivered while paused"));
+
+        await Server.WaitPost(() => mapSystem.SetPaused(testMap.MapId, false));
+        Assert.That(await RunUntilADeliveryAsync(), Is.True, "a powered, enabled receiver must start again by itself");
+        await Server.WaitAssertion(() => Assert.That(OreAt(receiver), Is.EqualTo((int)PerCycle(HalfRate))));
+    }
+
+    /// <summary>
+    ///     Both ends of a setting's number of ore types can come up.
+    /// </summary>
+    [Test]
+    public async Task AWellCanHaveTheMostTypesItsSettingAllows()
+    {
+        var range = SProtoMan.Index(_oneOrTwoTypes).ResourceCountRange;
+        var counts = new HashSet<int>();
+        await Server.WaitPost(() =>
+        {
+            for (var i = 0; i < 500 && counts.Count < 2; i++)
+            {
+                var well = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+                SEntMan.System<OreWellSystem>().GenerateOreWellWithSettings(well, _oneOrTwoTypes);
+                counts.Add(SEntMan.GetComponent<ActiveOreWellComponent>(well).ResourceTypes.Length);
+                SEntMan.DeleteEntity(well);
+            }
+        });
+
+        Assert.That(counts, Is.EquivalentTo(new[] { range.X, range.Y }));
     }
 }

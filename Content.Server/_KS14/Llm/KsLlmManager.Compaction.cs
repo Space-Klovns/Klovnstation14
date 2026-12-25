@@ -26,11 +26,15 @@ public sealed partial class KsLlmManager
     ///         their results, and keeps chat templates that insist on user/assistant alternation happy. It never
     ///         reaches into the turn in flight either, so that turn can still be rolled back cleanly.
     /// </remarks>
-    private bool TryStartCompaction(ActiveTurn turn)
+    /// <param name="keepOnlyTurn">
+    ///     Whether to summarise everything before this turn, rather than keep the last few messages: for a history the
+    ///         backend has already refused, where those messages may be what doesn't fit.
+    /// </param>
+    private bool TryStartCompaction(ActiveTurn turn, bool keepOnlyTurn = false)
     {
         var conversation = turn.Conversation;
         var messages = conversation.Messages;
-        var cut = Math.Max(1, messages.Count - Math.Max(1, _compactKeepMessages));
+        var cut = keepOnlyTurn ? messages.Count - 1 : Math.Max(1, messages.Count - Math.Max(1, _compactKeepMessages));
         if (turn.RollbackCount >= 0)
             cut = Math.Min(cut, turn.RollbackCount);
 

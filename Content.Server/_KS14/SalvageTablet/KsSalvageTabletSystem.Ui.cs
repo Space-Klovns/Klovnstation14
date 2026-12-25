@@ -49,7 +49,10 @@ public sealed partial class KsSalvageTabletSystem
         if (!TryFindIdCard(args.Actor, out var idCardEntity) ||
             !_accessQuery.TryComp(idCardEntity.Owner, out var accessComponent) ||
             !accessComponent.Tags.Contains(entity.Comp.RequiredAccess))
+        {
             args.Cancel();
+            UpdateUi(entity); // the client already shows the task as tracked or dropped
+        }
     }
 
     private void UpdateUi(Entity<KsSalvageTabletComponent> tabletEntity)
@@ -105,12 +108,15 @@ public sealed partial class KsSalvageTabletSystem
     [SubscribeLocalEvent]
     private void OnTrackTaskMessage(EntityUid uid, KsSalvageTabletComponent component, KsSalvageTabletTrackTaskMessage args)
     {
-        TryTrackTask((uid, component), args.Task);
+        // A refusal is answered too: the client shows the task as tracked until it is sent a state.
+        if (!TryTrackTask((uid, component), args.Task))
+            UpdateUi((uid, component));
     }
 
     [SubscribeLocalEvent]
     private void OnDropTaskMessage(EntityUid uid, KsSalvageTabletComponent component, KsSalvageTabletDropTaskMessage args)
     {
-        TryDropTask((uid, component), args.Task, userUid: args.Actor);
+        if (!TryDropTask((uid, component), args.Task, userUid: args.Actor))
+            UpdateUi((uid, component));
     }
 }

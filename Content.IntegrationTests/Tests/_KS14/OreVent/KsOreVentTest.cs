@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
@@ -6,6 +7,7 @@ using Content.Shared._KS14.McqDialogue;
 using Content.Shared._KS14.OreVent;
 using Content.Shared._KS14.OreVent.Drone;
 using Content.Shared._KS14.OreWell;
+using Content.Shared.DoAfter;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using NUnit.Framework;
@@ -30,6 +32,7 @@ public sealed class KsOreVentTest : GameTest
 
     private readonly EntProtoId _vent = "KsTestOreVent";
     private readonly EntProtoId _ventWithDrone = "KsTestOreVentWithDrone";
+    private readonly EntProtoId _slowStartVent = "KsTestOreVentSlowStart";
     private readonly EntProtoId _undiscoveredVent = "KsTestOreVentUndiscovered";
     private readonly EntProtoId _scanner = "KsTestOreVentScanner";
     private readonly EntProtoId _notAScanner = "KsTestOreVentNotAScanner";
@@ -67,6 +70,7 @@ public sealed class KsOreVentTest : GameTest
   - type: OreVent
     rockRubbleChance: 1
     floorRubbleChance: 0
+    preExtractionDuration: 0.3
     clearingDuration: 0.3
     clearingIterations: 3
     clearRadius: 3
@@ -80,6 +84,13 @@ public sealed class KsOreVentTest : GameTest
   components:
   - type: OreVent
     droneEntityProto: KsTestOreVentDrone
+
+- type: entity
+  parent: KsTestOreVent
+  id: KsTestOreVentSlowStart
+  components:
+  - type: OreVent
+    preExtractionDuration: 2
 
 # Not scanned yet, so it cannot be tapped yet.
 - type: entity
@@ -371,6 +382,27 @@ public sealed class KsOreVentTest : GameTest
         {
             Assert.That(Component(vent).Tapped, Is.True);
             Assert.That(SEntMan.HasComponent<ActiveOreWellComponent>(vent), Is.True);
+        });
+    }
+
+    /// <summary>
+    ///     The user's do-after takes the vent's time for it, not that of the clearing after it.
+    /// </summary>
+    [Test]
+    public async Task ExcavatingTakesTheVentsPreExtractionTime()
+    {
+        await SetUpMapAsync();
+        var vent = await SpawnVentAsync(_slowStartVent);
+        var (user, scanner) = await SpawnUserHoldingAsync(_scanner);
+
+        await ScanAndConfirmAsync(user, scanner, vent);
+
+        await Server.WaitAssertion(() =>
+        {
+            var doAfters = SEntMan.GetComponent<DoAfterComponent>(user).DoAfters.Values;
+            Assert.That(doAfters, Has.Count.EqualTo(1), "precondition: the user is at work on the vent");
+            Assert.That(doAfters.Single().Args.Delay, Is.EqualTo(Component(vent).PreExtractionDuration));
+            Assert.That(Component(vent).PreExtractionDuration, Is.Not.EqualTo(Component(vent).ClearingDuration), "precondition: the two differ");
         });
     }
 

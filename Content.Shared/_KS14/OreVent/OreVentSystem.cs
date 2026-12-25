@@ -90,7 +90,7 @@ public sealed partial class OreVentSystem : EntitySystem
             !_discoverableSystem.IsDiscovered(entity.Owner))
             return;
 
-        var success = _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, args.Actor, entity.Comp.ClearingDuration, new OreVentPreExtractionDoAfterEvent(), entity.Owner, entity.Owner, used: scannerUid)
+        var success = _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, args.Actor, entity.Comp.PreExtractionDuration, new OreVentPreExtractionDoAfterEvent(), entity.Owner, entity.Owner, used: scannerUid)
         {
             BreakOnDamage = true,
 

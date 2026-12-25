@@ -1,9 +1,11 @@
+using System.Linq;
 using Content.Server.Stack;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GenericSpriteFlick;
 using Content.Shared._KS14.OreWell;
 using Content.Shared.Interaction;
 using Content.Shared.Power;
+using Content.Shared.Stacks;
 using Robust.Server.Audio;
 using Robust.Server.GameObjects;
 using Robust.Shared.Configuration;
@@ -60,49 +62,70 @@ public sealed partial class OreWellReceiverSystem : EntitySystem
 
         foreach (var entity in _activeEntities)
         {
-            if (individualGenerated.Count == 0 &&
-                entity.Comp.Debt.Count == 0)
-                continue;
-
-            var transformComponent = Transform(entity);
-            var spawnCoordinates = new EntityCoordinates(transformComponent.ParentUid, transformComponent.LocalPosition);
-
-            var spawnedAnything = false;
-
-            foreach (var (resourceId, amount) in individualGenerated)
-            {
-                var resource = ProtoMan.Index(resourceId);
-
-                // Try to pay off debt as best we can
-                var paidAmount = amount + entity.Comp.Debt.GetValueOrDefault(resourceId);
-                var spawnedAmount = (int)Math.Min(paidAmount, resource.MaxCount ?? int.MaxValue);
-
-                // If we couldn't spawn anything, well fuck (can occur if we have between a 0-1 fractional paidAmount)
-                if (spawnedAmount <= 0)
-                    continue;
-
-                // Debt: put off what we can't spawn (when left with decimals, or when stack cant get any bigger)
-                var debt = paidAmount - spawnedAmount;
-                if (debt > 0)
-                    entity.Comp.Debt[resourceId] = debt;
-                else
-                    entity.Comp.Debt.Remove(resourceId);
-
-                var resourceUid = Spawn(resource.Spawn, spawnCoordinates);
-                _stackSystem.SetCount((resourceUid, null), spawnedAmount);
-
-                spawnedAnything = true;
-            }
-
-            if (!spawnedAnything)
-                continue;
-
-            if (entity.Comp.FlickLayerKey is { } layerKey)
-                _spriteFlickSystem.Flick(entity.Owner, layerKey, entity.Comp.FlickState);
-
-            if (entity.Comp.Sound is { } soundSpecifier)
-                _audioSystem.PlayPvs(soundSpecifier, spawnCoordinates);
+            Deliver(entity, individualGenerated);
         }
+    }
+
+    /// <summary>
+    ///     Hands a receiver its share of a cycle's ore, and whatever it is still owed.
+    /// </summary>
+    private void Deliver(Entity<OreWellReceiverComponent> entity, Dictionary<ProtoId<StackPrototype>, float> generated)
+    {
+        if (generated.Count == 0 &&
+            entity.Comp.Debt.Count == 0)
+            return;
+
+        var transformComponent = Transform(entity);
+        var spawnCoordinates = new EntityCoordinates(transformComponent.ParentUid, transformComponent.LocalPosition);
+
+        var spawnedAnything = false;
+
+        // Ore that is owed, but that no well makes any more. Paying changes the debts, hence the copy.
+        foreach (var resourceId in entity.Comp.Debt.Keys.ToArray())
+        {
+            if (!generated.ContainsKey(resourceId))
+                spawnedAnything |= TrySpawnOre(entity, resourceId, amount: 0f, spawnCoordinates);
+        }
+
+        foreach (var (resourceId, amount) in generated)
+        {
+            spawnedAnything |= TrySpawnOre(entity, resourceId, amount, spawnCoordinates);
+        }
+
+        if (!spawnedAnything)
+            return;
+
+        if (entity.Comp.FlickLayerKey is { } layerKey)
+            _spriteFlickSystem.Flick(entity.Owner, layerKey, entity.Comp.FlickState);
+
+        if (entity.Comp.Sound is { } soundSpecifier)
+            _audioSystem.PlayPvs(soundSpecifier, spawnCoordinates);
+    }
+
+    /// <summary>
+    ///     Spawns <paramref name="amount"/> of an ore and what is owed of it, as far as one stack holds, and keeps the
+    ///         rest as debt.
+    /// </summary>
+    /// <returns>Whether anything was spawned: under one whole ore, it is all owed.</returns>
+    private bool TrySpawnOre(Entity<OreWellReceiverComponent> entity, ProtoId<StackPrototype> resourceId, float amount, EntityCoordinates coordinates)
+    {
+        var resource = ProtoMan.Index(resourceId);
+
+        var paidAmount = amount + entity.Comp.Debt.GetValueOrDefault(resourceId);
+        var spawnedAmount = (int)Math.Min(paidAmount, resource.MaxCount ?? int.MaxValue);
+
+        var debt = paidAmount - spawnedAmount;
+        if (debt > 0)
+            entity.Comp.Debt[resourceId] = debt;
+        else
+            entity.Comp.Debt.Remove(resourceId);
+
+        if (spawnedAmount <= 0)
+            return false;
+
+        var resourceUid = Spawn(resource.Spawn, coordinates);
+        _stackSystem.SetCount((resourceUid, null), spawnedAmount);
+        return true;
     }
 
     private void SetActive(Entity<OreWellReceiverComponent> entity, bool active)
@@ -166,5 +189,12 @@ public sealed partial class OreWellReceiverSystem : EntitySystem
     private void OnPaused(Entity<OreWellReceiverComponent> entity, ref EntityPausedEvent args)
     {
         SetActive(entity, false);
+    }
+
+    // Pausing switched it off, and the power doesn't change on unpausing, so nothing else would switch it back on.
+    [SubscribeLocalEvent]
+    private void OnUnpaused(Entity<OreWellReceiverComponent> entity, ref EntityUnpausedEvent args)
+    {
+        SetActive(entity, entity.Comp.Powered && entity.Comp.Enabled);
     }
 }

@@ -2,10 +2,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Shuttles.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
+using Content.Shared.Localizations;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -29,6 +31,17 @@ public sealed class KsSensorConfigTest : GameTest
 {
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  id: KsCfgIntelSensor
+  name: test intel array
+  components:
+  - type: KsSensor
+    maxRange: 500
+    requireExternalMount: false
+    intel:
+    - KsIntelSize
+  - type: KsVisualSearch
+
 - type: entity
   id: KsCfgHideSilSensor
   name: test silhouette-hiding array
@@ -229,33 +242,107 @@ public sealed class KsSensorConfigTest : GameTest
             {
                 // The value lands in the first band it is strictly under; compared
                 // against the loc strings, not the literal text.
-                Assert.That(smallReadouts["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
+                Assert.That(smallReadouts["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
                     "an 8x8 grid (area 64) should classify into the smallest size band");
-                Assert.That(medium!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
+                Assert.That(medium!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
                     "a 20x20 grid (area 400) should classify into the medium size band");
-                Assert.That(large!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
+                Assert.That(large!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
                     "a 40x40 grid (area 1600) should classify into the large size band");
-                Assert.That(massive!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
+                Assert.That(massive!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
                     "a 71x71 grid (area 5041) should reach the massive catch-all band");
 
                 // { $value } is replaced by the rounded metric; the mass check keeps
                 // a broken zero-mass from passing.
                 Assert.That(smallPhysics.Mass, Is.GreaterThan(0f), "the dynamic grid should have a real, non-zero mass");
-                Assert.That(smallReadouts["KsIntelMass"],
+                Assert.That(smallReadouts["KsIntelMass"].Format(locMan),
                     Is.EqualTo(locMan.GetString("ks-sensor-intel-mass-value", ("value", (int) System.MathF.Round(smallPhysics.Mass)))),
                     "MASS should render its whole-number tonnage through the value format");
 
                 // The scaled variant is twice the mass kept to one decimal, distinct
                 // from the Round-0 MASS above, so both Scale and Round are provably
                 // applied.
-                Assert.That(smallReadouts["KsCfgIntelScaledMass"],
+                Assert.That(smallReadouts["KsCfgIntelScaledMass"].Format(locMan),
                     Is.EqualTo(locMan.GetString("ks-sensor-intel-mass-value", ("value", System.MathF.Round(smallPhysics.Mass * 2f, 1)))),
                     "the scaled readout should double the mass and keep one decimal");
 
                 // noneLabel: TOP SPEED has no value on a thrusterless grid.
-                Assert.That(smallReadouts["KsIntelTopSpeed"], Is.EqualTo(locMan.GetString("ks-sensor-intel-topspeed-none")),
+                Assert.That(smallReadouts["KsIntelTopSpeed"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-topspeed-none")),
                     "a grid with no linear thrusters should read the engineless top-speed label");
             });
+        });
+    }
+
+    /// <summary>
+    ///     What a console is sent is formatted by whoever reads it, in their language. A banded readout carries
+    ///         no number, or a client could read the exact quantity off it.
+    /// </summary>
+    [Test]
+    public async Task ReadoutsAndSensorNamesFollowTheReadersLanguage()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+
+        var map = await Pair.CreateTestMap();
+        var viewerUid = EntityUid.Invalid;
+        var targetUid = EntityUid.Invalid;
+        var sensorUid = EntityUid.Invalid;
+        var renamedUid = EntityUid.Invalid;
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+            viewerUid = MakeShipGrid(mapSystem, map.MapId).Owner;
+            targetUid = MakeShipGrid(mapSystem, map.MapId).Owner;
+            xformSystem.SetLocalPosition(targetUid, new Vector2(100f, 0f));
+
+            sensorUid = entManager.SpawnEntity("KsCfgIntelSensor", new EntityCoordinates(viewerUid, new Vector2(0.5f, 0.5f)));
+            renamedUid = entManager.SpawnEntity("KsCfgIntelSensor", new EntityCoordinates(viewerUid, new Vector2(1.5f, 0.5f)));
+            entManager.System<MetaDataSystem>().SetEntityName(renamedUid, "Old Faithful");
+        });
+
+        await Pair.RunTicksSync(60);
+
+        var readout = default(KsIntelReadout);
+        var sensorName = default(KsSensorName);
+        var renamedName = default(KsSensorName);
+        await server.WaitAssertion(() =>
+        {
+            var ev = new KsCollectNavContactsEvent(viewerUid);
+            entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            var contact = ev.Contacts!.Single(state => state.Grid == entManager.GetNetEntity(targetUid));
+
+            // An 8x8 grid is in the smallest band.
+            readout = contact.Intel.Single(line => line.Intel == "KsIntelSize").Value;
+
+            var names = contact.Sources.ToDictionary(source => source.Sensor, source => source.SensorName);
+            sensorName = names[entManager.GetNetEntity(sensorUid)];
+            renamedName = names[entManager.GetNetEntity(renamedUid)];
+        });
+
+        // Formatted by the console's own radar, on the client.
+        var client = Pair.Client;
+        await client.WaitAssertion(() =>
+        {
+            var clientLocalizationManager = client.ResolveDependency<ILocalizationManager>();
+            var radarControl = new KsRadarControl();
+
+            var english = clientLocalizationManager.GetString("ks-sensor-intel-size-small");
+            using (client.ResolveDependency<ContentLocalizationManager>().BeginCultureScope("ru-RU"))
+            {
+                var russian = clientLocalizationManager.GetString("ks-sensor-intel-size-small");
+                Assert.That(russian, Is.Not.EqualTo(english), "the message needs a translation for this to mean anything");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(readout.Value, Is.Null, "the band's readout gives the exact area away");
+                    Assert.That(radarControl.KsReadoutText(readout), Is.EqualTo(russian), "the readout didn't follow the reader's language");
+                    Assert.That(sensorName.Prototype?.Id, Is.EqualTo("KsCfgIntelSensor"),
+                        "the sensor's name was sent as text, in the server's language");
+                    Assert.That(radarControl.KsSensorNameText(sensorName), Is.EqualTo("test intel array"));
+                    Assert.That(radarControl.KsSensorNameText(renamedName), Is.EqualTo("Old Faithful"), "a renamed sensor lost its name");
+                });
+            }
         });
     }
 
@@ -391,7 +478,7 @@ public sealed class KsSensorConfigTest : GameTest
     /// <summary>
     ///     revealName:false anonymises a transmitter's datalink self-report: the
     ///         receiving grid learns the transmitter's position and outline but no
-    ///         name. The control transmitter still carries its grid name, so only the
+    ///         name, nor is it told by what the transmitter's own sensors saw. The control transmitter still carries its grid name, so only the
     ///         switch decides whether the name travels.
     /// </summary>
     [Test]
@@ -423,6 +510,7 @@ public sealed class KsSensorConfigTest : GameTest
             xformSystem.SetLocalPosition(gridRx.Owner, new Vector2(300f, 0f));
 
             entManager.SpawnEntity("KsCfgTxNoName", new EntityCoordinates(gridAnon.Owner, new Vector2(0.5f, 0.5f)));
+            entManager.SpawnEntity("KsCfgRelaySensor", new EntityCoordinates(gridAnon.Owner, new Vector2(1.5f, 0.5f)));
             entManager.SpawnEntity("KsCfgTxDefault", new EntityCoordinates(gridNamed.Owner, new Vector2(0.5f, 0.5f)));
             entManager.SpawnEntity("KsCfgRx", new EntityCoordinates(gridRx.Owner, new Vector2(0.5f, 0.5f)));
         });
@@ -438,13 +526,22 @@ public sealed class KsSensorConfigTest : GameTest
             Assert.That(pool.Contacts.ContainsKey(gridNamed.Owner),
                 "the named control transmitter's self-report never reached the receiver");
 
+            var anonNet = entManager.GetNetEntity(gridAnon.Owner);
+            var namedNet = entManager.GetNetEntity(gridNamed.Owner);
             var anon = pool.Contacts[gridAnon.Owner].Sources.Values.First();
-            var named = pool.Contacts[gridNamed.Owner].Sources.Values.First();
+            var named = pool.Contacts[gridNamed.Owner].Sources.Values.First(source => source.SourceGridNet == namedNet);
+            var relayedByAnon = pool.Contacts[gridNamed.Owner].Sources.Values.Single(source => source.SourceGridNet == anonNet);
 
             Assert.Multiple(() =>
             {
                 Assert.That(anon.Name, Is.Null,
                     "revealName:false still leaked the transmitting grid's name over datalink");
+                Assert.That(anon.SourceGridName, Is.Null,
+                    "revealName:false still named the transmitting grid as the source of its own report");
+                Assert.That(relayedByAnon.SourceGridName, Is.Null,
+                    "revealName:false still named the transmitting grid as the source of what its sensors saw");
+                Assert.That(named.SourceGridName, Is.Not.Null,
+                    "the default transmitter's report should say which grid it came from");
                 Assert.That(named.Name, Is.Not.Null,
                     "the default transmitter's self-report should carry its grid name");
             });
