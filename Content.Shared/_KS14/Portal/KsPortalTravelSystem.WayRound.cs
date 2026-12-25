@@ -23,6 +23,11 @@ public sealed partial class KsPortalTravelSystem
     private const float WayRoundDistance = 0.3f;
 
     /// <summary>
+    ///     A goal nearer a doorway's line than this is on it. A path's points are the middles of tiles, as doorways are.
+    /// </summary>
+    private const float OnLineDistance = 0.15f;
+
+    /// <summary>
     ///     How far ahead to aim on the way along a doorway. An NPC steers in coarse steps, so aiming for the far end of a
     ///         long one would let it drift into the doorway before it was far enough off to turn.
     /// </summary>
@@ -63,10 +68,18 @@ public sealed partial class KsPortalTravelSystem
         // On the line itself, it is still on the side it came from.
         var side = local.Y == 0f ? doorway.LastSide : Math.Sign(local.Y);
 
+        // Not through, but right to the line: walking on to it would overshoot, so it stops short.
+        var localGoal = doorway.ToLocal(goal);
+        if (MathF.Abs(localGoal.Y) < OnLineDistance)
+        {
+            wayRound = doorway.GetPointAlong(local.X, localGoal.X, side);
+            return true;
+        }
+
         // The end it is nearer, so that it does not change its mind halfway. From the middle, the one the goal is towards.
         var fromMiddle = local.X - doorway.Middle;
         if (MathF.Abs(fromMiddle) <= 0.05f)
-            fromMiddle = doorway.ToLocal(goal).X - doorway.Middle;
+            fromMiddle = localGoal.X - doorway.Middle;
 
         var end = fromMiddle < 0f ? -1 : 1;
         var clear = IsEndClear(end);
@@ -80,7 +93,7 @@ public sealed partial class KsPortalTravelSystem
         // Along the doorway until past its end, and only then across the line.
         wayRound = clear && doorway.IsPastEnd(local.X, end)
             ? doorway.GetPointPastEnd(end, WayRoundClearance, -side)
-            : doorway.GetPointTowardsEnd(local.X, end, side);
+            : doorway.GetPointAlong(local.X, doorway.GetXPastEnd(end, WayRoundClearance), side);
         return true;
 
         bool IsEndClear(int checkedEnd)
@@ -222,24 +235,25 @@ public sealed partial class KsPortalTravelSystem
                 : localX < Left - WayRoundClearance * 0.5f;
         }
 
-        public Vector2 GetPointPastEnd(int end, float distance, int side)
+        public float GetXPastEnd(int end, float distance) => end > 0 ? Right + distance : Left - distance;
+
+        public Vector2 GetPointPastEnd(int end, float distance, int side) => ToWorld(GetXPastEnd(end, distance), side);
+
+        /// <summary>
+        ///     The next point to walk to on the way along it, keeping to one side.
+        /// </summary>
+        public Vector2 GetPointAlong(float fromX, float toX, int side)
         {
-            var localX = end > 0 ? Right + distance : Left - distance;
+            return ToWorld(fromX + Math.Clamp(toX - fromX, -WayRoundLookAhead, WayRoundLookAhead), side);
+        }
+
+        private Vector2 ToWorld(float localX, int side)
+        {
             return Position + Rotation.RotateVec(new Vector2(localX, side * WayRoundDistance));
         }
 
         /// <summary>
-        ///     The next point to walk to on the way along it, from <paramref name="localX"/> to a little past an end.
-        /// </summary>
-        public Vector2 GetPointTowardsEnd(float localX, int end, int side)
-        {
-            var endX = end > 0 ? Right + WayRoundClearance : Left - WayRoundClearance;
-            var nextX = localX + Math.Clamp(endX - localX, -WayRoundLookAhead, WayRoundLookAhead);
-            return Position + Rotation.RotateVec(new Vector2(nextX, side * WayRoundDistance));
-        }
-
-        /// <summary>
-        ///     Whether going between two points crosses it, or passes too close to its end, and how far along.
+        ///     Whether going between two points crosses it, stops on its line, or passes too close to its end, and how far along.
         /// </summary>
         public bool IsBetween(Vector2 from, Vector2 to, out float fraction)
         {
@@ -248,10 +262,11 @@ public sealed partial class KsPortalTravelSystem
             var localTo = ToLocal(to);
 
             var side = localFrom.Y == 0f ? LastSide : Math.Sign(localFrom.Y);
-            if (side == 0 || localTo.Y * side >= 0f)
+            if (side == 0 || localTo.Y * side >= OnLineDistance)
                 return false;
 
-            fraction = localFrom.Y / (localFrom.Y - localTo.Y);
+            // One that stops short of the line gets as near it as it does at its end.
+            fraction = localTo.Y * side >= 0f ? 1f : localFrom.Y / (localFrom.Y - localTo.Y);
             var crossingX = localFrom.X + (localTo.X - localFrom.X) * fraction;
             return !IsPastEnd(crossingX, 1) && !IsPastEnd(crossingX, -1);
         }
