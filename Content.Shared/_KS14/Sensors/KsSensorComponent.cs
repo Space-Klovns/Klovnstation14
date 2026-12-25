@@ -110,6 +110,14 @@ public sealed partial class KsSensorComponent : Component
     [DataField]
     public bool RequireExternalMount = true;
 
+    /// <summary>
+    ///     Above this temperature of the air around it, in kelvin, the sensor overheats and stops working.
+    ///         Null means it needs no cooling. Vacuum counts as cool.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float? MaxAmbientTemperature;
+
     /// <summary>Purely cosmetic: it never affects what the sensor detects.</summary>
     [DataField]
     public bool ShowCoverage = true;
