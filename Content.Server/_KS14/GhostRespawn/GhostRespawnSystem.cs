@@ -8,6 +8,7 @@ using Content.Server.Popups;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Body.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -264,15 +265,17 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     }
 
     /// <summary>
-    ///     Starts the session's respawn timer from now, and tells it.
+    ///     Starts the player's respawn timer from now, and tells them if they are connected.
     /// </summary>
-    private void StartRespawnTimer(ICommonSession session)
+    private void StartRespawnTimer(NetUserId userId)
     {
-        var respawnTime = _gameTiming.CurTime + Settings.Cooldown + GetPenalty(session);
+        var respawnTime = _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(userId);
 
-        _respawnTimes[session.UserId] = respawnTime;
-        UpdateGate(session);
-        SendRespawnTime(session.UserId, respawnTime);
+        _respawnTimes[userId] = respawnTime;
+        if (TryGetConnectedSession(userId, out var session))
+            UpdateGate(session);
+
+        SendRespawnTime(userId, respawnTime);
     }
 
     private void ClearRespawnTimer(NetUserId userId)
@@ -335,7 +338,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             !IsEligibleForRespawn(args.Entity, mobStateComponent.CurrentState))
             return;
 
-        StartRespawnTimer(args.Player);
+        StartRespawnTimer(args.Player.UserId);
     }
 
     [SubscribeLocalEvent]
@@ -348,11 +351,16 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         // If the player has died in their original body, start the respawn tracker for it.
         if (IsEligibleForRespawn(args.Target, args.NewMobState))
         {
-            if (!_playerManager.TryGetSessionByEntity(args.Target, out var attachedSession) ||
-                _respawnTimes.ContainsKey(attachedSession.UserId))
+            if (!_playerManager.TryGetSessionByEntity(args.Target, out var attachedSession))
+            {
+                StartTimerOfAbsentPlayer(args.Target);
+                return;
+            }
+
+            if (_respawnTimes.ContainsKey(attachedSession.UserId))
                 return;
 
-            StartRespawnTimer(attachedSession);
+            StartRespawnTimer(attachedSession.UserId);
 
             if (!TerminatingOrDeleted(args.Target))
                 TrackBody(args.Target, attachedSession.UserId);
@@ -366,7 +374,46 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
         ClearRespawnTimer(userId.Value);
 
+        // They were in it when they left, and nothing tracks it again until they are back.
+        if (!TryGetConnectedSession(userId.Value, out _))
+            return;
+
         RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
+    }
+
+    // Before the mind leaves it for a ghost, which is what tells whose it is.
+    [SubscribeLocalEvent(before: [typeof(MindSystem)])]
+    private void OnTrackedBodyTerminating(Entity<KsGhostRespawnBodyComponent> entity, ref EntityTerminatingEvent args)
+    {
+        StartTimerOfAbsentPlayer(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Starts the timer of the player whose body has just died or gone, if they are disconnected: they have no session
+    ///         attached to say so, and may have no body to come back to and ghost out of.
+    /// </summary>
+    private void StartTimerOfAbsentPlayer(EntityUid bodyUid)
+    {
+        if (!TryGetTrackedUser(bodyUid, out var userId) ||
+            _respawnTimes.ContainsKey(userId.Value) ||
+            TryGetConnectedSession(userId.Value, out _) ||
+            !IsStillBodyOf(bodyUid, userId.Value))
+        {
+            return;
+        }
+
+        StartRespawnTimer(userId.Value);
+    }
+
+    /// <summary>
+    ///     Whether the player's life is still this body, and not a clone or a ghost they have moved on to. Gibbing leaves
+    ///         their mind in the brain by the time the body goes.
+    /// </summary>
+    private bool IsStillBodyOf(EntityUid bodyUid, NetUserId userId)
+    {
+        return _mindSystem.TryGetMind(userId, out _, out var mindComponent) &&
+               mindComponent.OwnedEntity is { } ownedUid &&
+               (ownedUid == bodyUid || HasComp<BrainComponent>(ownedUid));
     }
 
     private bool IsEligibleForRespawn(EntityUid uid, MobState state)
