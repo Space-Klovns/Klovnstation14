@@ -862,18 +862,19 @@ public sealed partial class KsPlanetWrapTest : GameTest
     ///     An NPC sent to a spot a few tiles away across the seam walks there through it, rather than the long way round
     ///         the planet.
     /// </summary>
+    /// <param name="across">Where along the seam: near the end of one of its doorways, or in the middle of one.</param>
     [Test]
-    public async Task NpcWalksAcrossTheSeam()
+    public async Task NpcWalksAcrossTheSeam([Values(0.5f, 8.5f)] float across)
     {
         var server = Pair.Server;
-        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 4f));
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(across, Edge - 4f));
         await RunSecondsAsync(1f);
         EntityUid npc = default;
-        var destination = new Vector2(0.5f, -Edge + 2.5f);
+        var destination = new Vector2(across, -Edge + 2.5f);
 
         await server.WaitPost(() =>
         {
-            npc = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(0.5f, Edge - 2.5f), mapId));
+            npc = server.EntMan.SpawnEntity("KsTestWrapMover", new MapCoordinates(new Vector2(across, Edge - 2.5f), mapId));
             server.EntMan.EnsureComponent<Content.Shared.NPC.ActiveNPCComponent>(npc);
             server.System<Content.Server.NPC.Systems.NPCSteeringSystem>().Register(npc, new EntityCoordinates(planet, destination));
         });
@@ -881,6 +882,7 @@ public sealed partial class KsPlanetWrapTest : GameTest
         var crossed = false;
         var arrived = false;
         var lowest = float.MaxValue;
+        var strayed = 0f;
 
         for (var step = 0; step < 10 * 30 && !arrived; step++)
         {
@@ -890,6 +892,7 @@ public sealed partial class KsPlanetWrapTest : GameTest
             {
                 var position = PositionOf(npc);
                 crossed |= position.Y < 0f;
+                strayed = MathF.Max(strayed, MathF.Abs(position.X - across));
                 lowest = MathF.Min(lowest, crossed ? float.MaxValue : position.Y);
                 arrived = crossed && (position - destination).Length() < 1.5f;
             });
@@ -898,6 +901,7 @@ public sealed partial class KsPlanetWrapTest : GameTest
         Assert.That(lowest, Is.GreaterThan(Edge - 4f), "it never set off the long way, south");
         Assert.That(crossed, "it went through the seam");
         Assert.That(arrived, "and got there");
+        Assert.That(strayed, Is.LessThan(2f), "it went straight through, not along the seam");
     }
     /// <summary>
     ///     An NPC notices a hostile standing just across the seam, and reckons it as near as it is; on a planet that

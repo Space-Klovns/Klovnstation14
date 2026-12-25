@@ -95,15 +95,29 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>
-    ///     <paramref name="direction"/>, or the way round if a portal's doorway other than the one it is making for is in it.
-    ///         The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
+    ///     <paramref name="direction"/>, or the way round if a portal's doorway to another map, other than the one it is making for,
+    ///         is in it. The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
     ///         would walk back into it, over and over.
     /// </summary>
-    private Vector2 KsRoundDoorways(EntityUid uid, Vector2 worldPosition, Vector2 direction)
+    private Vector2 KsRoundDoorways(Entity<NPCSteeringComponent> entity, Vector2 worldPosition, Vector2 direction)
     {
-        return _ksPortalTravelSystem.TryGetWayRound(uid, worldPosition + direction, _ksNpcPassageSystem.GetPassage(uid), out var wayRound)
-            ? wayRound - worldPosition
-            : direction;
+        var passageUid = _ksNpcPassageSystem.GetPassage(entity);
+        if (!_ksPortalTravelSystem.TryGetWayRound(entity, worldPosition + direction, passageUid, out var wayRound, out var isGoalOnLine))
+            return direction;
+
+        if (!isGoalOnLine)
+            return wayRound - worldPosition;
+
+        // On the doorway's own line, which the middles of tiles often are. It goes round if its path comes off the line on
+        //      the other side, however far along: the row may be longer than what is near enough to be known of.
+        foreach (var poly in entity.Comp.CurrentPath)
+        {
+            var laterGoal = _transform.ToMapCoordinates(poly.Coordinates).Position;
+            if (_ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine) && !isGoalOnLine)
+                return laterWayRound - worldPosition;
+        }
+
+        return wayRound - worldPosition;
     }
 
     private static void KsDropPath(NPCSteeringComponent steering)
