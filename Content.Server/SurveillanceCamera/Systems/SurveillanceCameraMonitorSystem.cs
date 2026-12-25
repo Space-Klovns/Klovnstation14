@@ -50,6 +50,11 @@ public sealed partial class SurveillanceCameraMonitorSystem : EntitySystem
                 continue;
             }
 
+            // KS14 start: a camera put on the monitor by uid (an FPV drone's) has no address, so it can't answer a heartbeat
+            if (string.IsNullOrEmpty(monitor.ActiveCameraAddress))
+                continue;
+            // KS14 end
+
             monitor.LastHeartbeatSent += frameTime;
             SendHeartbeat(uid, monitor);
             monitor.LastHeartbeat += frameTime;

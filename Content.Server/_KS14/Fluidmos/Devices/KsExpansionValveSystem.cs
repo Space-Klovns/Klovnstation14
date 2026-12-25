@@ -101,7 +101,7 @@ public sealed partial class KsExpansionValveSystem : EntitySystem
         var outletPressure = outlet.Pressure;
         var pressureDifference = inletPressure - outletPressure;
         // Unlinked vapor lives in the fluid, not the gas moles, and leaves with them by the same ratio.
-        var inletVaporMoles = inlet.TotalMoles + (inlet.Fluid?.VaporMoles ?? 0f);
+        var inletVaporMoles = inlet.KsGasAndVaporMoles;
         if (pressureDifference <= 0f || inletVaporMoles <= 0f || inlet.Temperature <= 0f || outlet.Immutable)
             return;
 

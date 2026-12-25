@@ -29,7 +29,7 @@
   </Box>
 
   Executor has 3 buttons:
-  - KILL: Kills any active processes in the engine.
+  - KILL: Kills any active processes in the engine, and makes it forget the functions and variables of your code. Execute the code again for signals and widget buttons to work.
   - EXEC: Directly executes the code, has 5-second cooldown.
   - UPDT: Loads device call definitions into right panel.
 

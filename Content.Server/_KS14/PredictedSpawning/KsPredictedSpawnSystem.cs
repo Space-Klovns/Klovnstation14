@@ -10,10 +10,19 @@ namespace Content.Server._KS14.PredictedSpawning;
 public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSystem
 {
     [Dependency] private EntityQuery<KsPredictedSpawnComponent> _predictedSpawnQuery = default!;
+    [Dependency] private EntityQuery<KsNetworkedShotComponent> _networkedShotQuery = default!;
 
     protected override void KeepForUser(EntityUid uid, EntityUid user)
     {
         SetPredictingUser((uid, EnsureComp<KsPredictedSpawnComponent>(uid)), user);
+    }
+
+    protected override void SetNetworkedShotUser(EntityUid uid, EntityUid? user)
+    {
+        if (user is { } predictingUser)
+            EnsureComp<KsNetworkedShotComponent>(uid).PredictingUser = predictingUser;
+        else
+            RemComp<KsNetworkedShotComponent>(uid);
     }
 
     public override void OnProjectileHit(Entity<ProjectileComponent> projectile, EntityUid target, DamageSpecifier? damage, DamageSpecifier? rawDamage, Vector2 direction)
@@ -46,12 +55,13 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             userEvent.SpawnTick = predictedSpawnComponent.SpawnTick;
             RaiseNetworkEvent(userEvent, keptByUser);
         }
-        else
+        else if (_networkedShotQuery.TryComp(projectile.Owner, out var networkedShotComponent) &&
+                 networkedShotComponent.PredictingUser == projectile.Comp.Shooter)
         {
-            // A shooter's client predicts every networked projectile it shot (PredictedProjectileSystem on the client),
-            //      an arrow from its own request or a shot only the server made alike, and plays its hit itself. The
-            //      same rule here, so that client neither misses the impact nor gets it twice.
-            predictingUser = projectile.Comp.Shooter;
+            // A networked projectile (an arrow) its shooter's client shot itself, and so predicts to its hit. It predicts
+            //      none it is not the shooter of (PredictedProjectileSystem on the client): a mech's, or one reflected
+            //      since, is sent to it as to anyone, and so is a shot only the server made.
+            predictingUser = networkedShotComponent.PredictingUser;
         }
 
         // Everyone else interpolates the server's copy rather than predicting it, so nothing plays its hit for them.

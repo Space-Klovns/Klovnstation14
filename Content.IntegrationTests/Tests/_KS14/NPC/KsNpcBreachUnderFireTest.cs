@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
@@ -70,6 +71,7 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
         var doorSystem = entManager.System<NpcDoorSystem>();
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var gameTiming = Server.ResolveDependency<IGameTiming>();
         var map = await Pair.CreateTestMap();
         var mobs = new List<EntityUid>();
@@ -196,9 +198,9 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
                 {
                     // The squad's orders, as its tactics would give them, given again as they would be.
                     tacticsSystem.UpdatesPaused = true;
-                    tacticsSystem.IssueOrder(breacherUid, NpcOrderKind.Breach, new EntityCoordinates(gridUid, new Vector2(-0.5f, 0.5f)),
+                    orderSystem.IssueOrder(breacherUid, NpcOrderKind.Breach, new EntityCoordinates(gridUid, new Vector2(-0.5f, 0.5f)),
                         targetUid: doorUid, toolUid: toolUid);
-                    tacticsSystem.IssueOrder(stagerUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, stagerSpot),
+                    orderSystem.IssueOrder(stagerUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, stagerSpot),
                         targetUid: doorUid);
 
                     if (scene == FightScene.Lost)

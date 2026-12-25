@@ -102,7 +102,15 @@ public sealed class KsAmmoCounterStateTest : InteractionTest
             clientEntityManager.EventBus.RaiseLocalEvent(clientGunUid, new ItemStatusCollectMessage(), broadcast: true);
 
         Assert.That(counterComponent.Control, Is.Not.Null, "the gun should have an ammo counter control");
-        var bullets = Descendants(counterComponent.Control!).OfType<BaseBulletRenderer>().FirstOrDefault();
+        return RoundsDrawn(counterComponent.Control!);
+    }
+
+    /// <summary>
+    ///     The count the counter somewhere inside <paramref name="control"/> shows.
+    /// </summary>
+    internal static int RoundsDrawn(Control control)
+    {
+        var bullets = Descendants(control).OfType<BaseBulletRenderer>().FirstOrDefault();
         Assert.That(bullets, Is.Not.Null, "the counter should draw the rounds");
         return bullets!.Count;
     }

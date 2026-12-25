@@ -41,77 +41,63 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
         [SubscribeLocalEvent]
         private void OnMixerUpdated(EntityUid uid, MolarMixerComponent mixer, ref AtmosDeviceUpdateEvent args)
         {
-            // TODO ATMOS: Cache total moles since it's expensive.
-            // TODO MAYBE molar mixer: right now it only checks if it's already overpressured, but since each step can potentially bring massive pressure increases this can hit multiple times its max pressure threshold
-            // I'm keeping it this way because you're going to regulate the pressure with a pump anyway and it's really not that big of a deal.
+            _ambientSoundSystem.SetAmbience(uid, TryMix(uid, mixer));
+        }
 
+        /// <summary>
+        ///     Moves one update's worth of gas from the inlets to the outlet.
+        /// </summary>
+        /// <returns>Whether anything moved.</returns>
+        private bool TryMix(EntityUid uid, MolarMixerComponent mixer)
+        {
             if (!mixer.Enabled
                 || !_nodeContainer.TryGetNodes(uid, mixer.InletOneName, mixer.InletTwoName, mixer.OutletName, out PipeNode? inletOne, out PipeNode? inletTwo, out PipeNode? outlet))
-            {
-                _ambientSoundSystem.SetAmbience(uid, false);
-                return;
-            }
+                return false;
 
-            var outputStartingPressure = outlet.Air.Pressure;
+            // One update can overshoot the maximum pressure several times over. That is accepted: a pump regulates it better.
+            if (outlet.Air.Pressure >= Atmospherics.MaxOutputPressure)
+                return false;
 
-            if (outputStartingPressure >= Atmospherics.MaxOutputPressure)
-                return; // Overpressure
-
+            // The flow and the ratio are of gas and vapor. Liquid is swept along with whatever share of them is taken.
+            var inletOneMoles = inletOne.Air.KsGasAndVaporMoles;
+            var inletTwoMoles = inletTwo.Air.KsGasAndVaporMoles;
             var transferMolesOne = mixer.TargetMolarFlow * mixer.InletOneConcentration;
             var transferMolesTwo = mixer.TargetMolarFlow - transferMolesOne;
 
-            //just check if any of the inputs is set to 100%, then initiate molar pump mode (ie pump even if undersupplied). gas mixer does this so this will do it too
+            // With an inlet set to 100%, this is a pump: it moves what there is, even if undersupplied. The gas mixer does too.
             if (mixer.InletOneConcentration <= 0f)
             {
-                if (inletTwo.Air.Temperature <= 0f)
-                    return;
-
                 transferMolesOne = 0f;
-                transferMolesTwo = MathF.Min(transferMolesTwo, inletTwo.Air.TotalMoles);
+                transferMolesTwo = MathF.Min(transferMolesTwo, inletTwoMoles);
             }
-            else if (mixer.InletOneConcentration >= 100f)
+            else if (mixer.InletOneConcentration >= 1f)
             {
-                if (inletOne.Air.Temperature <= 0f)
-                    return;
-
-                transferMolesOne = MathF.Min(transferMolesOne, inletOne.Air.TotalMoles);
+                transferMolesOne = MathF.Min(transferMolesOne, inletOneMoles);
                 transferMolesTwo = 0f;
             }
-            else
+            else if (inletOneMoles < transferMolesOne || inletTwoMoles < transferMolesTwo)
             {
-                if (inletOne.Air.TotalMoles < transferMolesOne || inletTwo.Air.TotalMoles < transferMolesTwo) //check for undersupply when properly mixing
-                {
-                    var transferCoefficient1 = inletOne.Air.TotalMoles / transferMolesOne;
-                    var transferCoefficient2 = inletTwo.Air.TotalMoles / transferMolesTwo;
-                    var transferCoefficient = MathF.Min(transferCoefficient1, transferCoefficient2);
-                    transferMolesOne = transferMolesOne * transferCoefficient;
-                    transferMolesTwo = transferMolesTwo * transferCoefficient;
-                }
+                // Undersupplied: move less of both, to keep the ratio.
+                var supplied = MathF.Min(inletOneMoles / transferMolesOne, inletTwoMoles / transferMolesTwo);
+                transferMolesOne *= supplied;
+                transferMolesTwo *= supplied;
             }
 
-            // begin transfer
-            var transferred = false;
+            var transferredOne = TryTransfer(uid, inletOne.Air, outlet.Air, transferMolesOne);
+            var transferredTwo = TryTransfer(uid, inletTwo.Air, outlet.Air, transferMolesTwo);
+            return transferredOne || transferredTwo;
+        }
 
-            if (transferMolesOne > 0f)
-            {
-                transferred = true;
-                var inletPressure = inletOne.Air.Pressure;
-                var removed = inletOne.Air.Remove(transferMolesOne);
-                _transferThermoSystem.Apply(removed, inletPressure, outlet.Air.Pressure, doesWork: true, deviceUid: uid);
-                _atmosphereSystem.Merge(outlet.Air, removed);
-            }
+        private bool TryTransfer(EntityUid uid, GasMixture inlet, GasMixture outlet, float moles)
+        {
+            if (moles <= 0f || inlet.Temperature <= 0f)
+                return false;
 
-            if (transferMolesTwo > 0f)
-            {
-                transferred = true;
-                var inletPressure = inletTwo.Air.Pressure;
-                var removed = inletTwo.Air.Remove(transferMolesTwo);
-                _transferThermoSystem.Apply(removed, inletPressure, outlet.Air.Pressure, doesWork: true, deviceUid: uid);
-                _atmosphereSystem.Merge(outlet.Air, removed);
-            }
-
-            if (transferred)
-                _ambientSoundSystem.SetAmbience(uid, true);
+            var inletPressure = inlet.Pressure;
+            var removed = inlet.KsRemoveGasShare(moles);
+            _transferThermoSystem.Apply(removed, inletPressure, outlet.Pressure, doesWork: true, deviceUid: uid);
+            _atmosphereSystem.Merge(outlet, removed);
+            return true;
         }
 
         [SubscribeLocalEvent]

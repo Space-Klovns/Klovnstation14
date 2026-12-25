@@ -60,7 +60,7 @@ public sealed partial class KsRaidLayoutSystem
             return tile => !insertionSet.Contains(tile) && firstZone.Contains(tile) && (farEnough?.Invoke(tile) ?? true);
         }
 
-        var coreWalk = WalkingDistance(tiles, connectors.ConvertAll(connector => connector.InnerDoor));
+        var coreWalk = KsRaidTileGraph.WalkingDistance(tiles, connectors.ConvertAll(connector => connector.InnerDoor));
         var nearest = int.MaxValue;
         foreach (var insertion in insertions)
         {

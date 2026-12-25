@@ -99,8 +99,8 @@ public static class KsRaidTestHelpers
                 theme,
                 new System.Random(seed),
                 out var failure,
-                core: KsRaidLayoutSystem.FlattenCore(dungeons),
-                sectors: KsRaidLayoutSystem.FlattenSectors(dungeons));
+                core: KsDungeonCore.Flatten(dungeons),
+                sectors: KsDungeonSectors.Flatten(dungeons));
             layoutMilliseconds = stopwatch.Elapsed.TotalMilliseconds;
 
             try

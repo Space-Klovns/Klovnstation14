@@ -2,6 +2,7 @@ using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Projectiles;
+using Content.Shared._KS14.Weapons.Ranged;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
@@ -43,8 +44,6 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
 
-    [Dependency] private EntityQuery<CartridgeAmmoComponent> _cartridgeQuery = default!;
-
     private EntityUid? _scratchMapUid;
     private readonly Dictionary<string, EntityUid> _dummies = new();
 
@@ -82,49 +81,13 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         var gunUid = SpawnAtPosition(gunId, coordinates);
         try
         {
-            var countEvent = new GetAmmoCountEvent();
-            RaiseLocalEvent(gunUid, ref countEvent);
-
-            var ammoList = new List<(EntityUid? Entity, IShootable Shootable)>();
-            var takeEvent = new TakeAmmoEvent(1, ammoList, coordinates, null);
-            RaiseLocalEvent(gunUid, takeEvent);
-
-            EntProtoId? ammoId = null;
-            EntProtoId? cartridgeId = null;
-            if (ammoList.Count > 0 && ammoList[0].Entity is { } ammoUid)
-            {
-                ammoId = MetaData(ammoUid).EntityPrototype?.ID;
-                cartridgeId = _cartridgeQuery.HasComp(ammoUid) ? ammoId : null;
-                QueueDel(ammoUid);
-            }
-            var hasMagazine = TryGetMagazineCartridge(gunUid, out var magazineCartridgeId, out var magazineCapacity, out var magazineId);
-            if (ammoId == null && hasMagazine)
-            {
-                // A magazine-fed gun with its chamber empty gives nothing yet: read the round from its magazine.
-                ammoId = magazineCartridgeId;
-                cartridgeId = magazineCartridgeId;
-                countEvent.Capacity = Math.Max(countEvent.Capacity, magazineCapacity);
-            }
-
-            if (ammoId == null)
+            if (TakeRound(gunUid, coordinates) is not { } round)
                 return new KsGunProfile { GunId = gunId, Unsupported = KsGunUnsupported.NoAmmo };
 
-            if (!TryGetAmmo(ammoId.Value, out var ammo))
-                return new KsGunProfile { GunId = gunId, AmmoId = ammoId, Unsupported = KsGunUnsupported.NotAProjectile };
+            if (!TryGetAmmo(round.AmmoId, out var ammo))
+                return new KsGunProfile { GunId = gunId, AmmoId = round.AmmoId, Unsupported = KsGunUnsupported.NotAProjectile };
 
-            var minAngle = gunComponent.MinAngle;
-            var maxAngle = gunComponent.MaxAngle;
-            var angleIncrease = gunComponent.AngleIncrease;
-            var angleDecay = gunComponent.AngleDecay;
-            if (settings.Wielded && gunPrototype.TryComp<GunWieldBonusComponent>(out var wieldComponent, Factory))
-            {
-                // Rifles are shot wielded: their wield bonus is how steady they are.
-                minAngle = ClampAngle(minAngle + wieldComponent.MinAngle);
-                maxAngle = ClampAngle(maxAngle + wieldComponent.MaxAngle);
-                angleIncrease = ClampAngle(angleIncrease + wieldComponent.AngleIncrease);
-                angleDecay = ClampAngle(angleDecay + wieldComponent.AngleDecay);
-            }
-
+            var spread = GetSpread(gunPrototype, gunComponent, settings.Wielded);
             var fullAuto = gunComponent.SelectedMode == SelectiveFire.FullAuto;
             var fireRate = fullAuto ? gunComponent.FireRate : MathF.Min(gunComponent.FireRate, settings.SemiAutoCap);
             gunPrototype.TryComp<KsGunProjectileFalloffComponent>(out var gunFalloffComponent, Factory);
@@ -132,26 +95,68 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
             return new KsGunProfile
             {
                 GunId = gunId,
-                AmmoId = cartridgeId ?? ammoId,
-                MagazineId = magazineId,
+                AmmoId = round.AmmoId,
+                MagazineId = round.MagazineId,
                 ProjectileId = ammo.ProjectileId,
                 FireRate = fireRate,
                 FullAuto = fullAuto,
-                Capacity = Math.Max(1, countEvent.Capacity),
+                Capacity = Math.Max(1, round.Capacity),
                 Pellets = ammo.Pellets,
                 PelletSpread = ammo.PelletSpread,
                 Damage = ammo.Damage,
                 Falloff = GetFalloff(ammo.PelletId, gunFalloffComponent),
-                MinAngle = minAngle,
-                MaxAngle = Angle.FromDegrees(Math.Max(minAngle.Degrees, maxAngle.Degrees)),
-                AngleIncrease = angleIncrease,
-                AngleDecay = angleDecay,
+                MinAngle = spread.Min,
+                MaxAngle = spread.Max,
+                AngleIncrease = spread.Increase,
+                AngleDecay = spread.Decay,
             };
         }
         finally
         {
             QueueDel(gunUid);
         }
+    }
+
+    /// <summary>
+    ///     Takes one round from the gun as it is, or, for a magazine-fed gun with its chamber empty, which gives nothing yet,
+    ///         reads the round from its magazine. Null if it has none.
+    /// </summary>
+    private (EntProtoId AmmoId, int Capacity, EntProtoId? MagazineId)? TakeRound(EntityUid gunUid, EntityCoordinates coordinates)
+    {
+        var countEvent = new GetAmmoCountEvent();
+        RaiseLocalEvent(gunUid, ref countEvent);
+
+        var ammoList = new List<(EntityUid? Entity, IShootable Shootable)>();
+        var takeEvent = new TakeAmmoEvent(1, ammoList, coordinates, null);
+        RaiseLocalEvent(gunUid, takeEvent);
+
+        EntProtoId? ammoId = null;
+        if (ammoList.Count > 0 && ammoList[0].Entity is { } ammoUid)
+        {
+            ammoId = MetaData(ammoUid).EntityPrototype?.ID;
+            QueueDel(ammoUid);
+        }
+
+        var capacity = countEvent.Capacity;
+        if (TryGetMagazineCartridge(gunUid, out var magazineCartridgeId, out var magazineCapacity, out var magazineId) && ammoId == null)
+        {
+            ammoId = magazineCartridgeId;
+            capacity = Math.Max(capacity, magazineCapacity);
+        }
+
+        return ammoId is { } takenId ? (takenId, capacity, magazineId) : null;
+    }
+
+    /// <summary>
+    ///     The gun's spread held in both hands (rifles are shot that way) or in one, as the game itself works it out.
+    /// </summary>
+    private KsGunSpread GetSpread(EntityPrototype gunPrototype, GunComponent gunComponent, bool wielded)
+    {
+        var spread = KsGunSpread.FromGun(gunComponent);
+        if (gunPrototype.TryComp<GunWieldBonusComponent>(out var bonusComponent, Factory))
+            spread = wielded ? spread.Wielded(bonusComponent) : spread.OneHanded(bonusComponent, gunComponent.FireRate);
+
+        return spread.Clamped();
     }
 
     /// <summary>
@@ -179,11 +184,6 @@ public sealed partial class KsGunBalanceSystem : EntitySystem
         }
 
         return false;
-    }
-
-    private static Angle ClampAngle(Angle angle)
-    {
-        return angle.Theta < 0d ? Angle.Zero : angle;
     }
 
     /// <summary>

@@ -13,12 +13,14 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 {
     /* [Dependency] private SpriteSystem _sprite = default!; */ // KS14: removed, see the summary
     [Dependency] private Robust.Client.Player.IPlayerManager _playerManager = default!; // KS14
+    [Dependency] private Robust.Shared.Physics.Systems.SharedPhysicsSystem _physicsSystem = default!; // KS14
 
     public override void Initialize()
     {
         base.Initialize();
 
         SubscribeLocalEvent<ProjectileComponent, UpdateIsPredictedEvent>(OnUpdateIsPredicted);
+        SubscribeLocalEvent<ProjectileComponent, AfterAutoHandleStateEvent>(KsOnAfterAutoHandleState); // KS14
         /* SubscribeNetworkEvent<ShotPredictedProjectileEvent>(OnShotPredictedProjectile); */ // KS14: removed, see the summary
     }
 
@@ -30,6 +32,22 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
             args.IsPredicted = true;
         // KS14 end
     }
+
+    // KS14 start
+    /// <summary>
+    ///     A projectile this client shot stops being predicted once it is no longer its shot: pulled out of what it was
+    ///         stuck in, reflected, or shot by someone else.
+    /// </summary>
+    private void KsOnAfterAutoHandleState(Entity<ProjectileComponent> entity, ref AfterAutoHandleStateEvent args)
+    {
+        // Only ever stops it. A state naming this client's player as the shooter says nothing about who predicts the shot:
+        //      one only the server made is not, and what the client shoots itself is queued as it is shot.
+        if (TryComp<Robust.Shared.Physics.Components.PhysicsComponent>(entity, out var physicsComponent) &&
+            physicsComponent.Predict &&
+            entity.Comp.Shooter != _playerManager.LocalEntity)
+            _physicsSystem.UpdateIsPredicted(entity.Owner);
+    }
+    // KS14 end
 
     // KS14: removed, see the summary
     /*

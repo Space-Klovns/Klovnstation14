@@ -4,7 +4,7 @@ using Robust.Shared.GameStates;
 namespace Content.Shared._KS14.Weapons.Ranged.GunSwitching;
 
 [RegisterComponent, NetworkedComponent]
-[AutoGenerateComponentState]
+[AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
 [Access(typeof(GunSwitchingSystem))]
 public sealed partial class GunSwitchingComponent : Component
 {

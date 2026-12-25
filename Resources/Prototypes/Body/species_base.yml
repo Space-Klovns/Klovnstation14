@@ -238,6 +238,11 @@
     spawned:
     - id: FoodMeat
       amount: 5
+  # KS14 start: Klovnmed, you need a head to scream or gasp
+  - type: KsOrganEmoteBlocker
+    requiredOrganCategory: Head
+    blockedEmotes: [ Gasp ]
+  # KS14 end
   - type: Respirator
     requiredOrganCategory: Head # KS14: Klovnmed, you generally need a head to breathe
     damage:

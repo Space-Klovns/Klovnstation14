@@ -79,7 +79,7 @@ public sealed partial class KsTransferThermoSystem : EntitySystem
         GasMixture? heatSink = null)
     {
         // Not only gas moles: unlinked vapor lives in the fluid, and compressing it is work all the same.
-        var moles = packet.TotalMoles + (packet.Fluid?.VaporMoles ?? 0f);
+        var moles = packet.KsGasAndVaporMoles;
         if (packet.Immutable || moles <= 0f || packet.Temperature <= 0f)
             return;
 

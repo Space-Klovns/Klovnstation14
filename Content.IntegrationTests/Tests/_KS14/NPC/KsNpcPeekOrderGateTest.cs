@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Time;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.NPC;
@@ -63,6 +64,7 @@ public sealed class KsNpcPeekOrderGateTest : GameTest
         var timing = Server.ResolveDependency<IGameTiming>();
         var transformSystem = entManager.System<SharedTransformSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default, operativeUid = default, hostileUid = default;
 
@@ -104,7 +106,7 @@ public sealed class KsNpcPeekOrderGateTest : GameTest
 
                 // Where it stands: an order to stay, of either kind, and nothing else for it to walk to.
                 tacticsSystem.UpdatesPaused = true;
-                tacticsSystem.IssueOrder(operativeUid, kind, entManager.GetComponent<TransformComponent>(operativeUid).Coordinates, targetUid: hostileUid);
+                orderSystem.IssueOrder(operativeUid, kind, entManager.GetComponent<TransformComponent>(operativeUid).Coordinates, targetUid: hostileUid);
             });
 
             var steppedOut = false;

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
+using Content.Shared._KS14.Wall; // KS14
 using Content.Server.Popups;
 using Content.Server.Power.Components;
 using Content.Server.Power.Pow3r;
@@ -29,6 +30,7 @@ public sealed partial class ApcSystem : EntitySystem
     [Dependency] private SharedAppearanceSystem _appearance = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
+    [Dependency] private KsWallMountPositionSystem _ksWallMountPositionSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -120,9 +122,7 @@ public sealed partial class ApcSystem : EntitySystem
         UpdateUIState(uid, apc);
 
         // KS14 Start: Added off sound
-        // TODO LCDC: generalised wallmount-interaction-position function
-        var apcTransform = Transform(uid);
-        var apcSoundOrigin = new EntityCoordinates(apcTransform.ParentUid, apcTransform.LocalPosition + apcTransform.LocalRotation.ToWorldVec() * 0.75f);
+        var apcSoundOrigin = _ksWallMountPositionSystem.GetFrontCoordinates(uid, 0.75f);
 
         if (!apc.MainBreakerEnabled &&
             battery.NetworkBattery.CurrentStorage > 10f)

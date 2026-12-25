@@ -143,7 +143,9 @@ public sealed partial class SleepingSystem : EntitySystem
 
         // KS14 start: during entity termination the other components are already shutting down; removing them again
         //     logs "Deleting an already deleted component", and there is nothing left to clean up.
-        if (TerminatingOrDeleted(ent.Owner))
+        //     Nor while a client applies the server's state, which says itself what else goes: it may be about to remove
+        //     the same stun.
+        if (TerminatingOrDeleted(ent.Owner) || _gameTiming.ApplyingState)
             return;
         // KS14 end
 
@@ -158,6 +160,11 @@ public sealed partial class SleepingSystem : EntitySystem
         var ev = new SleepStateChangedEvent(true);
         RaiseLocalEvent(ent, ref ev);
         _blindableSystem.UpdateIsBlind(ent.Owner);
+        // KS14 start: the server's state brings the action itself, and the container it goes in may not be there yet
+        if (_gameTiming.ApplyingState)
+            return;
+        // KS14 end
+
         _actionsSystem.AddAction(ent, ref ent.Comp.WakeAction, WakeActionId, ent);
     }
 

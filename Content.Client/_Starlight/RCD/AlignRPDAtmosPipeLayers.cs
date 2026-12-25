@@ -41,7 +41,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedTransformSystem _transformSystem;
 /* private readonly SharedAtmosPipeLayersSystem _pipeLayersSystem; */ // KS14: removed, pipe layers now resolved via variant collection
-    private readonly SpriteSystem _spriteSystem;
+    /* private readonly SpriteSystem _spriteSystem; */ // KS14: removed, the ghost is drawn by KsRcdPlacementRenderer
     private readonly RCDSystem _rcdSystem;
     private readonly HandsSystem _handsSystem;
 
@@ -66,7 +66,7 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
         IoCManager.InjectDependencies(this);
         _mapSystem = _entityManager.System<SharedMapSystem>();
         _transformSystem = _entityManager.System<SharedTransformSystem>();
-        _spriteSystem = _entityManager.System<SpriteSystem>();
+        /* _spriteSystem = _entityManager.System<SpriteSystem>(); */ // KS14: removed
         _rcdSystem = _entityManager.System<RCDSystem>();
         /* _pipeLayersSystem = _entityManager.System<SharedAtmosPipeLayersSystem>(); */ // KS14: removed, pipe layers now resolved via variant collection
         _handsSystem = _entityManager.System<HandsSystem>();
@@ -110,69 +110,10 @@ public sealed partial class AlignRPDAtmosPipeLayers : PlacementMode
             args.WorldHandle.DrawCircle(worldPosition - gridRotation.RotateVec(new Vector2(multi * GuideOffset, GuideOffset)), GuideRadius, _guideColor);
         }
 
-        // KS14: replaced render call with InnerRender
-        InnerRender(args, xform);
+        _KS14.Rcd.KsRcdPlacementRenderer.Render(this, args, _gameTiming.CurTime); // KS14: shared with AlignRCDConstruction
     }
 
-    // KS14 Start
-    [Dependency] private Robust.Shared.Timing.IGameTiming _gameTiming = default!;
-    private static readonly SpriteSpecifier RotArrowSprite = new SpriteSpecifier.Rsi(new("/Textures/Markers/teg_arrow.rsi"), "arrow");
-
-    // COPIED FROM AlignRCDConstruction FFS
-    private void InnerRender(OverlayDrawArgs args, TransformComponent transformComponent)
-    {
-        var uid = pManager.CurrentPlacementOverlayEntity;
-        if (!pManager.EntityManager.TryGetComponent(uid, out SpriteComponent? spriteComponent) ||
-            !spriteComponent.Visible)
-        {
-            return;
-        }
-
-        var locationcollection = pManager.PlacementType switch
-        {
-            PlacementTypes.None => SingleCoordinate(),
-            PlacementTypes.Line => LineCoordinates(),
-            PlacementTypes.Grid => GridCoordinates(),
-            _ => SingleCoordinate()
-        };
-
-        var directionAngle = pManager.Direction.ToAngle();
-        var worldHandle = args.WorldHandle;
-
-        var arrowTexture = _spriteSystem.GetFrame(RotArrowSprite, _gameTiming.CurTime, loop: true);
-        var spriteBounds = _spriteSystem.GetLocalBounds((uid.Value, spriteComponent));
-
-        var topRight = spriteBounds.TopRight;
-        var arrowOffset = new Vector2(0f, spriteBounds.Height * -0.75f);
-        var eyeRotation = args.Viewport.Eye?.Rotation ?? default;
-        var dontDrawArrow = pManager.EntityManager.HasComponent<_KS14.Rcd.KsRcdPlacementNoHintComponent>(uid);
-
-        foreach (var coordinate in locationcollection)
-        {
-            if (!coordinate.IsValid(pManager.EntityManager))
-                continue;
-
-            var worldPos = _transformSystem.ToMapCoordinates(coordinate).Position;
-            var worldRot = _transformSystem.GetWorldRotation(coordinate.EntityId) + directionAngle;
-
-            var respectiveColor = IsValidPosition(coordinate) ? ValidPlaceColor : InvalidPlaceColor;
-
-            _spriteSystem.SetColor((uid.Value, spriteComponent), respectiveColor);
-            _spriteSystem.RenderSprite((uid.Value, spriteComponent), args.WorldHandle, eyeRotation, worldRot, worldPos);
-
-            if (dontDrawArrow ||
-                transformComponent.NoLocalRotation)
-                continue;
-
-            // TODO LCDC: Fix chemical beacon somehow being locked to only north/south idk how
-
-            // Just ArrowOffset because the worldhandle matrix is relative to the sprite kinda
-            // also -topRight because the above is relative to the top-right of the sprite, not center
-            worldHandle.SetTransform(Matrix3Helpers.CreateTransform(worldPos, -eyeRotation) * spriteComponent.LocalMatrix);
-            worldHandle.DrawTexture(arrowTexture, directionAngle.RotateVec(arrowOffset) - topRight, directionAngle, modulate: respectiveColor);
-        }
-    }
-    // KS14 End
+    [Dependency] private Robust.Shared.Timing.IGameTiming _gameTiming = default!; // KS14
 
     public override void AlignPlacementMode(ScreenCoordinates mouseScreen)
     {

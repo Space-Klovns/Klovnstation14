@@ -190,8 +190,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         var chamberPressure = air.Pressure;
         var removedAir = air.RemoveRatio(entity.Comp.RemovedGasRatio);
         _transferThermoSystem.Apply(removedAir, chamberPressure, environmentAir.Pressure, doesWork: true, heatSink: environmentAir);
-        _fluidmosTileSystem.ReleaseToTile(entity, removedAir);
-        _atmosphereSystem.Merge(environmentAir, removedAir);
+        _fluidmosTileSystem.MergeIntoAir(entity, environmentAir, removedAir);
     }
 
     private void Retract(Entity<GasPistonComponent> entity)

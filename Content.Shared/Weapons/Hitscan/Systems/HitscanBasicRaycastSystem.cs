@@ -31,6 +31,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private Content.Shared._KS14.Vehicle.KsRiderProjectileSystem _ksRiderProjectileSystem = default!; // KS14
+    [Dependency] private Content.Shared.Damage.Systems.RequireProjectileTargetSystem _ksRequireProjectileTargetSystem = default!; // KS14
     [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
     [Dependency] private EntityQuery<HitscanBasicVisualsComponent> _visualsQuery = default!;
@@ -50,6 +51,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
         var rayCastResults = _physics.IntersectRay(mapCords.MapId, ray, ent.Comp.MaxDistance, shooter, false).ToList() /* KS14: added, changed below */;
 
         // KS14 start: the server takes a lagging player's shot against where they saw each mob, not where it is now
+        var ksLag = TimeSpan.Zero;
         if (_net.IsServer && args.Shooter is { } ksShooterUid)
         {
             var ksResultsEv = new _KS14.Weapons.Hitscan.KsModifyHitscanRaycastResultsEvent(
@@ -61,6 +63,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
                 (int)ent.Comp.CollisionMask,
                 rayCastResults);
             RaiseLocalEvent(ref ksResultsEv);
+            ksLag = ksResultsEv.Lag;
         }
         // KS14 end
 
@@ -81,7 +84,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
         var result = _container.IsEntityOrParentInContainer(shooter)
             ? rayCastResults.FirstOrNull()
             : rayCastResults.FirstOrNull(hit => hit.HitEntity == target
-                                                || CompOrNull<RequireProjectileTargetComponent>(hit.HitEntity)?.Active != true);
+                                                || !_ksRequireProjectileTargetSystem.KsRequiresTarget(hit.HitEntity, ksLag)/* KS14: Active != true -> also one the shooter saw standing */);
 
         var distanceTried = result?.Distance ?? ent.Comp.MaxDistance;
 

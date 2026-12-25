@@ -92,6 +92,8 @@ public sealed partial class KsHitscanLagCompensationSystem : EntitySystem
             !float.IsFinite(args.MaxDistance) || args.MaxDistance <= 0f)
             return;
 
+        args.Lag = lagDuration;
+
         var results = args.Results;
 
         // A box along the whole ray, as wide as the fastest mob could have got from it in that time, hitbox included.

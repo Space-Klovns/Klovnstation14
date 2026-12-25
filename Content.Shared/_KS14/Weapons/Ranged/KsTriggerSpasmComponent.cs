@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Weapons.Ranged;
 ///         keeps firing until it runs dry or they recover. Nothing here is saved, as a spasm doesn't outlast a map load.
 /// </summary>
 /// <seealso cref="KsTriggerSpasmSystem"/>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, UnsavedComponent, AutoGenerateComponentState]
 [Access(typeof(KsTriggerSpasmSystem))]
 public sealed partial class KsTriggerSpasmComponent : Component
 {

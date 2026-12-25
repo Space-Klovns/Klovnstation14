@@ -44,7 +44,7 @@ public sealed partial class KsPhaseSeparatorSystem : EntitySystem
     {
         var outletPressure = outlet.Pressure;
         var pressureDelta = entity.Comp.TargetPressure - outletPressure;
-        var gasMoles = inlet.TotalMoles + (inlet.Fluid?.VaporMoles ?? 0f);
+        var gasMoles = inlet.KsGasAndVaporMoles;
         if (pressureDelta < 0.01f || gasMoles <= 0f || inlet.Temperature <= 0f)
             return;
 

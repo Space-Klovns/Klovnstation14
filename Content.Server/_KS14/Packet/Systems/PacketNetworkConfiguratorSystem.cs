@@ -95,7 +95,7 @@ public sealed partial class PacketNetworkConfiguratorSystem : EntitySystem
     /// <param name="ev"></param>
     private void OnInteract(Entity<PacketNetworkConfiguratorComponent> ent, ref AfterInteractEvent ev)
     {
-        if (ev.Target is not { } target)
+        if (!ev.CanReach || ev.Target is not { } target)
             return;
 
         if (TryComp<FrequenciesPaperComponent>(target, out _))

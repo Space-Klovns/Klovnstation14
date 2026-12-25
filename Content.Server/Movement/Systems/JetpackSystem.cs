@@ -19,7 +19,7 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
     protected override bool CanEnable(Entity<JetpackComponent> jetpack)
     {
         return TryComp<GasTankComponent>(jetpack.Owner, out var gasTank) &&
-               !(gasTank.Air.TotalMoles < jetpack.Comp.MoleUsage);
+               !(gasTank.Air.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, vapor is thrust too */ < jetpack.Comp.MoleUsage);
     }
 
     public override void Update(float frameTime)
@@ -36,13 +36,13 @@ public sealed partial class JetpackSystem : SharedJetpackSystem
 
             var gasTank = (uid, gasTankComp);
             active.TargetTime = _timing.CurTime + active.EffectCooldown;
-            var usedAir = _gasTank.RemoveAir(gasTank, comp.MoleUsage);
+            var usedAir = _gasTank.RemoveAir(gasTank, comp.MoleUsage, ksIncludeLiquid: false /* KS14: added, what is taken here is gone, and liquid gives no thrust */);
 
             if (usedAir == null)
                 continue;
 
             var usedEnoughAir =
-                MathHelper.CloseTo(usedAir.TotalMoles, comp.MoleUsage, comp.MoleUsage / 100);
+                MathHelper.CloseTo(usedAir.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */, comp.MoleUsage, comp.MoleUsage / 100);
 
             if (!usedEnoughAir)
             {

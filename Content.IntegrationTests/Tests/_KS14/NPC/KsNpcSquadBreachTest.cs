@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos;
@@ -116,7 +117,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
             var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid);
             Assert.That(hunt?.Phase, Is.EqualTo(NpcHuntPhase.Search), "a squad already inside should start searching");
             Assert.That(hunt!.SearchPoints.Any(point => point.StorageUid == lockerUid), "the locker it went into should be searched");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order), "the member nearest the locker should be sent to it");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order), "the member nearest the locker should be sent to it");
             Assert.That(order.TargetUid, Is.EqualTo(lockerUid));
 
             if (breaks)
@@ -153,7 +154,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
             var lockerUid = HideInLocker(scene);
             scene.TacticsSystem.UpdateNow();
 
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order), "the member nearest the locker should be sent to it");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order), "the member nearest the locker should be sent to it");
             Assert.That(order.TargetUid, Is.EqualTo(lockerUid));
             Assert.That(order.Kind, Is.EqualTo(NpcOrderKind.Search), "not worth the rounds: sent to open it");
         });
@@ -183,7 +184,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
             scene.TacticsSystem.UpdateNow();
 
             var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var leaderOrder), "the leader should have an order");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var leaderOrder), "the leader should have an order");
 
             if (!charges)
             {
@@ -210,7 +211,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
 
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Search), "the search should pick up again");
             Assert.That(hunt.BlastLockerUid, Is.Null);
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.BreakBarrier && order.TargetUid == lockerUid,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.BreakBarrier && order.TargetUid == lockerUid,
                 "the member nearest it should shoot it open");
 
             // A new charge, and still not tried again on this locker.
@@ -287,7 +288,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
 
             var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
             Assert.That(hunt.BlastLockerUid, Is.EqualTo(lockerUid), "the locker should get the charge, wall or no wall");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.LeaderUid, out var order) && order.Kind == NpcOrderKind.PlantCharge,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.LeaderUid, out var order) && order.Kind == NpcOrderKind.PlantCharge,
                 "the one with it should go to put it on");
         });
     }
@@ -380,7 +381,7 @@ public sealed class KsNpcSquadBreachTest : GameTest
             Assert.That(site.Tile.X, Is.EqualTo(-1), "in the barrier");
             Assert.That(site.Tile.Y, Is.InRange(1, 5), "beside the glass");
             Assert.That(site.StandTile.X, Is.LessThan(-1), "from their side of it");
-            Assert.That(scene.TacticsSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.PlantCharge,
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.PlantCharge,
                 "the member with it should go to put it on");
         });
     }
@@ -495,5 +496,8 @@ public sealed class KsNpcSquadBreachTest : GameTest
         EntityUid SquadUid,
         EntityUid LeaderUid,
         EntityUid MemberUid,
-        EntityUid TargetUid);
+        EntityUid TargetUid)
+    {
+        public NpcSquadOrderSystem OrderSystem => EntManager.System<NpcSquadOrderSystem>();
+    }
 }

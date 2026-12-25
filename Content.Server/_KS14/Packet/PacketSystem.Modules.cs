@@ -72,7 +72,7 @@ public sealed partial class PacketSystem
 
         foreach (var module in _moduleTypes)
         {
-            if (!ent.Comp.Modules.Contains(module.Name))
+            if (!HasModule(ent.Comp, module.Name))
                 continue;
 
             object[] args = [EntityManager, _prototypeManager, this];
@@ -90,6 +90,11 @@ public sealed partial class PacketSystem
         InitializeMethods(ent);
     }
 
+    private static bool HasModule(PacketExecutorComponent executor, string moduleName)
+    {
+        return executor.Modules.Contains(moduleName) || executor.SlotModules.Contains(moduleName);
+    }
+
     /// <summary>
     /// Loads available module methods into dictionary.
     /// </summary>
@@ -101,7 +106,7 @@ public sealed partial class PacketSystem
         foreach (var method in _methodTypes)
         {
             if (Attribute.GetCustomAttribute(method, typeof(ModuleMethodAttribute)) is not ModuleMethodAttribute methodData
-                || !ent.Comp.Modules.Contains($"{methodData.Method}")) // Checks if executor has module for this method.
+                || !HasModule(ent.Comp, $"{methodData.Method}")) // Checks if executor has module for this method.
                 continue;
 
             if (!TryGetModule(ent, $"{methodData.Method}", out var module)

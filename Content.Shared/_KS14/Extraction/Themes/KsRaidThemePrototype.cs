@@ -123,10 +123,12 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
     public float MinCoreWalkRatio;
 
     /// <summary>
-    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up.
+    ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up. Generous, as a
+    ///         further attempt only costs time when the last was discarded, and giving up costs the whole raid: a special
+    ///         room no corridor can be run to discards one map in several.
     /// </summary>
     [DataField]
-    public int GenerationAttempts = 3;
+    public int GenerationAttempts = 8;
 
     /// <summary>
     ///     No NPC stands on a tile this many steps or fewer from an insertion.

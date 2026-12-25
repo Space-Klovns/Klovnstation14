@@ -10,12 +10,6 @@ namespace Content.Client._KS14.Signal.SignalSpeaker.UI
         public event Action<string>? OnTextChanged;
         public event Action? OnApplyPressed;
 
-        /// <summary>
-        /// Is the user currently entering text into the control?
-        /// </summary>
-        private bool _focused;
-        // TODO LineEdit Make this a bool on the LineEdit control
-
         private string _text = string.Empty;
         private string _initialText = string.Empty;
 
@@ -29,12 +23,7 @@ namespace Content.Client._KS14.Signal.SignalSpeaker.UI
                 OnTextChanged?.Invoke(_text);
             };
 
-            TextLineEdit.OnFocusEnter += _ => _focused = true;
-            TextLineEdit.OnFocusExit += _ =>
-            {
-                _focused = false;
-                TextLineEdit.Text = _text;
-            };
+            TextLineEdit.OnFocusExit += _ => TextLineEdit.Text = _text;
             ApplyButton.OnPressed += _ => OnApplyPressed?.Invoke();
         }
 
@@ -53,7 +42,7 @@ namespace Content.Client._KS14.Signal.SignalSpeaker.UI
                 return;
 
             _text = text;
-            if (!_focused)
+            if (!TextLineEdit.HasKeyboardFocus())
             {
                 TextLineEdit.Text = text;
             }
