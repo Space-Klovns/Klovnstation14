@@ -423,7 +423,7 @@ public sealed class KsNpcPassageTest : GameTest
         int[] walls,
         bool facesViewer = false,
         float distance = 0.3f,
-        int[] turns = null)
+        int[]? turns = null)
     {
         var server = Pair.Server;
         var firstGridUid = await MakeFloor();
