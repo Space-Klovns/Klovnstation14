@@ -65,11 +65,8 @@ public sealed class KsVisorSimulation
     ///     The most drops on the visor at once. The shader's arrays are this long.
     /// </summary>
     /// <remarks>
-    ///     TODO ENGINE: drop the packing once RobustToolbox caches built-in uniform locations as int, not sbyte
-    ///         (<c>GLShaderProgram._uniformIntCache</c>).
-    ///     Every array element takes a uniform location, and the engine keeps its built-in uniforms' locations in a
-    ///         signed byte, so the shader's arrays must stay under about 120 elements together, or those wrap negative
-    ///         and are never set. That is why two values share a float (<see cref="Pack"/>).
+    ///     Each drop takes an element of three arrays, not four, to use fewer uniforms: two values share a float
+    ///         (<see cref="Pack"/>). Four plain arrays should work too, but check them in compatibility mode first.
     /// </remarks>
     public const int MaxDrops = 32;
 

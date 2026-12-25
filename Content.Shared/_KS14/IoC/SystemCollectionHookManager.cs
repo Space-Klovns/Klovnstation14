@@ -2,12 +2,11 @@ using Robust.Shared.Network;
 
 namespace Content.Shared._KS14.IoC;
 
-// TODO LCDC: somehow make engine PR to make this engine-based or otherwise publicly accessible
-
 /// <summary>
-///     Class that helps you retrieve <see cref="IEntitySystemManager.DependencyCollection"/>, which, upon being used to inject
-///         into a class, will resolve <see cref="EntityQuery<>>"/> and <see cref="EntitySystem"/>, unlike
-///         the <see cref="IDependencyCollection"/> used by the default <see cref="IoCManager"/>.
+///     Tells classes outside the entity systems when <see cref="IEntitySystemManager.DependencyCollection"/> is ready, and
+///         hands it to them. That collection, used to inject into a class, resolves <see cref="EntityQuery{TComp}"/> and
+///         <see cref="EntitySystem"/>, unlike the <see cref="IDependencyCollection"/> used by the default
+///         <see cref="IoCManager"/>. It is public on the engine, but throws until the systems have initialised.
 /// </summary>
 public sealed partial class SystemCollectionHookManager
 {
