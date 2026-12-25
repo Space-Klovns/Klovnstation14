@@ -2,10 +2,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
+using Content.Shared.GameTicking;
 using Content.Shared.Shuttles.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -396,6 +398,50 @@ public sealed class KsSensorEmitterIntelTest : GameTest
             Assert.That(contacts[allyEmitterUid].Designation, Is.Not.EqualTo(contacts[emitterUid].Designation),
                 "two emitters got the same label on one console");
         });
+    }
+
+    /// <summary>
+    ///     The designation numbers start again with the round.
+    /// </summary>
+    [Test]
+    public async Task TestDesignationsStartAgainAtRoundRestart()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+
+        var map = await Pair.CreateTestMap();
+        await server.WaitPost(() => entManager.DeleteEntity(map.Grid));
+
+        async Task<string?> HearAnEmitter()
+        {
+            var listenerUid = EntityUid.Invalid;
+            var emitterUid = EntityUid.Invalid;
+            await server.WaitPost(() =>
+            {
+                listenerUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+                emitterUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+                xformSystem.SetLocalPosition(emitterUid, new Vector2(0f, -120f));
+                entManager.SpawnEntity("KsIntelTestElint", new EntityCoordinates(listenerUid, new Vector2(0.5f, 0.5f)));
+                entManager.SpawnEntity("KsIntelTestRadar", new EntityCoordinates(emitterUid, new Vector2(0.5f, 0.5f)));
+            });
+
+            await Pair.RunTicksSync(60);
+
+            string? designation = null;
+            await server.WaitPost(() =>
+            {
+                designation = entManager.GetComponent<KsSensorContactPoolComponent>(listenerUid).Contacts[emitterUid].Designation;
+                entManager.DeleteEntity(listenerUid);
+                entManager.DeleteEntity(emitterUid);
+            });
+            return designation;
+        }
+
+        Assert.That(await HearAnEmitter(), Is.Not.Null, "precondition: a number has been used up");
+        await server.WaitPost(() => entManager.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent()));
+        Assert.That(await HearAnEmitter(), Is.EqualTo("E-001"), "the new round's first emitter kept counting from the old one");
     }
 
     /// <summary>

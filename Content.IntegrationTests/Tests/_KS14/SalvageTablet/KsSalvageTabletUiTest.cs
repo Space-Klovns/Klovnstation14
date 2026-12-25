@@ -516,6 +516,60 @@ public sealed class KsSalvageTabletUiTest : GameTest
         });
     }
 
+    [Test]
+    public async Task ATrackRefusedForTheTaskItselfIsAnswered()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var task = await FirstTasks(scene);
+        await SendAndSettle(scene, new KsSalvageTabletTrackTaskMessage(task[0]));
+
+        // Already tracked, so refused, by someone with every right to ask.
+        var before = await CurrentState(scene);
+        await SendAndSettle(scene, new KsSalvageTabletTrackTaskMessage(task[0]));
+        Assert.That(await CurrentState(scene), Is.Not.SameAs(before), "A refused Track must send a state back.");
+    }
+
+    [Test]
+    public async Task ADropRefusedForTheCooldownIsAnswered()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var task = await FirstTasks(scene);
+        await SendAndSettle(scene, new KsSalvageTabletDropTaskMessage(task[0]));
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).NextDropTime, Is.GreaterThan(Server.Timing.CurTime),
+                "precondition: the first drop started a cooldown");
+        });
+
+        var before = await CurrentState(scene);
+        await SendAndSettle(scene, new KsSalvageTabletDropTaskMessage(task[1]));
+        Assert.That(await CurrentState(scene), Is.Not.SameAs(before), "A refused Drop must send a state back.");
+    }
+
+    private async Task<ProtoId<KsSalvageTaskPrototype>[]> FirstTasks(OpenTablet scene)
+    {
+        var tasks = Array.Empty<ProtoId<KsSalvageTaskPrototype>>();
+        await Server.WaitAssertion(() =>
+        {
+            tasks = SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).Tasks.Select(task => task.Task).ToArray();
+            Assert.That(tasks, Has.Length.AtLeast(2), "precondition: the account has two tasks");
+        });
+        return tasks;
+    }
+
+    private async Task SendAndSettle(OpenTablet scene, BoundUserInterfaceMessage message)
+    {
+        await Client.WaitPost(() => SendFromClient(scene, message));
+        await Pair.RunTicksSync(5);
+    }
+
+    private async Task<BoundUserInterfaceState?> CurrentState(OpenTablet scene)
+    {
+        BoundUserInterfaceState? state = null;
+        await Server.WaitPost(() => state = ServerState(scene));
+        return state;
+    }
+
     /// <summary>
     ///     The server says whether it took an order, and the cart follows that answer: refused, it keeps what was picked;
     ///         taken, it empties.

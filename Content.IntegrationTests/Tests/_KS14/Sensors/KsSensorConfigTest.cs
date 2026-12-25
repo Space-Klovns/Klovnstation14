@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Shuttles.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.Sensors;
@@ -280,9 +281,6 @@ public sealed class KsSensorConfigTest : GameTest
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
-        var localizationManager = server.ResolveDependency<ILocalizationManager>();
-        var contentLocalizationManager = server.ResolveDependency<ContentLocalizationManager>();
-        var prototypeManager = server.ResolveDependency<IPrototypeManager>();
         var xformSystem = entManager.System<SharedTransformSystem>();
         var mapSystem = entManager.System<SharedMapSystem>();
 
@@ -306,6 +304,9 @@ public sealed class KsSensorConfigTest : GameTest
 
         await Pair.RunTicksSync(60);
 
+        var readout = default(KsIntelReadout);
+        var sensorName = default(KsSensorName);
+        var renamedName = default(KsSensorName);
         await server.WaitAssertion(() =>
         {
             var ev = new KsCollectNavContactsEvent(viewerUid);
@@ -313,23 +314,34 @@ public sealed class KsSensorConfigTest : GameTest
             var contact = ev.Contacts!.Single(state => state.Grid == entManager.GetNetEntity(targetUid));
 
             // An 8x8 grid is in the smallest band.
-            var readout = contact.Intel.Single(line => line.Intel == "KsIntelSize").Value;
-            Assert.That(readout.Value, Is.Null, "the band's readout gives the exact area away");
+            readout = contact.Intel.Single(line => line.Intel == "KsIntelSize").Value;
 
             var names = contact.Sources.ToDictionary(source => source.Sensor, source => source.SensorName);
-            var sensorName = names[entManager.GetNetEntity(sensorUid)];
-            var renamedName = names[entManager.GetNetEntity(renamedUid)];
+            sensorName = names[entManager.GetNetEntity(sensorUid)];
+            renamedName = names[entManager.GetNetEntity(renamedUid)];
+        });
 
-            var english = localizationManager.GetString("ks-sensor-intel-size-small");
-            using (contentLocalizationManager.BeginCultureScope("ru-RU"))
+        // Formatted by the console's own radar, on the client.
+        var client = Pair.Client;
+        await client.WaitAssertion(() =>
+        {
+            var clientLocalizationManager = client.ResolveDependency<ILocalizationManager>();
+            var radarControl = new KsRadarControl();
+
+            var english = clientLocalizationManager.GetString("ks-sensor-intel-size-small");
+            using (client.ResolveDependency<ContentLocalizationManager>().BeginCultureScope("ru-RU"))
             {
-                var russian = localizationManager.GetString("ks-sensor-intel-size-small");
+                var russian = clientLocalizationManager.GetString("ks-sensor-intel-size-small");
                 Assert.That(russian, Is.Not.EqualTo(english), "the message needs a translation for this to mean anything");
-                Assert.That(readout.Format(localizationManager), Is.EqualTo(russian), "the readout didn't follow the reader's language");
-                Assert.That(sensorName.Prototype?.Id, Is.EqualTo("KsCfgIntelSensor"), "the sensor's name was sent as text, in the server's language");
-                Assert.That(sensorName.Format(prototypeManager, contentLocalizationManager), Is.EqualTo("test intel array"));
-                Assert.That(renamedName.Format(prototypeManager, contentLocalizationManager), Is.EqualTo("Old Faithful"),
-                    "a renamed sensor lost its name");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(readout.Value, Is.Null, "the band's readout gives the exact area away");
+                    Assert.That(radarControl.KsReadoutText(readout), Is.EqualTo(russian), "the readout didn't follow the reader's language");
+                    Assert.That(sensorName.Prototype?.Id, Is.EqualTo("KsCfgIntelSensor"),
+                        "the sensor's name was sent as text, in the server's language");
+                    Assert.That(radarControl.KsSensorNameText(sensorName), Is.EqualTo("test intel array"));
+                    Assert.That(radarControl.KsSensorNameText(renamedName), Is.EqualTo("Old Faithful"), "a renamed sensor lost its name");
+                });
             }
         });
     }
