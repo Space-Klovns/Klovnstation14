@@ -305,14 +305,12 @@ public sealed partial class KsPlanetSystem
         {
             foreach (var chunk in ChunksIn(layout, new Box2(pin.BottomLeft, pin.TopRight)))
             {
-                if (planet.Comp.Loaded.ContainsKey(chunk))
-                    continue;
-
                 // Only the regions under the start area are built here, if they aren't yet.
                 if (layout.TryGetRegionIndex(chunk * ChunkSize, out var region))
                     EnsureRegion(planet, region);
 
-                if (TryLoadChunk(planet, chunk))
+                // One already in may still be only partly filled.
+                if (planet.Comp.Loaded.ContainsKey(chunk) || TryLoadChunk(planet, chunk))
                     FillChunk(planet, chunk, budgeted: false);
             }
         }
