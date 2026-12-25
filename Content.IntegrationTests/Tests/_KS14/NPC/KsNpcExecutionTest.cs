@@ -9,6 +9,7 @@ using Content.Shared._KS14.Execution;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Execution;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -125,15 +126,28 @@ public sealed class KsNpcExecutionTest : GameTest
     /// <summary>
     ///     A do-after refused at once, here for want of hands, leaves nobody marked as executing.
     /// </summary>
-    [Test]
-    public async Task TestRefusedDoAfterLeavesNoExecution()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestRefusedDoAfterLeavesNoExecution(bool melee)
     {
         var (entManager, npcUid, victimUid, gunUid) = await SetUp();
 
         await Pair.Server.WaitAssertion(() =>
         {
             entManager.RemoveComponent<HandsComponent>(npcUid);
-            entManager.System<SharedGunExecutionSystem>().TryStartGunExecutionDoafter(gunUid, victimUid, npcUid, 1f);
+
+            if (melee)
+            {
+                var knifeUid = entManager.SpawnEntity(Knife, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
+                var executionComponent = entManager.GetComponent<ExecutionComponent>(knifeUid);
+                var executionSystem = entManager.System<SharedExecutionSystem>();
+                Assert.That(executionSystem.CanBeExecuted(victimUid, npcUid), "only the do-after should be refused");
+                executionSystem.TryStartExecutionDoAfter(knifeUid, victimUid, npcUid, executionComponent);
+            }
+            else
+            {
+                entManager.System<SharedGunExecutionSystem>().TryStartGunExecutionDoafter(gunUid, victimUid, npcUid, 1f);
+            }
 
             Assert.That(entManager.HasComponent<KsActiveExecutionComponent>(npcUid), Is.False);
         });

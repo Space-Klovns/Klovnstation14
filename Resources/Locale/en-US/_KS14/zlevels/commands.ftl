@@ -2,7 +2,7 @@ cmd-zlevel_add-desc = Sets a z-level to be above another z-level. Will make eith
 cmd-zlevel_add-help = zlevel_add <target uid> <added uid>
 
 cmd-zlevel_add-invalid-args = Expected exactly 2 arguments.
-cmd-zlevel_add-invalid-uid = Invalid entity {$pretty}.
+cmd-zlevel_add-invalid-uid = Invalid entity. Both must be uids of maps.
 
 cmd-zlevel_add-completion = <Map UID>
 
