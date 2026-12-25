@@ -316,6 +316,44 @@ public sealed class KsNpcPassageTest : GameTest
     }
 
     /// <summary>
+    ///     Sent to a spot on its own map with a portal's doorway across the way, as for one that has come out of it on
+    ///         the wrong side, it walks round the doorway. Going through, it would be taken to the other map, come back for
+    ///         want of what it was sent to, and go through again, for good.
+    /// </summary>
+    [Test]
+    public async Task TestWalkerGoesRoundADoorwayItDoesNotWant([Values(-0.3f, 0f, 0.3f)] float along)
+    {
+        var server = Pair.Server;
+        var firstGridUid = await MakeFloor();
+        var secondGridUid = await MakeFloor();
+        var destination = new EntityCoordinates(firstGridUid, new Vector2(0.5f, 3.5f));
+        EntityUid walkerUid = default;
+
+        await server.WaitPost(() =>
+        {
+            LinkPortals(_viewPortal, firstGridUid, new Vector2i(0, 0), secondGridUid, new Vector2i(0, 0));
+            walkerUid = SendWalker(firstGridUid, new Vector2i(0, -1), destination);
+
+            // Just short of the doorway.
+            server.System<SharedTransformSystem>().SetCoordinates(walkerUid, new EntityCoordinates(firstGridUid, new Vector2(0.5f + along, 0.2f)));
+        });
+
+        var status = SteeringStatus.Moving;
+        for (var i = 0; i < 1800 && status == SteeringStatus.Moving; i++)
+        {
+            await Pair.RunTicksSync(1);
+            await server.WaitAssertion(() =>
+            {
+                Assert.That(server.EntMan.GetComponent<TransformComponent>(walkerUid).GridUid, Is.EqualTo(firstGridUid),
+                    "it went through the doorway instead of round it");
+                status = server.EntMan.GetComponent<NPCSteeringComponent>(walkerUid).Status;
+            });
+        }
+
+        await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
     ///     A portal that fizzles when it is asked to cross maps is no way to another map: it is left alone, and there
     ///         is no path.
     /// </summary>

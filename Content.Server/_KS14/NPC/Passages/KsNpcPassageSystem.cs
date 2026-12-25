@@ -28,6 +28,7 @@ public sealed partial class KsNpcPassageSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsNpcPassageComponent> _passageQuery = default!;
+    [Dependency] private EntityQuery<KsNpcPassageRouteComponent> _routeQuery = default!;
 
     /// <summary>
     ///     How long an NPC with no way to its destination's map waits before looking again.
@@ -92,6 +93,14 @@ public sealed partial class KsNpcPassageSystem : EntitySystem
         routeComponent.PassageUid = passage.Owner;
         isNew = true;
         return true;
+    }
+
+    /// <summary>
+    ///     The passage <paramref name="npcUid"/> is making for, if it is.
+    /// </summary>
+    public EntityUid? GetPassage(EntityUid npcUid)
+    {
+        return _routeQuery.CompOrNull(npcUid)?.PassageUid;
     }
 
     /// <summary>

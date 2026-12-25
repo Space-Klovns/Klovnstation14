@@ -2,6 +2,7 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Passages;
 using Content.Server.NPC.Components;
+using Content.Shared._KS14.Portal;
 using Content.Shared.Movement.Components;
 
 namespace Content.Server.NPC.Systems;
@@ -12,6 +13,7 @@ namespace Content.Server.NPC.Systems;
 public sealed partial class NPCSteeringSystem
 {
     [Dependency] private KsNpcPassageSystem _ksNpcPassageSystem = default!;
+    [Dependency] private KsPortalTravelSystem _ksPortalTravelSystem = default!;
 
     /// <summary>
     ///     <see cref="Steer"/>, but for a destination on another map it steers for the passage that leads towards
@@ -90,6 +92,18 @@ public sealed partial class NPCSteeringSystem
         // Nothing took it up, so it is one that is walked into, and it is on the middle of it untaken: it walks on as
         //      it was going, out the other side, which is what crossing a portal's doorway is.
         SetDirection(uid, mover, steering, steering.LastSteerDirection, clear: false);
+    }
+
+    /// <summary>
+    ///     <paramref name="direction"/>, or the way round if a portal's doorway other than the one it is making for is in it.
+    ///         The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
+    ///         would walk back into it, over and over.
+    /// </summary>
+    private Vector2 KsRoundDoorways(EntityUid uid, Vector2 worldPosition, Vector2 direction)
+    {
+        return _ksPortalTravelSystem.TryGetWayRound(uid, worldPosition + direction, _ksNpcPassageSystem.GetPassage(uid), out var wayRound)
+            ? wayRound - worldPosition
+            : direction;
     }
 
     private static void KsDropPath(NPCSteeringComponent steering)
