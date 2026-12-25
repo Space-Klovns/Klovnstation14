@@ -1,0 +1,179 @@
+#nullable enable
+using System;
+using System.Threading.Tasks;
+using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server.GameTicking;
+using Content.Shared._KS14.CCVar;
+using Content.Shared.Mind;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using NUnit.Framework;
+using Robust.Shared.Enums;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+using ClientGhostRespawnSystem = Content.Client._KS14.GhostRespawn.GhostRespawnSystem;
+using ServerGhostRespawnSystem = Content.Server._KS14.GhostRespawn.GhostRespawnSystem;
+
+namespace Content.IntegrationTests.Tests._KS14.GhostRespawn;
+
+/// <summary>
+///     What ghost respawning remembers about a player belongs to the player, not their connection: a dropped one neither
+///         loses it nor counts as a death.
+/// </summary>
+/// <remarks>
+///     A real round (no dummy ticker), as reconnecting writes the player to it.
+/// </remarks>
+[TestFixture]
+[TestOf(typeof(ServerGhostRespawnSystem))]
+public sealed class KsGhostRespawnReconnectTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { DummyTicker = false, Connected = true, Dirty = true };
+
+    // Long enough that a respawn never becomes allowed during a test.
+    private const float CooldownSeconds = 300f;
+    private const float PenaltySeconds = 5f;
+
+    private readonly EntProtoId _mob = "KsGhostRespawnReconnectTestMob";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsGhostRespawnReconnectTestMob
+  components:
+  - type: MindContainer
+  - type: MobState
+";
+
+    private ServerGhostRespawnSystem ServerRespawn => SEntMan.System<ServerGhostRespawnSystem>();
+
+    /// <summary>
+    ///     Puts the player's mind in a new, living mob.
+    /// </summary>
+    private async Task<EntityUid> SpawnPlayerBodyAsync()
+    {
+        EntityUid bodyUid = default;
+        await Server.WaitPost(() =>
+        {
+            bodyUid = SEntMan.SpawnEntity(_mob, MapCoordinates.Nullspace);
+            SEntMan.System<MobStateSystem>().ChangeMobState(bodyUid, MobState.Alive);
+            MoveMindTo(bodyUid);
+        });
+        await Pair.RunTicksSync(3);
+
+        return bodyUid;
+    }
+
+    private void MoveMindTo(EntityUid uid)
+    {
+        var mindSystem = SEntMan.System<SharedMindSystem>();
+        var mindUid = mindSystem.GetMind(ServerSession!.UserId) ?? mindSystem.CreateMind(ServerSession.UserId).Owner;
+        mindSystem.TransferTo(mindUid, uid);
+    }
+
+    private async Task SetMobStateAsync(EntityUid uid, MobState state)
+    {
+        await Server.WaitPost(() => SEntMan.System<MobStateSystem>().ChangeMobState(uid, state));
+        await Pair.RunTicksSync(3);
+    }
+
+    private async Task ReconnectAsync()
+    {
+        var session = ServerSession!;
+        var clientNetManager = Client.ResolveDependency<IClientNetManager>();
+
+        await Client.WaitPost(() => clientNetManager.ClientDisconnect("testing"));
+        await Pair.RunTicksSync(5);
+        Assert.That(session.Status, Is.EqualTo(SessionStatus.Disconnected), "precondition: the player left");
+
+        await Task.WhenAll(Client.WaitIdleAsync(), Server.WaitIdleAsync());
+        Client.SetConnectTarget(Server);
+        await Client.WaitPost(() => clientNetManager.ClientConnect(null!, 0, session.Name));
+        await Pair.RunTicksSync(10);
+
+        Assert.That(ServerSession?.Status, Is.EqualTo(SessionStatus.InGame), "precondition: the player is back");
+        Assert.That(ServerSession, Is.Not.SameAs(session), "precondition: on a session of its own");
+    }
+
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task AGhostKeepsItsTimerThroughAReconnect()
+    {
+        var bodyUid = await SpawnPlayerBodyAsync();
+        await SetMobStateAsync(bodyUid, MobState.Dead);
+
+        // A ghost that can't return: it goes with the connection, and nothing puts its player back in the body.
+        await Server.WaitPost(() => MoveMindTo(SEntMan.SpawnEntity(GameTicker.ObserverPrototypeName, MapCoordinates.Nullspace)));
+        await Pair.RunTicksSync(3);
+
+        TimeSpan? respawnTime = null;
+        await Server.WaitPost(() => respawnTime = ServerRespawn.GetRespawnTime(ServerSession!));
+        Assert.That(respawnTime, Is.Not.Null, "precondition: dying started the timer");
+
+        await ReconnectAsync();
+
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.EqualTo(respawnTime),
+            "reconnecting lost or moved the ghost's respawn timer"));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.System<ClientGhostRespawnSystem>().LocalRespawnTime, Is.EqualTo(respawnTime),
+            "the client wasn't told its respawn time again"));
+
+        // The body it is for is still theirs.
+        await SetMobStateAsync(bodyUid, MobState.Alive);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsSessionPendingRespawn(ServerSession!), Is.False,
+            "reviving the body after a reconnect didn't cancel the timer"));
+    }
+
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), 0f)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnPenaltySeconds), PenaltySeconds)]
+    public async Task ReconnectingDoesNotClearTheRespawnPenalty()
+    {
+        var bodyUid = await SpawnPlayerBodyAsync();
+        await SetMobStateAsync(bodyUid, MobState.Dead);
+        await Client.WaitPost(() => CEntMan.System<ClientGhostRespawnSystem>().RequestRespawn());
+        await Pair.RunTicksSync(3);
+
+        var penalty = TimeSpan.FromSeconds(PenaltySeconds);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetPenalty(ServerSession!), Is.EqualTo(penalty), "precondition: the respawn was charged"));
+
+        await ReconnectAsync();
+
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetPenalty(ServerSession!), Is.EqualTo(penalty), "reconnecting cleared the respawn penalty"));
+    }
+
+    /// <summary>
+    ///     With the timer set to start on any ghosting: dropping out of a living body is none. Else the timer would run
+    ///         on through the rest of that life, and be up when it ends.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task ALivingPlayersDisconnectStartsNoTimer()
+    {
+        var bodyUid = await SpawnPlayerBodyAsync();
+
+        // Only now, or leaving whatever body the round gave them would start it.
+        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnAlwaysStartTimer, true);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsSessionPendingRespawn(ServerSession!), Is.False, "precondition: alive, no timer"));
+
+        await ReconnectAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(bodyUid), "precondition: back in the living body");
+            Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.Null, "a living player's disconnect started a respawn timer");
+        });
+
+        // Control: really ghosting out of it does start one.
+        await Server.WaitPost(() => MoveMindTo(SEntMan.SpawnEntity(GameTicker.ObserverPrototypeName, MapCoordinates.Nullspace)));
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.Not.Null, "control: ghosting starts the timer"));
+    }
+}
