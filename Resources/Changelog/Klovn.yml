@@ -3847,3 +3847,11 @@ Entries:
         whoever captured it.
   id: 319
   time: '2026-12-25T02:03:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed open windows sometimes closing, or staying open through a wall,
+        when many were open at once.
+  id: 320
+  time: '2026-12-25T09:35:02.0000000+00:00'
