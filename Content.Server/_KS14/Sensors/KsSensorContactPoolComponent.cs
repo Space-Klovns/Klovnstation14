@@ -163,7 +163,7 @@ public sealed class KsContactRecord
 }
 
 /// <summary>One sticky readout's last-known value and the server time it was observed.</summary>
-public readonly record struct KsKnownIntel(string Value, TimeSpan Seen);
+public readonly record struct KsKnownIntel(KsIntelReadout Value, TimeSpan Seen);
 
 /// <summary>
 ///     What one origin sensor knows about a contact. Immutable once created (clone-with
@@ -173,7 +173,7 @@ public sealed record KsSourceRecord
 {
     public EntityUid Sensor;
     public NetEntity SensorNet;
-    public string SensorName = string.Empty;
+    public KsSensorName SensorName;
     public NetEntity SourceGridNet;
     public string SourceGridName = string.Empty;
 
@@ -252,7 +252,7 @@ public sealed record KsSourceRecord
     public float TriangulateMinBaseline;
 
     public string? Name;
-    public Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Intel;
+    public Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Intel;
 
     /// <summary>The heard emission's frequency band, when this source located an emitter (identification intel).</summary>
     public ProtoId<KsEmitterBandPrototype>? Band;

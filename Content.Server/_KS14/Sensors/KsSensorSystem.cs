@@ -411,7 +411,7 @@ public sealed partial class KsSensorSystem : EntitySystem
             if (ev.Detections.Count == 0)
                 continue;
 
-            var sensorName = Name(uid);
+            var sensorName = GetSensorName(uid);
             var gridName = Name(gridUid);
             var mapId = xform.MapID;
             var sensorWorldPos = _transform.GetWorldPosition(xform);
@@ -560,6 +560,14 @@ public sealed partial class KsSensorSystem : EntitySystem
         pool.Changed = true;
     }
 
+    private KsSensorName GetSensorName(EntityUid sensorUid)
+    {
+        var metadataComponent = MetaData(sensorUid);
+        return metadataComponent.EntityPrototype is { } prototype && metadataComponent.EntityName == prototype.Name
+            ? new KsSensorName(prototype.ID, null)
+            : new KsSensorName(null, metadataComponent.EntityName);
+    }
+
     private void MergeDetection(KsSensorContactPoolComponent pool, KsSensorDetection detection, KsSourceRecord source, MapId mapId)
     {
         var record = GetOrNewRecord(pool, detection.TargetGrid);
@@ -608,7 +616,7 @@ public sealed partial class KsSensorSystem : EntitySystem
     ///         Non-sticky readouts are skipped: they come straight from the live sources
     ///         in <see cref="BuildIntel"/>. Returns whether anything changed.
     /// </summary>
-    private bool ApplyKnownIntel(KsContactRecord record, Dictionary<ProtoId<KsSensorIntelPrototype>, string>? intel, TimeSpan seen, string? name)
+    private bool ApplyKnownIntel(KsContactRecord record, Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel, TimeSpan seen, string? name)
     {
         var changed = false;
 
@@ -887,7 +895,7 @@ public sealed partial class KsSensorSystem : EntitySystem
             {
                 Sensor = transmitterUid,
                 SensorNet = GetNetEntity(transmitterUid),
-                SensorName = Name(transmitterUid),
+                SensorName = GetSensorName(transmitterUid),
                 SourceGridNet = GetNetEntity(gridUid),
                 SourceGridName = Name(gridUid),
                 Hops = 0,
@@ -1693,9 +1701,9 @@ public sealed partial class KsSensorSystem : EntitySystem
         return rate <= _driftThreshold ? KsBearingStability.Stable : KsBearingStability.Drifting;
     }
 
-    private List<(ProtoId<KsSensorIntelPrototype>, string)> BuildIntel(KsContactRecord record)
+    private List<(ProtoId<KsSensorIntelPrototype>, KsIntelReadout)> BuildIntel(KsContactRecord record)
     {
-        var result = new List<(ProtoId<KsSensorIntelPrototype>, string)>();
+        var result = new List<(ProtoId<KsSensorIntelPrototype>, KsIntelReadout)>();
 
         // Sticky readouts persist as last-known values, so a field a visual pass resolved
         // stays visible under IRST-only tracking. Non-sticky readouts come from the
@@ -1703,7 +1711,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         foreach (var (intel, known) in record.KnownIntel)
             result.Add((intel, known.Value));
 
-        var merged = new Dictionary<ProtoId<KsSensorIntelPrototype>, (TimeSpan Seen, string Value)>();
+        var merged = new Dictionary<ProtoId<KsSensorIntelPrototype>, (TimeSpan Seen, KsIntelReadout Value)>();
         foreach (var source in record.Sources.Values)
         {
             if (source.Intel == null)

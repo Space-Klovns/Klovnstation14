@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
+using Content.Shared.Localizations;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
@@ -29,6 +30,17 @@ public sealed class KsSensorConfigTest : GameTest
 {
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  id: KsCfgIntelSensor
+  name: test intel array
+  components:
+  - type: KsSensor
+    maxRange: 500
+    requireExternalMount: false
+    intel:
+    - KsIntelSize
+  - type: KsVisualSearch
+
 - type: entity
   id: KsCfgHideSilSensor
   name: test silhouette-hiding array
@@ -229,33 +241,96 @@ public sealed class KsSensorConfigTest : GameTest
             {
                 // The value lands in the first band it is strictly under; compared
                 // against the loc strings, not the literal text.
-                Assert.That(smallReadouts["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
+                Assert.That(smallReadouts["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
                     "an 8x8 grid (area 64) should classify into the smallest size band");
-                Assert.That(medium!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
+                Assert.That(medium!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
                     "a 20x20 grid (area 400) should classify into the medium size band");
-                Assert.That(large!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
+                Assert.That(large!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
                     "a 40x40 grid (area 1600) should classify into the large size band");
-                Assert.That(massive!["KsIntelSize"], Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
+                Assert.That(massive!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
                     "a 71x71 grid (area 5041) should reach the massive catch-all band");
 
                 // { $value } is replaced by the rounded metric; the mass check keeps
                 // a broken zero-mass from passing.
                 Assert.That(smallPhysics.Mass, Is.GreaterThan(0f), "the dynamic grid should have a real, non-zero mass");
-                Assert.That(smallReadouts["KsIntelMass"],
+                Assert.That(smallReadouts["KsIntelMass"].Format(locMan),
                     Is.EqualTo(locMan.GetString("ks-sensor-intel-mass-value", ("value", (int) System.MathF.Round(smallPhysics.Mass)))),
                     "MASS should render its whole-number tonnage through the value format");
 
                 // The scaled variant is twice the mass kept to one decimal, distinct
                 // from the Round-0 MASS above, so both Scale and Round are provably
                 // applied.
-                Assert.That(smallReadouts["KsCfgIntelScaledMass"],
+                Assert.That(smallReadouts["KsCfgIntelScaledMass"].Format(locMan),
                     Is.EqualTo(locMan.GetString("ks-sensor-intel-mass-value", ("value", System.MathF.Round(smallPhysics.Mass * 2f, 1)))),
                     "the scaled readout should double the mass and keep one decimal");
 
                 // noneLabel: TOP SPEED has no value on a thrusterless grid.
-                Assert.That(smallReadouts["KsIntelTopSpeed"], Is.EqualTo(locMan.GetString("ks-sensor-intel-topspeed-none")),
+                Assert.That(smallReadouts["KsIntelTopSpeed"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-topspeed-none")),
                     "a grid with no linear thrusters should read the engineless top-speed label");
             });
+        });
+    }
+
+    /// <summary>
+    ///     What a console is sent is formatted by whoever reads it, in their language. A banded readout carries
+    ///         no number, or a client could read the exact quantity off it.
+    /// </summary>
+    [Test]
+    public async Task ReadoutsAndSensorNamesFollowTheReadersLanguage()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var localizationManager = server.ResolveDependency<ILocalizationManager>();
+        var contentLocalizationManager = server.ResolveDependency<ContentLocalizationManager>();
+        var prototypeManager = server.ResolveDependency<IPrototypeManager>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+
+        var map = await Pair.CreateTestMap();
+        var viewerUid = EntityUid.Invalid;
+        var targetUid = EntityUid.Invalid;
+        var sensorUid = EntityUid.Invalid;
+        var renamedUid = EntityUid.Invalid;
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+            viewerUid = MakeShipGrid(mapSystem, map.MapId).Owner;
+            targetUid = MakeShipGrid(mapSystem, map.MapId).Owner;
+            xformSystem.SetLocalPosition(targetUid, new Vector2(100f, 0f));
+
+            sensorUid = entManager.SpawnEntity("KsCfgIntelSensor", new EntityCoordinates(viewerUid, new Vector2(0.5f, 0.5f)));
+            renamedUid = entManager.SpawnEntity("KsCfgIntelSensor", new EntityCoordinates(viewerUid, new Vector2(1.5f, 0.5f)));
+            entManager.System<MetaDataSystem>().SetEntityName(renamedUid, "Old Faithful");
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await server.WaitAssertion(() =>
+        {
+            var ev = new KsCollectNavContactsEvent(viewerUid);
+            entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            var contact = ev.Contacts!.Single(state => state.Grid == entManager.GetNetEntity(targetUid));
+
+            // An 8x8 grid is in the smallest band.
+            var readout = contact.Intel.Single(line => line.Intel == "KsIntelSize").Value;
+            Assert.That(readout.Value, Is.Null, "the band's readout gives the exact area away");
+
+            var names = contact.Sources.ToDictionary(source => source.Sensor, source => source.SensorName);
+            var sensorName = names[entManager.GetNetEntity(sensorUid)];
+            var renamedName = names[entManager.GetNetEntity(renamedUid)];
+
+            var english = localizationManager.GetString("ks-sensor-intel-size-small");
+            using (contentLocalizationManager.BeginCultureScope("ru-RU"))
+            {
+                var russian = localizationManager.GetString("ks-sensor-intel-size-small");
+                Assert.That(russian, Is.Not.EqualTo(english), "the message needs a translation for this to mean anything");
+                Assert.That(readout.Format(localizationManager), Is.EqualTo(russian), "the readout didn't follow the reader's language");
+                Assert.That(sensorName.Prototype?.Id, Is.EqualTo("KsCfgIntelSensor"), "the sensor's name was sent as text, in the server's language");
+                Assert.That(sensorName.Format(prototypeManager, contentLocalizationManager), Is.EqualTo("test intel array"));
+                Assert.That(renamedName.Format(prototypeManager, contentLocalizationManager), Is.EqualTo("Old Faithful"),
+                    "a renamed sensor lost its name");
+            }
         });
     }
 

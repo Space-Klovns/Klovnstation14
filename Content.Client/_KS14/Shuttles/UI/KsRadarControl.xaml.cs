@@ -6,6 +6,7 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.RadarInterest;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
+using Content.Shared.Localizations;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Shuttles.Systems;
@@ -39,6 +40,8 @@ namespace Content.Client._KS14.Shuttles.UI;
 public sealed partial class KsRadarControl : BaseShuttleControl
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
+    [Dependency] private ILocalizationManager _localizationManager = default!;
     private readonly SharedMapSystem _mapSystem;
     private readonly SharedShuttleSystem _shuttles;
     private readonly SharedTransformSystem _transform;
@@ -981,7 +984,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         foreach (var (intelId, value) in contact.Intel)
         {
             if (_protoManager.TryIndex(intelId, out var proto) && KsReadoutDetail >= proto.Detail)
-                lines.Add(($"{Loc.GetString(proto.Label)}: {value}", 0.6f, KsHud.ReadoutDetailAlpha));
+                lines.Add(($"{Loc.GetString(proto.Label)}: {value.Format(_localizationManager)}", 0.6f, KsHud.ReadoutDetailAlpha));
         }
 
         if (lines.Count == 0)
@@ -1113,7 +1116,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 {
                     if (intelId.Id == proto.ID)
                     {
-                        value = v;
+                        value = v.Format(_localizationManager);
                         break;
                     }
                 }
@@ -1193,7 +1196,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         foreach (var source in best.Sources)
         {
-            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", source.SensorName), ("grid", source.SourceGridName));
+            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", source.SensorName.Format(_protoManager, _contentLocalizationManager)), ("grid", source.SourceGridName));
             if (source.Hops > 0)
                 line += " " + Loc.GetString("ks-sensor-contact-hops", ("hops", source.Hops));
 

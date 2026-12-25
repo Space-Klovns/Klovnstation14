@@ -137,7 +137,7 @@ public readonly record struct KsBearingLine(
 [Serializable, NetSerializable]
 public readonly record struct KsContactSource(
     NetEntity Sensor,
-    string SensorName,
+    KsSensorName SensorName,
     NetEntity SourceGrid,
     string SourceGridName,
     int Hops,
@@ -273,10 +273,10 @@ public sealed class KsSensorContactState
     public float AnalysisProgress;
 
     /// <summary>
-    ///     Ordered intel readout lines, e.g. (TopSpeed, "30"). Merged across
+    ///     Ordered intel readout lines, e.g. (TopSpeed, 30). Merged across
     ///         sources; ordering follows <see cref="KsSensorIntelPrototype.Order"/>.
     /// </summary>
-    public List<(ProtoId<KsSensorIntelPrototype> Intel, string Value)> Intel = [];
+    public List<(ProtoId<KsSensorIntelPrototype> Intel, KsIntelReadout Value)> Intel = [];
 
     /// <summary>Everyone who (last) saw this contact, for attribution/tooltips.</summary>
     public List<KsContactSource> Sources = [];
