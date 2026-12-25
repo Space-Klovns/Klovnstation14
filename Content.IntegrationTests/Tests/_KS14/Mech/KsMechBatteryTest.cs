@@ -138,15 +138,14 @@ public sealed class KsMechBatteryTest : InteractionTest
     [Test]
     public async Task SelfRechargingBatteryRevivesAnEmptyMech()
     {
-        await Server.WaitPost(() =>
+        await Server.WaitAssertion(() =>
         {
             _mech = SEntMan.SpawnEntity(TestRechargingMech, SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates);
             Assert.That(SEntMan.System<VehicleSystem>().TryEnter(_mech, SPlayer), "the player could not board the mech");
-        });
 
-        // The mech's own energy copy is the thing under test: wait on it, with a generous cap.
-        await RunTicks(2);
-        await Server.WaitAssertion(() => Assert.That(GetAlert(_emptyAlert).Shown, Is.True, "the empty cell showed no empty alert"));
+            // In the same tick: the cell is already recharging, and the mech may read it again on the very next one.
+            Assert.That(GetAlert(_emptyAlert).Shown, Is.True, "the empty cell showed no empty alert");
+        });
 
         await RunSeconds(5);
 
