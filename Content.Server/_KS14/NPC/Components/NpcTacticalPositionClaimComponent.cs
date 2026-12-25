@@ -21,4 +21,16 @@ public sealed partial class NpcTacticalPositionClaimComponent : Component
 
     [ViewVariables(VVAccess.ReadOnly)]
     public float ClearanceRadius;
+
+    /// <summary>
+    ///     What made the claim, so that only it ends it: an operator, for a plan's; null for the squad's cover plan.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public object? Source;
+
+    /// <summary>
+    ///     Whether the plan it was made for is over: it then holds only while the owner is still walking to it.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool OnlyWhileWalking;
 }

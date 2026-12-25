@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Components;
+using Content.Server.NPC.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -18,22 +19,35 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<NpcTacticalPositionClaimComponent> _claimQuery = default!;
+    [Dependency] private EntityQuery<NPCSteeringComponent> _steeringQuery = default!;
 
     /// <summary>
-    /// Registers (or refreshes) a claim on behalf of <paramref name="owner"/>.
+    /// Registers (or refreshes) a claim on behalf of <paramref name="owner"/>. <paramref name="source"/> is what makes
+    /// it, for <see cref="EndClaimWithWalk"/>.
     /// </summary>
-    public void Claim(EntityUid owner, EntityCoordinates coordinates, TimeSpan ttl, float clearanceRadius)
+    public void Claim(EntityUid owner, EntityCoordinates coordinates, TimeSpan ttl, float clearanceRadius, object? source = null)
     {
         var claim = EnsureComp<NpcTacticalPositionClaimComponent>(owner);
         claim.Coordinates = coordinates;
         claim.ExpiresAt = _gameTiming.CurTime + ttl;
         claim.ClearanceRadius = clearanceRadius;
+        claim.Source = source;
+        claim.OnlyWhileWalking = false;
     }
 
     /// <summary>
-    /// Releases <paramref name="owner"/>'s claim early, if any. Called from
-    /// <see cref="Content.Server.NPC.HTN.IHtnConditionalShutdown"/>/<c>TaskShutdown</c>; one never released just
-    /// expires.
+    /// The plan <paramref name="source"/> claimed for is over: <paramref name="owner"/>'s claim holds only for as long as
+    /// it is still being steered to the spot, as a retreat that outlives its plan is. A claim something else made is
+    /// left alone.
+    /// </summary>
+    public void EndClaimWithWalk(EntityUid owner, object source)
+    {
+        if (_claimQuery.TryComp(owner, out var claim) && ReferenceEquals(claim.Source, source))
+            claim.OnlyWhileWalking = true;
+    }
+
+    /// <summary>
+    /// Releases <paramref name="owner"/>'s claim early, if any, whatever made it. One never released just expires.
     /// </summary>
     public void ReleaseClaim(EntityUid owner)
     {
@@ -41,21 +55,25 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     }
 
     /// <summary>
-    /// Where <paramref name="owner"/> has claimed, if its claim has not expired.
+    /// Where <paramref name="owner"/> has claimed, if its claim still holds.
     /// </summary>
     public bool TryGetClaim(Entity<NpcTacticalPositionClaimComponent?> owner, out EntityCoordinates coordinates)
     {
         coordinates = default;
-        if (!_claimQuery.Resolve(owner.Owner, ref owner.Comp, logMissing: false) || !IsLive(owner.Comp))
+        if (!_claimQuery.Resolve(owner.Owner, ref owner.Comp, logMissing: false) || !IsLive(owner.Owner, owner.Comp))
             return false;
 
         coordinates = owner.Comp.Coordinates;
         return true;
     }
 
-    private bool IsLive(NpcTacticalPositionClaimComponent claim)
+    private bool IsLive(EntityUid owner, NpcTacticalPositionClaimComponent claim)
     {
-        return _gameTiming.CurTime < claim.ExpiresAt;
+        if (_gameTiming.CurTime >= claim.ExpiresAt)
+            return false;
+
+        return !claim.OnlyWhileWalking ||
+            _steeringQuery.TryComp(owner, out var steeringComponent) && steeringComponent.Coordinates.Equals(claim.Coordinates);
     }
 
     /// <summary>
@@ -71,7 +89,7 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
         var query = EntityQueryEnumerator<NpcTacticalPositionClaimComponent>();
         while (query.MoveNext(out var claimantUid, out var claim))
         {
-            if (claimantUid == ignoreClaimantUid || !IsLive(claim))
+            if (claimantUid == ignoreClaimantUid || !IsLive(claimantUid, claim))
                 continue;
 
             var claimMap = _transformSystem.ToMapCoordinates(claim.Coordinates);
@@ -104,9 +122,9 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
         var claims = new List<(EntityCoordinates, float)>();
         var query = EntityQueryEnumerator<NpcTacticalPositionClaimComponent>();
 
-        while (query.MoveNext(out _, out var claim))
+        while (query.MoveNext(out var claimantUid, out var claim))
         {
-            if (IsLive(claim))
+            if (IsLive(claimantUid, claim))
                 claims.Add((claim.Coordinates, claim.ClearanceRadius));
         }
 
