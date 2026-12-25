@@ -385,10 +385,35 @@ public sealed class KsNpcPassageTest : GameTest
     }
 
     /// <summary>
-    ///     Sends a walker from one side of a line of doorways to the other, on the same map. The doorways lead to another.
-    ///         Stops as soon as it goes through one,
-    ///         giving where it was just before.
+    ///     Nor does it go round one doorway through others that stand slanted across both of its ends.
     /// </summary>
+    [Test]
+    public async Task TestWalkerDoesNotGoRoundThroughASlantedNeighbour()
+    {
+        var (status, crossedAt, _, _) = await WalkPastDoorways(0f, 1, 0, 1f, [0, 1, -1], [], turns: [0, 45, -45]);
+
+        Assert.That(crossedAt, Is.Null, "it went through a doorway");
+        Assert.That(status, Is.EqualTo(SteeringStatus.NoPath));
+    }
+
+    /// <summary>
+    ///     Coming at a doorway at a run, it turns aside in time, though it cannot stop at once.
+    /// </summary>
+    [Test]
+    public async Task TestWalkerAtARunTurnsAsideInTime([Values(1f, 3f)] float width, [Values(-0.9f, 0f, 0.4f)] float along)
+    {
+        var (status, crossedAt, walkerUid, destination) = await WalkPastDoorways(along, 1, 0, width, [0], [], distance: 2.8f);
+
+        Assert.That(crossedAt, Is.Null, "it slid through the doorway");
+        await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
+    ///     Sends a walker from one side of a line of doorways to the other, on the same map. The doorways lead to another.
+    ///         Stops as soon as it goes through one, giving where it was just before.
+    /// </summary>
+    /// <param name="distance">How far from the line it starts.</param>
+    /// <param name="turns">How far each doorway is turned from the line, in degrees, if any are.</param>
     private async Task<(SteeringStatus Status, Vector2? CrossedAt, EntityUid WalkerUid, EntityCoordinates Destination)> WalkPastDoorways(
         float along,
         int fromSide,
@@ -396,7 +421,9 @@ public sealed class KsNpcPassageTest : GameTest
         float width,
         int[] doorways,
         int[] walls,
-        bool facesViewer = false)
+        bool facesViewer = false,
+        float distance = 0.3f,
+        int[] turns = null)
     {
         var server = Pair.Server;
         var firstGridUid = await MakeFloor();
@@ -409,11 +436,12 @@ public sealed class KsNpcPassageTest : GameTest
         await server.WaitPost(() =>
         {
             var transformSystem = server.System<SharedTransformSystem>();
-            foreach (var tile in doorways)
+            for (var i = 0; i < doorways.Length; i++)
             {
+                var tile = doorways[i];
                 var portalUid = LinkPortals(facesViewer ? _facingPortal : _viewPortal, firstGridUid, new Vector2i(tile, 0), secondGridUid, new Vector2i(tile, 0));
                 server.System<KsPortalTravelSystem>().SetWidth(portalUid, width);
-                transformSystem.SetLocalRotation(portalUid, rotation);
+                transformSystem.SetLocalRotation(portalUid, rotation + Angle.FromDegrees(turns?[i] ?? 0));
             }
 
             foreach (var tile in walls)
@@ -421,8 +449,7 @@ public sealed class KsNpcPassageTest : GameTest
 
             walkerUid = SendWalker(firstGridUid, new Vector2i(0, -1), destination);
 
-            // Just short of the doorway.
-            transformSystem.SetCoordinates(walkerUid, new EntityCoordinates(firstGridUid, centre + rotation.RotateVec(new Vector2(along, fromSide * 0.3f))));
+            transformSystem.SetCoordinates(walkerUid, new EntityCoordinates(firstGridUid, centre + rotation.RotateVec(new Vector2(along, fromSide * distance))));
         });
 
         var status = SteeringStatus.Moving;
