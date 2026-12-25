@@ -3815,3 +3815,19 @@ Entries:
         selected.
   id: 317
   time: '2026-12-25T00:39:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Text-to-speech no longer reads whispers and radio messages out to people
+        too far away to hear them.
+    - type: Fix
+      message: >-
+        Text-to-speech no longer talks over NPC lines that have their own
+        recording.
+    - type: Fix
+      message: >-
+        Admin music plays at the volume the admin set, can be heard by people
+        who join while it plays, and stops when you disconnect.
+  id: 318
+  time: '2026-12-25T00:42:24.0000000+00:00'
