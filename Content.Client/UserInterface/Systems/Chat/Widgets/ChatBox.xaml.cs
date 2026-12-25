@@ -122,11 +122,7 @@ public partial class ChatBox : UIWidget
 
     public void AddLine(string message, Color color)
     {
-        var formatted = new FormattedMessage(3);
-        formatted.PushColor(color);
-        formatted.AddMarkupOrThrow(KsSized(message) /* KS14: tgui font size */);
-        formatted.Pop();
-        Contents.AddMessage(formatted, tagsAllowed: null);
+        Contents.AddMessage(KsBuildLine(message, color) /* KS14: tgui font size */, tagsAllowed: null);
     }
 
     // KS14: re-render only the one already-rendered line for History[historyIndex] in place, instead of a
@@ -159,11 +155,7 @@ public partial class ChatBox : UIWidget
             return; // mapping desynced somehow; the next full Repopulate reconciles it
 
         var color = msg.MessageColorOverride ?? msg.Channel.TextColor();
-        var formatted = new FormattedMessage(3);
-        formatted.PushColor(color);
-        formatted.AddMarkupOrThrow(KsSized(msg.WrappedMessage) /* KS14: tgui font size */);
-        formatted.Pop();
-        Contents.SetMessage(entryIndex, formatted, tagsAllowed: null);
+        Contents.SetMessage(entryIndex, KsBuildLine(msg.WrappedMessage, color) /* KS14: tgui font size */, tagsAllowed: null);
     }
 
     public void Focus(ChatSelectChannel? channel = null)
