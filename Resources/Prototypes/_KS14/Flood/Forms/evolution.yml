@@ -1,0 +1,81 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionEvolveConstructor
+  name: Evolve into a flesh shaper
+  description: Reshape this body into a builder of the nest.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_constructor
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodConstructor
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionEvolveCarrier
+  name: Evolve into a bloated bladder
+  description: Swell this body into a living vessel for the swarm.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_carrier
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodCarrier
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionEvolveStalker
+  name: Evolve into a wiry loper
+  description: Once the hive has grown, shed bulk on its biomass to become a swift hunter.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_stalker
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodStalker
+      minimumStage: 1
+      needsCarpet: true
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionEvolveVanguard
+  name: Evolve into a lumbering bulwark
+  description: Once the hive has matured, feed on its biomass to become a hulking defender.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_vanguard
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodVanguard
+      minimumStage: 2
+      needsCarpet: true
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionEvolveOverseer
+  name: Become the rooted mind
+  description: Take up the leadership of a hive that has lost its rooted mind.
+  components:
+  - type: Action
+    useDelay: 30
+    priority: 100 # After every other action, so that it moves none of them.
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: evolve_overseer
+  - type: KsActionBarUnsaved
+  - type: InstantAction
+    event: !type:KsFloodEvolveActionEvent
+      prototype: KsFloodOverseer
+      needsLeadership: true

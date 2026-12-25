@@ -207,6 +207,7 @@
   categories: [ Debug ]
   components:
   - type: OreVent
+    preExtractionDuration: 1s
     clearingDuration: 1s
     clearingIterations: 2
     clearRadius: 1

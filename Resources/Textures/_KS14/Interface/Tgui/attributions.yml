@@ -22,3 +22,8 @@
   license: "CC-BY-SA-4.0"
   copyright: "Admin logo from tgui-core (bg-admin.svg) by /tg/station contributors, rasterised to PNG. The artwork carries the credit \"Created by Alice Design from the Noun Project\"."
   source: "https://github.com/tgstation/tgui-core"
+
+- files: ["flood_logo.png"]
+  license: "CC-BY-SA-4.0"
+  copyright: "Flood emblem drawn for Klovnstation 14 by Claude (Anthropic), in the white-on-clear style of the tgui-core logos."
+  source: "https://github.com/Space-Klovns/Klovnstation14"

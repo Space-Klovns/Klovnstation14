@@ -1,0 +1,81 @@
+- type: entity
+  parent: [ KsBaseFloodForm, KsBaseFloodPlayable ]
+  id: KsFloodConstructor
+  name: flesh shaper
+  suffix: Constructor
+  description: A misshapen form that shapes flesh into the walls of the nest.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/constructor.rsi
+    layers:
+    - state: alive
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: alive
+      Dead:
+        Base: dead
+  - type: FireVisuals
+    normalState: constructor_small
+    alternateState: constructor_big
+    ksDeadState: constructor_dead_small
+    ksDeadAlternateState: constructor_dead_big
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      175: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 10
+  - type: HTN
+    rootTask:
+      task: KsFloodConstructorAssault
+  - type: GhostRole
+    name: ks-flood-ghost-role-constructor-name
+    description: ks-flood-ghost-role-constructor-description
+  - type: ActionGrant
+    actions:
+    - KsFloodActionCarpet
+    - KsFloodActionWall
+    - KsFloodActionReinforcedWall
+    - KsFloodActionDoor
+    - KsFloodActionMembrane
+    - KsFloodActionSporeTrap
+    - KsFloodActionSpawnInfector
+    - KsFloodActionEvolveCarrier
+  - type: KsFloodSuccessor
+  - type: KsFloodForm
+    form: Constructor
+    hiveHelp: ks-flood-help-constructor
+  - type: KsFloodAbilityUser
+  - type: KsFloodBuilder
+    recovery: 2
+  - type: KsFloodWallConverter
+    conversions:
+    - whitelist:
+        components:
+        - ReinforcedWallReplacementMarker
+      replacement: KsFloodReinforcedWall
+      duration: 30
+      buildAction: KsFloodActionReinforcedWall
+    - whitelist:
+        components:
+        - WallReplacementMarker
+      replacement: KsFloodWall
+    # Reinforced, plasma and diagonal windows inherit everything from the ordinary ones, so these go by prototype.
+    - prototypes:
+      - Window
+      - TintedWindow
+      replacement: KsFloodWindow
+  - type: KsFloodAutoBuilder
+    carpetLaying:
+      interval: 20
+      tiles: 1
+      limit: 10
+      range: 4

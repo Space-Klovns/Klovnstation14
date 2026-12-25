@@ -30,7 +30,6 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private ISharedAdminLogManager _log = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private Content.Shared._KS14.Vehicle.KsRiderProjectileSystem _ksRiderProjectileSystem = default!; // KS14
     [Dependency] private Content.Shared.Damage.Systems.RequireProjectileTargetSystem _ksRequireProjectileTargetSystem = default!; // KS14
     [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!; // KS14
 
@@ -69,11 +68,9 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
 
         _ksPlanetWrap.ContinueAcross(mapCords.MapId, mapCords.Position, args.ShotDirection, ent.Comp.MaxDistance, (int) ent.Comp.CollisionMask, shooter, rayCastResults); // KS14: on through the edge of a wrapping planet, after the rewind, which measures along the straight ray only
 
-        // KS14 start: shots pass through the vehicle they are fired from, by its operator or a gun mounted on it
-        if (_ksRiderProjectileSystem.GetShooterVehicle(shooter) is { } ksShooterVehicleUid)
-            rayCastResults.RemoveAll(hit => hit.HitEntity == ksShooterVehicleUid);
-        var ksTargetUid = args.Target; // KS14: a shot aimed at a rider passes the hull it rides
-        rayCastResults.RemoveAll(hit => _ksRiderProjectileSystem.IsRiddenBy(hit.HitEntity, ksTargetUid)); // KS14
+        // KS14 start: what the shot passes through, such as the vehicle it is fired from
+        var ksTargetsEv = new _KS14.Weapons.Hitscan.KsModifyHitscanTargetsEvent(shooter, args.Target, rayCastResults);
+        RaiseLocalEvent(ref ksTargetsEv);
         // KS14 end
 
         var target = args.Target;

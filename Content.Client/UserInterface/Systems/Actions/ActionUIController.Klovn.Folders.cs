@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Client._KS14.Actions;
+using Content.Shared._KS14.Actions;
 using Content.Client.UserInterface.Systems.Actions.Controls;
 using Content.Shared.Actions.Components;
 using Robust.Shared.Map;
@@ -322,14 +323,27 @@ public sealed partial class ActionUIController
     }
 
     /// <summary>
-    ///     Places an action at the end of the root bar, if it is not placed already.
+    ///     Places an action at the end of the root bar, if it is not placed already. One that is saved goes before the
+    ///         unsaved ones there, which stay last (<see cref="KsActionBarUnsavedComponent"/>).
     /// </summary>
     private void AddActionToRoot(EntityUid actionUid)
     {
         if (ContainsAssignedAction(actionUid))
             return;
 
-        (_rootFolderActions ?? _actions).Add(actionUid);
+        var rootActions = _rootFolderActions ?? _actions;
+        var index = rootActions.Count;
+        while (!IsUnsavedAction(actionUid) && index > 0 && IsUnsavedAction(rootActions[index - 1]))
+        {
+            index--;
+        }
+
+        rootActions.Insert(index, actionUid);
+    }
+
+    private bool IsUnsavedAction(EntityUid? actionUid)
+    {
+        return EntityManager.HasComponent<KsActionBarUnsavedComponent>(actionUid);
     }
 
     /// <summary>

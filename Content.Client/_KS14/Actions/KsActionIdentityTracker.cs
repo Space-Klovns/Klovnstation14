@@ -142,7 +142,7 @@ public sealed class KsActionIdentityTracker
 /// <summary>
 ///     An action the player holds now.
 /// </summary>
-/// <param name="ActionPrototype">Prototype of the action entity, or null if it has none.</param>
+/// <param name="ActionPrototype">Prototype of the action entity, or null if it can't be saved by one.</param>
 /// <param name="ProviderPrototype">Prototype of the item granting it, or null if innate or not known yet.</param>
 /// <param name="ProviderKnown">Whether what grants it is known on this client yet.</param>
 public readonly record struct KsHeldAction(

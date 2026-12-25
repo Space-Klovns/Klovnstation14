@@ -36,6 +36,7 @@ public abstract class KsActionBarTestBase : GameTest
     protected const string ActionD = "KsActionBarLayoutTestActionD";
     protected const string GhostActionA = "KsActionBarLayoutTestGhostActionA";
     protected const string GhostActionB = "KsActionBarLayoutTestGhostActionB";
+    protected const string UnsavedAction = "KsActionBarLayoutTestUnsavedAction";
     protected const string Gap = "gap";
 
     /// <summary>
@@ -109,6 +110,13 @@ public abstract class KsActionBarTestBase : GameTest
   components:
   - type: Action
     priority: 2
+
+- type: entity
+  parent: KsActionBarLayoutTestActionBase
+  id: {UnsavedAction}
+  components:
+  - type: Action
+  - type: KsActionBarUnsaved
 ";
 
     [TearDown]

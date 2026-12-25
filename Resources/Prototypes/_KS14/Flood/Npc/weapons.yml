@@ -1,0 +1,98 @@
+# Only seek an upgrade; keep weapons separate from the combat target key. With an enemy near, only one close by is worth it.
+- type: htnCompound
+  id: KsFloodFindWeapon
+  branches:
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWeapons
+        key: KsFloodWeapon
+        keyCoordinates: KsFloodWeaponCoordinates
+    - !type:HTNPrimitiveTask
+      preconditions: # an order to attack comes first
+      - !type:KeyNotExistsPrecondition
+        key: CurrentOrderedTarget
+      - !type:KsFloodWeaponWorthFetchingPrecondition
+      recheckPreconditions: true
+      operator: !type:MoveToOperator
+        targetKey: KsFloodWeaponCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: true
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodPickupOperator
+  # There is no way to the best one: ignore it for a while, so the next search finds another.
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+      invert: true
+    - !type:KeyNotExistsPrecondition
+      key: CurrentOrderedTarget
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodWeapons
+        key: KsFloodWeapon
+        keyCoordinates: KsFloodWeaponCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodIgnoreWeaponOperator
+
+# Throws the held grenade at an enemy in reach of it, or closes to within throwing distance. Plans nothing for an enemy
+# too close to be worth one or with other forms around it, or while the last one is cooling down.
+- type: htnCompound
+  id: KsFloodGrenadeAttack
+  branches:
+  - preconditions:
+    - !type:CooldownPrecondition
+      id: KsFloodGrenadeThrow
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodHeldGrenadeOperator
+        key: ChosenGrenade
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: KsFloodGrenadeMinimum
+        invert: true
+      - !type:KsTargetClearOfFriendliesPrecondition
+        rangeKey: KsFloodGrenadeClearance
+      - !type:TargetInLOSPrecondition
+        targetKey: Target
+        rangeKey: KsFloodGrenadeMaximum
+        opaqueKey: false # glass stops a grenade
+      operator: !type:CooldownOperator
+        id: KsFloodGrenadeThrow
+        duration: 5
+        failIfRunning: true
+    - !type:HTNPrimitiveTask
+      operator: !type:ThrowGrenadeOperator
+        coordinatesKey: TargetCoordinates
+  - preconditions:
+    - !type:CooldownPrecondition
+      id: KsFloodGrenadeThrow
+      invert: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: KsFloodGrenadeMinimum
+        invert: true
+      - !type:KsTargetClearOfFriendliesPrecondition
+        rangeKey: KsFloodGrenadeClearance
+      operator: !type:MoveToOperator
+        targetKey: TargetCoordinates
+        rangeKey: KsFloodGrenadeRange
+        requireLosForRangeCheck: true
+        removeKeyOnFinish: false

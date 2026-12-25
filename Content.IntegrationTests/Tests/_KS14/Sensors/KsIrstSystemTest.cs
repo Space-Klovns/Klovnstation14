@@ -277,7 +277,7 @@ public sealed class KsIrstSystemTest : GameTest
                 Assert.That(hotSource.Intel, Is.Not.Null, "the IRST detection carried no intel");
                 Assert.That(hotSource.Intel!.ContainsKey("KsIntelHeat"),
                     "the IRST detection is missing its HEAT readout");
-                Assert.That(hotSource.Intel!["KsIntelHeat"], Is.EqualTo("100"),
+                Assert.That(hotSource.Intel!["KsIntelHeat"].Value, Is.EqualTo(100f),
                     "the HEAT readout must be the grid's numeric thermal signature");
             });
         });

@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -22,6 +23,8 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Stunnable;
 using Content.Shared.Weapons.Ranged.Components;
 using NUnit.Framework;
@@ -199,5 +202,75 @@ public sealed class KsModifierMobilityTest : KsDeathmatchModifierTestBase
         });
     }
 
+    /// <summary>
+    ///     A pull is a joint with no length it breaks at: kept through a teleport, it would yank the two back together
+    ///         across the arena.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TeleportingBreaksAPull(bool pullerTeleports)
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        await StartMatchWith(fighters, (Teleports, 1f));
+        var pullerUid = CloneOf(fighters[0]);
+        var pulledUid = CloneOf(fighters[1]);
+
+        await Server.WaitPost(() => SEntMan.RemoveComponent<KsModifierTeleportsComponent>(pullerTeleports ? pulledUid : pullerUid));
+        await StartPull(pullerUid, pulledUid);
+        await RunUntilTeleported(pullerTeleports ? pullerUid : pulledUid);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<PullableComponent>(pulledUid).Puller, Is.Null));
+    }
+
+    [Test]
+    public async Task TeleportingBreaksAPullOnTheWheelchair()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        await StartMatchWith(fighters, (Paraplegic, 1f), (Teleports, 1f));
+        var clone = CloneOf(fighters[0]);
+
+        EntityUid chair = default;
+        EntityUid pullerUid = default;
+        await Server.WaitPost(() =>
+        {
+            chair = SEntMan.GetComponent<BuckleComponent>(clone).BuckledTo!.Value;
+            pullerUid = SEntMan.SpawnAtPosition(Human, SEntMan.GetComponent<TransformComponent>(chair).Coordinates);
+        });
+        await StartPull(pullerUid, chair);
+        await RunUntilTeleported(clone);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<PullableComponent>(chair).Puller, Is.Null));
+    }
+
+    private async Task StartPull(EntityUid pullerUid, EntityUid pulledUid)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var coordinates = SEntMan.GetComponent<TransformComponent>(pulledUid).Coordinates;
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(pullerUid, coordinates.Offset(new System.Numerics.Vector2(0.5f, 0f)));
+            Assert.That(SEntMan.System<PullingSystem>().TryStartPull(pullerUid, pulledUid), Is.True, "precondition: the pull starts");
+        });
+    }
+
+    /// <summary>Runs until the body's next teleport is a later one, i.e. until it has just teleported.</summary>
+    private async Task RunUntilTeleported(EntityUid uid)
+    {
+        TimeSpan due = default;
+        await Server.WaitPost(() => due = SEntMan.GetComponent<KsModifierTeleportsComponent>(uid).NextTeleport);
+        for (var tick = 0; tick < 300; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            var teleported = false;
+            await Server.WaitPost(() => teleported = SEntMan.GetComponent<KsModifierTeleportsComponent>(uid).NextTeleport != due);
+            if (teleported)
+                return;
+        }
+
+        Assert.Fail("the body never teleported");
+    }
+
+    private static readonly EntProtoId Human = "MobHuman";
     private readonly EntProtoId Locker = "LockerSteel";
 }

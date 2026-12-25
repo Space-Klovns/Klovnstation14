@@ -25,15 +25,6 @@ public sealed partial class KsSensorContactPoolComponent : Component
     public bool Changed;
 
     /// <summary>
-    ///     The next emitter designation number this pool hands out ("E-004"). Persistent
-    ///         rather than derived from <see cref="Contacts"/>: records are pruned when
-    ///         target grids die, so the contact count is not monotonic and reusing a dead
-    ///         emitter's number would relabel history on every linked console.
-    /// </summary>
-    [ViewVariables]
-    public int NextDesignation = 1;
-
-    /// <summary>
     ///     The grid's emission log, oldest first, capped by the emission-log CVar. Fed by
     ///         this pool's own contact transitions (an emitter-class track appearing or
     ///         going silent) and the grid's own jam state edges, never by the global
@@ -172,7 +163,7 @@ public sealed class KsContactRecord
 }
 
 /// <summary>One sticky readout's last-known value and the server time it was observed.</summary>
-public readonly record struct KsKnownIntel(string Value, TimeSpan Seen);
+public readonly record struct KsKnownIntel(KsIntelReadout Value, TimeSpan Seen);
 
 /// <summary>
 ///     What one origin sensor knows about a contact. Immutable once created (clone-with
@@ -182,9 +173,10 @@ public sealed record KsSourceRecord
 {
     public EntityUid Sensor;
     public NetEntity SensorNet;
-    public string SensorName = string.Empty;
+    public KsSensorName SensorName;
     public NetEntity SourceGridNet;
-    public string SourceGridName = string.Empty;
+    /// <summary>Null when that ship keeps its name from the network (<see cref="KsDatalinkTransmitterComponent.RevealName"/>).</summary>
+    public string? SourceGridName;
 
     /// <summary>Datalink hops from the origin sensor to this pool's grid. 0 = own sensor.</summary>
     public int Hops;
@@ -261,7 +253,7 @@ public sealed record KsSourceRecord
     public float TriangulateMinBaseline;
 
     public string? Name;
-    public Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Intel;
+    public Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Intel;
 
     /// <summary>The heard emission's frequency band, when this source located an emitter (identification intel).</summary>
     public ProtoId<KsEmitterBandPrototype>? Band;

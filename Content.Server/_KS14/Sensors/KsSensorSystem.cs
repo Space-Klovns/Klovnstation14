@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Shuttles.Components;
@@ -7,6 +8,7 @@ using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
+using Content.Shared.GameTicking;
 using Content.Shared.Maps;
 using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
@@ -120,9 +122,20 @@ public sealed partial class KsSensorSystem : EntitySystem
     ///         keyed by the mount entity. A relay network would otherwise recompute
     ///         the same occluder-raycast fan once per receiving console grid; the
     ///         region cache above can't help there because each receiver files the
-    ///         points in its own local frame. Cleared with <see cref="_regionCache"/>.
+    ///         points in its own local frame. Good for one tick only, as a console opened
+    ///         between sensor ticks would otherwise get the fan where the ship was.
     /// </summary>
-    private readonly Dictionary<EntityUid, (List<Vector2>? World, bool Emitting)> _fanCache = new();
+    private readonly Dictionary<EntityUid, (GameTick Tick, List<Vector2>? World, bool Emitting)> _fanCache = new();
+
+    /// <summary>
+    ///     The next emitter designation number ("E-004"). One counter for every pool, so two grids that each
+    ///         heard a different emitter never give both the same label, which a datalink would then put side by
+    ///         side on one console. It only goes up: a number a dead emitter had would relabel history.
+    /// </summary>
+    private int _nextDesignation = 1;
+
+    /// <summary>Scratch: the sources of the relayed record being ingested that are within the hop limit.</summary>
+    private readonly List<KsSourceRecord> _ingestedSources = new();
 
     /// <summary>
     ///     Scratch, rebuilt each expiry pass: every operational sensor grouped by
@@ -234,6 +247,12 @@ public sealed partial class KsSensorSystem : EntitySystem
             status = "ks-sensor-examine-operational";
 
         args.PushMarkup(Loc.GetString(status));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent args)
+    {
+        _nextDesignation = 1;
     }
 
     public override void Update(float frameTime)
@@ -397,7 +416,7 @@ public sealed partial class KsSensorSystem : EntitySystem
             if (ev.Detections.Count == 0)
                 continue;
 
-            var sensorName = Name(uid);
+            var sensorName = GetSensorName(uid);
             var gridName = Name(gridUid);
             var mapId = xform.MapID;
             var sensorWorldPos = _transform.GetWorldPosition(xform);
@@ -546,6 +565,14 @@ public sealed partial class KsSensorSystem : EntitySystem
         pool.Changed = true;
     }
 
+    private KsSensorName GetSensorName(EntityUid sensorUid)
+    {
+        var metadataComponent = MetaData(sensorUid);
+        return metadataComponent.EntityPrototype is { } prototype && metadataComponent.EntityName == prototype.Name
+            ? new KsSensorName(prototype.ID, null)
+            : new KsSensorName(null, metadataComponent.EntityName);
+    }
+
     private void MergeDetection(KsSensorContactPoolComponent pool, KsSensorDetection detection, KsSourceRecord source, MapId mapId)
     {
         var record = GetOrNewRecord(pool, detection.TargetGrid);
@@ -575,8 +602,8 @@ public sealed partial class KsSensorSystem : EntitySystem
         // for a zero-hop source, SourceGridNet IS the pool grid.
         if (record.Designation == null && IsEmitterClass(source.Type))
         {
-            record.Designation = $"E-{pool.NextDesignation:000}";
-            pool.NextDesignation++;
+            record.Designation = $"E-{_nextDesignation:000}";
+            _nextDesignation++;
             record.FirstSeen = source.LastSeen;
             record.DesignatedBy = source.SourceGridNet;
             pool.Changed = true;
@@ -594,7 +621,7 @@ public sealed partial class KsSensorSystem : EntitySystem
     ///         Non-sticky readouts are skipped: they come straight from the live sources
     ///         in <see cref="BuildIntel"/>. Returns whether anything changed.
     /// </summary>
-    private bool ApplyKnownIntel(KsContactRecord record, Dictionary<ProtoId<KsSensorIntelPrototype>, string>? intel, TimeSpan seen, string? name)
+    private bool ApplyKnownIntel(KsContactRecord record, Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel, TimeSpan seen, string? name)
     {
         var changed = false;
 
@@ -737,7 +764,7 @@ public sealed partial class KsSensorSystem : EntitySystem
 
                 heard++;
                 var pool = EnsureComp<KsSensorContactPoolComponent>(rxGrid);
-                Ingest(pool, rxGrid, snapshots[tx.Uid], tx.Comp.HopLimit);
+                Ingest(pool, rxGrid, snapshots[tx.Uid], tx.Comp.HopLimit, curTime);
 
                 // A pure repeater (AnnounceSelf off) withholds its own position from
                 // the network, and its coverage cones would hand that exact position
@@ -843,7 +870,11 @@ public sealed partial class KsSensorSystem : EntitySystem
                 if (IsTombstoned(record))
                     continue;
 
-                snapshot.Add(record.Clone());
+                var relayed = record.Clone();
+                if (!comp.RevealName)
+                    HideSourceGridName(relayed, GetNetEntity(gridUid));
+
+                snapshot.Add(relayed);
             }
         }
 
@@ -873,9 +904,9 @@ public sealed partial class KsSensorSystem : EntitySystem
             {
                 Sensor = transmitterUid,
                 SensorNet = GetNetEntity(transmitterUid),
-                SensorName = Name(transmitterUid),
+                SensorName = GetSensorName(transmitterUid),
                 SourceGridNet = GetNetEntity(gridUid),
-                SourceGridName = Name(gridUid),
+                SourceGridName = comp.RevealName ? Name(gridUid) : null,
                 Hops = 0,
                 LastSeen = curTime,
                 // How the self-report renders on allied consoles: a full announce
@@ -910,7 +941,19 @@ public sealed partial class KsSensorSystem : EntitySystem
         return snapshot;
     }
 
-    private void Ingest(KsSensorContactPoolComponent pool, EntityUid poolGrid, List<KsContactRecord> snapshot, int hopLimit)
+    /// <summary>
+    ///     Takes a grid's name off everything its own sensors saw, for a transmitter that keeps the name to itself.
+    /// </summary>
+    private static void HideSourceGridName(KsContactRecord record, NetEntity gridNetEntity)
+    {
+        foreach (var (sensorUid, source) in record.Sources.ToArray())
+        {
+            if (source.SourceGridNet == gridNetEntity)
+                record.Sources[sensorUid] = source with { SourceGridName = null };
+        }
+    }
+
+    private void Ingest(KsSensorContactPoolComponent pool, EntityUid poolGrid, List<KsContactRecord> snapshot, int hopLimit, TimeSpan curTime)
     {
         foreach (var incoming in snapshot)
         {
@@ -923,91 +966,134 @@ public sealed partial class KsSensorSystem : EntitySystem
             // default-tier blip and rebroadcasts onward, cascading the target's position
             // past the hop cap HopLimit exists to enforce. Drop it before the record is
             // ever created.
-            var anySurvives = false;
-            foreach (var source in incoming.Sources.Values)
-            {
-                if (source.Hops + 1 <= hopLimit)
-                {
-                    anySurvives = true;
-                    break;
-                }
-            }
+            var freshestSeen = CollectSourcesWithinHopLimit(incoming, hopLimit);
+            if (_ingestedSources.Count == 0)
+                continue;
 
-            if (!anySurvives)
+            // The sighting the rest of the record comes from may be one that travelled too far. Its position must
+            // not arrive with an older source that didn't, and without a position there's no track to start.
+            var sightingSurvives = freshestSeen >= incoming.LastSeen;
+            if (!sightingSurvives && !pool.Contacts.ContainsKey(incoming.TargetGrid))
                 continue;
 
             var record = GetOrNewRecord(pool, incoming.TargetGrid);
 
-            if (incoming.LastSeen > record.LastSeen)
+            if (sightingSurvives)
             {
-                record.MapId = incoming.MapId;
-                record.WorldPosition = incoming.WorldPosition;
-                record.Rotation = incoming.Rotation;
-                record.LinearVelocity = incoming.LinearVelocity;
-                record.Static = incoming.Static;
-                record.LocalBounds = incoming.LocalBounds;
-                record.LocalCenter = incoming.LocalCenter;
-                record.LastSeen = incoming.LastSeen;
-                pool.Changed = true;
+                IngestSighting(pool, record, incoming);
+                IngestKnownIntel(pool, record, incoming);
             }
 
-            foreach (var source in incoming.Sources.Values)
-            {
-                var hops = source.Hops + 1;
-                if (hops > hopLimit)
-                    continue;
+            // Judged over both sides together: taking in a source that expiry then prunes again would mark the
+            //      pool changed, and rebuild every console, each tick for as long as the ally sends it.
+            var kept = new KeptSources(curTime - _sourceRetention);
+            foreach (var source in record.Sources.Values)
+                kept.Consider(source);
+            foreach (var source in _ingestedSources)
+                kept.Consider(source);
 
-                if (UpsertSource(record, source with { Hops = hops }))
+            foreach (var source in _ingestedSources)
+            {
+                if (kept.Keeps(source) && UpsertSource(record, source))
                     pool.Changed = true;
             }
 
-            // Sticky intel and name ride the relay so a receiver that later loses the
-            // source keeps the last-known readout, exactly as an own-sensor track does.
-            foreach (var (field, known) in incoming.KnownIntel)
-            {
-                if (record.KnownIntel.TryGetValue(field, out var existing) && known.Seen <= existing.Seen)
-                    continue;
+            IngestDesignation(pool, record, incoming);
+        }
+    }
 
-                record.KnownIntel[field] = known;
+    /// <summary>
+    ///     Fills <see cref="_ingestedSources"/> with the sources of a relayed record that are still within
+    ///         <paramref name="hopLimit"/> one hop on. Returns when the freshest of them saw the target.
+    /// </summary>
+    private TimeSpan CollectSourcesWithinHopLimit(KsContactRecord incoming, int hopLimit)
+    {
+        _ingestedSources.Clear();
+        var freshestSeen = TimeSpan.MinValue;
+
+        foreach (var source in incoming.Sources.Values)
+        {
+            if (source.Hops + 1 > hopLimit)
+                continue;
+
+            _ingestedSources.Add(source with { Hops = source.Hops + 1 });
+
+            if (source.LastSeen > freshestSeen)
+                freshestSeen = source.LastSeen;
+        }
+
+        return freshestSeen;
+    }
+
+    private static void IngestSighting(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        if (incoming.LastSeen <= record.LastSeen)
+            return;
+
+        record.MapId = incoming.MapId;
+        record.WorldPosition = incoming.WorldPosition;
+        record.Rotation = incoming.Rotation;
+        record.LinearVelocity = incoming.LinearVelocity;
+        record.Static = incoming.Static;
+        record.LocalBounds = incoming.LocalBounds;
+        record.LocalCenter = incoming.LocalCenter;
+        record.LastSeen = incoming.LastSeen;
+        pool.Changed = true;
+    }
+
+    /// <summary>
+    ///     Sticky intel and name ride the relay so a receiver that later loses the
+    ///         source keeps the last-known readout, exactly as an own-sensor track does.
+    /// </summary>
+    private static void IngestKnownIntel(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        foreach (var (field, known) in incoming.KnownIntel)
+        {
+            if (record.KnownIntel.TryGetValue(field, out var existing) && known.Seen <= existing.Seen)
+                continue;
+
+            record.KnownIntel[field] = known;
+            pool.Changed = true;
+        }
+
+        if (incoming.KnownName != null && incoming.KnownNameSeen > record.KnownNameSeen)
+        {
+            record.KnownName = incoming.KnownName;
+            record.KnownNameSeen = incoming.KnownNameSeen;
+            pool.Changed = true;
+        }
+    }
+
+    private static void IngestDesignation(KsSensorContactPoolComponent pool, KsContactRecord record, KsContactRecord incoming)
+    {
+        // Designations converge fleet-wide on the earliest assignment: two grids that
+        // independently designated the same emitter settle on whoever filed it first,
+        // tie broken by the lower assigning grid so both sides pick the same winner
+        // (the TARGET entity is identical on both sides and cannot break the tie).
+        // The metadata is adopted even when the visible string happens to match (both
+        // pools independently picked "E-001"): otherwise the two sides keep different
+        // FirstSeen keys for one label and a later three-way conflict resolves
+        // differently on each.
+        if (incoming.Designation == null)
+            return;
+
+        var adopt = record.Designation == null
+            || incoming.FirstSeen < record.FirstSeen
+            || incoming.FirstSeen == record.FirstSeen && incoming.DesignatedBy.CompareTo(record.DesignatedBy) < 0;
+
+        if (adopt
+            && (record.Designation != incoming.Designation
+                || record.FirstSeen != incoming.FirstSeen
+                || record.DesignatedBy != incoming.DesignatedBy))
+        {
+            // Only a visible label change re-pushes consoles; the metadata
+            // alone renders nothing.
+            if (record.Designation != incoming.Designation)
                 pool.Changed = true;
-            }
 
-            if (incoming.KnownName != null && incoming.KnownNameSeen > record.KnownNameSeen)
-            {
-                record.KnownName = incoming.KnownName;
-                record.KnownNameSeen = incoming.KnownNameSeen;
-                pool.Changed = true;
-            }
-
-            // Designations converge fleet-wide on the earliest assignment: two grids that
-            // independently designated the same emitter settle on whoever filed it first,
-            // tie broken by the lower assigning grid so both sides pick the same winner
-            // (the TARGET entity is identical on both sides and cannot break the tie).
-            // The metadata is adopted even when the visible string happens to match (both
-            // pools independently picked "E-001"): otherwise the two sides keep different
-            // FirstSeen keys for one label and a later three-way conflict resolves
-            // differently on each.
-            if (incoming.Designation != null)
-            {
-                var adopt = record.Designation == null
-                    || incoming.FirstSeen < record.FirstSeen
-                    || incoming.FirstSeen == record.FirstSeen && incoming.DesignatedBy.CompareTo(record.DesignatedBy) < 0;
-
-                if (adopt
-                    && (record.Designation != incoming.Designation
-                        || record.FirstSeen != incoming.FirstSeen
-                        || record.DesignatedBy != incoming.DesignatedBy))
-                {
-                    // Only a visible label change re-pushes consoles; the metadata
-                    // alone renders nothing.
-                    if (record.Designation != incoming.Designation)
-                        pool.Changed = true;
-
-                    record.Designation = incoming.Designation;
-                    record.FirstSeen = incoming.FirstSeen;
-                    record.DesignatedBy = incoming.DesignatedBy;
-                }
-            }
+            record.Designation = incoming.Designation;
+            record.FirstSeen = incoming.FirstSeen;
+            record.DesignatedBy = incoming.DesignatedBy;
         }
     }
 
@@ -1064,12 +1150,58 @@ public sealed partial class KsSensorSystem : EntitySystem
         return record.ConfirmedGoneAt > record.LastSeen;
     }
 
+    /// <summary>
+    ///     Which of a record's sources are kept. Ancient ones aren't, except the freshest, for attribution,
+    ///         and the freshest emitter-class source: it carries the record's heard
+    ///         classification (see PickEmissionIdentity), and a fresher non-emitter
+    ///         co-tracker (an ally's IRST relay, say) must not strip a designated
+    ///         emitter down to an anonymous EMITTER row.
+    ///     Every source has to be considered before any is judged.
+    /// </summary>
+    private struct KeptSources(TimeSpan oldest)
+    {
+        private readonly TimeSpan _oldest = oldest;
+        private (EntityUid Sensor, TimeSpan Seen) _freshest = (EntityUid.Invalid, TimeSpan.MinValue);
+        private (EntityUid Sensor, TimeSpan Seen) _freshestEmitter = (EntityUid.Invalid, TimeSpan.MinValue);
+
+        public void Consider(KsSourceRecord source)
+        {
+            if (source.LastSeen > _freshest.Seen)
+                _freshest = (source.Sensor, source.LastSeen);
+
+            if (IsEmitterClass(source.Type) && source.LastSeen > _freshestEmitter.Seen)
+                _freshestEmitter = (source.Sensor, source.LastSeen);
+        }
+
+        public readonly bool Keeps(KsSourceRecord source)
+        {
+            return source.LastSeen >= _oldest
+                || source.Sensor == _freshest.Sensor
+                || source.Sensor == _freshestEmitter.Sensor;
+        }
+    }
+
+    private void PruneSources(KsContactRecord record, TimeSpan curTime)
+    {
+        if (record.Sources.Count <= 1)
+            return;
+
+        var kept = new KeptSources(curTime - _sourceRetention);
+        foreach (var source in record.Sources.Values)
+            kept.Consider(source);
+
+        foreach (var source in record.Sources.Values.ToArray())
+        {
+            if (!kept.Keeps(source))
+                record.Sources.Remove(source.Sensor);
+        }
+    }
+
     private void RunExpiry(TimeSpan curTime)
     {
         GatherOperationalSensors();
 
         var pruneRecords = new List<EntityUid>();
-        var pruneSources = new List<EntityUid>();
 
         var query = EntityQueryEnumerator<KsSensorContactPoolComponent, TransformComponent>();
         while (query.MoveNext(out var poolGrid, out var pool, out var poolXform))
@@ -1123,45 +1255,7 @@ public sealed partial class KsSensorSystem : EntitySystem
                     continue;
                 }
 
-                // Prune ancient sources but always keep the freshest for attribution,
-                // plus the freshest emitter-class source: it carries the record's heard
-                // classification (see PickEmissionIdentity), and a fresher non-emitter
-                // co-tracker (an ally's IRST relay, say) must not strip a designated
-                // emitter down to an anonymous EMITTER row.
-                if (record.Sources.Count > 1)
-                {
-                    var freshest = default(EntityUid);
-                    var freshestSeen = TimeSpan.MinValue;
-                    var freshestEmitter = default(EntityUid);
-                    var freshestEmitterSeen = TimeSpan.MinValue;
-
-                    foreach (var (sensorUid, source) in record.Sources)
-                    {
-                        if (source.LastSeen > freshestSeen)
-                        {
-                            freshestSeen = source.LastSeen;
-                            freshest = sensorUid;
-                        }
-
-                        if (IsEmitterClass(source.Type) && source.LastSeen > freshestEmitterSeen)
-                        {
-                            freshestEmitterSeen = source.LastSeen;
-                            freshestEmitter = sensorUid;
-                        }
-                    }
-
-                    pruneSources.Clear();
-                    foreach (var (sensorUid, source) in record.Sources)
-                    {
-                        if (sensorUid != freshest && sensorUid != freshestEmitter && curTime - source.LastSeen > _sourceRetention)
-                            pruneSources.Add(sensorUid);
-                    }
-
-                    foreach (var sensorUid in pruneSources)
-                    {
-                        record.Sources.Remove(sensorUid);
-                    }
-                }
+                PruneSources(record, curTime);
 
                 // Liveness is time-derived: a contact silently decays from a live track
                 // to a memory ghost as its last sighting ages, mutating nothing else in
@@ -1438,11 +1532,11 @@ public sealed partial class KsSensorSystem : EntitySystem
             if (!IsSensorOperational((uid, sensor, xform)))
                 continue;
 
-            if (!_fanCache.TryGetValue(uid, out var fan))
+            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
             {
                 var ev = new KsSensorCoverageEvent((uid, sensor));
                 RaiseLocalEvent(uid, ref ev);
-                fan = (ev.WorldPoints, ev.Emitting);
+                fan = (_timing.CurTick, ev.WorldPoints, ev.Emitting);
                 _fanCache[uid] = fan;
             }
 
@@ -1679,9 +1773,9 @@ public sealed partial class KsSensorSystem : EntitySystem
         return rate <= _driftThreshold ? KsBearingStability.Stable : KsBearingStability.Drifting;
     }
 
-    private List<(ProtoId<KsSensorIntelPrototype>, string)> BuildIntel(KsContactRecord record)
+    private List<(ProtoId<KsSensorIntelPrototype>, KsIntelReadout)> BuildIntel(KsContactRecord record)
     {
-        var result = new List<(ProtoId<KsSensorIntelPrototype>, string)>();
+        var result = new List<(ProtoId<KsSensorIntelPrototype>, KsIntelReadout)>();
 
         // Sticky readouts persist as last-known values, so a field a visual pass resolved
         // stays visible under IRST-only tracking. Non-sticky readouts come from the
@@ -1689,7 +1783,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         foreach (var (intel, known) in record.KnownIntel)
             result.Add((intel, known.Value));
 
-        var merged = new Dictionary<ProtoId<KsSensorIntelPrototype>, (TimeSpan Seen, string Value)>();
+        var merged = new Dictionary<ProtoId<KsSensorIntelPrototype>, (TimeSpan Seen, KsIntelReadout Value)>();
         foreach (var source in record.Sources.Values)
         {
             if (source.Intel == null)
@@ -1833,6 +1927,9 @@ public sealed partial class KsSensorSystem : EntitySystem
 
                 var required = MathF.Max(a.TriangulateMinBaseline, b.TriangulateMinBaseline);
                 var separation = Math.Abs(Angle.ShortestDistance(a.Bearing, b.Bearing).Degrees);
+
+                // Opposite bearings lie along one line, just as equal ones do.
+                separation = Math.Min(separation, 180.0 - separation);
 
                 if (separation >= required)
                     return true;

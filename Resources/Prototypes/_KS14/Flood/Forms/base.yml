@@ -1,0 +1,110 @@
+- type: damageModifierSet
+  id: KsFloodFlesh
+  coefficients:
+    Heat: 2.0
+    Asphyxiation: 0
+
+- type: entity
+  abstract: true
+  parent: [ KsBaseFloodFlesh, SimpleSpaceMobBase ]
+  id: KsBaseFloodForm
+  components:
+  - type: FireVisuals
+    sprite: _KS14/Flood/onfire.rsi
+  # Right-click shoves whoever it is aimed directly at, and swings wide otherwise.
+  - type: CombatMode
+    canDisarm: true
+  - type: ComplexShove
+  - type: KsShoveOrSwing
+    swingAt:
+      components:
+      - KsFloodKin # Not KsFloodForm, which other players' clients are not sent.
+  - type: MeleeWeapon
+    angle: 60 # A wide swing needs an arc, and the simple mob's is a single line.
+    attackRate: 0.5
+    soundHit:
+      path: /Audio/_KS14/Flood/bite.ogg
+      params:
+        variation: 0.125
+  - type: KsFloodKin
+  - type: KsMeleeImmuneTo
+    attackers:
+      components:
+      - KsFloodKin
+  - type: KsFloodHiveStatus
+  - type: GuideHelp
+    guides:
+    - KsFloodGuide
+  - type: UserInterface
+    interfaces:
+      enum.KsFloodUiKey.Hive:
+        type: KsFloodHiveBoundUserInterface
+        # Dead members keep the window, and the directive checks for itself whether its sender can act.
+        requireInputValidation: false
+  - type: Damageable
+    damageModifierSet: KsFloodFlesh
+  - type: Bloodstream
+    bloodReferenceSolution:
+      reagents:
+      - ReagentId: KsFloodIchor
+        Quantity: 300
+  - type: KsFloodCarpetHealing
+  - type: MobState
+    allowedStates:
+    - Alive
+    - Dead
+  - type: NpcFactionMember
+    factions:
+    - KsFlood
+  - type: Prying
+    pryPowered: true
+    speedModifier: 1.5
+  - type: Speech
+    speechVerb: LargeMob
+  - type: KsLanguageKnowledge
+    speaks:
+    - KsLangFlood
+    understands:
+    - KsLangCommon
+    - KsLangFlood
+  - type: IntrinsicRadioReceiver
+  - type: ActiveRadio
+    channels:
+    - KsFlood
+  - type: IntrinsicRadioTransmitter
+    channels:
+    - KsFlood
+  - type: PhosphorNightVision
+    enabled: true
+  - type: Puller
+    needsHands: false
+  - type: Butcherable
+    spawned:
+    - id: FoodMeat
+      amount: 2
+  - type: HTN
+    rootTask:
+      task: KsFloodAssault
+    blackboard:
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+  - type: ActionGrant
+    actions:
+    - KsFloodActionHive
+
+- type: entity
+  abstract: true
+  id: KsBaseFloodPlayable
+  components:
+  - type: GhostTakeoverAvailable
+  - type: GhostRole
+    rules: ks-flood-rules
+    mindRoles:
+    - KsMindRoleFlood
+    raffle:
+      settings: default
+    makeSentient: true
+    allowMovement: true
+    allowSpeech: true

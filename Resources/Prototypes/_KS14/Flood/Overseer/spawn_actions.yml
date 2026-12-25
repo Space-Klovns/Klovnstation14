@@ -1,0 +1,36 @@
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionSpawnInfector
+  name: Spawn a skittering sac
+  description: Bud off a small parasite to seek out hosts.
+  components:
+  - type: Action
+    useDelay: 45
+    icon:
+      sprite: _KS14/Flood/infector.rsi
+      state: static
+  - type: InstantAction
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodInfector
+
+- type: entity
+  parent: KsFloodActionSpawnInfector
+  id: KsFloodActionSpawnInfectorFast
+  components:
+  - type: Action
+    useDelay: 30
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionSpawnConstructor
+  name: Spawn a flesh shaper
+  description: Shape a new flesh shaper to tend the nest.
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/constructor.rsi
+      state: alive
+  - type: InstantAction
+    event: !type:KsFloodSpawnActionEvent
+      prototype: KsFloodConstructor

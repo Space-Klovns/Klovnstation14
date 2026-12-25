@@ -24,3 +24,4 @@ guide-entry-ks-extraction-stealth = Скрытность
 guide-entry-ks-extraction-lore = SS-X04
 guide-entry-ks-humvee = Хамви
 guide-entry-ks-tank = Танк
+guide-entry-ks-flood = Потоп

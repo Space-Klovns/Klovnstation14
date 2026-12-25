@@ -1,0 +1,167 @@
+- type: entity
+  parent: KsBaseFloodSporous
+  id: KsFloodInfector
+  name: skittering sac
+  suffix: Infector
+  description: A quivering knot of tendrils hunting for a body to claim.
+  components:
+  # The art fills the lower half of its frame, so each layer is raised to put the sac on the hitbox. On the layers, as
+  # a melee lunge puts the offset of the sprite as a whole back to zero.
+  - type: Sprite
+    sprite: _KS14/Flood/infector.rsi
+    layers:
+    - state: static
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+      offset: "0,0.28125"
+    - state: static
+      map:
+      - swarmSecond
+      offset: "0.25,0.09375"
+      visible: false
+    - state: static
+      map:
+      - swarmThird
+      offset: "-0.25,0.09375"
+      visible: false
+    - state: static
+      map:
+      - swarmFourth
+      offset: "0.25,0.46875"
+      visible: false
+    - map:
+      - "enum.FireVisualLayers.Fire"
+      offset: "0,0.28125"
+      visible: false
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: static
+      Dead:
+        Base: dead
+  - type: FireVisuals
+    normalState: infector_small
+    alternateState: infector_big
+  - type: GenericVisualizer
+    visuals:
+      enum.KsFloodSwarmVisuals.Second:
+        swarmSecond:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodSwarmVisuals.Third:
+        swarmThird:
+          True: { visible: true }
+          False: { visible: false }
+      enum.KsFloodSwarmVisuals.Fourth:
+        swarmFourth:
+          True: { visible: true }
+          False: { visible: false }
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.18
+        density: 50
+        mask:
+        - SmallMobMask
+        layer:
+        - SmallMobLayer
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      5: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 6
+    baseSprintSpeed: 6
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 5
+  - type: HTN
+    rootTask:
+      task: KsFloodInfectorAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      # Must stay below KsFloodInfector's latchRange.
+      KsFloodLatchRange: !type:Single
+        1.25
+      KsFloodEnemyReach: !type:Single # an enemy this close comes before a corpse
+        2.5
+      KsFloodLatchWait: !type:Single
+        0.5
+  - type: KsAimedApartFromMount
+  - type: ActionGrant
+    actions:
+    - KsFloodActionReanimate
+  - type: KsFloodAssignment
+    seeksCorpses: true
+  - type: KsFloodForm
+    form: Infector
+    hiveHelp: ks-flood-help-infector
+  - type: KsFloodInfector
+    biteDamage:
+      types:
+        Blunt: 10
+    speciesLooks:
+      Arachnid:
+        color: "#BCA88B"
+        scale: 1.1,1.1
+      Diona:
+        color: "#8AB47C"
+        scale: 1.1,1.1
+      Dwarf:
+        color: "#C6AC87"
+        scale: 0.85,0.85
+      Gingerbread:
+        color: "#CB8F5D"
+        scale: 0.9,0.9
+      Moth:
+        color: "#D7C6AD"
+      Reptilian:
+        color: "#A8CF77"
+        scale: 1.05,1.05
+      Skeleton:
+        color: "#D8DBCD"
+      SlimePerson:
+        color: "#75CEB7"
+      Vox:
+        color: "#E0CA79"
+      Vulpkanin:
+        color: "#D9B69D"
+    humanoidForm: KsFloodCombat
+    animalForm: KsFloodCarrier
+  - type: KsFloodInfectorSeek
+  - type: KsFloodSwarm
+  - type: KsVentCrawler
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionReanimate
+  name: Reanimate a puppet
+  description: Give yourself to a fallen puppet so that it may rise again.
+  components:
+  - type: Action
+    icon:
+      sprite: _KS14/Flood/combat.rsi
+      state: combat_dead
+  - type: InstantAction
+    event: !type:KsFloodReanimateActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionResist
+  name: Shake off the sac
+  description: Tear the parasite off your body before it takes hold.
+  components:
+  - type: Action
+    priority: 100 # After every other action, so that it moves none of them.
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: shake_off
+  - type: KsActionBarUnsaved
+  - type: InstantAction
+    event: !type:KsFloodResistActionEvent
