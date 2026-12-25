@@ -10,7 +10,12 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 /// </summary>
 public sealed class KsRaidExfilIcon : Control
 {
-    private const float IconSize = 18f;
+    private const float IconSize = 26f;
+
+    /// <summary>
+    ///     The side of the square the glyph's coordinates are given in, whatever size it is drawn at.
+    /// </summary>
+    private const float DesignSize = 18f;
 
     public Color Color = Color.White;
 
@@ -27,7 +32,7 @@ public sealed class KsRaidExfilIcon : Control
         var scale = UIScale;
         var width = IconSize * scale;
         var origin = PixelPosition;
-        Vector2 At(float x, float y) => new Vector2(origin.X, origin.Y) + new Vector2(x, y) * (width / IconSize);
+        Vector2 At(float x, float y) => new Vector2(origin.X, origin.Y) + new Vector2(x, y) * (width / DesignSize);
 
         // The doorway, open on the right.
         handle.DrawLine(At(11f, 1.5f), At(2f, 1.5f), Color);

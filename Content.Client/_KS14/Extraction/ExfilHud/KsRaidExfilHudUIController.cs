@@ -1,4 +1,7 @@
+using Content.Client.UserInterface.Screens;
+using Content.Client.UserInterface.Systems.Actions.Widgets;
 using Content.Client.UserInterface.Systems.Gameplay;
+using Content.Client.UserInterface.Systems.MenuBar.Widgets;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -9,7 +12,8 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 
 /// <summary>
 ///     Puts the exfil panel (<see cref="KsRaidExfilHudControl"/>) on the game screen and feeds it what
-///         <see cref="KsRaidExfilHudSystem"/> works out, every frame. The panel is made again with each screen.
+///         <see cref="KsRaidExfilHudSystem"/> works out, every frame. The panel is made again with each screen, and
+///         where it goes depends on which: left of the chat, or, where the chat has a sidebar, left of the sidebar.
 /// </summary>
 [UsedImplicitly]
 public sealed partial class KsRaidExfilHudUIController : UIController
@@ -17,6 +21,12 @@ public sealed partial class KsRaidExfilHudUIController : UIController
     [UISystemDependency] private readonly KsRaidExfilHudSystem? _hudSystem = default!;
 
     private KsRaidExfilHudControl? _control;
+    private FrameDriver? _driver;
+
+    // What the panel is placed by (KsRaidExfilHudControl.Place), all of them parts of the current screen.
+    private Control? _leftOf;
+    private Control? _levelWith;
+    private Control? _clearOf;
 
     public override void Initialize()
     {
@@ -29,27 +39,45 @@ public sealed partial class KsRaidExfilHudUIController : UIController
 
     private void OnScreenLoad()
     {
-        if (UIManager.ActiveScreen is not { } screen)
+        if (UIManager.ActiveScreen is not InGameScreen screen)
             return;
 
-        _control = new KsRaidExfilHudControl();
-        screen.AddChild(_control);
-        LayoutContainer.SetAnchorAndMarginPreset(_control, LayoutContainer.LayoutPreset.TopLeft, margin: 10);
+        LayoutContainer container = screen;
+        var topBar = screen.GetWidget<GameTopMenuBar>();
+        if (screen is SeparatedChatGameScreen)
+        {
+            // The top bar is the top of the sidebar, and the actions run along the top of the viewport.
+            container = screen.FindControl<LayoutContainer>("ViewportContainer");
+            _leftOf = null;
+            _levelWith = topBar;
+            _clearOf = screen.GetWidget<ActionsBar>()?.ActionsContainer;
+        }
+        else
+        {
+            _leftOf = screen.ChatBox;
+            _levelWith = screen.ChatBox;
+            _clearOf = topBar;
+        }
 
-        // Below the top bar's buttons.
-        LayoutContainer.SetMarginTop(_control, 56);
+        _driver = new FrameDriver(this);
+        container.AddChild(_driver);
+        _control = new KsRaidExfilHudControl();
+        container.AddChild(_control);
     }
 
     private void OnScreenUnload()
     {
         _control?.Orphan();
         _control = null;
+        _driver?.Orphan();
+        _driver = null;
+        _leftOf = null;
+        _levelWith = null;
+        _clearOf = null;
     }
 
-    public override void FrameUpdate(FrameEventArgs args)
+    private void UpdatePanel(float frameTime)
     {
-        base.FrameUpdate(args);
-
         if (_control == null)
             return;
 
@@ -57,6 +85,21 @@ public sealed partial class KsRaidExfilHudUIController : UIController
         if (_hudSystem != null && _hudSystem.TryGetView(out var found))
             view = found;
 
-        _control.Apply(view, args.DeltaSeconds);
+        _control.Apply(view, frameTime);
+        if (_control.Visible && _levelWith != null)
+            _control.Place(_leftOf, _levelWith, _clearOf);
+    }
+
+    /// <summary>
+    ///     Updates the panel each frame, from the screen rather than from the controller: controllers update after the
+    ///         frame's layout, so a panel or a row they just showed would be drawn once with nothing laid out.
+    /// </summary>
+    private sealed class FrameDriver(KsRaidExfilHudUIController controller) : Control
+    {
+        protected override void FrameUpdate(FrameEventArgs args)
+        {
+            base.FrameUpdate(args);
+            controller.UpdatePanel(args.DeltaSeconds);
+        }
     }
 }
