@@ -45,6 +45,80 @@ public sealed class KsTguiTextSelectionTargetTest : GameTest
         return window!;
     }
 
+    private static IEnumerable<Control> Descendants(Control control)
+    {
+        return control.Children.SelectMany(child => Descendants(child).Prepend(child));
+    }
+
+    /// <summary>
+    ///     A press on these drags or clicks them, so it must not select their number or caption as well.
+    /// </summary>
+    [Test]
+    public async Task TextOfAControlThatTakesTheMouseIsNotSelectable()
+    {
+        Label? plain = null;
+        Control[] controls = [];
+        BoxContainer? column = null;
+        await Client.WaitPost(() =>
+        {
+            plain = new Label { Text = "Plain" };
+            controls =
+            [
+                new KsTguiSlider(),
+                new KsTguiKnob { ShowValue = true },
+                new KsTguiNumberInput(),
+                new KsTguiMenuBarDropdown { Text = "File" },
+                new KsTguiMenuBarItem { Text = "Open" },
+            ];
+            column = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
+            column.AddChild(plain);
+            foreach (var control in controls)
+                column.AddChild(control);
+        });
+        var window = await OpenWindow(column!);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Controller.IsSelectable(plain!), Is.True, "a plain label beside them is");
+            foreach (var control in controls)
+            {
+                var labels = Descendants(control).OfType<Label>().ToList();
+                Assert.That(labels, Is.Not.Empty, control.GetType().Name);
+                Assert.That(labels.Any(Controller.IsSelectable), Is.False, control.GetType().Name);
+            }
+
+            window.Close();
+        });
+    }
+
+    /// <summary>
+    ///     A popped-out window has its own positions, which say nothing about what the main window has there.
+    /// </summary>
+    [Test]
+    public async Task APointInAnotherWindowIsNotOverTheMainWindowsText()
+    {
+        Label? label = null;
+        await Client.WaitPost(() => label = new Label { Text = "Hello selectable world" });
+        var window = await OpenWindow(label!);
+
+        await Client.WaitAssertion(() =>
+        {
+            var point = (Vector2)label!.GlobalPixelPosition + new Vector2(3f, label.PixelSize.Y / 2f);
+            var here = new ScreenCoordinates(point, WindowId.Main);
+            var elsewhere = new ScreenCoordinates(point, WindowId.Invalid); // Any id but the main window's.
+
+            Assert.That(Controller.BeginSelection(here), Is.True);
+            Assert.That(Controller.BeginSelection(elsewhere), Is.False, "a press in another window");
+
+            Controller.UpdateCursor(here);
+            Assert.That(Controller.ShowingTextCursor, Is.True);
+            Controller.UpdateCursor(elsewhere);
+            Assert.That(Controller.ShowingTextCursor, Is.False, "hovering in another window");
+
+            window.Close();
+        });
+    }
+
     /// <summary>
     ///     A translation replaces a chat line in place. Selected, its old text must not stay selected; above the selection, it
     ///         moves what is selected without changing it.
