@@ -28,12 +28,6 @@ public sealed partial class KsPortalTravelSystem
     private const float OnLineDistance = 0.15f;
 
     /// <summary>
-    ///     How far ahead to aim on the way along a doorway. An NPC steers in coarse steps, so aiming for the far end of a
-    ///         long one would let it drift into the doorway before it was far enough off to turn.
-    /// </summary>
-    private const float WayRoundLookAhead = 0.5f;
-
-    /// <summary>
     ///     How far ahead of itself something is taken to slide, in seconds, before it can turn away from a doorway.
     /// </summary>
     private const float WayRoundSlideTime = 0.25f;
@@ -104,8 +98,15 @@ public sealed partial class KsPortalTravelSystem
             clear = true;
         }
 
+        // No way round: it stays where it is, short of the doorway.
+        if (!clear)
+        {
+            wayRound = GetPointAlong(local.X);
+            return true;
+        }
+
         // Along the doorway until past its end, and only then across the line.
-        wayRound = clear && doorway.IsPastEnd(local.X, end)
+        wayRound = doorway.IsPastEnd(local.X, end)
             ? doorway.GetPointPastEnd(end, WayRoundClearance, -side)
             : GetPointAlong(doorway.GetXPastEnd(end, WayRoundClearance));
         return true;
@@ -116,8 +117,7 @@ public sealed partial class KsPortalTravelSystem
             if ((local.Y + localVelocity.Y * WayRoundSlideTime) * side < WayRoundDistance * 0.5f)
                 return doorway.ToWorld(local.X, local.Y + side);
 
-            var nextX = local.X + Math.Clamp(towardsX - local.X, -WayRoundLookAhead, WayRoundLookAhead);
-            return doorway.ToWorld(nextX, side * WayRoundDistance);
+            return doorway.ToWorld(towardsX, side * WayRoundDistance);
         }
 
         bool IsEndClear(int checkedEnd)

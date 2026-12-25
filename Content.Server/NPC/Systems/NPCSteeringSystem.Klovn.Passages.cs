@@ -112,6 +112,9 @@ public sealed partial class NPCSteeringSystem
         //      the other side, however far along: the row may be longer than what is near enough to be known of.
         foreach (var poly in entity.Comp.CurrentPath)
         {
+            if (!Exists(poly.GraphUid))
+                break;
+
             var laterGoal = _transform.ToMapCoordinates(poly.Coordinates).Position;
             if (_ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine) && !isGoalOnLine)
                 return laterWayRound - worldPosition;
