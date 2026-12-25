@@ -3799,3 +3799,35 @@ Entries:
       message: Extraction NT troopers and the Redacted fire in bursts at range.
   id: 316
   time: '2026-12-23T19:15:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Firing a rifle in one hand starts out steadier, but spreads quickly if
+        you hold the trigger.
+    - type: Add
+      message: >-
+        Added a setting to switch away from an empty underbarrel weapon when you
+        let go of the trigger.
+    - type: Fix
+      message: >-
+        The ammo counter shows the underbarrel weapon's ammo while it is
+        selected.
+  id: 317
+  time: '2026-12-25T00:39:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Text-to-speech no longer reads whispers and radio messages out to people
+        too far away to hear them.
+    - type: Fix
+      message: >-
+        Text-to-speech no longer talks over NPC lines that have their own
+        recording.
+    - type: Fix
+      message: >-
+        Admin music plays at the volume the admin set, can be heard by people
+        who join while it plays, and stops when you disconnect.
+  id: 318
+  time: '2026-12-25T00:42:24.0000000+00:00'
