@@ -34,7 +34,8 @@ public sealed partial class DungeonJob
     /// <summary>
     ///     Phase I, after every door was tried. Rooms with fixed doors that share a pocket (facing each other over the
     ///         gap) are joined to each other and to nothing else: their group is joined to a passage, again if what it leads
-    ///         to is cut off too. Returns false if the job was cancelled.
+    ///         to is cut off too. The rescue that adds doors is not tried for them; if no passage can be reached either, they
+    ///         stay cut off, for whatever uses the dungeon to turn down. Returns false if the job was cancelled.
     /// </summary>
     private async Task<bool> KsJoinShutInRooms(KsCorridorNetworkState state)
     {
@@ -77,8 +78,14 @@ public sealed partial class DungeonJob
 
         for (var count = 0; count < state.Gen.PathLimit && queue.TryDequeue(out var tile); count++)
         {
-            if (state.Dungeon.RoomTiles.Contains(tile) || state.Dungeon.RoomExteriorTiles.Contains(tile) || isForbidden(tile))
+            // Reserved tiles get no floor, so a corridor over one would have a hole.
+            if (state.Dungeon.RoomTiles.Contains(tile) ||
+                state.Dungeon.RoomExteriorTiles.Contains(tile) ||
+                state.ReservedTiles.Contains(tile) ||
+                isForbidden(tile))
+            {
                 continue;
+            }
 
             if (state.LinkOfPassage.TryGetValue(tile, out link) &&
                 state.PieceGroups.Find(state.CorridorPieceOf(link.RoomA, link.DoorA)) != groupToLeave)
