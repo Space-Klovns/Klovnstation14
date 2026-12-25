@@ -1,5 +1,6 @@
 #nullable enable
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Antag;
@@ -11,7 +12,7 @@ using Robust.Shared.Network;
 namespace Content.IntegrationTests.Tests._KS14.Antag;
 
 /// <summary>
-///     When a player last rolled antag outlives the server.
+///     When a player last rolled antag outlives the server, and leaving while it is being read leaves nothing behind.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(LastRolledAntagManager))]
@@ -72,6 +73,26 @@ public sealed class KsLastRolledAntagTest : GameTest
             {
                 databaseField.SetValue(manager, realDatabase);
             }
+        });
+    }
+
+    [Test]
+    public async Task LeavingDuringTheReadDoesNotBreakTheNextLoad()
+    {
+        var manager = Server.ResolveDependency<LastRolledAntagManager>();
+        var session = ServerSession!;
+
+        await Server.WaitAssertion(() =>
+        {
+            // The order of a drop during the read: the disconnect finds nothing to remove, then the read finishes.
+            manager.ClientDisconnected(session);
+            var leftDuringRead = manager.LoadData(session, new CancellationToken(canceled: true));
+            Assert.That(leftDuringRead.IsCompleted, Is.True, "precondition: the tests' database answers at once");
+            Assert.That(manager.TryGetLastRolled(session.UserId, out _), Is.False, "a load the player left during still stored their data");
+
+            var nextLoad = manager.LoadData(session, CancellationToken.None);
+            Assert.That(nextLoad.IsCompletedSuccessfully, Is.True, $"the next connection's load failed: {nextLoad.Exception}");
+            Assert.That(manager.TryGetLastRolled(session.UserId, out _), Is.True, "control: a load that isn't cancelled stores the data");
         });
     }
 

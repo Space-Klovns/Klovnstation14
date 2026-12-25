@@ -69,9 +69,13 @@ public sealed partial class LastRolledAntagManager : IPostInjectInit
             return;
 
         var lastRolledTimespan = await _dbManager.GetLastTimeAntagRolled(userId);
+
+        // They left during the read, so nothing would take the entry out again.
+        token.ThrowIfCancellationRequested();
+
         _sawmill.Debug($"Successfully retrieved LastRolledAntag for {userId}; value: {lastRolledTimespan}");
 
-        _lastRolledData.Add(userId, lastRolledTimespan);
+        _lastRolledData[userId] = lastRolledTimespan;
     }
 
     public void ClientDisconnected(ICommonSession session)
