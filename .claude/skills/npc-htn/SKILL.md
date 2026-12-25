@@ -150,9 +150,9 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
 
   `NpcHidingSystem.Update` (4 Hz) decides when it comes out: healed, a hostile right outside, or in too long. The
   operator only ends when it does, and `StopHiding` runs however it ends.
-- **Executions.** `ExecuteOperator` → `NpcExecutionSystem`. A cancelled do-after marks the victim with
-  `NpcExecutionRefusedComponent`. `TargetAwaitsExecutionCon` then rules it out, so it is shot instead, until it is
-  back on its feet.
+- **Executions.** `ExecuteOperator` → `NpcExecutionSystem`. A cancelled do-after notes the executioner's squad (or
+  the NPC, with none) on the victim, in `NpcExecutionRefusedComponent`. `TargetAwaitsExecutionCon` then rules it out
+  for them only, so they shoot it instead, until it gets up or dies. Others still try.
 - **A gun in the other hand.** `TakeUpGunOperator` (`gun.yml`, before "Pick up a gun") →
   `NpcHandsSystem.TryTakeUpGunInOtherHand`, for a magazine swap that was cut short.
 
@@ -302,7 +302,8 @@ in step for good, and their costly searches all land on the same tick.
 ### Steering only walks straight at a near target if the way is clear
 
 Within `RepathRange` (1.5 tiles) steering skips the path and walks straight at its target. It does that only while a ray
-says nothing anchored is in the way (`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
+says nothing anchored is in the way, nor anything the navmesh blocks several tiles for, such as a parked vehicle
+(`NPCSteeringSystem.KsIsBeelineClear`, rechecked every 0.3s; what the goal's
 coordinates are on does not count, so an anchored goal is not in its own way). Otherwise it paths:
 - a target just over a railing or table would otherwise have it pressed against that for good;
 - a climb (`ClimbingComponent.NextTransition`) is waited out, not taken for being stuck.

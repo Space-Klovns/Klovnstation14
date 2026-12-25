@@ -402,6 +402,9 @@ public sealed partial class NpcSquadSystem : EntitySystem
     private void OnSquadShutdown(Entity<NpcSquadComponent> entity, ref ComponentShutdown args)
     {
         UnlinkAllMembers(entity);
+
+        var ev = new NpcSquadDisbandedEvent(entity.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     /// <summary>

@@ -23,6 +23,16 @@ for markers, and picks the best one - subject to a reservation table so concurre
 converge on the same spot. Markers are left fully functional and are always tried first, so mapper
 intent still wins wherever markers exist, and no map files need to change.
 
+## What blocks a tile
+
+The navmesh counts an entity only on the tile its centre is on, unless it covers more: a loose vehicle, or anything whose
+hard fixtures reach over `FootprintReachThreshold` past the edge of a tile centred on it (a wreck). Those count on every
+tile they cover (`PathfindingSystem.Klovn.Footprint.cs`); mobs, movers and `KsNavmeshOwnTileOnlyComponent` opt out. A
+tile left with too little room for a mob is blocked whole (`BlockNarrowGaps`).
+
+Steering's straight walk asks the same rule (`KsBlocksOtherTiles`), so it never heads straight through a parked vehicle
+that the path goes round. A body moved more than a tile at once on one grid dirties where it was as well as where it is.
+
 ## Algorithm
 
 **Navmesh-based tactical position query**, reusing `PathfindingSystem`'s poly graph instead of
