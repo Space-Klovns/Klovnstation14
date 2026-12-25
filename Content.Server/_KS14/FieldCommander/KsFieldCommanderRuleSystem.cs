@@ -146,6 +146,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         {
             component.NextOrderTime = curTime + component.OrderInterval;
             GiveOrders((uid, component));
+            RetryUplink((uid, component), curTime);
             RefreshRcdBlock((uid, component));
         }
 

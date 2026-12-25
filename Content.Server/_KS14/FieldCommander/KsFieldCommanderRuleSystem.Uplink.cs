@@ -34,7 +34,7 @@ public sealed partial class KsFieldCommanderRuleSystem
                 out var uplinkCoordinates,
                 outsideFog: true))
         {
-            Log.Warning("Field commander found nowhere to land its uplink, and will try again with the next wave.");
+            Log.Warning("Field commander found nowhere to land its uplink, and will try again with its next orders.");
             return;
         }
 
@@ -65,6 +65,32 @@ public sealed partial class KsFieldCommanderRuleSystem
             ("direction", GetCompassDirection(offset)),
             ("distance", (int)MathF.Round(offset.Length())),
             ("minutes", (int)Math.Ceiling(bombardmentIn.TotalMinutes)));
+    }
+
+    /// <summary>
+    ///     Lands the uplink the current phase should have landed, if it found nowhere to until now: without one, the
+    ///         defenders have nothing to win the round over. Not once the ending or endless mode has taken over.
+    /// </summary>
+    private void RetryUplink(Entity<KsFieldCommanderRuleComponent> rule, TimeSpan curTime)
+    {
+        if (rule.Comp.UplinkUid != null ||
+            rule.Comp.Endless ||
+            rule.Comp.MobikStage != KsFieldCommanderMobikStage.None ||
+            !TryGetPhase(rule.Comp, out var phase) ||
+            !phase.DeployUplink)
+            return;
+
+        DeployUplink(rule, phase, curTime);
+    }
+
+    /// <summary>
+    ///     Whether the uplink has landed and still stands, neither taken out nor gone with its bombardment.
+    /// </summary>
+    private bool IsUplinkStanding(KsFieldCommanderRuleComponent component)
+    {
+        return component.UplinkDestroyedTime == null &&
+               component.UplinkUid is { } uplinkUid &&
+               !TerminatingOrDeleted(uplinkUid);
     }
 
     /// <summary>
