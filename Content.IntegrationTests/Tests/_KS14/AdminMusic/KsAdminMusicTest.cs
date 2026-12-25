@@ -5,10 +5,12 @@ using Content.Client._KS14.AdminMusic;
 using Content.Client._KS14.AdminMusic.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Extraction;
 using Content.Shared._KS14.AdminMusic;
 using Robust.Client;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Console;
 using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.Shared.Utility;
@@ -52,6 +54,21 @@ public sealed class KsAdminMusicTest : GameTest
 
     private static T Named<T>(KsAdminMusicPopup popup, string name) where T : Control
         => popup.FindControl<T>(name);
+
+    [Test]
+    public async Task AVolumeThatIsNoNumberIsRefused()
+    {
+        // A shell of its own: the pair's fails the test on any error the command writes.
+        var shell = new KsRaidAdminCommandsTest.RecordingShell(Server.ResolveDependency<IConsoleHost>(), null);
+        string[] args = [Track, "NaN"];
+        await Server.WaitPost(() => shell.ConsoleHost.AvailableCommands["playadminmusic"].Execute(shell, string.Empty, args));
+
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(shell.Lines.Any(line => line.Error), "the command should say why");
+            Assert.That(Server.ResolveDependency<ServerAdminMusicManager>().ActiveEntries, Is.Empty);
+        }));
+    }
 
     [Test]
     public async Task VolumeIsGainAndSurvivesMutingAndANewScreen()
