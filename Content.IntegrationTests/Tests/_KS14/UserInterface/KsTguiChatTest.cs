@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
+using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Chat;
 using Content.Client.UserInterface.Screens;
 using Content.Client.UserInterface.Systems.Chat;
@@ -11,8 +12,10 @@ using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Chat;
+using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.Localization;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
@@ -392,5 +395,107 @@ public sealed class KsTguiChatTest : GameTest
             Assert.That(box.KsSay.Text, Is.EqualTo("hi"), "focus from a click drops nothing");
             box.Dispose();
         });
+    }
+
+    /// <summary>
+    ///     The size setting reaches the sizes the server writes into a line, and the output's own font, which is what line
+    ///         heights are measured with; otherwise only the name grew and lines were drawn over each other (#658).
+    /// </summary>
+    [Test]
+    public async Task TheFontSizeSettingScalesTheMessageAndItsLineHeight()
+    {
+        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, true);
+
+        const string name = "ks tgui sized";
+        var wrapped = $"[bold]{name}[/bold] says, [font=\"Default\" size=12]\"text\"[/font] [font size=11]aside[/font]";
+
+        var configurationManager = Client.Resolve<IConfigurationManager>();
+        var originalSize = configurationManager.GetCVar(KsCCVars.TguiChatFontSize);
+        ChatUIController controller = default!;
+        ChatBox box = default!;
+        ChatBox otherBox = default!;
+        await Client.WaitPost(() =>
+        {
+            // Set on the game thread, as a player would: the boxes redraw as it changes.
+            configurationManager.SetCVar(KsCCVars.TguiChatFontSize, 13);
+            var ui = Client.Resolve<IUserInterfaceManager>();
+            controller = ui.GetUIController<ChatUIController>();
+            box = AddBox(ui.WindowRoot);
+            otherBox = AddBox(ui.WindowRoot);
+            foreach (var each in new[] { box, otherBox })
+            {
+                each.KsSetTguiMode(true);
+                each.SetSize = new Vector2(600f, 200f);
+            }
+
+            for (var count = 0; count < 20; count++)
+            {
+                var message = new ChatMessage(ChatChannel.Local, name, wrapped, default, null) { MessageId = _messageId++ };
+                controller.ProcessChatMessage(message, speechBubble: false);
+            }
+        });
+        await Pair.RunTicksSync(5);
+
+        var smallHeight = 0f;
+        var smallContent = 0f;
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(WrittenSizes(box, name), Is.EqualTo(new long[] { 13, 13, 12 }), "outer, speech, aside at 13");
+            smallHeight = OutputFont(box).GetHeight(1f);
+            smallContent = ContentHeight(box);
+        });
+
+        await Client.WaitPost(() => configurationManager.SetCVar(KsCCVars.TguiChatFontSize, 26));
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var expectedHeight = Client.Resolve<KsTguiFonts>().GetFont(26).GetHeight(1f);
+            var height = OutputFont(box).GetHeight(1f);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(WrittenSizes(box, name), Is.EqualTo(new long[] { 26, 26, 24 }), "the server's sizes follow the setting");
+                Assert.That(height, Is.GreaterThan(smallHeight).And.GreaterThanOrEqualTo(expectedHeight), "the output's font follows");
+                // Twice the size: well over half as tall again, whatever the rounding.
+                Assert.That(ContentHeight(box), Is.GreaterThan(smallContent * 1.5f), "lines are not measured at the new size");
+
+                Assert.That(WrittenSizes(otherBox, name), Is.EqualTo(new long[] { 26, 26, 24 }), "the other box changed too");
+                Assert.That(OutputFont(otherBox).GetHeight(1f), Is.EqualTo(height), "the other box's font changed too");
+            }
+
+            box.Orphan();
+            otherBox.Orphan();
+            configurationManager.SetCVar(KsCCVars.TguiChatFontSize, originalSize);
+        });
+    }
+
+    private static long[] WrittenSizes(ChatBox box, string name)
+    {
+        for (var index = box.KsEntryCount - 1; index >= 0; index--)
+        {
+            var message = box.KsOutput.GetMessage(index);
+            if (!message.ToString().Contains(name))
+                continue;
+
+            return message.Nodes
+                .Where(node => node.Name == "font" && !node.Closing)
+                .Select(node => node.Attributes["size"].LongValue!.Value)
+                .ToArray();
+        }
+
+        Assert.Fail($"no line with {name}");
+        return [];
+    }
+
+    private static Font OutputFont(ChatBox box)
+    {
+        Assert.That(box.KsOutput.TryGetStyleProperty<Font>("font", out var font), Is.True, "the output has no font");
+        return font!;
+    }
+
+    private static float ContentHeight(ChatBox box)
+    {
+        return box.KsOutput.Children.OfType<VScrollBar>().Single().MaxValue;
     }
 }

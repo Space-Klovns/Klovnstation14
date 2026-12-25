@@ -50,7 +50,7 @@
   id: PlatingDamaged
   parent: BasePlating
   name: tiles-plating
-  sprite: /Textures/Tiles/plating_damaged.png # KS14 TODO: MAKE DAMAGED VERSION
+  sprite: /Textures/_KS14/Tiles/Tg/plating_damaged.png # KS14: /Textures/Tiles/plating_damaged.png -> tg version
   variants: 3
   placementVariants:
   - 1.0

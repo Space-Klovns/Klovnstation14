@@ -498,7 +498,7 @@ public abstract partial class SharedAtmosphereSystem
     /// </summary>
     public float MolesToEqualizePressure(GasMixture gasMixture1, GasMixture gasMixture2)
     {
-        return gasMixture1.TotalMoles * FractionToEqualizePressure(gasMixture1, gasMixture2);
+        return gasMixture1.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */ * FractionToEqualizePressure(gasMixture1, gasMixture2);
     }
 
     /// <summary>
@@ -596,10 +596,10 @@ public abstract partial class SharedAtmosphereSystem
         }
 
         // Establish the dimensionless ratios.
-        var volumeRatio = gasMixture2.Volume / gasMixture1.Volume;
-        var molesRatio = gasMixture2.TransferMoles / gasMixture1.TransferMoles /* KS14: TotalMoles -> TransferMoles, which counts the vapor that Pressure does */;
+        var volumeRatio = gasMixture2.FreeVolume / gasMixture1.FreeVolume /* KS14: Volume -> FreeVolume, what Pressure divides by */;
+        var molesRatio = gasMixture2.KsGasAndVaporMoles / gasMixture1.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, which Pressure counts; liquid makes none */;
         var temperatureRatio = gasMixture2.Temperature / gasMixture1.Temperature;
-        var heatCapacityRatio = GetHeatCapacity(gasMixture2) / GetHeatCapacity(gasMixture1);
+        var heatCapacityRatio = GetHeatCapacity(gasMixture2) / KsGetCompressibleHeatCapacity(gasMixture1, applyScaling: true) /* KS14: GetHeatCapacity -> what flows, whose liquid stays behind */;
 
         // The quadratic equation is solved for the transfer fraction.
         var quadraticA = 1 + volumeRatio;
@@ -631,7 +631,7 @@ public abstract partial class SharedAtmosphereSystem
     public static float FractionToMaxPressure(GasMixture mix1, GasMixture mix2, float targetPressure)
     {
         var molesToTransfer = MolesToMaxPressure(mix1, mix2, targetPressure);
-        return molesToTransfer / mix1.TotalMoles;
+        return molesToTransfer / mix1.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, the vapor moves with the gas */;
     }
 
     /// <summary>
@@ -690,7 +690,7 @@ public abstract partial class SharedAtmosphereSystem
          */
 
         var delta = targetPressure - mix2.Pressure;
-        var requiredMoles = (delta * mix2.Volume) / (mix1.Temperature * Atmospherics.R);
+        var requiredMoles = (delta * mix2.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */) / (mix1.Temperature * Atmospherics.R);
 
         // Return the fraction of moles to transfer.
         return requiredMoles;
@@ -706,7 +706,7 @@ public abstract partial class SharedAtmosphereSystem
     public static float MolesToPressureThreshold(GasMixture gasMixture, float targetPressure)
     {
         // Kid named PV = nRT.
-        return gasMixture.TotalMoles -
-               targetPressure * gasMixture.Volume / (Atmospherics.R * gasMixture.Temperature);
+        return gasMixture.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */ -
+               targetPressure * gasMixture.FreeVolume /* KS14: Volume -> FreeVolume */ / (Atmospherics.R * gasMixture.Temperature);
     }
 }

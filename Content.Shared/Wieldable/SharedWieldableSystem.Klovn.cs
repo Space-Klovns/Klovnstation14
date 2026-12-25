@@ -1,4 +1,7 @@
+using Content.Shared._KS14.Weapons.Ranged;
 using Content.Shared.Hands.Components;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Wieldable.Components;
 
 namespace Content.Shared.Wieldable;
@@ -23,4 +26,18 @@ public abstract partial class SharedWieldableSystem
 
     public void KsSetWieldedUnsafe(Entity<WieldableComponent> entity, bool wielded)
         => SetWielded(entity, wielded);
+
+    /// <summary>
+    ///     Adds the difference between the gun's own spread and its one-handed one, so that it adds up with whatever else
+    ///         modifies the gun in any order.
+    /// </summary>
+    private static void KsAddOneHandedSpread(GunWieldBonusComponent bonusComponent, ref GunRefreshModifiersEvent args)
+    {
+        var gunSpread = KsGunSpread.FromGun(args.Gun.Comp);
+        var oneHandedSpread = gunSpread.OneHanded(bonusComponent, args.Gun.Comp.FireRate);
+        args.MinAngle += oneHandedSpread.Min - gunSpread.Min;
+        args.MaxAngle += oneHandedSpread.Max - gunSpread.Max;
+        args.AngleIncrease += oneHandedSpread.Increase - gunSpread.Increase;
+        args.AngleDecay += oneHandedSpread.Decay - gunSpread.Decay;
+    }
 }

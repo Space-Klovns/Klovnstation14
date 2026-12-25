@@ -1,7 +1,7 @@
 # Text-to-speech
 
 Speech is voiced by an external TTS endpoint. The server asks it for each line and relays the clip to everyone
-who can see the speaker. Players pick their character's voice in the character editor, and can hear it first
+who can see the speaker (see [Who hears a line](#who-hears-a-line)). Players pick their character's voice in the character editor, and can hear it first
 from a preview.
 
 ## Voices
@@ -30,6 +30,18 @@ A voice is a `ttsVoice` prototype (`Resources/Prototypes/_KS14/TTS/voices.yml`):
 - **On spawn.** `TtsSystem` copies the voice onto the body's `TtsVoiceComponent` (`PlayerSpawnCompleteEvent`).
 - **Random voices.** A body with no voice gets a random selectable one the first time it speaks. The same happens to
   a body whose voice a prototype reload has since removed.
+
+## Who hears a line
+
+- **Speech** is voiced for everyone who can see the speaker.
+- **Whispers**, which include headset radio speech, are voiced only for those the chat shows the words to when the
+  line is said (`ChatSystem.KsGetClearWhisperListeners`): players within `WhisperClearRange` of the speaker, in person
+  or through a camera or AI eye, and observers near enough to have the speaker in view.
+- **Exotic languages** aren't voiced at all.
+- **Lines with a sound of their own** aren't voiced. Before voicing, `TtsSystem` raises `KsCanVoiceSpeechEvent` on
+  the speaker, and whatever supplies the other sound cancels it. An NPC does so for the lines its recorded speaker has
+  a clip of: whatever says such a line holds `NpcVoiceSystem.ExpectRecording` across it, as `SpeakLine` does. Its
+  lines without a clip are voiced as usual.
 
 ## The endpoint
 
@@ -84,7 +96,7 @@ lives in the lobby and the net message has to be registered before anyone connec
 - **Once.** The server bakes one clip per selectable voice, the first time TTS is on. It asks one voice at a time,
   so as not to bury the endpoint.
 - **On failure.** It stops at the first failure and tries again after a minute. That's one warning per attempt, not
-  one per voice.
+  one per voice. Voices that failed are tried last, so one the endpoint can't say doesn't hold back the others.
 - **On a prototype reload.** Previews for voices that were removed, made unselectable, or pointed at a different
   `voice` are dropped, and clients get the full set again. Missing voices are then baked.
 
@@ -117,7 +129,8 @@ The button updates live while the editor is open.
 ## Rate limit and length
 
 - **Cooldown.** A speaker's lines go unvoiced for 0.5 s plus 21 ms per character after each voiced line
-  (`TtsVoiceComponent.CooldownEnd`).
+  (`TtsVoiceComponent.CooldownEnd`). It doesn't run while the speaker is paused. A line that isn't voiced costs none.
+- **Cache.** Synthesised clips are kept until the round restarts.
 - **Length.** Lines are cut to their first 50 characters.
 
 Both of these were broken before this work:
@@ -149,6 +162,10 @@ All in `Content.IntegrationTests/Tests/_KS14/TTS/`:
   - the voice applied on spawn;
   - random voices only ever being selectable ones.
 - **`KsTtsSpeechTests`**
-  - the cooldown;
+  - the cooldown, and its pause;
   - truncation;
+  - who hears a whisper;
+  - lines with a recorded clip going unvoiced;
+  - the cache ending with the round;
+  - no clip outliving a disconnect;
   - clients playing clips in all three modes.

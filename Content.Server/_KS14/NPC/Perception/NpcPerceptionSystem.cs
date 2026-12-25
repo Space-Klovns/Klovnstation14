@@ -116,7 +116,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
     internal void HoldUpdates(EntityUid uid)
     {
         if (_perceptionQuery.TryComp(uid, out var perceptionComponent))
-            perceptionComponent.NextUpdate = TimeSpan.MaxValue;
+            perceptionComponent.NextUpdate = TimeSpan.FromDays(365); // Not MaxValue: unpausing adds to it.
     }
 
     /// <summary>

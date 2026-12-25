@@ -49,8 +49,7 @@ public sealed partial class OreVentSystem : EntitySystem
 
         if (entity.Comp.Tapped)
         {
-            _popupSystem.PopupPredicted(
-                KsPopupMessage.Create("ks-specific-orevent-alreadytapped"), entity, args.User, Filter.PvsExcept(args.User), true);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("ks-specific-orevent-alreadytapped"), entity);
 
             return;
         }
@@ -60,8 +59,8 @@ public sealed partial class OreVentSystem : EntitySystem
 
         if (entity.Comp.BeingTapped)
         {
-            _popupSystem.PopupPredicted(
-                KsPopupMessage.Create("ks-specific-orevent-whatareyoudoing"), entity, args.User, Filter.PvsExcept(args.User), true, type: PopupType.SmallCaution);
+            _popupSystem.PopupEntity(
+                KsPopupMessage.Create("ks-specific-orevent-whatareyoudoing"), entity, type: PopupType.SmallCaution);
 
             return;
         }

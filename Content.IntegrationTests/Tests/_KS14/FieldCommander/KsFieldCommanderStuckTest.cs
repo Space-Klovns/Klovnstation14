@@ -7,6 +7,7 @@ using Content.Server._KS14.Dissolve;
 using Content.Server._KS14.FieldCommander;
 using Content.Server._KS14.NPC.PlayDead;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
@@ -732,8 +733,9 @@ public sealed class KsFieldCommanderStuckTest : GameTest
                     break;
                 case StillReason.HoldingForAHunt:
                     var tacticsSystem = SEntMan.System<NpcSquadTacticsSystem>();
+                    var orderSystem = SEntMan.System<NpcSquadOrderSystem>();
                     tacticsSystem.UpdatesPaused = true; // undone at round restart; the pair is dirty
-                    tacticsSystem.IssueOrder(unitUid, NpcOrderKind.Stage, BoxCentre(testMap));
+                    orderSystem.IssueOrder(unitUid, NpcOrderKind.Stage, BoxCentre(testMap));
                     break;
                 case StillReason.PlayingDead:
                     var playDeadSystem = SEntMan.System<NpcPlayDeadSystem>();

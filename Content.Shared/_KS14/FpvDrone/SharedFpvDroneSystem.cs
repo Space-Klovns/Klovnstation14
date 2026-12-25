@@ -183,15 +183,18 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, true);
 
         _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, true);
-        OnDroneDisabled(args.ControllerEntity.Owner);
+        DisconnectFeed(args.ControllerEntity.Owner);
         UpdateFpvSurveillance(entity);
     }
 
     // Does nothing on client
     protected virtual void UpdateFpvSurveillance(Entity<FpvDroneComponent> entity) { }
 
-    // Does nothing on client
-    protected virtual void OnDroneDisabled(EntityUid uid) { }
+    /// <summary>
+    ///     Takes whatever picture <paramref name="controllerUid"/>, the drone's controller, shows off it. Does nothing on
+    ///         the client.
+    /// </summary>
+    protected virtual void DisconnectFeed(EntityUid controllerUid) { }
 
     [SubscribeLocalEvent]
     private void OnFpvControlEnded(Entity<FpvDroneComponent> entity, ref RemoteDroneControlEndedEvent args)
@@ -226,6 +229,6 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, false);
 
         _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, false);
-        OnDroneDisabled(entity);
+        DisconnectFeed(args.ControllerEntity.Owner);
     }
 }

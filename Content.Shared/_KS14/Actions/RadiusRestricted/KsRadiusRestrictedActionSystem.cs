@@ -24,7 +24,7 @@ public sealed partial class KsRadiusRestrictedActionSystem : EntitySystem
             return;
 
         args.Cancelled = true;
-        _popup.PopupClient(KsPopupMessage.Create(entity.Comp.Popup), args.User, args.User, PopupType.MediumCaution);
+        _popup.PopupEntity(KsPopupMessage.Create(entity.Comp.Popup), args.User, args.User, PopupType.MediumCaution);
     }
 
     private bool FoundInRange(Entity<KsRadiusRestrictedActionComponent> entity, EntityUid userUid)

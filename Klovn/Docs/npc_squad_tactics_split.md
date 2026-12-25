@@ -6,11 +6,27 @@ have to repeat the review.
 
 ## Status
 
-- **Done:** the low-risk first part: eight method extractions inside the existing files (S1-S8 in the review), and
-  the tuning constants and squad-size limits that were written into the code moved into `NpcSquadTacticsSettings`
-  as fields, with the old values as defaults.
-- **Not done, described here:** splitting the class into systems (M1-M9 below). Tracked in
+- **Done:**
+  - The low-risk first part: eight method extractions inside the existing files (S1-S8 in the review), and the tuning
+    constants and squad-size limits that were written into the code moved into `NpcSquadTacticsSettings` as fields, with
+    the old values as defaults.
+  - M8: the settings are partial files by region.
+  - M1: `Orders/NpcSquadOrderSystem` holds the orders. The tactics system still reads `NpcOrderComponent` through its own
+    query where it wants the component.
+  - M2: `NpcSquadGroup` is handed down from `UpdateGroup`, and the `_members`, `_recovering` and `_groupSight` fields are
+    gone.
+- **Not done, described here:** M3-M7 and M9, so steps 4 to 10 of the step order. Tracked in
   [#550](https://github.com/Space-Klovns/Klovnstation14/issues/550).
+
+What M2 left on purpose, for whoever does the next moves:
+
+- A method takes the group if it needs the members, the recovering or the sight cache, or two or more of the issuer,
+  leader, settings and time. One that needs only the time or only the settings takes just that.
+- `settings` stays a parameter beside the group where the caller passes others: a plan's (`TryMakePlan` and everything it
+  asks goes by `plan.Hunt.Settings`), a charge's, or a carrier's own (`GetBreachSettings`). These are not the group's once
+  the leader has changed.
+- `leaderUid` stays a parameter beside the group from `UpdateStage` and `UpdateEntry` down to `GetWalker`: a plan's steps
+  pass null there, so the first member stands for the group rather than the leader.
 
 Line numbers below are those of the review, taken before the first part was done. Find things by method name.
 

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Fluidmos;
+using Robust.Shared.Utility;
 
 namespace Content.Shared.Atmos;
 
@@ -108,19 +109,48 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
+    ///     Takes <paramref name="moles"/> of gas and unlinked vapor, and the same share of the liquid, as gas flowing along a pipe sweeps its
+    ///         liquid with it. For flows worked out from pressures, which only gas and vapor make.
+    /// </summary>
+    /// <remarks>
+    ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
+    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid.
+    /// </remarks>
+    public GasMixture KsRemoveGasShare(float moles)
+    {
+        var gasAndVaporMoles = KsGasAndVaporMoles;
+        return gasAndVaporMoles > 0f ? RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f)) : Remove(moles);
+    }
+
+    /// <summary>
     ///     Gives this mixture's fluid back to <paramref name="origin"/>, for draws that must take gas only (gas
     ///         grenades), and leaves this mixture unable to hold fluid.
     /// </summary>
     public void ReturnFluidTo(GasMixture origin)
     {
-        if (Fluid is { } fluid && !fluid.IsEmpty)
-        {
-            origin.Fluid ??= new KsFluidMixture(fluid.Count);
-            origin.Fluid.Add(fluid);
-        }
+        var returned = origin.KsTryAddFluid(Fluid);
+        DebugTools.Assert(returned, "Fluid returned to a mixture that cannot hold it, which it cannot have come from.");
 
         Fluid = null;
         FluidCapable = false;
+    }
+
+    /// <summary>
+    ///     Adds <paramref name="fraction"/> of every phase of <paramref name="fluid"/>, which is not modified. The caller
+    ///         merges the temperature.
+    /// </summary>
+    /// <returns>False if there was fluid to add and this mixture cannot hold any, in which case nothing changed.</returns>
+    public bool KsTryAddFluid(KsFluidMixture? fluid, float fraction = 1f)
+    {
+        if (fluid is not { IsEmpty: false })
+            return true;
+
+        if (!FluidCapable)
+            return false;
+
+        Fluid ??= new KsFluidMixture(fluid.Count);
+        Fluid.Add(fluid, fraction);
+        return true;
     }
 
     /// <summary>

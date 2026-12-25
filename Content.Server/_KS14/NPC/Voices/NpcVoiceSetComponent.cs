@@ -42,6 +42,13 @@ public sealed partial class NpcVoiceSetComponent : Component
     public float Pitch = 1f;
 
     /// <summary>
+    ///     Set only while the NPC is saying a line its <see cref="Speaker"/> has a clip of, so that nothing else voices
+    ///         it. See <see cref="NpcVoiceSystem.ExpectRecording"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly), Access(typeof(NpcVoiceSystem), typeof(NpcVoiceSystem.RecordedLineScope))]
+    public bool SayingRecordedLine;
+
+    /// <summary>
     ///     Until when each callout is held back for this NPC, by <see cref="NpcCallout"/>: it says one no more often than
     ///         the caller asks.
     /// </summary>

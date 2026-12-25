@@ -70,7 +70,7 @@ public sealed class KsRaidDecoherenceTest : GameTest
 
     private EntityCoordinates Inside()
     {
-        Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(_mapUid, out var coordinates), Is.True, "precondition: the raid has an insertion tile");
+        Assert.That(Server.System<KsRaidMapQuerySystem>().TryPickInsertionTile(_mapUid, out var coordinates), Is.True, "precondition: the raid has an insertion tile");
         return coordinates;
     }
 

@@ -60,4 +60,36 @@ public sealed class KsSupplyPodDepartTest : GameTest
             Assert.That(SEntMan.GetComponent<ActiveSupplyPodComponent>(returningUid).Ascending, Is.False, "control: it should be on its way back down");
         });
     }
+
+    /// <summary>
+    ///     A pod has no fall sound ahead of it while it climbs, and unpausing shifts its end times by the length of the
+    ///         pause: it must survive that with its arrival put off.
+    /// </summary>
+    [Test]
+    public async Task AClimbingPodSurvivesAPauseAndArrivesLater()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var supplyPodSystem = Server.System<SupplyPodSystem>();
+        var mapSystem = Server.System<SharedMapSystem>();
+
+        EntityUid podUid = default;
+        TimeSpan finishTime = default;
+        await Server.WaitPost(() =>
+        {
+            podUid = supplyPodSystem.SpawnUnlaunchedPod(_pod, testMap.GridCoords);
+            Assert.That(supplyPodSystem.TryLaunchPod(podUid), Is.True);
+            finishTime = SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid).LaunchFinishTime;
+            mapSystem.SetPaused(testMap.MapId, true);
+        });
+
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            mapSystem.SetPaused(testMap.MapId, false);
+            var activeComponent = SEntMan.GetComponent<ActiveSupplyPodComponent>(podUid);
+            Assert.That(activeComponent.Ascending, Is.True);
+            Assert.That(activeComponent.LaunchFinishTime, Is.GreaterThan(finishTime), "the pause should put the pod's arrival off");
+        });
+    }
 }

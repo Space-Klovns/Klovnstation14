@@ -410,7 +410,7 @@ public sealed class KsOperativeEncounterTest : GameTest
                     var htn = entManager.GetComponent<HTNComponent>(mobUid);
                     var plan = htn.Plan;
                     var state = perceptionSystem.TryGetContact(mobUid, hostileUid, out var c) ? c.State.ToString() : "none";
-                    var order = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.NpcOrderComponent>(mobUid, out var orderComponent) && orderComponent.Order is { } o ? o.Kind.ToString() : "-";
+                    var order = entManager.TryGetComponent<Content.Server._KS14.NPC.Squad.Tactics.Orders.NpcOrderComponent>(mobUid, out var orderComponent) && orderComponent.Order is { } o ? o.Kind.ToString() : "-";
                     var steering = entManager.TryGetComponent<Content.Server.NPC.Components.NPCSteeringComponent>(mobUid, out var steeringComponent)
                         ? $"{steeringComponent.Status} path={steeringComponent.CurrentPath.Count} to={steeringComponent.Coordinates.Position:0.0}"
                         : "no steering";

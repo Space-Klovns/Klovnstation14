@@ -336,7 +336,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
 
         comp.Melted = true;
         var MeltdownBadness = 0f;
-        comp.AirContents ??= new();
+        comp.AirContents ??= new() { FluidCapable = true /* KS14: added */ };
 
         for (var x = 0; x < _gridWidth; x++)
         {
@@ -478,7 +478,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
         {
             reactor.AirContents = inGas.RemoveVolume(Math.Min(reactor.ReactorVesselGasVolume * _atmosphereSystem.PumpSpeedup() * args.dt, inGas.Volume));
 
-            if (reactor.AirContents != null && reactor.AirContents.TotalMoles < 1)
+            if (reactor.AirContents != null && reactor.AirContents.TransferMoles /* KS14: TotalMoles -> TransferMoles, liquid coolant is worth holding on to */ < 1)
             {
                 if (ProcessedGas != null)
                 {
@@ -488,7 +488,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
                 else
                 {
                     ProcessedGas = reactor.AirContents;
-                    reactor.AirContents.Clear();
+                    reactor.AirContents = null; // KS14: AirContents.Clear() -> null, which cleared what was just handed over
                 }
             }
         }
@@ -666,7 +666,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
     {
         // KS14 start: the change is client-sent (infinity survives deserialisation), so cap it to the biggest step the UI offers
         var change = Math.Clamp(args.Change, -MaxControlRodStep, MaxControlRodStep);
-        ent.Comp.ControlRodInsertion = Math.Clamp(ent.Comp.ControlRodInsertion + change, 0, 2);
+        KsSetControlRodInsertion(ent, ent.Comp.ControlRodInsertion + change);
 
         _adminLog.Add(LogType.AtmosVolumeChanged, LogImpact.Medium,
             $"{ToPrettyString(args.Actor):actor} changed the control rod insertion of {ToPrettyString(ent):target} by {change} to {ent.Comp.ControlRodInsertion}");

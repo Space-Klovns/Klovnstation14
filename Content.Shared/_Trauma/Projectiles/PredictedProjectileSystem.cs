@@ -83,10 +83,17 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         SubscribeLocalEvent<ProjectileComponent, ComponentStartup>(KsOnProjectileStartup);
         SubscribeLocalEvent<ProjectileComponent, MapInitEvent>(KsOnProjectileMapInit);
         SubscribeLocalEvent<ProjectileComponent, _KS14.RayCollision.KsRayCollisionEvent>(KsOnRayCollision);
+        KsInitializeDeferredHits();
         // KS14 end
     }
 
     // KS14 start
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        KsHitDeferred();
+    }
+
     /// <summary>
     ///     Looked ahead of from startup, on a map that is initialised; on one that is not, from its map init
     ///         (<see cref="KsOnProjectileMapInit"/>).
@@ -122,6 +129,9 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         // KS14: already hit, by looking ahead before this step (KsRayCollisionSystem)
         if (_ksRayCollisionSystem.WasSwept(uid, args.OtherEntity))
+            return;
+
+        if (KsTryDeferHit(uid, args.OtherEntity)) // KS14: added, no hit is dealt while a state is applied
             return;
 
         DoHit((uid, component, args.OurBody), args.OtherEntity, args.OtherFixture);
@@ -295,6 +305,11 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
             comp.ProjectileSpent = true;
         }
 
+        // KS14 start: networked, so that a hit this client predicted is undone by the next state and made again
+        if (!keptCopy)
+            Dirty(uid, comp);
+        // KS14 end
+
         // KS14 start: the server's copy's hit is sent to its user; a kept client copy's plays at once, unless that hit already did
         var playImpact = _ksPredictedSpawnSystem.ClaimImpact(uid, target);
         var worldDirection = _physicsSystem.GetMapLinearVelocity(uid, ourBody);
@@ -409,12 +424,15 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
                 continue;
 
             float flatReduction = 0f;
-            float percentileResistCoeff = 0f;
+            float percentileResistCoeff = 1f;
 
             if (modifierSet != null)
             {
                 modifierSet.FlatReductions.TryGetValue(type, out flatReduction);
-                modifierSet.Coefficients.TryGetValue(type, out percentileResistCoeff);
+
+                // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
+                if (modifierSet.Coefficients.TryGetValue(type, out var coefficient))
+                    percentileResistCoeff = coefficient;
             }
 
             float flatPen = 0f;
@@ -431,9 +449,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
             else
                 flatReduction -= flatPen;
 
-            float percentileMultiplier = 1f;
-            if (percentileResistCoeff != 0f)
-                percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
+            float percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
 
             float zeroThreshold = flatReduction > 0f ? flatReduction / baseDamage : 0f;
             float switchThreshold = flatReduction > 0f && percentileMultiplier < 1f

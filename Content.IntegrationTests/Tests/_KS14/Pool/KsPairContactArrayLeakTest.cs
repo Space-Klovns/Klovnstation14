@@ -11,6 +11,8 @@ namespace Content.IntegrationTests.Tests._KS14.Pool;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(TestPair))]
+// Every pair that is cleaned up drops the idle arrays, which another test doing so meanwhile would do to the control.
+[NonParallelizable]
 public sealed class KsPairContactArrayLeakTest
 {
     // Far more contacts than any test has, so that no running pair rents the arrays this puts in the pool.

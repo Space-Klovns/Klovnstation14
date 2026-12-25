@@ -19,6 +19,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     [Dependency] private IAudioManager _audioManager = default!;
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private IBaseClient _client = default!;
+    [Dependency] private ILogManager _logManager = default!;
 
     private ISawmill _sawmill = default!;
 
@@ -33,6 +34,16 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     private bool _muted;
 
     /// <summary>
+    ///     The entries playing or about to. For tests.
+    /// </summary>
+    internal IReadOnlyDictionary<KsAdminMusicEntry, KsAdminMusicEntryData> ActiveEntryData => _activeEntryData;
+
+    /// <summary>
+    ///     How many stopped entries the server still lists. For tests.
+    /// </summary>
+    internal int EndedEntryCount => _endedEntries.Count;
+
+    /// <summary>
     ///     Silences all admin music without stopping it, e.g. during a cinematic.
     /// </summary>
     public bool Muted
@@ -41,20 +52,27 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         set
         {
             _muted = value;
-            foreach (var (entry, data) in _activeEntryData)
+            foreach (var data in _activeEntryData.Values)
             {
-                if (data.AudioSource is { } audioSource)
-                    ApplyVolume(entry, audioSource);
+                ApplyVolume(data);
             }
         }
     }
 
-    private void ApplyVolume(KsAdminMusicEntry entry, IAudioSource audioSource)
+    private void ApplyVolume(KsAdminMusicEntryData data)
     {
-        if (_muted)
-            audioSource.Gain = 0f;
-        else
-            audioSource.Volume = entry.Volume;
+        // Gain, not Volume, which is decibels.
+        if (data.AudioSource is { } audioSource)
+            audioSource.Gain = _muted ? 0f : data.Gain;
+    }
+
+    private void OnPopupVolumeChanged(KsAdminMusicEntry entry, float gain)
+    {
+        if (!_activeEntryData.TryGetValue(entry, out var data))
+            return;
+
+        data.Gain = gain;
+        ApplyVolume(data);
     }
 
     public void Initialise()
@@ -84,7 +102,7 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
     void IPostInjectInit.PostInject()
     {
         // make sure this is the same as server pls
-        _sawmill = Logger.GetSawmill("ks.adminmusic");
+        _sawmill = _logManager.GetSawmill("ks.adminmusic");
     }
 
     private void AddAndPlayEntry(KsAdminMusicEntry entry)
@@ -109,15 +127,15 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         {
             audioSource = _audioManager.CreateAudioSource(audioResource)!;
             audioSource.Global = true;
-            ApplyVolume(entry, audioSource: audioSource);
-
+            audioSource.Gain = _muted ? 0f : entry.Volume; // before it plays, or it starts at full volume
             audioSource.StartPlaying();
         }
 
         audioSource.PlaybackPosition = playbackPosition;
 
-        var entryData = new KsAdminMusicEntryData(audioSource, null, audioResource);
+        var entryData = new KsAdminMusicEntryData(audioSource, null, audioResource, entry.Volume);
         _activeEntryData[entry] = entryData;
+        ApplyVolume(entryData);
 
         if (ContainerControl is { })
             AddToPopupContainer(entry);
@@ -140,14 +158,24 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
 
     private void OnRunLevelChanged(object? sender, RunLevelChangedEventArgs args)
     {
-        if (args.NewLevel != ClientRunLevel.Connected) // well obv ServerTime isn't correct when not fully connected
+        if (args.NewLevel is not (ClientRunLevel.Connected or ClientRunLevel.Initialize))
             return;
 
-        foreach (var entry in _activeEntryData.Keys)
+        var entries = _activeEntryData.Keys.ToList();
+        foreach (var entry in entries)
             RemoveEntry(entry);
+
+        // Initialize is where a disconnect ends: these sources belong to no entity that would be cleaned up with the game.
+        if (args.NewLevel == ClientRunLevel.Initialize)
+            return;
+
+        // The server sends what is playing before the client counts as connected, when ServerTime isn't correct yet, so
+        //      play it again from the right place.
+        foreach (var entry in entries)
+            AddAndPlayEntry(entry);
     }
 
-    private void OnDataUpdate(KsAdminMusicDataMessage message)
+    internal void OnDataUpdate(KsAdminMusicDataMessage message)
     {
         var updatedSet = message.Entries.ToHashSet();
 
@@ -168,12 +196,19 @@ public sealed partial class KsAdminMusicManager : IPostInjectInit
         foreach (var removedEntry in removedEntries)
         {
             RemoveEntry(removedEntry);
-            _endedEntries.Remove(removedEntry);
         }
+
+        // A stopped entry is no longer active, so it is only forgotten once the server drops it.
+        _endedEntries.IntersectWith(updatedSet);
     }
 
-    public sealed class KsAdminMusicEntryData(IAudioSource? audioSource, KsAdminMusicPopup? popup, AudioResource audioResource)
+    public sealed class KsAdminMusicEntryData(IAudioSource? audioSource, KsAdminMusicPopup? popup, AudioResource audioResource, float gain)
     {
+        /// <summary>
+        ///     The listener's volume for this track, as linear gain: the admin's until they move the slider.
+        /// </summary>
+        public float Gain = gain;
+
         public IAudioSource? AudioSource = audioSource;
 
         public KsAdminMusicPopup? Popup = popup;

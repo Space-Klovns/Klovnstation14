@@ -41,7 +41,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-already-in-use"), entity.Owner, args.User);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-already-in-use"), entity.Owner, args.User);
 
             return;
         }
@@ -50,7 +50,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-no-linked-drone"), entity.Owner, args.User);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-no-linked-drone"), entity.Owner, args.User);
 
             return;
         }
@@ -59,7 +59,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-bad-connection"), entity.Owner, args.User, PopupType.SmallCaution);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-bad-connection"), entity.Owner, args.User, PopupType.SmallCaution);
 
             return;
         }
@@ -102,40 +102,44 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         args.Cancel();
     }
 
-    // this might break if this event becomes pure
+    // A controller's port goes to a drone's control port and nowhere else. Only refuses: the sink may still refuse too, so
+    //      both ends are written once the link is there.
     [SubscribeLocalEvent]
     private void OnControllerLinkAttempt(Entity<RemoteDroneControllerComponent> entity, ref LinkAttemptEvent args)
     {
         if (args.SourcePort != entity.Comp.SourcePort.ToString())
             return;
 
-        if (!_droneQuery.TryGetComponent(args.Sink, out var droneComponent))
-        {
+        if (!_droneQuery.TryGetComponent(args.Sink, out var droneComponent) ||
+            args.SinkPort != droneComponent.SinkPort.ToString())
             args.Cancel();
-            return;
-        }
-
-        droneComponent.LinkedControllerUid = args.Source;
-        Dirty(args.Sink, droneComponent);
     }
 
+    /// <summary>
+    ///     A controller has one drone and a drone one controller, the last linked: whatever either was linked to before is
+    ///         unlinked first, its device link with it.
+    /// </summary>
     [SubscribeLocalEvent]
     private void OnControllerLinked(Entity<RemoteDroneControllerComponent> entity, ref NewLinkEvent args)
     {
-        if (args.SourcePort != entity.Comp.SourcePort.ToString())
+        if (args.SourcePort != entity.Comp.SourcePort.ToString() ||
+            !_droneQuery.TryGetComponent(args.Sink, out var droneComponent))
             return;
 
-        // remove earlier link if it exists
-        if (entity.Comp.LinkedDroneUid is { } alreadyLinkedDroneUid)
-            _sharedDeviceLinkSystem.RemoveSinkFromSource(entity.Owner, alreadyLinkedDroneUid);
+        if (entity.Comp.LinkedDroneUid is { } oldDroneUid && oldDroneUid != args.Sink)
+            _sharedDeviceLinkSystem.RemoveSinkFromSource(entity.Owner, oldDroneUid);
+
+        if (droneComponent.LinkedControllerUid is { } oldControllerUid && oldControllerUid != entity.Owner)
+            _sharedDeviceLinkSystem.RemoveSinkFromSource(oldControllerUid, args.Sink);
 
         entity.Comp.LinkedDroneUid = args.Sink;
+        Dirty(entity);
+        droneComponent.LinkedControllerUid = entity.Owner;
+        Dirty(args.Sink, droneComponent);
 
         var linkEvent = new RemoteDroneLinkedEvent(entity, args.Sink);
         RaiseLocalEvent(entity, ref linkEvent);
         RaiseLocalEvent(args.Sink, ref linkEvent);
-
-        Dirty(entity);
     }
 
     [SubscribeLocalEvent]
@@ -144,29 +148,33 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         if (args.Port != entity.Comp.SourcePort.ToString())
             return;
 
-        TryHandleUnlink(entity, args.Sink);
+        Unlink(entity, args.Sink);
     }
 
-    private void TryHandleUnlink(Entity<RemoteDroneControllerComponent> controllerEntity, EntityUid droneUid)
+    /// <summary>
+    ///     Clears each end that names the other, and ends the flight if there was one. Does nothing if neither does: a
+    ///         deleted drone or controller is unlinked by its own shutdown, then again by its device link's.
+    /// </summary>
+    private void Unlink(Entity<RemoteDroneControllerComponent> controllerEntity, EntityUid droneUid)
     {
-        if (_droneQuery.TryGetComponent(droneUid, out var droneComponent))
+        if (_droneQuery.TryGetComponent(droneUid, out var droneComponent) &&
+            droneComponent.LinkedControllerUid == controllerEntity.Owner)
         {
             droneComponent.LinkedControllerUid = null;
-            Dirty(controllerEntity);
+            Dirty(droneUid, droneComponent);
         }
-        else
-        {
-            DebugTools.Assert($"Tried to unlink remote drone controller `{ToPrettyString(controllerEntity.Owner)}` from entity that doesn't have RemoteDroneComponent `{ToPrettyString(droneUid)}`.");
-            Log.Error($"Tried to unlink remote drone controller `{ToPrettyString(controllerEntity.Owner)}` from entity that doesn't have RemoteDroneComponent `{ToPrettyString(droneUid)}`.");
+
+        if (controllerEntity.Comp.LinkedDroneUid != droneUid)
             return;
-        }
 
         var unlinkEvent = new RemoteDroneUnlinkedEvent(controllerEntity, droneUid);
         RaiseLocalEvent(controllerEntity, ref unlinkEvent);
         RaiseLocalEvent(droneUid, ref unlinkEvent);
 
+        // Needs the drone still named.
         TryStopControlling(controllerEntity);
         controllerEntity.Comp.LinkedDroneUid = null;
+        Dirty(controllerEntity);
     }
 
     [SubscribeLocalEvent]
@@ -213,7 +221,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         if (entity.Comp.LinkedDroneUid is not { } linkedDroneUid)
             return;
 
-        TryHandleUnlink(entity, linkedDroneUid);
+        Unlink(entity, linkedDroneUid);
     }
 
     [SubscribeLocalEvent]
@@ -222,13 +230,9 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         if (entity.Comp.LinkedControllerUid is not { } linkedControllerUid)
             return;
 
-        if (TryComp<RemoteDroneControllerComponent>(linkedControllerUid, out var controllerComp))
-            TryHandleUnlink((linkedControllerUid, controllerComp), entity);
-        else
-        {
-            DebugTools.Assert($"Tried to unlink remote drone `{ToPrettyString(entity.Owner)}` from entity that doesn't have RemoteDroneControllerComponent `{ToPrettyString(linkedControllerUid)}`.");
-            Log.Error($"Tried to unlink remote drone `{ToPrettyString(entity.Owner)}` from entity that doesn't have RemoteDroneControllerComponent `{ToPrettyString(linkedControllerUid)}`.");
-        }
+        // Gone or, on a client, never sent to it: nothing to clear there.
+        if (TryComp<RemoteDroneControllerComponent>(linkedControllerUid, out var controllerComponent))
+            Unlink((linkedControllerUid, controllerComponent), entity);
     }
 
     #endregion
@@ -274,7 +278,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
 
         if (AttemptControlDroneWasCancelled(controllerEntity, droneUid.Value, userUid))
         {
-            _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-bad-connection"), controllerEntity.Owner, userUid, PopupType.SmallCaution);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-bad-connection"), controllerEntity.Owner, userUid, PopupType.SmallCaution);
             return false;
         }
 

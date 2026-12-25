@@ -62,21 +62,6 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
     /// </summary>
     private const float TurnRate = 20f;
 
-    private readonly Dictionary<EntityUid, HeldOut> _heldOut = new();
-    private readonly List<EntityUid> _toRemove = new();
-
-    public override void Shutdown()
-    {
-        base.Shutdown();
-
-        foreach (var held in _heldOut.Values)
-        {
-            QueueDel(held.Visual);
-        }
-
-        _heldOut.Clear();
-    }
-
     /// <summary>
     /// Draws the weapon out, or keeps it out and turns it to <paramref name="localPos"/>.
     /// </summary>
@@ -97,17 +82,16 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
         var direction = localPos.ToWorldAngle();
         var linger = TimeSpan.FromSeconds(1f / _melee.GetAttackRate(weapon, user, melee) + LingerBuffer);
 
-        if (_heldOut.TryGetValue(weapon, out var held))
+        if (TryGetHeldOut(weapon, out var heldEntity))
         {
-            if (held.User == user && !held.Fading && Exists(held.Visual))
+            if (heldEntity.Comp.UserUid == user && !heldEntity.Comp.Fading)
             {
-                held.Target = direction;
-                held.Expires = now + linger;
+                heldEntity.Comp.Target = direction;
+                heldEntity.Comp.Expires = now + linger;
                 return true;
             }
 
-            QueueDel(held.Visual);
-            _heldOut.Remove(weapon);
+            QueueDel(heldEntity);
         }
 
         if (!TryComp(user, out TransformComponent? userXform) || userXform.MapID == MapId.Nullspace)
@@ -139,84 +123,90 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
 
         var drawTime = TimeSpan.FromSeconds(drawLength);
 
-        _heldOut[weapon] = new HeldOut
-        {
-            Visual = visual,
-            User = user,
-            Target = direction,
-            Current = direction,
-            Drawn = now + drawTime,
-            Expires = now + (linger > drawTime ? linger : drawTime),
-        };
+        var held = AddComp<KsHeldOutVisualComponent>(visual);
+        held.WeaponUid = weapon;
+        held.UserUid = user;
+        held.Target = direction;
+        held.Current = direction;
+        held.Drawn = now + drawTime;
+        held.Expires = now + (linger > drawTime ? linger : drawTime);
 
         return true;
+    }
+
+    /// <summary>
+    /// The visual of <paramref name="weaponUid"/>, if it is out. There are only ever as many as weapons out at once.
+    /// </summary>
+    private bool TryGetHeldOut(EntityUid weaponUid, out Entity<KsHeldOutVisualComponent> heldEntity)
+    {
+        var enumerator = AllEntityQuery<KsHeldOutVisualComponent>();
+        while (enumerator.MoveNext(out var uid, out var held))
+        {
+            if (held.WeaponUid != weaponUid || EntityManager.IsQueuedForDeletion(uid))
+                continue;
+
+            heldEntity = (uid, held);
+            return true;
+        }
+
+        heldEntity = default;
+        return false;
     }
 
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
 
-        if (_heldOut.Count == 0)
+        var now = _timing.RealTime;
+        var enumerator = AllEntityQuery<KsHeldOutVisualComponent, SpriteComponent>();
+        while (enumerator.MoveNext(out var uid, out var held, out var spriteComponent))
+        {
+            if (!EntityManager.IsQueuedForDeletion(uid))
+                UpdateHeldOut((uid, held, spriteComponent), now, frameTime);
+        }
+    }
+
+    private void UpdateHeldOut(Entity<KsHeldOutVisualComponent, SpriteComponent> visual, TimeSpan now, float frameTime)
+    {
+        var held = visual.Comp1;
+
+        if (held.Fading)
+        {
+            if (now >= held.Expires)
+                QueueDel(visual);
+
+            return;
+        }
+
+        if (!TryComp<MeleeWeaponComponent>(held.WeaponUid, out var melee) || !Exists(held.UserUid))
+        {
+            StartFade(visual, now);
+            return;
+        }
+
+        if (IsLocallyHeldOut(held.UserUid, held.WeaponUid, melee, out var cursorDirection))
+        {
+            held.Target = cursorDirection;
+            held.Current = cursorDirection;
+            held.Expires = TimeSpan.FromSeconds(Math.Max(held.Expires.TotalSeconds, now.TotalSeconds + LingerBuffer));
+        }
+        else
+        {
+            held.Current = Angle.Lerp(held.Current, held.Target, MathF.Min(1f, frameTime * TurnRate));
+        }
+
+        if (now >= held.Expires)
+        {
+            StartFade(visual, now);
+            return;
+        }
+
+        // The draw-out animation owns the pose until it ends.
+        if (now < held.Drawn)
             return;
 
-        var now = _timing.RealTime;
-
-        foreach (var (weapon, held) in _heldOut)
-        {
-            if (!TryComp<SpriteComponent>(held.Visual, out var sprite))
-            {
-                _toRemove.Add(weapon);
-                continue;
-            }
-
-            if (held.Fading)
-            {
-                if (now >= held.Expires)
-                {
-                    QueueDel(held.Visual);
-                    _toRemove.Add(weapon);
-                }
-
-                continue;
-            }
-
-            if (!TryComp<MeleeWeaponComponent>(weapon, out var melee) || !Exists(held.User))
-            {
-                StartFade(held, sprite, now);
-                continue;
-            }
-
-            if (IsLocallyHeldOut(held.User, weapon, melee, out var cursorDirection))
-            {
-                held.Target = cursorDirection;
-                held.Current = cursorDirection;
-                held.Expires = TimeSpan.FromSeconds(Math.Max(held.Expires.TotalSeconds, now.TotalSeconds + LingerBuffer));
-            }
-            else
-            {
-                held.Current = Angle.Lerp(held.Current, held.Target, MathF.Min(1f, frameTime * TurnRate));
-            }
-
-            if (now >= held.Expires)
-            {
-                StartFade(held, sprite, now);
-                continue;
-            }
-
-            // The draw-out animation owns the pose until it ends.
-            if (now < held.Drawn)
-                continue;
-
-            _sprite.SetRotation((held.Visual, sprite), held.Current + melee.WideAnimationRotation);
-            _sprite.SetOffset((held.Visual, sprite), held.Current.RotateVec(new Vector2(0f, -melee.AnimationOffset)));
-        }
-
-        foreach (var weapon in _toRemove)
-        {
-            _heldOut.Remove(weapon);
-        }
-
-        _toRemove.Clear();
+        _sprite.SetRotation((visual, visual.Comp2), held.Current + melee.WideAnimationRotation);
+        _sprite.SetOffset((visual, visual.Comp2), held.Current.RotateVec(new Vector2(0f, -melee.AnimationOffset)));
     }
 
     /// <summary>
@@ -252,13 +242,14 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
         return true;
     }
 
-    private void StartFade(HeldOut held, SpriteComponent sprite, TimeSpan now)
+    private void StartFade(Entity<KsHeldOutVisualComponent, SpriteComponent> visual, TimeSpan now)
     {
-        held.Fading = true;
-        held.Expires = now + TimeSpan.FromSeconds(FadeLength);
+        visual.Comp1.Fading = true;
+        visual.Comp1.Expires = now + TimeSpan.FromSeconds(FadeLength);
 
-        _animation.Stop(held.Visual, DrawAnimationKey);
-        _animation.Play(held.Visual,
+        var color = visual.Comp2.Color;
+        _animation.Stop(visual.Owner, DrawAnimationKey);
+        _animation.Play(visual.Owner,
             new Animation
             {
                 Length = TimeSpan.FromSeconds(FadeLength),
@@ -270,8 +261,8 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
                         Property = nameof(SpriteComponent.Color),
                         KeyFrames =
                         {
-                            new AnimationTrackProperty.KeyFrame(sprite.Color, 0f),
-                            new AnimationTrackProperty.KeyFrame(sprite.Color.WithAlpha(0f), FadeLength),
+                            new AnimationTrackProperty.KeyFrame(color, 0f),
+                            new AnimationTrackProperty.KeyFrame(color.WithAlpha(0f), FadeLength),
                         },
                     },
                 },
@@ -319,33 +310,5 @@ public sealed partial class KsHoldOutMeleeSystem : EntitySystem
                 },
             },
         };
-    }
-
-    private sealed class HeldOut
-    {
-        public EntityUid Visual;
-        public EntityUid User;
-
-        /// <summary>
-        /// Where the latest attack pointed.
-        /// </summary>
-        public Angle Target;
-
-        /// <summary>
-        /// Where the weapon points now, turning towards <see cref="Target"/>.
-        /// </summary>
-        public Angle Current;
-
-        /// <summary>
-        /// When the draw-out animation ends and this system takes over the pose.
-        /// </summary>
-        public TimeSpan Drawn;
-
-        /// <summary>
-        /// When the weapon is put away, or, while fading, when the visual is deleted.
-        /// </summary>
-        public TimeSpan Expires;
-
-        public bool Fading;
     }
 }

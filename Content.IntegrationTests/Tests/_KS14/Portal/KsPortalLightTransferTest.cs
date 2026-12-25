@@ -39,7 +39,7 @@ public sealed class KsPortalLightTransferTest : GameTest
   - type: Occluder
 ";
 
-    private const string PortalProto = "KsViewPortal";
+    private const string PortalProto = "KsViewDoorway";
     private const string LampProto = "KsTestPortalLamp";
     private const string OccluderProto = "KsTestPortalOccluder";
 

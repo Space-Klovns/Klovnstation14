@@ -387,11 +387,11 @@ public sealed class KsRaidSpecialRoomTest : GameTest
             Assert.That(reinforcement.Groups.Values.Where(group => group.Rooms.Contains(room)), Is.Empty, $"seed {seed}: no arrivals into the room");
         }
 
-        var layoutSystem = SEntMan.System<KsRaidLayoutSystem>();
+        var mapQuerySystem = SEntMan.System<KsRaidMapQuerySystem>();
         var mapSystem = SEntMan.System<SharedMapSystem>();
         for (var pick = 0; pick < 20; pick++)
         {
-            if (!layoutSystem.TryPickRelocationTile(raidMap.Owner, out var coordinates))
+            if (!mapQuerySystem.TryPickRelocationTile(raidMap.Owner, out var coordinates))
                 break;
 
             var tile = mapSystem.TileIndicesFor(grid.Owner, grid.Comp, coordinates);

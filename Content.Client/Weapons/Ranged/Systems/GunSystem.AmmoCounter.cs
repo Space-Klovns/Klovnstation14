@@ -16,10 +16,11 @@ public sealed partial class GunSystem
 {
     private void OnAmmoCounterCollect(Entity<AmmoCounterComponent> ent, ref ItemStatusCollectMessage args)
     {
+        KsMakeCounterHolder(ent); // KS14: a gun that switches guns shows a holder, whose control can be replaced
         RefreshControl(ent);
 
         if (ent.Comp.Control != null)
-            args.Controls.Add(ent.Comp.Control);
+            args.Controls.Add(ent.Comp.KsHolder ?? /* KS14: added */ ent.Comp.Control);
     }
 
     /// <summary>
@@ -33,12 +34,13 @@ public sealed partial class GunSystem
         ent.Comp.Control = null;
 
         var ev = new AmmoCounterControlEvent();
-        RaiseLocalEvent(ent, ev, false);
+        RaiseLocalEvent(KsGetSwitchedGunUid(ent) /* KS14: ent -> the selected gun, as UpdateAmmoCount does */, ev, false);
 
         // Fallback to default if none specified
         ev.Control ??= new DefaultStatusControl();
 
         ent.Comp.Control = ev.Control;
+        KsFillCounterHolder(ent); // KS14
         UpdateAmmoCount(ent);
     }
 

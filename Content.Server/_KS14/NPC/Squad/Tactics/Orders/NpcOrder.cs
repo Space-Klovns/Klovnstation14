@@ -1,7 +1,7 @@
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Orders;
 
 /// <summary>
 ///     One order to one member, from <see cref="NpcSquadTacticsSystem"/>. HTN acts on it through
