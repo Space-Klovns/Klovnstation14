@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using Content.Server._KS14.ZLevel.Elevators;
 using Content.Shared._KS14.ZLevel.Elevators;
@@ -156,6 +157,59 @@ public sealed partial class KsZLevelElevatorTest
             var nearEmpty = mapSystem.GetTileRef(landing.Owner, landing.Comp, LandingTiles[0]).Tile.IsEmpty;
             var farEmpty = mapSystem.GetTileRef(landing.Owner, landing.Comp, farTile).Tile.IsEmpty;
             Assert.That(nearEmpty, Is.Not.EqualTo(farEmpty), "the floor it cut in two should have split into two grids");
+        });
+    }
+
+    /// <summary>
+    ///     A lift cut twice before it is stopped, as by two explosions at once, spares every piece that came off it.
+    /// </summary>
+    [Test]
+    public async Task TestALiftSplitTwiceAtOnceSparesEveryPiece()
+    {
+        var shaft = await CreateShaft(2);
+        var elevatorUid = await CreateElevator(shaft, floor: 0);
+        var server = Pair.Server;
+        var entManager = server.EntMan;
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var pieceUids = new List<EntityUid>();
+
+        await server.WaitAssertion(() =>
+        {
+            var tile = mapSystem.GetTileRef(shaft.Landings[0].Owner, shaft.Landings[0].Comp, LandingTiles[0]).Tile;
+            var elevatorGrid = entManager.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(elevatorUid);
+            for (var x = 1; x <= 5; x++)
+                mapSystem.SetTile(elevatorUid, elevatorGrid, new Vector2i(x, 0), tile);
+
+            // Slow enough to still be on its first leg, and nearer the floor it left, when it is cut.
+            var elevatorComponent = entManager.GetComponent<ZLevelElevatorComponent>(elevatorUid);
+            elevatorComponent.TimePerDepth = TimeSpan.FromMinutes(10);
+            Assert.That(entManager.System<ZLevelElevatorSystem>().TryStartAscent((elevatorUid, elevatorComponent)), Is.True);
+
+            // The lift keeps the largest part, the far end, so the pieces from both cuts are within its bounds.
+            mapSystem.SetTile(elevatorUid, elevatorGrid, new Vector2i(1, 0), Tile.Empty);
+            mapSystem.SetTile(elevatorUid, elevatorGrid, new Vector2i(3, 0), Tile.Empty);
+            Assert.That(mapSystem.GetTileRef(elevatorUid, elevatorGrid, new Vector2i(5, 0)).Tile.IsEmpty, Is.False,
+                "precondition: the lift kept the far end");
+
+            var query = entManager.EntityQueryEnumerator<Robust.Shared.Map.Components.MapGridComponent, TransformComponent>();
+            while (query.MoveNext(out var gridUid, out _, out var transformComponent))
+            {
+                if (gridUid != elevatorUid && transformComponent.MapUid == MapOf(entManager, elevatorUid))
+                    pieceUids.Add(gridUid);
+            }
+
+            Assert.That(pieceUids, Has.Count.EqualTo(2), "precondition: each cut took a piece off the lift");
+        });
+        await Pair.RunTicksSync(5);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entManager.HasComponent<ActiveZLevelElevatorComponent>(elevatorUid), Is.False, "a lift cut up should stop");
+            foreach (var pieceUid in pieceUids)
+            {
+                Assert.That(entManager.EntityExists(pieceUid), Is.True, "a piece cut off the lift was destroyed by its landing");
+                Assert.That(MapOf(entManager, pieceUid), Is.EqualTo(shaft.Bottom), "it should have come down with the lift");
+            }
         });
     }
 }

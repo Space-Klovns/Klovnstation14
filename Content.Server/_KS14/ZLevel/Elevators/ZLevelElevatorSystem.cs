@@ -40,14 +40,14 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     private readonly List<EntityUid> _anchoredEntities = [];
 
     /// <summary>
-    ///     Elevators whose grid split, and the grids that came off them, to be stopped on the next update.
+    ///     Elevators whose grid split, to be stopped on the next update.
     /// </summary>
-    private readonly List<(EntityUid ElevatorUid, EntityUid[] PieceUids)> _splitElevators = [];
-    private readonly List<(EntityUid ElevatorUid, EntityUid[] PieceUids)> _drainedSplitElevators = [];
+    private readonly HashSet<EntityUid> _splitElevators = [];
+    private readonly List<EntityUid> _drainedSplitElevators = [];
 
     /// <summary>
-    ///     What just came off the elevator now being stopped. It comes down in the same place, still inside the
-    ///         elevator's bounds, and is not in the way of anything.
+    ///     Everything that came off elevators not stopped yet, however many times each split. It comes down in the
+    ///         same place, still inside the elevator's bounds, and is not in the way of anything.
     /// </summary>
     private readonly HashSet<EntityUid> _splitPieces = [];
 
@@ -300,7 +300,11 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     private void OnGridSplit(ref GridSplitEvent args)
     {
         if (HasComp<ZLevelElevatorComponent>(args.Grid))
-            _splitElevators.Add((args.Grid, args.NewGrids));
+            _splitElevators.Add(args.Grid);
+        else if (!_splitPieces.Contains(args.Grid)) // or a piece in pieces of its own
+            return;
+
+        _splitPieces.UnionWith(args.NewGrids);
     }
 
     /// <inheritdoc/>
@@ -322,14 +326,16 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
         _drainedSplitElevators.AddRange(_splitElevators);
         _splitElevators.Clear();
 
-        foreach (var (elevatorUid, pieceUids) in _drainedSplitElevators)
+        foreach (var elevatorUid in _drainedSplitElevators)
         {
             if (TerminatingOrDeleted(elevatorUid) || !TryComp<ZLevelElevatorComponent>(elevatorUid, out var elevatorComponent))
                 continue;
 
-            _splitPieces.UnionWith(pieceUids);
             StopElevator((elevatorUid, elevatorComponent));
-            _splitPieces.Clear();
         }
+
+        // Those of an elevator split just now are still wanted.
+        if (_splitElevators.Count == 0)
+            _splitPieces.Clear();
     }
 }
