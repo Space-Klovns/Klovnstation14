@@ -4,9 +4,13 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._Trauma.Projectiles;
+using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Destructible;
+using Content.Shared.FixedPoint;
 using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Systems;
 using NUnit.Framework;
@@ -27,6 +31,9 @@ namespace Content.IntegrationTests.Tests._KS14.Projectiles;
 public sealed class KsPenetrationUnmodifiedTargetTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
+
+    private static readonly ProtoId<DamageTypePrototype> StructuralDamage = "Structural";
+    private static readonly ProtoId<DamageTypePrototype> PiercingDamage = "Piercing";
 
     private readonly EntProtoId _target = "KsPenetrationUnmodifiedTargetTestWall";
     private readonly EntProtoId _round = "KsPenetrationUnmodifiedTargetTestRound";
@@ -126,6 +133,36 @@ public sealed class KsPenetrationUnmodifiedTargetTest : GameTest
             Assert.That(penetrated, Is.Not.Null, "the round is there to be read after its hit");
             Assert.That(penetrated!.Value, Is.EqualTo(required).Within(0.01f), "and spends that much of its budget");
             Assert.That(spent, Is.False, "it has budget left and goes on");
+        });
+    }
+
+    /// <summary>
+    ///     Against a modifier set that lets none of one damage type through (a coefficient of zero, as a structure immune to
+    ///         it has), the round is scaled by the types that do get through: that one counts for nothing, rather than
+    ///         as unresisted.
+    /// </summary>
+    [Test]
+    public async Task TypeTheTargetIsImmuneToDoesNotCountTowardsPenetration()
+    {
+        const float required = 50f;
+
+        await Server.WaitAssertion(() =>
+        {
+            var damage = new DamageSpecifier();
+            damage.DamageDict[StructuralDamage] = FixedPoint2.New(100);
+            damage.DamageDict[PiercingDamage] = FixedPoint2.New(100);
+
+            var modifierSet = new DamageModifierSet();
+            modifierSet.Coefficients[StructuralDamage] = 0f;
+
+            var multiplier = SEntMan.System<PredictedProjectileSystem>().CalculateMultiplier(damage, modifierSet, required);
+            var dealt = DamageSpecifier.ApplyModifierSet(damage * multiplier, modifierSet);
+            Assert.That(dealt.GetTotal().Float(), Is.EqualTo(required).Within(0.1f), "the scaled round deals what was asked of it");
+
+            // Immune to all of it: no multiplier gets anything through, and what comes back is still a number.
+            modifierSet.Coefficients[PiercingDamage] = 0f;
+            Assert.That(SEntMan.System<PredictedProjectileSystem>().CalculateMultiplier(damage, modifierSet, required), Is.Zero,
+                "against a target immune to all of it there is nothing to scale by");
         });
     }
 
