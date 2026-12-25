@@ -152,4 +152,38 @@ public sealed partial class KsPlanetWrapTest
         await RunSecondsAsync(2f);
         await server.WaitAssertion(() => Assert.That(PositionOf(held).Y, Is.InRange(Edge - 1f, Edge), "shut again, it holds a walker at the seam"));
     }
+
+    /// <summary>
+    ///     Something that both glows and blocks light gets a copy of each past the edge.
+    /// </summary>
+    [Test]
+    public async Task SomethingLitAndOpaqueIsCopiedAsBoth()
+    {
+        var server = Pair.Server;
+        var client = Pair.Client;
+        var (planet, _, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 6f));
+        await server.WaitPost(() => server.EntMan.SpawnEntity("KsTestWrapLitWall", new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 3f))));
+        await RunSecondsAsync(0.5f);
+
+        await client.WaitAssertion(() =>
+        {
+            var transformSystem = client.System<SharedTransformSystem>();
+            var lights = new List<Vector2>();
+            var occluders = new List<Vector2>();
+            var query = client.EntMan.AllEntityQueryEnumerator<KsPlanetWrapCopyComponent>();
+
+            while (query.MoveNext(out var uid, out _))
+            {
+                if (client.EntMan.TryGetComponent<OccluderComponent>(uid, out var occluder) && occluder.Enabled)
+                    occluders.Add(transformSystem.GetWorldPosition(uid));
+
+                if (client.EntMan.TryGetComponent<Robust.Client.GameObjects.PointLightComponent>(uid, out var light) && light.Enabled)
+                    lights.Add(transformSystem.GetWorldPosition(uid));
+            }
+
+            var past = new[] { new Vector2(0.5f, Edge + 3f) };
+            Assert.That(lights, Is.EqualTo(past), "its light is copied past the far edge");
+            Assert.That(occluders, Is.EqualTo(past), "and so is its shadow");
+        });
+    }
 }
