@@ -66,4 +66,12 @@ public record struct KsTileEffectContext(
     ReagentId? Reagent = null,
     float? FlameTemperature = null,
     TimeSpan? RefreshedWithin = null
-);
+)
+{
+    /// <summary>
+    ///     Units of <see cref="Reagent"/> that earlier runs owe but could not use up, being less than the 0.01u a solution
+    ///         stores. An effect that works at a rate adds what it falls short by, spends it with its next, and zeroes it
+    ///         when it stops. Kept between runs on <see cref="KsTileEffectCarryComponent"/>.
+    /// </summary>
+    public float CarriedUnits;
+}

@@ -25,22 +25,14 @@ public sealed partial class AmmoniaOxygenReaction
         if (MinimumPressure <= 0f)
             return true;
 
-        var moles = KsGasMoles(mixture);
+        var moles = mixture.KsGasAndVaporMoles;
         var freeVolume = mixture.FreeVolume;
         if (holder is TileAtmosphere { Air: { } tileAir } && tileAir != mixture)
         {
-            moles += KsGasMoles(tileAir);
+            moles += tileAir.KsGasAndVaporMoles;
             freeVolume = tileAir.FreeVolume;
         }
 
         return freeVolume > 0f && moles * Atmospherics.R * Atmospherics.T20C / freeVolume >= MinimumPressure;
-    }
-
-    /// <summary>
-    ///     Gas moles, unlinked vapor included.
-    /// </summary>
-    private static float KsGasMoles(GasMixture mixture)
-    {
-        return mixture.TotalMoles + (mixture.Fluid?.VaporMoles ?? 0f);
     }
 }

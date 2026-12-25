@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Atmos;
 using Content.Shared._KS14.Fluidmos;
@@ -28,6 +29,19 @@ public sealed class KsFluidMixtureTests : GameTest
     private static readonly ProtoId<GasPrototype> WaterVaporGas = "WaterVapor";
     private static readonly ProtoId<GasPrototype> AmmoniaGas = "Ammonia";
     private static readonly ProtoId<ReagentPrototype> AmmoniaReagent = "Ammonia";
+
+    private readonly ProtoId<ReagentPrototype> _reloadedReagent = "KsTestReloadedFluid";
+
+    [TestPrototypes]
+    private const string ReloadedReagent = @"
+- type: reagent
+  id: KsTestReloadedFluid
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
+  specificHeat: 2
+  meltingPoint: 100
+";
 
     private const float Tolerance = 0.01f;
 
@@ -137,6 +151,33 @@ public sealed class KsFluidMixtureTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     Joining a net that holds only liquid with one that holds only gas keeps the heat of both: the liquid alone makes
+    ///         the first no empty net, whose temperature the second would replace.
+    /// </summary>
+    [Test]
+    public async Task JoiningANetOfLiquidAloneKeepsItsHeat()
+    {
+        var server = Pair.Server;
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var liquidNet = new GasMixture(200f) { Temperature = 400f, FluidCapable = true, Fluid = new KsFluidMixture() };
+            liquidNet.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), 1000f);
+            var gasNet = new GasMixture(200f) { Temperature = Atmospherics.T20C, FluidCapable = true };
+            gasNet.AdjustMoles(Gas.Nitrogen, 1f);
+            var joined = new GasMixture(400f) { Temperature = Atmospherics.T20C, FluidCapable = true };
+
+            atmosphereSystem.DivideInto(liquidNet, [joined]);
+            atmosphereSystem.DivideInto(gasNet, [joined]);
+
+            Assert.That(atmosphereSystem.GetThermalEnergy(joined),
+                Is.EqualTo(atmosphereSystem.GetThermalEnergy(liquidNet) + atmosphereSystem.GetThermalEnergy(gasNet)).Within(0.1f).Percent,
+                "Joining the nets made or destroyed heat.");
+        });
+    }
+
     [Test]
     public async Task ReagentDataSurvivesTheSolutionBoundary()
     {
@@ -211,6 +252,160 @@ public sealed class KsFluidMixtureTests : GameTest
                 Assert.That(cachedHeatCapacity, Is.EqualTo(fluid.GetHeatCapacity(propertiesSystem)).Within(Tolerance));
             }
         });
+    }
+
+    /// <summary>
+    ///     Reloading a reagent refreshes the heat capacity of the fluid that holds it, and wakes fluid that had settled into
+    ///         its phases.
+    /// </summary>
+    [Test]
+    public async Task ReloadedPropertiesReachExistingFluid()
+    {
+        var server = Pair.Server;
+        var propertiesSystem = server.System<KsFluidmosPropertiesSystem>();
+        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var key = new KsFluidReagentKey(_reloadedReagent, null);
+        const float units = 10f;
+
+        await server.WaitAssertion(() =>
+        {
+            var pipe = new GasMixture(200f) { Temperature = Atmospherics.T20C, FluidCapable = true, Fluid = new KsFluidMixture() };
+            pipe.AdjustMoles(Gas.Nitrogen, 5f);
+            pipe.Fluid.AddLiquid(key, units);
+            for (var i = 0; i < 3; i++)
+                phaseSystem.UpdatePhases(pipe, null);
+
+            Assert.That(pipe.Fluid.PhaseSettled, "The fluid didn't settle, so this proves nothing.");
+            Assert.That(pipe.Fluid.SolidUnits, Is.Zero);
+
+            var old = new KsFluidMixture();
+            old.AddLiquid(key, units);
+            var oldHeatCapacity = old.GetHeatCapacity(propertiesSystem);
+            var merged = old.Clone();
+
+            // Twice the heat capacity, and solid at the pipe's temperature.
+            Reload(ReloadedReagent.Replace("specificHeat: 2", "specificHeat: 4").Replace("meltingPoint: 100", "meltingPoint: 400"));
+            try
+            {
+                var fresh = new KsFluidMixture();
+                fresh.AddLiquid(key, units);
+                fresh.GetHeatCapacity(propertiesSystem);
+                fresh.Add(merged);
+                pipe.Fluid.LastPhaseTime = null; // No time passes between these updates, and a first step assumes some.
+                phaseSystem.UpdatePhases(pipe, null);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(old.GetHeatCapacity(propertiesSystem), Is.EqualTo(2f * oldHeatCapacity).Within(0.1f).Percent,
+                        "The fluid kept its heat capacity from before the reload.");
+                    Assert.That(fresh.GetHeatCapacity(propertiesSystem), Is.EqualTo(4f * oldHeatCapacity).Within(0.1f).Percent,
+                        "A merge summed heat capacities from before and after the reload.");
+                    Assert.That(pipe.Fluid.SolidUnits, Is.GreaterThan(0f), "Settled fluid slept through the reload.");
+                }
+            }
+            finally
+            {
+                Reload(ReloadedReagent);
+            }
+        });
+        return;
+
+        void Reload(string prototypes)
+        {
+            var changes = new Dictionary<Type, HashSet<string>>();
+            server.ProtoMan.LoadString(prototypes, overwrite: true, changed: changes);
+            server.ProtoMan.ResolveResults();
+            server.ProtoMan.ReloadPrototypes(changes);
+        }
+    }
+
+    /// <summary>
+    ///     Draws whose share, or whose leftovers, are too small to exist on their own destroy neither.
+    /// </summary>
+    [TestCase(0.5f)]
+    [TestCase(1.5f)]
+    public void SmallSharesAreNotDestroyed(float minimums)
+    {
+        const int draws = 100;
+        const float drawRatio = 0.001f;
+        var liquid = minimums * KsFluidmos.MinLiquidUnits / drawRatio;
+        var vapor = minimums * KsFluidmos.MinVaporMoles / drawRatio;
+        var ethanolKey = new KsFluidReagentKey(EthanolReagent, null);
+
+        var drawn = new KsFluidMixture();
+        drawn.SetAmount(ethanolKey, new KsFluidAmount(0f, liquid, vapor));
+        var source = drawn.Clone();
+        var taken = new KsFluidMixture();
+        for (var i = 0; i < draws; i++)
+            taken.Add(drawn.RemoveRatio(drawRatio));
+
+        var almostAll = source.RemoveRatio(1f - 0.5f * drawRatio / minimums);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drawn.LiquidUnits + taken.LiquidUnits, Is.EqualTo(liquid).Within(0.1f).Percent, "Small draws destroyed liquid.");
+            Assert.That(drawn.VaporMoles + taken.VaporMoles, Is.EqualTo(vapor).Within(0.1f).Percent, "Small draws destroyed vapor.");
+            Assert.That(almostAll.LiquidUnits, Is.EqualTo(liquid), "The last trace of the liquid didn't go with the rest.");
+            Assert.That(almostAll.VaporMoles, Is.EqualTo(vapor), "The last trace of the vapor didn't go with the rest.");
+            Assert.That(source.IsEmpty, "A mixture drained to a trace isn't empty.");
+        }
+    }
+
+    /// <summary>
+    ///     A net dividing into pipes whose shares are below the minimums gives each its share all the same.
+    /// </summary>
+    [Test]
+    public void ManyWayDivisionConservesTraces()
+    {
+        const int pipes = 10;
+        var net = new KsFluidMixture();
+        net.SetAmount(new KsFluidReagentKey(EthanolReagent, null),
+            new KsFluidAmount(2f * KsFluidmos.MinLiquidUnits, 3f * KsFluidmos.MinLiquidUnits, 4f * KsFluidmos.MinVaporMoles));
+
+        var rejoined = new KsFluidMixture();
+        for (var i = 0; i < pipes; i++)
+        {
+            var pipe = new KsFluidMixture();
+            pipe.Add(net, 1f / pipes);
+            rejoined.Add(pipe);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rejoined.SolidUnits, Is.EqualTo(net.SolidUnits).Within(0.1f).Percent, "Dividing destroyed solid.");
+            Assert.That(rejoined.LiquidUnits, Is.EqualTo(net.LiquidUnits).Within(0.1f).Percent, "Dividing destroyed liquid.");
+            Assert.That(rejoined.VaporMoles, Is.EqualTo(net.VaporMoles).Within(0.1f).Percent, "Dividing destroyed vapor.");
+        }
+    }
+
+    /// <summary>
+    ///     Taking fluid as a solution leaves behind what the solution can't hold, but nothing where only float rounding is
+    ///         left.
+    /// </summary>
+    [Test]
+    public void TakingASolutionLeavesTheTruncatedTrace()
+    {
+        const float whole = 12.34f;
+        const float trace = 0.5f * KsFluidmos.MinLiquidUnits;
+        var waterKey = new KsFluidReagentKey(WaterReagent, null);
+        var traced = new KsFluidMixture();
+        traced.SetAmount(waterKey, new KsFluidAmount(whole + trace, whole + trace, 0f));
+        var dry = new KsFluidMixture();
+        dry.SetAmount(waterKey, new KsFluidAmount(whole, whole, 0f));
+
+        var liquid = traced.TakeLiquidAsSolution(traced.LiquidUnits);
+        var solid = traced.TakeSolidAsSolution();
+        dry.TakeLiquidAsSolution(dry.LiquidUnits);
+        dry.TakeSolidAsSolution();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((float)liquid.Volume, Is.EqualTo(whole).Within(0.0001f));
+            Assert.That(traced.LiquidUnits, Is.EqualTo(trace).Within(1f).Percent, "Taking the liquid destroyed a trace of it.");
+            Assert.That((float)solid.Volume, Is.EqualTo(whole).Within(0.0001f));
+            Assert.That(traced.SolidUnits, Is.EqualTo(trace).Within(1f).Percent, "Taking the solid destroyed a trace of it.");
+            Assert.That(dry.IsEmpty, "A mixture drained of everything isn't empty.");
+        }
     }
 
     [Test]

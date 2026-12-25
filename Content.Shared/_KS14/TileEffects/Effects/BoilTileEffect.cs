@@ -155,15 +155,12 @@ public sealed partial class BoilTileEffect : KsTileEffect
             if (boiled > 0f)
                 solution.Temperature = temperature - boiled * latentHeat / (heatCapacity - boiled * specificHeat);
         }
-        else if (Evaporate && gas is { } evaporatingGas && air != null && properties != null && scale > 0f &&
-                 // A foam blanket over the tile seals the puddle in.
-                 !_foamBlanketSystem.TryGetBlanket(tileRef.GridUid, tileRef.GridIndices, out _))
+
+        // Also above the boiling point, when the solution's excess heat is too little to boil off the least it can lose.
+        if (Evaporate && boiled <= 0f && scale > 0f && gas is { } evaporatingGas && properties != null)
         {
             boiled = EvaporateIntoAir(tileRef, solution, air, evaporatingGas, properties, available, molesPerUnit, scale,
-                heatCapacity, latentHeat, specificHeat);
-
-            if (boiled > 0f)
-                solution.Temperature = temperature - boiled * latentHeat / (heatCapacity - boiled * specificHeat);
+                heatCapacity, latentHeat, specificHeat, ref context.CarriedUnits);
         }
 
         // Then whatever its own heat could not boil, with the latent heat from the air, which keeps the solution's
@@ -183,13 +180,19 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
     /// <summary>
     ///     Evaporates below the boiling point at the Hertz–Knudsen rate, towards saturation of the tile's air, over the
-    ///         puddle's coverage of the tile.
+    ///         puddle's coverage of the tile, and cools the solution by the latent heat it pays.
     /// </summary>
+    /// <remarks>
+    ///     A solution loses no less than 0.01u at a time, which a small puddle takes many steps to evaporate, so what a
+    ///         step falls short by is carried to the next. It is only a debt: until it adds up to 0.01u it stays in the
+    ///         solution, takes no heat and adds no gas. It is dropped when evaporation stops.
+    /// </remarks>
+    /// <param name="carriedUnits">Units owed by earlier steps, updated to what is still owed after this one.</param>
     /// <returns>The units that evaporated.</returns>
     private float EvaporateIntoAir(
         TileRef tileRef,
         Solution solution,
-        GasMixture air,
+        GasMixture? air,
         Gas gas,
         KsFluidReagentProperties properties,
         float available,
@@ -197,9 +200,15 @@ public sealed partial class BoilTileEffect : KsTileEffect
         float seconds,
         float heatCapacity,
         float latentHeat,
-        float specificHeat)
+        float specificHeat,
+        ref float carriedUnits)
     {
-        if (air.Volume <= 0f || air.Temperature <= 0f || molesPerUnit <= 0f)
+        var carriedBefore = carriedUnits;
+        carriedUnits = 0f;
+
+        // A sealed tile has no air to evaporate into, and a foam blanket seals the puddle in.
+        if (air == null || air.Volume <= 0f || air.Temperature <= 0f || molesPerUnit <= 0f ||
+            _foamBlanketSystem.TryGetBlanket(tileRef.GridUid, tileRef.GridIndices, out _))
             return 0f;
 
         var saturationPressure = KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, solution.Temperature);
@@ -213,8 +222,8 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         // Never past saturation of the tile's air.
         var gapMoles = (saturationPressure - partialPressure) * air.Volume / (Atmospherics.R * air.Temperature);
-        var moles = MathF.Min(flux * coverage * seconds, gapMoles);
-        var units = MathF.Min(moles / molesPerUnit, available);
+        var maxUnits = MathF.Min(gapMoles / molesPerUnit, available);
+        var units = MathF.Min(flux * coverage * seconds / molesPerUnit, maxUnits);
 
         // The latent heat comes out of the solution, so no more goes than cools it to the air's dew point, where it would
         //     stop. Unbounded, a small puddle that is mostly this reagent could lose nearly all of it in one long step,
@@ -226,8 +235,63 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         units = MathF.Min(units, excessTemperature * heatCapacity / (latentHeat + excessTemperature * specificHeat));
 
-        return RaiseBoil(tileRef, gas, units, molesPerUnit, properties.SpecificHeat * solution.Temperature,
-            latentEnergyPerUnitFromAir: 0f, Atmospherics.TCMB);
+        // Air no warmer than the dew point has no heat to give for what was carried.
+        var owedUnits = air.Temperature > dewPoint ? MathF.Min(carriedBefore + units, maxUnits) : units;
+        return SpendOwedUnits(tileRef, solution, gas, units, owedUnits, molesPerUnit, heatCapacity, latentHeat, specificHeat,
+            properties.SpecificHeat, dewPoint, ref carriedUnits);
+    }
+
+    /// <summary>
+    ///     Evaporates what a solution can lose of <paramref name="owedUnits"/>, and carries the rest.
+    /// </summary>
+    /// <remarks>
+    ///     The solution pays the latent heat of what this step evaporates, as far as its dew point, and the air pays for
+    ///         what was carried: it would have warmed the puddle back up over the steps that took. A puddle this small
+    ///         could not pay for 0.01u at once without freezing, and has nothing left to pay for its last with.
+    /// </remarks>
+    /// <param name="stepUnits">Units this step evaporates, no more than the solution's own heat can pay for.</param>
+    /// <param name="owedUnits">Those and the units carried from earlier steps.</param>
+    /// <returns>The units that evaporated.</returns>
+    private float SpendOwedUnits(
+        TileRef tileRef,
+        Solution solution,
+        Gas gas,
+        float stepUnits,
+        float owedUnits,
+        float molesPerUnit,
+        float heatCapacity,
+        float latentHeat,
+        float specificHeat,
+        float gasSpecificHeat,
+        float dewPoint,
+        ref float carriedUnits)
+    {
+        var spentUnits = (float)FixedPoint2.New(owedUnits);
+        if (spentUnits <= 0f)
+        {
+            carriedUnits = owedUnits;
+            return 0f;
+        }
+
+        var latentHeatFromSolution = latentHeat;
+        if (spentUnits > stepUnits)
+        {
+            var spareEnergy = MathF.Max(heatCapacity - spentUnits * specificHeat, 0f) * (solution.Temperature - dewPoint);
+            latentHeatFromSolution = MathF.Min(stepUnits * latentHeat, spareEnergy) / spentUnits;
+        }
+
+        var evaporated = RaiseBoil(tileRef, gas, spentUnits, molesPerUnit, gasSpecificHeat * solution.Temperature,
+            latentEnergyPerUnitFromAir: latentHeat - latentHeatFromSolution, dewPoint);
+
+        // What the air could not pay for is not owed.
+        if (evaporated >= spentUnits)
+            carriedUnits = MathF.Max(owedUnits - spentUnits, 0f);
+
+        // Temperature is intensive, so removing the evaporated units afterwards leaves this in place.
+        if (evaporated > 0f && latentHeatFromSolution > 0f)
+            solution.Temperature -= evaporated * latentHeatFromSolution / (heatCapacity - evaporated * specificHeat);
+
+        return evaporated;
     }
 
     /// <summary>

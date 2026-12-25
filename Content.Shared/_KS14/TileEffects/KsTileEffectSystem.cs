@@ -15,6 +15,7 @@ public sealed partial class KsTileEffectSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
 
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
+    [Dependency] private EntityQuery<KsTileEffectCarryComponent> _carryQuery = default!;
 
     public override void Initialize()
     {
@@ -153,6 +154,7 @@ public sealed partial class KsTileEffectSystem : EntitySystem
 
         var anythingHappened = false;
         var context = new KsTileEffectContext(0f, solution, null, FlameTemperature: flameTemperature, RefreshedWithin: refreshedWithin);
+        _carryQuery.TryComp(entity.Owner, out var carryComponent);
 
         for (var i = solution.Contents.Count - 1; i >= 0; i--)
         {
@@ -162,6 +164,8 @@ public sealed partial class KsTileEffectSystem : EntitySystem
             // KS14 - RemovedVolume is per reagent; it was carrying over from the previous reagent otherwise.
             context.RemovedVolume = 0f;
             context.Reagent = reagent;
+            var carriedBefore = carryComponent?.CarriedUnits.GetValueOrDefault(reagent) ?? 0f;
+            context.CarriedUnits = carriedBefore;
 
             foreach (var tileEffect in reagentPrototype.KsTileEffects)
             {
@@ -177,6 +181,9 @@ public sealed partial class KsTileEffectSystem : EntitySystem
                     break;
             }
 
+            if (context.CarriedUnits != carriedBefore)
+                SetCarriedUnits(entity.Owner, ref carryComponent, reagent, context.CarriedUnits);
+
             var removedVolume = context.RemovedVolume;
             if (removedVolume <= 0f)
                 continue;
@@ -184,6 +191,32 @@ public sealed partial class KsTileEffectSystem : EntitySystem
             solution.RemoveReagent(reagent, removedVolume);
         }
 
+        if (carryComponent != null)
+            DropCarriedUnitsOfMissingReagents(carryComponent, solution);
+
         return anythingHappened;
+    }
+
+    private void SetCarriedUnits(EntityUid uid, ref KsTileEffectCarryComponent? carryComponent, ReagentId reagent, float units)
+    {
+        carryComponent ??= EnsureComp<KsTileEffectCarryComponent>(uid);
+
+        if (units > 0f)
+            carryComponent.CarriedUnits[reagent] = units;
+        else
+            carryComponent.CarriedUnits.Remove(reagent);
+    }
+
+    /// <summary>
+    ///     A reagent that has all left the solution (evaporated, frozen, mopped up) owes nothing if more is spilled later.
+    /// </summary>
+    private static void DropCarriedUnitsOfMissingReagents(KsTileEffectCarryComponent carryComponent, Solution solution)
+    {
+        foreach (var reagent in carryComponent.CarriedUnits.Keys)
+        {
+            // Removing while enumerating is safe for a dictionary; adding is not.
+            if (solution.GetReagentQuantity(reagent) <= FixedPoint2.Zero)
+                carryComponent.CarriedUnits.Remove(reagent);
+        }
     }
 }

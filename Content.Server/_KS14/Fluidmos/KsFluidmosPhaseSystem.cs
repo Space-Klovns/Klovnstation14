@@ -99,7 +99,7 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
             fluid = mixture.Fluid = new KsFluidMixture();
         }
         else if (fluid.PhaseSettled &&
-                 !fluid.CompositionChanged &&
+                 !fluid.NeedsPhaseStep(_propertiesSystem) &&
                  MathF.Abs(temperature - fluid.LastTemperature) < SettledTemperature &&
                  MathF.Abs(pressure - fluid.LastPressure) <= SettledPressureFraction * MathF.Max(pressure, 1f))
         {
@@ -179,7 +179,7 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
 
         fluid.LastTemperature = mixture.Temperature;
         fluid.LastPressure = mixture.Pressure;
-        fluid.MarkPhaseStepped();
+        fluid.MarkPhaseStepped(_propertiesSystem);
         fluid.PhaseSettled = MathF.Abs(mixture.Temperature - temperature) < SettledTemperature && unitsMoved < SettledUnits;
     }
 
