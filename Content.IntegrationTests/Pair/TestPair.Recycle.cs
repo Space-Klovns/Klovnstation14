@@ -21,6 +21,7 @@ public sealed partial class TestPair
         await ResetModifiedPreferences();
         await ReleaseLeakedClientSprites(); // KS14: every client sprite otherwise lives as long as the pair
         await ReleaseIdleClientParallelJobs(); // KS14: a pooled job otherwise keeps the last connection's systems
+        await ReleasePooledClientContacts(); // KS14: as above, for a contact in a pooled array
     }
 
     private async Task ResetModifiedPreferences()
