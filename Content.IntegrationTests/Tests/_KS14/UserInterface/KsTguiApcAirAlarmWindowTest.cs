@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -19,6 +20,7 @@ using Content.Shared.Atmos.Piping.Unary.Components;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -171,7 +173,63 @@ public sealed class KsTguiApcAirAlarmWindowTest : GameTest
         }
     }
 
-    private static AirAlarmUIState MakeState()
+    /// <summary>
+    ///     A device the alarm stops listing keeps its section for the grace period, or while its number is being typed, and then
+    ///         goes; one listed again in time keeps the very same section.
+    /// </summary>
+    [Test]
+    public async Task AnUnlinkedDeviceLeavesTheAirAlarmWindow()
+    {
+        KsTguiAirAlarmWindow window = null;
+        KsTguiAirAlarmScrubberSection scrubber = null;
+        KsTguiNumberInput typed = null;
+        await Client.WaitPost(() =>
+        {
+            window = new KsTguiAirAlarmWindow();
+            window.SetAccessEnabled(true);
+            window.OpenCentered();
+            window.UpdateState(MakeState());
+            scrubber = Sections<KsTguiAirAlarmScrubberSection>(window).Single();
+
+            var inputs = new List<KsTguiNumberInput>();
+            CollectInputs(Sections<KsTguiAirAlarmSensorSection>(window).Single(), inputs);
+            typed = inputs[0];
+            typed.BeginDrag(0f);
+            typed.EndDrag(); // a press without a drag starts typing
+            Assert.That(typed.IsEditing, Is.True, "precondition: a threshold is being typed");
+
+            // What a change of the device list sends: nothing, then the ones still linked as they answer.
+            window.UpdateState(MakeState("vent", "scrubber", "sensor"));
+            Assert.That(Sections<KsTguiAirAlarmVentSection>(window), Is.Not.Empty, "A section should not go at once.");
+            window.UpdateState(MakeState("vent", "sensor"));
+        });
+
+        var ticks = (int)Math.Ceiling(window.MissingDeviceGrace.TotalSeconds * Client.ResolveDependency<IGameTiming>().TickRate) + 5;
+        await Pair.RunTicksSync(ticks);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Sections<KsTguiAirAlarmVentSection>(window), Is.Empty, "The unlinked vent should be gone.");
+            Assert.That(Sections<KsTguiAirAlarmScrubberSection>(window).Single(), Is.SameAs(scrubber), "The linked scrubber should keep its section.");
+            Assert.That(Sections<KsTguiAirAlarmSensorSection>(window), Is.Not.Empty, "A section being typed into should wait.");
+            typed.Cancel();
+        });
+        await Pair.RunTicksSync(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(Sections<KsTguiAirAlarmSensorSection>(window), Is.Empty, "Done typing, the unlinked sensor should go.");
+            window.Close();
+        });
+    }
+
+    private static IEnumerable<T> Sections<T>(Control control) where T : Control
+    {
+        return control.Children.SelectMany(child => child is T section ? [section] : Sections<T>(child));
+    }
+
+    /// <param name="unlinked">Addresses left out of the state.</param>
+    private static AirAlarmUIState MakeState(params string[] unlinked)
     {
         var threshold = new AtmosAlarmThreshold
         {
@@ -199,6 +257,7 @@ public sealed class KsTguiApcAirAlarmWindowTest : GameTest
             ("scrubber", new GasVentScrubberData { Enabled = true }),
             ("sensor", sensor),
         };
+        devices.RemoveAll(device => unlinked.Contains(device.Item1));
 
         return new AirAlarmUIState("addr", 3, 101f, 293f, devices, AirAlarmMode.Filtering, AtmosAlarmType.Normal, false, false);
     }
