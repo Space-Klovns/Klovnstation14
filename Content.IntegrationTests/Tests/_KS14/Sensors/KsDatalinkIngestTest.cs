@@ -165,4 +165,71 @@ public sealed class KsDatalinkIngestTest : GameTest
                 "a receiver new to the target was given the position of a sighting past the hop limit");
         });
     }
+
+    /// <summary>
+    ///     A source too old to keep isn't taken in again each time the ally sends it, which would rebuild every open
+    ///         console each tick over a picture that never changes.
+    /// </summary>
+    [Test]
+    public async Task AnAncientSourceIsNotTakenInAgain()
+    {
+        const float retention = 1f;
+        await OverrideCVar(Side.Server, KsCCVars.SensorsSourceRetention, retention);
+
+        var userInterfaceSystem = Server.System<SharedUserInterfaceSystem>();
+        var map = await Pair.CreateTestMap();
+        var targetUid = EntityUid.Invalid;
+        var allyUid = EntityUid.Invalid;
+        var receiverUid = EntityUid.Invalid;
+        var allySensorUid = EntityUid.Invalid;
+        var receiverSensorUid = EntityUid.Invalid;
+        var consoleUid = EntityUid.Invalid;
+
+        await Server.WaitPost(() =>
+        {
+            Server.EntMan.DeleteEntity(map.Grid);
+            targetUid = MakeGrid(map.MapId, new Vector2(0f, 0f));
+            allyUid = MakeGrid(map.MapId, new Vector2(100f, 0f));
+            receiverUid = MakeGrid(map.MapId, new Vector2(0f, 100f));
+
+            allySensorUid = Mount("KsIngestTestSensor", allyUid, 0.5f);
+            Mount("KsIngestTestFirstTx", allyUid, 1.5f);
+
+            receiverSensorUid = Mount("KsIngestTestSensor", receiverUid, 0.5f);
+            Mount("KsIngestTestFirstRx", receiverUid, 1.5f);
+            consoleUid = Mount("KsIngestTestConsole", receiverUid, 2.5f);
+            Server.System<SharedTransformSystem>().AnchorEntity((consoleUid, Server.EntMan.GetComponent<TransformComponent>(consoleUid)));
+            var actorUid = Server.EntMan.SpawnEntity(null, new EntityCoordinates(receiverUid, new Vector2(3.5f, 0.5f)));
+            userInterfaceSystem.OpenUi(consoleUid, ShuttleConsoleUiKey.Key, actorUid);
+        });
+        await Pair.RunTicksSync(60);
+
+        // The receiver's own sensor sees the target last.
+        await Server.WaitPost(() =>
+        {
+            Assert.That(Contacts(receiverUid)[targetUid].Sources.ContainsKey(allySensorUid), "the ally's sighting should have arrived");
+            Server.EntMan.DeleteEntity(allySensorUid);
+        });
+        await Pair.RunTicksSync(30);
+        await Server.WaitPost(() => Server.EntMan.DeleteEntity(receiverSensorUid));
+
+        // Until both are old, the last changes have gone out and the picture is still.
+        await Pair.RunSeconds(retention * 2f + 2f);
+
+        ShuttleBoundUserInterfaceState? before = null;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Contacts(allyUid)[targetUid].Sources.ContainsKey(allySensorUid), "the ally should still hold, and send, its old sighting");
+            Assert.That(Contacts(receiverUid)[targetUid].Sources.ContainsKey(allySensorUid), Is.False, "the old source should have been pruned");
+            Assert.That(userInterfaceSystem.TryGetUiState(consoleUid, ShuttleConsoleUiKey.Key, out before), "the console has no state");
+        });
+
+        await Pair.RunTicksSync(60);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(userInterfaceSystem.TryGetUiState(consoleUid, ShuttleConsoleUiKey.Key, out ShuttleBoundUserInterfaceState? after));
+            Assert.That(ReferenceEquals(before, after), "the console was rebuilt over a picture that never changed");
+        });
+    }
 }

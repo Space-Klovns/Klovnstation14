@@ -764,7 +764,7 @@ public sealed partial class KsSensorSystem : EntitySystem
 
                 heard++;
                 var pool = EnsureComp<KsSensorContactPoolComponent>(rxGrid);
-                Ingest(pool, rxGrid, snapshots[tx.Uid], tx.Comp.HopLimit);
+                Ingest(pool, rxGrid, snapshots[tx.Uid], tx.Comp.HopLimit, curTime);
 
                 // A pure repeater (AnnounceSelf off) withholds its own position from
                 // the network, and its coverage cones would hand that exact position
@@ -953,7 +953,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         }
     }
 
-    private void Ingest(KsSensorContactPoolComponent pool, EntityUid poolGrid, List<KsContactRecord> snapshot, int hopLimit)
+    private void Ingest(KsSensorContactPoolComponent pool, EntityUid poolGrid, List<KsContactRecord> snapshot, int hopLimit, TimeSpan curTime)
     {
         foreach (var incoming in snapshot)
         {
@@ -984,9 +984,17 @@ public sealed partial class KsSensorSystem : EntitySystem
                 IngestKnownIntel(pool, record, incoming);
             }
 
+            // Judged over both sides together: taking in a source that expiry then prunes again would mark the
+            //      pool changed, and rebuild every console, each tick for as long as the ally sends it.
+            var kept = new KeptSources(curTime - _sourceRetention);
+            foreach (var source in record.Sources.Values)
+                kept.Consider(source);
+            foreach (var source in _ingestedSources)
+                kept.Consider(source);
+
             foreach (var source in _ingestedSources)
             {
-                if (UpsertSource(record, source))
+                if (kept.Keeps(source) && UpsertSource(record, source))
                     pool.Changed = true;
             }
 
@@ -1142,12 +1150,58 @@ public sealed partial class KsSensorSystem : EntitySystem
         return record.ConfirmedGoneAt > record.LastSeen;
     }
 
+    /// <summary>
+    ///     Which of a record's sources are kept. Ancient ones aren't, except the freshest, for attribution,
+    ///         and the freshest emitter-class source: it carries the record's heard
+    ///         classification (see PickEmissionIdentity), and a fresher non-emitter
+    ///         co-tracker (an ally's IRST relay, say) must not strip a designated
+    ///         emitter down to an anonymous EMITTER row.
+    ///     Every source has to be considered before any is judged.
+    /// </summary>
+    private struct KeptSources(TimeSpan oldest)
+    {
+        private readonly TimeSpan _oldest = oldest;
+        private (EntityUid Sensor, TimeSpan Seen) _freshest = (EntityUid.Invalid, TimeSpan.MinValue);
+        private (EntityUid Sensor, TimeSpan Seen) _freshestEmitter = (EntityUid.Invalid, TimeSpan.MinValue);
+
+        public void Consider(KsSourceRecord source)
+        {
+            if (source.LastSeen > _freshest.Seen)
+                _freshest = (source.Sensor, source.LastSeen);
+
+            if (IsEmitterClass(source.Type) && source.LastSeen > _freshestEmitter.Seen)
+                _freshestEmitter = (source.Sensor, source.LastSeen);
+        }
+
+        public readonly bool Keeps(KsSourceRecord source)
+        {
+            return source.LastSeen >= _oldest
+                || source.Sensor == _freshest.Sensor
+                || source.Sensor == _freshestEmitter.Sensor;
+        }
+    }
+
+    private void PruneSources(KsContactRecord record, TimeSpan curTime)
+    {
+        if (record.Sources.Count <= 1)
+            return;
+
+        var kept = new KeptSources(curTime - _sourceRetention);
+        foreach (var source in record.Sources.Values)
+            kept.Consider(source);
+
+        foreach (var source in record.Sources.Values.ToArray())
+        {
+            if (!kept.Keeps(source))
+                record.Sources.Remove(source.Sensor);
+        }
+    }
+
     private void RunExpiry(TimeSpan curTime)
     {
         GatherOperationalSensors();
 
         var pruneRecords = new List<EntityUid>();
-        var pruneSources = new List<EntityUid>();
 
         var query = EntityQueryEnumerator<KsSensorContactPoolComponent, TransformComponent>();
         while (query.MoveNext(out var poolGrid, out var pool, out var poolXform))
@@ -1201,45 +1255,7 @@ public sealed partial class KsSensorSystem : EntitySystem
                     continue;
                 }
 
-                // Prune ancient sources but always keep the freshest for attribution,
-                // plus the freshest emitter-class source: it carries the record's heard
-                // classification (see PickEmissionIdentity), and a fresher non-emitter
-                // co-tracker (an ally's IRST relay, say) must not strip a designated
-                // emitter down to an anonymous EMITTER row.
-                if (record.Sources.Count > 1)
-                {
-                    var freshest = default(EntityUid);
-                    var freshestSeen = TimeSpan.MinValue;
-                    var freshestEmitter = default(EntityUid);
-                    var freshestEmitterSeen = TimeSpan.MinValue;
-
-                    foreach (var (sensorUid, source) in record.Sources)
-                    {
-                        if (source.LastSeen > freshestSeen)
-                        {
-                            freshestSeen = source.LastSeen;
-                            freshest = sensorUid;
-                        }
-
-                        if (IsEmitterClass(source.Type) && source.LastSeen > freshestEmitterSeen)
-                        {
-                            freshestEmitterSeen = source.LastSeen;
-                            freshestEmitter = sensorUid;
-                        }
-                    }
-
-                    pruneSources.Clear();
-                    foreach (var (sensorUid, source) in record.Sources)
-                    {
-                        if (sensorUid != freshest && sensorUid != freshestEmitter && curTime - source.LastSeen > _sourceRetention)
-                            pruneSources.Add(sensorUid);
-                    }
-
-                    foreach (var sensorUid in pruneSources)
-                    {
-                        record.Sources.Remove(sensorUid);
-                    }
-                }
+                PruneSources(record, curTime);
 
                 // Liveness is time-derived: a contact silently decays from a live track
                 // to a memory ghost as its last sighting ages, mutating nothing else in
