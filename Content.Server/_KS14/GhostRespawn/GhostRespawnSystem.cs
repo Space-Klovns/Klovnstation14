@@ -289,6 +289,12 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         => _playerManager.TryGetSessionById(userId, out session) && session.Status != SessionStatus.Disconnected;
 
     /// <summary>
+    ///     Whether the player can be attached to a body. One still connecting has a session to send to, but no body yet.
+    /// </summary>
+    private bool IsInGame(NetUserId userId)
+        => _playerManager.TryGetSessionById(userId, out var session) && session.Status == SessionStatus.InGame;
+
+    /// <summary>
     ///     Sends the player their respawn time, and whatever gate holds it back, unless they are disconnected: there is
     ///         no channel to send on, and the stored time is resent when they reach
     ///         <see cref="SessionStatus.InGame"/> again.
@@ -375,7 +381,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         ClearRespawnTimer(userId.Value);
 
         // They were in it when they left, and nothing tracks it again until they are back.
-        if (!TryGetConnectedSession(userId.Value, out _))
+        if (!IsInGame(userId.Value))
             return;
 
         RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
@@ -389,14 +395,14 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     }
 
     /// <summary>
-    ///     Starts the timer of the player whose body has just died or gone, if they are disconnected: they have no session
+    ///     Starts the timer of the player whose body has just died or gone, if they are not in the game: they have no session
     ///         attached to say so, and may have no body to come back to and ghost out of.
     /// </summary>
     private void StartTimerOfAbsentPlayer(EntityUid bodyUid)
     {
         if (!TryGetTrackedUser(bodyUid, out var userId) ||
             _respawnTimes.ContainsKey(userId.Value) ||
-            TryGetConnectedSession(userId.Value, out _) ||
+            IsInGame(userId.Value) ||
             !IsStillBodyOf(bodyUid, userId.Value))
         {
             return;

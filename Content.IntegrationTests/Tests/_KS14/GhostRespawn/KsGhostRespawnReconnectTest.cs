@@ -235,6 +235,40 @@ public sealed class KsGhostRespawnReconnectTest : GameTest
             "the returning player wasn't told their respawn time"));
     }
 
+    /// <summary>
+    ///     The same while they are coming back: they have a session by then, but aren't in the body yet.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task ABodyLostWhileReconnectingStartsTheTimer()
+    {
+        var bodyUid = await SpawnPlayerBodyAsync();
+        var session = await DisconnectAsync();
+
+        TimeSpan? lostTime = null;
+        void OnStatusChanged(object? sender, SessionStatusEventArgs args)
+        {
+            if (args.NewStatus != SessionStatus.Connected)
+                return;
+
+            lostTime = Server.Timing.CurTime;
+            SEntMan.DeleteEntity(bodyUid);
+        }
+
+        await Server.WaitPost(() => Server.PlayerMan.PlayerStatusChanged += OnStatusChanged);
+        await ConnectAsync(session);
+        await Server.WaitPost(() => Server.PlayerMan.PlayerStatusChanged -= OnStatusChanged);
+        Assert.That(lostTime, Is.Not.Null, "precondition: the body went before they were in the game");
+
+        var respawnTime = lostTime + TimeSpan.FromSeconds(CooldownSeconds);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.EqualTo(respawnTime),
+            "losing the body didn't start the timer then"));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.System<ClientGhostRespawnSystem>().LocalRespawnTime, Is.EqualTo(respawnTime),
+            "the returning player wasn't told their respawn time"));
+    }
+
     private void LoseBody(EntityUid bodyUid, NetUserId userId, Loss loss)
     {
         switch (loss)
