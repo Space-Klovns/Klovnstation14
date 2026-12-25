@@ -154,14 +154,18 @@ public sealed class KsModifierMobilityTest : KsDeathmatchModifierTestBase
             before = SEntMan.System<SharedTransformSystem>().GetMapCoordinates(chair);
         });
 
-        // Teleports jitter to at most one and a half intervals.
-        await RunSeconds(2.5);
+        // The tile is picked at random, and can be the one the chair is on already: as many teleports as it takes.
+        var moved = false;
+        for (var second = 0; second < 20 && !moved; second++)
+        {
+            await RunSeconds(1f);
+            await Server.WaitPost(() => moved = SEntMan.System<SharedTransformSystem>().GetMapCoordinates(chair) != before);
+        }
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.GetComponent<BuckleComponent>(clone).BuckledTo, Is.EqualTo(chair), "the body is still in its chair");
-            Assert.That(SEntMan.System<SharedTransformSystem>().GetMapCoordinates(chair), Is.Not.EqualTo(before),
-                "the chair is teleported with the body in it");
+            Assert.That(moved, "the chair is teleported with the body in it");
         });
     }
 

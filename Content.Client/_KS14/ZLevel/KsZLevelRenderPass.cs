@@ -1,3 +1,5 @@
+using Robust.Shared.Graphics;
+
 namespace Content.Client._KS14.ZLevel;
 
 /// <summary>
@@ -21,4 +23,17 @@ public static class KsZLevelRenderPass
     ///         as where the level has something, so anything that writes alpha where there's nothing must skip it.
     /// </summary>
     public static bool Capture { get; internal set; }
+
+    /// <summary>
+    ///     Whether what is being rendered is a lift between levels above the viewer. It goes over the viewer's own level,
+    ///         after it and after everything drawn over that.
+    /// </summary>
+    public static bool OverheadGap { get; internal set; }
+
+    /// <summary>
+    ///     The real eye the pass being rendered is for, null outside these passes. The viewport's own eye is often a
+    ///         stand-in for it: on every level but the viewer's, and on theirs too while they are between levels. An
+    ///         overlay about whoever looks through the view asks for this one, or the viewport's if it is null.
+    /// </summary>
+    public static IEye? ViewEye { get; internal set; }
 }

@@ -66,9 +66,9 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
         Occluder,
     }
 
-    private readonly Dictionary<(EntityUid Source, Vector2 Shift), EntityUid> _copies = new();
-    private readonly HashSet<(EntityUid Source, Vector2 Shift)> _wanted = new();
-    private readonly List<(EntityUid Source, Vector2 Shift)> _stale = new();
+    private readonly Dictionary<(EntityUid Source, CopyKind Kind, Vector2 Shift), EntityUid> _copies = new();
+    private readonly HashSet<(EntityUid Source, CopyKind Kind, Vector2 Shift)> _wanted = new();
+    private readonly List<(EntityUid Source, CopyKind Kind, Vector2 Shift)> _stale = new();
 
     /// <summary>
     ///     The copies wanted this frame, gathered before any is spawned: a spawned copy is a light or occluder too, and
@@ -299,7 +299,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
         foreach (var entry in _pending)
         {
-            var key = (entry.Source, entry.Shift);
+            var key = (entry.Source, entry.Kind, entry.Shift);
 
             if (!_copies.TryGetValue(key, out var copy) || TerminatingOrDeleted(copy))
             {
@@ -332,7 +332,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
 
     private float SpawnPriority((EntityUid Source, CopyKind Kind, Vector2 Position, Angle Rotation, Vector2 Shift) entry)
     {
-        return _copies.ContainsKey((entry.Source, entry.Shift)) ? -1f : (entry.Position + entry.Shift - _sortEye).LengthSquared();
+        return _copies.ContainsKey((entry.Source, entry.Kind, entry.Shift)) ? -1f : (entry.Position + entry.Shift - _sortEye).LengthSquared();
     }
 
     private void Place(EntityUid copy, Vector2 target, Angle rotation, MapId mapId)

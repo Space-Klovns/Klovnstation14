@@ -166,13 +166,11 @@ public sealed class KsMappingVisibilityTest : GameTest
     public async Task PipeSpawnersHideWithAtmosNotMarkers()
     {
         var client = Pair.Client;
+        // The toggles open as the marker system has them.
+        await client.WaitPost(() => client.System<MarkerSystem>().MarkersVisible = true);
         await OpenWindow();
         var pipeSpawner = await Spawn(_pipeSpawner);
         var marker = await Spawn(_marker);
-
-        // Markers start as the marker system has them; make sure they're shown.
-        if (!_window.Markers.Pressed)
-            await Click(_window.Markers);
 
         await client.WaitAssertion(() =>
         {
@@ -347,5 +345,25 @@ public sealed class KsMappingVisibilityTest : GameTest
         await client.WaitPost(() => client.ResolveDependency<IClientNetManager>().ClientDisconnect("Testing the mapping visibility reset."));
         await Pair.RunTicksSync(5);
         await client.WaitAssertion(() => Assert.That(stateManager.CurrentState, Is.Not.InstanceOf<MappingState>()));
+    }
+
+    [Test]
+    public async Task HiddenMarkersStayHiddenWhenAnotherToggleIsPressed()
+    {
+        var client = Pair.Client;
+        await client.WaitPost(() => client.System<MarkerSystem>().MarkersVisible = false);
+        await OpenWindow();
+        var pipeSpawner = await Spawn(_pipeSpawner);
+        await client.WaitAssertion(() => Assert.That(_window.PipeSpawners.Pressed, Is.False, "The toggle should match what is shown."));
+
+        await Click(_window.Light);
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(client.System<MarkerSystem>().MarkersVisible, Is.False, "Toggling light showed the markers.");
+            Assert.That(pipeSpawner.Comp.Visible, Is.False);
+        });
+
+        await Click(_window.PipeSpawners);
+        await client.WaitAssertion(() => Assert.That(pipeSpawner.Comp.Visible, Is.True, "Its own toggle should show it."));
     }
 }

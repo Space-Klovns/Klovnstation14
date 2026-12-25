@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.NightVision;
 ///         a hot spent casing, say. Stays on the entity afterwards; setting <see cref="StartTime"/> again glows again.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
-[AutoGenerateComponentState]
+[AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class PhosphorNightVisionGlowComponent : Component
 {
     /// <summary>
@@ -17,10 +17,10 @@ public sealed partial class PhosphorNightVisionGlowComponent : Component
     public float Scale = 0.5f;
 
     /// <summary>
-    ///     When the glow started. <see cref="TimeSpan.MaxValue"/> until it has.
+    ///     When the glow started. Null until it has.
     /// </summary>
-    [ViewVariables, AutoNetworkedField]
-    public TimeSpan StartTime = TimeSpan.MaxValue;
+    [ViewVariables, AutoNetworkedField, AutoPausedField]
+    public TimeSpan? StartTime;
 
     [DataField, AutoNetworkedField]
     public TimeSpan Duration = TimeSpan.Zero;

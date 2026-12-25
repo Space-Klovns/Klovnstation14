@@ -262,18 +262,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (action.Comp.Toggled && EntityManager.TryGetComponent<TargetActionComponent>(actionId, out var target))
             StartTargeting((action, action, target));
 
-        // KS14 start: replaces "if (_actions.Contains(action)) return; _actions.Add(action);".
-        // A late-granted action returns to its saved position if a saved layout is still pending,
-        // otherwise it lands at folder level zero.
-        if (TryApplyPendingActionConfiguration())
-        {
-            RefreshActionBar();
-            return;
-        }
-
-        AddActionToRoot(action);
-        SaveActionConfigurationAfterChange();
-        // KS14 end
+        QueueActionBarUpdate(); // KS14: replaces "if (_actions.Contains(action)) return; _actions.Add(action);", it may have a saved place
     }
 
     private void OnActionRemoved(EntityUid actionId)
@@ -284,18 +273,13 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (actionId == SelectingTargetFor)
             StopTargeting();
 
-        RemoveActionFromFolders(actionId); // KS14: _actions.RemoveAll(x => x == actionId), now also clearing folders
+        QueueActionBarUpdate(); // KS14: replaces "_actions.RemoveAll(x => x == actionId);", it may be in a folder
     }
 
     private void OnActionsUpdated()
     {
         QueueWindowUpdate();
-
-        // KS14 start: replaces a direct _container.SetActionData. Action components can resolve after
-        // the action-set link, and the bar has to keep its folder entries.
-        TryApplyPendingActionConfiguration();
-        RefreshActionBar();
-        // KS14 end
+        QueueActionBarUpdate(); // KS14: replaces "_container?.SetActionData(_actionsSystem, _actions.ToArray());", the bar has more than actions
     }
 
     private void ActionButtonPressed(ButtonEventArgs args)
@@ -798,7 +782,7 @@ public sealed partial class ActionUIController : UIController, IOnStateChanged<G
         if (_window is { UpdateNeeded: true })
             SearchAndDisplay();
 
-        FlushPendingActionConfigurationSave(); // KS14: batch layout writes to one per frame
+        UpdateActionBar(); // KS14: update the bar, and save it, at most once per frame
     }
 
     private void OnComponentLinked(ActionsComponent component)

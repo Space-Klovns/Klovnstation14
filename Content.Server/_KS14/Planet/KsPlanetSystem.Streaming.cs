@@ -161,7 +161,7 @@ public sealed partial class KsPlanetSystem
             !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
             !_dataQuery.TryComp(xform.MapUid, out var data) ||
             data.Terrain == null ||
-            _ghostQuery.HasComp(uid) && !_tags.HasTag(uid, AllowBiomeLoadingTag))
+            !MayLoad(uid))
         {
             return;
         }
@@ -305,14 +305,12 @@ public sealed partial class KsPlanetSystem
         {
             foreach (var chunk in ChunksIn(layout, new Box2(pin.BottomLeft, pin.TopRight)))
             {
-                if (planet.Comp.Loaded.ContainsKey(chunk))
-                    continue;
-
                 // Only the regions under the start area are built here, if they aren't yet.
                 if (layout.TryGetRegionIndex(chunk * ChunkSize, out var region))
                     EnsureRegion(planet, region);
 
-                if (TryLoadChunk(planet, chunk))
+                // One already in may still be only partly filled.
+                if (planet.Comp.Loaded.ContainsKey(chunk) || TryLoadChunk(planet, chunk))
                     FillChunk(planet, chunk, budgeted: false);
             }
         }
@@ -342,8 +340,6 @@ public sealed partial class KsPlanetSystem
         data.Modified.TryGetValue(chunk, out var modified);
 
         var origin = chunk * ChunkSize;
-        _foreignGrids.Clear();
-        _map.FindGridsIntersecting(planet, new Box2(origin, origin + new Vector2i(ChunkSize, ChunkSize)), ref _foreignGrids, includeMap: false);
 
         // Tiles. One random per chunk picks the variants, so a chunk always comes back the same.
         var variants = new System.Random((int) KsPlanetRegionGenerator.Hash(data.Seed, 9001, chunk.X, chunk.Y));
@@ -753,18 +749,7 @@ public sealed partial class KsPlanetSystem
                 continue;
             }
 
-            _finishedRuins.Clear();
-
-            foreach (var (id, task) in data.BuildingRuins)
-            {
-                if (task.IsCompleted)
-                    _finishedRuins.Add(id);
-            }
-
-            foreach (var finished in _finishedRuins)
-            {
-                MarkRuinBuilt((planet, data, grid), layout.Ruins[finished]);
-            }
+            FinishRuins((planet, data, grid), layout);
 
             foreach (var ruin in layout.Ruins)
             {
@@ -775,6 +760,25 @@ public sealed partial class KsPlanetSystem
                 var config = _proto.Index(_proto.Index(ruin.Ruin).Dungeon);
                 data.BuildingRuins[ruin.Id] = _dungeons.GenerateDungeonAsync(config, planet, grid, ruin.Centre, ruin.Seed);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Marks every ruin done building as built.
+    /// </summary>
+    private void FinishRuins(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout)
+    {
+        _finishedRuins.Clear();
+
+        foreach (var (id, task) in planet.Comp1.BuildingRuins)
+        {
+            if (task.IsCompleted)
+                _finishedRuins.Add(id);
+        }
+
+        foreach (var finished in _finishedRuins)
+        {
+            MarkRuinBuilt(planet, layout.Ruins[finished]);
         }
     }
 

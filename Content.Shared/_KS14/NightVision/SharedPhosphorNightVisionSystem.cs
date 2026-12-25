@@ -16,13 +16,6 @@ public abstract partial class SharedPhosphorNightVisionSystem : EntitySystem
     [Dependency] private EntityQuery<PhosphorNightVisionComponent> _nightVisionQuery = default!;
 
     [SubscribeLocalEvent]
-    private void OnGlowStartup(Entity<PhosphorNightVisionGlowComponent> entity, ref ComponentStartup args)
-    {
-        entity.Comp.StartTime = _gameTiming.CurTime;
-        Dirty(entity);
-    }
-
-    [SubscribeLocalEvent]
     private void OnStartup(Entity<PhosphorNightVisionComponent> entity, ref ComponentStartup args)
     {
         if (entity.Comp.RelayOverlay)

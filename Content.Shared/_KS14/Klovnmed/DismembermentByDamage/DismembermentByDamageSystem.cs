@@ -79,9 +79,12 @@ public sealed partial class DismembermentByDamageSystem : EntitySystem
             return;
 
         var deltaUnit = Vector2.Zero;
-        if (origin is { })
+
+        // What did the damage can be gone by the time it lands, as the thrower of a spear in the air, or on another map.
+        if (EntityManager.TransformQuery.TryComp(origin, out var originTransform) &&
+            originTransform.MapID == Transform(entity).MapID)
         {
-            deltaUnit = _transformSystem.GetWorldPosition(entity.Owner) - _transformSystem.GetWorldPosition(origin.Value);
+            deltaUnit = _transformSystem.GetWorldPosition(entity.Owner) - _transformSystem.GetWorldPosition(originTransform);
             Vector2Helpers.Normalize(ref deltaUnit);
         }
 

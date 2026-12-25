@@ -63,12 +63,20 @@ public sealed partial class ActionUIController
         // which the content sandbox rejects.
         _rootFolderActions = new List<EntityUid?>(_actions);
         _openActionFolder = folderUid;
-        _exitFolderAction = CreateFolderAction(isExit: true, folderUid);
+        _exitFolderAction = CreateFolderAction(isExit: true);
 
+        ShowOpenActionFolder(folderComponent);
+        RefreshActionBar();
+    }
+
+    /// <summary>
+    ///     Puts what the open folder holds in <c>_actions</c>, after the back entry.
+    /// </summary>
+    private void ShowOpenActionFolder(KsActionFolderComponent folderComponent)
+    {
         _actions.Clear();
         _actions.Add(_exitFolderAction);
         _actions.AddRange(folderComponent.Actions.Cast<EntityUid?>());
-        RefreshActionBar();
     }
 
     /// <summary>
@@ -92,11 +100,11 @@ public sealed partial class ActionUIController
     }
 
     /// <summary>
-    ///     Spawns the nullspace entity that stands in for a folder, or for the back entry.
+    ///     Spawns the nullspace entity that stands in for a folder, or for the back entry. Only the back entry has an icon:
+    ///         a folder is drawn as its first members (<see cref="ActionButton"/>).
     /// </summary>
     /// <param name="isExit">Whether this is the back entry rather than a folder.</param>
-    /// <param name="iconSourceUid">Action whose icon the folder borrows. Ignored for the back entry.</param>
-    private EntityUid CreateFolderAction(bool isExit, EntityUid iconSourceUid)
+    private EntityUid CreateFolderAction(bool isExit)
     {
         var folderUid = EntityManager.SpawnEntity(null, MapCoordinates.Nullspace);
         var actionComponent = EntityManager.EnsureComponent<ActionComponent>(folderUid);
@@ -105,8 +113,6 @@ public sealed partial class ActionUIController
 
         if (isExit)
             _actionsSystem?.SetIcon((folderUid, actionComponent), FolderExitIcon);
-        else if (_actionsSystem?.GetAction(iconSourceUid) is { } sourceAction)
-            _actionsSystem.SetIcon((folderUid, actionComponent), sourceAction.Comp.Icon);
 
         EntityManager.System<MetaDataSystem>().SetEntityName(folderUid,
             Loc.GetString(isExit ? "action-folder-exit-name" : "action-folder-name"));
@@ -164,7 +170,7 @@ public sealed partial class ActionUIController
             return false;
         }
 
-        var folderUid = CreateFolderAction(isExit: false, targetAction);
+        var folderUid = CreateFolderAction(isExit: false);
         var folderComponent = EntityManager.GetComponent<KsActionFolderComponent>(folderUid);
         folderComponent.Actions.Add(targetAction);
         folderComponent.Actions.Add(draggedActionUid);
@@ -316,7 +322,7 @@ public sealed partial class ActionUIController
     }
 
     /// <summary>
-    ///     Places a newly granted action on the root bar, if it is not placed already.
+    ///     Places an action at the end of the root bar, if it is not placed already.
     /// </summary>
     private void AddActionToRoot(EntityUid actionUid)
     {
@@ -324,27 +330,6 @@ public sealed partial class ActionUIController
             return;
 
         (_rootFolderActions ?? _actions).Add(actionUid);
-    }
-
-    /// <summary>
-    ///     Takes a revoked action off the bar and out of every folder.
-    /// </summary>
-    private void RemoveActionFromFolders(EntityUid actionUid)
-    {
-        _actions.RemoveAll(uid => uid == actionUid);
-        _rootFolderActions?.RemoveAll(uid => uid == actionUid);
-
-        var rootActions = _rootFolderActions ?? _actions;
-        foreach (var rootActionUid in rootActions)
-        {
-            if (rootActionUid is { } folderUid &&
-                EntityManager.TryGetComponent<KsActionFolderComponent>(folderUid, out var folderComponent))
-            {
-                folderComponent.Actions.RemoveAll(uid => uid == actionUid);
-            }
-        }
-
-        SyncOpenActionFolder();
     }
 
     /// <summary>
