@@ -1,5 +1,10 @@
+using System.Numerics;
+using Content.Server._KS14.Procedural;
 using Content.Shared._KS14.Planet;
-using Robust.Shared.Map;
+using Content.Shared.Climbing.Components;
+using Content.Shared.Doors.Components;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
 
 namespace Content.Server._KS14.Planet;
 
@@ -8,9 +13,15 @@ namespace Content.Server._KS14.Planet;
 /// </summary>
 public sealed partial class KsPlanetSystem
 {
+    [Dependency] private EntityQuery<ClimbableComponent> _climbableQuery = default!;
+    [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+
+    private readonly List<(Vector2 Shift, Box2 Region)> _groundViews = new();
+
     /// <summary>
-    ///     A random open tile of the planet's own ground, nothing on it, between two distances from the edge of a world
-    ///         box such as a station's, from which the box can be walked to without breaking anything: somewhere to put
+    ///     A random open tile of the planet's own ground, nothing on it nor any grid over it, between two distances from the edge of a world
+    ///         box such as a station's, from which the box can be walked to without breaking anything, doors and climbing allowed: somewhere to put
     ///         someone down on foot. Generates the regions it looks at if it must.
     /// </summary>
     public bool TryFindOpenTile(
@@ -23,8 +34,14 @@ public sealed partial class KsPlanetSystem
     {
         tile = default;
 
-        if (!Resolve(planet, ref planet.Comp, false) || planet.Comp.Terrain is not { } terrain)
+        if (!Resolve(planet, ref planet.Comp, false) ||
+            planet.Comp.Terrain is not { } terrain ||
+            !_gridQuery.TryComp(planet, out var grid))
+        {
             return false;
+        }
+
+        var ground = new Entity<MapGridComponent>(planet, grid);
 
         // Everything a spot or its walk can touch, built now, once.
         var area = around.Enlarged(maxDistance + 2f);
@@ -33,18 +50,20 @@ public sealed partial class KsPlanetSystem
             (int) MathF.Ceiling(area.Right), (int) MathF.Ceiling(area.Top));
 
         EnsureRegionsIn(planet, areaTiles);
+        FindForeignGrids(planet, terrain, area);
 
         for (var attempt = 0; attempt < 300; attempt++)
         {
             var candidate = new Vector2i(
                 random.Next(areaTiles.Left, areaTiles.Right),
                 random.Next(areaTiles.Bottom, areaTiles.Top));
-            var centre = (System.Numerics.Vector2) candidate + new System.Numerics.Vector2(0.5f);
+            var centre = (Vector2) candidate + new Vector2(0.5f);
             var distance = DistanceToBox(centre, around);
 
             if (distance < minDistance || distance > maxDistance ||
                 !IsOpen(terrain, candidate, requireBase: true) ||
-                !CanWalkTo(terrain, candidate, around, areaTiles))
+                !IsClear(ground, terrain, candidate, standing: true) ||
+                !CanWalkTo(ground, terrain, candidate, around, areaTiles))
             {
                 continue;
             }
@@ -85,7 +104,7 @@ public sealed partial class KsPlanetSystem
             EnsureRegion(planet, region);
     }
 
-    private static float DistanceToBox(System.Numerics.Vector2 point, Box2 box)
+    private static float DistanceToBox(Vector2 point, Box2 box)
     {
         var dx = MathF.Max(MathF.Max(box.Left - point.X, point.X - box.Right), 0f);
         var dy = MathF.Max(MathF.Max(box.Bottom - point.Y, point.Y - box.Top), 0f);
@@ -103,9 +122,66 @@ public sealed partial class KsPlanetSystem
     }
 
     /// <summary>
-    ///     Whether the box can be reached from a tile over open layout ground, staying inside <paramref name="limit"/>.
+    ///     Fills <see cref="_foreignGrids"/> with the grids over an area, past the planet's edges included.
     /// </summary>
-    private static bool CanWalkTo(KsPlanetTerrain terrain, Vector2i from, Box2 box, Box2i limit)
+    private void FindForeignGrids(EntityUid planet, KsPlanetTerrain terrain, Box2 area)
+    {
+        _foreignGrids.Clear();
+        _map.FindGridsIntersecting(planet, area, ref _foreignGrids, includeMap: false);
+
+        if (!terrain.Wrap)
+            return;
+
+        KsPlanetWrap.ViewsAcross(new Vector2(terrain.Width, terrain.Height), area, _groundViews);
+
+        foreach (var (shift, region) in _groundViews)
+        {
+            _map.FindGridsIntersecting(planet, region.Translated(shift), ref _foreignGrids, includeMap: false);
+        }
+    }
+
+    /// <summary>
+    ///     Whether nothing really there is in the way on a tile the layout leaves open: a grid over it, or something
+    ///         built or moved there since. Ground not streamed in has nothing on it, which says nothing about the layout's
+    ///         rock, so this only ever adds to <see cref="IsOpen"/>. Uses the grids <see cref="FindForeignGrids"/> found.
+    /// </summary>
+    /// <param name="standing">To be put down there, rather than only walk across: no grid, door or table either.</param>
+    private bool IsClear(Entity<MapGridComponent> ground, KsPlanetTerrain terrain, Vector2i tile, bool standing)
+    {
+        tile = terrain.WrapTile(tile);
+
+        if (!HasRoom(ground, tile, standing))
+            return false;
+
+        var centre = (Vector2) tile + new Vector2(0.5f);
+
+        foreach (var foreignGrid in _foreignGrids)
+        {
+            var local = _map.WorldToTile(foreignGrid, foreignGrid.Comp, centre);
+
+            if (!_map.TryGetTileRef(foreignGrid, foreignGrid.Comp, local, out var tileRef) || tileRef.Tile.IsEmpty)
+                continue;
+
+            if (standing || !HasRoom(foreignGrid, local, standing))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool HasRoom(Entity<MapGridComponent> grid, Vector2i tile, bool standing)
+    {
+        var flags = KsTileWalkability.Classify(
+            _map.GetAnchoredEntitiesEnumerator(grid, grid.Comp, tile),
+            new KsTileWalkabilityQueries(_physicsQuery, _doorQuery, _climbableQuery));
+
+        return standing ? (flags & KsTileWalkFlags.Free) != 0 : KsTileWalkability.IsPassable(flags);
+    }
+
+    /// <summary>
+    ///     Whether the box can be reached from a tile over open ground, staying inside <paramref name="limit"/>.
+    /// </summary>
+    private bool CanWalkTo(Entity<MapGridComponent> ground, KsPlanetTerrain terrain, Vector2i from, Box2 box, Box2i limit)
     {
         var goal = box.Enlarged(1f);
         var seen = new HashSet<Vector2i> { from };
@@ -115,15 +191,20 @@ public sealed partial class KsPlanetSystem
 
         while (frontier.TryDequeue(out var tile))
         {
-            if (goal.Contains((System.Numerics.Vector2) tile + new System.Numerics.Vector2(0.5f)))
+            if (goal.Contains((Vector2) tile + new Vector2(0.5f)))
                 return true;
 
             foreach (var step in steps)
             {
                 var next = tile + step;
 
-                if (!limit.Contains(next) || !seen.Add(next) || !IsOpen(terrain, next, requireBase: false))
+                if (!limit.Contains(next) ||
+                    !seen.Add(next) ||
+                    !IsOpen(terrain, next, requireBase: false) ||
+                    !IsClear(ground, terrain, next, standing: false))
+                {
                     continue;
+                }
 
                 frontier.Enqueue(next);
             }
