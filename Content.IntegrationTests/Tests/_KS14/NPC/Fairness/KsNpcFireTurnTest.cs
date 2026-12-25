@@ -267,7 +267,7 @@ public sealed class KsNpcFireTurnTest : GameTest
     }
 
     /// <summary>
-    ///     Two raid scavengers (limit one) in sight of a hostile, a doorway behind them: the one without a turn gets out of the
+    ///     Two raid scavengers (limit one) in sight of a hostile, a doorway to each side: the one without a turn gets out of the
     ///         hostile's sight rather than stand there aiming, while the other fires. Without fire turns, neither leaves.
     /// </summary>
     [TestCase(true)]
@@ -291,10 +291,12 @@ public sealed class KsNpcFireTurnTest : GameTest
                 new Vector2i(-6, -10), new Vector2i(14, 10)).Owner;
             GiveGravity(entManager, gridUid);
 
-            // A wall column with a doorway in line with the hostile: hidden floor a few steps behind it.
+            // A wall column right behind the scavengers, with a doorway to each side: hidden floor a few steps from either. Not a
+            //      doorway behind either: they keep further off the hostile than this (MaxFiringDistance), and backing off
+            //      through one took a scavenger out of sight now and then, fire turns or not.
             for (var y = -9; y <= 9; y++)
             {
-                if (y != 0)
+                if (y is not (-2 or 4))
                     entManager.SpawnAttachedTo(WallPrototype, new EntityCoordinates(gridUid, new Vector2(6.5f, y + 0.5f)));
             }
 
