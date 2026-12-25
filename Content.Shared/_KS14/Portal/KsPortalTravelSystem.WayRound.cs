@@ -33,6 +33,11 @@ public sealed partial class KsPortalTravelSystem
     /// </summary>
     private const float WayRoundLookAhead = 0.5f;
 
+    /// <summary>
+    ///     How far ahead of itself something is taken to slide, in seconds, before it can turn away from a doorway.
+    /// </summary>
+    private const float WayRoundSlideTime = 0.25f;
+
     [Dependency] private EntityQuery<KsPortalTravellerComponent> _travellerQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
@@ -63,6 +68,9 @@ public sealed partial class KsPortalTravelSystem
         doorway = JoinNeighbours(traveller, doorway, ignoredPortalUid);
 
         var (_, collisionMask) = _physicsSystem.GetHardCollision(uid);
+        var localVelocity = _physicsQuery.TryComp(uid, out var physicsComponent)
+            ? (-doorway.Rotation).RotateVec(GetVelocityRelativeTo(doorway.PortalUid, (uid, travellerTransform, physicsComponent)))
+            : Vector2.Zero;
         var local = doorway.ToLocal(position);
 
         // On the line itself, it is still on the side it came from.
@@ -72,7 +80,7 @@ public sealed partial class KsPortalTravelSystem
         var localGoal = doorway.ToLocal(goal);
         if (MathF.Abs(localGoal.Y) < OnLineDistance)
         {
-            wayRound = doorway.GetPointAlong(local.X, localGoal.X, side);
+            wayRound = GetPointAlong(localGoal.X);
             return true;
         }
 
@@ -93,8 +101,18 @@ public sealed partial class KsPortalTravelSystem
         // Along the doorway until past its end, and only then across the line.
         wayRound = clear && doorway.IsPastEnd(local.X, end)
             ? doorway.GetPointPastEnd(end, WayRoundClearance, -side)
-            : doorway.GetPointAlong(local.X, doorway.GetXPastEnd(end, WayRoundClearance), side);
+            : GetPointAlong(doorway.GetXPastEnd(end, WayRoundClearance));
         return true;
+
+        Vector2 GetPointAlong(float towardsX)
+        {
+            // Sliding into the doorway, it gets clear of it first.
+            if ((local.Y + localVelocity.Y * WayRoundSlideTime) * side < WayRoundDistance * 0.5f)
+                return doorway.ToWorld(local.X, local.Y + side);
+
+            var nextX = local.X + Math.Clamp(towardsX - local.X, -WayRoundLookAhead, WayRoundLookAhead);
+            return doorway.ToWorld(nextX, side * WayRoundDistance);
+        }
 
         bool IsEndClear(int checkedEnd)
         {
@@ -185,7 +203,7 @@ public sealed partial class KsPortalTravelSystem
             return false;
 
         var halfWidth = viewComponent.Width * 0.5f;
-        doorway = new Doorway(portalPosition, rotation, -halfWidth, halfWidth, lastSide);
+        doorway = new Doorway(portalUid, portalPosition, rotation, -halfWidth, halfWidth, lastSide);
         return true;
     }
 
@@ -222,7 +240,7 @@ public sealed partial class KsPortalTravelSystem
     ///     A doorway in world space. In its own frame it is on the X axis, from <see cref="Left"/> to <see cref="Right"/>.
     /// </summary>
     /// <param name="LastSide">The side of it the traveller was last on.</param>
-    private readonly record struct Doorway(Vector2 Position, Angle Rotation, float Left, float Right, int LastSide)
+    private readonly record struct Doorway(EntityUid PortalUid, Vector2 Position, Angle Rotation, float Left, float Right, int LastSide)
     {
         public float Middle => (Left + Right) * 0.5f;
 
@@ -237,20 +255,9 @@ public sealed partial class KsPortalTravelSystem
 
         public float GetXPastEnd(int end, float distance) => end > 0 ? Right + distance : Left - distance;
 
-        public Vector2 GetPointPastEnd(int end, float distance, int side) => ToWorld(GetXPastEnd(end, distance), side);
+        public Vector2 GetPointPastEnd(int end, float distance, int side) => ToWorld(GetXPastEnd(end, distance), side * WayRoundDistance);
 
-        /// <summary>
-        ///     The next point to walk to on the way along it, keeping to one side.
-        /// </summary>
-        public Vector2 GetPointAlong(float fromX, float toX, int side)
-        {
-            return ToWorld(fromX + Math.Clamp(toX - fromX, -WayRoundLookAhead, WayRoundLookAhead), side);
-        }
-
-        private Vector2 ToWorld(float localX, int side)
-        {
-            return Position + Rotation.RotateVec(new Vector2(localX, side * WayRoundDistance));
-        }
+        public Vector2 ToWorld(float localX, float localY) => Position + Rotation.RotateVec(new Vector2(localX, localY));
 
         /// <summary>
         ///     Whether going between two points crosses it, stops on its line, or passes too close to its end, and how far along.
