@@ -38,6 +38,7 @@ public sealed partial class KsFieldCommanderRuleSystem
             component.PausedAt = curTime;
             HoldUplinkCountdown(component);
             UpdateWaveStatus(component);
+            RefreshRespawnWindow();
             return;
         }
 
@@ -46,6 +47,7 @@ public sealed partial class KsFieldCommanderRuleSystem
         ShiftTimers(rule, pausedFor);
         ReleaseUplinkCountdown(component);
         UpdateWaveStatus(component);
+        RefreshRespawnWindow();
 
         if (component.PausedEndlessVoteResult is { } carryOn)
         {
