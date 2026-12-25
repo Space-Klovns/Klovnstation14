@@ -73,7 +73,7 @@ public sealed partial class ChemMasterSystem
             // Prepared insertions are silent: rejected batches must not leave success sounds behind. Nothing predicts this,
             //      so it is for everyone, the maker included, and once, as the whole batch goes in at once.
             if (!_ksPillTagSystem.HasTag(message.Actor, containerEntity.Comp.SilentStorageUserTag))
-                _audioSystem.PlayPvs(containerEntity.Comp.StorageInsertSound, containerEntity, KsPillInsertAudioParams);
+                _audioSystem.PlayPvs(containerEntity.Comp.StorageInsertSound, containerEntity, audioParams: KsPillInsertAudioParams);
 
             return true;
         }
