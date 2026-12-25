@@ -29,19 +29,24 @@ proof, a review or a needed reshaping of code, the cost rule gives way.
 
 ## Budgets
 
-| | Tokens of context |
+An agent doesn't start empty: its tools, `CLAUDE.md` and the skill list come first, and they grow with the repository. Read
+that **starting size** once per task, off the first agent's first turn (below), and count from it:
+
+| | Tokens over the starting size |
 | --- | --- |
 | The size a task is cut to fit | 80k |
-| The agent writes its handover and stops, on its own | 120k |
-| You stop it and replace it | 150k |
+| The agent writes its handover and stops, on its own | 140k |
+| You stop it and replace it | 170k |
 
-- A task that won't fit in 80k is two tasks. Split it before dispatch, not at the cap.
+Work out the three totals and write them in `addendum.md`; prompts and the watcher use the totals.
+
+- A task that won't fit in that is two tasks. Split it before dispatch, not at the cap.
 - The budgets apply to every agent, read-only ones included. A design agent told to "audit the area" reads to
   250k before writing a word: give it named files and numbered questions, never a territory. **At most three
   questions per design agent**; a fourth goes to a second agent, in parallel. A design names files, types and
   tests, and leaves out what the implementer finds by reading them.
 - An agent's size is the last `"cache_read_input_tokens"` in its output file:
-  `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Never read the output file itself.
+  `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Its starting size is the first that isn't 0. Never read the output file itself.
 
 **Your own context** is the largest in the session and every wake-up re-reads it: agent reports, notifications,
 and turns that end with no reply. Keep it small:
@@ -240,17 +245,17 @@ area up *before* adding features to it, since every feature added to tangled cod
 
 ## Agent lifetime
 
-- **Reuse** an agent (`SendMessage`) for a follow-up in the area it already knows, when it is under 100k. That
-  saves re-reading the area. At 100k or more, the follow-up goes to a fresh agent with a handover: the follow-up
+- **Reuse** an agent (`SendMessage`) for a follow-up in the area it already knows, when it has grown by less than 60k. That
+  saves re-reading the area. Past that, the follow-up goes to a fresh agent with a handover: the follow-up
   itself would carry it past the cap.
 - **One agent per area** (interior, driving, weapons, render...). Areas are the unit of reuse and of handover.
-- **Replace an agent at 150k.** Tell it to finish the step in hand, write `handover-<area>.md` and stop; if it
+- **Replace an agent at the replacement size.** Tell it to finish the step in hand, write `handover-<area>.md` and stop; if it
   doesn't, stop it (`TaskStop`) and write the handover yourself from its last report and the tree. Then spawn a
   fresh agent pointed at the handover and the design. A subagent can't be compacted; this is the substitute.
 - **A handover says:** the state of the working tree; what is done and proven; what is open; each test and whether
   it was seen red; the rulings that apply; user notes verbatim; anything learned that a fresh agent would
   otherwise rediscover.
-- **Agents don't stop on their own.** Every prompt carries the 120k line, and most agents run past it anyway,
+- **Agents don't stop on their own.** Every prompt carries the handover size, and most agents run past it anyway,
   most often while waiting on their own background build. So watch them, but not with a recurring check: a cron
   that wakes you every ten minutes spends a turn of your context each time to say "all fine". Run `watch-sizes.sh`
   in the background (`Bash`, `run_in_background`). It exits, waking you once, when a running agent first crosses
@@ -258,8 +263,8 @@ area up *before* adding features to it, since every feature added to tangled cod
 
   ```sh
   #!/bin/sh
-  # watch-sizes.sh <tasks dir> [limit]: exits naming the first running agent over the limit not yet reported.
-  dir=$1; limit=${2:-150000}; seen="$(dirname "$0")/sizes-seen"; touch "$seen"
+  # watch-sizes.sh <tasks dir> <replacement size>: exits naming the first running agent over the limit not yet reported.
+  dir=$1; limit=${2:?replacement size}; seen="$(dirname "$0")/sizes-seen"; touch "$seen"
   while :; do
     for f in $(find -L "$dir" -name '*.output' -mmin -6 2>/dev/null); do
       id=$(basename "$f" .output); grep -q "^$id$" "$seen" && continue
@@ -295,6 +300,9 @@ area up *before* adding features to it, since every feature added to tangled cod
    Push back on a fix that hides a symptom, and on a test that was weakened to pass. A change that fails this
    review goes back to its agent with the specific correction; you fix only one-line slips yourself.
 6. **Commit and push** the milestone yourself, then hand the build slot to the next agent.
+   **Before a PR merges**, a fresh read-only agent reviews it. It gets the diff and the description, not your opinion of
+   them. Your own review is no substitute: you chose the approach. Fix what holds, and have a large rewrite reviewed
+   again; say in the PR which later fixes were not.
 7. **Verify late** - after a batch of milestones: the sweep script, a real-client pass where visuals or feel
    matter, and one read-only Opus review of the batch's diff for bugs and structure. Relay its findings to the
    user and ask before fixing.
@@ -308,6 +316,15 @@ worktree every rule below still holds.
 
 - **One dotnet build or test process at a time, across all agents and you.** Concurrent builds lock each other's
   outputs and fail with file-in-use errors that look like code errors.
+- **Queue with a script, not by taking turns in prompts.** Put this in the scratchpad and have every agent run its builds and
+  tests through it (`flock` is Linux only; elsewhere, hand the slot over yourself):
+
+  ```sh
+  #!/bin/bash
+  # slot.sh <cmd...>: runs a dotnet command once no other agent is running one
+  exec 9> "$(dirname "$0")/slot.lock"; flock 9
+  "$@" 9>&-
+  ```
 - **Nobody edits the tree while another agent builds it.** A "write now, build later" agent beside a builder looks
   free and isn't: its half-written code breaks the builder's build, and two agents in one file lose each other's
   edits. Beside a builder, run read-only agents only. The same goes for you: no merge, checkout or edit of built
@@ -353,18 +370,20 @@ turn after.
 - A subagent is given `CLAUDE.md` already. Never write "read CLAUDE.md"; cite the section that bites ("§6
   deferred deletion applies").
 - Name at most two skills, and the part that matters.
+- Name the area's page in `Klovn/Docs/`, if it has one: it says what is meant to be so, and an agent that hasn't read it
+  "fixes" settled decisions.
 - Point at the section of a design (`§3`), not the file, and never at older designs "for context".
 
 ```
-Repo <path>, branch <name>. Read <scratchpad>/design-<area>.md §<n>, addendum §C.<n>; skill: <name> (<part>).
+Repo <path>, branch <name>. Read <scratchpad>/design-<area>.md §<n>, addendum §C.<n>; skill: <name> (<part>); Klovn/Docs/<page>.
 Task: <one sentence>.
 Known: <verified file:line facts only>.
 You can't ask me anything: finish the task, take the sensible choice on small unknowns and say which. Change only what the task needs.
 Structure bar: director skill, "Code structure". [Layout: design §<n>.]
 Upstream edits allowed: <files, or none>. Any other, or a refused permission: stop and tell me.
 Don't: commit, switch branch, kill processes, edit RobustToolbox/ or _KsModule*/, other agents' files.
-Builds: own output dir, one process at a time, output to a file and grep it.
-At 120k context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
+Builds: through <scratchpad>/slot.sh, own output dir, output to a file and grep it.
+At <handover size> context: stop, write <scratchpad>/handover-<area>.md, report. Don't wait on a run past it.
 Done: <exact commands>; each new test proven red with its fix reverted.
 Report (≤250 words): files; code layout as built, and anything over a size limit with why; deviations;
 upstream edits with markers; result lines; anything that failed; unverified items.
@@ -397,15 +416,12 @@ Pick the narrowest type that can do the job.
 
 ## Builds and tests (this repo)
 
-- Release catches warnings-as-errors; Debug runs asserts. Green is both (§5): a Release build of the narrowest
-  project (`Content.IntegrationTests` builds all), then Debug tests filtered (`--filter
-  "FullyQualifiedName~<Feature>"`).
-- Add `UninitializedSaveTest` for component or prototype changes, `SandboxTest` for new APIs in Client/Shared,
-  the `_KS14/Localization` tests for popup or prototype-name changes, the YAML linter for prototype ids.
+- What to build, run and check before a PR: CLAUDE.md §5. `Content.IntegrationTests` builds every project.
 - A test reported `Skipped` or dirty-disposed in a batch is a failure until it has passed alone.
 - A failure that passes alone is batch noise only after you've checked it isn't a leak (a pending input, a cvar,
   a static) from an earlier test. Leaks get fixed, not rerun away.
-- "Pool manager has not been initialized" across many tests is one setup failure: find the single different one.
+- "Pool manager has not been initialized" across many tests is one setup failure (find the single different one) or the
+  pool's time limit (split the run).
 - A test that spawns live content with a number in it (a distance, a count) breaks on the next balance change.
   Derive the number from the prototype, or keep it well inside any plausible tuning.
 

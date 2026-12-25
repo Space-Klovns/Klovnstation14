@@ -910,6 +910,9 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - **When `bin/` is locked** (a client or server running from it), build and test into another folder two levels
   under the repo, where the content root is still found as `../../`:
   `dotnet test ... -c Debug -p:OutputPath="<repo>/bin/kstest/"`.
+- **Trace before you explain.** When an NPC walks wrongly, log its position, current path node, steering direction and the
+  rule that set it, every tick, for one failing case, before changing anything. Path nodes, momentum and context steering
+  combine in ways that make a plausible guess wrong.
 - **Measure allocations** with `GC.GetAllocatedBytesForCurrentThread()` around a few hundred updates after a
   warm-up, and assert a bound. To find *what* allocates, see the `EventListener` approach in the `engine-traps` skill (*Engine helpers*).
 - **Build `Release` too.** A member named like an inherited one (`Paused` on an `EntitySystem`) is only a warning in
