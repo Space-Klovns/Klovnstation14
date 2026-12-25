@@ -466,7 +466,7 @@ public sealed class KsSensorConfigTest : GameTest
     /// <summary>
     ///     revealName:false anonymises a transmitter's datalink self-report: the
     ///         receiving grid learns the transmitter's position and outline but no
-    ///         name. The control transmitter still carries its grid name, so only the
+    ///         name, nor is it told by what the transmitter's own sensors saw. The control transmitter still carries its grid name, so only the
     ///         switch decides whether the name travels.
     /// </summary>
     [Test]
@@ -498,6 +498,7 @@ public sealed class KsSensorConfigTest : GameTest
             xformSystem.SetLocalPosition(gridRx.Owner, new Vector2(300f, 0f));
 
             entManager.SpawnEntity("KsCfgTxNoName", new EntityCoordinates(gridAnon.Owner, new Vector2(0.5f, 0.5f)));
+            entManager.SpawnEntity("KsCfgRelaySensor", new EntityCoordinates(gridAnon.Owner, new Vector2(1.5f, 0.5f)));
             entManager.SpawnEntity("KsCfgTxDefault", new EntityCoordinates(gridNamed.Owner, new Vector2(0.5f, 0.5f)));
             entManager.SpawnEntity("KsCfgRx", new EntityCoordinates(gridRx.Owner, new Vector2(0.5f, 0.5f)));
         });
@@ -513,13 +514,22 @@ public sealed class KsSensorConfigTest : GameTest
             Assert.That(pool.Contacts.ContainsKey(gridNamed.Owner),
                 "the named control transmitter's self-report never reached the receiver");
 
+            var anonNet = entManager.GetNetEntity(gridAnon.Owner);
+            var namedNet = entManager.GetNetEntity(gridNamed.Owner);
             var anon = pool.Contacts[gridAnon.Owner].Sources.Values.First();
-            var named = pool.Contacts[gridNamed.Owner].Sources.Values.First();
+            var named = pool.Contacts[gridNamed.Owner].Sources.Values.First(source => source.SourceGridNet == namedNet);
+            var relayedByAnon = pool.Contacts[gridNamed.Owner].Sources.Values.Single(source => source.SourceGridNet == anonNet);
 
             Assert.Multiple(() =>
             {
                 Assert.That(anon.Name, Is.Null,
                     "revealName:false still leaked the transmitting grid's name over datalink");
+                Assert.That(anon.SourceGridName, Is.Null,
+                    "revealName:false still named the transmitting grid as the source of its own report");
+                Assert.That(relayedByAnon.SourceGridName, Is.Null,
+                    "revealName:false still named the transmitting grid as the source of what its sensors saw");
+                Assert.That(named.SourceGridName, Is.Not.Null,
+                    "the default transmitter's report should say which grid it came from");
                 Assert.That(named.Name, Is.Not.Null,
                     "the default transmitter's self-report should carry its grid name");
             });

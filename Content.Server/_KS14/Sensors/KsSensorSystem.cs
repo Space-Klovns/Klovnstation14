@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Shuttles.Components;
@@ -869,7 +870,11 @@ public sealed partial class KsSensorSystem : EntitySystem
                 if (IsTombstoned(record))
                     continue;
 
-                snapshot.Add(record.Clone());
+                var relayed = record.Clone();
+                if (!comp.RevealName)
+                    HideSourceGridName(relayed, GetNetEntity(gridUid));
+
+                snapshot.Add(relayed);
             }
         }
 
@@ -901,7 +906,7 @@ public sealed partial class KsSensorSystem : EntitySystem
                 SensorNet = GetNetEntity(transmitterUid),
                 SensorName = GetSensorName(transmitterUid),
                 SourceGridNet = GetNetEntity(gridUid),
-                SourceGridName = Name(gridUid),
+                SourceGridName = comp.RevealName ? Name(gridUid) : null,
                 Hops = 0,
                 LastSeen = curTime,
                 // How the self-report renders on allied consoles: a full announce
@@ -934,6 +939,18 @@ public sealed partial class KsSensorSystem : EntitySystem
         }
 
         return snapshot;
+    }
+
+    /// <summary>
+    ///     Takes a grid's name off everything its own sensors saw, for a transmitter that keeps the name to itself.
+    /// </summary>
+    private static void HideSourceGridName(KsContactRecord record, NetEntity gridNetEntity)
+    {
+        foreach (var (sensorUid, source) in record.Sources.ToArray())
+        {
+            if (source.SourceGridNet == gridNetEntity)
+                record.Sources[sensorUid] = source with { SourceGridName = null };
+        }
     }
 
     private void Ingest(KsSensorContactPoolComponent pool, EntityUid poolGrid, List<KsContactRecord> snapshot, int hopLimit)

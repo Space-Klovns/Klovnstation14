@@ -1196,7 +1196,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         foreach (var source in best.Sources)
         {
-            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", source.SensorName.Format(_protoManager, _contentLocalizationManager)), ("grid", source.SourceGridName));
+            var line = Loc.GetString("ks-sensor-contact-source-line", ("sensor", source.SensorName.Format(_protoManager, _contentLocalizationManager)), ("grid", source.SourceGridName ?? _ksUnknownText));
             if (source.Hops > 0)
                 line += " " + Loc.GetString("ks-sensor-contact-hops", ("hops", source.Hops));
 

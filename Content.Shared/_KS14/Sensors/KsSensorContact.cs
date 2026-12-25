@@ -131,6 +131,7 @@ public readonly record struct KsBearingLine(
 /// <param name="Sensor">Origin identity for provenance dedup.</param>
 /// <param name="SourceGrid">When this equals the contact's grid, the
 ///     contact is a datalink self-report, a network member announcing itself, i.e. an ally.</param>
+/// <param name="SourceGridName">Null when that ship keeps its name from the network.</param>
 /// <param name="Hops">How many datalink hops this detection travelled to reach the viewing grid. 0 = own sensor.</param>
 /// <param name="LastSeen">Server CurTime when this source last saw the contact.</param>
 /// <param name="Quality">How well this source resolves the target's position, for attribution UIs.</param>
@@ -139,7 +140,7 @@ public readonly record struct KsContactSource(
     NetEntity Sensor,
     KsSensorName SensorName,
     NetEntity SourceGrid,
-    string SourceGridName,
+    string? SourceGridName,
     int Hops,
     TimeSpan LastSeen,
     KsSensorType Type,

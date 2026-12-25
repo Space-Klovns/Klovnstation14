@@ -175,7 +175,8 @@ public sealed record KsSourceRecord
     public NetEntity SensorNet;
     public KsSensorName SensorName;
     public NetEntity SourceGridNet;
-    public string SourceGridName = string.Empty;
+    /// <summary>Null when that ship keeps its name from the network (<see cref="KsDatalinkTransmitterComponent.RevealName"/>).</summary>
+    public string? SourceGridName;
 
     /// <summary>Datalink hops from the origin sensor to this pool's grid. 0 = own sensor.</summary>
     public int Hops;
