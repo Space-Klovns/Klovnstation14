@@ -284,20 +284,12 @@ public sealed partial class PathfindingSystem
             ? gridUid
             : _transform.GetGrid(ev.OldPosition); // KS14: (ev.Entity.Owner, ev.Component) -> ev.OldPosition, the transform is already where it moved to, so a wall deleted (detached to nullspace) never cleared its tile
 
-        if (oldGridUid != null && oldGridUid != gridUid)
+        // KS14 start: (only after a change of grid) -> whenever it stood right on a grid. What it left can be in a chunk that
+        //      where it is now doesn't reach, and that tile then stayed blocked
+        if (oldGridUid != null && ev.OldPosition.EntityId == oldGridUid)
         {
             var aabb = _lookup.GetAABBNoContainer(ev.Sender, ev.OldPosition.Position, ev.OldRotation);
             DirtyChunkArea(oldGridUid.Value, aabb);
-        }
-
-        // KS14 start: a jump on one grid (a teleport) leaves what it stood on blocked, which a slide does not, as each step
-        //      of one dirties the chunk it is leaving.
-        if (gridUid != null &&
-            ev.OldPosition.EntityId == gridUid &&
-            ev.NewPosition.EntityId == gridUid &&
-            (ev.NewPosition.Position - ev.OldPosition.Position).LengthSquared() > 1f)
-        {
-            DirtyChunkArea(gridUid.Value, _lookup.GetAABBNoContainer(ev.Sender, ev.OldPosition.Position, ev.OldRotation));
         }
         // KS14 end
 
@@ -360,7 +352,7 @@ public sealed partial class PathfindingSystem
         var chunks = comp.DirtyChunks;
 
         // This assumes you never have bounds equal to or larger than 2 * ChunkSize.
-        var corners = new Vector2[] { aabb.BottomLeft, aabb.TopRight, aabb.BottomRight, aabb.TopLeft };
+        ReadOnlySpan<Vector2> corners = [aabb.BottomLeft, aabb.TopRight, aabb.BottomRight, aabb.TopLeft]; // KS14: array -> span, this runs for every move
         foreach (var corner in corners)
         {
             var sampledPoint = new Vector2i(

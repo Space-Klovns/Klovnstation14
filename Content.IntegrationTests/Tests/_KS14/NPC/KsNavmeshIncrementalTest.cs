@@ -73,13 +73,19 @@ public sealed class KsNavmeshIncrementalTest : GameTest
         await Step(incremental, fresh, "door opened", gridUid => doorSystem.TryOpen(doors[gridUid]));
         await Step(incremental, fresh, "door closed", gridUid => doorSystem.TryClose(doors[gridUid]));
 
-        // Within their chunks: a move within a grid only rebuilds where the thing now is.
         await Step(incremental, fresh, "things moved", gridUid =>
         {
             var transformSystem = SEntMan.System<SharedTransformSystem>();
             transformSystem.SetCoordinates(crates[gridUid], new EntityCoordinates(gridUid, new Vector2(13.5f, 6.5f)));
             transformSystem.SetCoordinates(mobs[gridUid], new EntityCoordinates(gridUid, new Vector2(5.5f, 2.5f)));
         });
+
+        // One tile over a chunk's edge at a time: what it left is in a chunk that nothing about where it is now rebuilds.
+        foreach (var x in new[] { 15.5f, 16.5f, 15.5f })
+        {
+            await Step(incremental, fresh, $"crate moved to {x}", gridUid => SEntMan.System<SharedTransformSystem>()
+                .SetCoordinates(crates[gridUid], new EntityCoordinates(gridUid, new Vector2(x, 6.5f))));
+        }
 
         await Step(incremental, fresh, "tile to space", gridUid => SetTile(gridUid, new Vector2i(8, 8), null));
         await Step(incremental, fresh, "tile back", gridUid => SetTile(gridUid, new Vector2i(8, 8), "Plating"));
