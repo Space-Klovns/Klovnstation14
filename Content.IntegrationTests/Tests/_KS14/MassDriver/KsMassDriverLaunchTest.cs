@@ -227,6 +227,26 @@ public sealed class KsMassDriverLaunchTest : GameTest
         Assert.That(thrown, Is.False, "the client threw the item while the server was still charging");
     }
 
+    [Test]
+    public async Task ASecondInputDoesNotListTheDriverTwice()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+
+        await Server.WaitAssertion(() =>
+        {
+            var deviceLinkSystem = SEntMan.System<SharedDeviceLinkSystem>();
+            var consoleComponent = SComp<MassDriverConsoleComponent>(consoleUid);
+            var driverComponent = SComp<MassDriverComponent>(driverUid);
+
+            deviceLinkSystem.ToggleLink(null, consoleUid, driverUid, consoleComponent.LinkingPort, driverComponent.LaunchPort);
+            Assert.That(consoleComponent.MassDrivers, Is.EqualTo(new[] { driverUid }), "the driver is listed once");
+
+            // The link made first still unlinks as before.
+            deviceLinkSystem.ToggleLink(null, consoleUid, driverUid, consoleComponent.LinkingPort, "MassDriverConsoleReceiver");
+            Assert.That(consoleComponent.MassDrivers, Is.Empty);
+        });
+    }
+
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
     {
         var map = await Pair.CreateTestMap();
