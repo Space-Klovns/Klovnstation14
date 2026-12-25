@@ -363,22 +363,20 @@ public sealed class KsNpcFriendlyFireTest : GameTest
         var friendlyHits = 0;
         var hostileHits = 0;
         var shots = 0;
-        var classified = string.Empty;
-        Dictionary<string, int> counts = new();
+        var report = string.Empty;
         await Server.WaitPost(() =>
         {
             friendlyHits = probe.HitDetails.Count(hit => mobs.Contains(hit.Target) && mobs.Contains(hit.Shooter));
             hostileHits = probe.Hits.Count(hit => hit.Target == hostileUid);
             shots = probe.Shots.Count(shot => mobs.Contains(shot.User));
             probe.HitDetails.RemoveAll(hit => !mobs.Contains(hit.Target) || !mobs.Contains(hit.Shooter));
-            classified = probe.Classify(out counts);
+            var classified = probe.Classify(out var counts);
+            report = $"{shots} shots, {hostileHits} on the hostile, {friendlyHits} on squadmates: " +
+                $"{string.Join(", ", counts.Select(pair => $"{pair.Value} {pair.Key}"))}\n{classified}";
         });
 
-        TestContext.Out.WriteLine($"{shots} shots, {hostileHits} on the hostile, {friendlyHits} on squadmates: " +
-            string.Join(", ", counts.Select(pair => $"{pair.Value} {pair.Key}")));
-        TestContext.Out.WriteLine(classified);
-
-        Assert.That(friendlyHits, Is.Zero, "nobody should hit a squadmate");
+        // In the message, as CI shows no console output.
+        Assert.That(friendlyHits, Is.Zero, $"nobody should hit a squadmate. {report}");
         Assert.That(hostileHits, Is.GreaterThan(0), "but the hostile should still be shot: holding fire is not never firing");
     }
 
