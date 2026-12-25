@@ -78,7 +78,7 @@ public sealed partial class KsRaidWatchTest
             var gridUid = SEntMan.GetComponent<KsRaidMapComponent>(_raidMapUid).GridUid;
             var bounds = Server.System<EntityLookupSystem>().GetWorldAABB(gridUid);
             outside = new MapCoordinates(new Vector2(bounds.Right + 5f, bounds.Center.Y), SEntMan.GetComponent<TransformComponent>(_raidMapUid).MapID);
-            Assert.That(Server.System<KsRaidLayoutSystem>().TryPickInsertionTile(_raidMapUid, out inside), Is.True, "precondition: the raid has an insertion tile");
+            Assert.That(Server.System<KsRaidMapQuerySystem>().TryPickInsertionTile(_raidMapUid, out inside), Is.True, "precondition: the raid has an insertion tile");
 
             _wearerUid = SEntMan.SpawnEntity(KsRaidTestPrototypes.Ids.HumanPrototype, inside);
             _watchUid = SEntMan.SpawnEntity(_watch, inside);

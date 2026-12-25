@@ -137,18 +137,20 @@ public sealed class KsRaidModuleResponseTest : GameTest
                         Assert.That(factionSystem.IsMember(memberUid, _redacted), Is.True, $"{label}: the response should be Redacted");
                     }
 
+                    // At once, not left to whether they see each other first.
+                    var squadUids = squad.Members.Select(memberUid => squadSystem.TryGetSquad(memberUid, out var squadEntity) ? squadEntity.Value.Owner : EntityUid.Invalid).Distinct().ToList();
+                    Assert.That(squadUids, Has.Count.EqualTo(1).And.Not.Contains(EntityUid.Invalid), $"{label}: each site's members should come through as one squad");
+
                     startDistances.Add(squad.Members.Min(memberUid => (transformSystem.GetWorldPosition(memberUid) - centre.Position).Length()));
                 }
             });
 
-            // Squads form on their own, a moment after they arrive; and the night-vision goggles take effect on equip.
+            // The night-vision goggles take effect on equip.
             await Pair.RunTicksSync(3 * tickRate);
             await Server.WaitAssertion(() =>
             {
                 foreach (var squad in state.Squads)
                 {
-                    var squadUids = squad.Members.Select(memberUid => squadSystem.TryGetSquad(memberUid, out var squadEntity) ? squadEntity.Value.Owner : EntityUid.Invalid).Distinct().ToList();
-                    Assert.That(squadUids, Has.Count.EqualTo(1).And.Not.Contains(EntityUid.Invalid), $"{label}: each site's members should form one squad");
                     foreach (var memberUid in squad.Members)
                     {
                         Assert.That(SComp<NpcPerceptionComponent>(memberUid).DarkVision, Is.GreaterThan(0f), $"{label}: the Redacted should see in the dark");
