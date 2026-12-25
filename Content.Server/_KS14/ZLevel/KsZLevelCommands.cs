@@ -32,7 +32,7 @@ public sealed partial class KsZLevelAddCommand : LocalizedEntityCommands
         if (!EntityUid.TryParse(args[1], out var addedUid) ||
             !addedUid.IsValid() ||
             !EntityManager.EntityExists(addedUid) ||
-            !EntityManager.HasComponent<MapComponent>(targetUid))
+            !EntityManager.HasComponent<MapComponent>(addedUid))
         {
             goto badUid;
         }

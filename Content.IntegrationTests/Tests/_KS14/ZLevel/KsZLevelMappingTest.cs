@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.IntegrationTests.Tests._KS14.Extraction;
 using Content.Server._KS14.ZLevel.Mapping;
 using Content.Server.Administration.Managers;
 using Content.Server.Mapping;
@@ -88,6 +89,22 @@ public sealed class KsZLevelMappingTest : KsZLevelTestBase
     }
 
     private EntityUid MapOf(EntityUid uid) => Server.EntMan.GetComponent<TransformComponent>(uid).MapUid!.Value;
+
+    [Test]
+    public async Task AddingSomethingThatIsNoMapAsAZLevelIsRefused()
+    {
+        var mapped = await CreateMappedMap();
+        // A shell of its own: the pair's fails the test on any error the command writes.
+        var shell = new KsRaidAdminCommandsTest.RecordingShell(Server.ResolveDependency<IConsoleHost>(), null);
+        string[] args = [mapped.MapUid.Id.ToString(), mapped.PlayerUid.Id.ToString()];
+        await Server.WaitPost(() => shell.ConsoleHost.AvailableCommands["zlevel_add"].Execute(shell, string.Empty, args));
+
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(shell.Lines.Any(line => line.Error), "the command should say why");
+            Assert.That(Server.EntMan.HasComponent<KsZLevelComponent>(mapped.PlayerUid), Is.False);
+        }));
+    }
 
     [Test]
     public async Task CreateLevelAboveAndBelowLinksPausedUninitialisedLevelsWithTheEnvironment()
