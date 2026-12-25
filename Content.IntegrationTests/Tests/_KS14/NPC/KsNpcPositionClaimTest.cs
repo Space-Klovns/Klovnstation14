@@ -11,6 +11,7 @@ using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Queries.Curves;
 using Content.Server.NPC.Systems;
 using NUnit.Framework;
 using Robust.Shared.CPUJob.JobQueues;
@@ -31,6 +32,11 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 /// </summary>
 public sealed class KsNpcPositionClaimTest : GameTest
 {
+    /// <summary>
+    ///     Not the operator's default, which is in the private module.
+    /// </summary>
+    private static readonly QuadraticCurve NearestFirst = new() { Slope = -1f, Exponent = 1f, YOffset = 1f };
+
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Walker = "KsPositionClaimTestWalker";
@@ -208,6 +214,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
             ReferenceCoordinatesKey = PostKey,
             ClaimClearanceRadius = ExclusiveRadius,
             ExclusiveClaims = true,
+            DistanceCurve = NearestFirst,
         };
 
         var first = await PlanFor(entManager, tacticalPositionOperator, gridUid, 0, -1);
@@ -274,7 +281,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
     {
         var (entManager, gridUid) = await SetUpGrid();
         var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
-        var tacticalPositionOperator = new TacticalPositionOperator { ReferenceCoordinatesKey = PostKey };
+        var tacticalPositionOperator = new TacticalPositionOperator { ReferenceCoordinatesKey = PostKey, DistanceCurve = NearestFirst };
         var blackboard = await PlanFor(entManager, tacticalPositionOperator, gridUid, 0, 0);
         var npcUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
 
