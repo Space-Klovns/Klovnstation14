@@ -49,6 +49,14 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
     /// <summary>
     ///     Sends the elevator up one z-level, regardless of what is called.
     /// </summary>
+    /// <summary>
+    ///     A z-level was newly called. Whatever shows the calls has to hear of it here: a busy elevator raises
+    ///         nothing for one until it next departs or stops.
+    /// </summary>
+    protected virtual void OnZLevelCalled(Entity<ZLevelElevatorComponent> entity)
+    {
+    }
+
     /// <returns>Whether the elevator is now on its way.</returns>
     public bool TryStartAscent(Entity<ZLevelElevatorComponent> entity)
     {
@@ -255,16 +263,6 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
         if (!TryEnterGap(entity, lowerZLevelEntity, upperZLevelEntity, rising))
             return false;
 
-        // Raised only once the leg is committed, never before. Departing is the half of a pair - the stop
-        //      that eventually answers it is what switches the running-lights off, stops the hum and lets
-        //      the doors open again - and a leg that announced itself and then failed to start would leave
-        //      every one of those latched on with nothing left to ever raise the other half.
-        var departingEvent = new ZLevelElevatorDepartingEvent(departedUid, rising);
-        RaiseLocalEvent(entity.Owner, ref departingEvent);
-
-        if (TerminatingOrDeleted(entity.Owner))
-            return false;
-
         var duration = entity.Comp.TimePerDepth * Math.Max(lowerZLevelEntity.Comp.Depth, KsZLevelSystem.MinimumDepth);
 
         var curTime = _gameTiming.CurTime;
@@ -278,7 +276,16 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
         activeComponent.TargetZLevel = targetZLevelEntity.Value.Owner;
         Dirty(entity.Owner, activeComponent);
 
-        return true;
+        // Raised only once the leg is committed, never before. Departing is the half of a pair - the stop
+        //      that eventually answers it is what switches the running-lights off, stops the hum and lets
+        //      the doors open again - and a leg that announced itself and then failed to start would leave
+        //      every one of those latched on with nothing left to ever raise the other half.
+        // After the component above, too, so that a subscriber asking finds the elevator travelling.
+        var departingEvent = new ZLevelElevatorDepartingEvent(departedUid, rising);
+        RaiseLocalEvent(entity.Owner, ref departingEvent);
+
+        // A subscriber is free to stop the elevator again, or delete it.
+        return IsTravelling(entity.Owner);
     }
 
     /// <summary>
