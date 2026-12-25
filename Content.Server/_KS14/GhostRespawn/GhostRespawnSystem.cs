@@ -8,6 +8,7 @@ using Content.Server.Popups;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared.Body.Components;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -15,6 +16,7 @@ using Content.Shared.Popups;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
+using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -51,21 +53,22 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [Dependency] private EntityQuery<KsGhostRespawnBodyComponent> _bodyQuery = default!;
 
     /// <summary>
-    ///     Penalty to be added to respawn time for each session.
+    ///     Penalty to be added to respawn time for each player. Like the rest of what is remembered here, by user and
+    ///         not by session: a session ends with its connection.
     /// </summary>
-    private readonly Dictionary<ICommonSession, TimeSpan> _penalties = [];
+    private readonly Dictionary<NetUserId, TimeSpan> _penalties = [];
     /// <summary>
-    ///     Time at which a session will respawn.
+    ///     Time at which a player may respawn.
     /// </summary>
-    private readonly Dictionary<ICommonSession, TimeSpan> _respawnTimes = [];
+    private readonly Dictionary<NetUserId, TimeSpan> _respawnTimes = [];
     /// <summary>
-    ///     What last refused a pending session's respawn, as it was sent; no entry while nothing does.
+    ///     What last refused a pending player's respawn, as it was sent; no entry while nothing does.
     /// </summary>
-    private readonly Dictionary<ICommonSession, GhostRespawnGate> _gates = [];
+    private readonly Dictionary<NetUserId, GhostRespawnGate> _gates = [];
     /// <summary>
     ///     Scratch list for <see cref="Update"/>.
     /// </summary>
-    private readonly List<ICommonSession> _gatesToRecheck = [];
+    private readonly List<NetUserId> _gatesToRecheck = [];
 
     /// <summary>
     ///     The settings as the cvars give them, before <see cref="KsRefreshGhostRespawnSettingsEvent"/>.
@@ -112,37 +115,37 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         // A gate that said when it opens is asked again then; anything else that changes it calls RefreshGates.
         var curTime = _gameTiming.CurTime;
         _gatesToRecheck.Clear();
-        foreach (var (session, gate) in _gates)
+        foreach (var (userId, gate) in _gates)
         {
             if (gate.OpensAt is { } opensAt && opensAt <= curTime)
-                _gatesToRecheck.Add(session);
+                _gatesToRecheck.Add(userId);
         }
 
-        foreach (var session in _gatesToRecheck)
-            RefreshGate(session);
+        foreach (var userId in _gatesToRecheck)
+            RefreshGate(userId);
     }
 
     [Pure]
     public bool IsSessionPendingRespawn(ICommonSession session)
-        => _respawnTimes.ContainsKey(session);
+        => _respawnTimes.ContainsKey(session.UserId);
 
     [Pure]
     public bool IsEntityTrackingThisSessionsDeath(EntityUid uid, ICommonSession session)
-        => TryGetTrackedSession(uid, out var trackedSession) && session == trackedSession;
+        => TryGetTrackedUser(uid, out var trackedUserId) && session.UserId == trackedUserId;
 
     /// <summary>
     ///     The penalty the session's next death adds to its cooldown, from the respawns it has taken.
     /// </summary>
     [Pure]
     public TimeSpan GetPenalty(ICommonSession session)
-        => _penalties.GetValueOrDefault(session);
+        => _penalties.GetValueOrDefault(session.UserId);
 
     /// <summary>
     ///     When the session's respawn timer is up, if one is pending.
     /// </summary>
     [Pure]
     public TimeSpan? GetRespawnTime(ICommonSession session)
-        => _respawnTimes.TryGetValue(session, out var time) ? time : null;
+        => _respawnTimes.TryGetValue(session.UserId, out var time) ? time : null;
 
     /// <summary>
     ///     What refuses the session's respawn regardless of its timer, asking <see cref="KsCanGhostRespawnEvent"/>
@@ -157,24 +160,24 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     }
 
     /// <summary>
-    ///     The session whose death <paramref name="uid"/> is tracking, if it is anyone's original body.
+    ///     The player whose death <paramref name="uid"/> is tracking, if it is anyone's original body.
     /// </summary>
-    private bool TryGetTrackedSession(EntityUid uid, [NotNullWhen(true)] out ICommonSession? session)
+    private bool TryGetTrackedUser(EntityUid uid, [NotNullWhen(true)] out NetUserId? userId)
     {
-        session = _bodyQuery.TryComp(uid, out var bodyComponent) && bodyComponent.LifeStage <= ComponentLifeStage.Running
-            ? bodyComponent.Session
+        userId = _bodyQuery.TryComp(uid, out var bodyComponent) && bodyComponent.LifeStage <= ComponentLifeStage.Running
+            ? bodyComponent.UserId
             : null;
 
-        return session != null;
+        return userId != null;
     }
 
-    private void TrackBody(EntityUid uid, ICommonSession session)
+    private void TrackBody(EntityUid uid, NetUserId userId)
     {
         // One deferred for removal this tick is shut down, and would stay so.
         if (_bodyQuery.TryComp(uid, out var oldComponent) && oldComponent.LifeStage > ComponentLifeStage.Running)
             RemComp(uid, oldComponent);
 
-        EnsureComp<KsGhostRespawnBodyComponent>(uid).Session = session;
+        EnsureComp<KsGhostRespawnBodyComponent>(uid).UserId = userId;
     }
 
     private void SetCvarSettings(GhostRespawnSettings settings)
@@ -210,31 +213,38 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
     private void ShiftPendingTimers(TimeSpan delta)
     {
-        foreach (var session in _respawnTimes.Keys)
+        foreach (var userId in _respawnTimes.Keys)
         {
-            ref var respawnTime = ref CollectionsMarshal.GetValueRefOrNullRef(_respawnTimes, session);
+            ref var respawnTime = ref CollectionsMarshal.GetValueRefOrNullRef(_respawnTimes, userId);
             respawnTime += delta;
 
-            SendRespawnTime(session, respawnTime);
+            SendRespawnTime(userId, respawnTime);
         }
     }
 
     /// <summary>
-    ///     Asks <see cref="KsCanGhostRespawnEvent"/> again for every pending session and tells those whose answer
-    ///         changed. Call it when something a <see cref="KsCanGhostRespawnEvent"/> handler reads changes.
+    ///     Asks <see cref="KsCanGhostRespawnEvent"/> again for every pending player who is connected and tells those
+    ///         whose answer changed. Call it when something a <see cref="KsCanGhostRespawnEvent"/> handler reads changes.
     /// </summary>
     public void RefreshGates()
     {
-        foreach (var session in _respawnTimes.Keys)
-            RefreshGate(session);
+        foreach (var userId in _respawnTimes.Keys)
+            RefreshGate(userId);
     }
 
-    private void RefreshGate(ICommonSession session)
+    private void RefreshGate(NetUserId userId)
     {
-        if (!_respawnTimes.TryGetValue(session, out var respawnTime) || !UpdateGate(session))
+        // Nobody to ask about or tell. Asked again when they are back.
+        if (!TryGetConnectedSession(userId, out var session))
+        {
+            _gates.Remove(userId);
+            return;
+        }
+
+        if (!_respawnTimes.TryGetValue(userId, out var respawnTime) || !UpdateGate(session))
             return;
 
-        SendRespawnTime(session, respawnTime);
+        SendRespawnTime(userId, respawnTime);
     }
 
     /// <summary>
@@ -243,45 +253,58 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     private bool UpdateGate(ICommonSession session)
     {
         var gate = GetGate(session);
-        var hadGate = _gates.TryGetValue(session, out var oldGate);
+        var hadGate = _gates.TryGetValue(session.UserId, out var oldGate);
 
         if (gate is { } newGate)
         {
-            _gates[session] = newGate;
+            _gates[session.UserId] = newGate;
             return !hadGate || oldGate != newGate;
         }
 
-        return _gates.Remove(session);
+        return _gates.Remove(session.UserId);
     }
 
     /// <summary>
-    ///     Starts the session's respawn timer, and tells it.
+    ///     Starts the player's respawn timer from now, and tells them if they are connected.
     /// </summary>
-    private void StartRespawnTimer(ICommonSession session, TimeSpan respawnTime)
+    private void StartRespawnTimer(NetUserId userId)
     {
-        _respawnTimes[session] = respawnTime;
-        UpdateGate(session);
-        SendRespawnTime(session, respawnTime);
+        var respawnTime = _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(userId);
+
+        _respawnTimes[userId] = respawnTime;
+        if (TryGetConnectedSession(userId, out var session))
+            UpdateGate(session);
+
+        SendRespawnTime(userId, respawnTime);
     }
 
-    private void ClearRespawnTimer(ICommonSession session)
+    private void ClearRespawnTimer(NetUserId userId)
     {
-        _respawnTimes.Remove(session);
-        _gates.Remove(session);
-        SendRespawnTime(session, null);
+        _respawnTimes.Remove(userId);
+        _gates.Remove(userId);
+        SendRespawnTime(userId, null);
     }
+
+    private bool TryGetConnectedSession(NetUserId userId, [NotNullWhen(true)] out ICommonSession? session)
+        => _playerManager.TryGetSessionById(userId, out session) && session.Status != SessionStatus.Disconnected;
 
     /// <summary>
-    ///     Sends the session its respawn time, and whatever gate holds it back, unless it is disconnected: there is no
-    ///         channel to send on, and the stored time is resent when the session reaches
+    ///     Whether the player can be attached to a body. One still connecting has a session to send to, but no body yet.
+    /// </summary>
+    private bool IsInGame(NetUserId userId)
+        => _playerManager.TryGetSessionById(userId, out var session) && session.Status == SessionStatus.InGame;
+
+    /// <summary>
+    ///     Sends the player their respawn time, and whatever gate holds it back, unless they are disconnected: there is
+    ///         no channel to send on, and the stored time is resent when they reach
     ///         <see cref="SessionStatus.InGame"/> again.
     /// </summary>
-    private void SendRespawnTime(ICommonSession session, TimeSpan? time)
+    private void SendRespawnTime(NetUserId userId, TimeSpan? time)
     {
-        if (session.Status == SessionStatus.Disconnected)
+        if (!TryGetConnectedSession(userId, out var session))
             return;
 
-        GhostRespawnGate? gate = time != null && _gates.TryGetValue(session, out var storedGate) ? storedGate : null;
+        GhostRespawnGate? gate = time != null && _gates.TryGetValue(userId, out var storedGate) ? storedGate : null;
         RaiseNetworkEvent(new GhostRespawnTimeMessage(time, gate), session);
     }
 
@@ -307,19 +330,21 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         if (HasComp<KsTemporaryBodyComponent>(args.Entity))
             return;
 
-        if (_respawnTimes.ContainsKey(args.Player) ||
+        if (_respawnTimes.ContainsKey(args.Player.UserId) ||
             !TryComp<MobStateComponent>(args.Entity, out var mobStateComponent))
             return;
 
         if (!TerminatingOrDeleted(args.Entity))
-            TrackBody(args.Entity, args.Player);
+            TrackBody(args.Entity, args.Player.UserId);
 
         // you can't just ghost out of it while alive (well unless the cvar allows it)
-        if (!Settings.AlwaysStartTimer &&
+        // A dropped connection is no ghosting either: they come back to this body, and a timer from now would already
+        //     be up when they die in it.
+        if ((!Settings.AlwaysStartTimer || args.Player.Status == SessionStatus.Disconnected) &&
             !IsEligibleForRespawn(args.Entity, mobStateComponent.CurrentState))
             return;
 
-        StartRespawnTimer(args.Player, _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(args.Player));
+        StartRespawnTimer(args.Player.UserId);
     }
 
     [SubscribeLocalEvent]
@@ -332,25 +357,69 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         // If the player has died in their original body, start the respawn tracker for it.
         if (IsEligibleForRespawn(args.Target, args.NewMobState))
         {
-            if (!_playerManager.TryGetSessionByEntity(args.Target, out var attachedSession) ||
-                _respawnTimes.ContainsKey(attachedSession))
+            if (!_playerManager.TryGetSessionByEntity(args.Target, out var attachedSession))
+            {
+                StartTimerOfAbsentPlayer(args.Target);
+                return;
+            }
+
+            if (_respawnTimes.ContainsKey(attachedSession.UserId))
                 return;
 
-            StartRespawnTimer(attachedSession, _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(attachedSession));
+            StartRespawnTimer(attachedSession.UserId);
 
             if (!TerminatingOrDeleted(args.Target))
-                TrackBody(args.Target, attachedSession);
+                TrackBody(args.Target, attachedSession.UserId);
 
             return;
         }
 
         // Otherwise if they are now alive in their original body after dying a valid death, cancel respawn.
-        if (!TryGetTrackedSession(args.Target, out var session))
+        if (!TryGetTrackedUser(args.Target, out var userId))
             return;
 
-        ClearRespawnTimer(session);
+        ClearRespawnTimer(userId.Value);
+
+        // They were in it when they left, and nothing tracks it again until they are back.
+        if (!IsInGame(userId.Value))
+            return;
 
         RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
+    }
+
+    // Before the mind leaves it for a ghost, which is what tells whose it is.
+    [SubscribeLocalEvent(before: [typeof(MindSystem)])]
+    private void OnTrackedBodyTerminating(Entity<KsGhostRespawnBodyComponent> entity, ref EntityTerminatingEvent args)
+    {
+        StartTimerOfAbsentPlayer(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Starts the timer of the player whose body has just died or gone, if they are not in the game: they have no session
+    ///         attached to say so, and may have no body to come back to and ghost out of.
+    /// </summary>
+    private void StartTimerOfAbsentPlayer(EntityUid bodyUid)
+    {
+        if (!TryGetTrackedUser(bodyUid, out var userId) ||
+            _respawnTimes.ContainsKey(userId.Value) ||
+            IsInGame(userId.Value) ||
+            !IsStillBodyOf(bodyUid, userId.Value))
+        {
+            return;
+        }
+
+        StartRespawnTimer(userId.Value);
+    }
+
+    /// <summary>
+    ///     Whether the player's life is still this body, and not a clone or a ghost they have moved on to. Gibbing leaves
+    ///         their mind in the brain by the time the body goes.
+    /// </summary>
+    private bool IsStillBodyOf(EntityUid bodyUid, NetUserId userId)
+    {
+        return _mindSystem.TryGetMind(userId, out _, out var mindComponent) &&
+               mindComponent.OwnedEntity is { } ownedUid &&
+               (ownedUid == bodyUid || HasComp<BrainComponent>(ownedUid));
     }
 
     private bool IsEligibleForRespawn(EntityUid uid, MobState state)
@@ -369,8 +438,12 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         if (_sentEnabledOverride != null)
             RaiseNetworkEvent(new GhostRespawnEnabledMessage(_sentEnabledOverride), args.Session);
 
-        if (_respawnTimes.TryGetValue(args.Session, out var time))
-            SendRespawnTime(args.Session, time);
+        if (!_respawnTimes.TryGetValue(args.Session.UserId, out var time))
+            return;
+
+        // Gates aren't kept up to date for the disconnected.
+        UpdateGate(args.Session);
+        SendRespawnTime(args.Session.UserId, time);
     }
 
     [SubscribeNetworkEvent]
@@ -380,14 +453,14 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
 
         var session = args.SenderSession;
-        if (!_respawnTimes.TryGetValue(session, out var respawnTime) ||
+        if (!_respawnTimes.TryGetValue(session.UserId, out var respawnTime) ||
             _gameTiming.CurTime < respawnTime)
             return;
 
         // Refused for now: nothing is charged, and the ghost is told why (its button may have been a tick behind).
         if (GetGate(session) is { } gate)
         {
-            RefreshGate(session);
+            RefreshGate(session.UserId);
 
             if (session.AttachedEntity is { } attachedUid)
                 _popupSystem.PopupEntity(KsPopupMessage.Create(gate.Reason), attachedUid, attachedUid, type: PopupType.MediumCaution);
@@ -405,12 +478,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
         }
 
-        ref var penalty = ref CollectionsMarshal.GetValueRefOrAddDefault(_penalties, session, out _);
+        ref var penalty = ref CollectionsMarshal.GetValueRefOrAddDefault(_penalties, session.UserId, out _);
         penalty += Settings.Penalty;
 
-        _respawnTimes.Remove(session);
-        _gates.Remove(session);
-        RaiseNetworkEvent(new GhostRespawnTimeMessage(null), session);
+        ClearRespawnTimer(session.UserId);
 
         _gameTicker.Respawn(session);
     }
