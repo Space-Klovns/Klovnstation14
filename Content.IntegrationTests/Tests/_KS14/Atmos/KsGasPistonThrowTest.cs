@@ -7,6 +7,8 @@ using Content.Server.NodeContainer.Nodes;
 using Content.Shared._KS14.Atmos.Components;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -23,11 +25,55 @@ public sealed class KsGasPistonThrowTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
-    private const string Piston = "PneumaticHammer";
+    /// <summary>
+    ///     The live content: the machine players build, and an ordinary mob in front of it.
+    /// </summary>
+    private const string LivePiston = "PneumaticHammer";
+    private const string LiveMob = "MobHuman";
+
+    private const string Piston = "KsGasPistonThrowTestPiston";
     private const string Victim = "KsGasPistonThrowTestVictim";
 
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  id: KsGasPistonThrowTestPiston
+  components:
+  - type: Transform
+    anchored: true
+    noRot: false
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      piston:
+        shape: !type:PhysShapeAabb
+          bounds: ""-0.25,-1.45,0.25,-0.5""
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+        hard: false
+  - type: GasPiston
+    inletName: pipe
+    fixtureId: piston
+    pressureRange: 10,1000
+    maxThrowForce: 20
+    blockedTileOffset: 0,-1
+    minimumDamage:
+      types:
+        Blunt: 5
+    maximumDamage:
+      types:
+        Blunt: 10
+  - type: Appearance
+  - type: NodeContainer
+    nodes:
+      pipe: !type:PipeNode
+        nodeGroupID: Pipe
+        pipeDirection: North
+        volume: 20
+
 - type: entity
   id: KsGasPistonThrowTestVictim
   components:
@@ -40,32 +86,83 @@ public sealed class KsGasPistonThrowTest : GameTest
           radius: 0.35
         density: 185
         mask:
-        - LargeMobMask
+        - MobMask
         layer:
-        - LargeMobLayer
+        - MobLayer
 ";
 
     [TestCase(0)]
     [TestCase(90)]
     public async Task TestThrowsTheWayItExtends(int gridDegrees)
     {
+        var (pistonUid, victimUid) = await SpawnInTheWay(Piston, Victim, gridDegrees);
+        await Extend(pistonUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var transformSystem = Server.EntMan.System<SharedTransformSystem>();
+            var way = transformSystem.GetWorldPosition(victimUid) - transformSystem.GetWorldPosition(pistonUid);
+            var velocity = Server.EntMan.GetComponent<PhysicsComponent>(victimUid).LinearVelocity;
+
+            Assert.That(velocity.Length(), Is.GreaterThan(0f), "the victim should be thrown");
+            Assert.That(Vector2.Dot(Vector2.Normalize(velocity), Vector2.Normalize(way)), Is.GreaterThan(0.99f),
+                $"it should be thrown the way the piston extends, {way}, not {velocity}");
+        });
+    }
+
+    /// <summary>
+    ///     The pneumatic hammer hurts and throws a person standing in its way, as its description warns.
+    /// </summary>
+    [Test]
+    public async Task TestLivePistonHitsAPerson()
+    {
+        var (pistonUid, victimUid) = await SpawnInTheWay(LivePiston, LiveMob, gridDegrees: 0);
+        var damageableSystem = Server.EntMan.System<DamageableSystem>();
+        var damageBefore = FixedPoint2.Zero;
+
+        await Server.WaitPost(() => damageBefore = damageableSystem.GetTotalDamage(victimUid));
+        await Extend(pistonUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(damageableSystem.GetTotalDamage(victimUid), Is.GreaterThan(damageBefore), "the piston should hurt a person in its way");
+                Assert.That(Server.EntMan.GetComponent<PhysicsComponent>(victimUid).LinearVelocity.Length(), Is.GreaterThan(0f),
+                    "the piston should throw a person in its way");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     A piston on a grid turned by <paramref name="gridDegrees"/>, and a victim on the tile it extends to.
+    /// </summary>
+    private async Task<(EntityUid PistonUid, EntityUid VictimUid)> SpawnInTheWay(string piston, string victim, int gridDegrees)
+    {
         var entManager = Server.EntMan;
         var map = await Pair.CreateTestMap();
-
-        var transformSystem = entManager.System<SharedTransformSystem>();
         EntityUid pistonUid = default, victimUid = default;
 
         await Server.WaitPost(() =>
         {
-            transformSystem.SetWorldRotation(map.Grid.Owner, Angle.FromDegrees(gridDegrees));
+            entManager.System<SharedTransformSystem>().SetWorldRotation(map.Grid.Owner, Angle.FromDegrees(gridDegrees));
 
             var middle = new Vector2(0.5f, 0.5f);
-            pistonUid = entManager.SpawnEntity(Piston, new EntityCoordinates(map.Grid, middle));
+            pistonUid = entManager.SpawnEntity(piston, new EntityCoordinates(map.Grid, middle));
             var offset = entManager.GetComponent<GasPistonComponent>(pistonUid).BlockedTileOffset;
-            victimUid = entManager.SpawnEntity(Victim, new EntityCoordinates(map.Grid, middle + offset));
+            victimUid = entManager.SpawnEntity(victim, new EntityCoordinates(map.Grid, middle + offset));
         });
 
         await Pair.RunTicksSync(5); // for the pipe net and the physics to know of them
+        return (pistonUid, victimUid);
+    }
+
+    /// <summary>
+    ///     Fills the piston with gas, so that it extends.
+    /// </summary>
+    private async Task Extend(EntityUid pistonUid)
+    {
+        var entManager = Server.EntMan;
 
         await Server.WaitAssertion(() =>
         {
@@ -78,13 +175,6 @@ public sealed class KsGasPistonThrowTest : GameTest
             entManager.EventBus.RaiseLocalEvent(pistonUid, ref ev);
 
             Assert.That(pistonComponent.Extended, "the piston should have extended");
-
-            var way = transformSystem.GetWorldPosition(victimUid) - transformSystem.GetWorldPosition(pistonUid);
-            var velocity = entManager.GetComponent<PhysicsComponent>(victimUid).LinearVelocity;
-
-            Assert.That(velocity.Length(), Is.GreaterThan(0f), "the victim should be thrown");
-            Assert.That(Vector2.Dot(Vector2.Normalize(velocity), Vector2.Normalize(way)), Is.GreaterThan(0.99f),
-                $"it should be thrown the way the piston extends, {way}, not {velocity}");
         });
     }
 }

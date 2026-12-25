@@ -80,6 +80,10 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             entity.Comp.CollidingUids.Remove(removedUid);
     }
 
+    /// <summary>
+    ///     Whether something is in the piston's way: either mask will do, as for any two bodies in the physics engine. Wanting
+    ///         both spared every ordinary mob, whose layer nothing in a machine's mask looks for.
+    /// </summary>
     private bool CanCollideWith(int fromMask, int fromLayer, EntityUid toUid)
     {
         if (!TryComp<FixturesComponent>(toUid, out var fixturesComponent))
@@ -87,7 +91,8 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
 
         foreach (var (_, fixture) in fixturesComponent.Fixtures)
         {
-            if ((fromMask & fixture.CollisionLayer) == 0 ||
+            if (!fixture.Hard ||
+                (fromMask & fixture.CollisionLayer) == 0 &&
                 (fromLayer & fixture.CollisionMask) == 0)
                 continue;
 
