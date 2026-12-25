@@ -627,12 +627,13 @@ public abstract partial class SharedGunSystem : EntitySystem
                     if (!cartridge.Spent)
                     {
                         var uid = PredictedSpawnAtPosition(cartridge.Prototype, fromEnt);
+                        var ksFirstProjectile = shotProjectiles.Count; // KS14: added, what earlier cartridges of this shot fired is not this one's
                         CreateAndFireProjectiles(uid, cartridge);
                         _npcSensorSystem.DoDisturbance(fromCoordinates, gun.Comp.SoundGunshotModified?.Params.MaxDistance ?? 0f, source: user); // KS14: ANK: AI sensors
 
                         RaiseLocalEvent(ent!.Value, new AmmoShotEvent()
                         {
-                            FiredProjectiles = shotProjectiles,
+                            FiredProjectiles = shotProjectiles.GetRange(ksFirstProjectile, shotProjectiles.Count - ksFirstProjectile) /* KS14: shotProjectiles -> only this cartridge's */,
                         });
 
                         SetCartridgeSpent(ent! /* KS14: null suppressed due to above */.Value, cartridge, true);
