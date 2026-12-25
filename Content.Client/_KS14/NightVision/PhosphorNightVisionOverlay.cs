@@ -106,7 +106,7 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
         if (KsPortalRenderSystem.PassActive || KsZLevelRenderPass.Capture)
             return false;
 
-        _pass = _nightVisionSystem.GetPass(args.Space, KsZLevelRenderPass.ViewEye ?? args.Viewport.Eye, args.MapId, _gameTiming.CurTime);
+        _pass = _nightVisionSystem.GetPass(args.Space, KsZLevelRenderPass.ViewEye ?? args.Viewport.Eye, args.MapId, _gameTiming.CurTime, overheadGap: KsZLevelRenderPass.OverheadGap);
         return _pass != PhosphorNightVisionPass.None;
     }
 

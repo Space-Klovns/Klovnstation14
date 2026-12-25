@@ -45,7 +45,14 @@ public sealed class KsNightVisionPassTest : GameTest
             Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
             SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(viewerUid, true);
         });
-        await Pair.RunTicksSync(60);
+
+        // Until it has been put on. The assertion below says so if it never is.
+        var phase = PhosphorNightVisionPhase.Off;
+        for (var ticks = 0; ticks < 1200 && phase != PhosphorNightVisionPhase.On; ticks += 10)
+        {
+            await Pair.RunTicksSync(10);
+            await Client.WaitPost(() => phase = Client.System<PhosphorNightVisionSystem>().Phase);
+        }
 
         await Client.WaitAssertion(() =>
         {
@@ -72,6 +79,8 @@ public sealed class KsNightVisionPassTest : GameTest
                     "a level below goes through the image once, with the viewer's own level over it");
                 Assert.That(nightVisionSystem.GetPass(lightSpace, viewerEye, levelBelow, curTime), Is.EqualTo(PhosphorNightVisionPass.Light),
                     "a level below still gets the added light");
+                Assert.That(nightVisionSystem.GetPass(shaderSpace, viewerEye, levelBelow, curTime, overheadGap: true), Is.EqualTo(PhosphorNightVisionPass.Image),
+                    "a lift overhead is drawn over the finished image, so it needs its own");
 
                 var cameraEye = new Robust.Shared.Graphics.Eye { Position = viewerEye.Position };
                 Assert.That(nightVisionSystem.GetPass(shaderSpace, cameraEye, viewerMap, curTime), Is.EqualTo(PhosphorNightVisionPass.None),

@@ -234,6 +234,30 @@ public sealed class KsTguiNumberInputTest : GameTest
     }
 
     /// <summary>
+    ///     Leaving the box alone chooses nothing, but Enter on a number that has changed underneath asks for it back.
+    /// </summary>
+    [Test]
+    public async Task EnterOnTheOldNumberSendsItIfTheValueMovedOn()
+    {
+        var commits = new List<float>();
+        await Client.WaitAssertion(() =>
+        {
+            var input = Make(commits);
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            input.Edit.ForceSubmitText();
+            Assert.That(commits, Is.Empty, "it still is the value");
+
+            input.BeginDrag(200f);
+            input.EndDrag();
+            input.SetValue(60f);
+            input.Edit.ForceSubmitText();
+            Assert.That(commits, Is.EqualTo(new[] { 50f }));
+        });
+    }
+
+    /// <summary>
     ///     The last tick told the server 80, and its answer has not come back when the drag ends on the 50 it started from.
     /// </summary>
     [Test]

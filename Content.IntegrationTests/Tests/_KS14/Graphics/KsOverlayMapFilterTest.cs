@@ -156,7 +156,7 @@ public sealed class KsOverlayMapFilterTest : GameTest
             Assert.That(overlay.GatherTreeUids(mapId, bounds), Is.EquivalentTo(new[] { mapUid }));
 
             CEntMan.EnsureComponent<MapGridComponent>(mapUid);
-            Assert.That(overlay.GatherTreeUids(mapId, bounds).Count(uid => uid == mapUid), Is.LessThanOrEqualTo(1), "a planet is gathered once");
+            Assert.That(overlay.GatherTreeUids(mapId, bounds).Count(uid => uid == mapUid), Is.EqualTo(1), "a planet is gathered once");
         });
     }
 }

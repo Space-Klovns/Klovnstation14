@@ -247,13 +247,16 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
 
     /// <summary>
     ///     What to draw into a render pass. Only views through the local viewer's eye get anything. The levels of a
-    ///         z-level stack are drawn on top of each other, the viewer's own last: that one gets the image, over all of
-    ///         them at once, and the others only the added light.
+    ///         z-level stack are drawn on top of each other, the viewer's own after those below: that one gets the image, over
+    ///         all of them at once, and the others only the added light. A lift overhead comes after even that one, so it
+    ///         gets the image too: the floor under it is put through it twice, but else the lift would show in its own
+    ///         colours, and outside the view cone.
     /// </summary>
     /// <param name="space">The overlay space being drawn.</param>
     /// <param name="viewEye">The real eye the view is through, not a stand-in for it.</param>
     /// <param name="mapId">The map the pass draws.</param>
-    public PhosphorNightVisionPass GetPass(OverlaySpace space, IEye? viewEye, MapId mapId, TimeSpan curTime)
+    /// <param name="overheadGap">Whether that map is a lift's, above the viewer.</param>
+    public PhosphorNightVisionPass GetPass(OverlaySpace space, IEye? viewEye, MapId mapId, TimeSpan curTime, bool overheadGap = false)
     {
         if (Phase == PhosphorNightVisionPhase.Off
             || viewEye == null
@@ -267,7 +270,7 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
         if (space == PhosphorNightVisionOverlay.LightSpace)
             return showsImage ? PhosphorNightVisionPass.Light : PhosphorNightVisionPass.None;
 
-        if (mapId != viewEye.Position.MapId)
+        if (mapId != viewEye.Position.MapId && !overheadGap)
             return PhosphorNightVisionPass.None;
 
         if (showsImage)

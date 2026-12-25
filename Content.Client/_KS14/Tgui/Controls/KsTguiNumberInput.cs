@@ -82,6 +82,7 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
     private bool _dragging;
     private bool _editing;
     private string? _openedText;
+    private float _openedValue;
     private float _dragOrigin;
     private float _dragHeld;
     private float _currentValue;
@@ -116,7 +117,14 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
         AddChild(_content);
         AddChild(_edit);
 
-        _edit.OnTextEntered += _ => Commit();
+        _edit.OnTextEntered += _ =>
+        {
+            // The value changed from outside meanwhile, so Enter on the old number is a choice to go back to it.
+            if (_editing && MathF.Abs(_value - _openedValue) >= 0.0001f)
+                _openedText = null;
+
+            Commit();
+        };
         _edit.OnFocusExit += _ =>
         {
             if (_editing)
@@ -450,6 +458,7 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
         _edit.Visible = true;
         ShowValueInBox();
         _openedText = _edit.Text;
+        _openedValue = _value;
         _edit.UpdateAlignment();
         _edit.GrabKeyboardFocus();
         _edit.CursorPosition = _edit.Text.Length;
