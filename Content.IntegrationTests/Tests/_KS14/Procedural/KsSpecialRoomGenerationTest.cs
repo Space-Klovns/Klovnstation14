@@ -24,7 +24,8 @@ namespace Content.IntegrationTests.Tests._KS14.Procedural;
 ///     <c>PrefabDunGen</c>'s special rooms and the per-room door rules, through real generation on a sectored preset
 ///         with the fork's layers (mechanism test, own configs, packs and rooms): a requested room is placed exactly once
 ///         in its region, its one fixed door is its only door and opens onto a corridor, an ordinary room with allowed
-///         sides and a door cap keeps them, a fixed door no corridor reaches is recorded, and an empty request list
+///         sides and a door cap keeps them, a fixed door shut in by link passages is joined to one, a fixed door no corridor
+///         reaches is recorded, and an empty request list
 ///         changes nothing.
 /// </summary>
 [TestFixture]
@@ -39,10 +40,18 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
     private readonly ProtoId<DungeonConfigPrototype> _emptyRequests = "KsTestSpecialRoomEmpty";
     private readonly ProtoId<DungeonConfigPrototype> _ruledOrdinary = "KsTestSpecialRoomRuled";
     private readonly ProtoId<DungeonConfigPrototype> _alone = "KsTestSpecialRoomAlone";
+    private readonly ProtoId<DungeonConfigPrototype> _shutIn = "KsTestSpecialRoomShutIn";
+    private readonly ProtoId<DungeonConfigPrototype> _shutInPair = "KsTestSpecialRoomShutInPair";
     private readonly ProtoId<DungeonRoomPrototype> _fixedRoom = "KsTestSpecialRoomFixed";
     private readonly ProtoId<DungeonRoomPrototype> _ruledRoom = "KsTestSpecialRoomSides";
 
     private static readonly int[] Seeds = [1, 7, 31337, 2, 3, 4];
+
+    // More, as the hand-built layouts are tiny and only the turns drawn from the seed decide which way a door faces.
+    private static readonly int[] ShutInSeeds = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    // Most of these turn the pair's doors to each other, which few seeds do.
+    private static readonly int[] ShutInPairSeeds = [1, 4, 31, 35, 46, 47, 51, 54];
 
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
@@ -131,7 +140,96 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
   - !type:BoundaryWallDunGen
     wall: WallSolid
     tile: FloorSteel
-" + SectoredConfigs;
+" + ShutInLayouts + SectoredConfigs;
+
+    // A row of rooms with the fixed door room in the middle, across a five-tile gap from a row of two rooms (or, for the
+    // pair, from the same row again). The outer rooms are linked over the gap, one link either side of the fixed door,
+    // and every room that borders the ground between the links has its door on that side already, or has fixed doors.
+    private const string ShutInLayouts = @"
+- type: dungeonRoom
+  id: KsTestSpecialRoomSmallFixed
+  size: 5,5
+  atlas: /Maps/_KS14/Extraction/Dungeon/core_generic.yml
+  offset: 0,7
+  ksDoors:
+  - side: South
+    offset: 2
+
+- type: dungeonRoomPack
+  id: KsTestSpecialPackShutIn
+  ksOptIn: true
+  size: 23,5
+  rooms:
+  - 0,0,7,5
+  - 9,0,14,5
+  - 16,0,23,5
+
+- type: dungeonRoomPack
+  id: KsTestSpecialPackAcross
+  ksOptIn: true
+  size: 23,3
+  rooms:
+  - 0,0,11,3
+  - 12,0,23,3
+
+- type: dungeonPreset
+  id: KsTestSpecialPresetShutIn
+  roomPacks:
+  - 0,0,23,3
+  - 0,8,23,13
+
+- type: dungeonPreset
+  id: KsTestSpecialPresetShutInPair
+  roomPacks:
+  - 0,0,23,5
+  - 0,10,23,15
+
+- type: dungeonConfig
+  id: KsTestSpecialRoomShutIn
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestSpecialPresetShutIn
+    ksPacks:
+    - KsTestSpecialPackShutIn
+    - KsTestSpecialPackAcross
+    ksSpecialRooms:
+    - room: KsTestSpecialRoomSmallFixed
+" + ShutInLaterLayers + @"
+- type: dungeonConfig
+  id: KsTestSpecialRoomShutInPair
+  layers:
+  - !type:PrefabDunGen
+    roomWhitelist:
+      tags:
+      - SalvageExperiment
+    presets:
+    - KsTestSpecialPresetShutInPair
+    ksPacks:
+    - KsTestSpecialPackShutIn
+    ksSpecialRooms:
+    - room: KsTestSpecialRoomSmallFixed
+    - room: KsTestSpecialRoomSmallFixed
+" + ShutInLaterLayers;
+
+    private const string ShutInLaterLayers = @"
+  - !type:KsRoomLinkDunGen
+    tile: FloorSteel
+    maxGap: 5
+    linkChance: 1
+  - !type:KsCorridorNetworkDunGen
+    width: 3
+    tile: FloorSteel
+  - !type:RoomEntranceDunGen
+    tile: FloorSteel
+    contents: KsTestSpecialRoomDoor
+  - !type:BoundaryWallDunGen
+    wall: WallSolid
+    tile: FloorSteel
+";
 
     // The sectored configs differ only in PrefabDunGen's whitelist and requests; the layers after it are the same.
     private const string SectoredConfigs =
@@ -338,6 +436,88 @@ public sealed class KsSpecialRoomGenerationTest : GameTest
             Assert.That(dungeon.Rooms[roomIndex].Entrances, Is.Empty);
             Assert.That(dungeon.KsUnreachableRooms, Is.EqualTo(new[] { roomIndex }));
         });
+    }
+
+    /// <summary>
+    ///     A fixed door between two link passages, which corridors keep clear of, still gets a corridor: it runs into the
+    ///         side of one of them. Whichever way the door faces, the ordinary rooms can be walked to from it.
+    /// </summary>
+    [Test]
+    public async Task FixedDoorBetweenLinksIsJoined()
+    {
+        var shutIn = 0;
+
+        foreach (var seed in ShutInSeeds)
+        {
+            await Generate(SProtoMan.Index(_shutIn), seed, (_, dungeon) =>
+            {
+                CheckSpecialRoomsLeadOut(dungeon, seed);
+
+                var links = dungeon.KsConnections.FindAll(connection => connection.Kind == KsDungeonConnectionKind.Link);
+                if (dungeon.KsConnections.Exists(connection => connection.Kind == KsDungeonConnectionKind.Spur && links.Exists(link => link.DoorA == connection.DoorB)))
+                    shutIn++;
+            });
+        }
+
+        Assert.That(shutIn, Is.GreaterThan(0), "no seed turned the door to the ground between the links, so the case is untested");
+    }
+
+    /// <summary>
+    ///     Two rooms whose fixed doors face each other between two link passages are joined to the rest, not only to each
+    ///         other.
+    /// </summary>
+    [Test]
+    public async Task FixedDoorsFacingEachOtherAreJoined()
+    {
+        var facing = 0;
+
+        foreach (var seed in ShutInPairSeeds)
+        {
+            await Generate(SProtoMan.Index(_shutInPair), seed, (_, dungeon) =>
+            {
+                CheckSpecialRoomsLeadOut(dungeon, seed);
+
+                var first = dungeon.Rooms[dungeon.KsSpecialRooms[0].Room];
+                var second = dungeon.Rooms[dungeon.KsSpecialRooms[1].Room];
+                var distanceOfDoors = (first.Entrances[0] - second.Entrances[0]).Length;
+                var distanceOfRooms = (first.Center - second.Center).Length();
+                if (distanceOfDoors < distanceOfRooms / 2)
+                    facing++;
+            });
+        }
+
+        Assert.That(facing, Is.GreaterThan(0), "no seed turned the two doors to each other, so the case is untested");
+    }
+
+    /// <summary>
+    ///     Every special room is joined, and a walk from its door over corridors, passages and doors alone comes to a door
+    ///         of a room without fixed doors.
+    /// </summary>
+    private static void CheckSpecialRoomsLeadOut(Dungeon dungeon, int seed)
+    {
+        Assert.That(dungeon.KsSpecialRooms, Is.Not.Empty, $"seed {seed}: no special room was placed");
+        Assert.That(dungeon.KsUnreachableRooms, Is.Empty, $"seed {seed}: recorded unreachable");
+
+        var specialRooms = dungeon.KsSpecialRooms.ConvertAll(special => special.Room);
+        var specialDoors = specialRooms.SelectMany(room => dungeon.Rooms[room].Entrances).ToHashSet();
+        var ordinaryDoors = dungeon.KsDoorTiles.Union(dungeon.Entrances).Where(door => !specialDoors.Contains(door)).ToHashSet();
+
+        foreach (var start in specialDoors)
+        {
+            var seen = new HashSet<Vector2i> { start };
+            var queue = new Queue<Vector2i>(seen);
+            while (queue.TryDequeue(out var tile))
+            {
+                foreach (var offset in new[] { Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right })
+                {
+                    var next = tile + offset;
+                    if ((dungeon.CorridorTiles.Contains(next) || ordinaryDoors.Contains(next)) && seen.Add(next))
+                        queue.Enqueue(next);
+                }
+            }
+
+            Assert.That(seen.Overlaps(ordinaryDoors), Is.True, $"seed {seed}: no room but special ones can be walked to from the door {start}");
+        }
     }
 
     /// <summary>
