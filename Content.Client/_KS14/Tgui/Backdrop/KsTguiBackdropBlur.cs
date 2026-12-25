@@ -102,8 +102,9 @@ public sealed class KsTguiBackdropBlur(KsTguiBackdropUIController controller) : 
         var target = UIBox2i.FromDimensions(Vector2i.Zero, region.Size);
         foreach (var (control, position) in _earlier)
         {
-            // Only what reaches the region is worth the work. The same test the engine makes against a scissor box, which
-            //      can only be given through ControlRenderArguments, whose ref fields a client's sandbox can reject.
+            // Only what reaches the region is worth the work. This is the engine's test against a scissor box, made on these
+            //      entries only: their descendants are drawn even outside the region. Passing the engine a scissor box, to
+            //      cull those too, takes a ControlRenderArguments, whose ref fields a client's sandbox can reject.
             var margin = control.RectDrawClipMargin;
             var box = UIBox2i.FromDimensions(position - region.TopLeft, control.PixelSize);
             var clipBox = new UIBox2i(box.Left - margin, box.Top - margin, box.Right + margin, box.Bottom + margin);

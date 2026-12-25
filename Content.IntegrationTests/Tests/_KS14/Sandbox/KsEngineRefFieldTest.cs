@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
-using Content.Client.IoC;
 using Robust.Client.UserInterface;
 
 namespace Content.IntegrationTests.Tests._KS14.Sandbox;
@@ -20,7 +18,15 @@ public sealed class KsEngineRefFieldTest
     public void NoEngineRefFieldAccess()
     {
         var offending = new List<string>();
-        foreach (var assembly in new[] { typeof(Client.Entry.EntryPoint).Assembly, typeof(Shared.IoC.SharedContentIoC).Assembly })
+        // The assemblies SandboxTest checks.
+        var assemblies = new[]
+        {
+            typeof(Client.Entry.EntryPoint).Assembly,
+            typeof(Shared.IoC.SharedContentIoC).Assembly,
+            typeof(Content.Klovn.Concentus.Structs.OpusDecoder).Assembly,
+        };
+
+        foreach (var assembly in assemblies)
         {
             using var stream = File.OpenRead(assembly.Location);
             using var peReader = new PEReader(stream);
@@ -43,7 +49,12 @@ public sealed class KsEngineRefFieldTest
                 }
 
                 if (code == SignatureTypeCode.ByReference)
-                    offending.Add($"{assembly.GetName().Name}: {reader.GetString(member.Name)}");
+                    {
+                    var owner = member.Parent.Kind == HandleKind.TypeReference
+                        ? reader.GetString(reader.GetTypeReference((TypeReferenceHandle)member.Parent).Name) + "."
+                        : "";
+                    offending.Add($"{assembly.GetName().Name}: {owner}{reader.GetString(member.Name)}");
+                }
             }
         }
 
