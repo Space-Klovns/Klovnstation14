@@ -91,4 +91,25 @@ public sealed class KsTguiDragControlTest : GameTest
             row.Orphan();
         });
     }
+
+    /// <summary>
+    ///     A value that is already a multiple of its step stays there until the drag is a step long, whatever the division
+    ///         comes to in floats.
+    /// </summary>
+    [TestCase(0.1f)]
+    [TestCase(0.05f)]
+    [TestCase(0.2f)]
+    public void AShortDragLeavesAMultipleOfAFractionalStep(float step)
+    {
+        Assert.Multiple(() =>
+        {
+            for (var i = 0; i <= 100; i++)
+            {
+                var value = (float)(i * (decimal)step); // The float nearest to 1.3, say, as a prototype or a typed number gives.
+                Assert.That(KsTguiKnobMath.DragValue(value, drag: 0f, step, stepPixelSize: 1f, min: 0f, max: 100f), Is.EqualTo(value).Within(step / 100f), $"{i} steps");
+            }
+        });
+
+        Assert.That(KsTguiKnobMath.DragValue(1.5f * step, drag: 0f, step, stepPixelSize: 1f, min: 0f, max: 100f), Is.EqualTo(step).Within(step / 100f), "Between steps still snaps down.");
+    }
 }
