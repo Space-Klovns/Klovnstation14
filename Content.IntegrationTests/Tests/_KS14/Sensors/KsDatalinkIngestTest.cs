@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Shuttles.BUIStates;
