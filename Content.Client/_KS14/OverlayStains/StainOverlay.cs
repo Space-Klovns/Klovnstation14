@@ -1,7 +1,7 @@
-using System.Linq;
 using System.Numerics;
 using Content.Client.Graphics;
 using Content.Client._KS14.ArcVisibility;
+using Content.Client._KS14.Graphics;
 using Content.Shared._KS14.OverlayStains;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -72,7 +72,7 @@ public sealed partial class StainOverlay : Overlay
         if (!base.BeforeDraw(args))
             return false;
 
-        return _entityManager.EntityQuery<StainedComponent>(includePaused: false).Any();
+        return _entityManager.KsAnyOnMap<StainedComponent>(args.MapId);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -86,7 +86,6 @@ public sealed partial class StainOverlay : Overlay
         var lightScale = target.Size / (Vector2)viewport.Size;
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
         var invMatrix = viewport.GetWorldToLocalMatrix();
-        var realTime = _gameTiming.RealTime;
         var eyeRotation = viewport.Eye?.Rotation ?? Angle.Zero;
 
         var res = _resources.GetForViewport(viewport, static _ => new CachedResources());
@@ -97,45 +96,12 @@ public sealed partial class StainOverlay : Overlay
             res.StainTarget = _clyde.CreateRenderTarget(target.Size, new RenderTargetFormatParameters(RenderTargetColorFormat.Rgba8Srgb), name: "stain-stencil-target");
         }
 
-        var worldBoundBox = worldBounds.CalcBoundingBox();
-
         // Need to do stencilling after blur as it will nuke it.
         // Draw stencil for the grid so we don't draw in space.
         worldHandle.UseShader(_blackShader);
         args.WorldHandle.RenderInRenderTarget(res.StainTarget,
-            () =>
-            {
-                _grids.Clear();
-                _mapSystem.FindGridsIntersecting(mapId, worldBounds, ref _grids);
-
-                foreach (var grid in _grids)
-                {
-                    var gridInvMatrix = _transformSystem.GetInvWorldMatrix(grid, _transformQuery);
-                    var localBounds = gridInvMatrix.TransformBox(worldBoundBox);
-
-                    _intersectingEntities.Clear();
-                    _entityLookupSystem.GetLocalEntitiesIntersecting(grid.Owner, localBounds, _intersectingEntities, flags: LookupFlags.Static | LookupFlags.Uncontained);
-                    if (_intersectingEntities.Count == 0)
-                        continue;
-
-                    var worldMatrix = _transformSystem.GetWorldMatrix(grid, _transformQuery);
-                    var localMatrix = Matrix3x2.Multiply(worldMatrix, invMatrix);
-                    worldHandle.SetTransform(localMatrix);
-
-                    // Masked by each sprite's bounding box, which for the full-tile walls and windows that take stains
-                    //      is the sprite itself.
-                    foreach (var uid in _intersectingEntities)
-                    {
-                        if (!_transformQuery.TryGetComponent(uid, out var transformComponent) ||
-                            !_spriteQuery.TryGetComponent(uid, out var spriteComponent))
-                            continue;
-
-                        var bounds = _spriteSystem.CalculateBounds((uid, spriteComponent), transformComponent.Coordinates.Position, transformComponent.LocalRotation, eyeRotation);
-                        worldHandle.DrawRect(bounds, Color.Black);
-                    }
-                }
-
-            }, Color.Transparent);
+            () => DrawStencil(worldHandle, mapId, worldBounds, invMatrix, eyeRotation),
+            Color.Transparent);
 
         worldHandle.SetTransform(Matrix3x2.Identity);
 
@@ -146,14 +112,62 @@ public sealed partial class StainOverlay : Overlay
         // Only draw stains where the stencil was set above, i.e. on top of walls.
         worldHandle.UseShader(_stencilEqualDrawShader);
 
+        DrawStains(worldHandle, viewport, mapId);
+
+        worldHandle.SetTransform(Matrix3x2.Identity);
+        worldHandle.UseShader(null);
+    }
+
+    /// <summary>
+    ///     Draws the box of everything in view that takes stains, for stains to show only on top of it.
+    /// </summary>
+    private void DrawStencil(DrawingHandleWorld worldHandle, MapId mapId, Box2Rotated worldBounds, Matrix3x2 invMatrix, Angle eyeRotation)
+    {
+        var worldBoundBox = worldBounds.CalcBoundingBox();
+
+        _grids.Clear();
+        _mapSystem.FindGridsIntersecting(mapId, worldBounds, ref _grids);
+
+        foreach (var grid in _grids)
+        {
+            var gridInvMatrix = _transformSystem.GetInvWorldMatrix(grid, _transformQuery);
+            var localBounds = gridInvMatrix.TransformBox(worldBoundBox);
+
+            _intersectingEntities.Clear();
+            _entityLookupSystem.GetLocalEntitiesIntersecting(grid.Owner, localBounds, _intersectingEntities, flags: LookupFlags.Static | LookupFlags.Uncontained);
+            if (_intersectingEntities.Count == 0)
+                continue;
+
+            var worldMatrix = _transformSystem.GetWorldMatrix(grid, _transformQuery);
+            var localMatrix = Matrix3x2.Multiply(worldMatrix, invMatrix);
+            worldHandle.SetTransform(localMatrix);
+
+            // Masked by each sprite's bounding box, which for the full-tile walls and windows that take stains
+            //      is the sprite itself.
+            foreach (var uid in _intersectingEntities)
+            {
+                if (!_transformQuery.TryGetComponent(uid, out var transformComponent) ||
+                    !_spriteQuery.TryGetComponent(uid, out var spriteComponent))
+                    continue;
+
+                var bounds = _spriteSystem.CalculateBounds((uid, spriteComponent), transformComponent.Coordinates.Position, transformComponent.LocalRotation, eyeRotation);
+                worldHandle.DrawRect(bounds, Color.Black);
+            }
+        }
+    }
+
+    private void DrawStains(DrawingHandleWorld worldHandle, IClydeViewport viewport, MapId mapId)
+    {
+        var realTime = _gameTiming.RealTime;
+
         // stains sit on the same surfaces directional wallmounts do, so they fade with the eye the same way.
         // with FOV or lighting off you can see everything anyway, so there is nothing to hide and we skip it entirely
         var eyeState = default(ArcVisibilityEyeState);
         var fadeStains = viewport.Eye is { DrawFov: true, DrawLight: true }
             && _arcVisibilitySystem.TryGetEyeState(viewport, out eyeState);
 
-        var stainedEnumerator = _entityManager.EntityQueryEnumerator<StainedComponent, TransformComponent>();
-        while (stainedEnumerator.MoveNext(out var uid, out var stainedComponent, out var transformComponent))
+        var stainedEnumerator = _entityManager.KsEntitiesOnMap<StainedComponent>(mapId);
+        while (stainedEnumerator.MoveNext(out _, out var stainedComponent, out var transformComponent))
         {
             if (stainedComponent.Stains.Count == 0)
                 continue;
@@ -193,9 +207,6 @@ public sealed partial class StainOverlay : Overlay
                 );
             }
         }
-
-        worldHandle.SetTransform(Matrix3x2.Identity);
-        worldHandle.UseShader(null);
     }
 
     protected override void DisposeBehavior()
