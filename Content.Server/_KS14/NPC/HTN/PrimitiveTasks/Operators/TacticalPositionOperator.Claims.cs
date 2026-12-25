@@ -53,7 +53,7 @@ public sealed partial class TacticalPositionOperator
     /// </summary>
     private float GetClaimFactor(EntityUid owner, EntityCoordinates coordinates)
     {
-        var penalty = _npcTacticalPositionClaimSystem.GetClaimPenalty(coordinates, ClaimClearanceRadius, ignoreClaimantUid: owner);
+        var penalty = _npcTacticalPositionClaimSystem.GetClaimPenalty(coordinates, ClaimClearanceRadius, seekerUid: owner);
         return ExclusiveClaims && penalty < 1f ? 0f : penalty;
     }
 

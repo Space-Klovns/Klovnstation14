@@ -3,6 +3,7 @@ using Content.Server._KS14.NPC.Components;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared.NPC;
+using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -20,6 +21,7 @@ namespace Content.Server._KS14.NPC.Systems;
 public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<NpcTacticalPositionClaimComponent> _claimQuery = default!;
     [Dependency] private EntityQuery<ActiveNPCComponent> _activeNpcQuery = default!;
@@ -127,13 +129,14 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     /// <summary>
     /// Returns a penalty multiplier in [0, 1] for how "claimed" the given candidate position is, considering
     /// every live claim on the same grid within its (or the caller's) clearance radius. 1 = unclaimed/clear,
-    /// 0 = coincides with a live claim. <paramref name="ignoreClaimantUid"/>'s own claim, if given, is left out.
+    /// 0 = coincides with a live claim. <paramref name="seekerUid"/>'s own claim, if given, is left out, and so are
+    /// those of NPCs hostile to it: it does not know what they have picked, and need not keep out of their way.
     /// <paramref name="reservedPositions"/>, if given, count as claimed too: positions relative to what
     /// <paramref name="candidate"/> is, such as spots just handed out to NPCs whose claims are elsewhere.
     /// </summary>
     public float GetClaimPenalty(EntityCoordinates candidate,
         float clearanceRadius,
-        EntityUid? ignoreClaimantUid = null,
+        EntityUid? seekerUid = null,
         List<Vector2>? reservedPositions = null)
     {
         var candidateMap = _transformSystem.ToMapCoordinates(candidate);
@@ -150,7 +153,7 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
         var query = EntityQueryEnumerator<NpcTacticalPositionClaimComponent>();
         while (query.MoveNext(out var claimantUid, out var claim))
         {
-            if (claimantUid == ignoreClaimantUid || !IsLive(claimantUid, claim))
+            if (claimantUid == seekerUid || !IsLive(claimantUid, claim))
                 continue;
 
             var claimMap = _transformSystem.ToMapCoordinates(claim.Coordinates);
@@ -159,7 +162,11 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
                 continue;
 
             var radius = MathF.Max(clearanceRadius, claim.ClearanceRadius);
-            penalty = MathF.Min(penalty, GetProximityPenalty(claimMap.Position, candidateMap.Position, radius));
+            var claimPenalty = GetProximityPenalty(claimMap.Position, candidateMap.Position, radius);
+            if (claimPenalty >= penalty || seekerUid is { } seeker && _npcFactionSystem.IsEntityHostile(seeker, claimantUid))
+                continue;
+
+            penalty = claimPenalty;
         }
 
         return penalty;
