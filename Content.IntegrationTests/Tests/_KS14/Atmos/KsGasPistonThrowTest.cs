@@ -14,6 +14,8 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Atmos;
@@ -28,8 +30,9 @@ public sealed class KsGasPistonThrowTest : GameTest
     /// <summary>
     ///     The live content: the machine players build, and an ordinary mob in front of it.
     /// </summary>
-    private const string LivePiston = "PneumaticHammer";
-    private const string LiveMob = "MobHuman";
+    private static readonly EntProtoId LivePiston = "PneumaticHammer";
+    private static readonly EntProtoId LiveMob = "MobHuman";
+    private static readonly EntProtoId LiveGhost = "MobObserver";
 
     private const string Piston = "KsGasPistonThrowTestPiston";
     private const string Victim = "KsGasPistonThrowTestVictim";
@@ -130,6 +133,46 @@ public sealed class KsGasPistonThrowTest : GameTest
                 Assert.That(damageableSystem.GetTotalDamage(victimUid), Is.GreaterThan(damageBefore), "the piston should hurt a person in its way");
                 Assert.That(Server.EntMan.GetComponent<PhysicsComponent>(victimUid).LinearVelocity.Length(), Is.GreaterThan(0f),
                     "the piston should throw a person in its way");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     A ghost is not in its way, nor is anyone whose collision is off, as when carried: throwing them would turn it on.
+    /// </summary>
+    [Test]
+    public async Task TestLivePistonSparesWhatDoesNotCollide()
+    {
+        var entManager = Server.EntMan;
+        var physicsSystem = entManager.System<SharedPhysicsSystem>();
+        var damageableSystem = entManager.System<DamageableSystem>();
+        var (pistonUid, hitUid) = await SpawnInTheWay(LivePiston, LiveMob, gridDegrees: 0);
+        EntityUid carriedUid = default, ghostUid = default;
+        FixedPoint2 hitBefore = default, carriedBefore = default;
+
+        await Server.WaitPost(() =>
+        {
+            var coordinates = entManager.GetComponent<TransformComponent>(hitUid).Coordinates;
+            carriedUid = entManager.SpawnEntity(LiveMob, coordinates);
+            physicsSystem.SetCanCollide(carriedUid, false);
+            ghostUid = entManager.SpawnEntity(LiveGhost, coordinates);
+            hitBefore = damageableSystem.GetTotalDamage(hitUid);
+            carriedBefore = damageableSystem.GetTotalDamage(carriedUid);
+        });
+
+        await Extend(pistonUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(damageableSystem.GetTotalDamage(hitUid), Is.GreaterThan(hitBefore), "whoever collides should be hit, as ever");
+
+            var carriedPhysicsComponent = entManager.GetComponent<PhysicsComponent>(carriedUid);
+            Assert.Multiple(() =>
+            {
+                Assert.That(damageableSystem.GetTotalDamage(carriedUid), Is.EqualTo(carriedBefore), "one with its collision off was hurt");
+                Assert.That(carriedPhysicsComponent.LinearVelocity, Is.EqualTo(Vector2.Zero), "one with its collision off was thrown");
+                Assert.That(carriedPhysicsComponent.CanCollide, Is.False, "its collision was turned back on");
+                Assert.That(entManager.GetComponent<PhysicsComponent>(ghostUid).LinearVelocity, Is.EqualTo(Vector2.Zero), "the ghost was thrown");
             });
         });
     }
