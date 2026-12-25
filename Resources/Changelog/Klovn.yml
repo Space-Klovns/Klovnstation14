@@ -3889,3 +3889,11 @@ Entries:
       message: Landing on another z-level is heard once, not twice.
   id: 322
   time: '2026-12-25T16:12:19.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Reconnecting no longer sometimes keeps the previous connection's game
+        world in memory.
+  id: 323
+  time: '2026-12-25T16:12:40.0000000+00:00'
