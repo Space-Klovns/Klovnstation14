@@ -27,6 +27,8 @@ public sealed class KsPairClientContactPoolLeakTest : GameTest
 
     private const int MaxContacts = BodyCount * BodyCount;
 
+    private const int MaxAttempts = 10;
+
     // Non-static: it only exists in this fixture's test prototypes (CONTRIBUTING §4).
     private readonly EntProtoId _bodyPrototype = BodyPrototype;
 
@@ -66,11 +68,18 @@ public sealed class KsPairClientContactPoolLeakTest : GameTest
             for (var i = 0; i < BodyCount; i++)
                 clientEntityManager.Spawn(_bodyPrototype, coordinates);
         });
-        await Pair.RunTicksSync(5);
+
+        // Tried a few times, as a garbage collection just before the count can empty the pool.
+        var pooledContacts = 0;
+        for (var attempt = 0; attempt < MaxAttempts && pooledContacts == 0; attempt++)
+        {
+            await Pair.RunTicksSync(5);
+            pooledContacts = await CountPooledClientContacts();
+        }
 
         // The control: if this starts failing, the engine clears the arrays it returns, and the workaround in
         //      TestPair.Klovn.ContactPoolLeak.cs can go.
-        Assert.That(await CountPooledClientContacts(), Is.GreaterThan(0),
+        Assert.That(pooledContacts, Is.GreaterThan(0),
             "Physics left no contacts in the client's pooled arrays; the engine leak looks fixed.");
 
         await Pair.ReleasePooledClientContacts();
