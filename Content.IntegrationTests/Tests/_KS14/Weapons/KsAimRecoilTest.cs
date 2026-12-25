@@ -64,6 +64,7 @@ public sealed class KsAimRecoilTest : InteractionTest
   id: {TestSpread}
   components:
   - type: Gun
+    minAngle: 3
     maxAngle: 20
     angleIncrease: 5
     angleDecay: 16
@@ -315,13 +316,13 @@ public sealed class KsAimRecoilTest : InteractionTest
                 // Read straight after a round, for the one after it. It can only go on a tick, so up to one late.
                 if (fired > 0)
                 {
-                    Assert.That(gunComponent.CurrentAngle.Theta,
+                    Assert.That(gunComponent.CurrentAngle.Theta - gunComponent.MinAngleModified.Theta,
                         Is.EqualTo(_shownSpread.Theta).Within(gunComponent.AngleDecayModified.Theta * tickPeriod.TotalSeconds + 0.0001),
                         $"round {fired + 1} was not fired with the spread shown for it");
                 }
 
                 fired++;
-                _shownSpread = gunSystem.KsGetNextSpread((gunUid, gunComponent), SPlayer, Vector2.UnitX);
+                _shownSpread = gunSystem.KsGetBuiltUpSpread(gunComponent);
             });
             await RunTicks(1);
         }
@@ -331,6 +332,21 @@ public sealed class KsAimRecoilTest : InteractionTest
     }
 
     private Angle _shownSpread;
+
+    /// <summary>
+    ///     The ring does not show what is not the result of firing, as this gun's spread at rest is not.
+    /// </summary>
+    [Test]
+    public async Task OnlyFiringShowsAsSpread()
+    {
+        var gunNetEntity = await Arm(TestSpread);
+        await Client.WaitAssertion(() =>
+        {
+            var gunComponent = CEntMan.GetComponent<GunComponent>(ToClient(gunNetEntity));
+            Assert.That(gunComponent.MinAngleModified.Degrees, Is.GreaterThan(1), "the gun is accurate at rest, so this proves nothing");
+            Assert.That(CEntMan.System<SharedGunSystem>().KsGetBuiltUpSpread(gunComponent), Is.EqualTo(Angle.Zero));
+        });
+    }
 
     /// <summary>
     ///     The server can turn it off for everyone.

@@ -13,21 +13,17 @@ public abstract partial class SharedGunSystem
     [Dependency] private KsMovementSpreadSystem _ksMovementSpreadSystem = default!;
 
     /// <summary>
-    ///     The spread <paramref name="gunComponent"/> would fire its next round with, now or as soon as it can: what
-    ///         <see cref="GetRecoilAngle"/> makes of it, without its side effects. A round lands within half of it either way.
+    ///     How much wider than at rest firing has made <paramref name="gunComponent"/>'s spread, for the round it fires now or
+    ///         as soon as it can: what <see cref="GetRecoilAngle"/> makes of it, without its side effects. What widens the
+    ///         spread otherwise (holding the gun in one hand, moving) is not in it.
     /// </summary>
-    /// <param name="shooterUid">Who would fire it: a player, whose movement widens it.</param>
-    /// <param name="aim">Which way it is aimed, on the map.</param>
-    public Angle KsGetNextSpread(Entity<GunComponent> gun, EntityUid shooterUid, Vector2 aim)
+    public Angle KsGetBuiltUpSpread(GunComponent gunComponent)
     {
-        var gunComponent = gun.Comp;
         var firesAt = gunComponent.NextFire > Timing.CurTime ? gunComponent.NextFire : Timing.CurTime;
         var settled = (firesAt - gunComponent.LastFire).TotalSeconds;
-        var settledSpread = Math.Clamp(
-            gunComponent.CurrentAngle.Theta + gunComponent.AngleIncreaseModified.Theta - gunComponent.AngleDecayModified.Theta * settled,
-            gunComponent.MinAngleModified.Theta,
-            Math.Max(gunComponent.MinAngleModified.Theta, gunComponent.MaxAngleModified.Theta));
-        return new Angle(settledSpread + _ksMovementSpreadSystem.GetSpread(gun.Owner, shooterUid, aim).Theta);
+        var spread = gunComponent.CurrentAngle.Theta + gunComponent.AngleIncreaseModified.Theta - gunComponent.AngleDecayModified.Theta * settled;
+        var most = Math.Max(gunComponent.MaxAngleModified.Theta - gunComponent.MinAngleModified.Theta, 0.0);
+        return new Angle(Math.Clamp(spread - gunComponent.MinAngleModified.Theta, 0.0, most));
     }
 
     /// <summary>

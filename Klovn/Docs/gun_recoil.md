@@ -7,7 +7,7 @@ Three separate things make a gun miss, and they are tuned separately.
   itself once the trigger is let go.
 - **Spread** (`Gun`'s `minAngle`, `maxAngle`, `angleIncrease`, `angleDecay`): where in a cone around the aim a round goes.
   This is chance, and no skill beats it. The crosshair
-  grows when the cone is wider than it.
+  grows as firing widens the cone.
 - **Moving** (`KsMovementSpread`): widens the cone for as long as the shooter moves, by how fast and which way.
 
 Rifles have a strong push and a narrow cone; submachine guns a lighter push and a wider cone.
@@ -45,7 +45,8 @@ ordinary combat mode crosshair is drawn at the pushed aim with a dot in its midd
   lower right, so an arc goes out of sight as it gets there and comes out on the other side. The open bolt sign stays
   still, and so does all of it with reduced motion on. The sprite is upstream's with its wide gap closed
   (`Textures/_KS14/Interface/Misc/crosshair_pointers.rsi`): turning upstream's own showed two gaps.
-- **It grows for every gun** once a round can land outside of it. Only a gun with recoil has the dot and hides the cursor.
+- **It grows for every gun**, only by the spread that firing has built up (`KsGetBuiltUpSpread`), and by half of what that is
+  past the ring. Moving, or holding the gun in one hand, widens the shots without showing here. Only a gun with recoil has the dot and hides the cursor.
 - **Combat eyewear counts rounds beside it** (`KsShowAmmoHud`, `Content.Client/_KS14/Weapons/Ranged/AmmoHud/`): security's
   HUDs and glasses in blue; the syndicate's visors, disguised sunglasses and borgs in red. Low is orange, empty blinks. It shows only
   in combat mode, and only for a gun whose rounds the hands' own display counts. Which eyewear:

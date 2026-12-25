@@ -15,13 +15,13 @@ namespace Content.Client._KS14.Weapons.Ranged.AmmoHud;
 /// </summary>
 public sealed partial class KsAmmoHudOverlay : Overlay
 {
-    private const int CountFontSize = 20;
-    private const int CapacityFontSize = 14;
+    private const int CountFontSize = 25;
+    private const int CapacityFontSize = 17;
 
     /// <summary>
-    ///     Between the crosshair and the text, in pixels at a scale of 1.
+    ///     Between the crosshair's edge and the text, in pixels at a scale of 1.
     /// </summary>
-    private const float Margin = 5f;
+    private const float Margin = 1f;
 
     /// <summary>
     ///     The share of a full magazine at which the count turns to <see cref="LowColor"/>.

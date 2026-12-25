@@ -57,9 +57,19 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
     private const float RingRadius = 0.385f;
 
     /// <summary>
-    ///     The furthest the ring grows, in pixels from its middle at a scale of 1.
+    ///     The furthest from the ring's middle that spread is counted, in pixels at a scale of 1.
     /// </summary>
     private const float MaxRingRadius = 90f;
+
+    /// <summary>
+    ///     How much of what the spread is past the ring the ring grows by. All of it was too busy to look at.
+    /// </summary>
+    private const float GrowShare = 0.5f;
+
+    /// <summary>
+    ///     How far the ring's outer edge is from its middle, as a share of the texture's width.
+    /// </summary>
+    private const float RingEdge = 0.45f;
 
     private const float SightTextureSize = 64f;
 
@@ -96,7 +106,7 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
     public Angle Offset { get; private set; }
 
     /// <summary>
-    ///     How wide the gun's spread is drawn, side to side.
+    ///     How much wider than at rest firing has made the gun's spread, side to side, as the ring shows it.
     /// </summary>
     public Angle Spread { get; private set; }
 
@@ -165,9 +175,9 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
         public float MainSize => (SightTextureSize * SightScale * Scale + SightMargin) * Grow;
 
         /// <summary>
-        ///     How far from the middle nothing of it is drawn any more.
+        ///     How far from the middle the ring's outer edge is.
         /// </summary>
-        public float Radius => MainSize * 0.5f;
+        public float Radius => MainSize * RingEdge;
     }
 
     /// <summary>
@@ -195,11 +205,11 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
         var mouseScreen = viewport.WorldToScreen(mouseMap.Position);
         var position = mouse.Position + viewport.WorldToScreen(pushedPosition) - mouseScreen;
 
-        // A round lands within half the spread either way. The ring is its usual size unless one can land outside of it.
+        // A round lands within half the spread either way. Of how far that is past the ring, it grows by a share.
         var halfSpread = Math.Min(Spread.Theta * 0.5, MathHelper.PiOver4);
         var reach = (mouseScreen - viewport.WorldToScreen(aimerMap.Position)).Length();
         var spreadRadius = MathF.Min(reach * (float)Math.Tan(halfSpread), MaxRingRadius * scale);
-        var grow = MathF.Max(1f, spreadRadius / (sight.MainSize * RingRadius));
+        var grow = 1f + MathF.Max(0f, spreadRadius / (sight.MainSize * RingRadius) - 1f) * GrowShare;
 
         if (float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(grow))
             sight = new Sight(position, scale, grow);
@@ -222,8 +232,7 @@ public sealed partial class KsAimCrosshairSystem : EntitySystem
         }
 
         var offset = _aimRecoilSystem.GetOffset(gun.Owner);
-        var aim = _eyeManager.PixelToMap(_inputManager.MouseScreenPosition).Position - _transformSystem.GetWorldPosition(aimerUid);
-        var spread = _gunSystem.KsGetNextSpread(gun, aimerUid, offset.RotateVec(aim));
+        var spread = _gunSystem.KsGetBuiltUpSpread(gun.Comp);
 
         // Nothing to ease from on the first frame of a gun.
         var share = _aimedViewport == null || GunUid != gun.Owner ? 1.0 : 1.0 - (double)MathF.Exp(-frameTime / SmoothingTime);
