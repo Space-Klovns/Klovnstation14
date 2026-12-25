@@ -12,6 +12,7 @@ using Content.Shared.FixedPoint;
 using Robust.Server.Audio;
 using Content.Server.Atmos.EntitySystems;
 using Robust.Shared.Physics;
+using Robust.Shared.Physics.Components;
 using Content.Shared._KS14.Atmos.EntitySystems;
 using Content.Shared.Throwing;
 using Content.Server.Administration.Logs;
@@ -80,14 +81,22 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             entity.Comp.CollidingUids.Remove(removedUid);
     }
 
+    /// <summary>
+    ///     Whether something is in the piston's way: either mask will do, as for any two bodies in the physics engine. Wanting
+    ///         both spared every ordinary mob, whose layer nothing in a machine's mask looks for. Nothing with its collision off
+    ///         is, such as someone being carried: throwing them would turn it back on, with them still carried.
+    /// </summary>
     private bool CanCollideWith(int fromMask, int fromLayer, EntityUid toUid)
     {
-        if (!TryComp<FixturesComponent>(toUid, out var fixturesComponent))
+        if (!TryComp<PhysicsComponent>(toUid, out var physicsComponent) ||
+            !physicsComponent.CanCollide ||
+            !TryComp<FixturesComponent>(toUid, out var fixturesComponent))
             return false;
 
         foreach (var (_, fixture) in fixturesComponent.Fixtures)
         {
-            if ((fromMask & fixture.CollisionLayer) == 0 ||
+            if (!fixture.Hard ||
+                (fromMask & fixture.CollisionLayer) == 0 &&
                 (fromLayer & fixture.CollisionMask) == 0)
                 continue;
 
@@ -151,7 +160,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         var totalDamage = damage.GetTotal();
         var transformComponent = Transform(entity);
 
-        var throwVector = transformComponent.LocalRotation.ToWorldVec();
+        var throwVector = _transformSystem.GetWorldRotation(transformComponent).ToWorldVec(); // world space, as TryThrow takes it
         var throwForce = entity.Comp.MaxThrowForce * fraction;
 
         entity.Comp.CollidingUids.Clear();

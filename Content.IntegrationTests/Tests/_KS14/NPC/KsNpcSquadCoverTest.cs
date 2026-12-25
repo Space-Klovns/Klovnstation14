@@ -3,7 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Squad;
 using Content.Server._KS14.NPC.Squad;
+using Content.Server._KS14.NPC.Systems;
+using Content.Server.NPC;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.Examine;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -101,6 +106,127 @@ public sealed class KsNpcSquadCoverTest : GameTest
                         $"cover position {position} is right next to the window");
                 });
             }
+        });
+    }
+
+    /// <summary>
+    ///     A member busy with a plan of its own is assigned cover like the rest, but keeps its claim on the spot that plan is
+    ///         for.
+    /// </summary>
+    [Test]
+    public async Task TestCoverPlanLeavesAMembersOwnClaimAlone()
+    {
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var coverSystem = entManager.System<NpcSquadCoverSystem>();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+        var (busyUid, idleUid) = (squadMembers[0], squadMembers[1]);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var ownCoordinates = entManager.GetComponent<TransformComponent>(busyUid).Coordinates;
+            claimSystem.Claim(busyUid, ownCoordinates, System.TimeSpan.FromMinutes(5), clearanceRadius: 1f, source: this);
+
+            Assert.That(coverSystem.TryGetAssignment(busyUid, out _), "the busy member should be assigned cover too");
+            Assert.That(coverSystem.TryGetAssignment(idleUid, out var idleAssignment), "the idle member should be assigned cover");
+
+            Assert.That(claimSystem.TryGetClaim(busyUid, out var busyClaim), "the busy member's claim is gone");
+            Assert.That(busyClaim, Is.EqualTo(ownCoordinates), "the busy member's claim was replaced");
+            Assert.That(claimSystem.TryGetClaim(idleUid, out var idleClaim), "the idle member should have claimed its cover");
+            Assert.That(idleClaim, Is.EqualTo(idleAssignment.Coordinates));
+        });
+    }
+
+    /// <summary>
+    ///     A member that was busy when it was assigned its cover claims it once it sets off there, so that no one else takes it.
+    /// </summary>
+    [Test]
+    public async Task TestMemberClaimsItsCoverWhenItGoesThere()
+    {
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var coverSystem = entManager.System<NpcSquadCoverSystem>();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+        var busyUid = squadMembers[0];
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var ownCoordinates = entManager.GetComponent<TransformComponent>(busyUid).Coordinates;
+            claimSystem.Claim(busyUid, ownCoordinates, System.TimeSpan.FromMinutes(5), clearanceRadius: 1f, source: this);
+            Assert.That(coverSystem.TryGetAssignment(busyUid, out var assignment), "the busy member should be assigned cover");
+
+            var squadCoverOperator = new SquadCoverOperator();
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(squadCoverOperator, oneOff: true);
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, busyUid);
+            squadCoverOperator.Update(blackboard, 0f);
+
+            Assert.That(claimSystem.TryGetClaim(busyUid, out var claimCoordinates), "it has claimed nothing");
+            Assert.That(claimCoordinates, Is.EqualTo(assignment.Coordinates), "it should have claimed its cover");
+        });
+    }
+
+    /// <summary>
+    ///     What hostiles have claimed does not count against a spot for the squad, though what others have does.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestHostileClaimsDoNotMarkCoverDown(bool hostile)
+    {
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var gridUid = entManager.GetComponent<TransformComponent>(squadMembers[0]).GridUid!.Value;
+            var claimantUid = SpawnAt(entManager, hostile ? NanoTrasenMob : SyndicateMob, gridUid, 2, 2);
+            var coordinates = entManager.GetComponent<TransformComponent>(claimantUid).Coordinates;
+            claimSystem.Claim(claimantUid, coordinates, System.TimeSpan.FromMinutes(5), clearanceRadius: 1f);
+
+            var penalty = claimSystem.GetClaimPenalty(coordinates, clearanceRadius: 1f, allyUid: squadMembers[0]);
+            Assert.That(penalty, Is.EqualTo(hostile ? 1f : 0f));
+        });
+    }
+
+    /// <summary>
+    ///     With all of them busy, none claims the cover it is assigned, but it still counts as taken: no two get the same.
+    /// </summary>
+    [Test]
+    public async Task TestBusyMembersAreNotAssignedTheSameCover()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.NpcSquadFireLanes, false); // which would keep them apart too
+
+        var (entManager, squadMembers) = await SetUpRoom(RoomKind.TwoDoors);
+        var coverSystem = entManager.System<NpcSquadCoverSystem>();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+
+        // More members than doors, so some have to cover the same one.
+        await Pair.Server.WaitPost(() =>
+        {
+            var gridUid = entManager.GetComponent<TransformComponent>(squadMembers[0]).GridUid!.Value;
+            squadMembers.Add(SpawnAt(entManager, SyndicateMob, gridUid, 2, 2));
+            squadMembers.Add(SpawnAt(entManager, SyndicateMob, gridUid, 2, 3));
+        });
+
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            foreach (var memberUid in squadMembers)
+            {
+                claimSystem.Claim(memberUid,
+                    entManager.GetComponent<TransformComponent>(memberUid).Coordinates.WithPosition(new Vector2(-8.5f, -8.5f)),
+                    System.TimeSpan.FromMinutes(5),
+                    clearanceRadius: 1f,
+                    source: this);
+            }
+
+            var positions = new List<Vector2>();
+            foreach (var memberUid in squadMembers)
+            {
+                Assert.That(coverSystem.TryGetAssignment(memberUid, out var assignment), "every member should be assigned cover");
+                positions.Add(assignment.Coordinates.Position);
+            }
+
+            Assert.That(positions, Is.Unique, "each should have a spot of its own");
         });
     }
 

@@ -9,6 +9,7 @@ using Content.Server.NPC.Systems;
 using Content.Shared._KS14.Ladders;
 using Content.Shared.Atmos;
 using Content.Shared._KS14.NPC.Passages;
+using Content.Shared._KS14.Portal;
 using Content.Shared.NPC;
 using Content.Shared.Teleportation.Components;
 using Content.Shared.Teleportation.Systems;
@@ -33,6 +34,7 @@ public sealed class KsNpcPassageTest : GameTest
     private static readonly EntProtoId LadderDown = "KsLadderFloor";
     private static readonly EntProtoId StockPortal = "PortalRed";
     private static readonly EntProtoId ViewPortal = "KsViewDoorway";
+    private static readonly EntProtoId Wall = "WallSolid";
 
     // Ids that exist only in the test prototypes below.
     private readonly EntProtoId _walker = "KsNpcPassageTestWalker";
@@ -41,6 +43,7 @@ public sealed class KsNpcPassageTest : GameTest
     private readonly EntProtoId _portal = "KsNpcPassageTestPortal";
     private readonly EntProtoId _sameMapPortal = "KsNpcPassageTestSameMapPortal";
     private readonly EntProtoId _viewPortal = "KsNpcPassageTestViewPortal";
+    private readonly EntProtoId _facingPortal = "KsNpcPassageTestFacingPortal";
 
     private static readonly Vector2i Min = new(-7, -3);
     private static readonly Vector2i Max = new(7, 3);
@@ -126,6 +129,13 @@ public sealed class KsNpcPassageTest : GameTest
         - WallLayer
         hard: false
   - type: KsPortalView
+
+- type: entity
+  parent: KsNpcPassageTestViewPortal
+  id: KsNpcPassageTestFacingPortal
+  components:
+  - type: KsPortalView
+    facesViewer: true
 ";
 
     /// <summary>
@@ -182,12 +192,13 @@ public sealed class KsNpcPassageTest : GameTest
     /// <summary>
     ///     A portal on each of two floors, linked.
     /// </summary>
-    private void LinkPortals(EntProtoId portal, EntityUid firstGridUid, Vector2i firstTile, EntityUid secondGridUid, Vector2i secondTile)
+    private EntityUid LinkPortals(EntProtoId portal, EntityUid firstGridUid, Vector2i firstTile, EntityUid secondGridUid, Vector2i secondTile)
     {
         var entManager = Pair.Server.EntMan;
         var firstUid = SpawnAt(entManager, portal, firstGridUid, firstTile.X, firstTile.Y);
         var secondUid = SpawnAt(entManager, portal, secondGridUid, secondTile.X, secondTile.Y);
         entManager.System<LinkedEntitySystem>().TryLink(firstUid, secondUid);
+        return firstUid;
     }
 
     private EntityUid SendWalker(EntityUid gridUid, Vector2i tile, EntityCoordinates destination)
@@ -313,6 +324,152 @@ public sealed class KsNpcPassageTest : GameTest
 
         var status = await WaitForWalker(walkerUid);
         await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
+    ///     Sent to a spot on its own map with a portal's doorway across the way, as for one that has come out of it on
+    ///         the wrong side, it walks round the doorway. Going through, it would be taken to the other map, come back for
+    ///         want of what it was sent to, and go through again, for good.
+    /// </summary>
+    /// <param name="along">Where along the doorway it starts, from the doorway's middle.</param>
+    /// <param name="fromSide">Which side of the doorway it starts on: 1 above it, -1 below.</param>
+    /// <param name="degrees">How far everything is turned.</param>
+    [Test]
+    [TestCase(-0.3f, 1, 0)]
+    [TestCase(0f, 1, 0)]
+    [TestCase(0.3f, 1, 0)]
+    [TestCase(0.3f, -1, 0)]
+    [TestCase(0.3f, 1, 90)]
+    [TestCase(0.3f, 1, 0, true)]
+    public async Task TestWalkerGoesRoundADoorwayItDoesNotWant(float along, int fromSide, int degrees, bool facesViewer = false)
+    {
+        var (status, crossedAt, walkerUid, destination) = await WalkPastDoorways(along, fromSide, degrees, 1f, [0], [], facesViewer);
+
+        Assert.That(crossedAt, Is.Null, "it went through the doorway instead of round it");
+        await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
+    ///     It goes round the end that has room for it, and round a whole row of doorways rather than out of one into the next.
+    /// </summary>
+    /// <param name="along">Where it starts, from the middle of the doorway between it and where it is going.</param>
+    /// <param name="width">How wide the doorways are.</param>
+    /// <param name="doorways">The tiles along the line that doorways stand in the middle of.</param>
+    /// <param name="walls">The tiles along the line that walls stand on.</param>
+    [Test]
+    [TestCase(0.9f, 1, 3f, new[] { 0 }, new[] { 2 })]
+    [TestCase(-0.9f, -1, 3f, new[] { 0 }, new[] { -2 })]
+    [TestCase(0.9f, 1, 2f, new[] { 0 }, new[] { 2 })] // a gap too narrow for it
+    [TestCase(0.3f, 1, 1f, new[] { 0, 1 }, new int[0])]
+    [TestCase(-0.3f, 1, 1f, new[] { 0, -1 }, new int[0])]
+    [TestCase(0f, 1, 1f, new[] { 0, -1, 1 }, new int[0])]
+    [TestCase(-0.9f, 1, 3f, new[] { 0, 3 }, new[] { -2 })]
+    public async Task TestWalkerGoesRoundTheEndWithRoom(float along, int fromSide, float width, int[] doorways, int[] walls)
+    {
+        var (status, crossedAt, walkerUid, destination) = await WalkPastDoorways(along, fromSide, 0, width, doorways, walls);
+
+        Assert.That(crossedAt, Is.Null, "it went through a doorway instead of round them");
+        await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
+    ///     With no room at either end it stays on its own side and gives up, instead of going through.
+    /// </summary>
+    [Test]
+    public async Task TestWalkerGivesUpWhereThereIsNoWayRound()
+    {
+        var (status, crossedAt, _, _) = await WalkPastDoorways(0.9f, 1, 0, 3f, [0], [-2, 2]);
+
+        Assert.That(crossedAt, Is.Null, "it went through the doorway");
+        Assert.That(status, Is.EqualTo(SteeringStatus.NoPath));
+    }
+
+    /// <summary>
+    ///     Nor does it go round one doorway through others that stand slanted across both of its ends.
+    /// </summary>
+    [Test]
+    public async Task TestWalkerDoesNotGoRoundThroughASlantedNeighbour()
+    {
+        var (status, crossedAt, _, _) = await WalkPastDoorways(0f, 1, 0, 1f, [0, 1, -1], [], turns: [0, 45, -45]);
+
+        Assert.That(crossedAt, Is.Null, "it went through a doorway");
+        Assert.That(status, Is.EqualTo(SteeringStatus.NoPath));
+    }
+
+    /// <summary>
+    ///     Coming at a doorway at a run, it turns aside in time, though it cannot stop at once.
+    /// </summary>
+    [Test]
+    public async Task TestWalkerAtARunTurnsAsideInTime([Values(1f, 3f)] float width, [Values(-0.9f, 0f, 0.4f)] float along)
+    {
+        var (status, crossedAt, walkerUid, destination) = await WalkPastDoorways(along, 1, 0, width, [0], [], distance: 2.8f);
+
+        Assert.That(crossedAt, Is.Null, "it slid through the doorway");
+        await AssertArrived(walkerUid, destination, status);
+    }
+
+    /// <summary>
+    ///     Sends a walker from one side of a line of doorways to the other, on the same map. The doorways lead to another.
+    ///         Stops as soon as it goes through one, giving where it was just before.
+    /// </summary>
+    /// <param name="distance">How far from the line it starts.</param>
+    /// <param name="turns">How far each doorway is turned from the line, in degrees, if any are.</param>
+    private async Task<(SteeringStatus Status, Vector2? CrossedAt, EntityUid WalkerUid, EntityCoordinates Destination)> WalkPastDoorways(
+        float along,
+        int fromSide,
+        int degrees,
+        float width,
+        int[] doorways,
+        int[] walls,
+        bool facesViewer = false,
+        float distance = 0.3f,
+        int[]? turns = null)
+    {
+        var server = Pair.Server;
+        var firstGridUid = await MakeFloor();
+        var secondGridUid = await MakeFloor();
+        var rotation = Angle.FromDegrees(degrees);
+        var centre = new Vector2(0.5f, 0.5f);
+        var destination = new EntityCoordinates(firstGridUid, centre + rotation.RotateVec(new Vector2(0f, -fromSide * 3f)));
+        EntityUid walkerUid = default;
+
+        await server.WaitPost(() =>
+        {
+            var transformSystem = server.System<SharedTransformSystem>();
+            for (var i = 0; i < doorways.Length; i++)
+            {
+                var tile = doorways[i];
+                var portalUid = LinkPortals(facesViewer ? _facingPortal : _viewPortal, firstGridUid, new Vector2i(tile, 0), secondGridUid, new Vector2i(tile, 0));
+                server.System<KsPortalTravelSystem>().SetWidth(portalUid, width);
+                transformSystem.SetLocalRotation(portalUid, rotation + Angle.FromDegrees(turns?[i] ?? 0));
+            }
+
+            foreach (var tile in walls)
+                SpawnAt(server.EntMan, Wall, firstGridUid, tile, 0);
+
+            walkerUid = SendWalker(firstGridUid, new Vector2i(0, -1), destination);
+
+            transformSystem.SetCoordinates(walkerUid, new EntityCoordinates(firstGridUid, centre + rotation.RotateVec(new Vector2(along, fromSide * distance))));
+        });
+
+        var status = SteeringStatus.Moving;
+        var lastPosition = Vector2.Zero;
+        Vector2? crossedAt = null;
+        for (var i = 0; i < 1800 && status == SteeringStatus.Moving && crossedAt == null; i++)
+        {
+            await Pair.RunTicksSync(1);
+            await server.WaitPost(() =>
+            {
+                var transformComponent = server.EntMan.GetComponent<TransformComponent>(walkerUid);
+                if (transformComponent.GridUid != firstGridUid)
+                    crossedAt = lastPosition;
+
+                lastPosition = transformComponent.LocalPosition;
+                status = server.EntMan.GetComponent<NPCSteeringComponent>(walkerUid).Status;
+            });
+        }
+
+        return (status, crossedAt, walkerUid, destination);
     }
 
     /// <summary>
