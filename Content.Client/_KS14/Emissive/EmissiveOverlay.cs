@@ -47,6 +47,7 @@ public sealed partial class EmissiveOverlay : Overlay
     [Dependency] private EntityQuery<EmissiveLayersComponent> _emissiveQuery = default!;
     [Dependency] private EntityQuery<KsEmissiveCacheComponent> _cacheQuery = default!;
     [Dependency] private EntityQuery<OccluderTreeComponent> _occluderTreeQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     private List<ComponentTreeEntry<EmissiveLayersComponent>> _entities = []; // not readonly: the tree query takes it by ref
 
@@ -56,6 +57,7 @@ public sealed partial class EmissiveOverlay : Overlay
     /// </summary>
     private readonly Dictionary<float, ShaderInstance> _shadersByIntensity = [];
     private List<Entity<MapGridComponent>> _grids = [];
+    private readonly List<EntityUid> _treeUids = [];
 
     private readonly OverlayResourceCache<CachedResources> _resources = new();
 
@@ -102,15 +104,11 @@ public sealed partial class EmissiveOverlay : Overlay
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        if (args.Viewport.Eye == null)
-            return false;
-
-        return true;
+        return args.Viewport.Eye != null;
     }
 
     protected override void Draw(in OverlayDrawArgs args)
     {
-        var mapId = args.MapId;
         var worldHandle = args.WorldHandle;
 
         var lightOverlay = _overlay.GetOverlay<BeforeLightTargetOverlay>();
@@ -121,127 +119,35 @@ public sealed partial class EmissiveOverlay : Overlay
         var resources = GetResources(viewport);
         resources.Drawn = false;
 
-        _grids.Clear();
-        _mapSystem.FindGridsIntersecting(mapId, bounds, ref _grids, approx: true);
-
-        if (_grids.Count == 0)
-            return;
-
         var lightScale = viewport.LightRenderTarget.Size / (Vector2)viewport.Size;
         var scale = viewport.RenderScale / (Vector2.One / lightScale);
 
-        var eyeRotation = args.Viewport.Eye?.Rotation ?? new();
+        var eyeRotation = viewport.Eye!.Rotation;
 
         // Only bloom is hidden by walls, and only when it's drawn and the eye has FOV to match.
         var bloomActive = OverlayManager.TryGetOverlay<KsEmissiveBloomOverlay>(out var bloomOverlay) && bloomOverlay.Active;
-        var cullBloom = viewport.Eye!.DrawFov && bloomActive;
 
         // Whatever is drawn over an emitter covers its bloom too, by drawing it black into the bloom target in sprite
         //      order. Not on a lower z-level: at a quarter of the resolution, scaled down, the difference can't be seen.
         var occludeBloom = bloomActive
             && bloomOverlay!.Occlusion
             && !Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel;
-        _inViewEmitterUids.Clear();
-        _emissionSprites.Clear();
-
-        // The query and every layer's maths run once, into a list of draws, which is then replayed: into the light
-        //      target enlarged by the glow radius, which lights the floor around it, and, for KsEmissiveBloomOverlay,
-        //      into the bloom target at the sprite's own size. The enlarged quads can't be the bloom: added over the
-        //      lit world, they'd wash it out.
-        _draws.Clear();
-        var now = _timing.RealTime;
-        var sightVersion = 0u;
-        _maskBloom = false;
-        if (cullBloom)
-        {
-            sightVersion = _sightSystem.Begin(new MapCoordinates(viewport.Eye.Position.Position, mapId),
-                bounds.CalcBoundingBox(),
-                GetOccluderStamp(_grids),
-                now);
-        }
 
         using (_prof.Group("Emissive gather"))
         {
-            foreach (var grid in _grids)
-            {
-                var gridInvMatrix = _transformSystem.GetInvWorldMatrix(grid);
-                var localBounds = gridInvMatrix.TransformBox(bounds);
-
-                // The grid's own tree of emissives, rather than every entity in view filtered for the component.
-                if (!_emissiveTreeQuery.TryComp(grid.Owner, out var treeComponent))
-                    continue;
-
-                _entities.Clear();
-                treeComponent.Tree.QueryAabb(ref _entities,
-                    static (ref List<ComponentTreeEntry<EmissiveLayersComponent>> entities, in ComponentTreeEntry<EmissiveLayersComponent> entry) =>
-                    {
-                        entities.Add(entry);
-                        return true;
-                    },
-                    localBounds,
-                    approx: true);
-
-                if (_entities.Count == 0)
-                    continue;
-
-                var gridWorldMatrix = _transformSystem.GetWorldMatrix(grid.Owner);
-
-                var localEyeRotation = eyeRotation - gridInvMatrix.Rotation();
-                _inViewEmitters.Clear();
-
-                foreach (var entry in _entities)
-                {
-                    var spriteComponent = _spriteQuery.GetComponent(entry.Uid);
-                    if (!spriteComponent.Visible || !_cacheQuery.TryComp(entry.Uid, out var cacheComponent))
-                        continue;
-
-                    UpdateLayers(entry, spriteComponent, cacheComponent, localEyeRotation, now);
-                    if (cacheComponent.Layers.Count == 0) // nothing lit up: no ray either
-                        continue;
-
-                    // A halo is blurred in screen space, so it would spread past a wall onto its near side. Bloom only
-                    //      what the eye can see: an emitter that is wholly hidden is left out here, and the hidden part
-                    //      of one that isn't is masked before the blur.
-                    var inView = true;
-                    if (cullBloom)
-                    {
-                        var visibility = UpdateSight(cacheComponent, gridWorldMatrix, sightVersion);
-                        inView = visibility != KsEmissiveVisibility.Hidden;
-                        _maskBloom |= visibility == KsEmissiveVisibility.Partial;
-                    }
-
-                    foreach (var layer in cacheComponent.Layers)
-                    {
-                        _draws.Add(new EmissiveDraw(layer.LightToGridMatrix * gridWorldMatrix,
-                            occludeBloom ? default : layer.LayerToGridMatrix * gridWorldMatrix, // the emission map has its own
-                            layer.Texture,
-                            layer.LightBox,
-                            layer.BloomBox,
-                            layer.Color,
-                            layer.Shader,
-                            inView));
-                    }
-
-                    if (occludeBloom && inView)
-                    {
-                        _inViewEmitters.Add(new KsInViewEmitter(entry, cacheComponent.GlowBounds));
-                        _inViewEmitterUids.Add(entry.Uid);
-                    }
-                }
-
-                if (_inViewEmitters.Count > 0)
-                {
-                    using var _ = _prof.Group("Emissive occluders");
-                    _occlusionSystem.GatherEmissionSprites(_emissionSprites, grid, _inViewEmitters, eyeRotation);
-                }
-            }
+            GatherDraws(new GatherView(args.MapId,
+                bounds,
+                eyeRotation,
+                new MapCoordinates(viewport.Eye.Position.Position, args.MapId),
+                CullBloom: viewport.Eye.DrawFov && bloomActive,
+                occludeBloom));
         }
 
         if (_draws.Count == 0)
             return;
 
         _worldHandle = worldHandle;
-        _lightMatrix = lightTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
+        _lightMatrix = lightTarget.GetWorldToLocalMatrix(viewport.Eye, scale);
         worldHandle.RenderInRenderTarget(lightTarget, _drawLightTarget, null);
 
         if (!bloomActive)
@@ -249,7 +155,19 @@ public sealed partial class EmissiveOverlay : Overlay
 
         // The light target's frame, at its size or, on a lower z-level, a fraction of it. Made only once bloom is on.
         var divisor = Content.Client._KS14.ZLevel.KsZLevelRenderPass.LowerLevel ? LowerLevelBloomDivisor : 1;
-        var targetSize = Vector2i.ComponentMax(lightTarget.Size / divisor, Vector2i.One);
+        var target = EnsureBloomTargets(resources, lightTarget.Size, viewport.LightRenderTarget.Size, divisor);
+        _bloomMatrix = target.GetWorldToLocalMatrix(viewport.Eye, scale / divisor);
+        _eyeRotation = eyeRotation;
+        _occludeBloom = occludeBloom;
+
+        resources.Drawn = true;
+        using var bloomGroup = _prof.Group("Emissive bloom draw");
+        worldHandle.RenderInRenderTarget(target, _drawBloomTarget, new Color(0f, 0f, 0f, 0f)); // not Color.Transparent, which is white at zero alpha
+    }
+
+    private IRenderTexture EnsureBloomTargets(CachedResources resources, Vector2i lightTargetSize, Vector2i viewportLightTargetSize, int divisor)
+    {
+        var targetSize = Vector2i.ComponentMax(lightTargetSize / divisor, Vector2i.One);
         if (resources.Target?.Size != targetSize)
         {
             resources.Target?.Dispose();
@@ -260,19 +178,12 @@ public sealed partial class EmissiveOverlay : Overlay
             resources.BlurBuffer = _clyde.CreateRenderTarget(targetSize, format, sampling, "emissive-blur-target");
         }
 
-        var target = resources.Target;
-        _bloomMatrix = target.GetWorldToLocalMatrix(viewport.Eye!, scale / divisor);
-        _eyeRotation = eyeRotation;
-        _occludeBloom = occludeBloom;
-
         // The part of the target the viewport covers: the light target's skirt is cropped off, as AfterLightTargetOverlay does.
-        var viewportLightSize = viewport.LightRenderTarget.Size / divisor;
+        var viewportLightSize = viewportLightTargetSize / divisor;
         var halfDiff = (targetSize - viewportLightSize) / 2;
         resources.SubRegion = new UIBox2i(halfDiff.X, halfDiff.Y, viewportLightSize.X + halfDiff.X, viewportLightSize.Y + halfDiff.Y);
 
-        resources.Drawn = true;
-        using var bloomGroup = _prof.Group("Emissive bloom draw");
-        worldHandle.RenderInRenderTarget(target, _drawBloomTarget, new Color(0f, 0f, 0f, 0f)); // not Color.Transparent, which is white at zero alpha
+        return resources.Target;
     }
 
     private void DrawLightTarget()
@@ -440,16 +351,6 @@ public sealed partial class EmissiveOverlay : Overlay
 
         return color;
     }
-
-    private readonly record struct EmissiveDraw(
-        Matrix3x2 LightToWorldMatrix,
-        Matrix3x2 LayerToWorldMatrix,
-        Texture Texture,
-        Box2 LightBox,
-        Box2 BloomBox,
-        Color Color,
-        ShaderInstance Shader,
-        bool InView);
 
     private CachedResources GetResources(IClydeViewport viewport)
     {

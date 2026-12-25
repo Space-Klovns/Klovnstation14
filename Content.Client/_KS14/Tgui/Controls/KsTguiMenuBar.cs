@@ -112,7 +112,7 @@ public sealed class KsTguiMenuBar : BoxContainer
 ///     tgui's MenuBar.Dropdown: the button in the bar (<c>padding: 3px 6px</c>, a 17px line of text) and the menu it opens
 ///         under its left edge. Hovered, the button takes the lighter wash with no fade.
 /// </summary>
-public sealed class KsTguiMenuBarDropdown : Control
+public sealed class KsTguiMenuBarDropdown : Control, IKsTguiTakesMouse
 {
     private const float PaddingX = 6f;
     private const float PaddingY = 3f;

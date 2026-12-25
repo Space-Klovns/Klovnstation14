@@ -4,7 +4,6 @@ using Content.Shared._KS14.Emissive;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Shared.ComponentTrees;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
@@ -45,22 +44,23 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
     ///     Appends to <paramref name="result"/> every emitter in <paramref name="emitters"/> and every sprite that is drawn
     ///         over one and overlaps its glow, then sorts all of <paramref name="result"/> into draw order. The caller clears it.
     /// </summary>
+    /// <param name="treeUid">The grid, or map, whose trees hold the emitters.</param>
     /// <param name="eyeRotation">The eye's rotation, which decides what is lower on screen.</param>
     public void GatherEmissionSprites(
         List<KsEmissionSprite> result,
-        Entity<MapGridComponent> grid,
+        EntityUid treeUid,
         List<KsInViewEmitter> emitters,
         Angle eyeRotation)
     {
         _seen.Clear();
-        var hasTree = _spriteTreeQuery.TryComp(grid.Owner, out var spriteTreeComponent);
-        var gridWorldMatrix = _transformSystem.GetWorldMatrix(grid.Owner);
+        var hasTree = _spriteTreeQuery.TryComp(treeUid, out var spriteTreeComponent);
+        var treeWorldMatrix = _transformSystem.GetWorldMatrix(treeUid);
 
         // All of them first: one can also cover another, and only here is its glow known.
         foreach (var (emitter, glowBounds) in emitters)
         {
             if (_spriteQuery.TryComp(emitter.Uid, out var emitterSprite) && emitterSprite.Visible && _seen.Add(emitter.Uid))
-                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitter.Transform, eyeRotation, gridWorldMatrix.TransformBox(glowBounds)));
+                result.Add(MakeEmissionSprite(emitter.Uid, emitterSprite, emitter.Transform, eyeRotation, treeWorldMatrix.TransformBox(glowBounds)));
         }
 
         foreach (var (emitter, glowBounds) in emitters)

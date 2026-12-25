@@ -385,12 +385,6 @@ public abstract partial class KsSharedItemLimbSystem : EntitySystem
         args.ModifySpeed(entity.Comp.SpeedModifier, entity.Comp.SpeedModifier);
     }
 
-    [SubscribeLocalEvent]
-    private void OnBodyAfterHandleState(Entity<KsItemLimbBodyComponent> entity, ref AfterAutoHandleStateEvent args)
-    {
-        _movementSpeedSystem.RefreshMovementSpeedModifiers(entity);
-    }
-
     /// <summary>
     ///     A body standing on a weapon for a leg hurts a mob lying down as it starts to touch it: stepping onto it, or it
     ///         crawling underfoot.

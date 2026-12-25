@@ -7,8 +7,6 @@ using Content.Server._KS14.Llm;
 using Content.Server._KS14.TTS;
 using Content.Server._KS14.Voice;
 using Content.Shared._KS14.IoC;
-using Content.Shared.CCVar;
-using Robust.Shared.Configuration;
 using Robust.Shared.ContentPack;
 using Robust.Shared.Timing;
 
@@ -16,7 +14,6 @@ namespace Content.Server._KS14.Entry;
 
 internal sealed partial class KsEntryPoint : GameServer
 {
-    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private LastRolledAntagManager _lastRolledAntagManager = default!;
     [Dependency] private AnnouncementWebhookManager _announcementWebhookManager = default!;
@@ -85,10 +82,7 @@ internal sealed partial class KsEntryPoint : GameServer
         _voiceLinkManager.Shutdown();
         _ttsPreviewManager.Shutdown();
 
-        var destinationPath = _configurationManager.GetCVar(CCVars.DestinationFile);
-        if (!string.IsNullOrEmpty(destinationPath))
-        {
-            _lastRolledAntagManager.Shutdown();
-        }
+        // Nobody is disconnected before the mods shut down, so this is the only save of everyone still online.
+        _lastRolledAntagManager.Shutdown();
     }
 }

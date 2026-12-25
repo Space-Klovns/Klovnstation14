@@ -338,20 +338,20 @@ public sealed class KsTguiTextSelectionTest : GameTest
             var overLabel = (Vector2)label!.GlobalPixelPosition + new Vector2(3f, label.PixelSize.Y / 2f);
             var overButton = (Vector2)button!.GlobalPixelPosition + button.PixelSize / 2;
 
-            controller.UpdateCursor(overLabel);
+            controller.UpdateCursor(new ScreenCoordinates(overLabel, WindowId.Main));
             Assert.That(controller.ShowingTextCursor, Is.True, "over a label in a tgui window");
 
-            controller.UpdateCursor(overButton);
+            controller.UpdateCursor(new ScreenCoordinates(overButton, WindowId.Main));
             Assert.That(controller.ShowingTextCursor, Is.False, "over button text");
 
-            controller.UpdateCursor(new Vector2(1f, 1f));
+            controller.UpdateCursor(new ScreenCoordinates(new Vector2(1f, 1f), WindowId.Main));
             Assert.That(controller.ShowingTextCursor, Is.False, "over nothing");
         });
 
         await SetTheme(false);
         await Client.WaitPost(() =>
         {
-            controller.UpdateCursor((Vector2)label!.GlobalPixelPosition + new Vector2(3f, label.PixelSize.Y / 2f));
+            controller.UpdateCursor(new ScreenCoordinates((Vector2)label!.GlobalPixelPosition + new Vector2(3f, label.PixelSize.Y / 2f), WindowId.Main));
             Assert.That(controller.ShowingTextCursor, Is.False, "theme off");
             window!.Close();
         });
@@ -377,7 +377,7 @@ public sealed class KsTguiTextSelectionTest : GameTest
         await Client.WaitPost(() =>
         {
             var overText = (Vector2)panel!.GlobalPixelPosition + new Vector2(3f, 5f);
-            controller.UpdateCursor(overText);
+            controller.UpdateCursor(new ScreenCoordinates(overText, WindowId.Main));
             Assert.That(controller.ShowingTextCursor, Is.True, "over the chat output");
 
             // A press and release, after which the engine puts the panel's own arrow back. The mouse stays where it is and

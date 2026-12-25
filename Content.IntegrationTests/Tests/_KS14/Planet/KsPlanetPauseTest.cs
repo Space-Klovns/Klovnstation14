@@ -5,6 +5,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Planet;
 using Content.Server.Shuttles.Events;
 using Content.Shared._KS14.CCVar;
+using Content.Shared.Shuttles.Components;
 using Content.Shared.Station.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -171,5 +172,87 @@ public sealed class KsPlanetPauseTest : GameTest
         });
 
         await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False, "an FTL towards it wakes it"));
+    }
+
+    /// <summary>
+    ///     A planet woken for a shuttle runs while it is on its way, and once nothing is coming after all, or it has
+    ///         come and left nobody there, pauses again.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WokenWithNobodyComingItPausesAgain(bool lands)
+    {
+        var server = Pair.Server;
+        var planet = await MakePlanetAsync();
+        EntityUid shuttle = default;
+
+        await server.WaitPost(() =>
+        {
+            var target = new EntityCoordinates(planet, Vector2.Zero);
+            shuttle = server.EntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            server.EntMan.AddComponent<FTLComponent>(shuttle).TargetCoordinates = target;
+            var ev = new FTLStartedEvent(shuttle, target, null, Matrix3x2.Identity, Angle.Zero);
+            server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+        });
+
+        // The control: longer than it takes to pause again below.
+        await RunSecondsAsync(5f);
+        await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False, "it keeps running while the shuttle is on its way"));
+
+        await server.WaitPost(() => server.EntMan.DeleteEntity(shuttle));
+
+        if (lands)
+        {
+            // Paused before the landing, which unpauses the map by itself.
+            await PauseAgainAsync(planet, "the shuttle gone");
+            await server.WaitPost(() =>
+            {
+                server.System<SharedMapSystem>().SetPaused(planet, false);
+                var ev = new FTLCompletedEvent(shuttle, planet);
+                server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            });
+        }
+
+        await PauseAgainAsync(planet, lands ? "landed with nobody aboard" : "the shuttle gone");
+    }
+
+    /// <summary>
+    ///     A shuttle settling on the planet, or about to leave it, needs it running, wherever it is headed.
+    /// </summary>
+    [Test]
+    public async Task ShuttleStillFlyingOnItKeepsItRunning()
+    {
+        var server = Pair.Server;
+        var planet = await MakePlanetAsync();
+        EntityUid shuttle = default;
+
+        await server.WaitPost(() =>
+        {
+            shuttle = server.EntMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, MapOf(planet)));
+            server.EntMan.AddComponent<FTLComponent>(shuttle);
+            server.System<SharedMapSystem>().SetPaused(planet, false);
+            var ev = new FTLCompletedEvent(shuttle, planet);
+            server.EntMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+        });
+
+        // The control: longer than it takes to pause below.
+        await RunSecondsAsync(5f);
+        await server.WaitAssertion(() => Assert.That(Paused(planet), Is.False, "it keeps running while the shuttle is on it"));
+
+        await server.WaitPost(() => server.EntMan.RemoveComponent<FTLComponent>(shuttle));
+        await PauseAgainAsync(planet, "the shuttle settled");
+    }
+
+    private async Task PauseAgainAsync(EntityUid planet, string when)
+    {
+        for (var second = 0; second < 5; second++)
+        {
+            await RunSecondsAsync(1f);
+
+            if (Paused(planet))
+                return;
+        }
+
+        Assert.Fail($"with {when}, the empty planet pauses again");
     }
 }

@@ -23,7 +23,7 @@ namespace Content.IntegrationTests.Tests._KS14.Planet;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsPlanetSystem))]
-public sealed class KsPlanetWrapTest : GameTest
+public sealed partial class KsPlanetWrapTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 

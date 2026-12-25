@@ -1,4 +1,4 @@
-using Robust.Shared.Player;
+using Robust.Shared.Network;
 
 namespace Content.Server._KS14.GhostRespawn;
 
@@ -9,5 +9,5 @@ namespace Content.Server._KS14.GhostRespawn;
 public sealed partial class KsGhostRespawnBodyComponent : Component
 {
     [ViewVariables]
-    public ICommonSession? Session;
+    public NetUserId? UserId;
 }

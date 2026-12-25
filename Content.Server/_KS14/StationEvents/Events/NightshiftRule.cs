@@ -6,6 +6,7 @@ using Content.Shared.Light.Components;
 using Content.Server.Light.EntitySystems;
 using Content.Server.AlertLevel;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 using Content.Shared.Light.EntitySystems;
 
 namespace Content.Server._KS14.StationEvents.Events;
@@ -14,6 +15,7 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
 {
     [Dependency] private PoweredLightSystem _poweredLightSystem = default!;
     [Dependency] private LightBulbSystem _bulbSystem = default!;
+    [Dependency] private AlertLevelSystem _alertLevelSystem = default!;
 
     [Dependency] private EntityQuery<StationMemberComponent> _stationMemberQuery = default!;
     [Dependency] private EntityQuery<NightshiftBulbComponent> _nightshiftBulbQuery = default!;
@@ -36,14 +38,12 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         if (args.Container.ID != SharedPoweredLightSystem.LightBulbContainer)
             return;
 
-        var nightshiftLightComponent = AddComp<NightshiftBulbComponent>(args.Entity);
-        nightshiftLightComponent.OwningRuleUid = light.Comp.OwningRuleUid;
-        if (nightshiftLightComponent.OwningRuleUid is not { })
+        if (light.Comp.OwningRuleUid is not { } ruleUid ||
+            _nightshiftExemptBulbQuery.HasComponent(args.Entity) ||
+            !TryComp<LightBulbComponent>(args.Entity, out var bulbComponent))
             return;
 
-        var ruleComponent = Comp<NightshiftRuleComponent>(nightshiftLightComponent.OwningRuleUid!.Value);
-        ruleComponent.Bulbs.Add(args.Entity);
-        _bulbSystem.SetColor(args.Entity, ruleComponent.Color);
+        TintBulb((args.Entity, bulbComponent), (ruleUid, Comp<NightshiftRuleComponent>(ruleUid)));
     }
 
     [SubscribeLocalEvent]
@@ -93,6 +93,38 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         _poweredLightSystem.UpdateLight(Transform(entity.Owner).ParentUid);
     }
 
+    /// <summary>
+    ///     Whether a nightshift that hasn't ended owns the station. It owns every light it affects, so a station has at
+    ///         most one.
+    /// </summary>
+    private bool HasNightshift(EntityUid stationUid)
+    {
+        // An ended rule keeps its component but gives up its station.
+        var ruleQuery = EntityQueryEnumerator<NightshiftRuleComponent>();
+        while (ruleQuery.MoveNext(out var ruleComponent))
+        {
+            if (ruleComponent.StationUid == stationUid)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Starts a nightshift on a station of the caller's choosing, unless one is already running there.
+    /// </summary>
+    /// <param name="ruleProto">A game rule with a <see cref="NightshiftRuleComponent"/>.</param>
+    public bool TryStart(EntProtoId ruleProto, EntityUid stationUid)
+    {
+        if (HasNightshift(stationUid))
+            return false;
+
+        var ruleUid = GameTicker.AddGameRule(ruleProto);
+        Comp<NightshiftRuleComponent>(ruleUid).StationUid = stationUid;
+
+        return GameTicker.StartGameRule(ruleUid);
+    }
+
     private void Enable(Entity<NightshiftRuleComponent> ruleEntity)
     {
         ruleEntity.Comp.Enabled = true;
@@ -116,14 +148,23 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
             var nightshiftLightComponent = AddComp<NightshiftLightComponent>(lightUid);
             nightshiftLightComponent.OwningRuleUid = ruleEntity;
 
-            ruleEntity.Comp.Bulbs.Add(bulbUid);
-            var nightshiftBulbComponent = AddComp<NightshiftBulbComponent>(bulbUid);
-            nightshiftBulbComponent.OwningRuleUid = ruleEntity;
-            nightshiftBulbComponent.OriginalColor = bulbComponent.Color;
-
-            _bulbSystem.SetColor(bulbUid, ruleEntity.Comp.Color, bulb: bulbComponent);
+            TintBulb((bulbUid, bulbComponent), ruleEntity);
             _poweredLightSystem.UpdateLightWithBulb((lightUid, poweredLightComponent), (bulbUid, bulbComponent), enabled: null /* use power state to determine this */);
         }
+    }
+
+    /// <summary>
+    ///     Gives a bulb the rule's colour, remembering its own for when it leaves the light or the nightshift ends.
+    /// </summary>
+    private void TintBulb(Entity<LightBulbComponent> bulbEntity, Entity<NightshiftRuleComponent> ruleEntity)
+    {
+        ruleEntity.Comp.Bulbs.Add(bulbEntity);
+
+        var nightshiftBulbComponent = AddComp<NightshiftBulbComponent>(bulbEntity);
+        nightshiftBulbComponent.OwningRuleUid = ruleEntity;
+        nightshiftBulbComponent.OriginalColor = bulbEntity.Comp.Color;
+
+        _bulbSystem.SetColor(bulbEntity, ruleEntity.Comp.Color, bulb: bulbEntity.Comp);
     }
 
     private void Disable(Entity<NightshiftRuleComponent> ruleEntity)
@@ -160,21 +201,17 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         EntityUid? stationUid = ruleComponent.StationUid;
         if (stationUid == EntityUid.Invalid)
         {
-            var ineligibleStations = new HashSet<EntityUid>();
-            var ruleQuery = EntityQueryEnumerator<NightshiftRuleComponent>();
-            while (ruleQuery.MoveNext(out var otherRuleComponent))
-            {
-                if (otherRuleComponent.StationUid == EntityUid.Invalid)
-                    continue;
-
-                ineligibleStations.Add(otherRuleComponent.StationUid);
-            }
-
-            if (!TryGetRandomStation(out stationUid, filter: (uid) => !ineligibleStations.Contains(uid)))
+            if (!TryGetRandomStation(out stationUid, filter: uid => !HasNightshift(uid)))
                 return;
         }
 
         ruleComponent.StationUid = stationUid.Value;
+
+        // During a dangerous alert it waits: OnAlertLevelChanged enables it once that is over.
+        if (TryComp<AlertLevelComponent>(ruleComponent.StationUid, out var alertLevelComponent) &&
+            ruleComponent.DangerousAlertLevels.Contains(_alertLevelSystem.GetLevel(ruleComponent.StationUid, alertLevelComponent)))
+            return;
+
         Enable((ruleUid, ruleComponent));
     }
 

@@ -34,7 +34,8 @@ public sealed partial class EmissiveOverlay
     ///     Changes when an occluder on any of the grids being drawn moves, appears, goes, or is switched on or off (a
     ///         door), or a grid moves, so a cached sight check is asked again at once.
     /// </summary>
-    internal int GetOccluderStamp(List<Entity<MapGridComponent>> grids)
+    /// <param name="offGridUid">The map, when it isn't a grid itself: occluders off any grid are in its tree.</param>
+    internal int GetOccluderStamp(List<Entity<MapGridComponent>> grids, EntityUid? offGridUid = null)
     {
         // An occluder that is switched off leaves its grid's tree. The engine tells content about neither.
         var stamp = new HashCode();
@@ -46,6 +47,9 @@ public sealed partial class EmissiveOverlay
             if (_occluderTreeQuery.TryComp(grid.Owner, out var treeComponent))
                 stamp.Add(treeComponent.Tree.Count);
         }
+
+        if (offGridUid != null && _occluderTreeQuery.TryComp(offGridUid, out var offGridTreeComponent))
+            stamp.Add(offGridTreeComponent.Tree.Count);
 
         return stamp.ToHashCode();
     }
@@ -65,7 +69,7 @@ public sealed partial class EmissiveOverlay
         return cacheComponent.Visibility;
     }
 
-    /// <param name="localEyeRotation">The eye's rotation relative to the grid.</param>
+    /// <param name="localEyeRotation">The eye's rotation relative to the tree's grid or map, whose frame the cache is in.</param>
     internal void UpdateLayers(in ComponentTreeEntry<EmissiveLayersComponent> entry,
         SpriteComponent spriteComponent,
         KsEmissiveCacheComponent cacheComponent,
@@ -73,8 +77,9 @@ public sealed partial class EmissiveOverlay
         TimeSpan now)
     {
         var transformComponent = entry.Transform;
-        var localPosition = transformComponent.LocalPosition;
-        var localRotation = transformComponent.LocalRotation;
+        // Relative to the tree, not the parent: an emitter may be on something that stands on the grid.
+        var (localPosition, localRotation) = _transformSystem.GetRelativePositionRotation(transformComponent,
+            entry.Component.TreeUid ?? transformComponent.ParentUid);
 
         var moved = cacheComponent.LocalPosition != localPosition
             || cacheComponent.LocalRotation != localRotation

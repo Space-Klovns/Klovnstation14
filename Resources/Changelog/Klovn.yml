@@ -3847,3 +3847,27 @@ Entries:
         whoever captured it.
   id: 319
   time: '2026-12-25T02:03:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed open windows sometimes closing, or staying open through a wall,
+        when many were open at once.
+  id: 320
+  time: '2026-12-25T09:35:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Lone operatives on planets no longer arrive inside walls or under
+        shuttles.
+    - type: Fix
+      message: >-
+        Open doors at the edge of a planet can be walked through from both
+        sides.
+    - type: Fix
+      message: >-
+        Creatures and plants on ice planets no longer appear right by plasma
+        rivers.
+  id: 321
+  time: '2026-12-25T09:35:42.0000000+00:00'

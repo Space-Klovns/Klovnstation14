@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.ConstructionEdgeDialogue;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body;
@@ -44,6 +45,40 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
         RaiseLocalEvent(entity, ref ev);
 
         return ev.Cancelled;
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="usedUid"/> fits on <paramref name="entity"/> as <paramref name="category"/> right now, and
+    ///         the container it would go into: the body's own, or that of the organ it is routed onto.
+    /// </summary>
+    private bool TryGetAttachContainer(
+        Entity<OrganAttachmentOperationComponent> entity,
+        EntityUid usedUid,
+        ProtoId<OrganCategoryPrototype> category,
+        [NotNullWhen(true)] out BaseContainer? container)
+    {
+        container = null;
+
+        if (RaiseCanAttachOrganCancelled(entity!, category) ||
+            _bodyHierarchySystem.TryGetOrgan(entity.Owner, category, out _))
+        {
+            return false;
+        }
+
+        var containerUid = entity.Owner;
+        if (entity.Comp.OrganRoutes.TryGetValue(category, out var routeCategory))
+        {
+            if (!_bodyHierarchySystem.TryGetOrgan(entity.Owner, routeCategory, out var routeOrganEntity) ||
+                RaiseCanAttachOrganCancelled(routeOrganEntity.Value.Owner, category))
+            {
+                return false;
+            }
+
+            containerUid = routeOrganEntity.Value.Owner;
+        }
+
+        return _containerSystem.TryGetContainer(containerUid, BodyHierarchySystem.ConstContainerId, out container) &&
+               _containerSystem.CanInsert(usedUid, container);
     }
 
     private HashSet<ProtoId<OrganCategoryPrototype>> GetApplicableOrganCategories(Entity<OrganAttachmentOperationComponent> entity)
@@ -142,34 +177,19 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
             return false;
         }
 
-        if (RaiseCanAttachOrganCancelled(entity!, category) ||
-            _bodyHierarchySystem.TryGetOrgan(entity.Owner, category, out _) ||
-            !_containerSystem.TryGetContainer(entity.Owner, BodyHierarchySystem.ConstContainerId, out var bodyContainer) ||
-            !_containerSystem.CanInsert(usedUid, bodyContainer))
+        if (!TryGetAttachContainer(entity, usedUid, category, out _))
         {
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-organ-attachment-operation-wontfit"), entity.Owner, userUid);
             return false;
         }
 
-        NetEntity? routeEntity = null;
-        if (entity.Comp.OrganRoutes.TryGetValue(category, out var routeCategory))
-        {
-            if (!_bodyHierarchySystem.TryGetOrgan(entity.Owner, routeCategory, out var routeOrganEntity) ||
-                RaiseCanAttachOrganCancelled(routeOrganEntity.Value.Owner, category))
-            {
-                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-organ-attachment-operation-wontfit"), entity.Owner, userUid);
-                return false;
-            }
-
-            routeEntity = GetNetEntity(routeOrganEntity.Value.Owner);
-        }
-
-        var started = _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, userUid, ReattachmentDuration, new OrganAttachmentDoAfterEvent(category, routeEntity ?? GetNetEntity(entity.Owner)), entity.Owner, entity.Owner, used: usedUid)
+        var started = _doAfterSystem.TryStartDoAfter(new DoAfterArgs(EntityManager, userUid, ReattachmentDuration, new OrganAttachmentDoAfterEvent(category), entity.Owner, entity.Owner, used: usedUid)
         {
             BreakOnDamage = true,
             BreakOnMove = true,
             NeedHand = true,
             BreakOnDropItem = false,
+            AttemptFrequency = AttemptFrequency.EveryTick,
         });
 
         if (started && !isOrgan && _netManager.IsServer)
@@ -225,23 +245,16 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
             TryStartAttach(entity, args.User, heldUid.Value, category, isOrgan);
     }
 
+    // It stops the moment it stops being possible: someone else put one on first, the patient got up, the limb it goes
+    //      onto came off.
     [SubscribeLocalEvent]
     private void OnDoAfterAttempt(Entity<OrganAttachmentOperationComponent> entity, ref DoAfterAttemptEvent<OrganAttachmentDoAfterEvent> args)
     {
-        if (args.Event is not { } innerEvent ||
-            innerEvent.Used is not { } usedUid)
+        if (args.Event.Used is not { } usedUid)
             return;
 
-        if (RaiseCanAttachOrganCancelled(entity!, args.Event.Category) ||
-            KsGetPatientBlocker(entity) != null)
-        {
-            args.Cancel();
-            return;
-        }
-
-        if (_bodyHierarchySystem.TryGetOrgan(entity.Owner, args.Event.Category, out _) ||
-            !_containerSystem.TryGetContainer(GetEntity(args.Event.ContainerEntity), BodyHierarchySystem.ConstContainerId, out var bodyContainer) ||
-            !_containerSystem.CanInsert(usedUid, bodyContainer))
+        if (KsGetPatientBlocker(entity) != null ||
+            !TryGetAttachContainer(entity, usedUid, args.Event.Category, out _))
         {
             args.Cancel();
         }
@@ -250,9 +263,14 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDoAfter(Entity<OrganAttachmentOperationComponent> entity, ref OrganAttachmentDoAfterEvent args)
     {
-        if (args.Cancelled)
+        if (args.Used is not { } usedUid)
+            return;
+
+        if (args.Cancelled ||
+            !TryGetAttachContainer(entity, usedUid, args.Category, out var container) ||
+            !_containerSystem.Insert(usedUid, container))
         {
-            if (args.Used is { } usedUid && _netManager.IsServer)
+            if (_netManager.IsServer)
             {
                 var cancelledEv = new KsOrganAttachmentCancelledEvent();
                 RaiseLocalEvent(usedUid, ref cancelledEv);
@@ -261,14 +279,10 @@ public sealed partial class OrganAttachmentOperationSystem : EntitySystem
             return;
         }
 
-        var containerUid = GetEntity(args.ContainerEntity);
-        var container = _containerSystem.GetContainer(containerUid, BodyHierarchySystem.ConstContainerId);
-        _containerSystem.Insert(args.Used!.Value, container);
-
         _popupSystem.PopupEntity(
             KsPopupMessage.Create("ks-organ-attachment-operation-inserted",
-                ("organ", Identity.Name(args.Used.Value, EntityManager, viewer: args.User)),
-                ("target", Identity.Name(entity.Owner, EntityManager, viewer: containerUid))
+                ("organ", usedUid),
+                ("target", Identity.Entity(entity.Owner, EntityManager))
             ), entity.Owner, args.User);
     }
 }

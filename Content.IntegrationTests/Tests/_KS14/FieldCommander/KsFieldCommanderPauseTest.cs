@@ -198,4 +198,45 @@ public sealed class KsFieldCommanderPauseTest : GameTest
         await server.WaitAssertion(() =>
             Assert.That(server.EntMan.Deleted(uplinkUid), Is.True, "the uplink's countdown should run again once resumed"));
     }
+
+    /// <summary>
+    ///     Units fight on while the commander is paused, so what happens to one then is already on the running clock:
+    ///         resuming must not push it into the future, where the stuck checks would excuse the unit for that long.
+    /// </summary>
+    [Test]
+    public async Task UnitTimesFromDuringThePauseAreNotPushedIntoTheFuture()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        EntityUid ruleUid = default;
+
+        await server.WaitPost(() =>
+        {
+            KsFieldCommanderTestHelpers.FillFloor(server, testMap, halfExtent: 20);
+            server.EntMan.SpawnAtPosition(NanotrasenObjective, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+            server.EntMan.SpawnAtPosition(_defender, new EntityCoordinates(testMap.Grid, 2.5f, 0.5f));
+            ruleUid = KsFieldCommanderTestHelpers.StartRules(server, _rule).CommanderUid;
+        });
+        await Pair.RunTicksSync(5);
+
+        var system = server.System<KsFieldCommanderRuleSystem>();
+        await server.WaitPost(() => system.SetPaused((ruleUid, server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(ruleUid)), true));
+        await RunSeconds(2f);
+
+        await server.WaitAssertion(() =>
+        {
+            var component = server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(ruleUid);
+            system.ForceWave((ruleUid, component));
+            var unitQuery = server.EntMan.AllEntityQueryEnumerator<KsFieldCommanderUnitComponent>();
+            Assert.That(unitQuery.MoveNext(out _, out var unitComponent), Is.True, "the wave should have sent a unit");
+
+            // Staged as the damage handler leaves it: the rule system's to write, so set here by reflection.
+            var now = server.Timing.CurTime;
+            typeof(KsFieldCommanderUnitComponent).GetField(nameof(KsFieldCommanderUnitComponent.LastDamagedTime))!.SetValue(unitComponent, (TimeSpan?)now);
+
+            system.SetPaused((ruleUid, component), false);
+            Assert.That(unitComponent!.LastProgressTime, Is.LessThanOrEqualTo(now), "the unit's stuck timer went into the future");
+            Assert.That(unitComponent.LastDamagedTime, Is.LessThanOrEqualTo(now), "the unit's damage grace went into the future");
+        });
+    }
 }

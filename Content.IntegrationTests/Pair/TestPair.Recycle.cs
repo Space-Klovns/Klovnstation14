@@ -21,11 +21,16 @@ public sealed partial class TestPair
         await ResetModifiedPreferences();
         await ReleaseLeakedClientSprites(); // KS14: every client sprite otherwise lives as long as the pair
         await ReleaseIdleClientParallelJobs(); // KS14: a pooled job otherwise keeps the last connection's systems
-        ReleaseIdleContactArrays(); // KS14: a pooled contact array otherwise can too
+        await ReleasePooledClientContacts(); // KS14: as above, for a contact in a pooled array
     }
 
     private async Task ResetModifiedPreferences()
     {
+        // KS14 start: a test that stopped the server has no manager left to ask
+        if (_modifiedProfiles.Count == 0)
+            return;
+        // KS14 end
+
         var prefMan = Server.ResolveDependency<IServerPreferencesManager>();
         foreach (var user in _modifiedProfiles)
         {

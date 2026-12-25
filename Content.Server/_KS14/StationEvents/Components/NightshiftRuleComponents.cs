@@ -1,9 +1,8 @@
-using Content.Server._KS14.AutomaticNightshift;
 using Content.Server._KS14.StationEvents.Events;
 
 namespace Content.Server._KS14.StationEvents.Components;
 
-[RegisterComponent, Access(typeof(NightshiftRule), typeof(AutomaticNightshiftSystem))]
+[RegisterComponent, Access(typeof(NightshiftRule))]
 public sealed partial class NightshiftRuleComponent : Component
 {
     [DataField]

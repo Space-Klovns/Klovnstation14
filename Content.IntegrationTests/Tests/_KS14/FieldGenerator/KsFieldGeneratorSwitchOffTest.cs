@@ -33,6 +33,7 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
 
     private readonly EntProtoId _delayedGenerator = "KsTestDelayedForcefieldGen";
     private readonly EntProtoId _instantGenerator = "KsTestInstantForcefieldGen";
+    private readonly EntProtoId _switchedOffGenerator = "KsTestSwitchedOffForcefieldGen";
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
 
@@ -75,6 +76,13 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
   components:
   - type: KsFieldGenerator
     switchOffDelay: 1.5
+
+- type: entity
+  parent: KsTestInstantForcefieldGen
+  id: KsTestSwitchedOffForcefieldGen
+  components:
+  - type: KsFieldGenerator
+    enabled: false
 ";
 
     // The generators at (0, 0) facing north and (0, 2) facing south, the field from one to the other; the player at
@@ -83,42 +91,15 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
     private static readonly Vector2i SecondGeneratorTile = new(0, 2);
     private static readonly Vector2i PlayerTile = new(1, 0);
 
+    // Beside the field, in reach of both generators.
+    private static readonly Vector2i TileBetweenGenerators = new(1, 1);
+
     [Test]
     [TestCase(true)]
     [TestCase(false)]
     public async Task PlayerSwitchesOffAGeneratorBehindItsOwnField(bool delayed)
     {
-        var testMap = await Pair.CreateTestMap();
-        EntityUid first = default;
-        EntityUid playerUid = default;
-
-        await Server.WaitPost(() =>
-        {
-            var mapSystem = SEntMan.System<SharedMapSystem>();
-            var transformSystem = SEntMan.System<SharedTransformSystem>();
-            var powerReceiverSystem = SEntMan.System<SharedPowerReceiverSystem>();
-            for (var x = -1; x <= 1; x++)
-            {
-                for (var y = 0; y <= 2; y++)
-                {
-                    mapSystem.SetTile(testMap.Grid, new Vector2i(x, y), testMap.Tile.Tile);
-                }
-            }
-
-            EntityCoordinates At(Vector2i tile) => mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile);
-
-            var generatorPrototype = delayed ? _delayedGenerator : _instantGenerator;
-            first = SEntMan.SpawnAtPosition(generatorPrototype, At(FirstGeneratorTile));
-            transformSystem.SetLocalRotation(first, Angle.FromDegrees(180));
-            var second = SEntMan.SpawnAtPosition(generatorPrototype, At(SecondGeneratorTile));
-            transformSystem.SetLocalRotation(second, Angle.Zero);
-
-            powerReceiverSystem.SetNeedsPower(first, false);
-            powerReceiverSystem.SetNeedsPower(second, false);
-
-            playerUid = SEntMan.SpawnAtPosition(HumanPrototype, At(PlayerTile));
-            Server.PlayerMan.SetAttachedEntity(Pair.Player!, playerUid);
-        });
+        var (testMap, first, _, playerUid) = await SetUpGeneratorsAsync(delayed ? _delayedGenerator : _instantGenerator, PlayerTile);
 
         await Pair.RunTicksSync(SettleTicks);
 
@@ -157,6 +138,75 @@ public sealed class KsFieldGeneratorSwitchOffTest : GameTest
     }
 
     /// <summary>
-    ///     A use of <paramref name="targetUid"/> by the player, through the client's input system as a click goes.
+    ///     The player's client predicts the switch, but the field is the server's alone: a client that has switched both
+    ///         generators on itself must not make its own, which nothing would ever delete.
     /// </summary>
+    [Test]
+    public async Task SwitchingBothGeneratorsOnMakesNoFieldOfTheClientsOwn()
+    {
+        var (_, first, second, _) = await SetUpGeneratorsAsync(_switchedOffGenerator, TileBetweenGenerators);
+        await Pair.RunTicksSync(SettleTicks);
+        Assert.That(SComp<KsFieldGeneratorComponent>(first).Enabled, Is.False, "precondition: the generators start switched off");
+
+        await KsRaidTestHelpers.ClientActivate(Pair, first);
+        await Pair.RunTicksSync(SettleTicks);
+        await KsRaidTestHelpers.ClientActivate(Pair, second);
+        await Pair.RunTicksSync(SettleTicks);
+
+        var fieldCount = SComp<KsFieldGeneratorComponent>(second).FieldUids.Count;
+        Assert.That(fieldCount, Is.GreaterThan(0), "precondition: the player switched both on and the server made a field");
+
+        await Client.WaitAssertion(() =>
+        {
+            var clientSideCount = 0;
+            var query = CEntMan.AllEntityQueryEnumerator<KsGeneratedFieldComponent>();
+            while (query.MoveNext(out var fieldUid, out _))
+            {
+                if (CEntMan.IsClientSide(fieldUid))
+                    clientSideCount++;
+            }
+
+            Assert.That(clientSideCount, Is.Zero, "the client made fields of its own");
+        });
+    }
+
+    /// <summary>
+    ///     Two powered generators facing each other, and the player's mob on <paramref name="playerTile"/>.
+    /// </summary>
+    private async Task<(TestMapData TestMap, EntityUid First, EntityUid Second, EntityUid Player)> SetUpGeneratorsAsync(EntProtoId generatorPrototype, Vector2i playerTile)
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid first = default;
+        EntityUid second = default;
+        EntityUid playerUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var transformSystem = SEntMan.System<SharedTransformSystem>();
+            var powerReceiverSystem = SEntMan.System<SharedPowerReceiverSystem>();
+            for (var x = -1; x <= 1; x++)
+            {
+                for (var y = 0; y <= 2; y++)
+                {
+                    mapSystem.SetTile(testMap.Grid, new Vector2i(x, y), testMap.Tile.Tile);
+                }
+            }
+
+            EntityCoordinates At(Vector2i tile) => mapSystem.GridTileToLocal(testMap.Grid.Owner, testMap.Grid.Comp, tile);
+
+            first = SEntMan.SpawnAtPosition(generatorPrototype, At(FirstGeneratorTile));
+            transformSystem.SetLocalRotation(first, Angle.FromDegrees(180));
+            second = SEntMan.SpawnAtPosition(generatorPrototype, At(SecondGeneratorTile));
+            transformSystem.SetLocalRotation(second, Angle.Zero);
+
+            powerReceiverSystem.SetNeedsPower(first, false);
+            powerReceiverSystem.SetNeedsPower(second, false);
+
+            playerUid = SEntMan.SpawnAtPosition(HumanPrototype, At(playerTile));
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, playerUid);
+        });
+
+        return (testMap, first, second, playerUid);
+    }
 }
