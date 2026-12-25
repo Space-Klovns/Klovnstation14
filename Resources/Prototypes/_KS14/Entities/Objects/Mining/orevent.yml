@@ -47,7 +47,7 @@
   - type: MiningScannerViewable
   - type: KsRadarInterest # a nameless dot until discovered
     data:
-      text: ""
+      unlabelled: true
 
 - type: entity
   parent: KsOreVentBase
@@ -65,7 +65,7 @@
     components: # copied from PenEmbeddable
     - type: KsRadarInterest
       data:
-        text: discovered ore vent
+        text: ks-scan-discovered-discovered-ore-vent
 
 ### Variants: undiscoverable
 
@@ -157,7 +157,7 @@
     components: # copied from PenEmbeddable
     - type: KsRadarInterest
       data:
-        text: common ore vent
+        text: ks-scan-discovered-common-ore-vent
   - type: OreVent
     oreWellSettingId: Basic
 
@@ -183,7 +183,7 @@
     components: # copied from PenEmbeddable
     - type: KsRadarInterest
       data:
-        text: rare ore vent
+        text: ks-scan-discovered-rare-ore-vent
   - type: OreVent
     oreWellSettingId: Rare
 

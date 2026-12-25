@@ -73,7 +73,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
                     activeSupplyPodComponent.DestinationCoordinates
                 );
 
-                activeSupplyPodComponent.FallSoundTime = TimeSpan.MaxValue;
+                activeSupplyPodComponent.FallSoundTime = null;
                 Dirty(uid, activeSupplyPodComponent);
             }
 
@@ -229,7 +229,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         activeComponent.LaunchFinishTime = curTime + supplyPodComponent.LaunchDuration;
 
         // The fall sound belongs to the way down.
-        activeComponent.FallSoundTime = TimeSpan.MaxValue;
+        activeComponent.FallSoundTime = null;
         activeComponent.Angle = _robustRandom.NextAngle(-supplyPodComponent.AngularDeviation, supplyPodComponent.AngularDeviation);
 
         AddComp(entity.Owner, activeComponent);

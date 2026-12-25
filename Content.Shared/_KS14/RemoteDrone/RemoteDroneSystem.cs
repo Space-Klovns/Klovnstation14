@@ -41,7 +41,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-already-in-use"), entity.Owner, args.User);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-already-in-use"), entity.Owner, args.User);
 
             return;
         }
@@ -50,7 +50,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-no-linked-drone"), entity.Owner, args.User);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-no-linked-drone"), entity.Owner, args.User);
 
             return;
         }
@@ -59,7 +59,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         {
             args.Cancel();
             if (!args.Silent)
-                _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-bad-connection"), entity.Owner, args.User, PopupType.SmallCaution);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-bad-connection"), entity.Owner, args.User, PopupType.SmallCaution);
 
             return;
         }
@@ -274,7 +274,7 @@ public sealed partial class RemoteDroneSystem : EntitySystem
 
         if (AttemptControlDroneWasCancelled(controllerEntity, droneUid.Value, userUid))
         {
-            _popupSystem.PopupClient(KsPopupMessage.Create("remote-drone-controller-bad-connection"), controllerEntity.Owner, userUid, PopupType.SmallCaution);
+            _popupSystem.PopupEntity(KsPopupMessage.Create("remote-drone-controller-bad-connection"), controllerEntity.Owner, userUid, PopupType.SmallCaution);
             return false;
         }
 

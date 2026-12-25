@@ -3,7 +3,6 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Examine;
 using Content.Shared.Interaction;
 using Content.Shared.Popups;
-using Robust.Shared.Player;
 
 namespace Content.Shared._KS14.ScanDiscoverable.Base;
 
@@ -45,12 +44,9 @@ public sealed partial class KsScanDiscoverableSystem : EntitySystem
 
         if (entity.Comp.DiscoveryPopupLoc is { } popupLoc)
         {
-            _popupSystem.PopupPredicted(
+            _popupSystem.PopupEntity(
                 KsPopupMessage.Create(popupLoc, ("name", KsPopupMessage.Create(entity.Comp.TrueName))),
-                entity,
-                args.User,
-                Filter.PvsExcept(args.User),
-                true
+                entity
             );
         }
 
