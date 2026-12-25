@@ -477,6 +477,46 @@ public sealed class KsSalvageTabletUiTest : GameTest
     }
 
     /// <summary>
+    ///     The client shows a task as dropped at once, and only a state from the server puts it back: a refusal must send
+    ///         one, or the window goes on showing something that never happened.
+    /// </summary>
+    [Test]
+    public async Task ARefusedDropPutsTheTaskBack()
+    {
+        var scene = await OpenLoggedInTabletAsync();
+        var taskCount = 0;
+        await Server.WaitPost(() =>
+        {
+            taskCount = SEntMan.GetComponent<KsMinerAccountComponent>(scene.CardUid).Tasks.Count;
+            SEntMan.GetComponent<AccessComponent>(scene.CardUid).Tags.Clear();
+        });
+
+        KsSalvageTabletTaskCard? card = null;
+        await Client.WaitAssertion(() =>
+        {
+            card = FindDescendant<KsSalvageTabletTaskCard>(OpenWindows<KsSalvageTabletWindow>().Single());
+            Assert.That(card, Is.Not.Null, "precondition: the tablet shows a task");
+        });
+        await Press(card!);
+
+        KsTguiConfirmButton? dropButton = null;
+        await Client.WaitPost(() => dropButton = OpenWindows<KsSalvageTabletTaskWindow>().Single().FindControl<KsTguiConfirmButton>("DropButton"));
+        await Press(dropButton!); // asks
+        await Pair.RunTicksSync(10);
+        await Press(dropButton!); // drops
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(OpenWindows<KsSalvageTabletTaskWindow>(), Is.Empty, "precondition: the client showed the task as dropped");
+
+            var clientTabletUid = CEntMan.GetEntity(SEntMan.GetNetEntity(scene.TabletUid));
+            var state = (KsSalvageTabletBuiState)CEntMan.GetComponent<UserInterfaceComponent>(clientTabletUid).States[KsSalvageTabletUiKey.Key];
+            Assert.That(state.Tasks, Has.Count.EqualTo(taskCount), "the refused drop must be undone on screen");
+        });
+    }
+
+    /// <summary>
     ///     The server says whether it took an order, and the cart follows that answer: refused, it keeps what was picked;
     ///         taken, it empties.
     /// </summary>
