@@ -749,18 +749,7 @@ public sealed partial class KsPlanetSystem
                 continue;
             }
 
-            _finishedRuins.Clear();
-
-            foreach (var (id, task) in data.BuildingRuins)
-            {
-                if (task.IsCompleted)
-                    _finishedRuins.Add(id);
-            }
-
-            foreach (var finished in _finishedRuins)
-            {
-                MarkRuinBuilt((planet, data, grid), layout.Ruins[finished]);
-            }
+            FinishRuins((planet, data, grid), layout);
 
             foreach (var ruin in layout.Ruins)
             {
@@ -771,6 +760,25 @@ public sealed partial class KsPlanetSystem
                 var config = _proto.Index(_proto.Index(ruin.Ruin).Dungeon);
                 data.BuildingRuins[ruin.Id] = _dungeons.GenerateDungeonAsync(config, planet, grid, ruin.Centre, ruin.Seed);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Marks every ruin done building as built.
+    /// </summary>
+    private void FinishRuins(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout)
+    {
+        _finishedRuins.Clear();
+
+        foreach (var (id, task) in planet.Comp1.BuildingRuins)
+        {
+            if (task.IsCompleted)
+                _finishedRuins.Add(id);
+        }
+
+        foreach (var finished in _finishedRuins)
+        {
+            MarkRuinBuilt(planet, layout.Ruins[finished]);
         }
     }
 

@@ -63,6 +63,10 @@ public sealed partial class KsPlanetSystem
             return;
         }
 
+        // A ruin left half built is otherwise only looked at with somebody about.
+        if (data.BuildingRuins.Count > 0 && data.Terrain is { } terrain && _gridQuery.TryComp(planet, out var grid))
+            FinishRuins((planet, data, grid), terrain);
+
         if (data.Building.Count > 0 ||
             data.Loaded.Count > 0 ||
             data.BuildingRuins.Count > 0 ||

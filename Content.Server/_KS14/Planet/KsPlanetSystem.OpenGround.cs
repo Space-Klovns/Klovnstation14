@@ -20,9 +20,10 @@ public sealed partial class KsPlanetSystem
     private readonly List<(Vector2 Shift, Box2 Region)> _groundViews = new();
 
     /// <summary>
-    ///     A random open tile of the planet's own ground, nothing on it nor any grid over it, between two distances from the edge of a world
-    ///         box such as a station's, from which the box can be walked to without breaking anything, doors and climbing allowed: somewhere to put
-    ///         someone down on foot. Generates the regions it looks at if it must.
+    ///     A random open tile of the planet's own ground, nothing on it nor any grid over it, between two distances from
+    ///         the edge of a world box such as a station's, from which the box can be walked to without breaking anything,
+    ///         doors and climbing allowed: somewhere to put someone down on foot. Generates the regions it looks at if it
+    ///         must.
     /// </summary>
     public bool TryFindOpenTile(
         Entity<KsPlanetDataComponent?> planet,
@@ -52,6 +53,9 @@ public sealed partial class KsPlanetSystem
         EnsureRegionsIn(planet, areaTiles);
         FindForeignGrids(planet, terrain, area);
 
+        // Ground a walk has been over in vain: what else lies on it is as cut off, and needs no walk of its own.
+        var cutOff = new HashSet<Vector2i>();
+
         for (var attempt = 0; attempt < 300; attempt++)
         {
             var candidate = new Vector2i(
@@ -61,9 +65,10 @@ public sealed partial class KsPlanetSystem
             var distance = DistanceToBox(centre, around);
 
             if (distance < minDistance || distance > maxDistance ||
+                cutOff.Contains(candidate) ||
                 !IsOpen(terrain, candidate, requireBase: true) ||
                 !IsClear(ground, terrain, candidate, standing: true) ||
-                !CanWalkTo(ground, terrain, candidate, around, areaTiles))
+                !CanWalkTo(ground, terrain, candidate, around, areaTiles, cutOff))
             {
                 continue;
             }
@@ -193,10 +198,11 @@ public sealed partial class KsPlanetSystem
     /// <summary>
     ///     Whether the box can be reached from a tile over open ground, staying inside <paramref name="limit"/>.
     /// </summary>
-    private bool CanWalkTo(Entity<MapGridComponent> ground, KsPlanetTerrain terrain, Vector2i from, Box2 box, Box2i limit)
+    /// <param name="seen">Gains every tile looked at.</param>
+    private bool CanWalkTo(Entity<MapGridComponent> ground, KsPlanetTerrain terrain, Vector2i from, Box2 box, Box2i limit, HashSet<Vector2i> seen)
     {
         var goal = box.Enlarged(1f);
-        var seen = new HashSet<Vector2i> { from };
+        seen.Add(from);
         var frontier = new Queue<Vector2i>();
         frontier.Enqueue(from);
         var steps = new[] { new Vector2i(1, 0), new Vector2i(-1, 0), new Vector2i(0, 1), new Vector2i(0, -1) };
