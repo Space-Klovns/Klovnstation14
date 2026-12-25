@@ -23,6 +23,8 @@ public sealed class KsReconnectReleasesOldWorldTest : GameTest
         InLobby = false,
     };
 
+    private const int MaxCollections = 10;
+
     [Test]
     public async Task OldConnectionsSystemsAreCollectedAfterReconnecting()
     {
@@ -30,16 +32,21 @@ public sealed class KsReconnectReleasesOldWorldTest : GameTest
 
         await Reconnect();
 
-        // Widgets and overlays that only look their systems up again when they next draw or update get the chance to.
-        await Pair.RunTicksSync(30);
-        // Not what this test is about, and the pair clears them on cleanup: engine leaks content cannot reach, see
-        //      TestPair.Klovn.SpriteLeak.cs and TestPair.Klovn.ParallelJobLeak.cs.
-        await Pair.ReleaseLeakedClientSprites();
-        await Pair.ReleaseIdleClientParallelJobs();
+        // Several tries: work still in flight on another thread, or queued for a later frame, can hold the old world for a
+        //      moment. Whatever outlives the connection holds it through all of them.
+        for (var attempt = 0; attempt < MaxCollections && oldSpriteSystem.IsAlive; attempt++)
+        {
+            // Widgets and overlays that only look their systems up again when they next draw or update get the chance to.
+            await Pair.RunTicksSync(30);
+            // Not what this test is about, and the pair clears them on cleanup: engine leaks content cannot reach, see
+            //      TestPair.Klovn.SpriteLeak.cs and TestPair.Klovn.ParallelJobLeak.cs.
+            await Pair.ReleaseLeakedClientSprites();
+            await Pair.ReleaseIdleClientParallelJobs();
 
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
 
         Assert.That(oldSpriteSystem.IsAlive, Is.False,
             "The previous connection's SpriteSystem is still reachable after reconnecting; something that outlives the "
