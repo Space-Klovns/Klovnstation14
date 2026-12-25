@@ -178,14 +178,19 @@ public sealed partial class TtsSystem : SharedTtsSystem
             component.Id = _robustRandom.Pick(_voiceIds); // lol
         }
 
-        TrySpeak(args.Source, component.Id.Value, args.Message, whispered: args.ObfuscatedMessage != null);
+        TrySpeak(args.Source, component.Id.Value, args.Message, whispered: args.ObfuscatedMessage != null, range: args.KsRange);
     }
 
     /// <summary>
     ///     Voices <paramref name="text"/> for everyone who can see the speaker, or, if <paramref name="whispered"/>,
-    ///         only for those a whisper reaches in clear.
+    ///         only for those a whisper sent with <paramref name="range"/> reaches in clear.
     /// </summary>
-    public void TrySpeak(EntityUid speakerUid, ProtoId<TtsVoicePrototype> voiceProto, string text, bool whispered = false)
+    public void TrySpeak(
+        EntityUid speakerUid,
+        ProtoId<TtsVoicePrototype> voiceProto,
+        string text,
+        bool whispered = false,
+        ChatTransmitRange range = ChatTransmitRange.Normal)
     {
         // First, so a line of nothing voiceable costs no cooldown, and the cooldown and cut count only what is voiced.
         text = KsTtsTextFilter.Filter(text, _alphabet);
@@ -207,7 +212,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
         component.CooldownEnd = _gameTiming.CurTime + BaselineCooldown + (CooldownPerChar * text.Length);
 
         // Who is in earshot is settled now, as the chat line was, not once the endpoint has answered.
-        var listeners = whispered ? GetClearWhisperListeners(speakerUid) : null;
+        var listeners = whispered ? GetClearWhisperListeners(speakerUid, range) : null;
 
         // grimnuke alloc
         var filteredText = new string(text.ToCharArray());
@@ -227,12 +232,12 @@ public sealed partial class TtsSystem : SharedTtsSystem
     /// <summary>
     ///     The players the chat shows a whisper's words to, less the observers too far away to hear anything of it.
     /// </summary>
-    private Filter GetClearWhisperListeners(EntityUid speakerUid)
+    private Filter GetClearWhisperListeners(EntityUid speakerUid, ChatTransmitRange range)
     {
         var nearbySessions = Filter.Pvs(speakerUid).Recipients.ToHashSet();
         var listeners = Filter.Empty();
 
-        foreach (var (session, observer) in _chatSystem.KsGetClearWhisperListeners(speakerUid))
+        foreach (var (session, observer) in _chatSystem.KsGetClearWhisperListeners(speakerUid, range))
         {
             if (!observer || nearbySessions.Contains(session))
                 listeners.AddPlayer(session);
