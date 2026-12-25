@@ -124,8 +124,7 @@ public sealed partial class KsRaidThemePrototype : IPrototype, IInheritingProtot
 
     /// <summary>
     ///     Seeds <c>seed</c>, <c>seed + 1</c>, ... are tried this many times before generation gives up. Generous, as a
-    ///         further attempt only costs time when the last was discarded, and giving up costs the whole raid: a special
-    ///         room no corridor can be run to discards one map in several.
+    ///         further attempt only costs time when the last was discarded, and giving up costs the whole raid.
     /// </summary>
     [DataField]
     public int GenerationAttempts = 8;

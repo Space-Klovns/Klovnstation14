@@ -24,9 +24,10 @@ public sealed partial class DungeonJob
     /// <summary>
     ///     Phase I. A door the tree passes by is reached; one it missed gets a corridor of its own (a spur), or stops
     ///         being a door. A connector's doors are its only reason to exist: they get a corridor however far it has
-    ///         to go, and doors to run it to if none can be reached (<see cref="KsRescueConnectorDoor"/>). One that
-    ///         still gets none is walled like any other door to nowhere, and the connector is left unjoined, for
-    ///         whatever uses the dungeon to turn down. Doors added here are tried too, after the ones before them.
+    ///         to go, doors to run it to if none can be reached (<see cref="KsRescueConnectorDoor"/>), and failing that the
+    ///         side of a link passage (<see cref="KsTryJoinDoorToPassage"/>). One that still gets none is walled like any other door to
+    ///         nowhere, and the connector is left unjoined, for whatever uses the dungeon to turn down. Doors added
+    ///         here are tried too, after the ones before them.
     ///         Establishes <see cref="KsCorridorNetworkState.RemovedDoors"/> (taken off their rooms and out of
     ///         <see cref="KsCorridorNetworkState.Doors"/>) and adds spurs to
     ///         <see cref="KsCorridorNetworkState.BuiltEdges"/>, for the loops. Returns false if the job was cancelled.
@@ -40,6 +41,10 @@ public sealed partial class DungeonJob
         {
             var door = state.CorridorDoors[doorIndex];
 
+            // Doors a failed rescue added and gave up again.
+            if (state.RemovedDoors.Contains(door))
+                continue;
+
             if (state.ReachedDoors.Contains(doorIndex) || state.WidenedCorridorTiles.Contains(door.Tile + door.Side.ToIntVec()))
                 continue;
 
@@ -51,6 +56,9 @@ public sealed partial class DungeonJob
             if (result == KsSpurResult.NotBuilt)
                 state.RemovedDoors.Add(door);
         }
+
+        if (!await KsJoinShutInRooms(state))
+            return false;
 
         KsRemoveUnjoinedDoors(state);
         return true;
@@ -71,7 +79,8 @@ public sealed partial class DungeonJob
 
     /// <summary>
     ///     Phase I. Tries a spur from one missed door along its edges, shortest first: up to the loop length, or any
-    ///         length for a connector's door, which falls back on <see cref="KsRescueConnectorDoor"/>.
+    ///         length for a connector's door, which falls back on <see cref="KsRescueConnectorDoor"/>, then
+    ///         <see cref="KsTryJoinDoorToPassage"/>, which leaves a passage open at one side and so comes last.
     /// </summary>
     private async Task<KsSpurResult> KsJoinMissedDoor(KsCorridorNetworkState state, int doorIndex)
     {
@@ -82,17 +91,23 @@ public sealed partial class DungeonJob
         if (result != KsSpurResult.NotBuilt || !isConnectorDoor)
             return result;
 
-        return await KsRescueConnectorDoor(state, doorIndex);
+        result = await KsRescueConnectorDoor(state, doorIndex);
+        if (result != KsSpurResult.NotBuilt)
+            return result;
+
+        return KsTryJoinDoorToPassage(state, doorIndex) ? KsSpurResult.Built : KsSpurResult.NotBuilt;
     }
 
     /// <summary>
     ///     Phase I. A connector or gate door no corridor reaches, as its area's doors are all on the far side of
     ///         something (link passages, the rooms themselves): the rooms of its area, nearest first, get a door on
-    ///         every side that can take one, until a corridor reaches it from one of the doors just added.
+    ///         every side that can take one, until a corridor reaches it from one of the doors just added. If none does, those
+    ///         doors are given up again (<see cref="KsCorridorNetworkState.RemovedDoors"/>).
     /// </summary>
     private async Task<KsSpurResult> KsRescueConnectorDoor(KsCorridorNetworkState state, int doorIndex)
     {
         var door = state.CorridorDoors[doorIndex];
+        var firstAdded = state.CorridorDoors.Count;
 
         foreach (var roomIndex in KsRoomsOfAreaByDistance(state, door.Area, door.Tile))
         {
@@ -111,6 +126,11 @@ public sealed partial class DungeonJob
             var result = await KsTrySpurFromDoor(state, doorIndex, firstNew, maxLength: float.PositiveInfinity);
             if (result != KsSpurResult.NotBuilt)
                 return result;
+        }
+
+        for (var added = firstAdded; added < state.CorridorDoors.Count; added++)
+        {
+            state.RemovedDoors.Add(state.CorridorDoors[added]);
         }
 
         return KsSpurResult.NotBuilt;
@@ -179,12 +199,25 @@ public sealed partial class DungeonJob
         state.BuiltEdges.Add((edge.DoorA, edge.DoorB));
         state.ReachedDoors.Add(edge.DoorA);
         state.ReachedDoors.Add(edge.DoorB);
-        KsRecordConnection(state, KsDungeonConnectionKind.Spur, edge);
 
+        // A connector's spur may run to a door that was given up earlier, whose own spurs stop at the loop length.
+        state.RemovedDoors.Remove(state.CorridorDoors[edge.DoorA]);
+        state.RemovedDoors.Remove(state.CorridorDoors[edge.DoorB]);
+        state.PieceGroups.Union(state.CorridorDoors[edge.DoorA].Piece, state.CorridorDoors[edge.DoorB].Piece);
+        KsRecordConnection(state, KsDungeonConnectionKind.Spur, edge);
+        KsWidenSpur(state, area);
+        return true;
+    }
+
+    /// <summary>
+    ///     Phase I. Adds <see cref="KsCorridorNetworkState.Path"/>, as it will be widened in its area, to
+    ///         <see cref="KsCorridorNetworkState.WidenedCorridorTiles"/>.
+    /// </summary>
+    private void KsWidenSpur(KsCorridorNetworkState state, KsDungeonArea area)
+    {
         var spur = new HashSet<Vector2i>(state.Path);
         WidenCorridor(state.Dungeon, area.Region == KsDungeonRegion.Core ? state.Regions.CoreWidth : state.Regions.OuterWidth, spur);
         state.WidenedCorridorTiles.UnionWith(spur);
-        return true;
     }
 
     /// <summary>
