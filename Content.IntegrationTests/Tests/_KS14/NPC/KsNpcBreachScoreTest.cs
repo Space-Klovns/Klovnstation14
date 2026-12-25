@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -223,7 +224,7 @@ public sealed class KsNpcBreachScoreTest : GameTest
             var spot = transformSystem.ToMapCoordinates(hunt.ShutOutCoordinates!.Value).Position;
             var room = transformSystem.ToMapCoordinates(new EntityCoordinates(gridUid, new Vector2(3.5f, 2.5f))).Position;
             Assert.That(Vector2.Distance(spot, room), Is.LessThan(7f), $"it should hold just outside the room: {spot}");
-            Assert.That(entManager.System<NpcSquadTacticsSystem>().TryGetOrder(firstUid, out var order) && order.Kind == NpcOrderKind.HoldArea,
+            Assert.That(entManager.System<NpcSquadOrderSystem>().TryGetOrder(firstUid, out var order) && order.Kind == NpcOrderKind.HoldArea,
                 "and be sent there");
             Assert.That(order.Coordinates, Is.EqualTo(hunt.ShutOutCoordinates.Value));
         });

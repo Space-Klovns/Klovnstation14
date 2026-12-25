@@ -5,6 +5,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -40,7 +41,10 @@ public sealed class KsNpcSquadFightEdgeTest : GameTest
       flanking: true
 ";
 
-    private sealed record Scene(IEntityManager EntManager, NpcSquadTacticsSystem TacticsSystem, EntityUid GridUid, List<EntityUid> Members, EntityUid HostileUid);
+    private sealed record Scene(IEntityManager EntManager, NpcSquadTacticsSystem TacticsSystem, EntityUid GridUid, List<EntityUid> Members, EntityUid HostileUid)
+    {
+        public NpcSquadOrderSystem OrderSystem => EntManager.System<NpcSquadOrderSystem>();
+    }
 
     /// <summary>
     ///     Pushers all due west of the hostile, either side of where angles wrap round (179 and -179 degrees), still go in each
@@ -62,7 +66,7 @@ public sealed class KsNpcSquadFightEdgeTest : GameTest
             var spots = new List<System.Numerics.Vector2>();
             foreach (var memberUid in scene.Members)
             {
-                Assert.That(scene.TacticsSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Push,
+                Assert.That(scene.OrderSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Push,
                     "the test needs all three pushing, on the blast");
                 spots.Add(transformSystem.ToMapCoordinates(order.Coordinates).Position);
             }
@@ -98,7 +102,7 @@ public sealed class KsNpcSquadFightEdgeTest : GameTest
 
                 foreach (var memberUid in scene.Members)
                 {
-                    if (scene.TacticsSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Flank)
+                    if (scene.OrderSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Flank)
                         flankerUid = memberUid;
                 }
             });

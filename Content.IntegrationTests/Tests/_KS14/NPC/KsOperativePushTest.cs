@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Weapons.Ranged;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -37,6 +38,7 @@ public sealed class KsOperativePushTest : GameTest
         var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
         var transformSystem = entManager.System<SharedTransformSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var map = await Pair.CreateTestMap();
         var mobs = new List<EntityUid>();
         EntityUid gridUid = default, hostileUid = default;
@@ -110,7 +112,7 @@ public sealed class KsOperativePushTest : GameTest
                 var hostilePosition = transformSystem.GetMapCoordinates(hostileUid).Position;
                 foreach (var mob in mobs)
                 {
-                    if (!tacticsSystem.TryGetOrder(mob, out var order) || order.Kind != NpcOrderKind.Push)
+                    if (!orderSystem.TryGetOrder(mob, out var order) || order.Kind != NpcOrderKind.Push)
                         continue;
 
                     pushed = true;

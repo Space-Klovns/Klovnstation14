@@ -1,4 +1,4 @@
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN.Preconditions;
 
@@ -12,13 +12,13 @@ namespace Content.Server._KS14.NPC.HTN.Preconditions.Orders;
 public sealed partial class OrderCurrentPrecondition : HTNPrecondition
 {
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
 
     [DataField] public string IdKey = "OrderId";
 
     public override bool IsMet(NPCBlackboard blackboard)
     {
         return blackboard.TryGetValue<int>(IdKey, out var plannedId, _entityManager) &&
-            _npcSquadTacticsSystem.IsOrderCurrent(blackboard.GetOwner(), plannedId);
+            _npcSquadOrderSystem.IsOrderCurrent(blackboard.GetOwner(), plannedId);
     }
 }

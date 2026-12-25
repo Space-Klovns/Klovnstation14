@@ -31,10 +31,10 @@ Each NPC feature is split four ways, and each part has one job:
   `HasContactPrecondition` and `ContactVisiblePrecondition`. No operator ever raycasts for sight itself.
 - **`NpcSquadTacticsSystem`** (`Content.Server/_KS14/NPC/Squad/Tactics/`) is the same shape one level up. It reads
   every member's perception, decides what each should do about a hostile the squad has lost (watch, stack up,
-  go in, search, hold) or about nothing happening (regroup), and keeps the answer in `NpcOrderComponent`. While anyone
-  is fighting, it decides only what the squad does together in the fight (`NpcSquadTacticsSystem.Fight.cs`: a push, a
-  flank), as orders over combat; everything else waits for the fight to end. HTN enters
-  an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
+  go in, search, hold) or about nothing happening (regroup), and gives the answer to `NpcSquadOrderSystem`,
+  which keeps it in `NpcOrderComponent`. While anyone is fighting, it decides only what the squad does together in the
+  fight (`NpcSquadTacticsSystem.Fight.cs`: a push, a flank), as orders over combat; everything else waits for the fight
+  to end. HTN enters an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
   `OrderCurrentPrecondition`. A changed order gets a new id and a `RequestReplan`, so it is taken up on the next tick.
 - **`NpcSquadCoverSystem`** works out which member covers which way into a room. **`NpcLineOfSightSystem`** is the
   one allocation-free line-of-sight check that perception and tactics share, so they never disagree about what can
@@ -872,7 +872,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - **Drive systems by hand.** Test mobs keep HTN disabled and are asleep, so systems that only update active NPCs
   leave them alone. Move things along explicitly:
   - `NpcPerceptionSystem.UpdateNow`, and `SetContact` to stage a belief without staging the scene;
-  - `NpcSquadTacticsSystem.UpdateNow`, `UpdatesPaused`, and `IssueOrder` to give an order by hand.
+  - `NpcSquadTacticsSystem.UpdateNow` and `UpdatesPaused`, and `NpcSquadOrderSystem.IssueOrder` to give an order by hand.
   - A pause like `UpdatesPaused` must reset on `RoundRestartCleanupEvent`, or it leaks into the next test on the
     same pooled server.
 - **`[Access]` reaches through members.** Writing `component.Tactics.WatchTime` from a test is an `RA0002` write to

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
@@ -15,11 +16,6 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
-    /// <summary>
-    ///     How close to the spot it was sent to a member has to be for that to count as there.
-    /// </summary>
-    private const float OrderRange = 1f;
-
     /// <summary>
     ///     How close to a turn on its way round the room a member has to get before it is sent on to the next. A
     ///         little short of arriving, so it rounds the corner instead of stopping at it.
@@ -51,11 +47,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Starts hunting whichever hostile a member lost most recently, if any was lost recently enough to go after.
     /// </summary>
-    private bool TryStartHunt(EntityUid issuerUid,
-        EntityUid? leaderUid,
-        NpcSquadTacticsSettings settings,
-        TimeSpan now,
-        [NotNullWhen(true)] out NpcHunt? hunt)
+    private bool TryStartHunt(NpcSquadGroup group, [NotNullWhen(true)] out NpcHunt? hunt)
     {
         hunt = null;
 
@@ -63,9 +55,9 @@ public sealed partial class NpcSquadTacticsSystem
         EntityUid targetUid = default;
         var latest = default(Perception.NpcContact);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
-            if (!_npcPerceptionSystem.TryGetLatestLostContact(memberUid, settings.HuntStartAge, out var lostUid, out var contact) ||
+            if (!_npcPerceptionSystem.TryGetLatestLostContact(memberUid, group.Settings.HuntStartAge, out var lostUid, out var contact) ||
                 spotterUid != null && contact.LastSeen <= latest.LastSeen)
                 continue;
 
@@ -78,16 +70,16 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         // Lost beyond the chase leash of whoever walks for the group: let go of, not gone after.
-        if (!_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), latest.LastKnownCoordinates))
+        if (!_npcHomeSystem.IsWithinChaseLeash(GetWalker(group, group.LeaderUid), latest.LastKnownCoordinates))
             return false;
 
         if (!_npcPerceptionSystem.TryGetPredictedCoordinates(spotter, targetUid, out var predictedCoordinates))
             predictedCoordinates = latest.LastKnownCoordinates;
 
-        hunt = CreateHunt(targetUid, settings, latest.LastKnownCoordinates, predictedCoordinates, now, lostAt: latest.LastSeen);
+        hunt = CreateHunt(group, targetUid, latest.LastKnownCoordinates, predictedCoordinates, lostAt: latest.LastSeen);
         hunt.SpotterUid = spotter;
 
-        EnsureComp<NpcHuntComponent>(issuerUid).Hunt = hunt;
+        EnsureComp<NpcHuntComponent>(group.IssuerUid).Hunt = hunt;
         return true;
     }
 
@@ -95,49 +87,45 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Starts hunting the disturbance the squad last heard of, if whoever decides is cautious enough: the leader,
     ///         or an NPC on its own. Below that, the squad just goes to it, as it always has.
     /// </summary>
-    private bool TryStartDisturbanceHunt(EntityUid issuerUid,
-        EntityUid? leaderUid,
-        NpcSquadTacticsSettings settings,
-        TimeSpan now,
-        [NotNullWhen(true)] out NpcHunt? hunt)
+    private bool TryStartDisturbanceHunt(NpcSquadGroup group, [NotNullWhen(true)] out NpcHunt? hunt)
     {
         hunt = null;
 
-        if (!_pendingDisturbanceQuery.TryComp(issuerUid, out var disturbanceComponent) ||
-            now - disturbanceComponent.ReportedAt > settings.HuntStartAge ||
+        if (!_pendingDisturbanceQuery.TryComp(group.IssuerUid, out var disturbanceComponent) ||
+            group.Now - disturbanceComponent.ReportedAt > group.Settings.HuntStartAge ||
             TerminatingOrDeleted(disturbanceComponent.Coordinates.EntityId))
             return false;
 
         // Heard beyond the hearing leash of whoever walks for the group (a squadmate posted further out heard it): not
         //      looked into. Dropped now, rather than asked about again every update until it is stale.
-        if (!_npcHomeSystem.IsWithinHearingLeash(GetWalker(leaderUid), disturbanceComponent.Coordinates))
+        if (!_npcHomeSystem.IsWithinHearingLeash(GetWalker(group, group.LeaderUid), disturbanceComponent.Coordinates))
         {
-            RemComp<NpcPendingDisturbanceComponent>(issuerUid);
+            RemComp<NpcPendingDisturbanceComponent>(group.IssuerUid);
             return false;
         }
 
-        var newHunt = CreateHunt(targetUid: null, settings, disturbanceComponent.Coordinates, disturbanceComponent.Coordinates, now);
+        var newHunt = CreateHunt(group, targetUid: null, disturbanceComponent.Coordinates, disturbanceComponent.Coordinates);
 
-        var cautious = settings.CautionMeter is { } cautionMeter &&
-            _npcMeterSystem.GetValue(leaderUid ?? issuerUid, cautionMeter) >= settings.CautiousHuntThreshold;
+        var cautious = group.Settings.CautionMeter is { } cautionMeter &&
+            _npcMeterSystem.GetValue(group.LeaderUid ?? group.IssuerUid, cautionMeter) >= group.Settings.CautiousHuntThreshold;
 
         // Going to it as it always has is no good if there is no way there: that fails to plan, and it stands there. So however
         //      bold the squad is, that needs seeing to. Only looked at once per thing it hears: it waits here until it is stale.
-        if (!cautious && (disturbanceComponent.CheckedReachable || !CheckCutOff(disturbanceComponent, newHunt, GetWalker(leaderUid))))
+        if (!cautious && (disturbanceComponent.CheckedReachable || !CheckCutOff(group, disturbanceComponent, newHunt, GetWalker(group, group.LeaderUid))))
             return false;
 
         hunt = newHunt;
 
-        RemComp<NpcPendingDisturbanceComponent>(issuerUid);
-        EnsureComp<NpcHuntComponent>(issuerUid).Hunt = hunt;
+        RemComp<NpcPendingDisturbanceComponent>(group.IssuerUid);
+        EnsureComp<NpcHuntComponent>(group.IssuerUid).Hunt = hunt;
         return true;
     }
 
-    private bool CheckCutOff(NpcPendingDisturbanceComponent disturbanceComponent, NpcHunt hunt, EntityUid walkerUid)
+    private bool CheckCutOff(NpcSquadGroup group, NpcPendingDisturbanceComponent disturbanceComponent, NpcHunt hunt, EntityUid walkerUid)
     {
         disturbanceComponent.CheckedReachable = true;
-        return TryPrepareSealedRoom(hunt, walkerUid, disturbanceComponent.Coordinates) ||
-            IsSealedIn(walkerUid, disturbanceComponent.Coordinates);
+        return TryPrepareSealedRoom(group, hunt, walkerUid, disturbanceComponent.Coordinates) ||
+            IsSealedIn(group, walkerUid, disturbanceComponent.Coordinates);
     }
 
     /// <summary>
@@ -149,16 +137,16 @@ public sealed partial class NpcSquadTacticsSystem
     ///     A hunt in its watch has nothing to lose and ends on a sighting as ever, and so does one searching, or one whose
     ///         hostile is seen anywhere but in the room it is getting into: those are other fights.
     /// </remarks>
-    private bool KeepsHuntThroughSighting(EntityUid issuerUid, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
+    private bool KeepsHuntThroughSighting(NpcSquadGroup group, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
     {
         hunt = null;
         seenUid = default;
 
-        if (!_huntQuery.TryComp(issuerUid, out var huntComponent) ||
+        if (!_huntQuery.TryComp(group.IssuerUid, out var huntComponent) ||
             huntComponent.Hunt is not { } current ||
             current.Phase is not (NpcHuntPhase.Stage or NpcHuntPhase.Breach or NpcHuntPhase.Blast or NpcHuntPhase.Soften or NpcHuntPhase.Entry) ||
             current.RoomTiles.Count == 0 ||
-            LookForShotOnce(out seenUid) != NpcSquadSight.Stuck ||
+            LookForShotOnce(group, out seenUid) != NpcSquadSight.Stuck ||
             !IsInHuntRoom(current, seenUid))
             return false;
 
@@ -183,25 +171,25 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <param name="keepFightOrders">Whether to leave a push or a flank going: the fight goes on.</param>
-    private void EndHunt(EntityUid issuerUid, bool keepFightOrders = false)
+    private void EndHunt(NpcSquadGroup group, bool keepFightOrders = false)
     {
-        if (_huntQuery.TryComp(issuerUid, out var huntComponent))
+        if (_huntQuery.TryComp(group.IssuerUid, out var huntComponent))
         {
             if (huntComponent.Hunt?.Blast is { } blast)
                 ReleaseCharge(blast);
 
-            RemComp<NpcHuntComponent>(issuerUid);
+            RemComp<NpcHuntComponent>(group.IssuerUid);
 
-            if (_npcHuntDebugSystem.IsTracking(issuerUid, _members))
-                _npcHuntDebugSystem.SendEnded(issuerUid, _members);
+            if (_npcHuntDebugSystem.IsTracking(group.IssuerUid, group.Members))
+                _npcHuntDebugSystem.SendEnded(group.IssuerUid, group.Members);
         }
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!_orderQuery.TryComp(memberUid, out var orderComponent) || keepFightOrders && IsFightOrder(orderComponent))
                 continue;
 
-            ClearOrder((memberUid, orderComponent), issuerUid);
+            _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent), group.IssuerUid);
         }
     }
 
@@ -209,59 +197,59 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Moves the hunt along. Each phase that finishes falls through to the next in the same update, so nobody
     ///         stands about for half a second between being told to stop waiting and being told what to do next.
     /// </summary>
-    private void UpdateHunt(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void UpdateHunt(NpcSquadGroup group, NpcHunt hunt)
     {
-        ExhaustWhenGivenUp(leaderUid, hunt, settings, now);
+        ExhaustWhenGivenUp(group, hunt);
 
-        if (hunt.Phase == NpcHuntPhase.Watch && UpdateWatch(issuerUid, leaderUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Watch && UpdateWatch(group, hunt))
             return;
 
         // Whatever phase it is in from here on, what members can see of the room is seen.
         if (hunt.Phase != NpcHuntPhase.Exhausted)
-            UpdateCoverage(hunt, settings);
+            UpdateCoverage(group, hunt);
 
-        if (hunt.Phase == NpcHuntPhase.Blast && !UpdateBlast(issuerUid, leaderUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Blast && !UpdateBlast(group, hunt))
             return;
 
-        if (hunt.Phase == NpcHuntPhase.Stage && !UpdateStage(issuerUid, leaderUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Stage && !UpdateStage(group, group.LeaderUid, hunt))
             return;
 
-        if (hunt.Phase == NpcHuntPhase.Breach && !UpdateBreach(issuerUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Breach && !UpdateBreach(group, hunt))
             return;
 
         // The moment they would go in, however they got there, and once only: something goes in ahead of them, if it is worth
         //      it. A plan's own hunt has no hostile of its own, so never: the plan softens the room itself.
         if (hunt.Phase == NpcHuntPhase.Entry)
-            TryStartSoften(hunt, settings, now);
+            TryStartSoften(group, hunt);
 
-        if (hunt.Phase == NpcHuntPhase.Soften && !UpdateSoften(issuerUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Soften && !UpdateSoften(group, hunt))
             return;
 
-        if (hunt.Phase == NpcHuntPhase.Entry && !UpdateEntry(issuerUid, leaderUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Entry && !UpdateEntry(group, group.LeaderUid, hunt))
             return;
 
-        if (hunt.Phase == NpcHuntPhase.Search && !UpdateSearch(issuerUid, leaderUid, hunt, settings, now))
+        if (hunt.Phase == NpcHuntPhase.Search && !UpdateSearch(group, hunt))
             return;
 
-        if (now - hunt.PhaseStartedAt >= settings.HoldAreaTime + hunt.ShutOutWalk)
+        if (group.Now - hunt.PhaseStartedAt >= group.Settings.HoldAreaTime + hunt.ShutOutWalk)
         {
-            EndHunt(issuerUid);
+            EndHunt(group);
             return;
         }
 
-        HoldArea(issuerUid, hunt, now);
+        HoldArea(group, hunt);
     }
 
     /// <summary>
     ///     Gives up the hunt when it has run past its timeout, or the hostile's guess has gone past the leash.
     /// </summary>
-    private void ExhaustWhenGivenUp(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void ExhaustWhenGivenUp(NpcSquadGroup group, NpcHunt hunt)
     {
         // Not in the middle of a blast, which has timeouts of its own: given up on there, a charge would be left on the wall,
         //      or the wire, with the squad waiting about beside it. The hunt starts over once it is through. Nor in the middle of
         //      softening the room, which is soon over, and would leave a grenade in someone's hand.
-        if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && now - hunt.StartedAt >= settings.HuntTimeout)
-            Exhaust(leaderUid, hunt, now);
+        if (hunt.Phase is not (NpcHuntPhase.Exhausted or NpcHuntPhase.Blast or NpcHuntPhase.Soften) && group.Now - hunt.StartedAt >= group.Settings.HuntTimeout)
+            Exhaust(group, group.LeaderUid, hunt);
 
         // A hostile whose guess has gone past the chase leash of whoever walks for the group is given up on, as at the end
         //      of a hunt: hold the area (from the edge of the leash, which they walk no further than), then stand down. Not a
@@ -269,44 +257,44 @@ public sealed partial class NpcSquadTacticsSystem
         //      a blast or softening the room, as for the timeout.
         if (hunt.TargetUid != null &&
             hunt.Phase is NpcHuntPhase.Watch or NpcHuntPhase.Stage or NpcHuntPhase.Search &&
-            !_npcHomeSystem.IsWithinChaseLeash(GetWalker(leaderUid), hunt.PredictedCoordinates))
-            Exhaust(leaderUid, hunt, now);
+            !_npcHomeSystem.IsWithinChaseLeash(GetWalker(group, group.LeaderUid), hunt.PredictedCoordinates))
+            Exhaust(group, group.LeaderUid, hunt);
     }
 
     /// <summary>
     ///     Watches for a hostile it lost, or readies the search once the watch is over. Returns whether the watch is still
     ///         on, in which case the rest of the hunt waits for the next update.
     /// </summary>
-    private bool UpdateWatch(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool UpdateWatch(NpcSquadGroup group, NpcHunt hunt)
     {
         // Nobody to watch for after a disturbance: straight on to going in. Counted from the loss, not the hunt: a squad
         //      that was busy for a few seconds after it lost the hostile has already watched for those.
-        if (hunt.TargetUid is { } targetUid && now - hunt.LostAt < settings.WatchTime)
+        if (hunt.TargetUid is { } targetUid && group.Now - hunt.LostAt < group.Settings.WatchTime)
         {
             UpdatePrediction(hunt, targetUid);
-            IssueWatchOrders(issuerUid, hunt, targetUid, now);
+            IssueWatchOrders(group, hunt, targetUid);
             return true;
         }
 
         if (hunt.TargetUid is { } lastTargetUid)
             UpdatePrediction(hunt, lastTargetUid);
 
-        PrepareSearch(leaderUid, hunt, settings, now);
+        PrepareSearch(group, hunt);
         return false;
     }
 
     /// <summary>
     ///     Has every member hold the area where the hostile was last guessed to be, or where the squad was shut out.
     /// </summary>
-    private void HoldArea(EntityUid issuerUid, NpcHunt hunt, TimeSpan now)
+    private void HoldArea(NpcSquadGroup group, NpcHunt hunt)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             var coordinates = !hunt.ShutOut
                 ? hunt.PredictedCoordinates
                 : hunt.ShutOutCoordinates ?? _transformSystem.GetMoverCoordinates(memberUid);
 
-            SetOrder(memberUid, issuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.HoldArea, coordinates, Angle.Zero, hunt.ShutOut ? hunt.Settings.ShutOutHoldRange : hunt.Settings.HoldAreaRange, null, group.Now);
         }
     }
 
@@ -328,25 +316,24 @@ public sealed partial class NpcSquadTacticsSystem
     ///         <paramref name="allowCharges"/> for a plan's, which may use a charge to get in. A null
     ///         <paramref name="targetUid"/> is a disturbance.
     /// </summary>
-    private static NpcHunt CreateHunt(EntityUid? targetUid,
-        NpcSquadTacticsSettings settings,
+    private static NpcHunt CreateHunt(NpcSquadGroup group,
+        EntityUid? targetUid,
         EntityCoordinates lastKnownCoordinates,
         EntityCoordinates predictedCoordinates,
-        TimeSpan now,
         bool allowCharges = false,
         NpcHuntPhase phase = NpcHuntPhase.Watch,
         TimeSpan? lostAt = null)
     {
         return new NpcHunt
         {
-            LostAt = lostAt ?? now,
+            LostAt = lostAt ?? group.Now,
             TargetUid = targetUid,
-            Settings = settings,
+            Settings = group.Settings,
             AllowCharges = allowCharges,
             LastKnownCoordinates = lastKnownCoordinates,
             PredictedCoordinates = predictedCoordinates,
-            StartedAt = now,
-            PhaseStartedAt = now,
+            StartedAt = group.Now,
+            PhaseStartedAt = group.Now,
             Phase = phase,
         };
     }
@@ -397,39 +384,39 @@ public sealed partial class NpcSquadTacticsSystem
     ///         where it should be by now. One that was holding stays put, facing that way, in case it peeks back out.
     ///         One that never saw it carries on with whatever it was doing.
     /// </summary>
-    private void IssueWatchOrders(EntityUid issuerUid, NpcHunt hunt, EntityUid targetUid, TimeSpan now)
+    private void IssueWatchOrders(NpcSquadGroup group, NpcHunt hunt, EntityUid targetUid)
     {
         var lastKnownMapCoordinates = _transformSystem.ToMapCoordinates(hunt.LastKnownCoordinates);
         var predictedMapCoordinates = _transformSystem.ToMapCoordinates(hunt.PredictedCoordinates);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!_npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) ||
                 contact.State != NpcContactState.Lost)
             {
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
                 continue;
             }
 
             var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
-            var towardsPredicted = GetFacing(memberMapCoordinates, predictedMapCoordinates, _transformSystem.GetWorldRotation(memberUid));
+            var towardsPredicted = _npcSquadOrderSystem.GetFacing(memberMapCoordinates, predictedMapCoordinates, _transformSystem.GetWorldRotation(memberUid));
 
             if (contact.ObserverWasMoving)
             {
                 // Keep facing the way it ran, once there.
-                var facing = GetFacing(lastKnownMapCoordinates, predictedMapCoordinates, towardsPredicted);
-                SetOrder(memberUid,
-                    issuerUid,
+                var facing = _npcSquadOrderSystem.GetFacing(lastKnownMapCoordinates, predictedMapCoordinates, towardsPredicted);
+                _npcSquadOrderSystem.SetOrder(memberUid,
+                    group.IssuerUid,
                     NpcOrderKind.Investigate,
                     hunt.PredictedCoordinates,
-                    ToLocalFacing(hunt.PredictedCoordinates, facing),
-                    OrderRange,
+                    _npcSquadOrderSystem.ToLocalFacing(hunt.PredictedCoordinates, facing),
+                    NpcSquadOrderSystem.OrderRange,
                     null,
-                    now);
+                    group.Now);
                 continue;
             }
 
-            OrderWatch(memberUid, issuerUid, towardsPredicted, now);
+            _npcSquadOrderSystem.OrderWatch(memberUid, group.IssuerUid, towardsPredicted, group.Now);
         }
     }
 
@@ -454,17 +441,17 @@ public sealed partial class NpcSquadTacticsSystem
     ///         Nor is a way in that is a long way round next to another (<see cref="NpcSquadTacticsSettings.MaxDetour"/>).
     ///     </para>
     /// </summary>
-    private void AssignEntrances(NpcHunt hunt, NpcSquadTacticsSettings settings)
+    private void AssignEntrances(NpcSquadGroup group, NpcHunt hunt)
     {
         hunt.StagedMembers.Clear();
 
         if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
             return;
 
-        var costs = BuildEntranceCosts(hunt, grid, settings);
-        var tooFar = FindDetours(hunt, costs.Routes, costs.Methods, costs.EntranceToTarget, settings);
+        var costs = BuildEntranceCosts(group, hunt, grid);
+        var tooFar = FindDetours(hunt, costs.Routes, costs.Methods, costs.EntranceToTarget, group.Settings);
 
-        PickEntrances(hunt, costs, tooFar);
+        PickEntrances(group, hunt, costs, tooFar);
     }
 
     /// <summary>
@@ -493,7 +480,7 @@ public sealed partial class NpcSquadTacticsSystem
         public required float[] MemberToTarget;
     }
 
-    private EntranceCosts BuildEntranceCosts(NpcHunt hunt, Entity<MapGridComponent> grid, NpcSquadTacticsSettings settings)
+    private EntranceCosts BuildEntranceCosts(NpcSquadGroup group, NpcHunt hunt, Entity<MapGridComponent> grid)
     {
         var gridUid = grid.Owner;
 
@@ -501,7 +488,7 @@ public sealed partial class NpcSquadTacticsSystem
         var avoidTiles = GetAvoidTiles(hunt);
 
         // Every member's way round to every entrance, once: a handful of each, and only when a hunt sets up.
-        var routes = new (List<Vector2i> Waypoints, int Length)?[_members.Count, hunt.Entrances.Count];
+        var routes = new (List<Vector2i> Waypoints, int Length)?[group.Members.Count, hunt.Entrances.Count];
 
         // How far in from each way in the hostile should be, counted as extra walking.
         var entranceToTarget = new float[hunt.Entrances.Count];
@@ -511,15 +498,15 @@ public sealed partial class NpcSquadTacticsSystem
             if (hunt.Entrances[e].EntryCoordinates.TryDistance(EntityManager, _transformSystem, hunt.PredictedCoordinates, out var toTarget))
             {
                 entranceToTarget[e] = toTarget;
-                entranceCosts[e] = toTarget * settings.EntranceTargetPreference;
+                entranceCosts[e] = toTarget * group.Settings.EntranceTargetPreference;
             }
         }
 
-        var memberToTarget = new float[_members.Count];
+        var memberToTarget = new float[group.Members.Count];
 
-        for (var m = 0; m < _members.Count; m++)
+        for (var m = 0; m < group.Members.Count; m++)
         {
-            var memberTransform = Transform(_members[m]);
+            var memberTransform = Transform(group.Members[m]);
             if (memberTransform.GridUid != gridUid)
                 continue;
 
@@ -529,12 +516,12 @@ public sealed partial class NpcSquadTacticsSystem
             for (var e = 0; e < hunt.Entrances.Count; e++)
             {
                 var waypoints = new List<Vector2i>();
-                if (_npcSquadCoverSystem.TryFindRouteAround(_members[m],
+                if (_npcSquadCoverSystem.TryFindRouteAround(group.Members[m],
                         grid,
                         memberTile,
                         hunt.Entrances[e].StageTile,
                         avoidTiles,
-                        settings.MaxStageDistance,
+                        group.Settings.MaxStageDistance,
                         waypoints,
                         out var length))
                     routes[m, e] = (waypoints, length);
@@ -542,12 +529,12 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         // How each member would get through each way in, if at all.
-        var methods = new NpcEntryMethod[_members.Count, hunt.Entrances.Count];
-        for (var m = 0; m < _members.Count; m++)
+        var methods = new NpcEntryMethod[group.Members.Count, hunt.Entrances.Count];
+        for (var m = 0; m < group.Members.Count; m++)
         {
             for (var e = 0; e < hunt.Entrances.Count; e++)
             {
-                methods[m, e] = GetEntryMethod(hunt, _members[m], hunt.Entrances[e]);
+                methods[m, e] = GetEntryMethod(hunt, group.Members[m], hunt.Entrances[e]);
             }
         }
 
@@ -565,21 +552,21 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Places the members one at a time, the cheapest pairing first: a lead for each way in that has anyone who can get
     ///         through it, then everyone left stacks up behind the cheapest lead.
     /// </summary>
-    private void PickEntrances(NpcHunt hunt, EntranceCosts costs, bool[] tooFar)
+    private void PickEntrances(NpcSquadGroup group, NpcHunt hunt, EntranceCosts costs, bool[] tooFar)
     {
         _freeMembers.Clear();
-        for (var m = 0; m < _members.Count; m++)
+        for (var m = 0; m < group.Members.Count; m++)
         {
-            _freeMembers.Add(_members[m]);
+            _freeMembers.Add(group.Members[m]);
         }
 
         while (_freeMembers.Count > 0)
         {
-            var isLead = TryPickEntrance(hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: true, out var memberIndex, out var entranceIndex);
-            if (!isLead && !TryPickEntrance(hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: false, out memberIndex, out entranceIndex))
+            var isLead = TryPickEntrance(group, hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: true, out var memberIndex, out var entranceIndex);
+            if (!isLead && !TryPickEntrance(group, hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: false, out memberIndex, out entranceIndex))
                 break;
 
-            var m = _members.IndexOf(_freeMembers[memberIndex]);
+            var m = group.Members.IndexOf(_freeMembers[memberIndex]);
             var staging = new NpcHuntStaging
             {
                 EntranceIndex = entranceIndex,
@@ -675,7 +662,8 @@ public sealed partial class NpcSquadTacticsSystem
     ///         nobody leads yet, for a member that can get through it; otherwise, a way in somebody already leads,
     ///         for anyone, to stack up behind them.
     /// </summary>
-    private bool TryPickEntrance(NpcHunt hunt,
+    private bool TryPickEntrance(NpcSquadGroup group,
+        NpcHunt hunt,
         (List<Vector2i> Waypoints, int Length)?[,] routes,
         float[] entranceCosts,
         NpcEntryMethod[,] methods,
@@ -696,7 +684,7 @@ public sealed partial class NpcSquadTacticsSystem
 
             for (var f = 0; f < _freeMembers.Count; f++)
             {
-                var m = _members.IndexOf(_freeMembers[f]);
+                var m = group.Members.IndexOf(_freeMembers[f]);
                 if (routes[m, e] is not { } route || leadsOnly && !methods[m, e].Usable)
                     continue;
 
@@ -729,14 +717,15 @@ public sealed partial class NpcSquadTacticsSystem
     ///         in place - or they have waited long enough for anyone who is not - they all go in at once. Returns
     ///         whether they do.
     /// </summary>
-    private bool UpdateStage(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    /// <param name="leaderUid">The group's leader, or null when a plan runs this: the first member then stands for them.</param>
+    private bool UpdateStage(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
     {
-        if (TryReassignForDoors(leaderUid, hunt, settings, now))
+        if (TryReassignForDoors(group, leaderUid, hunt))
             return false;
 
         var everyoneInPlace = true;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (memberUid == hunt.HeldBackUid)
                 continue;
@@ -744,14 +733,14 @@ public sealed partial class NpcSquadTacticsSystem
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging) || hunt.GridUid is not { } gridUid)
             {
                 // Joined since, or no way round to any way in: it searches once the rest go in.
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
                 continue;
             }
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
             var memberCoordinates = Transform(memberUid).Coordinates;
 
-            AdvanceStaging(staging, gridUid, memberCoordinates, entrance.StageCoordinates, settings);
+            AdvanceStaging(staging, gridUid, memberCoordinates, entrance.StageCoordinates, group.Settings);
 
             if (staging.NextWaypoint < staging.Waypoints.Count)
             {
@@ -762,30 +751,30 @@ public sealed partial class NpcSquadTacticsSystem
                     : entrance.StageCoordinates.Position;
                 var turnCoordinates = GetTileCoordinates(gridUid, turnTile);
 
-                SetOrder(memberUid,
-                    issuerUid,
+                _npcSquadOrderSystem.SetOrder(memberUid,
+                    group.IssuerUid,
                     NpcOrderKind.Stage,
                     turnCoordinates,
                     (onwards - turnCoordinates.Position).ToWorldAngle(),
                     WaypointOrderRange,
                     null,
-                    now);
+                    group.Now);
 
                 everyoneInPlace = false;
                 continue;
             }
 
-            OrderAtEntrance(memberUid, issuerUid, entrance, NpcOrderKind.Stage, useEntry: false, now);
+            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
 
-            everyoneInPlace &= NpcCoordinates.IsWithin(memberCoordinates, entrance.StageCoordinates, settings.StageArriveRange, EntityManager, _transformSystem);
+            everyoneInPlace &= NpcCoordinates.IsWithin(memberCoordinates, entrance.StageCoordinates, group.Settings.StageArriveRange, EntityManager, _transformSystem);
         }
 
         return TryAdvancePhase(hunt,
             done: everyoneInPlace,
             busy: false,
-            settings.StageTimeout,
+            group.Settings.StageTimeout,
             AnyDoorToForce(hunt) ? NpcHuntPhase.Breach : NpcHuntPhase.Entry,
-            now);
+            group.Now);
     }
 
     /// <summary>
@@ -796,7 +785,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         way there. Only with no way in left at all does the hunt give up. Returns whether it handed them out
     ///         again.
     /// </summary>
-    private bool TryReassignForDoors(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool TryReassignForDoors(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
     {
         if (hunt.ReassignedForDoors)
             return false;
@@ -820,14 +809,14 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         hunt.ReassignedForDoors = true;
-        AssignEntrances(hunt, settings);
+        AssignEntrances(group, hunt);
 
         if (hunt.StagedMembers.Count > 0)
-            SetPhase(hunt, NpcHuntPhase.Stage, now);
-        else if (CanAnyoneGetIn(hunt))
-            SetPhase(hunt, NpcHuntPhase.Search, now);
+            SetPhase(hunt, NpcHuntPhase.Stage, group.Now);
+        else if (CanAnyoneGetIn(group, hunt))
+            SetPhase(hunt, NpcHuntPhase.Search, group.Now);
         else
-            ExhaustShutOut(leaderUid, hunt, settings, now);
+            ExhaustShutOut(group, leaderUid, hunt);
 
         return true;
     }
@@ -837,12 +826,12 @@ public sealed partial class NpcSquadTacticsSystem
     ///         they stand. Once every forced door is open, or they have tried long enough, they all go in. A door part way
     ///         through being forced holds that off: going in would call its lead away from it. Returns whether they do.
     /// </summary>
-    private bool UpdateBreach(EntityUid issuerUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool UpdateBreach(NpcSquadGroup group, NpcHunt hunt)
     {
         var allForced = true;
         var breaching = false;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
                 continue;
@@ -853,24 +842,24 @@ public sealed partial class NpcSquadTacticsSystem
             {
                 breaching |= _npcDoorSystem.IsBreaching(memberUid, doorUid);
 
-                SetOrder(memberUid,
-                    issuerUid,
+                _npcSquadOrderSystem.SetOrder(memberUid,
+                    group.IssuerUid,
                     NpcOrderKind.Breach,
                     Transform(doorUid).Coordinates,
                     entrance.LocalFacing,
                     BreachOrderRange,
                     doorUid,
-                    now,
+                    group.Now,
                     toolUid: staging.ToolUid);
 
                 allForced = false;
                 continue;
             }
 
-            OrderAtEntrance(memberUid, issuerUid, entrance, NpcOrderKind.Stage, useEntry: false, now);
+            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
         }
 
-        return TryAdvancePhase(hunt, done: allForced, busy: breaching, settings.BreachTimeout, NpcHuntPhase.Entry, now);
+        return TryAdvancePhase(hunt, done: allForced, busy: breaching, group.Settings.BreachTimeout, NpcHuntPhase.Entry, group.Now);
     }
 
     private bool AnyDoorToForce(NpcHunt hunt)
@@ -933,21 +922,22 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Members go in through their own ways in. Once all of them are inside, or have had long enough to be, the
     ///         search starts. Returns whether it does.
     /// </summary>
-    private bool UpdateEntry(EntityUid issuerUid, EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    /// <param name="leaderUid">The group's leader, or null when a plan runs this: the first member then stands for them.</param>
+    private bool UpdateEntry(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
     {
-        if (TryReassignForDoors(leaderUid, hunt, settings, now))
+        if (TryReassignForDoors(group, leaderUid, hunt))
             return false;
 
         var everyoneInside = true;
         var breaching = false;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
                 continue;
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
-            OrderAtEntrance(memberUid, issuerUid, entrance, NpcOrderKind.Enter, useEntry: true, now);
+            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Enter, useEntry: true);
 
             everyoneInside &= IsInRoom(hunt, memberUid);
 
@@ -955,7 +945,7 @@ public sealed partial class NpcSquadTacticsSystem
             breaching |= _npcDoorSystem.IsBreaching(memberUid);
         }
 
-        return TryAdvancePhase(hunt, done: everyoneInside, busy: breaching, settings.EntryTimeout, NpcHuntPhase.Search, now);
+        return TryAdvancePhase(hunt, done: everyoneInside, busy: breaching, group.Settings.EntryTimeout, NpcHuntPhase.Search, group.Now);
     }
 
     #endregion
@@ -964,15 +954,15 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Gives up on a hostile there is no getting at, and says where to wait for it instead: as near as they can get, which
     ///         is the nearest way in, or the outside of a wall if none of those is any use.
     /// </summary>
-    private void ExhaustShutOut(EntityUid? leaderUid, NpcHunt hunt, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void ExhaustShutOut(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
     {
-        if (TryStartBlast(hunt, settings, now))
+        if (TryStartBlast(group, hunt))
             return;
 
-        Exhaust(leaderUid, hunt, now);
+        Exhaust(group, leaderUid, hunt);
         hunt.ShutOut = true;
 
-        var walkerUid = GetWalker(leaderUid);
+        var walkerUid = GetWalker(group, leaderUid);
         var walkerCoordinates = Transform(walkerUid).Coordinates;
         var nearest = float.MaxValue;
 
@@ -985,14 +975,14 @@ public sealed partial class NpcSquadTacticsSystem
             hunt.ShutOutCoordinates = entrance.StageCoordinates;
         }
 
-        if (hunt.ShutOutCoordinates == null && TryFindNearestOutside(hunt, walkerUid, settings, out var coordinates, out _))
+        if (hunt.ShutOutCoordinates == null && TryFindNearestOutside(hunt, walkerUid, group.Settings, out var coordinates, out _))
             hunt.ShutOutCoordinates = coordinates;
 
         // Further off than that, the floor just outside the room's wall, worked out from the room's side. Without it they held where
         //      they stood: a squad that landed a long way from a walled-in hostile, as the Field Commander's do, stood there, with
         //      nothing else it could plan (the hold round a spot inside the room has no way there), until something sent it
         //      elsewhere. Held there, it is near enough to blow its way in the next time it hears of it.
-        if (hunt.ShutOutCoordinates == null && TryFindOutsideFromRoom(hunt, walkerUid, out var outsideCoordinates))
+        if (hunt.ShutOutCoordinates == null && TryFindOutsideFromRoom(group, hunt, walkerUid, out var outsideCoordinates))
             hunt.ShutOutCoordinates = outsideCoordinates;
 
         if (hunt.ShutOutCoordinates is not { } spot)
@@ -1001,26 +991,26 @@ public sealed partial class NpcSquadTacticsSystem
         // Everyone gets there before the hold starts to count, so it goes by whoever has furthest to go.
         var furthest = 0f;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (Transform(memberUid).Coordinates.TryDistance(EntityManager, _transformSystem, spot, out var distance))
                 furthest = Math.Max(furthest, distance);
         }
 
-        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / settings.ShutOutWalkSpeed);
+        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / group.Settings.ShutOutWalkSpeed);
     }
 
     /// <summary>
     ///     Gives up on the hostile: everyone forgets it, and the squad's threat is cleared so it stands down once the
     ///         members have held the area a little while.
     /// </summary>
-    private void Exhaust(EntityUid? leaderUid, NpcHunt hunt, TimeSpan now)
+    private void Exhaust(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
     {
-        SetPhase(hunt, NpcHuntPhase.Exhausted, now);
+        SetPhase(hunt, NpcHuntPhase.Exhausted, group.Now);
 
         if (hunt.TargetUid is { } targetUid)
         {
-            foreach (var memberUid in _members)
+            foreach (var memberUid in group.Members)
             {
                 _npcPerceptionSystem.ForgetContact(memberUid, targetUid);
             }
