@@ -91,20 +91,27 @@ public sealed partial class KsFieldCommanderRuleSystem
 
         // Stuck checks only run with the orders, so a pause is no time spent stuck: nor time a nudge was held back,
         //      which would otherwise be made in sight the moment it resumes, nor time out of the damage grace.
+        //      Units fight on while paused, so a time from during the pause moves only as far as now.
+        var curTime = _gameTiming.CurTime;
         var query = EntityQueryEnumerator<KsFieldCommanderUnitComponent>();
         while (query.MoveNext(out var unitComponent))
         {
             if (unitComponent.RuleUid != rule.Owner)
                 continue;
 
-            unitComponent.LastProgressTime += delta;
+            unitComponent.LastProgressTime = Min(unitComponent.LastProgressTime + delta, curTime);
 
             if (unitComponent.NudgeHeldSince is { } heldSince)
                 unitComponent.NudgeHeldSince = heldSince + delta;
 
             if (unitComponent.LastDamagedTime is { } damagedTime)
-                unitComponent.LastDamagedTime = damagedTime + delta;
+                unitComponent.LastDamagedTime = Min(damagedTime + delta, curTime);
         }
+    }
+
+    private static TimeSpan Min(TimeSpan left, TimeSpan right)
+    {
+        return left < right ? left : right;
     }
 
     /// <summary>
