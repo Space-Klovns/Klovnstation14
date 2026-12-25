@@ -1,10 +1,10 @@
+using Content.Shared._KS14.Gibbing; // KS14
 using Content.Shared.Destructible;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Audio;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Random;
-using Robust.Shared.Prototypes; // KS14 Addition
 
 namespace Content.Shared.Gibbing;
 
@@ -17,11 +17,9 @@ public sealed partial class GibbingSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private Content.Shared._KS14.BloodSpray.BloodSpraySystem _bloodSpraySystem = default!; // KS14
+    [Dependency] private EntityQuery<KsGibEffectComponent> _ksGibEffectQuery = default!; // KS14
 
     private static readonly SoundSpecifier? GibSound = new SoundCollectionSpecifier("gib", AudioParams.Default.WithVariation(0.025f));
-
-
-    private static readonly EntProtoId GibEffectProtoId = "EffectGib"; // KS14 Addition
 
     /// <summary>
     /// Gibs an entity.
@@ -47,7 +45,9 @@ public sealed partial class GibbingSystem : EntitySystem
         // KS14 Addition: Gib effect
         if (doGibVisFx)
         {
-            PredictedSpawnAtPosition(GibEffectProtoId, Transform(ent).Coordinates);
+            if (_ksGibEffectQuery.TryComp(ent, out var gibEffectComponent))
+                PredictedSpawnAtPosition(gibEffectComponent.Effect, Transform(ent).Coordinates);
+
             _bloodSpraySystem.SpawnGibParticles(ent); // KS14: blood burst particles
         }
 

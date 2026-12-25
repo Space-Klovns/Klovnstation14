@@ -1,0 +1,92 @@
+- type: entity
+  abstract: true
+  parent: KsBaseFloodForm
+  id: KsBaseFloodCombat
+  name: lurching puppet
+  # The same for every variant that differs only in what it carries.
+  description: A dead body puppeted by the parasite within, still clever enough to use a weapon.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/combat.rsi
+    layers:
+    - state: combat
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: combat
+      Dead:
+        Base: combat_dead
+  - type: FireVisuals
+    normalState: combat_small
+    alternateState: combat_big
+    ksDeadState: combat_dead_small
+    ksDeadAlternateState: combat_dead_big
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 15
+  - type: KsNpcPickyMelee
+  - type: NpcAvoidsTileDanger
+    dangers:
+    - Blast
+    - Flash
+  - type: Hands
+    startingHands:
+      right:
+        location: Right
+      left:
+        location: Left
+  - type: ComplexInteraction
+  - type: HTN
+    rootTask:
+      task: KsFloodArmedAssault
+    blackboard:
+      # A blackboard replaces the parent's as a whole, so the Nav keys are repeated.
+      NavPry: !type:Bool
+        true
+      NavInteract: !type:Bool
+        true
+      KsFloodGrenadeMaximum: !type:Single
+        7.0
+      KsFloodGrenadeRange: !type:Single
+        5.0
+      KsFloodGrenadeMinimum: !type:Single
+        3.0
+      KsFloodGrenadeClearance: !type:Single # of other forms around the target
+        4.0
+  - type: KsFloodForm
+    form: Combat
+    revivesAs: KsFloodCombat
+    hiveHelp: ks-flood-help-combat
+  - type: KsFloodAssignment
+    focuses: true
+    guards: true
+  - type: KsFloodWeaponUser
+
+- type: entity
+  abstract: true
+  parent: [ KsBaseFloodCombat, KsBaseFloodPlayable ]
+  id: KsFloodCombatPlayable
+  components:
+  - type: GhostRole
+    name: ks-flood-ghost-role-combat-name
+    description: ks-flood-ghost-role-combat-description
+
+- type: entity
+  parent: KsFloodCombatPlayable
+  id: KsFloodCombat
+  suffix: Combat Form
+  components:
+  - type: KsFloodLook # Not on the base: forms whose Sprite sets their own look must not have it overwritten.
+  - type: ActionGrant
+    actions:
+    - KsFloodActionEvolveConstructor
+    - KsFloodActionEvolveCarrier
+    - KsFloodActionEvolveStalker
+    - KsFloodActionEvolveVanguard

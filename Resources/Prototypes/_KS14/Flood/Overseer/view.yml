@@ -1,0 +1,39 @@
+# Neither views nor markers have a sprite, but their positions alone tell a modified client the hive's plans.
+# So they are only sent to viewers with VisibilityFlags.KsFlood (KsFloodVisibilitySystem).
+- type: entity
+  abstract: true
+  id: KsBaseFloodHidden
+  save: false # belongs to a mob or an order, and neither is saved
+  components:
+  - type: Visibility
+    layer: 16 # VisibilityFlags.KsFlood
+
+- type: entity
+  parent: KsBaseFloodHidden
+  id: KsFloodView
+  categories: [ HideSpawnMenu, DoNotMap ]
+  name: rooted mind's sight
+  description: The wandering sight of the hive.
+  components:
+  - type: Eye
+  # Like the station AI eye, the relayed mover needs a non-static body.
+  # No MobMover or collision fixture: KsSharedFloodViewSystem owns movement.
+  - type: Physics
+    bodyType: KinematicController
+    bodyStatus: InAir
+    canCollide: false
+  - type: InputMover
+  - type: KsFloodView
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionView
+  name: Toggle the mind's sight
+  description: Send your sight out across the biomass while your body stays behind, or call it back.
+  components:
+  - type: Action
+    useDelay: 0.5
+    icon: Interface/Actions/eyeopen.png
+    iconOn: Interface/Actions/eyeclose.png
+  - type: InstantAction
+    event: !type:KsFloodViewActionEvent

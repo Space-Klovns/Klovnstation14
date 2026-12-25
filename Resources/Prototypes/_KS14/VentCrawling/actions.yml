@@ -1,0 +1,12 @@
+- type: entity
+  parent: BaseAction
+  id: KsActionVentLeave
+  name: Climb out
+  description: Squeeze out of the vent you are at.
+  components:
+  - type: Action
+    icon:
+      sprite: Structures/Piping/Atmospherics/vent.rsi
+      state: vent_off
+  - type: InstantAction
+    event: !type:KsVentLeaveActionEvent

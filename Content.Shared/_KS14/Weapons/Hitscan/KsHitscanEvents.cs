@@ -44,3 +44,13 @@ public record struct KsModifyHitscanRaycastResultsEvent(
     /// </summary>
     public TimeSpan Lag;
 }
+
+/// <summary>
+///     Broadcast on both sides for a hitscan shot, after every correction to its ray and before what it hits is picked
+///         from <see cref="Results"/>. Pure: handlers only remove from <see cref="Results"/> what the shot passes through.
+/// </summary>
+/// <param name="Shooter">Who fires the shot, or the gun if nobody does.</param>
+/// <param name="Target">What the shot is aimed at, if anything.</param>
+/// <param name="Results">What the ray crosses, nearest first.</param>
+[ByRefEvent]
+public readonly record struct KsModifyHitscanTargetsEvent(EntityUid Shooter, EntityUid? Target, List<RayCastResults> Results);

@@ -1,0 +1,20 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodCarpet
+  name: creeping carpet
+  description: A warm, pulsing mat of tissue that feeds whatever grew it.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/floor.rsi
+    drawdepth: FloorTiles
+    state: floor
+  - type: SpeedModifierContacts
+    walkSpeedModifier: 0.8
+    sprintSpeedModifier: 0.8
+    ignoreWhitelist:
+      components:
+      - KsFloodForm
+  - type: KsFloodCarpet
+    minSpreadInterval: 5
+    maxSpreadInterval: 10
+    spreadRadius: 3

@@ -95,9 +95,13 @@ public sealed partial class ActionUIController
             // provider: AttachedEntity can still be null while the initial replicated action set is being assembled.
             var provider = action.Comp.Container;
             var isProviderKnown = EntityManager.TryGetComponent<MetaDataComponent>(provider, out var providerMetadata);
+            // Without a prototype to save it by, an unsaved action gets no identity: it is never saved, and joins at the end.
+            var actionPrototype = IsUnsavedAction(action.Owner)
+                ? null
+                : EntityManager.GetComponent<MetaDataComponent>(action.Owner).EntityPrototype?.ID;
             held.Add(new KsHeldAction(
                 action.Owner,
-                EntityManager.GetComponent<MetaDataComponent>(action.Owner).EntityPrototype?.ID,
+                actionPrototype,
                 provider == _playerManager.LocalEntity ? null : providerMetadata?.EntityPrototype?.ID,
                 isProviderKnown));
         }

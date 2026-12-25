@@ -28,7 +28,7 @@ public sealed partial class LoadoutSystem : EntitySystem
         base.Initialize();
 
         // Wait until the character has all their organs before we give them their loadout
-        SubscribeLocalEvent<LoadoutComponent, MapInitEvent>(OnMapInit, after: [typeof(InitialBodySystem)]);
+        SubscribeLocalEvent<LoadoutComponent, MapInitEvent>(OnMapInit, after: [typeof(InitialBodySystem), typeof(Content.Shared.Hands.EntitySystems.SharedHandsSystem) /* KS14: added, hand items need hands */]);
     }
 
     public static string GetJobPrototype(string? loadout)

@@ -1,0 +1,40 @@
+- type: entity
+  parent: KsFloodView
+  id: KsFloodScout
+  categories: [ HideSpawnMenu, DoNotMap ]
+  name: drifting presence
+  suffix: Scout
+  description: A disembodied presence choosing where the hive takes root.
+  components:
+  - type: Eye
+    drawFov: false
+  - type: Input
+    context: human
+  - type: Actions
+  - type: Alerts
+  - type: MindContainer
+  - type: ContentEye
+  - type: ActionGrant
+    actions:
+    - KsFloodActionPlace
+  - type: KsFloodView
+    carpetOnly: false
+  - type: KsFloodScout
+    placeTime: 300 # seconds
+    placeWarningTime: 60
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionPlace
+  name: Take root
+  description: Begin the outbreak here, well away from the crew and their eyes.
+  components:
+  - type: Action
+    useDelay: 1
+    checkCanInteract: false
+    checkConsciousness: false
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: place
+  - type: InstantAction
+    event: !type:KsFloodPlaceActionEvent

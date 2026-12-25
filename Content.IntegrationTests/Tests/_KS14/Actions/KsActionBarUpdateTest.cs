@@ -129,6 +129,20 @@ public sealed class KsActionBarUpdateTest : KsActionBarTestBase
         await AssertBar("the saved layout should be put back at the next change", ActionC, Gap, ActionA, ActionD);
     }
 
+    /// <summary>
+    ///     An unsaved action is not written to the file, and stays after what is gained
+    ///         later, so that it moves no other hotkey.
+    /// </summary>
+    [Test]
+    public async Task UnsavedActionIsNotSavedAndStaysLast()
+    {
+        await StartWithLayout(ActionA);
+        var bodyUid = await PossessWith(ActionA, UnsavedAction);
+        await Gain(bodyUid, ActionB);
+        await AssertBar("an action gained later should go before the unsaved one", ActionA, ActionB, UnsavedAction);
+        Assert.That(await ReadLayout(), Does.Not.Contain(UnsavedAction), "an unsaved action was written to the file");
+    }
+
     private async Task<string> ReadLayout()
     {
         var layout = string.Empty;
