@@ -121,9 +121,10 @@ public sealed partial class KsSensorSystem : EntitySystem
     ///         keyed by the mount entity. A relay network would otherwise recompute
     ///         the same occluder-raycast fan once per receiving console grid; the
     ///         region cache above can't help there because each receiver files the
-    ///         points in its own local frame. Cleared with <see cref="_regionCache"/>.
+    ///         points in its own local frame. Good for one tick only, as a console opened
+    ///         between sensor ticks would otherwise get the fan where the ship was.
     /// </summary>
-    private readonly Dictionary<EntityUid, (List<Vector2>? World, bool Emitting)> _fanCache = new();
+    private readonly Dictionary<EntityUid, (GameTick Tick, List<Vector2>? World, bool Emitting)> _fanCache = new();
 
     /// <summary>
     ///     The next emitter designation number ("E-004"). One counter for every pool, so two grids that each
@@ -1460,11 +1461,11 @@ public sealed partial class KsSensorSystem : EntitySystem
             if (!IsSensorOperational((uid, sensor, xform)))
                 continue;
 
-            if (!_fanCache.TryGetValue(uid, out var fan))
+            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
             {
                 var ev = new KsSensorCoverageEvent((uid, sensor));
                 RaiseLocalEvent(uid, ref ev);
-                fan = (ev.WorldPoints, ev.Emitting);
+                fan = (_timing.CurTick, ev.WorldPoints, ev.Emitting);
                 _fanCache[uid] = fan;
             }
 

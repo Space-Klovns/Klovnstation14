@@ -367,6 +367,50 @@ public sealed class KsSensorLosTest : GameTest
     }
 
     /// <summary>
+    ///     A picture asked for between two sensor ticks shows the coverage where the ship is now, not where it
+    ///         was when the last picture was built.
+    /// </summary>
+    [Test]
+    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var mapSystem = entManager.System<SharedMapSystem>();
+        var xformSystem = entManager.System<SharedTransformSystem>();
+
+        var map = await Pair.CreateTestMap();
+        var gridUid = EntityUid.Invalid;
+        var mount = new Vector2(0.5f, 0.5f);
+
+        await server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(map.Grid);
+            gridUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
+            entManager.SpawnEntity(Sensor, new EntityCoordinates(gridUid, mount));
+        });
+
+        await Pair.RunTicksSync(60);
+
+        // Several rounds, as a sensor tick may fall within one of them and hide the fault.
+        for (var i = 1; i <= 4; i++)
+        {
+            await server.WaitAssertion(() => Assert.That((GetApex() - mount).Length(), Is.LessThan(0.01f)));
+            await server.WaitPost(() => xformSystem.SetLocalPosition(gridUid, new Vector2(8f * i, 0f)));
+            await Pair.RunTicksSync(1);
+            await server.WaitAssertion(() => Assert.That((GetApex() - mount).Length(), Is.LessThan(0.01f),
+                "the coverage was drawn where the ship used to be"));
+            await Pair.RunTicksSync(1);
+        }
+
+        Vector2 GetApex()
+        {
+            var ev = new KsCollectNavContactsEvent(gridUid);
+            entManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
+            return ev.Regions!.Single().Points[0];
+        }
+    }
+
+    /// <summary>
     ///     A watched hull turning must force a console push even in an otherwise dead
     ///         sector, and the pushed fan must be unchanged: its boundary offsets ride
     ///         world-fixed ray angles, so yawing the mount grid reorients nothing.
