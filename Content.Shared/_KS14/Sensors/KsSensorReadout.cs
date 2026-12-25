@@ -20,15 +20,15 @@ public readonly record struct KsIntelReadout(LocId? Text, float? Value = null)
     /// <summary>The readout in the current language.</summary>
     public string Format(ILocalizationManager localizationManager)
     {
-        // A whole number reads "100", with no decimals.
-        object? number = Value is { } value && value == MathF.Truncate(value) ? (int)value : Value;
-
         if (Text is not { } text)
-            return Convert.ToString(number, CultureInfo.InvariantCulture) ?? string.Empty;
+            return Value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
-        return number == null
-            ? localizationManager.GetString(text)
-            : localizationManager.GetString(text, ("value", number));
+        if (Value is not { } value)
+            return localizationManager.GetString(text);
+
+        // A whole number reads "100", with no decimals.
+        object number = value == MathF.Truncate(value) ? (int)value : value;
+        return localizationManager.GetString(text, ("value", number));
     }
 }
 
