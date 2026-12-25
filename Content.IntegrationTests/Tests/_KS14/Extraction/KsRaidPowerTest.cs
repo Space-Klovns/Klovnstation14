@@ -203,6 +203,8 @@ public sealed class KsRaidPowerTest : GameTest
 
     private const float GenerationCapSeconds = 120f;
     private const int SettleTicks = 10;
+    private const int SupplyCheckTicks = 10;
+    private const int MaxSupplyChecks = 300;
 
     /// <summary>
     ///     Waits for the rule's next raid to open and for its power to come up, and returns its map.
@@ -212,8 +214,30 @@ public sealed class KsRaidPowerTest : GameTest
         await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
         var raidMapUid = SComp<KsExtractionRuleComponent>(ruleUid).RaidMapUid!.Value;
         await Server.WaitPost(() => KsRaidTestHelpers.SleepNpcs(Pair, raidMapUid));
-        await Pair.RunTicksSync(SettleTicks);
+        await WaitForSteadySupply(raidMapUid);
         return raidMapUid;
+    }
+
+    /// <summary>
+    ///     Until what the map's power sources put out no longer changes. An APC's output climbs a little each tick, and
+    ///         until it covers the whole load everything on it is dark: the bigger the raid, the longer that takes.
+    /// </summary>
+    private async Task WaitForSteadySupply(EntityUid mapUid)
+    {
+        var supply = 0f;
+        for (var check = 0; check < MaxSupplyChecks; check++)
+        {
+            await Pair.RunTicksSync(SupplyCheckTicks);
+            var before = supply;
+            await Server.WaitPost(() => supply =
+                OnMap<PowerNetworkBatteryComponent>(mapUid).Sum(uid => SComp<PowerNetworkBatteryComponent>(uid).CurrentSupply) +
+                OnMap<PowerSupplierComponent>(mapUid).Sum(uid => SComp<PowerSupplierComponent>(uid).CurrentSupply));
+
+            if (check > 0 && MathF.Abs(supply - before) < 1f)
+                return;
+        }
+
+        Assert.Fail($"the raid's power supply never settled: still at {supply} W and changing");
     }
 
     private async Task EndRaid(EntityUid ruleUid)
@@ -463,7 +487,7 @@ public sealed class KsRaidPowerTest : GameTest
             foreach (var on in new[] { true, false })
             {
                 await Server.WaitPost(() => Server.System<KsRaidPowerSystem>().TrySwitchPower(raidMapUid, on));
-                await Pair.RunTicksSync(SettleTicks);
+                await WaitForSteadySupply(raidMapUid);
                 await Server.WaitPost(() =>
                 {
                     var power = SComp<KsRaidPowerComponent>(raidMapUid);

@@ -301,6 +301,10 @@ public sealed partial class KsClownCarSystem
                 UpdateEngineSound(car);
         }
 
+        // Nobody is left to struggle: whoever is swallowed next has all of it ahead of them.
+        if (changed && !car.Comp.Occupants.Exists(occupantUid => occupantUid != car.Comp.Driver))
+            car.Comp.ResistProgress = 0f;
+
         if (changed && carAlive)
             Dirty(car);
     }

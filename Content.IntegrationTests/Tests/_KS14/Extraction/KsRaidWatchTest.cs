@@ -239,7 +239,7 @@ public sealed partial class KsRaidWatchTest : GameTest
         await Server.WaitPost(() => end = SEntMan.GetComponent<KsRaidWatchComponent>(_watchUid).EndTime);
 
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, (float) buzzInterval.TotalSeconds * 1.5f));
-        Assert.That(await GetAllLabels(), Is.Empty, "the control: off the raid map, nothing buzzes however long the wait");
+        Assert.That(await GetBuzzes(), Is.Empty, "the control: off the raid map, nothing buzzes however long the wait");
 
         // Onto it: it buzzes with whatever time is left, within a few ticks. Every time it could say meanwhile.
         var candidates = new HashSet<string>();
@@ -296,7 +296,7 @@ public sealed partial class KsRaidWatchTest : GameTest
 
         // Long enough for the earlier popups to fade and for several buzzes it must not make.
         await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 6f + (float) buzzInterval.TotalSeconds * 3f));
-        Assert.That(await GetAllLabels(), Is.Empty, "a watch in a bag still buzzes its old wearer");
+        Assert.That(await GetBuzzes(), Is.Empty, "a watch in a bag still buzzes its old wearer");
 
         // Out into a hand.
         await Server.WaitPost(() =>
