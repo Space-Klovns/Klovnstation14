@@ -381,7 +381,7 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
-        direction = KsRoundDoorways(uid, ourMap.Position, direction); // KS14: added
+        direction = KsRoundDoorways((uid, steering), ourMap.Position, direction); // KS14: added
         var input = direction.Normalized();
         input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var tickMovement = moveSpeed * frameTime;

@@ -99,11 +99,31 @@ public sealed partial class NPCSteeringSystem
     ///         is in it. The navmesh takes a doorway for open floor. An NPC come out of one on the side away from where it is going
     ///         would walk back into it, over and over.
     /// </summary>
-    private Vector2 KsRoundDoorways(EntityUid uid, Vector2 worldPosition, Vector2 direction)
+    private Vector2 KsRoundDoorways(Entity<NPCSteeringComponent> entity, Vector2 worldPosition, Vector2 direction)
     {
-        return _ksPortalTravelSystem.TryGetWayRound(uid, worldPosition + direction, _ksNpcPassageSystem.GetPassage(uid), out var wayRound)
-            ? wayRound - worldPosition
-            : direction;
+        var passageUid = _ksNpcPassageSystem.GetPassage(entity);
+        if (!_ksPortalTravelSystem.TryGetWayRound(entity, worldPosition + direction, passageUid, out var wayRound, out var isGoalOnLine))
+            return direction;
+
+        if (!isGoalOnLine)
+            return wayRound - worldPosition;
+
+        // On the doorway's own line, which the middles of tiles often are. It goes round only if its path comes off the
+        //      line on the other side.
+        foreach (var poly in entity.Comp.CurrentPath)
+        {
+            var laterGoal = _transform.ToMapCoordinates(poly.Coordinates).Position;
+            var isInWay = _ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine);
+            if (isInWay && isGoalOnLine)
+                continue;
+
+            if (isInWay)
+                wayRound = laterWayRound;
+
+            break;
+        }
+
+        return wayRound - worldPosition;
     }
 
     private static void KsDropPath(NPCSteeringComponent steering)

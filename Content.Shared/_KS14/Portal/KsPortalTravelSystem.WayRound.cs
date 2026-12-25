@@ -52,9 +52,14 @@ public sealed partial class KsPortalTravelSystem
     /// </remarks>
     /// <param name="goal">In world space, on its own map.</param>
     /// <param name="ignoredPortalUid">A portal it means to go through.</param>
-    public bool TryGetWayRound(EntityUid uid, Vector2 goal, EntityUid? ignoredPortalUid, out Vector2 wayRound)
+    /// <param name="isGoalOnLine">
+    ///     Whether the goal is on the doorway's own line, neither side of it. The way round then only goes along to it:
+    ///         which end to go round, if any, depends on where it goes from there.
+    /// </param>
+    public bool TryGetWayRound(EntityUid uid, Vector2 goal, EntityUid? ignoredPortalUid, out Vector2 wayRound, out bool isGoalOnLine)
     {
         wayRound = default;
+        isGoalOnLine = false;
         if (!_travellerQuery.TryComp(uid, out var travellerComponent) || travellerComponent.Sides.Count == 0)
             return false;
 
@@ -80,6 +85,7 @@ public sealed partial class KsPortalTravelSystem
         var localGoal = doorway.ToLocal(goal);
         if (MathF.Abs(localGoal.Y) < OnLineDistance)
         {
+            isGoalOnLine = true;
             wayRound = GetPointAlong(localGoal.X);
             return true;
         }
