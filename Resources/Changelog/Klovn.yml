@@ -3831,3 +3831,19 @@ Entries:
         who join while it plays, and stops when you disconnect.
   id: 318
   time: '2026-12-25T00:42:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Mass drivers start in Auto mode, stop humming when they stop, need
+        power, and no longer throw backwards when crowded.
+    - type: Fix
+      message: The mass driver console shows the drivers' real settings.
+    - type: Fix
+      message: Portals on moving shuttles work for people drifting in space.
+    - type: Fix
+      message: >-
+        A revived mortar crewman no longer takes a mortar's side back from
+        whoever captured it.
+  id: 319
+  time: '2026-12-25T02:03:02.0000000+00:00'
