@@ -98,6 +98,44 @@ public sealed class KsTguiChatTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A box thrown away, disposed or in a chat window that is closed, is let go of by the controller, which lives on.
+    ///         It got every message before, and adding one to a disposed box throws.
+    /// </summary>
+    [Test]
+    public async Task ABoxThrownAwayGetsNoMoreMessages([Values] bool inWindow)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.Resolve<IUserInterfaceManager>();
+            var controller = ui.GetUIController<ChatUIController>();
+            var chatsBefore = controller.Chats.ToHashSet();
+
+            ChatWindow? window = null;
+            if (inWindow)
+            {
+                window = new ChatWindow();
+                window.OpenCentered();
+            }
+
+            var box = window == null ? AddBox(ui.WindowRoot) : controller.Chats.Single(chat => !chatsBefore.Contains(chat));
+            var before = box.KsEntryCount;
+            controller.ProcessChatMessage(Message(ChatChannel.OOC, "ks thrown away one"), speechBubble: false);
+            Assert.That(box.KsEntryCount, Is.EqualTo(before + 1), "precondition: the box gets messages while it is up");
+
+            if (window == null)
+                box.Dispose();
+            else
+                window.Close();
+
+            Assert.That(() => controller.ProcessChatMessage(Message(ChatChannel.OOC, "ks thrown away two"), speechBubble: false), Throws.Nothing,
+                "a message after the box is gone");
+            Assert.That(box.KsEntryCount, Is.EqualTo(before + 1), "the box doesn't get that message");
+            Assert.That(controller.Chats, Does.Not.Contain(box), "the controller forgets the box");
+            Assert.That(box.Disposed, Is.True);
+        });
+    }
+
     [Test]
     public void PagesSurviveTheirCvar()
     {
