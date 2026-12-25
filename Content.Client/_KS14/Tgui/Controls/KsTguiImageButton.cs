@@ -583,8 +583,8 @@ public class KsTguiImageButton : ContainerButton
         if (_fluid || border.A <= 0f && barBack.A <= 0f)
             return;
 
-        var fade = Disabled ? Faded : XColor.White;
-        handle.Modulate = fade;
+        var inherited = handle.Modulate; // The parents' fade.
+        handle.Modulate = Disabled ? inherited * Faded : inherited;
 
         if (HasBar)
         {
@@ -596,7 +596,7 @@ public class KsTguiImageButton : ContainerButton
             // Drawn once before it is laid out, at no size: these boxes would invert.
             if (box.Width < 2f * inset || imageBottom < inset || box.Height < imageBottom)
             {
-                handle.Modulate = XColor.White;
+                handle.Modulate = inherited;
                 return;
             }
 
@@ -609,6 +609,6 @@ public class KsTguiImageButton : ContainerButton
             _bar.Draw(handle, new UIBox2(0f, imageBottom, box.Width, box.Height), scale);
         }
 
-        handle.Modulate = XColor.White;
+        handle.Modulate = inherited;
     }
 }
