@@ -145,5 +145,22 @@ public sealed partial class KsFieldCommanderRuleSystem
         RewardUplink(rule);
     }
 
+    /// <summary>
+    ///     Holds the round open for what follows the uplink's loss, if anything does: the failed commander first, if
+    ///         there is one, and the vote after his death.
+    /// </summary>
+    private void LeadOnFromUplink(Entity<KsFieldCommanderRuleComponent> rule)
+    {
+        // An admin sent him early, and he is still about: his death leads on from here, as it would have.
+        if (IsMobikEnding(rule.Comp))
+        {
+            _scenarioSystem.SetObjectivePending(rule.Comp.Faction, pending: true);
+            return;
+        }
+
+        if (!TryBeginMobik(rule))
+            TryStartEndlessVote(rule);
+    }
+
     #endregion
 }

@@ -310,9 +310,9 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
                 OnUplinkLost((ruleUid, ruleComponent));
 
                 // Only a win over the uplink leads on; one that lasted to call down its bombardment ends the round.
-                //      The failed commander comes first, if there is one; the vote then follows his death.
-                if (ruleComponent.UplinkDestroyedTime != null && !TryBeginMobik((ruleUid, ruleComponent)))
-                    TryStartEndlessVote((ruleUid, ruleComponent));
+                if (ruleComponent.UplinkDestroyedTime != null)
+                    LeadOnFromUplink((ruleUid, ruleComponent));
+
                 continue;
             }
 
