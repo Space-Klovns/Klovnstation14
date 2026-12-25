@@ -19,6 +19,6 @@ public sealed class NuclearReactorControlCall : DeviceCall
         if (!entityMan.TryGetComponent<NuclearReactorComponent>(entity, out var reactor))
             return;
 
-        reactor.ControlRodInsertion = RodInsertion;
+        packetSystem.NuclearReactorSystem.KsSetControlRodInsertion((entity, reactor), RodInsertion);
     }
 }

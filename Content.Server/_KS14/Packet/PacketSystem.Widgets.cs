@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Content.Server._KS14.Packet.Components;
 using Content.Shared._KS14.Packets.Widgets;
 
@@ -11,32 +12,46 @@ public sealed partial class PacketSystem
         widgetElement = null;
         foreach (var widget in ent.Comp.Widgets.Values)
         {
-            if (FindWidgetElement<T>(widget.Elements, id) is { } t)
-            {
-                widgetElement = t;
+            widgetElement = WidgetTree.Find<T>(widget, id, ent.Comp.MaxWidgetDepth, ent.Comp.MaxWidgetElements);
+            if (widgetElement != null)
                 return true;
-            }
         }
 
         return false;
     }
 
-    private T? FindWidgetElement<T>(WidgetElement[] widgetElements, string id) where T : WidgetElement
+    /// <summary>
+    /// Copies a script's widget or element for sending it to clients, if it is within the executor's limits.
+    /// </summary>
+    public bool TryCopyWidgetElement<T>(PacketExecutorComponent executor, T element, [NotNullWhen(returnValue: true)] out T? copy) where T : WidgetElement
     {
-        foreach (var widgetEl in widgetElements)
+        copy = WidgetTree.Copy(element, executor.MaxWidgetDepth, executor.MaxWidgetElements);
+        return copy != null;
+    }
+
+    /// <summary>
+    /// Makes the text edits' contents a client sent with a button click available to the script, as VAR_ variables.
+    /// </summary>
+    /// <returns>False if the client sent more than the executor accepts. Nothing is loaded then.</returns>
+    private bool TryLoadArguments(Entity<PacketExecutorComponent> ent, Dictionary<string, string>? arguments)
+    {
+        if (arguments == null
+            || arguments.Count > ent.Comp.MaxWidgetArguments
+            || arguments.Values.Any(value => value == null || value.Length > ent.Comp.MaxWidgetArgumentLength))
         {
-            if (widgetEl is WidgetContainer widgetContainerEl)
-            {
-                if (FindWidgetElement<T>(widgetContainerEl.Elements, id) is { } el)
-                    return el;
-            }
-            else
-            {
-                if (widgetEl.Id == id && widgetEl is T el)
-                    return el;
-            }
+            ent.Comp.Log += Loc.GetString("executor-log-widget-arguments-too-long") + '\n';
+            return false;
         }
 
-        return null;
+        var engine = EnsureEngine(ent);
+
+        foreach (var (name, value) in arguments)
+        {
+            // Variables stay in the engine for the round, so a client can't make up names for them.
+            if (TryFindWidgetElement<WidgetTextEdit>(ent, name, out _))
+                engine.SetValue("VAR_" + name, value);
+        }
+
+        return true;
     }
 }

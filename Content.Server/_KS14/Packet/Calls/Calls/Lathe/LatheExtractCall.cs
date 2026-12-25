@@ -22,8 +22,12 @@ public sealed class LatheExtractCall : DeviceCall
             !materialStorageComponent.CanEjectStoredMaterials)
             return;
 
-        for (var i = 0; i < Materials.Length; i++)
+        for (var i = 0; i < Materials.Length && i < Amount.Length; i++)
         {
+            // The amounts come from a player's script, and ejecting a negative amount would add the material instead.
+            if (Amount[i] <= 0)
+                continue;
+
             packetSystem.MaterialStorageSystem.EjectMaterial(entity, Materials[i], Amount[i]);
         }
     }

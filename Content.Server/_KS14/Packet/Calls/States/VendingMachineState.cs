@@ -22,10 +22,7 @@ public sealed class VendingMachineState : DeviceCall
         if (!entityMan.TryGetComponent<VendingMachineComponent>(entity, out var vend))
             return;
 
-        for (var i = 0; i < vend.Inventory.Count; i++)
-        {
-            Items[i] = vend.Inventory.Values.ToArray()[i].ID;
-            Amount[i] = (int) vend.Inventory.Values.ToArray()[i].Amount;
-        }
+        Items = vend.Inventory.Values.Select(entry => entry.ID).ToArray();
+        Amount = vend.Inventory.Values.Select(entry => (int)entry.Amount).ToArray();
     }
 }

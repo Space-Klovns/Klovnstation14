@@ -666,7 +666,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
     {
         // KS14 start: the change is client-sent (infinity survives deserialisation), so cap it to the biggest step the UI offers
         var change = Math.Clamp(args.Change, -MaxControlRodStep, MaxControlRodStep);
-        ent.Comp.ControlRodInsertion = Math.Clamp(ent.Comp.ControlRodInsertion + change, 0, 2);
+        KsSetControlRodInsertion(ent, ent.Comp.ControlRodInsertion + change);
 
         _adminLog.Add(LogType.AtmosVolumeChanged, LogImpact.Medium,
             $"{ToPrettyString(args.Actor):actor} changed the control rod insertion of {ToPrettyString(ent):target} by {change} to {ent.Comp.ControlRodInsertion}");

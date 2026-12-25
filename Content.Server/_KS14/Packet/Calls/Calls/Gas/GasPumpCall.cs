@@ -17,13 +17,13 @@ public sealed class GasPumpCall : DeviceCall
     {
         if (entityMan.TryGetComponent<GasPressurePumpComponent>(entity, out var pumpComponent))
         {
-            pumpComponent.TargetPressure = TransferRate;
-            pumpComponent.Enabled = Enabled;
+            packetSystem.GasPressurePumpSystem.KsSetTargetPressure((entity, pumpComponent), TransferRate);
+            packetSystem.GasPressurePumpSystem.KsSetEnabled((entity, pumpComponent), Enabled);
         }
         else if (entityMan.TryGetComponent<GasVolumePumpComponent>(entity, out var volumePumpComponent))
         {
-            volumePumpComponent.TransferRate = TransferRate;
-            volumePumpComponent.Enabled = Enabled;
+            packetSystem.GasVolumePumpSystem.KsSetTransferRate((entity, volumePumpComponent), TransferRate);
+            packetSystem.GasVolumePumpSystem.KsSetEnabled((entity, volumePumpComponent), Enabled);
         }
     }
 }
