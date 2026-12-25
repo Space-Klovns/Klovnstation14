@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.MassDriver.EntitySystems;
+using Content.Server.Power.Components;
 using Content.Server.Wires;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.MassDriver.EntitySystems;
@@ -38,6 +39,21 @@ public sealed class KsMassDriverStateTest : GameTest
 
         await Server.WaitPost(() => SEntMan.System<SharedMassDriverSystem>().SetHacked((uid, SEntMan.GetComponent<MassDriverComponent>(uid)), false));
         await AssertClientHacked(clientUid, false);
+    }
+
+    /// <summary>
+    ///     Content check: the live driver draws its idle load from the start, not only once it has launched.
+    /// </summary>
+    [Test]
+    public async Task IdleLoadIsDrawnFromSpawn()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid uid = default;
+        await Server.WaitPost(() => uid = SEntMan.SpawnEntity(Driver, map.GridCoords));
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<ApcPowerReceiverComponent>(uid).Load,
+            Is.EqualTo(SEntMan.GetComponent<MassDriverComponent>(uid).MassDriverPowerLoad)));
     }
 
     /// <summary>
