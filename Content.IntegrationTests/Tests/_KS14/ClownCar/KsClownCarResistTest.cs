@@ -60,7 +60,6 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         var firstProgress = await PressResistButtonAsync(scene, passenger);
         await AssertResistSpamBlockedAsync(scene, passenger, firstProgress);
         await AssertWasdPressAddsProgressAsync(scene, passenger);
-        await AssertHeldKeyKeepsResistingAsync(scene, passenger);
     }
 
     private async Task AssertDriverCannotResistAsync(Scene scene, EntityUid driver)
@@ -118,29 +117,34 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
         });
     }
 
-    private async Task AssertHeldKeyKeepsResistingAsync(Scene scene, EntityUid passenger)
+    /// <summary>
+    ///     Holding a direction resists again each cooldown, not only when the key goes down.
+    /// </summary>
+    [Test]
+    public async Task HeldKeyKeepsResisting()
     {
-        var cooldown = scene.Comp.ResistCooldown;
-        await RunTicksSync((int)Math.Ceiling(cooldown.TotalSeconds * SGameTiming.TickRate) + 2);
-        var tickCount = (int)Math.Ceiling(cooldown.TotalSeconds * SGameTiming.TickRate) + 2;
-        float beforeHold = 0, afterHold = 0;
-        var brokeOut = false;
+        var (scene, _, passenger) = await SpawnDriverAndPassengerAsync();
+        var afterPress = 0f;
         await Server.WaitPost(() =>
         {
-            beforeHold = scene.Comp.ResistProgress;
-            var mover = new Entity<InputMoverComponent>(passenger, SEntMan.GetComponent<InputMoverComponent>(passenger));
-            SEntMan.System<SharedMoverController>().SetVelocityDirection(mover, Direction.East, subTick: 0, enabled: true);
+            SetHeldEast(passenger, held: true);
+            afterPress = scene.Comp.ResistProgress;
         });
-        await RunTicksSync(tickCount);
-        await Server.WaitPost(() =>
+        Assert.That(afterPress, Is.EqualTo(scene.Comp.ResistAmount).Within(0.01f), "precondition: the press resists once");
+
+        await RunTicksSync((int)Math.Ceiling(scene.Comp.ResistCooldown.TotalSeconds * SGameTiming.TickRate) + 2);
+        await Server.WaitAssertion(() =>
         {
-            afterHold = scene.Comp.ResistProgress;
-            brokeOut = !InCarContainer(scene.Car, passenger);
-            var mover = new Entity<InputMoverComponent>(passenger, SEntMan.GetComponent<InputMoverComponent>(passenger));
-            SEntMan.System<SharedMoverController>().SetVelocityDirection(mover, Direction.East, subTick: 0, enabled: false);
+            Assert.That(InCarContainer(scene.Car, passenger), "precondition: two resists don't break them out");
+            Assert.That(scene.Comp.ResistProgress, Is.GreaterThan(afterPress), "holding WASD keeps resisting at the cooldown cadence");
+            SetHeldEast(passenger, held: false);
         });
-        // Enough resisting breaks them out, which starts the progress over.
-        Assert.That(brokeOut || afterHold > beforeHold, "holding WASD keeps resisting at the cooldown cadence");
+    }
+
+    private void SetHeldEast(EntityUid passenger, bool held)
+    {
+        var mover = new Entity<InputMoverComponent>(passenger, SEntMan.GetComponent<InputMoverComponent>(passenger));
+        SEntMan.System<SharedMoverController>().SetVelocityDirection(mover, Direction.East, subTick: 0, enabled: held);
     }
 
     [Test]
@@ -232,6 +236,27 @@ public sealed class KsClownCarResistTest : KsClownCarTestBase
             Assert.That(InCarContainer(scene.Car, passenger), "precondition: swallowed again");
             Assert.That(clownCarSystem.TryResist((scene.Car, scene.Comp), passenger), "precondition: the resist counts");
             Assert.That(InCarContainer(scene.Car, passenger), "one resist after a breakout must not be another breakout");
+        });
+    }
+
+    /// <summary>
+    ///     So does the last passenger leaving on their own, as when they die, with the driver still in.
+    /// </summary>
+    [Test]
+    public async Task ResistStartsOverOnceNoPassengerIsLeft()
+    {
+        var (scene, driver, passenger) = await SpawnDriverAndPassengerAsync();
+        await Server.WaitAssertion(() =>
+        {
+            var clownCarSystem = SEntMan.System<KsClownCarSystem>();
+            Assert.That(clownCarSystem.TryResist((scene.Car, scene.Comp), passenger), "precondition: the first resist counts");
+            clownCarSystem.Eject((scene.Car, scene.Comp), passenger);
+            Assert.That(InCarContainer(scene.Car, driver), "precondition: only the passenger left");
+
+            clownCarSystem.ForceInsert((scene.Car, scene.Comp), passenger);
+            Assert.That(clownCarSystem.TryResist((scene.Car, scene.Comp), passenger), "precondition: the second resist counts");
+            Assert.That(scene.Comp.ResistProgress, Is.EqualTo(scene.Comp.ResistAmount).Within(0.01f),
+                "the next one swallowed must start from nothing");
         });
     }
 
