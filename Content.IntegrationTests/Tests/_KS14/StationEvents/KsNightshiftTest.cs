@@ -18,7 +18,8 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.StationEvents;
 
 /// <summary>
-///     A nightshift tints its station's lights and gives every bulb its own colour back.
+///     A nightshift tints its station's lights and gives every bulb its own colour back, waits for a dangerous alert to
+///         end.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(NightshiftRule))]
@@ -169,6 +170,25 @@ public sealed class KsNightshiftTest : GameTest
 
             Server.System<GameTicker>().EndGameRule(ruleUid);
             Assert.That(GetColor(exemptBulbUid), Is.EqualTo(Color.FromHex(OtherBulbColor)), "an exempt bulb lost its colour when the nightshift ended");
+        });
+    }
+
+    [Test]
+    public async Task ANightshiftStartedDuringADangerousAlertWaitsForItToEnd()
+    {
+        await SetUpStationAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            var alertLevelSystem = Server.System<AlertLevelSystem>();
+            alertLevelSystem.SetLevel(_stationUid, DangerousLevel, playSound: false, announce: false, force: true);
+            Assert.That(alertLevelSystem.GetLevel(_stationUid), Is.EqualTo(DangerousLevel), "precondition: the alert");
+
+            StartNightshift();
+            Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(BulbColor)), "a nightshift dimmed the station during a dangerous alert");
+
+            alertLevelSystem.SetLevel(_stationUid, SafeLevel, playSound: false, announce: false, force: true);
+            Assert.That(GetColor(_bulbUid), Is.EqualTo(Color.FromHex(NightColor)), "the nightshift never came once the alert was over");
         });
     }
 }

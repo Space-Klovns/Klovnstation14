@@ -14,6 +14,7 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
 {
     [Dependency] private PoweredLightSystem _poweredLightSystem = default!;
     [Dependency] private LightBulbSystem _bulbSystem = default!;
+    [Dependency] private AlertLevelSystem _alertLevelSystem = default!;
 
     [Dependency] private EntityQuery<StationMemberComponent> _stationMemberQuery = default!;
     [Dependency] private EntityQuery<NightshiftBulbComponent> _nightshiftBulbQuery = default!;
@@ -182,6 +183,12 @@ public sealed partial class NightshiftRule : StationEventSystem<NightshiftRuleCo
         }
 
         ruleComponent.StationUid = stationUid.Value;
+
+        // During a dangerous alert it waits: OnAlertLevelChanged enables it once that is over.
+        if (TryComp<AlertLevelComponent>(ruleComponent.StationUid, out var alertLevelComponent) &&
+            ruleComponent.DangerousAlertLevels.Contains(_alertLevelSystem.GetLevel(ruleComponent.StationUid, alertLevelComponent)))
+            return;
+
         Enable((ruleUid, ruleComponent));
     }
 
