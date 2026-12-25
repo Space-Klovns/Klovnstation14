@@ -613,12 +613,14 @@ public sealed partial class KsLlmManager
         {
             turn.CancellationTokenSource.Cancel();
         }
-        finally
+        catch (Exception exception)
         {
-            // Cancel rethrows whatever a registered callback threw: the turn's owner is still told it ended.
-            turn.CancellationTokenSource.Dispose();
-            InvokeOnComplete(turn.Request, result);
+            // Whatever a registered callback threw. This turn's owner, and those of the turns behind it, are still told.
+            _sawmill.Error($"Cancelling a request threw: {exception}");
         }
+
+        turn.CancellationTokenSource.Dispose();
+        InvokeOnComplete(turn.Request, result);
     }
 
     private void FailAllTurns()
