@@ -108,19 +108,13 @@ public sealed partial class NPCSteeringSystem
         if (!isGoalOnLine)
             return wayRound - worldPosition;
 
-        // On the doorway's own line, which the middles of tiles often are. It goes round only if its path comes off the
-        //      line on the other side.
+        // On the doorway's own line, which the middles of tiles often are. It goes round if its path comes off the line on
+        //      the other side, however far along: the row may be longer than what is near enough to be known of.
         foreach (var poly in entity.Comp.CurrentPath)
         {
             var laterGoal = _transform.ToMapCoordinates(poly.Coordinates).Position;
-            var isInWay = _ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine);
-            if (isInWay && isGoalOnLine)
-                continue;
-
-            if (isInWay)
-                wayRound = laterWayRound;
-
-            break;
+            if (_ksPortalTravelSystem.TryGetWayRound(entity, laterGoal, passageUid, out var laterWayRound, out isGoalOnLine) && !isGoalOnLine)
+                return laterWayRound - worldPosition;
         }
 
         return wayRound - worldPosition;
