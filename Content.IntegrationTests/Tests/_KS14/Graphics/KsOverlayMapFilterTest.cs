@@ -4,9 +4,11 @@ using System.Numerics;
 using Content.Client._KS14.CanisterOverlay;
 using Content.Client._KS14.Emissive;
 using Content.Client._KS14.Graphics;
+using Content.Client._KS14.NightVision;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Atmos.Piping.Unary;
 using Content.Shared._KS14.Emissive;
+using Content.Shared._KS14.NightVision;
 using Content.Shared._KS14.Trail;
 using NUnit.Framework;
 using Robust.Client.Graphics;
@@ -15,6 +17,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Graphics;
 
@@ -29,6 +32,7 @@ public sealed class KsOverlayMapFilterTest : GameTest
 
     private readonly EntProtoId _trail = "KsTestOverlayMapTrail";
     private readonly EntProtoId _canister = "KsTestOverlayMapCanister";
+    private readonly EntProtoId _glow = "KsTestOverlayMapGlow";
     private readonly EntProtoId _emissive = "KsTestOverlayMapEmissive";
 
     [TestPrototypes]
@@ -46,6 +50,15 @@ public sealed class KsOverlayMapFilterTest : GameTest
   components:
   - type: Appearance
   - type: GasCanisterOverlay
+
+- type: entity
+  id: KsTestOverlayMapGlow
+  components:
+  - type: Sprite
+    sprite: Objects/Materials/Sheets/metal.rsi
+    state: steel
+  - type: PhosphorNightVisionGlow
+    duration: 100
 
 - type: entity
   id: KsTestOverlayMapEmissive
@@ -102,6 +115,23 @@ public sealed class KsOverlayMapFilterTest : GameTest
             var drawn = overlay.GatherCanisters(testMap.MapId, Angle.Zero).Select(entry => entry.Component).ToList();
             Assert.That(drawn, Does.Contain(hereComponent));
             Assert.That(drawn, Does.Not.Contain(elsewhereComponent), "a canister on another map must not be drawn on this one");
+        });
+    }
+
+    [Test]
+    public async Task NightVisionGlowsOfOtherMapsAreNotDrawn()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Client.WaitAssertion(() =>
+        {
+            var curTime = Client.Resolve<IGameTiming>().CurTime;
+            var (hereUid, elsewhereUid) = SpawnOnTwoMaps(_glow, testMap.CMapUid);
+            var overlay = Client.Resolve<IOverlayManager>().GetOverlay<PhosphorNightVisionOverlay>();
+            Assert.That(overlay.GatherGlows(testMap.MapId, curTime), Is.Empty, "nothing glows until it is told to");
+
+            CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(hereUid).StartTime = curTime;
+            CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(elsewhereUid).StartTime = curTime;
+            Assert.That(overlay.GatherGlows(testMap.MapId, curTime).Select(glow => glow.Entity.Owner), Is.EquivalentTo(new[] { hereUid }));
         });
     }
 

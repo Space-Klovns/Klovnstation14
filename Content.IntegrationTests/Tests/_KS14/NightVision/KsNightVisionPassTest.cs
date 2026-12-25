@@ -23,6 +23,16 @@ public sealed class KsNightVisionPassTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
+    private readonly EntProtoId _cartridgePrototype = "KsTestNightVisionGlowCartridge";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: entity
+  id: KsTestNightVisionGlowCartridge
+  components:
+  - type: PhosphorNightVisionGlow
+    duration: 5
+";
 
     [Test]
     public async Task TheImageIsForTheViewersOwnEyeAndMap()
@@ -68,6 +78,41 @@ public sealed class KsNightVisionPassTest : GameTest
                     "a camera's view isn't the viewer's");
                 Assert.That(nightVisionSystem.GetPass(lightSpace, cameraEye, viewerMap, curTime), Is.EqualTo(PhosphorNightVisionPass.None));
             });
+        });
+    }
+
+    /// <summary>
+    ///     A glow starts when it is told to, not when the entity is spawned or first seen, which made every old casing
+    ///         glow as if just fired.
+    /// </summary>
+    [Test]
+    public async Task AGlowStartsOnlyWhenToldTo()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid freshUid = default, spentUid = default;
+        var startTime = System.TimeSpan.Zero;
+
+        await Server.WaitPost(() =>
+        {
+            var coordinates = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, SEntMan.SpawnAtPosition(HumanPrototype, coordinates));
+            freshUid = SEntMan.SpawnAtPosition(_cartridgePrototype, coordinates);
+            spentUid = SEntMan.SpawnAtPosition(_cartridgePrototype, coordinates);
+
+            startTime = Server.Resolve<IGameTiming>().CurTime - System.TimeSpan.FromSeconds(1);
+            var spentComponent = SEntMan.GetComponent<PhosphorNightVisionGlowComponent>(spentUid);
+            spentComponent.StartTime = startTime;
+            SEntMan.Dirty(spentUid, spentComponent);
+        });
+        await Pair.RunTicksSync(10);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<PhosphorNightVisionGlowComponent>(freshUid).StartTime, Is.Null, "spawned, on the server"));
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(Pair.ToClientUid(freshUid)).StartTime, Is.Null, "spawned, on the client");
+            Assert.That(CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(Pair.ToClientUid(spentUid)).StartTime, Is.EqualTo(startTime),
+                "seen for the first time after it was spent");
         });
     }
 }

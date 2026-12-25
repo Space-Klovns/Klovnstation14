@@ -143,10 +143,10 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
         var enumerator = _entityManager.KsEntitiesOnMap<PhosphorNightVisionGlowComponent>(mapId);
         while (enumerator.MoveNext(out var glowUid, out var glowComponent, out var transformComponent))
         {
-            if (curTime < glowComponent.StartTime)
+            if (glowComponent.StartTime is not { } startTime || curTime < startTime)
                 continue;
 
-            var elapsed = curTime - glowComponent.StartTime;
+            var elapsed = curTime - startTime;
             if (elapsed > glowComponent.Duration)
                 continue;
 
