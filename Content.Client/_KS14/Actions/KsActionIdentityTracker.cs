@@ -9,7 +9,8 @@ namespace Content.Client._KS14.Actions;
 /// <remarks>
 ///     <see cref="KsSavedActionIdentity.Occurrence"/> tells identical actions apart. Counted anew each time, it would
 ///         change for one of two identical items when the other is dropped, and its action would take over the other's
-///         place on the bar. So it is given once, the lowest one free.
+///         place on the bar. So it is given once. One the saved layout has a place for goes first, then the lowest free:
+///         else the item left of two, picked up again, would be the one whose action was taken off the bar.
 /// </remarks>
 public sealed class KsActionIdentityTracker
 {
@@ -47,7 +48,8 @@ public sealed class KsActionIdentityTracker
     ///     Takes in what is held now.
     /// </summary>
     /// <param name="held">In a stable order, which numbers identical actions gained at once.</param>
-    public KsActionSetChanges Update(List<KsHeldAction> held)
+    /// <param name="saved">The saved layout's slots.</param>
+    public KsActionSetChanges Update(List<KsHeldAction> held, IEnumerable<KsActionBarConfigurationEntry> saved)
     {
         var changes = new KsActionSetChanges(new List<EntityUid>(), new List<EntityUid>(), new List<EntityUid>());
 
@@ -67,10 +69,10 @@ public sealed class KsActionIdentityTracker
             else
                 continue;
 
-            _tracked.Remove(action.Uid);
-            _tracked[action.Uid] = new TrackedAction(Identify(action), action.ProviderKnown);
+            _tracked[action.Uid] = new TrackedAction(null, action.ProviderKnown);
         }
 
+        Identify(held.Where(action => action.ActionPrototype != null && _tracked[action.Uid].Identity == null), saved.SelectMany(entry => entry.GetActions()).Select(KsActionBarIdentity.ToKey).ToHashSet());
         return changes;
     }
 
@@ -85,24 +87,53 @@ public sealed class KsActionIdentityTracker
                KsActionBarIdentity.NormalizeProvider(action.ProviderPrototype);
     }
 
-    private KsSavedActionIdentity? Identify(KsHeldAction action)
+    private void Identify(IEnumerable<KsHeldAction> actions, HashSet<KsActionBarKey> placed)
     {
-        if (action.ActionPrototype == null)
-            return null;
-
-        var identity = new KsSavedActionIdentity
-        {
-            ActionPrototype = action.ActionPrototype,
-            ProviderPrototype = action.ProviderPrototype,
-        };
-
         var taken = Identities.Select(KsActionBarIdentity.ToKey).ToHashSet();
-        while (taken.Contains(KsActionBarIdentity.ToKey(identity)))
+        var groups = actions.GroupBy(action => new KsActionBarKey(
+            action.ActionPrototype!,
+            KsActionBarIdentity.NormalizeProvider(action.ProviderPrototype),
+            Occurrence: 0));
+
+        foreach (var identical in groups)
         {
-            identity.Occurrence++;
+            var occurrences = GetFreeOccurrences(identical.Key, identical.Count(), taken, placed);
+            foreach (var (action, occurrence) in identical.Zip(occurrences))
+            {
+                var identity = new KsSavedActionIdentity
+                {
+                    ActionPrototype = identical.Key.ActionPrototype,
+                    ProviderPrototype = identical.Key.ProviderPrototype,
+                    Occurrence = occurrence,
+                };
+                _tracked[action.Uid] = new TrackedAction(identity, action.ProviderKnown);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Which occurrences identical actions gained at once get. In order, so that gaining all of them numbers them the
+    ///         same way whatever the layout places.
+    /// </summary>
+    private static List<int> GetFreeOccurrences(
+        KsActionBarKey first,
+        int count,
+        HashSet<KsActionBarKey> taken,
+        HashSet<KsActionBarKey> placed)
+    {
+        var chosen = placed
+            .Where(key => key with { Occurrence = 0 } == first && !taken.Contains(key))
+            .Select(key => key.Occurrence)
+            .Order()
+            .Take(count)
+            .ToHashSet();
+        for (var occurrence = 0; chosen.Count < count; occurrence++)
+        {
+            if (!taken.Contains(first with { Occurrence = occurrence }))
+                chosen.Add(occurrence);
         }
 
-        return identity;
+        return chosen.Order().ToList();
     }
 
     private readonly record struct TrackedAction(KsSavedActionIdentity? Identity, bool ProviderKnown);

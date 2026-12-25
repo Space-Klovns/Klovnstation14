@@ -33,9 +33,15 @@ public sealed partial class ActionUIController
     ///     Does what this frame left to do: updates the bar if anything about the player's actions changed, and saves it
     ///         if anything about it did.
     /// </summary>
+    /// <remarks>
+    ///     Not updated in mid-drag: what is dragged is the button, which would hold another action once its slot moved. A new
+    ///         bar has nothing to move yet, and doesn't wait.
+    /// </remarks>
     private void UpdateActionBar()
     {
-        if (_actionBarUpdateQueued && _hasLinkedActionSet)
+        RetryUnreadableActionLayout();
+
+        if (_actionBarUpdateQueued && _hasLinkedActionSet && !(_menuDragHelper.IsDragging && _actionIdentities.Identities.Any()))
         {
             _actionBarUpdateQueued = false;
             UpdateActionBarContents();
@@ -54,7 +60,7 @@ public sealed partial class ActionUIController
         // The player changed the bar as it was before this, so that is what has to be saved.
         FlushPendingActionConfigurationSave();
 
-        var changes = _actionIdentities.Update(held);
+        var changes = _actionIdentities.Update(held, _savedActionConfiguration?.Entries ?? []);
         foreach (var actionUid in changes.Lost)
         {
             RemoveActionFromBar(actionUid);
@@ -154,7 +160,7 @@ public sealed partial class ActionUIController
         var slotUid = actionUid;
         if (placement.IsNewFolder)
         {
-            slotUid = CreateFolderAction(isExit: false, actionUid);
+            slotUid = CreateFolderAction(isExit: false);
             EntityManager.GetComponent<KsActionFolderComponent>(slotUid).Actions.Add(actionUid);
         }
 

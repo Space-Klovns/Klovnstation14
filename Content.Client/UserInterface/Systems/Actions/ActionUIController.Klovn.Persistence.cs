@@ -83,7 +83,16 @@ public sealed partial class ActionUIController
         if (_actionLayoutPersistenceEnabled)
             LoadSavedActionConfiguration();
 
-        // Everything the player holds counts as gained at the end of the frame, which puts the bar together.
+        RebuildActionBar();
+    }
+
+    /// <summary>
+    ///     Empties the bar. Everything the player holds then counts as gained at the end of the frame, which puts it
+    ///         together from the saved layout.
+    /// </summary>
+    private void RebuildActionBar()
+    {
+        ResetActionFolders();
         _actions.Clear();
         _actionIdentities.Clear();
         QueueActionBarUpdate();
@@ -118,6 +127,7 @@ public sealed partial class ActionUIController
     {
         _actionLayoutPersistenceEnabled = enabled;
         _savedActionConfiguration = null;
+        _actionLayoutUnreadable = false;
         if (!enabled || !_hasLinkedActionSet)
             return;
 
@@ -142,11 +152,30 @@ public sealed partial class ActionUIController
     /// </summary>
     private void FlushPendingActionConfigurationSave()
     {
-        if (!_actionConfigurationDirty)
+        // Left for RetryUnreadableActionLayout: the bar wasn't put together from that file, so it can't replace it.
+        if (!_actionConfigurationDirty || _actionLayoutUnreadable)
             return;
 
         _actionConfigurationDirty = false;
         SaveActionConfiguration();
+    }
+
+    /// <summary>
+    ///     Once something changed on a bar whose file couldn't be read, tries the file again. If it can be read now, the bar
+    ///         is put together from it, without that change: what the file holds is worth more.
+    /// </summary>
+    private void RetryUnreadableActionLayout()
+    {
+        if (!_actionLayoutUnreadable || !_actionConfigurationDirty || _menuDragHelper.IsDragging)
+            return;
+
+        LoadSavedActionConfiguration();
+        if (!_actionLayoutUnreadable && _savedActionConfiguration == null)
+            return; // nothing in it to use, so the bar as it is gets saved
+
+        _actionConfigurationDirty = false;
+        if (!_actionLayoutUnreadable)
+            RebuildActionBar();
     }
 
     private void SaveActionConfiguration()
@@ -156,12 +185,6 @@ public sealed partial class ActionUIController
 
         try
         {
-            if (_actionLayoutUnreadable)
-                LoadSavedActionConfiguration();
-
-            if (_actionLayoutUnreadable)
-                return;
-
             SyncOpenActionFolder();
             var live = new KsActionBarConfiguration
             {
