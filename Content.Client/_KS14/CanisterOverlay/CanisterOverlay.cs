@@ -188,7 +188,14 @@ public sealed partial class CanisterOverlay : Overlay
         {
             worldHandle.SetTransform(canisterWorldMatrix);
             DrawFluid(worldHandle, overlayComponent);
-            DrawGases(worldHandle, overlayComponent, equalDrawShader, unshadedShader);
+            DrawGases(worldHandle, overlayComponent);
+
+            if (overlayComponent.FireState == 0)
+                continue;
+
+            worldHandle.UseShader(unshadedShader);
+            DrawFire(worldHandle, overlayComponent);
+            worldHandle.UseShader(equalDrawShader);
         }
     }
 
@@ -222,7 +229,7 @@ public sealed partial class CanisterOverlay : Overlay
         return _drawDataCache;
     }
 
-    private void DrawGases(DrawingHandleWorld worldHandle, GasCanisterOverlayComponent overlayComponent, ShaderInstance equalDrawShader, ShaderInstance unshadedShader)
+    private void DrawGases(DrawingHandleWorld worldHandle, GasCanisterOverlayComponent overlayComponent)
     {
         for (var i = 0; i < _visibleGasCount; i++)
         {
@@ -245,18 +252,11 @@ public sealed partial class CanisterOverlay : Overlay
 
             var gasTexture = _gasTileOverlay!._frames[i][_gasTileOverlay._frameCounter[i]];
             worldHandle.DrawTextureRect(gasTexture, GetWindowBox(gasTexture), modulate: Color.White.WithAlpha(opacity));
-
-            if (overlayComponent.FireState == 0)
-                continue;
-
-            worldHandle.UseShader(unshadedShader);
-            DrawFire(worldHandle, overlayComponent);
-            worldHandle.UseShader(equalDrawShader);
         }
     }
 
     /// <summary>
-    ///     The fire, over a gas.
+    ///     The fire, once and over every gas: what burns may be invisible itself.
     /// </summary>
     private void DrawFire(DrawingHandleWorld worldHandle, GasCanisterOverlayComponent overlayComponent)
     {
