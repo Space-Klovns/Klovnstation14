@@ -1,3 +1,4 @@
+using Content.Server._KS14.TTS;
 using Content.Server.Chat.Systems;
 using Content.Shared.Chat;
 using Content.Shared.Dataset;
@@ -43,6 +44,13 @@ public sealed partial class NpcVoiceSystem : EntitySystem
             voice.Pitch = 1f + _random.NextFloat(-voice.PitchSpread, voice.PitchSpread);
     }
 
+    [SubscribeLocalEvent]
+    private void OnKsCanVoiceSpeech(Entity<NpcVoiceSetComponent> voiceEntity, ref KsCanVoiceSpeechEvent args)
+    {
+        if (voiceEntity.Comp.SayingRecordedLine)
+            args.Cancelled = true;
+    }
+
     /// <summary>
     ///     Plays <paramref name="speakerUid"/>'s speaker's clip for the locale string <paramref name="locId"/>, at the
     ///         speaker's gain and the NPC's own pitch.
@@ -51,13 +59,38 @@ public sealed partial class NpcVoiceSystem : EntitySystem
     public bool TryPlayLine(Entity<NpcVoiceSetComponent?> speakerEntity, LocId locId)
     {
         if (!Resolve(speakerEntity, ref speakerEntity.Comp, logMissing: false) ||
-            speakerEntity.Comp.Speaker is not { } speakerId ||
-            !_prototypeManager.TryIndex(speakerId, out var recording) ||
-            !recording.Lines.TryGetValue(locId, out var clip))
+            !TryGetClip(speakerEntity.Comp, locId, out var recording, out var clip))
             return false;
 
         _audio.PlayPvs(clip, speakerEntity.Owner, AudioParams.Default.WithVolume(recording.Volume).WithPitchScale(speakerEntity.Comp.Pitch));
         return true;
+    }
+
+    private bool TryGetClip(
+        NpcVoiceSetComponent voiceSetComponent,
+        LocId locId,
+        out NpcVoiceRecordingPrototype recording,
+        out SoundSpecifier clip)
+    {
+        recording = default!;
+        clip = default!;
+
+        return voiceSetComponent.Speaker is { } speakerId &&
+               _prototypeManager.TryIndex(speakerId, out recording!) &&
+               recording.Lines.TryGetValue(locId, out clip!);
+    }
+
+    /// <summary>
+    ///     Hold the result across the speech of <paramref name="line"/>: while it is held, a speaker with a clip of that
+    ///         line isn't voiced by anything else. Playing the clip is still <see cref="TryPlayLine"/>.
+    /// </summary>
+    public RecordedLineScope ExpectRecording(EntityUid uid, LocId line)
+    {
+        if (!_voiceSetQuery.TryComp(uid, out var voiceSetComponent) || !TryGetClip(voiceSetComponent, line, out _, out _))
+            return default;
+
+        voiceSetComponent.SayingRecordedLine = true;
+        return new RecordedLineScope(voiceSetComponent);
     }
 
     /// <summary>
@@ -131,6 +164,7 @@ public sealed partial class NpcVoiceSystem : EntitySystem
     /// </summary>
     public void SpeakLine(EntityUid uid, LocId line)
     {
+        using var recordedLine = ExpectRecording(uid, line);
         _chatSystem.TrySendInGameICMessage(uid, Loc.GetString(line), InGameICChatType.Speak, hideChat: false, hideLog: false);
         TryPlayLine(uid, line);
     }
@@ -139,5 +173,17 @@ public sealed partial class NpcVoiceSystem : EntitySystem
     {
         voiceSet = default!;
         return _voiceSetQuery.TryComp(uid, out voiceSetComponent!) && _prototypeManager.TryIndex(voiceSetComponent.Set, out voiceSet!);
+    }
+
+    /// <summary>
+    ///     See <see cref="ExpectRecording"/>. The default value holds nothing.
+    /// </summary>
+    public readonly struct RecordedLineScope(NpcVoiceSetComponent voiceSetComponent) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (voiceSetComponent != null)
+                voiceSetComponent.SayingRecordedLine = false;
+        }
     }
 }

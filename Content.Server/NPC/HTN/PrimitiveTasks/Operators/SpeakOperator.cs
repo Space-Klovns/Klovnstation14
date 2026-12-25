@@ -83,6 +83,7 @@ public sealed partial class SpeakOperator : HTNOperator
         }
 
         var speaker = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        using var ksRecordedLine = _npcVoiceSystem.ExpectRecording(speaker, speechLocId); // KS14: nothing else voices a line with a clip
         _chat.TrySendInGameICMessage(
             speaker,
             Loc.GetString(speechLocId),

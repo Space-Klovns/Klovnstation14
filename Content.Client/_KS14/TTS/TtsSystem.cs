@@ -28,6 +28,16 @@ public sealed partial class TtsSystem : SharedTtsSystem
     private readonly List<(AudioStream Stream, EntityUid AudioUid)> _playing = [];
 
     /// <summary>
+    ///     Set at shutdown, so a clip still being decoded then is dropped rather than queued where nothing will free it.
+    /// </summary>
+    private bool _shutDown;
+
+    /// <summary>
+    ///     Clips decoded and waiting to be played. For tests.
+    /// </summary>
+    public int QueuedClipCount => _queued.Count;
+
+    /// <summary>
     ///     Clips played since startup, of either codec. For tests.
     /// </summary>
     public int PlayedClipCount { get; private set; }
@@ -43,6 +53,11 @@ public sealed partial class TtsSystem : SharedTtsSystem
     public override void Shutdown()
     {
         base.Shutdown();
+
+        _shutDown = true;
+
+        while (_queued.TryDequeue(out var datum))
+            datum.Stream.Dispose();
 
         foreach (var (stream, _) in _playing)
             stream.Dispose();
@@ -119,6 +134,9 @@ public sealed partial class TtsSystem : SharedTtsSystem
                 // Decoded on the thread pool; the engine only has to take the samples, back on the game thread.
                 var data = args.Data;
                 var samples = await Task.Run(() => KsTtsOpus.TryDecode(data, out var decoded) ? decoded : null);
+                if (_shutDown)
+                    return;
+
                 if (samples == null)
                 {
                     Log.Warning($"Couldn't decode an Opus TTS clip from {ToPrettyString(uid)}.");
