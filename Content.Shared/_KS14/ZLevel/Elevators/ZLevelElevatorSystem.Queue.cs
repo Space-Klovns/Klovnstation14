@@ -43,12 +43,12 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
         if (!HasComp<ActiveZLevelElevatorComponent>(entity.Owner))
             DecideNextLeg(entity);
 
+        if (!TerminatingOrDeleted(entity.Owner))
+            OnZLevelCalled(entity);
+
         return true;
     }
 
-    /// <summary>
-    ///     Sends the elevator up one z-level, regardless of what is called.
-    /// </summary>
     /// <summary>
     ///     A z-level was newly called. Whatever shows the calls has to hear of it here: a busy elevator raises
     ///         nothing for one until it next departs or stops.
@@ -57,6 +57,9 @@ public abstract partial class SharedZLevelElevatorSystem : EntitySystem
     {
     }
 
+    /// <summary>
+    ///     Sends the elevator up one z-level, regardless of what is called.
+    /// </summary>
     /// <returns>Whether the elevator is now on its way.</returns>
     public bool TryStartAscent(Entity<ZLevelElevatorComponent> entity)
     {
