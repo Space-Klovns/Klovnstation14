@@ -83,7 +83,9 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 
         if (entity.Comp.Enabled)
         {
-            if (TryUpdateAnchoredPosition(entity, Transform(entity)))
+            // The fields and the tile cache they are found by are the server's. A client's would be entities nothing
+            //     deletes.
+            if (_netManager.IsServer && TryUpdateAnchoredPosition(entity, Transform(entity)))
                 GenerateFields(entity);
         }
         else if (entity.Comp.LinkedGeneratorUid is { })
