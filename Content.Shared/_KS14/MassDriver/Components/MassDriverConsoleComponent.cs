@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.MassDriver.Components;
 /// Stores configuration and state data for a mass driver console.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
-[AutoGenerateComponentState]
+[AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
 public sealed partial class MassDriverConsoleComponent : Component
 {
     /// <summary>

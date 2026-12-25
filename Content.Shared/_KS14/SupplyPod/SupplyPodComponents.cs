@@ -133,11 +133,12 @@ public sealed partial class ActiveSupplyPodComponent : Component
 
     /// <summary>
     ///     Game-time of when the pod fall sound should be played.
-    ///         Null on the way up and once it has played: not <see cref="TimeSpan.MaxValue"/>, which unpausing would overflow.
+    ///         Null while there is none to come: once it has played, and on the way up. Never a far-off time, which
+    ///         overflows when the pod is unpaused.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     [AutoNetworkedField, AutoPausedField]
-    public TimeSpan? FallSoundTime = TimeSpan.Zero;
+    public TimeSpan? FallSoundTime;
 
     /// <summary>
     ///     Angle that the pod comes in at. This is a counter-clockwise

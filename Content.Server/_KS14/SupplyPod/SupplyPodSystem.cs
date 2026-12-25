@@ -66,7 +66,7 @@ public sealed partial class SupplyPodSystem : SharedSupplyPodSystem
         while (eqe.MoveNext(out var uid, out var activeSupplyPodComponent, out var supplyPodComponent))
         {
             // Pre-impact
-            if (curTime >= activeSupplyPodComponent.FallSoundTime)
+            if (activeSupplyPodComponent.FallSoundTime is { } fallSoundTime && curTime >= fallSoundTime)
             {
                 _audioSystem.PlayPvs(
                     supplyPodComponent.FallSound,

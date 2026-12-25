@@ -53,7 +53,6 @@ public sealed class KsMassDriverStateTest : GameTest
         await Server.WaitPost(() =>
         {
             uid = SEntMan.SpawnEntity(Driver, map.GridCoords);
-            SEntMan.RemoveComponent<ActiveMassDriverComponent>(uid);
             wire = SEntMan.GetComponent<WiresComponent>(uid).WiresList.Single(w => w.Action is MassDriverSecurityWireAction);
             action = (MassDriverSecurityWireAction)wire.Action!;
         });
