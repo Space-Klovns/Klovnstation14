@@ -424,7 +424,15 @@ namespace Content.Client.Viewport
                     drawFov: view.DrawFov && gapDepth <= 0f,
                     drawLight: view.DrawLight);
 
-                RenderPass(standInEye, clearColor: null);
+                KsZLevelRenderPass.OverheadGap = anchorDepth <= 0f;
+                try
+                {
+                    RenderPass(standInEye, clearColor: null);
+                }
+                finally
+                {
+                    KsZLevelRenderPass.OverheadGap = false;
+                }
 
                 if (view.Composite)
                     _viewport!.RenderScreenOverlaysBelow(handle, this, drawBoxGlobal);

@@ -5,6 +5,7 @@ using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Population;
 using Content.Server._KS14.Extraction.Power;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.Systems;
 using Content.Shared._KS14.PopupLocalization;
@@ -41,6 +42,7 @@ public sealed partial class KsRaidResponseSystem : EntitySystem
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
     [Dependency] private EntityWhitelistSystem _entityWhitelistSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
+    [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private KsRaidTileSystem _raidTileSystem = default!;
     [Dependency] private KsRaidPowerSystem _raidPowerSystem = default!;
     [Dependency] private KsRaidPopulationSystem _raidPopulationSystem = default!;

@@ -126,7 +126,7 @@ namespace Content.Server.Atmos.EntitySystems
                 if (MathF.Abs(receiver.Temperature - source.Temperature) > Atmospherics.MinimumTemperatureDeltaToConsider)
                 {
                     // Often this divides a pipe net into new and completely empty pipe nets
-                    if (receiver.TotalMoles == 0)
+                    if (receiver.TotalMoles == 0 && receiver.Fluid is null or { IsEmpty: true } /* KS14: added, a net of liquid alone holds heat too */)
                         receiver.Temperature = source.Temperature;
                     else
                     {
@@ -150,7 +150,7 @@ namespace Content.Server.Atmos.EntitySystems
         ///     If the output mixture is null, then this is being released into space.
         ///     It can't transfer air to a mixture with higher pressure.
         /// </summary>
-        public bool ReleaseGasTo(GasMixture mixture, GasMixture? output, float targetPressure, bool ksThrottle = false /* KS14: added, true applies Joule-Thomson; tile-to-tile flow leaves it off */)
+        public bool ReleaseGasTo(GasMixture mixture, GasMixture? output, float targetPressure, bool ksThrottle = false /* KS14: added, true applies Joule-Thomson; tile-to-tile flow leaves it off */, EntityUid? ksDeviceUid = null /* KS14: added, the device releasing it, whose tile takes the fluid an output cannot hold */)
         {
             var outputStartingPressure = output?.Pressure ?? 0;
             var inputStartingPressure = mixture.Pressure;
@@ -171,6 +171,14 @@ namespace Content.Server.Atmos.EntitySystems
 
             if (ksThrottle) // KS14
                 _ksTransferThermoSystem.Apply(removed, inputStartingPressure, outputStartingPressure, doesWork: false); // KS14
+
+            // KS14 start: what the output cannot hold goes onto the device's tile, output or no output
+            if (ksDeviceUid is { } ksReleasingUid)
+            {
+                _ksFluidmosTileSystem.MergeIntoAir(ksReleasingUid, output, removed);
+                return true;
+            }
+            // KS14 end
 
             if (output != null)
                 Merge(output, removed);

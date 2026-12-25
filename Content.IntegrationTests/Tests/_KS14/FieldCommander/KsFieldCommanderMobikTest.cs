@@ -415,4 +415,49 @@ public sealed class KsFieldCommanderMobikTest : GameTest
         await Server.WaitAssertion(() =>
             Assert.That(LivingUnits(mobik: true), Has.Count.EqualTo(1), "his pod should have brought him"));
     }
+
+    /// <summary>
+    ///     Sent by an admin while the uplink still stands, he and the uplink are both in the round's way: whichever goes
+    ///         first, the round waits for the other.
+    /// </summary>
+    [Test]
+    public async Task SentWhileTheUplinkStandsTheRoundWaitsForBoth([Values] bool uplinkFirst)
+    {
+        await Start(_voteRule);
+        await Server.WaitPost(() =>
+        {
+            Assert.That(RuleComponent.UplinkUid, Is.Not.Null, "precondition: the uplink stands");
+            Assert.That(RuleSystem.TrySendMobik(Rule), Is.True);
+        });
+        await RunSeconds((float)RuleComponent.Mobik!.Delay.TotalSeconds + 1f);
+
+        EntityUid mobikUid = default;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(RuleComponent.MobikStage, Is.EqualTo(KsFieldCommanderMobikStage.Arrived), "precondition: he has arrived");
+            mobikUid = RuleComponent.MobikUid!.Value;
+        });
+
+        void TakeUplink() => Server.System<TriggerSystem>().Trigger(RuleComponent.UplinkUid!.Value, _defenderUid, key: "win");
+        void KillMobik() => Kill(mobikUid);
+
+        await Server.WaitPost(uplinkFirst ? TakeUplink : KillMobik);
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RuleComponent.EndlessVoteRunning, Is.False, "the vote should wait until both are gone");
+            Assert.That(_scenario.Comp.WinType, Is.Not.EqualTo(ScenarioWinType.Objective), "the round should not end before both are gone");
+        });
+
+        await Server.WaitPost(uplinkFirst ? KillMobik : TakeUplink);
+        await Pair.RunTicksSync(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RuleComponent.EndlessVoteRunning, Is.True, "both gone, the vote on endless mode should open");
+
+            // Not left running for whatever comes after.
+            foreach (var vote in Server.ResolveDependency<Content.Server.Voting.Managers.IVoteManager>().ActiveVotes.ToList())
+                vote.Cancel();
+        });
+    }
 }

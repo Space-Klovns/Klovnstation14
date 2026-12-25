@@ -111,6 +111,20 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Puts everything a device releases into the air around it: gas into <paramref name="air"/>, and fluid onto the
+    ///         tile through <see cref="ReleaseToTile"/> unless that air can hold it (a gas tank's, say).
+    /// </summary>
+    /// <param name="air">The air to release into, or null with none, where only the fluid stays.</param>
+    public void MergeIntoAir(EntityUid deviceUid, GasMixture? air, GasMixture released)
+    {
+        if (air is not { FluidCapable: true })
+            ReleaseToTile(deviceUid, released);
+
+        if (air != null)
+            _atmosphereSystem.Merge(air, released);
+    }
+
+    /// <summary>
     ///     Spills a pipe's share of its nets' fluid where it stood, on the next update, when damage destroys it outright.
     ///         Its nets remove the same share from themselves when they drop its nodes. Breaking it (a lesser blow) leaks
     ///         that share through <c>AtmosUnsafeUnanchorSystem.LeakGas</c> instead. Only destruction spills: a pipe

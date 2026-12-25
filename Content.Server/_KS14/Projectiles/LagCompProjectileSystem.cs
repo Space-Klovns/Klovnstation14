@@ -1,6 +1,7 @@
 using Content.Shared.Movement.Components;
 using Content.Server.Movement.Components;
 using Content.Server.Movement.Systems;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared._KS14.RayCollision;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Projectiles;
@@ -51,6 +52,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default;
     [Dependency] private EntityQuery<LagCompensationGhostComponent> _ghostQuery = default;
+    [Dependency] private EntityQuery<EmbeddableProjectileComponent> _embeddableQuery = default;
 
     private const string GhostFixtureId = "lag-compensation-ghost";
 
@@ -65,6 +67,13 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
 
     // Safety net in case a ghost is somehow never resolved by a collision or projectile cleanup.
     private const float GhostLifetime = 7f;
+
+    /// <summary>
+    /// Used in place of the shooter's ping, when set: for integration tests, whose channels report a ping of zero, to
+    /// take a real shot through the whole path.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan? LagDurationOverride;
 
     public override void Initialize()
     {
@@ -105,7 +114,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         // out at or below zero for ordinary connections, which silently disabled compensation entirely.
         // Ping is the same (server-trusted, if coarse) estimate LagCompensationSystem's own melee/hitscan
         // rewind already relies on for exactly this reason.
-        var lagDuration = TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
+        var lagDuration = LagDurationOverride ?? TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
         if (lagDuration > LagCompensationSystem.BufferTime)
             lagDuration = LagCompensationSystem.BufferTime;
 
@@ -137,6 +146,8 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         var projectileOrigin = _transform.GetMapCoordinates(projectileTransformComponent);
         if (projectileOrigin.MapId == MapId.Nullspace)
             return;
+
+        EnsureComp<LagCompensatingProjectileComponent>(projectileUid).LagDuration = lagDuration;
 
         // How far the target could plausibly have moved during the lag window - not how far the projectile
         // could have flown, since that's what actually determines how far a dodge could have carried them.
@@ -419,6 +430,13 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
             args.Cancelled = true;
     }
 
+    [SubscribeLocalEvent]
+    private void OnGetShotLag(Entity<LagCompensatingProjectileComponent> projectile, ref KsGetShotLagEvent args)
+    {
+        if (projectile.Comp.LagDuration > args.Lag)
+            args.Lag = projectile.Comp.LagDuration;
+    }
+
     /// <summary>
     /// The ghost caught the projectile: resolve this candidate (win or lose) and, if it wins, redirect
     /// the hit onto the real target.
@@ -449,7 +467,26 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         if (TerminatingOrDeleted(targetUid) || TerminatingOrDeleted(projectileUid) || !CanReallyCollide(projectileUid, targetUid))
             return;
 
+        MoveFromGhostToTarget(projectileUid, ghost.Owner, targetUid);
         HitRealTarget(projectileUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Brings what embeds along to the real target, to where on it it touched the ghost: it stays where it is when it
+    ///         hits, and the ghost trails the target by the lag, so it hung in the air beside whoever was running.
+    /// </summary>
+    private void MoveFromGhostToTarget(EntityUid projectileUid, EntityUid ghostUid, EntityUid targetUid)
+    {
+        if (!_embeddableQuery.HasComp(projectileUid))
+            return;
+
+        var ghostCoordinates = _transform.GetMapCoordinates(ghostUid);
+        var targetCoordinates = _transform.GetMapCoordinates(targetUid);
+        if (ghostCoordinates.MapId != targetCoordinates.MapId)
+            return;
+
+        _transform.SetWorldPosition(projectileUid,
+            _transform.GetWorldPosition(projectileUid) + targetCoordinates.Position - ghostCoordinates.Position);
     }
 
     /// <summary>
@@ -593,6 +630,21 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     private void OnProjectileShutdown(Entity<LagCompensatingProjectileComponent> projectile, ref ComponentShutdown args)
     {
         CleanupGhosts(projectile);
+    }
+
+    /// <summary>
+    /// The ghost is gone with its candidate unresolved (it despawned, or was deleted): the real target is hit as
+    /// itself again, or the round would go through it. <see cref="RemoveGhost"/> and <see cref="CleanupGhosts"/>
+    /// take the ghost off the projectile first, so there is nothing left to do for theirs.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnGhostShutdown(Entity<LagCompensationGhostComponent> ghost, ref ComponentShutdown args)
+    {
+        if (TryComp<LagCompensatingProjectileComponent>(ghost.Comp.Projectile, out var projectileComponent) &&
+            projectileComponent.Ghosts.Remove(ghost.Owner))
+        {
+            projectileComponent.IgnoredRealTargets.Remove(ghost.Comp.Target);
+        }
     }
 
     /// <summary>

@@ -186,12 +186,18 @@ public sealed partial class KsCrewVehicleSmashSystem : EntitySystem
 
     /// <summary>
     ///     How fast the hull was going into <paramref name="otherUid"/>: along the contact's normal, or failing one, the
-    ///         line between them.
+    ///         line between them. Zero for a hull moving away from it.
     /// </summary>
     private float ImpactSpeed(EntityUid hullUid, Vector2 velocity, EntityUid otherUid, StartCollideEvent args)
     {
         if (args.PointCount > 0 && args.WorldNormal.LengthSquared() > 0.0001f)
-            return MathF.Abs(Vector2.Dot(velocity, args.WorldNormal));
+        {
+            // The normal points from fixture A to B, and ours may be either. Out of the hull is toward the contact, not
+            //      toward the middle of what was hit, which for something large may lie to the side.
+            var outward = args.WorldPoints[0] - _transformSystem.GetWorldPosition(hullUid);
+            var normal = Vector2.Dot(args.WorldNormal, outward) < 0f ? -args.WorldNormal : args.WorldNormal;
+            return MathF.Max(0f, Vector2.Dot(velocity, normal));
+        }
 
         var away = _transformSystem.GetWorldPosition(otherUid) - _transformSystem.GetWorldPosition(hullUid);
         return away.LengthSquared() < 0.0001f ? 0f : MathF.Max(0f, Vector2.Dot(velocity, Vector2.Normalize(away)));

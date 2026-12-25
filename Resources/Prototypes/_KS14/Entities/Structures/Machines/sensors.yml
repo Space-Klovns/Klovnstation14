@@ -16,11 +16,10 @@
   - type: Physics
     bodyType: Static
   - type: Sprite
-    # TODO KS14: real art
-    sprite: Structures/Machines/rndpointsource.rsi
+    sprite: _KS14/Structures/Machines/sensor_dish.rsi
     drawdepth: Overdoors
     layers:
-    - state: rndpointsource
+    - state: dish
   - type: Appearance
 
 # Shared shell for the five sensor/emitter machine boards below. Each child only adds its

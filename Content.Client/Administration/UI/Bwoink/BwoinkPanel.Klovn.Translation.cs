@@ -1,3 +1,4 @@
+using Content.Client._KS14.Tgui.TextSelection;
 using Content.Client._KS14.Translation;
 using Content.Shared._KS14.Translation;
 using Content.Shared.Administration;
@@ -43,7 +44,7 @@ public sealed partial class BwoinkPanel
         formatted.PushTag(new MarkupNode(KsBwoinkTranslatedMarkerTag.TagName, new MarkupParameter(original), null), selfClosing: true);
         formatted.AddMarkupOrThrow(message.Text[..^escaped.Length]);
         formatted.AddText(replacement.Text);
-        TextOutput.SetMessage(line.Index, formatted, KsTranslationTags);
+        TextOutput.KsReplaceMessage(line.Index, formatted, KsTranslationTags);
         _ksTranslationLines[replacement.MessageId] = (line.Index, message, true);
         return true;
     }

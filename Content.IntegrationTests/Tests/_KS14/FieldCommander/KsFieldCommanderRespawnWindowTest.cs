@@ -291,4 +291,58 @@ public sealed class KsFieldCommanderRespawnWindowTest : GameTest
         await Server.WaitPost(() => ticker.EndGameRule(ruleUid));
         await Pair.RunTicksSync(3);
     }
+
+    /// <summary>
+    ///     A paused commander's next wave comes no nearer, so nor does the window before it: a ghost waiting for it goes
+    ///         on waiting, with no time to be told, and is told the new one on resuming.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), 0f)]
+    public async Task PausingHoldsTheWindowShut()
+    {
+        var serverRespawn = SEntMan.System<ServerGhostRespawnSystem>();
+        var clientRespawn = CEntMan.System<ClientGhostRespawnSystem>();
+        var ruleSystem = SEntMan.System<KsFieldCommanderRuleSystem>();
+        var ticker = SEntMan.System<GameTicker>();
+        await SpawnDeadDefender();
+
+        EntityUid ruleUid = default;
+        TimeSpan opensIn = default;
+        await Server.WaitPost(() =>
+        {
+            Assert.That(ticker.StartGameRule(_commanderRule, out ruleUid), Is.True);
+            var ruleComponent = SEntMan.GetComponent<KsFieldCommanderRuleComponent>(ruleUid);
+            ruleSystem.SetPhase((ruleUid, ruleComponent, SEntMan.GetComponent<GameRuleComponent>(ruleUid)), 2);
+            opensIn = ruleComponent.NextWaveTime - SEntMan.GetComponent<KsFieldCommanderRespawnWindowComponent>(ruleUid).Window - SGameTiming.CurTime;
+            Assert.That(opensIn, Is.GreaterThan(TimeSpan.Zero), "precondition: the window opens shortly");
+            ruleSystem.SetPaused((ruleUid, ruleComponent), true);
+        });
+
+        // Past when it would have opened.
+        await RunSeconds((float)opensIn.TotalSeconds + 1f);
+        await Server.WaitAssertion(() =>
+        {
+            var gate = serverRespawn.GetGate(ServerSession!);
+            Assert.That(gate, Is.Not.Null, "the window opened while the commander was paused");
+            Assert.That(gate!.Value.OpensAt, Is.Null, "there is no telling when a paused window opens");
+        });
+        await Client.WaitAssertion(() => Assert.That(clientRespawn.LocalGate is { OpensAt: null }, Is.True,
+            "the ghost should be told it is refused, with no time to give"));
+
+        TimeSpan windowOpens = default;
+        await Server.WaitPost(() =>
+        {
+            var ruleComponent = SEntMan.GetComponent<KsFieldCommanderRuleComponent>(ruleUid);
+            ruleSystem.SetPaused((ruleUid, ruleComponent), false);
+            windowOpens = ruleComponent.NextWaveTime - SEntMan.GetComponent<KsFieldCommanderRespawnWindowComponent>(ruleUid).Window;
+        });
+        await Pair.RunTicksSync(3);
+        await Client.WaitAssertion(() => Assert.That(clientRespawn.LocalGate?.OpensAt, Is.EqualTo(windowOpens),
+            "resumed, the ghost should be told when the window opens now"));
+
+        await Server.WaitPost(() => ticker.EndGameRule(ruleUid));
+        await Pair.RunTicksSync(3);
+    }
 }

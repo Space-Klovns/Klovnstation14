@@ -69,9 +69,13 @@ public sealed partial class LastRolledAntagManager : IPostInjectInit
             return;
 
         var lastRolledTimespan = await _dbManager.GetLastTimeAntagRolled(userId);
+
+        // They left during the read, so nothing would take the entry out again.
+        token.ThrowIfCancellationRequested();
+
         _sawmill.Debug($"Successfully retrieved LastRolledAntag for {userId}; value: {lastRolledTimespan}");
 
-        _lastRolledData.Add(userId, lastRolledTimespan);
+        _lastRolledData[userId] = lastRolledTimespan;
     }
 
     public void ClientDisconnected(ICommonSession session)
@@ -168,6 +172,11 @@ public sealed partial class LastRolledAntagManager : IPostInjectInit
         {
             _sawmill.Warning($"Failed to save LastRolledAntag for {userId} due to a DB update exception.");
         }
+        catch (Exception exception)
+        {
+            // Whoever waits on this is shutting the server down, and must get on with it.
+            _sawmill.Error($"Failed to save LastRolledAntag for {userId}: {exception}");
+        }
     }
 
     /// <summary>
@@ -176,10 +185,11 @@ public sealed partial class LastRolledAntagManager : IPostInjectInit
     /// </summary>
     private async Task SaveAllAsync()
     {
-        // variable assign is to silence CS4014: "Because this call is not awaited, execution of the current method continues before the call is completed. Consider applying the await operator to the result of the call."
-        Task saveTask;
+        var saveTasks = new List<Task>(_lastRolledData.Count);
         foreach (var (userId, lastRolledTime) in _lastRolledData)
-            saveTask = SaveSessionAsync(userId, lastRolledTime);
+            saveTasks.Add(SaveSessionAsync(userId, lastRolledTime));
+
+        await Task.WhenAll(saveTasks);
     }
 
     /// <summary>

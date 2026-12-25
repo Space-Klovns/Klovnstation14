@@ -22,28 +22,6 @@ public enum MassDriverVisuals : byte
 }
 
 [Serializable, NetSerializable]
-public sealed class MassDriverComponentState : ComponentState
-{
-    public float MaxThrowSpeed;
-    public float MaxThrowDistance;
-    public float MinThrowSpeed;
-    public float MinThrowDistance;
-    public float CurrentThrowSpeed;
-    public float CurrentThrowDistance;
-    public MassDriverMode CurrentMassDriverMode = MassDriverMode.Auto;
-    public NetEntity? Console = null;
-    public bool Hacked;
-}
-
-[Serializable, NetSerializable]
-public sealed class MassDriverUpdateUIMessage : BoundUserInterfaceMessage
-{
-    public MassDriverComponentState State;
-
-    public MassDriverUpdateUIMessage(MassDriverComponentState state) => State = state;
-}
-
-[Serializable, NetSerializable]
 public sealed class MassDriverModeMessage : BoundUserInterfaceMessage
 {
     public MassDriverMode Mode;

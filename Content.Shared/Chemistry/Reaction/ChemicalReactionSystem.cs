@@ -119,6 +119,14 @@ namespace Content.Shared.Chemistry.Reaction
                 return false;
             }
 
+            // KS14 start: inhibitors
+            if (KsIsInhibited(solution, reaction))
+            {
+                lowestUnitReactions = FixedPoint2.Zero;
+                return false;
+            }
+            // KS14 end
+
             var attempt = new ReactionAttemptEvent(reaction, soln);
             RaiseLocalEvent(soln, ref attempt);
             if (attempt.Cancelled)

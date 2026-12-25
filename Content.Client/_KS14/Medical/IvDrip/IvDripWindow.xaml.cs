@@ -40,6 +40,17 @@ public sealed partial class IvDripWindow : FancyWindow
     private string _lastIntervalText = string.Empty;
 
     /// <summary>
+    ///     The settings the controls show, or null if they must be written whatever the next state holds: at first, and
+    ///         after a submit, as one the server clamped can come back as the setting it already was.
+    /// </summary>
+    /// <remarks>
+    ///     A state arrives with every injection. Writing the controls each time would take away what is being typed or
+    ///         dragged.
+    /// </remarks>
+    private FixedPoint2? _shownAmount;
+    private TimeSpan? _shownInterval;
+
+    /// <summary>
     ///     The interval bounds from the last state, which a typed interval is clamped to before it is rounded:
     ///         rounding anything near <see cref="TimeSpan.MaxValue"/> overflows.
     /// </summary>
@@ -50,8 +61,8 @@ public sealed partial class IvDripWindow : FancyWindow
     {
         RobustXamlLoader.Load(this);
         EnabledCheckBox.OnToggled += args => OnEnabledChanged?.Invoke(args.Pressed);
-        AmountSlider.OnReleased += _ => OnAmountChanged?.Invoke(FixedPoint2.New(AmountSlider.Value));
-        IntervalSlider.OnReleased += _ => OnIntervalChanged?.Invoke(IvDripSystem.RoundInterval(TimeSpan.FromSeconds(IntervalSlider.Value)));
+        AmountSlider.OnReleased += _ => SendAmount(FixedPoint2.New(AmountSlider.Value));
+        IntervalSlider.OnReleased += _ => SendInterval(IvDripSystem.RoundInterval(TimeSpan.FromSeconds(IntervalSlider.Value)));
         AmountInput.OnTextEntered += args => SubmitAmount(args.Text);
         AmountInput.OnFocusExit += args => SubmitAmount(args.Text);
         IntervalInput.OnTextEntered += args => SubmitInterval(args.Text);
@@ -59,7 +70,7 @@ public sealed partial class IvDripWindow : FancyWindow
     }
 
     /// <summary>
-    ///     Redraws the whole window from a server-pushed state.
+    ///     Shows a server-pushed state, leaving alone the controls of any setting that hasn't changed.
     /// </summary>
     public void UpdateState(IvDripBoundUserInterfaceState state)
     {
@@ -73,10 +84,8 @@ public sealed partial class IvDripWindow : FancyWindow
         AmountInput.Editable = state.CanSetInjectionAmount;
         AmountSlider.MinValue = (float)state.MinimumInjectionAmount;
         AmountSlider.MaxValue = (float)state.MaximumInjectionAmount;
-        AmountSlider.SetValueWithoutEvent((float)state.InjectionAmount);
-        _lastAmountText = ((float)state.InjectionAmount).ToString("F2", CultureInfo.InvariantCulture);
-        AmountInput.Text = _lastAmountText;
-        AmountLabel.Text = Loc.GetString("iv-drip-window-amount", ("amount", state.InjectionAmount));
+        if (_shownAmount != state.InjectionAmount)
+            ShowAmount(state.InjectionAmount);
 
         IntervalSlider.Disabled = !state.CanSetInjectionInterval;
         IntervalInput.Editable = state.CanSetInjectionInterval;
@@ -86,10 +95,38 @@ public sealed partial class IvDripWindow : FancyWindow
         // The slider and the text box count in seconds.
         IntervalSlider.MinValue = (float)state.MinimumInjectionInterval.TotalSeconds;
         IntervalSlider.MaxValue = (float)state.MaximumInjectionInterval.TotalSeconds;
-        IntervalSlider.SetValueWithoutEvent((float)state.InjectionInterval.TotalSeconds);
-        _lastIntervalText = state.InjectionInterval.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture);
+        if (_shownInterval != state.InjectionInterval)
+            ShowInterval(state.InjectionInterval);
+    }
+
+    private void ShowAmount(FixedPoint2 amount)
+    {
+        _shownAmount = amount;
+        AmountSlider.SetValueWithoutEvent((float)amount);
+        _lastAmountText = ((float)amount).ToString("F2", CultureInfo.InvariantCulture);
+        AmountInput.Text = _lastAmountText;
+        AmountLabel.Text = Loc.GetString("iv-drip-window-amount", ("amount", amount));
+    }
+
+    private void ShowInterval(TimeSpan interval)
+    {
+        _shownInterval = interval;
+        IntervalSlider.SetValueWithoutEvent((float)interval.TotalSeconds);
+        _lastIntervalText = interval.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture);
         IntervalInput.Text = _lastIntervalText;
         IntervalLabel.Text = Loc.GetString("iv-drip-window-rate", ("interval", _lastIntervalText));
+    }
+
+    private void SendAmount(FixedPoint2 amount)
+    {
+        _shownAmount = null;
+        OnAmountChanged?.Invoke(amount);
+    }
+
+    private void SendInterval(TimeSpan interval)
+    {
+        _shownInterval = null;
+        OnIntervalChanged?.Invoke(interval);
     }
 
     private void SubmitAmount(string text)
@@ -98,7 +135,9 @@ public sealed partial class IvDripWindow : FancyWindow
             return;
 
         if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
-            OnAmountChanged?.Invoke(FixedPoint2.New(amount));
+            SendAmount(FixedPoint2.New(amount));
+        else
+            AmountInput.Text = _lastAmountText; // Not a number: back to the setting, as no state rewrites it.
     }
 
     private void SubmitInterval(string text)
@@ -107,11 +146,14 @@ public sealed partial class IvDripWindow : FancyWindow
             return;
 
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) || !double.IsFinite(seconds))
+        {
+            IntervalInput.Text = _lastIntervalText;
             return;
+        }
 
         // Clamped in seconds, which a typed number can't overflow, then rounded as the server rounds it, so that the
         //      value sent up matches the one that comes back.
         seconds = Math.Min(Math.Max(seconds, _minimumInterval.TotalSeconds), _maximumInterval.TotalSeconds);
-        OnIntervalChanged?.Invoke(IvDripSystem.RoundInterval(TimeSpan.FromSeconds(seconds)));
+        SendInterval(IvDripSystem.RoundInterval(TimeSpan.FromSeconds(seconds)));
     }
 }

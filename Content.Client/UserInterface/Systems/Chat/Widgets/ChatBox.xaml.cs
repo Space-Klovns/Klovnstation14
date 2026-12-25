@@ -1,3 +1,4 @@
+using Content.Client._KS14.Tgui.TextSelection; // KS14
 using Content.Client.UserInterface.Systems.Chat.Controls;
 using Content.Shared.Chat;
 using Content.Shared.Input;
@@ -122,11 +123,7 @@ public partial class ChatBox : UIWidget
 
     public void AddLine(string message, Color color)
     {
-        var formatted = new FormattedMessage(3);
-        formatted.PushColor(color);
-        formatted.AddMarkupOrThrow(KsSized(message) /* KS14: tgui font size */);
-        formatted.Pop();
-        Contents.AddMessage(formatted, tagsAllowed: null);
+        Contents.AddMessage(KsBuildLine(message, color) /* KS14: tgui font size */, tagsAllowed: null);
     }
 
     // KS14: re-render only the one already-rendered line for History[historyIndex] in place, instead of a
@@ -159,11 +156,7 @@ public partial class ChatBox : UIWidget
             return; // mapping desynced somehow; the next full Repopulate reconciles it
 
         var color = msg.MessageColorOverride ?? msg.Channel.TextColor();
-        var formatted = new FormattedMessage(3);
-        formatted.PushColor(color);
-        formatted.AddMarkupOrThrow(KsSized(msg.WrappedMessage) /* KS14: tgui font size */);
-        formatted.Pop();
-        Contents.SetMessage(entryIndex, formatted, tagsAllowed: null);
+        Contents.KsReplaceMessage/* KS14: was SetMessage, tells the text selection */(entryIndex, KsBuildLine(msg.WrappedMessage, color) /* KS14: tgui font size */, tagsAllowed: null);
     }
 
     public void Focus(ChatSelectChannel? channel = null)
@@ -262,6 +255,10 @@ public partial class ChatBox : UIWidget
 
         if (!disposing) return;
         _controller.UnregisterChat(this);
+        // KS14 start: or a disposed box still gets every message, and throws on adding it
+        _controller.MessageAdded -= OnMessageAdded;
+        _controller.HighlightsUpdated -= OnHighlightsUpdated;
+        // KS14 end
         ChatInput.Input.OnTextEntered -= OnTextEntered;
         ChatInput.Input.OnKeyBindDown -= OnInputKeyBindDown;
         ChatInput.Input.OnTextChanged -= OnTextChanged;

@@ -376,6 +376,46 @@ public sealed class KsFiremanCarryTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Anything that takes the carried off the carrier's back ends the carry for both, as a teleport or a third
+    ///         person buckling them to a bed.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task MovingThemOffTheCarrierEndsTheCarry(bool buckle)
+    {
+        var (carrierUid, victimUid) = await SetUp(grab: false, prone: true, pull: false);
+        await Lift(carrierUid, victimUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var carrierTransform = SEntMan.GetComponent<TransformComponent>(carrierUid);
+            var elsewhere = carrierTransform.Coordinates.Offset(new System.Numerics.Vector2(1f, 0f));
+            if (buckle)
+            {
+                var bedUid = SEntMan.SpawnAttachedTo(Bed, elsewhere);
+                Assert.That(SEntMan.System<SharedBuckleSystem>().TryBuckle(victimUid, carrierUid, bedUid),
+                    "This test needs the carried buckled.");
+            }
+            else
+            {
+                SEntMan.System<SharedTransformSystem>().SetCoordinates(victimUid, elsewhere);
+            }
+        });
+
+        await Pair.RunTicksSync(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victimUid), Is.False, "Someone moved elsewhere must not be carried still.");
+            Assert.That(SEntMan.HasComponent<KsCarryingComponent>(carrierUid), Is.False);
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(victimUid).CanCollide, "Someone no longer carried must collide again.");
+            Assert.That(SEntMan.System<SharedBuckleSystem>().IsBuckled(victimUid), Is.EqualTo(buckle), "Ending the carry must leave them where they were put.");
+            Assert.That(SEntMan.System<SharedHandsSystem>().EnumerateHeld(carrierUid).Any(held => SEntMan.HasComponent<VirtualItemComponent>(held)),
+                Is.False, "The carrier's hands must be free.");
+        });
+    }
+
     [Test]
     public async Task WrigglingFreeTakesTime()
     {

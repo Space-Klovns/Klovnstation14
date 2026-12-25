@@ -141,10 +141,8 @@ public sealed partial class KsEntryPoint : GameShared
                 continue;
             }
 
-            // technically could set basestream.position to 0 and DiscardBufferedData() on the reader. However DiscardBufferedData is out of sandbox.
-            //      So, instead make a new StreamReader and seek to origin
-            // TODO LCDC ENGINE: add DiscardBufferedData to sandbox
-
+            // TODO SANDBOX: rewind tempReader with Seek and DiscardBufferedData() instead of making a second reader. The
+            //      sandbox lists DiscardBufferedData() under StreamWriter, not StreamReader (engine Sandbox.yml).
             var longTermReader = new StreamReader(tempReader.BaseStream, EncodingHelpers.UTF8);
             longTermReader.BaseStream.Seek(0, SeekOrigin.Begin); // reset to origin
 

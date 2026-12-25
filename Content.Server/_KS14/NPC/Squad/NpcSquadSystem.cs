@@ -143,6 +143,38 @@ public sealed partial class NpcSquadSystem : EntitySystem
         return true;
     }
 
+    /// <summary>
+    ///     Puts NPCs that belong together in one squad now, wherever they stand, rather than leaving each to find the
+    ///         others once it sees them: for those that arrive as a team. The first that can lead leads. Those already
+    ///         in a squad, or past its leader's <see cref="NpcSquadMemberComponent.MaxSquadSize"/>, are left as they are,
+    ///         as are all of them if none can lead.
+    /// </summary>
+    public void FormSquad(IReadOnlyList<EntityUid> memberUids)
+    {
+        EntityUid? squadUid = null;
+        foreach (var memberUid in memberUids)
+        {
+            if (!TryGetUnsquadded(memberUid, out var memberEntity) || !memberEntity.Value.Comp.CanLead)
+                continue;
+
+            FoundSquad(memberEntity.Value);
+            squadUid = memberEntity.Value.Comp.Squad;
+            break;
+        }
+
+        if (!_squadQuery.TryComp(squadUid, out var squadComponent))
+            return;
+
+        foreach (var memberUid in memberUids)
+        {
+            if (squadComponent.Members.Count >= GetMaxSize(squadComponent))
+                return;
+
+            if (TryGetUnsquadded(memberUid, out var memberEntity))
+                AddToSquad(memberEntity.Value, squadUid.Value);
+        }
+    }
+
     public bool IsLeader(EntityUid memberUid)
     {
         return TryGetSquad(memberUid, out var squadEntity) && squadEntity.Value.Comp.Leader == memberUid;
@@ -402,6 +434,9 @@ public sealed partial class NpcSquadSystem : EntitySystem
     private void OnSquadShutdown(Entity<NpcSquadComponent> entity, ref ComponentShutdown args)
     {
         UnlinkAllMembers(entity);
+
+        var ev = new NpcSquadDisbandedEvent(entity.Owner);
+        RaiseLocalEvent(ref ev);
     }
 
     /// <summary>
@@ -432,6 +467,19 @@ public sealed partial class NpcSquadSystem : EntitySystem
         return !TerminatingOrDeleted(uid) &&
             _htnQuery.HasComp(uid) &&
             _mobStateSystem.IsAlive(uid);
+    }
+
+    /// <summary>
+    ///     <paramref name="uid"/>, if it should be in a squad and is in none.
+    /// </summary>
+    private bool TryGetUnsquadded(EntityUid uid, [NotNullWhen(true)] out Entity<NpcSquadMemberComponent>? memberEntity)
+    {
+        memberEntity = null;
+        if (!_squadMemberQuery.TryComp(uid, out var squadMemberComponent) || squadMemberComponent.Squad is not null || !IsEligible(uid))
+            return false;
+
+        memberEntity = (uid, squadMemberComponent);
+        return true;
     }
 
     /// <summary>

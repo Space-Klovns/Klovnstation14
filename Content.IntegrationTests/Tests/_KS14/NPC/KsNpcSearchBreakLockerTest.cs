@@ -6,6 +6,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Shared._KS14.NPC;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Server.NPC.HTN;
 using Content.Shared.Storage.EntitySystems;
@@ -183,6 +184,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
         var timing = Server.ResolveDependency<IGameTiming>();
         var containerSystem = entManager.System<SharedContainerSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default, hostileUid = default, lockerUid = default;
         var members = new System.Collections.Generic.List<EntityUid>();
@@ -265,7 +267,7 @@ public sealed class KsNpcSearchBreakLockerTest : GameTest
                 log.Append($"+{tick}: hunt={hunt?.Phase} locker={(entManager.Deleted(lockerUid) ? "gone" : entManager.System<SharedEntityStorageSystem>().IsOpen(lockerUid) ? "open" : "shut")} hostileIn={containerSystem.TryGetContainingContainer(hostileUid, out var hostileContainer) && hostileContainer.Owner == lockerUid}");
                 foreach (var memberUid in members)
                 {
-                    var order = tacticsSystem.TryGetOrder(memberUid, out var memberOrder) ? memberOrder.Kind.ToString() : "-";
+                    var order = orderSystem.TryGetOrder(memberUid, out var memberOrder) ? memberOrder.Kind.ToString() : "-";
                     log.Append($" [{order} {entManager.GetComponent<TransformComponent>(memberUid).LocalPosition}]");
                 }
 

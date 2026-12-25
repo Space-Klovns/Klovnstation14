@@ -141,12 +141,14 @@ public sealed partial class KsMappingVisibilityUIController : UIController
         window.Light.Pressed = _lightManager.Enabled;
         window.Fov.Pressed = _eyeManager.CurrentEye.DrawFov;
         window.Shadows.Pressed = _lightManager.DrawShadows;
-        window.Markers.Pressed = _entitySystemManager.GetEntitySystem<MarkerSystem>().MarkersVisible;
+        // Pipe spawners are markers too, and either toggle being on shows markers.
+        var markersVisible = _entitySystemManager.GetEntitySystem<MarkerSystem>().MarkersVisible;
+        window.Markers.Pressed = markersVisible;
+        window.PipeSpawners.Pressed = markersVisible;
         window.SubFloor.Pressed = _entitySystemManager.GetEntitySystem<SubFloorHideSystem>().ShowAll;
 
         // Nothing is hidden by this window while it is closed.
         window.Entities.Pressed = true;
-        window.PipeSpawners.Pressed = true;
         window.Walls.Pressed = true;
         window.Airlocks.Pressed = true;
         window.Decals.Pressed = true;

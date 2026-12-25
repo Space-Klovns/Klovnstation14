@@ -115,15 +115,15 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPlayerShotProjectile(ref PlayerShotProjectileEvent args)
     {
-        if (_scopeUser is not { } user)
+        if (_scopeUser is { } user && _scopeSpawns.Contains(args.Projectile))
+        {
+            FlagPredicted(args.Projectile, user);
             return;
+        }
 
-        // An entity that already existed (an arrow): the user's client shot its networked copy, predicting it as it
-        //      predicts every networked projectile it is the shooter of.
-        if (!_scopeSpawns.Contains(args.Projectile))
-            return;
-
-        FlagPredicted(args.Projectile, user);
+        // One that already existed (an arrow): the user's client shot its networked copy, predicting it as it predicts
+        //      every networked projectile it is the shooter of. Or, with no scope open, one only the server shot.
+        SetNetworkedShotUser(args.Projectile, _scopeUser);
     }
 
     /// <summary>
@@ -230,6 +230,14 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         client keeps its own.
     /// </summary>
     protected abstract void KeepForUser(EntityUid uid, EntityUid user);
+
+    /// <summary>
+    ///     Records whose client shot the networked copy of <paramref name="uid"/> itself; null for nobody's, which a later
+    ///         shot of the same projectile can be. Does nothing on a client.
+    /// </summary>
+    protected virtual void SetNetworkedShotUser(EntityUid uid, EntityUid? user)
+    {
+    }
 
     /// <summary>
     ///     Marks the server's copy, so the user's client hides it.

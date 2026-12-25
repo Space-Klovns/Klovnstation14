@@ -1,4 +1,4 @@
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -15,7 +15,7 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Orders;
 public sealed partial class RotateToOrderFacingOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private RotateToFaceSystem _rotateToFaceSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -30,7 +30,7 @@ public sealed partial class RotateToOrderFacingOperator : HTNOperator
         var ownerUid = blackboard.GetOwner();
 
         if (!blackboard.TryGetValue<int>(IdKey, out var plannedId, _entityManager) ||
-            !_npcSquadTacticsSystem.TryGetCurrentOrder(ownerUid, plannedId, out var order) ||
+            !_npcSquadOrderSystem.TryGetCurrentOrder(ownerUid, plannedId, out var order) ||
             !blackboard.TryGetValue<float>(RotateSpeedKey, out var rotateSpeed, _entityManager))
             return HTNOperatorStatus.Failed;
 

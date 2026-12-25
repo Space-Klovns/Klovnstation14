@@ -228,7 +228,8 @@ public sealed partial class DungeonSystem : SharedDungeonSystem
         MapGridComponent grid,
         Vector2i position,
         int seed,
-        bool timeSlice = true /* KS14: added, golden tests run the whole job without slices so its shared-random draws do not interleave with ticks */)
+        bool timeSlice = true /* KS14: added, golden tests run the whole job without slices so its shared-random draws do not interleave with ticks */,
+        bool splitWhenDone = true /* KS14: added, a raid's facility must stay one grid */)
     {
         var cancelToken = new CancellationTokenSource();
         var job = new DungeonJob.DungeonJob(
@@ -253,6 +254,7 @@ public sealed partial class DungeonSystem : SharedDungeonSystem
             cancelToken.Token);
 
         job.TimeSlice = timeSlice; // KS14
+        job.SplitWhenDone = splitWhenDone; // KS14
         _dungeonJobs.Add(job, cancelToken);
         _dungeonJobQueue.EnqueueJob(job);
 

@@ -101,18 +101,7 @@ public sealed partial class KsRaidHazardSystem
                 totalWeight += GetTurretSiteWeight(settings, site);
             }
 
-            var roll = (float) random.NextDouble() * totalWeight;
-            var picked = sites.Count - 1;
-            for (var siteIndex = 0; siteIndex < sites.Count; siteIndex++)
-            {
-                roll -= GetTurretSiteWeight(settings, sites[siteIndex]);
-                if (roll < 0f)
-                {
-                    picked = siteIndex;
-                    break;
-                }
-            }
-
+            var picked = KsRaidRandom.PickWeightedIndex(sites, site => GetTurretSiteWeight(settings, site), totalWeight, random.NextDouble());
             var chosen = sites[picked];
             sites.RemoveAt(picked);
 

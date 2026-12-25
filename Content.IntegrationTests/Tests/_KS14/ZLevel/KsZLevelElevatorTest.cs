@@ -20,7 +20,7 @@ namespace Content.IntegrationTests.Tests._KS14.ZLevel;
 ///     Elevators: that they move, that they stop where they were called, that they clear the shaft, and -
 ///         most of all - that they do not clear anything else.
 /// </summary>
-public sealed class KsZLevelElevatorTest : GameTest
+public sealed partial class KsZLevelElevatorTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 

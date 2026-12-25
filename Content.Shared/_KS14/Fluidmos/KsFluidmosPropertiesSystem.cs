@@ -41,6 +41,11 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
     /// </summary>
     private HashSet<ProtoId<ReagentPrototype>> _pairedReagents = new();
 
+    /// <summary>
+    ///     Bumped by every rebuild, so that whatever was worked out from the properties can tell it is stale.
+    /// </summary>
+    public int Version { get; private set; }
+
     public override void Initialize()
     {
         base.Initialize();
@@ -121,6 +126,7 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
 
         _properties = properties;
         ByGas = byGas;
+        Version++;
     }
 
     /// <summary>

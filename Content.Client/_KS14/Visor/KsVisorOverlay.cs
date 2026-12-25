@@ -122,8 +122,7 @@ public sealed partial class KsVisorOverlay : Overlay
         {
             var drop = _simulation.Drops[i];
             _dropPositions[i] = drop.Position;
-            // TODO ENGINE: three arrays, two values from 0 to 1 sharing each y, only because the engine keeps built-in
-            //      uniform locations in an sbyte; see the top of visor_rain.swsl.
+            // Three arrays, two values from 0 to 1 sharing each y; see the top of visor_rain.swsl.
             _dropSizes[i] = new Vector2(KsVisorSimulation.GetDrawnRadius(drop),
                 KsVisorSimulation.Pack(KsVisorSimulation.GetAlpha(drop), KsVisorSimulation.GetGathered(drop)));
             _dropTrails[i] = new Vector2(drop.Trail, KsVisorSimulation.Pack(drop.Melt, drop.Seed));

@@ -241,6 +241,31 @@ public sealed class KsTtsPreviewTests : GameTest
         await RunUntilPlayable(voice);
     }
 
+    /// <summary>
+    ///     One voice the endpoint can't say must not keep the others from being baked, even after an outage long enough
+    ///         that every voice has failed once.
+    /// </summary>
+    [Test]
+    public async Task OneFailingVoiceDoesNotBlockTheOthers()
+    {
+        ServerPreviews.RetryDelay = TimeSpan.FromMilliseconds(20);
+        var voices = SelectableVoices();
+        Assert.That(voices, Has.Count.GreaterThan(1));
+
+        _endpoint.Failing = true;
+        await OverrideCVar(Side.Server, KsCCVars.TtsEnabled, true);
+        await RunUntil(() => _endpoint.RequestsFor(_previewText).Count > voices.Count + 1,
+            "the dead endpoint was tried more often than there are voices");
+
+        _endpoint.FailingVoice = voices[0].Voice;
+        _endpoint.Failing = false;
+
+        await RunUntil(() => ServerPreviews.Previews.Count == voices.Count - 1,
+            "every voice but the one the endpoint can't say gets a preview");
+
+        Assert.That(ServerPreviews.Previews.ContainsKey(voices[0].ID), Is.False);
+    }
+
     [Test]
     public async Task ReloadDropsAndRebakesChangedVoices()
     {

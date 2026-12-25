@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using System.Numerics;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Shared._KS14.NPC;
@@ -24,30 +25,25 @@ public sealed partial class NpcSquadTacticsSystem
     ///         break: a charge on it if anyone has one, else up to it and fire at it from where nothing else is in the way.
     ///         Returns whether it is one, and the orders are given; otherwise it is to be opened as any other.
     /// </summary>
-    private bool TryOrderLockerBreak(EntityUid memberUid,
-        EntityUid issuerUid,
-        NpcHunt hunt,
-        NpcHuntSearchPoint point,
-        NpcSquadTacticsSettings settings,
-        TimeSpan now)
+    private bool TryOrderLockerBreak(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt, NpcHuntSearchPoint point)
     {
         if (point.Kind != NpcSearchPointKind.Locker ||
             point.StorageUid is not { } lockerUid ||
             !_entityStorageQuery.TryComp(lockerUid, out var storageComponent) ||
             storageComponent.Open ||
-            !settings.SearchBreakLockers && !settings.SearchChargeLockers ||
-            !IsBelievedIn(hunt, lockerUid) ||
-            CanAnyoneOpen(lockerUid))
+            !group.Settings.SearchBreakLockers && !group.Settings.SearchChargeLockers ||
+            !IsBelievedIn(group, hunt, lockerUid) ||
+            CanAnyoneOpen(group, lockerUid))
             return false;
 
         // The search picks up again from here once it has gone off, or not.
-        if (settings.SearchChargeLockers && TryStartLockerBlast(hunt, lockerUid, now))
+        if (group.Settings.SearchChargeLockers && TryStartLockerBlast(group, hunt, lockerUid))
             return true;
 
-        if (!settings.SearchBreakLockers ||
+        if (!group.Settings.SearchBreakLockers ||
             !_gunSystem.TryGetGun(memberUid, out var gunEntity) ||
             GetAmmo(gunEntity.Owner).Count <= 0 ||
-            !IsWorthShootingOpen(lockerUid, settings))
+            !IsWorthShootingOpen(lockerUid, group.Settings))
             return false;
 
         // Where it stands, not on it: shot open, it is gone, and the order with it.
@@ -56,29 +52,29 @@ public sealed partial class NpcSquadTacticsSystem
         var lockerMapCoordinates = _transformSystem.GetMapCoordinates(lockerUid);
 
         var inRange = memberMapCoordinates.MapId == lockerMapCoordinates.MapId &&
-            (lockerMapCoordinates.Position - memberMapCoordinates.Position).Length() <= settings.SearchBreakLockerRange;
+            (lockerMapCoordinates.Position - memberMapCoordinates.Position).Length() <= group.Settings.SearchBreakLockerRange;
 
         if (inRange &&
             _npcLineOfFireSystem.TryGetFirstHit(memberMapCoordinates, lockerMapCoordinates, _npcLineOfFireSystem.GetShotMask(memberUid), out var hit) &&
             hit.HitEntity == lockerUid)
         {
             // Over combat, as for glass: one that can see the hostile once it is out has no business with lockers by then.
-            if (_givingPlanOrders)
+            if (_npcSquadOrderSystem.GivingPlanOrders)
             {
-                SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, OrderRange, lockerUid, now);
+                _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, lockerUid, group.Now);
             }
             else
             {
-                using var planOrders = GivePlanOrders();
-                SetOrder(memberUid, issuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, OrderRange, lockerUid, now);
+                using var planOrders = _npcSquadOrderSystem.GivePlanOrders();
+                _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.BreakBarrier, lockerCoordinates, Angle.Zero, NpcSquadOrderSystem.OrderRange, lockerUid, group.Now);
             }
 
             return true;
         }
 
         // Up to it first, as near as it would get to open it, but no nearer than it needs to be to shoot.
-        var approachRange = MathF.Max(LockerOrderRange, settings.SearchBreakLockerRange - 1f);
-        SetOrder(memberUid, issuerUid, NpcOrderKind.Search, lockerCoordinates, Angle.Zero, approachRange, null, now);
+        var approachRange = MathF.Max(LockerOrderRange, group.Settings.SearchBreakLockerRange - 1f);
+        _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Search, lockerCoordinates, Angle.Zero, approachRange, null, group.Now);
         return true;
     }
 
@@ -100,26 +96,26 @@ public sealed partial class NpcSquadTacticsSystem
     ///         off, as for a door (<see cref="RunCharge"/>), with the search on hold until then. Once per locker, and never on a
     ///         plan's own hunt, which has charge steps of its own and nothing that runs a blast on it.
     /// </summary>
-    private bool TryStartLockerBlast(NpcHunt hunt, EntityUid lockerUid, TimeSpan now)
+    private bool TryStartLockerBlast(NpcSquadGroup group, NpcHunt hunt, EntityUid lockerUid)
     {
         if (hunt.AllowCharges ||
             hunt.Blast != null ||
             hunt.ChargedLockers.Contains(lockerUid) ||
-            now < hunt.NextLockerChargeTry ||
-            !AnyoneHasACharge())
+            group.Now < hunt.NextLockerChargeTry ||
+            !AnyoneHasACharge(group))
             return false;
 
         // Looked for again in a moment, not every update: whoever has one may be too far off yet, or round a corner.
-        hunt.NextLockerChargeTry = now + hunt.Settings.LockerChargeRetry;
+        hunt.NextLockerChargeTry = group.Now + hunt.Settings.LockerChargeRetry;
 
         var plan = new NpcSquadPlan
         {
             TargetUid = hunt.TargetUid ?? EntityUid.Invalid,
-            StartedAt = now,
-            StepStartedAt = now,
+            StartedAt = group.Now,
+            StepStartedAt = group.Now,
             State = NpcSquadPlanState.Running,
             Hunt = hunt,
-            MemberCount = _members.Count,
+            MemberCount = group.Members.Count,
         };
 
         // A hunt with no room has no grid, and a charge goes by one: the locker's, for as long as the blast lasts.
@@ -127,7 +123,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (lentGrid)
             hunt.GridUid = Transform(lockerUid).GridUid;
 
-        plan.DoorCharge = FindLockerCharge(plan, lockerUid);
+        plan.DoorCharge = FindLockerCharge(group, plan, lockerUid);
 
         if (plan.DoorCharge == null)
         {
@@ -143,7 +139,7 @@ public sealed partial class NpcSquadTacticsSystem
         hunt.Blast = plan;
         hunt.BlastAction = NpcSquadAction.BlowDoor;
         hunt.BlastLockerUid = lockerUid;
-        SetPhase(hunt, NpcHuntPhase.Blast, now);
+        SetPhase(hunt, NpcHuntPhase.Blast, group.Now);
         return true;
     }
 
@@ -151,7 +147,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Who puts a charge on <paramref name="lockerUid"/>, and from where: the floor beside it nearest the walk of the first
     ///         member that has one that sticks to it. Not a locker where the blast would let the air out.
     /// </summary>
-    private NpcChargePick? FindLockerCharge(NpcSquadPlan plan, EntityUid lockerUid)
+    private NpcChargePick? FindLockerCharge(NpcSquadGroup group, NpcSquadPlan plan, EntityUid lockerUid)
     {
         var hunt = plan.Hunt!;
         var lockerTransform = Transform(lockerUid);
@@ -161,7 +157,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         var lockerTile = _mapSystem.TileIndicesFor(grid, lockerTransform.Coordinates);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (!_npcChargeSystem.TryGetCharge(memberUid, lockerUid, out _))
                 continue;
@@ -190,7 +186,7 @@ public sealed partial class NpcSquadTacticsSystem
                 IsDoor: true);
 
             // In the room with it, more than likely: anywhere out of the blast is as good to set it off from.
-            if (TryPickPlanter(plan, grid, site, routeLength: steps, out var pick, outsideRoom: false))
+            if (TryPickPlanter(group, plan, grid, site, routeLength: steps, out var pick, outsideRoom: false))
                 return pick;
         }
 
@@ -258,12 +254,12 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether a member saw the hunted hostile get into <paramref name="lockerUid"/>, or vanish beside it.
     /// </summary>
-    private bool IsBelievedIn(NpcHunt hunt, EntityUid lockerUid)
+    private bool IsBelievedIn(NpcSquadGroup group, NpcHunt hunt, EntityUid lockerUid)
     {
         if (hunt.TargetUid is not { } targetUid)
             return false;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) &&
                 contact.State is NpcContactState.Concealed or NpcContactState.Suspected &&
@@ -277,12 +273,12 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether a member believes the hunted hostile is in a locker, whichever: on a tile nobody walks onto, the locker's.
     /// </summary>
-    private bool IsBelievedInAnyLocker(NpcHunt hunt)
+    private bool IsBelievedInAnyLocker(NpcSquadGroup group, NpcHunt hunt)
     {
         if (hunt.TargetUid is not { } targetUid)
             return false;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_npcPerceptionSystem.TryGetContact(memberUid, targetUid, out var contact) &&
                 contact.State is NpcContactState.Concealed or NpcContactState.Suspected &&
@@ -293,9 +289,9 @@ public sealed partial class NpcSquadTacticsSystem
         return false;
     }
 
-    private bool CanAnyoneOpen(EntityUid lockerUid)
+    private bool CanAnyoneOpen(NpcSquadGroup group, EntityUid lockerUid)
     {
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_entityStorageSystem.CanOpen(memberUid, lockerUid, silent: true))
                 return true;
