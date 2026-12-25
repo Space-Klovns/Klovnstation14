@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Controls;
 using Content.IntegrationTests.Fixtures;
@@ -232,6 +233,35 @@ public sealed class KsTguiCardControlsTest : GameTest
 
             Assert.That(crop.SourceTexture, Is.SameAs(source));
             Assert.That(crop.SubRegion, Is.EqualTo(UIBox2.FromDimensions(2f, 3f, 3f, 4f)));
+        });
+    }
+
+    /// <summary>
+    ///     The engine sets the handle's modulate to the parents' combined one before a control draws, so a card in a faded
+    ///         window has to draw all its parts with it.
+    /// </summary>
+    [Test]
+    public async Task ImageButtonFadesWithItsParents()
+    {
+        KsTguiImageButton card = null;
+        await Client.WaitPost(() =>
+        {
+            card = new KsTguiImageButton { Text = "Name" };
+            Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.AddChild(card);
+        });
+        await Pair.RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var fade = Color.White.WithAlpha(0.25f);
+            var handle = new KsRecordingDrawingHandle(Matrix3x2.Identity) { Modulate = fade };
+            var draw = typeof(Control).GetMethod("Draw", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(DrawingHandleScreen)]);
+            draw.Invoke(card, [handle]);
+
+            Assert.That(handle.Drawn, Is.Not.Empty, "the border was not reached");
+            Assert.That(handle.Drawn.Select(drawn => drawn.Modulate), Is.All.EqualTo(fade), "a part of the card ignores the fade");
+            Assert.That(handle.Modulate, Is.EqualTo(fade), "the handle was not left as it was");
+            card.Orphan();
         });
     }
 }

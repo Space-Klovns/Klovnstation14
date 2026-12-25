@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.ZLevel;
 using Robust.Client.Graphics;
 using Robust.Shared.Graphics;
 using Robust.Shared.Map;
@@ -62,7 +63,15 @@ namespace Content.Client.Viewport
         {
             _viewport!.ClearColor = clearColor;
             _viewport.Eye = eye;
-            _viewport.Render();
+            KsZLevelRenderPass.ViewEye = _eye;
+            try
+            {
+                _viewport.Render();
+            }
+            finally
+            {
+                KsZLevelRenderPass.ViewEye = null;
+            }
         }
     }
 }

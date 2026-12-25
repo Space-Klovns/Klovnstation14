@@ -50,6 +50,9 @@ public sealed partial class KsLobbyViewSystem : KsSharedLobbyViewSystem
         if (_currentViewEntity is { } oldViewEntity)
             _eyeLerpingSystem.RemoveEye(oldViewEntity.Owner);
 
+        // Forgotten even with no view to replace it, or the same view coming back (unpaused, or back in PVS) looks unchanged.
+        _currentViewEntity = null;
+
         if (entity is not { } newViewEntity)
         {
             lobbyGui.KsSetCameraView(null);
