@@ -25,6 +25,11 @@ public sealed partial class TestPair
 
     private async Task ResetModifiedPreferences()
     {
+        // KS14 start: a test that stopped the server has no manager left to ask
+        if (_modifiedProfiles.Count == 0)
+            return;
+        // KS14 end
+
         var prefMan = Server.ResolveDependency<IServerPreferencesManager>();
         foreach (var user in _modifiedProfiles)
         {
