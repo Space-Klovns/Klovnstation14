@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.Components;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Systems;
@@ -18,6 +19,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 
@@ -34,6 +36,8 @@ public sealed class KsNpcPositionClaimTest : GameTest
     private const string Walker = "KsPositionClaimTestWalker";
     private const string BackgroundWalker = "KsPositionClaimTestBackgroundWalker";
     private const string PatientWalker = "KsPositionClaimTestPatientWalker";
+    private const string Stayer = "KsPositionClaimTestStayer";
+    private const string StayKey = "KsPositionClaimTestStay";
     private const string PlansStartedMeter = "KsPositionClaimTestPlansStarted";
     private const string PostKey = "KsPositionClaimTestPost";
     private const float ExclusiveRadius = 3f;
@@ -44,7 +48,8 @@ public sealed class KsNpcPositionClaimTest : GameTest
 
     /// <summary>
     ///     A walk to the free spot nearest the post, counting the plans that got to start: one that is the plan's last task,
-    ///         one that outlives the plan, and one by an NPC that never replans unless it is asked to.
+    ///         one that outlives the plan, one with a stay after it, and one by an NPC that never replans unless it is
+    ///         asked to. The claims run out long before the walk does.
     /// </summary>
     [TestPrototypes]
     private static readonly string Prototypes = @$"
@@ -52,7 +57,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
   id: {PlansStartedMeter}
   max: 100
   decayPerSecond: 0
-" + Walk(Walker, "TaskFinished") + Walk(BackgroundWalker, "Never") + Walk(PatientWalker, "TaskFinished", planCooldown: 100000);
+" + Walk(Walker, "TaskFinished") + Walk(BackgroundWalker, "Never") + Walk(Stayer, "TaskFinished") + Walk(PatientWalker, "TaskFinished", planCooldown: 100000);
 
     private static string Walk(string id, string shutdownState, float planCooldown = 0.45f)
     {
@@ -73,6 +78,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
         referenceCoordinatesKey: {PostKey}
         claimClearanceRadius: {ExclusiveRadius}
         exclusiveClaims: true
+        claimTtlBuffer: 0.1
         distanceCurve: !type:QuadraticCurve
           slope: -0.5
           yOffset: 1
@@ -81,6 +87,9 @@ public sealed class KsNpcPositionClaimTest : GameTest
         targetKey: TacticalTargetCoordinates
         rangeKey: MovementRangeClose
         shutdownState: {shutdownState}
+    - !type:HTNPrimitiveTask
+      operator: !type:WaitOperator
+        key: {StayKey}
 
 - type: entity
   parent: KsSquadTestMobSyndicate
@@ -140,6 +149,50 @@ public sealed class KsNpcPositionClaimTest : GameTest
         }
 
         Assert.Fail("it never arrived");
+    }
+
+    /// <summary>
+    ///     An NPC that stays at its spot has it for as long as it stays, long after the claim's own time is up, and no longer.
+    /// </summary>
+    [Test]
+    public async Task TestClaimLastsAsLongAsTheStay()
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+        var stayerUid = await SpawnWalker(entManager, Stayer, gridUid, 0, 0, stay: 100000f);
+
+        await WaitUntilWalking(entManager, stayerUid);
+        await WaitUntilArrived(entManager, stayerUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(entManager.GetComponent<NpcTacticalPositionClaimComponent>(stayerUid).ExpiresAt,
+                Is.LessThan(Server.ResolveDependency<IGameTiming>().CurTime), "the test needs the claim's own time to be up");
+            Assert.That(claimSystem.TryGetClaim(stayerUid, out _), "it is still there, so the spot should be its own");
+
+            entManager.System<HTNSystem>().SetHTNEnabled((stayerUid, entManager.GetComponent<HTNComponent>(stayerUid)), false);
+            Assert.That(claimSystem.TryGetClaim(stayerUid, out _), Is.False, "its plan is over, and the claim should be too");
+        });
+    }
+
+    /// <summary>
+    ///     One that falls asleep on its way, as the dead do, has no use for the spot.
+    /// </summary>
+    [Test]
+    public async Task TestClaimEndsWhenTheWalkerFallsAsleep()
+    {
+        var (entManager, gridUid) = await SetUpGrid();
+        var claimSystem = entManager.System<NpcTacticalPositionClaimSystem>();
+        var walkerUid = await SpawnWalker(entManager, BackgroundWalker, gridUid, 0, 0);
+
+        await WaitUntilWalking(entManager, walkerUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(claimSystem.TryGetClaim(walkerUid, out _), "it should have claimed the spot it is off to");
+            entManager.System<NPCSystem>().SleepNPC(walkerUid);
+            Assert.That(claimSystem.TryGetClaim(walkerUid, out _), Is.False, "it will never get there");
+        });
     }
 
     /// <summary>
@@ -235,6 +288,21 @@ public sealed class KsNpcPositionClaimTest : GameTest
         });
     }
 
+    private async Task WaitUntilArrived(IEntityManager entManager, EntityUid walkerUid)
+    {
+        for (var tick = 0; tick < 900; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            var walking = true;
+            await Server.WaitPost(() => walking = entManager.HasComponent<NPCSteeringComponent>(walkerUid));
+
+            if (!walking)
+                return;
+        }
+
+        Assert.Fail("it never arrived");
+    }
+
     /// <summary>
     ///     Spawns an NPC and has <paramref name="tacticalPositionOperator"/> plan for it.
     /// </summary>
@@ -312,7 +380,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
         Assert.Fail("it never set off");
     }
 
-    private async Task<EntityUid> SpawnWalker(IEntityManager entManager, string prototype, EntityUid gridUid, int x, int y, float planCooldown = 0f)
+    private async Task<EntityUid> SpawnWalker(IEntityManager entManager, string prototype, EntityUid gridUid, int x, int y, float planCooldown = 0f, float stay = 0f)
     {
         EntityUid walkerUid = default;
 
@@ -321,6 +389,7 @@ public sealed class KsNpcPositionClaimTest : GameTest
             walkerUid = SpawnAt(entManager, prototype, gridUid, x, y);
             var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
             StageBlackboard(htnComponent.Blackboard, gridUid);
+            htnComponent.Blackboard.SetValue(StayKey, stay);
             entManager.System<HTNSystem>().SetHTNEnabled((walkerUid, htnComponent), true, planCooldown: planCooldown);
             entManager.System<NPCSystem>().WakeNPC(walkerUid, htnComponent);
         });

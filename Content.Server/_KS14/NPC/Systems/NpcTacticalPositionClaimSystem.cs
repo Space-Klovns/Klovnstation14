@@ -1,5 +1,7 @@
 using Content.Server._KS14.NPC.Components;
 using Content.Server.NPC.Components;
+using Content.Server.NPC.HTN;
+using Content.Shared.NPC;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -11,7 +13,7 @@ namespace Content.Server._KS14.NPC.Systems;
 /// <see cref="NpcTacticalPositionClaimComponent"/> rather than a system-owned lookup table: a claim is then
 /// entity-lifetime-bound for free (deleting the owning NPC removes its claim automatically, no leak to sweep),
 /// and reading every live claim reuses the same query enumerator every other NPC subsystem iterates with. Nothing
-/// ticks them: a claim past its expiry is skipped wherever claims are read, and replaced or removed by the next
+/// ticks them: a claim that no longer holds is skipped wherever claims are read, and replaced or removed by the next
 /// <see cref="Claim"/> or <see cref="ReleaseClaim"/>.
 /// </summary>
 public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
@@ -19,11 +21,13 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<NpcTacticalPositionClaimComponent> _claimQuery = default!;
+    [Dependency] private EntityQuery<ActiveNPCComponent> _activeNpcQuery = default!;
+    [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
     [Dependency] private EntityQuery<NPCSteeringComponent> _steeringQuery = default!;
 
     /// <summary>
     /// Registers (or refreshes) a claim on behalf of <paramref name="owner"/>. <paramref name="source"/> is what makes
-    /// it, for <see cref="EndClaimWithWalk"/>.
+    /// it: an operator's claim holds for as long as its plan runs, however short the <paramref name="ttl"/>.
     /// </summary>
     public void Claim(EntityUid owner, EntityCoordinates coordinates, TimeSpan ttl, float clearanceRadius, object? source = null)
     {
@@ -69,11 +73,37 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
 
     private bool IsLive(EntityUid owner, NpcTacticalPositionClaimComponent claim)
     {
-        if (_gameTiming.CurTime >= claim.ExpiresAt)
+        return claim.OnlyWhileWalking
+            ? IsWalkingTo(owner, claim.Coordinates)
+            : _gameTiming.CurTime < claim.ExpiresAt || IsInPlan(owner, claim.Source);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="owner"/> is being steered to <paramref name="coordinates"/>. Not one that is asleep, as the
+    /// dead are: nothing steers it, but nothing clears its steering either.
+    /// </summary>
+    private bool IsWalkingTo(EntityUid owner, EntityCoordinates coordinates)
+    {
+        return _activeNpcQuery.HasComp(owner) &&
+            _steeringQuery.TryComp(owner, out var steeringComponent) &&
+            steeringComponent.Coordinates.Equals(coordinates);
+    }
+
+    /// <summary>
+    /// Whether the plan <paramref name="owner"/> is carrying out has <paramref name="source"/> for one of its operators.
+    /// </summary>
+    private bool IsInPlan(EntityUid owner, object? source)
+    {
+        if (source is null || !_htnQuery.TryComp(owner, out var htnComponent) || htnComponent.Plan is not { } plan)
             return false;
 
-        return !claim.OnlyWhileWalking ||
-            _steeringQuery.TryComp(owner, out var steeringComponent) && steeringComponent.Coordinates.Equals(claim.Coordinates);
+        foreach (var task in plan.Tasks)
+        {
+            if (ReferenceEquals(task.Operator, source))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

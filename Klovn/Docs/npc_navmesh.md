@@ -123,8 +123,9 @@ same optimal tile to every NPC asking).
 - TTL is derived per-call from the calling operator's own duration blackboard key (`CampingTime`,
   `AdvanceTime`, or the retreat-specific `RetreatClaimDuration`) plus a small safety buffer, so the
   claim system itself stays behavior-agnostic.
-- Nothing sweeps expired claims: they are skipped when read. The TTL is only the safety net for an NPC whose plan
-  never gets to end (it died, or its HTN was removed).
+- Nothing sweeps expired claims: they are skipped when read. A plan's claim holds past its TTL for as long
+  as the plan or its walk lasts: the TTL is only the safety net for a plan that never gets to end, as when the NPC's
+  HTN is removed. Falling asleep, as the dead do, ends the plan, and the claim with it.
 - Not thread-safe by design: every read/write happens from main-thread HTN callbacks
   (`Plan`/`Update`/`ConditionalShutdown`) - never from
   `PathfindingSystem`'s parallel path-processing.

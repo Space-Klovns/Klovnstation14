@@ -304,7 +304,8 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [DataField] public bool DeferWhenOverBudget;
 
     /// <summary>
-    /// Blackboard float key read at claim time to size the claim's TTL (e.g. CampingTime/AdvanceTime).
+    /// Blackboard float key read at claim time to size the claim's TTL (e.g. CampingTime/AdvanceTime). The claim holds for as
+    /// long as the plan does whatever this is: it only bounds one whose plan never gets to end.
     /// </summary>
     [DataField] public string ClaimDurationKey = "CampingTime";
 
