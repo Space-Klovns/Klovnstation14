@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.Medical.SuitSensors;
@@ -270,7 +271,20 @@ public sealed class KsDirtyStateTest : GameTest
         });
         await RunTicksSync(10);
 
+        var sentBefore = SComp<SlipperyComponent>(puddleUid).LastModifiedTick;
         await Server.WaitPost(() => SEntMan.System<PuddleSystem>().TryAddSolution(puddleUid, new Solution(LubeReagent.Id, FixedPoint2.New(100))));
+
+        // The test map has no air, so the water boils off and the values move until it is gone. The client is
+        // always a couple of ticks behind, so only compare once they have stopped
+        var solutionSystem = SEntMan.System<SharedSolutionContainerSystem>();
+        bool HasWater() => solutionSystem.EnumerateSolutions(puddleUid)
+            .Any(solution => solution.Solution.Comp.Solution.ContainsPrototype(WaterReagent.Id));
+        for (var i = 0; i < 100 && HasWater(); i++)
+        {
+            await RunTicksSync(10);
+        }
+
+        Assert.That(HasWater(), Is.False, "The water never boiled off.");
         await RunTicksSync(10);
         await RunUntilSynced();
 
@@ -278,6 +292,8 @@ public sealed class KsDirtyStateTest : GameTest
         var client = CComp<SlipperyComponent>(ToClientUid(puddleUid)).SlipData;
         using var scope = Assert.EnterMultipleScope();
         Assert.That(server.SuperSlippery, Is.True, "The lube changed nothing, so this proves nothing.");
+        // The client also works these out from the solution, so equal values alone would not show they were sent
+        Assert.That(SComp<SlipperyComponent>(puddleUid).LastModifiedTick, Is.GreaterThan(sentBefore), "The change was never sent.");
         Assert.That(client.SuperSlippery, Is.EqualTo(server.SuperSlippery));
         Assert.That(client.SlipFriction, Is.EqualTo(server.SlipFriction));
         Assert.That(client.RequiredSlipSpeed, Is.EqualTo(server.RequiredSlipSpeed));
