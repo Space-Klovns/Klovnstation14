@@ -418,7 +418,7 @@ layout and drawing:
 - Assert against `Measure(Vector2Helpers.Infinity)`, not a squeezed control's own `DesiredSize` (see *Wrapping text
   in a resizable window*), and
   prove the test fails with the fix removed.
-- Lobby smoke tests: `--filter "FullyQualifiedName~Lobby|FullyQualifiedName~SandboxTest"`.
+- Lobby smoke tests: `-- NUnit.Where="test =~ 'Lobby|SandboxTest'"`.
 - **Drive the real screen when standalone doesn't reproduce.** With `PoolSettings { Connected = true, InLobby = true }`,
   `((LobbyState)Client.Resolve<IStateManager>().CurrentState).Lobby` is the live `LobbyGui`. The server side drives it:
   `Server.System<GameTicker>().StartRound()` / `RestartRound()`, and `toggleready True` through the client's
@@ -443,6 +443,6 @@ clown holidays by the default `auto`), how the server switches them live (`klovn
   `KsLobbyViewSystem` touch. Grep `Lobby!.` and `Lobby.` before renaming anything.
 - **Exactly one `ChatBox`**, in the tactical layout.
 - **`LobbyState` doesn't know the layout.** Text that differs per layout goes through a `LobbyGui.KsSet...` method.
-- Tests: `--filter "FullyQualifiedName~Lobby|FullyQualifiedName~SandboxTest"`; a layout test drives the real screen
+- Tests: `-- NUnit.Where="test =~ 'Lobby|SandboxTest'"`; a layout test drives the real screen
   (`PoolSettings { Connected = true, InLobby = true }`) and forces its layout with `OverrideCVar(Side.Server, ...)`:
   the default, `auto`, depends on the date.

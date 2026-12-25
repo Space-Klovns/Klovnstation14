@@ -42,7 +42,7 @@ set) are the channel between the partials. No partial can be read or moved alone
   step, and none is edited except for a renamed or moved type or member.
 - Every method stays synchronous and is called from `NpcSquadTacticsSystem.Update`. No new system gets an `Update`
   override, so the tick order cannot change.
-- One move per commit. Each step builds in Release and passes `--filter "FullyQualifiedName~_KS14.NPC"` in Debug.
+- One move per commit. Each step builds in Release and passes `-- NUnit.Where="test =~ '_KS14[.]NPC'"` in Debug.
 - This class drives Field Commander squads as well as raid NPCs: run the Field Commander tests too.
 - The review read about 40% of the method bodies and the rest by outline. Treat the "Breaks" notes as a starting
   list, and read a method before moving it.
