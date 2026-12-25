@@ -46,7 +46,8 @@ Work out the three totals and write them in `addendum.md`; prompts and the watch
   questions per design agent**; a fourth goes to a second agent, in parallel. A design names files, types and
   tests, and leaves out what the implementer finds by reading them.
 - An agent's size is the last `"cache_read_input_tokens"` in its output file:
-  `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Its starting size is the first that isn't 0. Never read the output file itself.
+  `grep -o '"cache_read_input_tokens":[0-9]*' <file> | tail -1`. Its starting size is its first turn's
+  cache creation and read together: `grep -o '"cache_[a-z]*_input_tokens":[0-9]*' <file> | head -2`, summed. Never read the output file itself.
 
 **Your own context** is the largest in the session and every wake-up re-reads it: agent reports, notifications,
 and turns that end with no reply. Keep it small:
@@ -316,8 +317,8 @@ worktree every rule below still holds.
 
 - **One dotnet build or test process at a time, across all agents and you.** Concurrent builds lock each other's
   outputs and fail with file-in-use errors that look like code errors.
-- **Queue with a script, not by taking turns in prompts.** Put this in the scratchpad and have every agent run its builds and
-  tests through it (`flock` is Linux only; elsewhere, hand the slot over yourself):
+- **Queue with a script, not by taking turns in prompts.** Put this in the scratchpad, one copy per worktree (the lock sits
+  beside it), and have every agent run its builds and tests through it (`flock` is Linux only; elsewhere, hand the slot over yourself):
 
   ```sh
   #!/bin/bash

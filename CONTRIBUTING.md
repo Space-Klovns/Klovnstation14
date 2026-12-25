@@ -83,7 +83,7 @@ Pitfalls:
 - Submodules update by plain checkout: a build (`BuildChecker`) or `git submodule update` puts each module back on the pinned commit, detached. Commits you made on a module branch stay on that branch, but the working tree moves off them, so **testing a module branch means creating `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE`** (an empty file, git-ignored) or the next build resets it. An `M` on a module in `git status` means it is not on the pin.
 - Older clones still carry `update = merge` in `.git/config` (copied from the old `.gitmodules`), which makes `git submodule update` leave an ahead module where it is ("Already up to date"). Clear it once: `for p in $(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | cut -d' ' -f2); do git config --unset "submodule.$p.update"; done`.
 - Never commit a pointer to a commit that only exists on your machine or a module branch.
-- Switching a branch or worktree by hand leaves the submodules where they were, and tests then run against the wrong prototypes. Check `git submodule status`: a leading `+` is a module off its pin.
+- With that file present, or where the git hooks don't run, switching branches leaves the submodules where they were, and tests run against the wrong prototypes. Check `git submodule status`: a leading `+` is a module off its pin.
 - Don't bundle an unrelated pointer bump into a feature PR: it pulls in other people's module changes. Bump on its own, as `ksmodule bump` commits do.
 
 ## 2. The `_KS14/` rule
@@ -334,21 +334,21 @@ The system that owns state raises; others subscribe. Call directly when the call
 
 ```sh
 dotnet build Content.Shared/Content.Shared.csproj -c Release                       # warnings-as-errors
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ '_KS14[.]<Feature>'"   # assertions
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- RunConfiguration.TreatNoTestsAsError=true NUnit.Where="test =~ '_KS14[.]<Feature>'"   # assertions
 ```
 
-**Select tests with `NUnit.Where`, not `--filter`**, which spends minutes choosing tests on a suite this size. Escape a dot as `[.]`: `\.` silently matches nothing.
+Debug-only asserts bite hardest in test prototypes, where a wrong component combination is legal C# and YAML and only the assert objects (examples in skill `integration-testing`).
+
+**Select tests with `NUnit.Where`, not `--filter`**, which spends minutes choosing tests on a suite this size. Escape a dot as `[.]`: `\.` matches nothing, which passes unless `TreatNoTestsAsError` is set.
 
 **Both configurations share `bin/`.** After a Release build, build Debug again before `dotnet test -c Debug --no-build`, and stop if a build fails: otherwise the tests run old code and pass.
 
 **Before a PR**, besides the feature's own tests:
 
 - the YAML linter (`dotnet run --project Content.YAMLLinter/Content.YAMLLinter.csproj -c Release`), after any prototype, locale or static prototype id change;
-- `SandboxTest`, after any change to `Content.Client` or `Content.Shared` (§6);
+- `SandboxTest`, after any change to `Content.Client` or `Content.Shared`: a refused API is easy to use without noticing it is new (§6);
 - `UninitializedSaveTest`, after a component or prototype change (§6), and `_KS14[.]Localization` after a popup or prototype name change;
-- upstream's prototype tests (`PrototypeTests`), which also load the test prototypes of every fixture. A feature filter never reaches them; CI's `rest` shard does.
-
-It bites hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a Debug assert objects (examples in skill `integration-testing`).
+- `PrototypeTests`, after changing a prototype, a prototype type or any `[TestPrototypes]`: it validates every fixture's test prototypes, and a feature filter never reaches it.
 
 Integration-test compile errors CI catches:
 
@@ -366,7 +366,7 @@ Each of these produced working, compiling, apparently-tested code that was wrong
 
 ### The sandbox rejects APIs no build warns about
 
-Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'SandboxTest'"`). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently, or, if the run took about 20 minutes, split it (skill `integration-testing`). When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
+Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'SandboxTest'"`). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently, or, if the run reached the pool's time limit, split it (skill `integration-testing`). When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
 
 ### Client-sent numbers
 

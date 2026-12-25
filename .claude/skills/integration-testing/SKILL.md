@@ -156,14 +156,15 @@ dotnet test ... -c Debug -- NUnit.Where="test =~ 'KsPortalTravelTest[.]TestWalki
 ```
 
 - **`NUnit.Where`, not `--filter`**: `--filter` spends minutes choosing tests on this suite, which is why CI doesn't use it.
-  Two regexes join with `|`. There are no backslash escapes, so `\.` silently matches nothing: write `[.]`, and pass
-  `TreatNoTestsAsError` so that an empty selection fails.
-- **A run has 20 minutes.** Past that the pool shuts down (`PoolManagerTestEventHandler`), and every test still waiting fails
+  Two regexes join with `|`. There are no backslash escapes, so `\.` matches nothing: write `[.]`, and pass
+  `TreatNoTestsAsError` so that an empty selection fails instead of passing.
+- **A run has a time limit** (`MaximumTotalTestingTimeLimit` in `PoolManagerTestEventHandler`). Past it the pool shuts down, and every test still waiting fails
   at once with "Pool manager has not been initialized". That is the limit, not those tests: split the run by folder or class.
 - **`--no-build` runs whatever is in `bin/`**, which Release and Debug share. Build Debug again after a Release build, and
   stop when a build fails, or the tests pass on old code.
 - **Run new tests without the private modules too**, as one of CI's two runs does (swap the `_KsModule*` folders for empty
-  ones, and put them back). What usually fails is a test prototype that leaves out a field whose default names a private
+  ones, and put them back). Build first and test with `--no-build`, as a build restores the modules unless
+  `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE` exists. What usually fails is a test prototype that leaves out a field whose default names a private
   prototype: set every such field.
 
 - **A running client or server locks `bin/`.** Build into another folder two levels down, so the content root is
