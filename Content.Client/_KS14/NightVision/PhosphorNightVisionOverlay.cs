@@ -1,6 +1,8 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Client._KS14.OverlayZIndex;
 using Content.Client._KS14.Portal;
+using Content.Client._KS14.ZLevel;
 using Content.Shared._KS14.NightVision;
 using Content.Shared.MouseRotator;
 using Robust.Client.GameObjects;
@@ -57,6 +59,7 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private PhosphorNightVisionSystem _nightVisionSystem = default!;
     [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
+    [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
     [Dependency] private EntityQuery<PhosphorNightVisionRecipientComponent> _recipientQuery = default!;
     [Dependency] private EntityQuery<MouseRotatorComponent> _mouseRotatorQuery = default!;
@@ -69,6 +72,14 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     ///         every draw in the batch.
     /// </summary>
     private readonly List<ShaderInstance> _flatShaders = [];
+
+    // Scratch: what glows in the pass being drawn.
+    private readonly List<(Entity<SpriteComponent, TransformComponent> Entity, float Intensity)> _glows = [];
+
+    /// <summary>
+    ///     What the pass being drawn gets. Set by <see cref="BeforeDraw"/> for the <see cref="Draw"/> right after it.
+    /// </summary>
+    private PhosphorNightVisionPass _pass;
 
     public override OverlaySpace Space => LightSpace | ShaderSpace;
 
@@ -86,12 +97,17 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     }
 
     /// <summary>
-    ///     Draws nothing while the night vision is off, which also spares the screen copy. Not drawn into portal
-    ///         views either: it is about the viewer.
+    ///     Draws nothing while the night vision is off or this view isn't the viewer's, which also spares the screen copy.
+    ///         Not into portal views either, which are drawn through the viewer's eye, nor into a capture of a level's
+    ///         light: the light added here is not light that falls to the level below, which has it added itself.
     /// </summary>
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
-        return _nightVisionSystem.Phase != PhosphorNightVisionPhase.Off && !KsPortalRenderSystem.PassActive;
+        if (KsPortalRenderSystem.PassActive || KsZLevelRenderPass.Capture)
+            return false;
+
+        _pass = _nightVisionSystem.GetPass(args.Space, KsZLevelRenderPass.ViewEye ?? args.Viewport.Eye, args.MapId, _gameTiming.CurTime);
+        return _pass != PhosphorNightVisionPass.None;
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -100,41 +116,52 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
             return;
 
         var curTime = _gameTiming.CurTime;
-        var animationFraction = _nightVisionSystem.GetAnimationFraction(curTime);
-        var showsNightVision = animationFraction is >= -0.5f and < 0.5f;
-
-        switch (args.Space)
+        switch (_pass)
         {
-            case LightSpace:
-                if (showsNightVision)
-                    DrawLight(args, curTime);
+            case PhosphorNightVisionPass.Light:
+                DrawLight(args, curTime);
                 break;
 
-            case ShaderSpace:
-                if (showsNightVision && TryGetViewer(args.Viewport, out var viewer))
-                    DrawNightVision(args, viewer, curTime);
-                else if (animationFraction is not (1f or -1f))
-                    DrawWipe(args, animationFraction);
+            case PhosphorNightVisionPass.Image:
+                DrawNightVision(args, curTime);
+                break;
+
+            case PhosphorNightVisionPass.Wipe:
+                DrawWipe(args, _nightVisionSystem.GetAnimationFraction(curTime));
                 break;
         }
     }
 
     /// <summary>
-    ///     The local viewer, if the viewport looks through their eye and they see through night vision.
+    ///     Works out which entities glow on a map, and how strongly: not those inside a container.
     /// </summary>
-    private bool TryGetViewer(IClydeViewport viewport, out Entity<EyeComponent, PhosphorNightVisionRecipientComponent, TransformComponent> viewer)
+    /// <returns>A list reused by the next call.</returns>
+    public IReadOnlyList<(Entity<SpriteComponent, TransformComponent> Entity, float Intensity)> GatherGlows(MapId mapId, TimeSpan curTime)
     {
-        viewer = default;
-        if (_playerManager.LocalEntity is not { } viewerUid
-            || !_eyeQuery.TryComp(viewerUid, out var eyeComponent)
-            || eyeComponent.Eye != viewport.Eye
-            || !_recipientQuery.TryComp(viewerUid, out var recipientComponent))
+        _glows.Clear();
+
+        var enumerator = _entityManager.KsEntitiesOnMap<PhosphorNightVisionGlowComponent>(mapId);
+        while (enumerator.MoveNext(out var glowUid, out var glowComponent, out var transformComponent))
         {
-            return false;
+            if (curTime < glowComponent.StartTime)
+                continue;
+
+            var elapsed = curTime - glowComponent.StartTime;
+            if (elapsed > glowComponent.Duration)
+                continue;
+
+            // Not inside a container.
+            if (transformComponent.ParentUid != transformComponent.GridUid &&
+                transformComponent.ParentUid != transformComponent.MapUid)
+                continue;
+
+            if (!_spriteQuery.TryComp(glowUid, out var spriteComponent))
+                continue;
+
+            _glows.Add(((glowUid, spriteComponent, transformComponent), glowComponent.Scale * (float)(1d - elapsed / glowComponent.Duration)));
         }
 
-        viewer = (viewerUid, eyeComponent, recipientComponent, _transformQuery.GetComponent(viewerUid));
-        return true;
+        return _glows;
     }
 
     /// <summary>
@@ -147,33 +174,19 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
 
         handle.DrawRect(args.WorldBounds, lightingColor);
 
-        var glowIndex = 0;
-        var enumerator = _entityManager.EntityQueryEnumerator<PhosphorNightVisionGlowComponent, SpriteComponent, TransformComponent>();
-        while (enumerator.MoveNext(out var glowUid, out var glowComponent, out var spriteComponent, out var transformComponent))
+        GatherGlows(args.MapId, curTime);
+        for (var i = 0; i < _glows.Count; i++)
         {
-            // Not inside a container.
-            if (transformComponent.ParentUid != transformComponent.GridUid &&
-                transformComponent.ParentUid != transformComponent.MapUid)
-                continue;
-
-            if (curTime < glowComponent.StartTime)
-                continue;
-
-            var elapsed = curTime - glowComponent.StartTime;
-            if (elapsed > glowComponent.Duration)
-                continue;
-
-            if (glowIndex >= _flatShaders.Count)
+            var (glowEntity, intensity) = _glows[i];
+            if (i >= _flatShaders.Count)
                 _flatShaders.Add(_flatShaderPrototype.InstanceUnique());
 
-            var flatShader = _flatShaders[glowIndex++];
-            var intensity = glowComponent.Scale * (float)(1d - elapsed / glowComponent.Duration);
-
+            var flatShader = _flatShaders[i];
             handle.UseShader(flatShader);
             flatShader.SetParameter("FLAT", lightingColor.RGBA * intensity);
 
-            var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(transformComponent);
-            _spriteSystem.RenderSprite((glowUid, spriteComponent), handle, args.Viewport.Eye!.Rotation, worldRotation, worldPosition);
+            var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(glowEntity.Comp2);
+            _spriteSystem.RenderSprite((glowEntity.Owner, glowEntity.Comp1), handle, args.Viewport.Eye!.Rotation, worldRotation, worldPosition);
         }
 
         handle.UseShader(null);
@@ -196,35 +209,17 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     /// <summary>
     ///     The night vision image, in its view cone, with the wipe over it while animating.
     /// </summary>
-    private void DrawNightVision(
-        in OverlayDrawArgs args,
-        Entity<EyeComponent, PhosphorNightVisionRecipientComponent, TransformComponent> viewer,
-        TimeSpan curTime)
+    private void DrawNightVision(in OverlayDrawArgs args, TimeSpan curTime)
     {
+        if (_playerManager.LocalEntity is not { } viewerUid)
+            return;
+
+        var eyeComponent = _eyeQuery.GetComponent(viewerUid);
+        var transformComponent = _transformQuery.GetComponent(viewerUid);
+
         var handle = args.WorldHandle;
         var settings = _nightVisionSystem.Settings;
-        var (_, eyeComponent, recipientComponent, transformComponent) = viewer;
-
-        var facing = _transformSystem.GetWorldRotation(transformComponent);
-        if (_mouseRotatorQuery.HasComp(viewer.Owner))
-        {
-            var mousePosition = _eyeManager.PixelToMap(_inputManager.MouseScreenPosition);
-            if (mousePosition.MapId != MapId.Nullspace)
-            {
-                var towardsMouse = mousePosition.Position - _transformSystem.GetMapCoordinates(viewer.Owner).Position;
-                facing = towardsMouse.ToAngle() + Angle.FromDegrees(90);
-            }
-        }
-
-        var viewAngle = facing + eyeComponent.Rotation + Angle.FromDegrees(180);
-
-        var brightnessMultiplier = 1f;
-        if (recipientComponent.LastFlashTime is { } lastFlashTime && lastFlashTime <= curTime)
-        {
-            brightnessMultiplier = 1f - (float)((curTime - lastFlashTime).TotalSeconds /
-                                                (recipientComponent.LastFlashDuration.TotalSeconds * FlashDurationMultiplier));
-            brightnessMultiplier = brightnessMultiplier < 0f ? 1f : brightnessMultiplier * FlashBrightnessMultiplier;
-        }
+        var viewAngle = GetFacing((viewerUid, transformComponent)) + eyeComponent.Rotation + Angle.FromDegrees(180);
 
         // The viewer's position in the target's pixels, for the cone's origin. WorldToLocal is from the top-left; the
         //      shader's fragment coordinates are from the bottom-left.
@@ -240,9 +235,9 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
         _nightVisionShader.SetParameter("CONE_DISTANCE_FEATHER", settings.ConeDistanceFeather);
         _nightVisionShader.SetParameter("VIEW_ANGLE", (float)viewAngle.Theta);
         _nightVisionShader.SetParameter("ADDED_LIGHT_COLOR", settings.LightingColor.RGBA);
-        _nightVisionShader.SetParameter("BRIGHTNESS_MUL", brightnessMultiplier);
+        _nightVisionShader.SetParameter("BRIGHTNESS_MUL", GetFlashMultiplier(viewerUid, curTime));
         _nightVisionShader.SetParameter("TIME_FRACTION", _nightVisionSystem.GetAnimationFraction(curTime));
-        _nightVisionShader.SetParameter("ZOOM", eyeComponent.Zoom);
+        _nightVisionShader.SetParameter("ZOOM", args.Viewport.Eye!.Zoom); // not the viewer's own: a stand-in eye is scaled by depth
         _nightVisionShader.SetParameter("PLAYER_POSITION", new Vector2(viewerLocal.X, args.Viewport.Size.Y - viewerLocal.Y));
 
         // The offset is how far apart (in pixels) the blur's samples are: further blurs more, but loses information
@@ -256,6 +251,40 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
         handle.UseShader(_nightVisionShader);
         handle.DrawRect(args.WorldBounds, Color.White);
         handle.UseShader(null);
+    }
+
+    /// <summary>
+    ///     Which way the viewer looks: towards the mouse if they turn to it, or else the way they face.
+    /// </summary>
+    private Angle GetFacing(Entity<TransformComponent> viewer)
+    {
+        if (_mouseRotatorQuery.HasComp(viewer.Owner))
+        {
+            var mousePosition = _eyeManager.PixelToMap(_inputManager.MouseScreenPosition);
+            if (mousePosition.MapId != MapId.Nullspace)
+            {
+                var towardsMouse = mousePosition.Position - _transformSystem.GetMapCoordinates(viewer.Owner).Position;
+                return towardsMouse.ToAngle() + Angle.FromDegrees(90);
+            }
+        }
+
+        return _transformSystem.GetWorldRotation(viewer.Comp);
+    }
+
+    /// <summary>
+    ///     How much a recent flash brightens the image, 1 for not at all. Only worn night vision is flashed: a source on
+    ///         the viewer itself gives them no <see cref="PhosphorNightVisionRecipientComponent"/>.
+    /// </summary>
+    private float GetFlashMultiplier(EntityUid viewerUid, TimeSpan curTime)
+    {
+        if (!_recipientQuery.TryComp(viewerUid, out var recipientComponent)
+            || recipientComponent.LastFlashTime is not { } lastFlashTime
+            || lastFlashTime > curTime)
+            return 1f;
+
+        var remaining = 1f - (float)((curTime - lastFlashTime).TotalSeconds /
+                                     (recipientComponent.LastFlashDuration.TotalSeconds * FlashDurationMultiplier));
+        return remaining < 0f ? 1f : remaining * FlashBrightnessMultiplier;
     }
 
     protected override void DisposeBehavior()
