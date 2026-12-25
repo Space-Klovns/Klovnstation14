@@ -29,7 +29,7 @@ public sealed partial class NpcSquadTacticsSystem
     private const float SearchPointSpacing = 1.5f;
 
     /// <summary>
-    ///     How much further than <see cref="NpcSquadTacticsSystem.OrderRange"/> from a spot that has to be got to (a disturbance's,
+    ///     How much further than <see cref="NpcSquadOrderSystem.OrderRange"/> from a spot that has to be got to (a disturbance's,
     ///         <see cref="IsDisturbanceSpot"/>) still counts as there: a member sent to it stops at the edge of the order's range.
     /// </summary>
     private const float SearchReachSlack = 0.5f;
