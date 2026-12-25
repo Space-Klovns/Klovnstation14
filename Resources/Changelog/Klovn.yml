@@ -3915,3 +3915,13 @@ Entries:
         longer stall when a teammate takes their spot first.
   id: 324
   time: '2026-12-25T17:33:00.0000000+00:00'
+- author: 305MISTERWORLDWIDE
+  changes:
+    - type: Add
+      message: >-
+        Added the Flood, a midround antagonist that spreads through neglected
+        bodies and builds a nest aboard the station.
+    - type: Add
+      message: Flood infectors can travel through the station's vents and pipes.
+  id: 325
+  time: '2026-12-25T18:38:11.0000000+00:00'
