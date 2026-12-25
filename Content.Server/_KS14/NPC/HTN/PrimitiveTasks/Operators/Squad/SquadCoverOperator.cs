@@ -2,6 +2,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Robust.Shared.Map;
 
@@ -53,5 +54,11 @@ public sealed partial class SquadCoverOperator : HTNOperator
             { KeyCoordinates, assignment.Coordinates },
             { FacingKey, assignment.Facing },
         });
+    }
+
+    public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
+    {
+        _npcSquadCoverSystem.ClaimAssignment(blackboard.GetOwner());
+        return HTNOperatorStatus.Finished;
     }
 }
