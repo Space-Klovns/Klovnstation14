@@ -1,14 +1,11 @@
 using System.Numerics;
 using Content.Shared._KS14.Planet;
-using Content.Shared._KS14.Portal;
 using Content.Shared.Teleportation.Systems;
-using Robust.Server.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Planet;
@@ -28,7 +25,6 @@ public sealed partial class KsPlanetSystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private LinkedEntitySystem _links = default!;
 
-    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsPlanetMirrorEyeComponent> _mirrorQuery = default!;
     [Dependency] private EntityQuery<KsPlanetSeamProxyComponent> _proxyQuery = default!;
@@ -290,8 +286,8 @@ public sealed partial class KsPlanetSystem
     #region Strays
 
     /// <summary>
-    ///     Puts back anything past an edge of a streamed wrapping planet: a ghost, which no seam carries, or something
-    ///         moved past without crossing, by a teleport or in a single step.
+    ///     Puts back anything past an edge of a streamed wrapping planet that got there without crossing a seam, by a
+    ///         teleport or in a single step. What players are attached to is put back in <see cref="UpdateMirrorEyes()"/>.
     /// </summary>
     private void WrapStrays()
     {
@@ -312,34 +308,38 @@ public sealed partial class KsPlanetSystem
 
             foreach (var uid in _strays)
             {
-                if (_proxyQuery.HasComp(uid) ||
-                    _mirrorQuery.HasComp(uid) ||
-                    !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
-                    xform.Anchored ||
-                    xform.ParentUid != planet)
-                {
-                    continue;
-                }
-
-                var position = _transform.GetWorldPosition(xform);
-                var x = position.X;
-                var y = position.Y;
-
-                if (x < bounds.Left - StrayMargin || x > bounds.Right + StrayMargin)
-                    x = bounds.Left + PositiveMod(x - bounds.Left, layout.Width);
-
-                if (y < bounds.Bottom - StrayMargin || y > bounds.Top + StrayMargin)
-                    y = bounds.Bottom + PositiveMod(y - bounds.Bottom, layout.Height);
-
-                if (x == position.X && y == position.Y)
-                    continue;
-
-                _transform.SetWorldPosition((uid, xform), new Vector2(x, y));
-
-                if (_actorQuery.TryComp(uid, out var actor))
-                    UpdateMirrorEyes(actor.PlayerSession);
+                WrapStray(planet, layout, uid);
             }
         }
+    }
+
+    /// <summary>
+    ///     Puts something loose on a wrapping planet back at the opposite edge if it is past one.
+    /// </summary>
+    private void WrapStray(EntityUid planet, KsPlanetTerrain layout, EntityUid uid)
+    {
+        if (_proxyQuery.HasComp(uid) ||
+            _mirrorQuery.HasComp(uid) ||
+            !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
+            xform.Anchored ||
+            xform.ParentUid != planet)
+        {
+            return;
+        }
+
+        var bounds = layout.Bounds;
+        var position = _transform.GetWorldPosition(xform);
+        var x = position.X;
+        var y = position.Y;
+
+        if (x < bounds.Left - StrayMargin || x > bounds.Right + StrayMargin)
+            x = bounds.Left + PositiveMod(x - bounds.Left, layout.Width);
+
+        if (y < bounds.Bottom - StrayMargin || y > bounds.Top + StrayMargin)
+            y = bounds.Bottom + PositiveMod(y - bounds.Bottom, layout.Height);
+
+        if (x != position.X || y != position.Y)
+            _transform.SetWorldPosition((uid, xform), new Vector2(x, y));
     }
 
     private static float PositiveMod(float value, float size)

@@ -27,12 +27,13 @@ public sealed partial class KsPlanetSystem
     /// <summary>
     ///     Gives every player near an edge of a wrapping planet an eye past it, at the same spot across the planet, so
     ///         that PVS sends them what lies across the seam as it sends what lies around them. The eye is also a loader,
-    ///         so the far side streams in. Up to three near a corner; none in the middle of a planet.
+    ///         so the far side streams in, if the player is one. Up to three near a corner; none in the middle of a planet.
     /// </summary>
     private void UpdateMirrorEyes()
     {
         foreach (var session in _players.Sessions)
         {
+            WrapPlayer(session);
             UpdateMirrorEyes(session);
         }
 
@@ -49,6 +50,33 @@ public sealed partial class KsPlanetSystem
         {
             RemoveMirrorEyes(session);
         }
+    }
+
+    /// <summary>
+    ///     Puts a player past an edge back. A ghost above all: no seam carries it, and as it streams nothing in, the
+    ///         planet need not be among the active ones whose strays are looked for.
+    /// </summary>
+    private void WrapPlayer(ICommonSession session)
+    {
+        if (session.AttachedEntity is { } attached &&
+            EntityManager.TransformQuery.TryComp(attached, out var xform) &&
+            _dataQuery.TryComp(xform.MapUid, out var data) &&
+            data.Terrain is { Wrap: true } layout)
+        {
+            WrapStray(xform.MapUid.Value, layout, attached);
+        }
+    }
+
+    /// <summary>
+    ///     Whether something a player sees through streams terrain in: not a plain ghost, nor the eyes across the seam
+    ///         that one is given.
+    /// </summary>
+    private bool MayLoad(EntityUid uid)
+    {
+        if (_mirrorQuery.TryComp(uid, out var mirrorComponent))
+            return mirrorComponent.LoadsTerrain;
+
+        return !_ghostQuery.HasComp(uid) || _tags.HasTag(uid, AllowBiomeLoadingTag);
     }
 
     /// <summary>
@@ -77,7 +105,7 @@ public sealed partial class KsPlanetSystem
             MirrorShifts(layout, position, _loadRange + MirrorLinger, _keptShifts);
 
             if (_keptShifts.Count > 0)
-                PlaceMirrorEyes(session, xform.MapUid.Value, position);
+                PlaceMirrorEyes(session, xform.MapUid.Value, position, MayLoad(attached));
         }
 
         if (_keptShifts.Count == 0 && _mirrorEyes.ContainsKey(session))
@@ -110,7 +138,7 @@ public sealed partial class KsPlanetSystem
             shifts.Add(new Vector2(x, y));
     }
 
-    private void PlaceMirrorEyes(ICommonSession session, EntityUid planet, Vector2 position)
+    private void PlaceMirrorEyes(ICommonSession session, EntityUid planet, Vector2 position, bool loadsTerrain)
     {
         if (!_mirrorEyes.TryGetValue(session, out var eyes))
         {
@@ -139,6 +167,8 @@ public sealed partial class KsPlanetSystem
             if (eyes.TryGetValue(shift, out var eye))
             {
                 _transform.SetWorldPosition(eye, target);
+                // The same player's eye outlives their dying, or their ghost becoming an admin's.
+                _mirrorQuery.Comp(eye).LoadsTerrain = loadsTerrain;
                 continue;
             }
 
@@ -148,7 +178,7 @@ public sealed partial class KsPlanetSystem
 
             eye = Spawn(null, new EntityCoordinates(planet, target));
             EnsureComp<EyeComponent>(eye);
-            EnsureComp<KsPlanetMirrorEyeComponent>(eye);
+            EnsureComp<KsPlanetMirrorEyeComponent>(eye).LoadsTerrain = loadsTerrain;
             _viewSubscribers.AddViewSubscriber(eye, session);
             eyes[shift] = eye;
         }

@@ -161,7 +161,7 @@ public sealed partial class KsPlanetSystem
             !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
             !_dataQuery.TryComp(xform.MapUid, out var data) ||
             data.Terrain == null ||
-            _ghostQuery.HasComp(uid) && !_tags.HasTag(uid, AllowBiomeLoadingTag))
+            !MayLoad(uid))
         {
             return;
         }
@@ -342,8 +342,6 @@ public sealed partial class KsPlanetSystem
         data.Modified.TryGetValue(chunk, out var modified);
 
         var origin = chunk * ChunkSize;
-        _foreignGrids.Clear();
-        _map.FindGridsIntersecting(planet, new Box2(origin, origin + new Vector2i(ChunkSize, ChunkSize)), ref _foreignGrids, includeMap: false);
 
         // Tiles. One random per chunk picks the variants, so a chunk always comes back the same.
         var variants = new System.Random((int) KsPlanetRegionGenerator.Hash(data.Seed, 9001, chunk.X, chunk.Y));
