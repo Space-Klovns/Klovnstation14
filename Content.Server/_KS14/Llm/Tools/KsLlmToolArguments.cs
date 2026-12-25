@@ -39,19 +39,17 @@ public sealed class KsLlmToolArguments
         if (string.IsNullOrWhiteSpace(argumentsJson))
             argumentsJson = "{}";
 
-        JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(argumentsJson);
+            using var document = JsonDocument.Parse(argumentsJson);
+            return TryParse(tool, document.RootElement, out arguments, out error);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            // Half a surrogate pair parses, and only throws, an InvalidOperationException, once the string is read.
             error = $"The arguments for '{tool.Name}' were not valid JSON.";
             return false;
         }
-
-        using (document)
-            return TryParse(tool, document.RootElement, out arguments, out error);
     }
 
     public static bool TryParse(KsLlmToolPrototype tool,

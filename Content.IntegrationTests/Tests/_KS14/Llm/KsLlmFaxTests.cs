@@ -320,6 +320,7 @@ public sealed class KsLlmFaxTests : GameTest
         _fakeHandler.EnqueueToolCall("set_alert_level", "{\"level\": 5}");
         _fakeHandler.EnqueueToolCall("set_alert_level", "{\"level\": \"delta\"}");
         _fakeHandler.EnqueueToolCall("no_such_tool", "{}");
+        _fakeHandler.EnqueueToolCall("set_alert_level", "{\"level\": \"\\ud83d\"}"); // half an emoji
         _fakeHandler.EnqueueText("Never mind.");
 
         await SendFax("Set delta.");
@@ -330,14 +331,49 @@ public sealed class KsLlmFaxTests : GameTest
             .Select(message => message.GetProperty("content").GetString()!)
             .ToList();
 
-        Assert.That(toolResults, Has.Count.EqualTo(4));
+        Assert.That(toolResults, Has.Count.EqualTo(5));
         Assert.Multiple(() =>
         {
             Assert.That(toolResults[0], Does.Contain("not valid JSON"));
             Assert.That(toolResults[1], Does.Contain("must be a string"));
             Assert.That(toolResults[2], Does.Contain("must be one of"));
             Assert.That(toolResults[3], Does.Contain("no tool named"));
+            Assert.That(toolResults[4], Does.Contain("not valid JSON"));
         });
+    }
+
+    /// <summary>
+    ///     Half a surrogate pair is JSON that parses, and throws when it is read: the turn fails, rather than staying in
+    ///         flight with every later fax behind it.
+    /// </summary>
+    [Test]
+    public async Task AnUnreadableAnswerFailsOnlyItsOwnTurn()
+    {
+        await SetUpFaxes();
+        _fakeHandler.EnqueueRaw("""
+            {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"get_station_status","arguments":"\ud83d"}}]}}]}
+            """);
+
+        await SendFax("First fax.");
+        await WaitUntil(() => _fakeHandler.Requests.Count == 1, "the request was never sent");
+        await WaitUntil(() => !_llmManager.TurnInFlight, "the turn with the unreadable answer never ended");
+        Assert.That(GetReplies(), Is.Empty, "there was nothing to reply with");
+
+        await SendFax("Second fax.");
+        await WaitUntil(() => GetReplies().Count == 1, "the next fax got no reply");
+    }
+
+    [Test]
+    public async Task ConstrainedHalfSurrogateIsAskedForAgain()
+    {
+        await SetUpFaxes();
+        await OverrideCVar(Side.Server, KsCCVars.LlmConstrainedTools, true);
+        _fakeHandler.EnqueueText("{\"reply\": \"\\ud83d\"}");
+        _fakeHandler.EnqueueText("{\"reply\": \"Granted.\"}");
+
+        await SendFax("May we?");
+        await WaitUntil(() => GetReplies().Count == 1, "the model was not asked again");
+        Assert.That(GetReplies()[0], Does.Contain("Granted."));
     }
 
     [Test]
@@ -656,6 +692,35 @@ public sealed class KsLlmFaxTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     A history the backend refuses is compacted even when it is no longer than what compaction usually keeps:
+    ///         otherwise every later fax would be refused the same way.
+    /// </summary>
+    [Test]
+    public async Task AnOverflowingShortHistoryIsCompacted()
+    {
+        await SetUpFaxes();
+        await OverrideCVar(Side.Server, KsCCVars.LlmCompactKeepMessages, 10);
+
+        _fakeHandler.EnqueueText("First reply.");
+        await SendFax("First fax.");
+        await WaitUntil(() => GetReplies().Count == 1, "no reply to the first fax");
+
+        _fakeHandler.EnqueueContextOverflow();
+        _fakeHandler.EnqueueText("SUMMARY-OF-FIRST-FAX");
+        _fakeHandler.EnqueueText("Second reply.");
+        await SendFax("Second fax.");
+        await WaitUntil(() => GetReplies().Count == 2, "the fax that overflowed got no reply");
+
+        var lastMessages = KsFakeLlmHandler.GetMessages(_fakeHandler.Requests.Last());
+        Assert.Multiple(() =>
+        {
+            Assert.That(lastMessages[0].GetProperty("content").GetString(), Does.Contain("SUMMARY-OF-FIRST-FAX"));
+            Assert.That(lastMessages, Has.Count.EqualTo(2), "only the system prompt and the new fax are left");
+            Assert.That(lastMessages[1].GetProperty("content").GetString(), Does.Contain("Second fax."));
+        });
+    }
+
     [Test]
     public async Task ApiKeyIsSent()
     {
@@ -829,6 +894,7 @@ public sealed class KsLlmFaxTests : GameTest
 
         await Server.WaitPost(() => SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent()));
         await Server.WaitAssertion(() => Assert.That(_llmManager.TurnInFlight, Is.False, "the old round's turn must be cancelled"));
+        await WaitUntil(() => _fakeHandler.CancelledRequests == 1, "the request must be cancelled with its turn, or the backend goes on answering it");
 
         // The old round's answer turns up late, asking for a tool.
         gate.SetResult();

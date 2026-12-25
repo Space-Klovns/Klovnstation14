@@ -253,6 +253,7 @@ public sealed partial class KsLlmManager
             Persona = persona,
             Conversation = conversation,
             Constrained = _constrainedTools,
+            CancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCancellationTokenSource.Token),
         };
 
         _activeTurn = turn;
@@ -317,7 +318,7 @@ public sealed partial class KsLlmManager
         var url = _baseUrl + "/v1/chat/completions";
         var apiKey = _apiKey;
         var timeout = TimeSpan.FromSeconds(_requestTimeout);
-        var cancellationToken = _lifetimeCancellationTokenSource.Token;
+        var cancellationToken = turn.CancellationTokenSource.Token;
 
         _ = Task.Run(() => SendCompletionAsync(requestId, httpClient, url, apiKey, request, timeout, cancellationToken));
     }
@@ -366,7 +367,7 @@ public sealed partial class KsLlmManager
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Shutting down. Nobody is listening.
+            // Shutting down, or the turn was cancelled. Nobody is listening.
         }
         catch (OperationCanceledException) when (timeoutCancellationTokenSource.IsCancellationRequested)
         {
@@ -407,6 +408,22 @@ public sealed partial class KsLlmManager
             return;
         }
 
+        // The answer is the model's, so anything can be in it, a lone surrogate the JSON reader throws on included. A
+        //      turn that never ended would hold the slot, and every later turn, for good.
+        try
+        {
+            HandleTurnCompletion(turn, completionEvent);
+        }
+        catch (Exception exception)
+        {
+            _sawmill.Warning($"Handling a completion threw: {exception}");
+            if (_activeTurn == turn)
+                FailTurn(turn);
+        }
+    }
+
+    private void HandleTurnCompletion(ActiveTurn turn, CompletionEvent completionEvent)
+    {
         if (turn.Phase == TurnPhase.Compacting)
         {
             FinishCompaction(turn, completionEvent);
@@ -419,7 +436,7 @@ public sealed partial class KsLlmManager
             {
                 turn.RetriedOverflow = true;
                 _sawmill.Info("Context window exceeded; compacting and retrying once.");
-                if (TryStartCompaction(turn))
+                if (TryStartCompaction(turn, keepOnlyTurn: true))
                     return;
             }
 
@@ -589,6 +606,10 @@ public sealed partial class KsLlmManager
                 State = KsLlmState.Ready;
         }
 
+        // Drops a request still out, which would otherwise keep the backend busy while the next turn's time runs.
+        turn.CancellationTokenSource.Cancel();
+        turn.CancellationTokenSource.Dispose();
+
         InvokeOnComplete(turn.Request, result);
     }
 
@@ -653,7 +674,7 @@ public sealed partial class KsLlmManager
 
             return false;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException) // the latter from a lone surrogate
         {
             return false;
         }
@@ -684,6 +705,11 @@ public sealed partial class KsLlmManager
         ///     Whether this turn uses the grammar-constrained response format. Fixed for the turn's lifetime.
         /// </summary>
         public required bool Constrained;
+
+        /// <summary>
+        ///     Cancelled when the turn ends, however it ends, and on shutdown.
+        /// </summary>
+        public required CancellationTokenSource CancellationTokenSource;
 
         /// <summary>
         ///     Index of this turn's user message in the history. Everything from here on is removed if the turn
