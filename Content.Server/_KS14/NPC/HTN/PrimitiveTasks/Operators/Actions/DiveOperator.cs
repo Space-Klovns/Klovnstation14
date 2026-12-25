@@ -32,8 +32,9 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Actions;
 ///     </para>
 ///     <para>
 ///         Nor does it land on a tile posing a danger the owner avoids, or where there is no floor; it may pass over either.
-///             A danger it is already standing in does not count, or it could never dive within a big blast. Ways are turned
-///             off as for fire, and asked again as it goes: a grenade may have come to rest there since.
+///             With no such landing, kinds of danger it is already standing in no longer count, or it could never dive within
+///             a big blast; before that it would sooner cross hostile fire than stay in one. Ways are turned off as for
+///             fire, and asked again as it goes: a grenade may have come to rest there since.
 ///     </para>
 /// </remarks>
 public sealed partial class DiveOperator : KsBaseActionOperator
@@ -83,17 +84,22 @@ public sealed partial class DiveOperator : KsBaseActionOperator
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        if (!blackboard.TryGetCoordinates(Key, EntityManager, out var diveCoordinates))
+        if (!blackboard.TryGetCoordinates(Key, EntityManager, out var plannedCoordinates))
             return HTNOperatorStatus.Failed;
 
         // Someone has opened fire across it, or its end has become dangerous, since it was planned: another way, if there is one.
         var ownerUid = blackboard.GetOwner();
-        var diveMapCoordinates = _transformSystem.ToMapCoordinates(diveCoordinates);
-        if ((CrossesFire(ownerUid, _transformSystem.GetMapCoordinates(ownerUid), diveMapCoordinates, NpcFireSide.Friendly) ||
-             !IsSafeLanding(diveMapCoordinates, GetLandingRules(ownerUid))) &&
+        var landingRules = GetLandingRules(ownerUid);
+        var diveCoordinates = plannedCoordinates;
+        if (!IsStillClear(ownerUid, plannedCoordinates, landingRules) &&
             !(blackboard.TryGetCoordinates(DestinationKey, EntityManager, out var destinationCoordinates) &&
               TryGetDivePoint(ownerUid, destinationCoordinates, out diveCoordinates)))
-            return HTNOperatorStatus.Failed;
+        {
+            if (!IsStillClear(ownerUid, plannedCoordinates, IgnoreUnderfoot(ownerUid, landingRules)))
+                return HTNOperatorStatus.Failed;
+
+            diveCoordinates = plannedCoordinates;
+        }
 
         if (!TryPerformWorldAction(blackboard, diveCoordinates, throwOnWrongEvent: false))
             return HTNOperatorStatus.Failed;
@@ -129,15 +135,25 @@ public sealed partial class DiveOperator : KsBaseActionOperator
         if (!TryGetLanding(ownerMapCoordinates, straight, distance, out _))
             return false;
 
-        var search = new DiveSearch(ownerUid, ownerMapCoordinates, destinationMapCoordinates.Position, straight, distance, GetLandingRules(ownerUid));
+        var landingRules = GetLandingRules(ownerUid);
+        var search = new DiveSearch(ownerUid, ownerMapCoordinates, destinationMapCoordinates.Position, straight, distance, landingRules);
 
-        // Clear of all fire if it can be; failing that, clear of its friends' at least.
-        if (!TryFindDive(search, NpcFireSide.Any, out var landing) &&
-            !TryFindDive(search, NpcFireSide.Friendly, out landing))
+        // Out of what it is standing in if it can be; failing that, no worse off.
+        if (!TryFindDive(search, out var landing) &&
+            !TryFindDive(search with { LandingRules = IgnoreUnderfoot(ownerUid, landingRules) }, out landing))
             return false;
 
         diveCoordinates = _transformSystem.ToCoordinates(landing);
         return true;
+    }
+
+    /// <summary>
+    ///     A dive clear of all fire if it can be; failing that, clear of its friends' at least.
+    /// </summary>
+    private bool TryFindDive(in DiveSearch search, out MapCoordinates landing)
+    {
+        return TryFindDive(search, NpcFireSide.Any, out landing) ||
+            TryFindDive(search, NpcFireSide.Friendly, out landing);
     }
 
     /// <summary>
@@ -204,13 +220,30 @@ public sealed partial class DiveOperator : KsBaseActionOperator
     /// </summary>
     private LandingRules GetLandingRules(EntityUid ownerUid)
     {
-        var dangers = _pathfindingSystem.GetAvoidedDangers(ownerUid);
-        var hasFloor = TryGetFloor(_transformSystem.GetMapCoordinates(ownerUid), out var gridUid, out var tile);
+        return new LandingRules(_pathfindingSystem.GetAvoidedDangers(ownerUid),
+            NeedsFloor: TryGetFloor(_transformSystem.GetMapCoordinates(ownerUid), out _, out _));
+    }
 
-        if (hasFloor && dangers != NpcTileDangerKind.None)
-            dangers &= ~_pathfindingSystem.GetDangersAt(_mapSystem.ToCoordinates(gridUid, tile)).Posed;
+    /// <summary>
+    ///     <paramref name="rules"/> without the kinds of danger <paramref name="ownerUid"/> is standing in.
+    /// </summary>
+    private LandingRules IgnoreUnderfoot(EntityUid ownerUid, LandingRules rules)
+    {
+        if (rules.Dangers == NpcTileDangerKind.None ||
+            !TryGetFloor(_transformSystem.GetMapCoordinates(ownerUid), out var gridUid, out var tile))
+            return rules;
 
-        return new LandingRules(dangers, hasFloor);
+        return rules with { Dangers = rules.Dangers & ~_pathfindingSystem.GetDangersAt(_mapSystem.ToCoordinates(gridUid, tile)).Posed };
+    }
+
+    /// <summary>
+    ///     Whether a dive already worked out is still clear of friendly fire, and still safe to land.
+    /// </summary>
+    private bool IsStillClear(EntityUid ownerUid, EntityCoordinates diveCoordinates, LandingRules rules)
+    {
+        var landing = _transformSystem.ToMapCoordinates(diveCoordinates);
+        return IsSafeLanding(landing, rules) &&
+            !CrossesFire(ownerUid, _transformSystem.GetMapCoordinates(ownerUid), landing, NpcFireSide.Friendly);
     }
 
     private bool IsSafeLanding(MapCoordinates landing, LandingRules rules)

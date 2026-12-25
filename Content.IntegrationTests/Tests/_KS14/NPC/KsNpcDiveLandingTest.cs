@@ -66,16 +66,19 @@ public sealed class KsNpcDiveLandingTest : GameTest
         Fire,
         Hole,
         FireFromWithinFire,
+        FireAllRoundFromWithinFire,
     }
 
     /// <summary>
     ///     The dive goes straight at its destination over plain floor. With a fire, or a hole, where that would land, it turns
-    ///         aside and lands clear. One already in a fire dives into it all the same: it could not get out of a big one else.
+    ///         aside and lands clear, already in a fire or not. In a fire with no way out of it, it dives through it all the
+    ///         same: it could not get out of a big one else.
     /// </summary>
     [TestCase(Ahead.Floor, true)]
     [TestCase(Ahead.Fire, false)]
     [TestCase(Ahead.Hole, false)]
-    [TestCase(Ahead.FireFromWithinFire, true)]
+    [TestCase(Ahead.FireFromWithinFire, false)]
+    [TestCase(Ahead.FireAllRoundFromWithinFire, true)]
     public async Task TestDiveLandsClearOfDanger(Ahead ahead, bool straight)
     {
         var (entManager, gridUid) = await SetUpGrid();
@@ -88,6 +91,12 @@ public sealed class KsNpcDiveLandingTest : GameTest
             if (ahead == Ahead.FireFromWithinFire)
                 SpawnAt(entManager, Fire, gridUid, 0, 0);
 
+            if (ahead == Ahead.FireAllRoundFromWithinFire)
+            {
+                SpawnFireAhead(entManager, gridUid, fromX: 0);
+                return;
+            }
+
             foreach (var tile in tiles)
             {
                 if (ahead == Ahead.Hole)
@@ -97,7 +106,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
             }
         });
 
-        if (ahead is Ahead.Fire or Ahead.FireFromWithinFire)
+        if (ahead is not (Ahead.Floor or Ahead.Hole))
             await WaitForFire(entManager, gridUid, tiles[0]);
 
         await Server.WaitAssertion(() =>
@@ -124,19 +133,27 @@ public sealed class KsNpcDiveLandingTest : GameTest
             Assert.That(landing, Is.Not.Null, "nothing is in the way of it yet");
             blackboard.SetValue(diveOperator.Key, landing!.Value);
 
-            for (var x = 1; x <= 6; x++)
-            {
-                for (var y = -5; y <= 5; y++)
-                {
-                    SpawnAt(entManager, Fire, gridUid, x, y);
-                }
-            }
+            SpawnFireAhead(entManager, gridUid, fromX: 1);
         });
 
         await WaitForFire(entManager, gridUid, new Vector2i(6, 5));
 
         await Server.WaitAssertion(() =>
             Assert.That(diveOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "it dived into the fire"));
+    }
+
+    /// <summary>
+    ///     Fire from <paramref name="fromX"/> on, past anywhere a dive east from 0,0 could land.
+    /// </summary>
+    private static void SpawnFireAhead(IEntityManager entManager, EntityUid gridUid, int fromX)
+    {
+        for (var x = fromX; x <= 6; x++)
+        {
+            for (var y = -5; y <= 5; y++)
+            {
+                SpawnAt(entManager, Fire, gridUid, x, y);
+            }
+        }
     }
 
     /// <summary>
