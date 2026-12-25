@@ -371,6 +371,20 @@ public sealed class KsSensorQualityTest : GameTest
     }
 
     /// <summary>
+    ///     Two listeners with the emitter right between them measure the same line from both ends, which says
+    ///         nothing about where along it the emitter is.
+    /// </summary>
+    [Test]
+    public async Task TestOppositeBearingsDontTriangulate()
+    {
+        // The other listener is at the origin and the emitter at (120, 0).
+        var (contact, _) = await RunTriangulationScenario("KsQualityTestElint", new Vector2(240f, 0f));
+
+        Assert.That(contact.Quality, Is.EqualTo(KsPositionQuality.Bearing), "opposite bearings must not triangulate");
+        Assert.That(contact.WorldPosition, Is.EqualTo(Vector2.Zero));
+    }
+
+    /// <summary>
     ///     triangulateMinBaseline 0 = never: the same wide baseline that fixes the
     ///         emitter for stock arrays does nothing for sensors that opted out.
     /// </summary>

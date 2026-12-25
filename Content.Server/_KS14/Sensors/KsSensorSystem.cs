@@ -1928,6 +1928,9 @@ public sealed partial class KsSensorSystem : EntitySystem
                 var required = MathF.Max(a.TriangulateMinBaseline, b.TriangulateMinBaseline);
                 var separation = Math.Abs(Angle.ShortestDistance(a.Bearing, b.Bearing).Degrees);
 
+                // Opposite bearings lie along one line, just as equal ones do.
+                separation = Math.Min(separation, 180.0 - separation);
+
                 if (separation >= required)
                     return true;
             }
