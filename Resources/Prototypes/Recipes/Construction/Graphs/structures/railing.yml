@@ -32,6 +32,22 @@
             - material: MetalRod
               amount: 2
               doAfter: 2
+        # KS14 start: end pieces
+        - to: ksRailingEnd
+          completed:
+            - !type:SnapToGrid { }
+          steps:
+            - material: MetalRod
+              amount: 1
+              doAfter: 2
+        - to: ksRailingEndFlip
+          completed:
+            - !type:SnapToGrid { }
+          steps:
+            - material: MetalRod
+              amount: 1
+              doAfter: 2
+        # KS14 end
 
     - node: railing
       entity: Railing
@@ -84,3 +100,31 @@
           steps:
             - tool: Screwing
               doAfter: 0.5
+
+    # KS14 start: end pieces
+    - node: ksRailingEnd
+      entity: KsRailingEnd
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: PartRodMetal1
+              amount: 1
+            - !type:DeleteEntity
+          steps:
+            - tool: Screwing
+              doAfter: 0.25
+
+    - node: ksRailingEndFlip
+      entity: KsRailingEndFlip
+      edges:
+        - to: start
+          completed:
+            - !type:SpawnPrototype
+              prototype: PartRodMetal1
+              amount: 1
+            - !type:DeleteEntity
+          steps:
+            - tool: Screwing
+              doAfter: 0.25
+    # KS14 end

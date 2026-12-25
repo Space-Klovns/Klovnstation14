@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "icon taken from tgstation at https://github.com/tgstation/tgstation/blob/f21773ffff42c1a0268ac6aa237b67228581dbbf/icons/obj/clothing/under/costume.dmi and equipped-OUTERCLOTHING from https://github.com/tgstation/tgstation/blob/f21773ffff42c1a0268ac6aa237b67228581dbbf/icons/mob/clothing/under/costume.dmi (black_mech_suit; a stray pixel removed from icon for Klovnstation 14). inhand-left and inhand-right copied from ancient_voidsuit.rsi, taken from tgstation at https://github.com/tgstation/tgstation/tree/fb2d71495bfe81446159ef528534193d09dd8d34",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "equipped-OUTERCLOTHING",
+      "directions": 4
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4
+    }
+  ]
+}

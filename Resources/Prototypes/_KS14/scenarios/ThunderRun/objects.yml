@@ -1,9 +1,13 @@
 - type: entity
   parent: ClothingOuterHardsuitAncientEVA
   id: ThunderRunClothingOuterSyndiePilotSuit
-  name: syndicate mech pilot suit #TODO SOOT FIX PLACEHOLDER SPRITE
+  name: syndicate mech pilot suit
   description: A bulky, cumbersome suit that allows you to interface with your combat walker.
   components:
+  - type: Sprite
+    sprite: _KS14/Clothing/OuterClothing/Suits/syndicate_pilot.rsi
+  - type: Clothing
+    sprite: _KS14/Clothing/OuterClothing/Suits/syndicate_pilot.rsi
   - type: ClothingSpeedModifier
     walkModifier: 0.65
     sprintModifier: 0.65

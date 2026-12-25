@@ -76,8 +76,12 @@
       treads:
         state: treads_0
 
-  # Damage-sprites
-  ## TODO: holy shiet damagevisuals suck
+  # Damage-sprites: the state is named after the threshold, half of the damage that destroys it.
+  - type: DamageVisuals
+    thresholds: [ 375 ]
+    trackAllDamage: true
+    damageOverlay:
+      sprite: _KS14/Vehicles/tank_damage.rsi
 
   # Sound
   - type: AmbientSound

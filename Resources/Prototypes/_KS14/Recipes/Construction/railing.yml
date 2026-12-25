@@ -1,0 +1,25 @@
+- type: construction
+  id: KsRailingEnd
+  name: construction-recipe-ks-railing-end
+  graph: Railing
+  startNode: start
+  targetNode: ksRailingEnd
+  category: construction-category-structures
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canBuildInImpassable: false
+  conditions:
+  - !type:TileNotBlocked
+
+- type: construction
+  id: KsRailingEndFlip
+  name: construction-recipe-ks-railing-end-flip
+  graph: Railing
+  startNode: start
+  targetNode: ksRailingEndFlip
+  category: construction-category-structures
+  objectType: Structure
+  placementMode: SnapgridCenter
+  canBuildInImpassable: false
+  conditions:
+  - !type:TileNotBlocked
