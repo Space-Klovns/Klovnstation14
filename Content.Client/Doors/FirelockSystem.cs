@@ -1,3 +1,5 @@
+using Content.Client._KS14.Doors; // KS14
+using Content.Client.Wires.Visualizers; // KS14
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Robust.Client.Animations;
@@ -9,6 +11,7 @@ public sealed partial class FirelockSystem : SharedFirelockSystem
 {
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private KsDoorEffectsSystem _ksDoorEffectsSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -38,6 +41,26 @@ public sealed partial class FirelockSystem : SharedFirelockSystem
             KeyFrames = { new AnimationTrackSpriteFlick.KeyFrame(ent.Comp.ClosingLightSpriteState, 0f) },
         }
         );
+
+        // KS14 start: move the open maintenance panel with the door, rather than leaving it where it sits when closed
+        if (_ksDoorEffectsSystem.HasOpenDoorPanel(ent.Owner))
+        {
+            door.ClosedSpriteStates.Add((WiresVisualLayers.MaintenancePanel, "panel_open"));
+            door.OpenSpriteStates.Add((WiresVisualLayers.MaintenancePanel, KsDoorEffectsSystem.OpenDoorPanelState));
+
+            ((Animation)door.OpeningAnimation).AnimationTracks.Add(new AnimationTrackSpriteFlick()
+            {
+                LayerKey = WiresVisualLayers.MaintenancePanel,
+                KeyFrames = { new AnimationTrackSpriteFlick.KeyFrame("panel_opening", 0f) },
+            });
+
+            ((Animation)door.ClosingAnimation).AnimationTracks.Add(new AnimationTrackSpriteFlick()
+            {
+                LayerKey = WiresVisualLayers.MaintenancePanel,
+                KeyFrames = { new AnimationTrackSpriteFlick.KeyFrame("panel_closing", 0f) },
+            });
+        }
+        // KS14 end
     }
 
     private void OnAppearanceChange(EntityUid uid, FirelockComponent comp, ref AppearanceChangeEvent args)

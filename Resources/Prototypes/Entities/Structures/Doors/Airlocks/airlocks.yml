@@ -4,7 +4,7 @@
   suffix: Freezer
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/freezer.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/freezer.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockService
 
@@ -14,7 +14,7 @@
   suffix: Engineering
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/engineering.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/engineering.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockEngineering
 
@@ -24,7 +24,7 @@
   suffix: Atmospherics
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/atmospherics.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/atmospherics.rsi # KS14: added _KS14/
 
 - type: entity
   parent: Airlock
@@ -32,7 +32,7 @@
   suffix: Cargo
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/cargo.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/cargo.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockCargo
 
@@ -42,7 +42,7 @@
   suffix: Salvage
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/salvage.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/salvage.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockCargo
 
@@ -52,7 +52,7 @@
   suffix: Hydroponics
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/hydroponics.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/hydroponics.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockService
 
@@ -62,7 +62,7 @@
   suffix: Medical
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/medical.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/medical.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockMedical
 
@@ -72,7 +72,7 @@
   suffix: Virology
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/virology.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/virology.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockMedical
@@ -80,7 +80,7 @@
   suffix: Chemistry
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/chemistry.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/chemistry.rsi # KS14: added _KS14/
 
 - type: entity
   parent: Airlock
@@ -88,7 +88,7 @@
   suffix: Science
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/science.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/science.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockScience
 
@@ -98,7 +98,7 @@
   suffix: Command
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/command.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/command.rsi # KS14: added _KS14/
   - type: WiresPanelSecurity
     securityLevel: medSecurity
   - type: Wires
@@ -110,7 +110,7 @@
   suffix: Security
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/security.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/security.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockSecurity
 
@@ -120,7 +120,7 @@
   name: maintenance access
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/maint.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/maint.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockSecurity # if you get syndie door somehow it counts as sec
@@ -128,7 +128,7 @@
   suffix: Syndicate
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/syndicate.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/syndicate.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockCargo
@@ -136,7 +136,7 @@
   suffix: Mining(Salvage)
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/mining.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/mining.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockCargo
   - type: Paintable
@@ -148,7 +148,7 @@
   suffix: Central Command
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/centcomm.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/centcomm.rsi # KS14: added _KS14/
 
 - type: entity
   parent: Airlock
@@ -156,7 +156,7 @@
   name: airtight hatch
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/hatch.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/hatch.rsi # KS14: added _KS14/
   - type: Paintable
     group: null
 
@@ -166,7 +166,7 @@
   name: xenoborg airlock
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/xenoborg.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/xenoborg.rsi # KS14: added _KS14/
   - type: Paintable
     group: null
 
@@ -176,7 +176,7 @@
   name: maintenance hatch
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/hatch_maint.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/hatch_maint.rsi # KS14: added _KS14/
   - type: Paintable
     group: null
 
@@ -187,7 +187,7 @@
   suffix: Syndicate
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/hatch_syndicate.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/hatch_syndicate.rsi # KS14: added _KS14/
 
 # Glass
 - type: entity
@@ -196,7 +196,7 @@
   suffix: Engineering
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/engineering.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/engineering.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockEngineering
 
@@ -206,7 +206,7 @@
   suffix: Maintenance
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/maint.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/maint.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockEngineeringGlass
@@ -214,7 +214,7 @@
   suffix: Atmospherics
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/atmospherics.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/atmospherics.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockGlass
@@ -222,7 +222,7 @@
   suffix: Cargo
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/cargo.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/cargo.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockCargo
 
@@ -232,7 +232,7 @@
   suffix: Salvage
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/salvage.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/salvage.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockCargo
 
@@ -242,7 +242,7 @@
   suffix: Hydroponics
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/hydroponics.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/hydroponics.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockService
 
@@ -252,7 +252,7 @@
   suffix: Medical
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/medical.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/medical.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockMedical
 
@@ -262,7 +262,7 @@
   suffix: Chemistry
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/chemistry.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/chemistry.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockMedicalGlass
@@ -270,7 +270,7 @@
   suffix: Virology
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/virology.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/virology.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockGlass
@@ -278,7 +278,7 @@
   suffix: Science
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/science.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/science.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockScience
 
@@ -288,7 +288,7 @@
   suffix: Command
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/command.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/command.rsi # KS14: added _KS14/
   - type: WiresPanelSecurity
     securityLevel: medSecurity
   - type: Wires
@@ -300,7 +300,7 @@
   suffix: Security
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/security.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/security.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockSecurity
 
@@ -310,7 +310,7 @@
   suffix: Syndicate
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/syndicate.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/syndicate.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockCargoGlass
@@ -318,7 +318,7 @@
   suffix: Mining(Salvage)
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/mining.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/mining.rsi # KS14: added _KS14/
   - type: Paintable
     group: null
 
@@ -328,7 +328,7 @@
   suffix: Central Command
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/centcomm.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/centcomm.rsi # KS14: added _KS14/
 
 - type: entity
   parent: AirlockGlass
@@ -336,7 +336,7 @@
   suffix: Service
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/basic.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/basic.rsi # KS14: added _KS14/
 
 - type: entity
   parent: Airlock
@@ -344,7 +344,7 @@
   suffix: Xeno
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/xeno.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/xeno.rsi # KS14: added _KS14/
   - type: Paintable
     group: null
 
@@ -354,6 +354,6 @@
   suffix: Xeno
   components:
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/xeno.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/xeno.rsi # KS14: added _KS14/
   - type: Paintable
     group: null

@@ -5,7 +5,7 @@
   suffix: Labs
   components:
   - type: Sprite
-    sprite: _Manifest/Structures/Doors/Airlocks/labs.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/labs.rsi # KS14: _Manifest/Structures/Doors/Airlocks/labs.rsi -> _KS14 copy
   - type: Door # the opening animation is 0.51sec
     openTimeOne: 0.21
     openTimeTwo: 0.3

@@ -15,7 +15,7 @@
     denySound:
       path: /Audio/Machines/airlock_deny.ogg
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Standard/external.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Standard/external.rsi # KS14: added _KS14/
   - type: Wires
     layoutId: AirlockExternal
   - type: Paintable
@@ -41,7 +41,7 @@
   - type: Occluder
     enabled: false
   - type: Sprite
-    sprite: Structures/Doors/Airlocks/Glass/external.rsi
+    sprite: _KS14/Structures/Doors/Airlocks/Glass/external.rsi # KS14: added _KS14/
   - type: Fixtures
     fixtures:
       fix1:

@@ -39,29 +39,36 @@
         behaviors:
         - !type:DoActsBehavior
           acts: ["Destruction"]
+    - type: KsDoorEffects # KS14
     - type: Sprite
-      sprite: Structures/Doors/Airlocks/Standard/firelock.rsi
+      sprite: _KS14/Structures/Doors/Airlocks/Standard/firelock.rsi # KS14: added _KS14/
       snapCardinals: true
       layers:
         - state: closed
           map: ["enum.DoorVisualLayers.Base"]
         - state: closed_unlit
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           shader: unshaded
           map: ["enum.DoorVisualLayers.BaseUnlit"]
           visible: false
         - state: welded
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           map: ["enum.WeldableLayers.BaseWelded"]
         - state: bolted_unlit
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           shader: unshaded
           map: ["enum.DoorVisualLayers.BaseBolted"]
           visible: false
         - state: panel_open
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           map: ["enum.WiresVisualLayers.MaintenancePanel"]
         - state: pressure_unlit
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           visible: false
           shader: unshaded
           map: ["enum.FirelockVisualLayersPressure.Base"]
         - state: temperature_unlit
+          sprite: _KS14/Structures/Doors/Airlocks/Effects/airlock-effects-firelock.rsi # KS14
           visible: false
           shader: unshaded
           map: ["enum.FirelockVisualLayersTemperature.Base"]
@@ -186,7 +193,7 @@
   components:
     - type: StationAiWhitelist
     - type: Sprite
-      sprite: Structures/Doors/Airlocks/Glass/firelock.rsi
+      sprite: _KS14/Structures/Doors/Airlocks/Glass/firelock.rsi # KS14: added _KS14/
     - type: Occluder
       enabled: false
     - type: Fixtures
@@ -214,6 +221,31 @@
     - type: Sprite
       sprite: Structures/Doors/edge_door_hazard.rsi
       snapCardinals: false
+      # KS14 start: this door draws its own overlays, not the ones BaseFirelock points at
+      layers:
+        - state: closed
+          map: ["enum.DoorVisualLayers.Base"]
+        - state: closed_unlit
+          shader: unshaded
+          visible: false
+          map: ["enum.DoorVisualLayers.BaseUnlit"]
+        - state: welded
+          map: ["enum.WeldableLayers.BaseWelded"]
+        - state: bolted_unlit
+          shader: unshaded
+          visible: false
+          map: ["enum.DoorVisualLayers.BaseBolted"]
+        - state: panel_open
+          map: ["enum.WiresVisualLayers.MaintenancePanel"]
+        - state: pressure_unlit
+          visible: false
+          shader: unshaded
+          map: ["enum.FirelockVisualLayersPressure.Base"]
+        - state: temperature_unlit
+          visible: false
+          shader: unshaded
+          map: ["enum.FirelockVisualLayersTemperature.Base"]
+      # KS14 end
     - type: Airtight
       airBlocked: false
       noAirWhenFullyAirBlocked: false

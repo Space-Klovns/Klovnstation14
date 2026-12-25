@@ -246,6 +246,9 @@ public sealed partial class EmissiveOverlay : Overlay
         if (_draws.Count == 0)
             return;
 
+        // TODO KS14 EMISSIVE: layers drawn over an emissive layer, on the same sprite included, don't block the light it
+        //      casts here; only its bloom is covered (DrawEmissionMap). So a lamp hidden under another layer, such as a
+        //      door's open maintenance panel, still lights what is around it.
         var lightMatrix = lightTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
         worldHandle.RenderInRenderTarget(lightTarget,
             () =>

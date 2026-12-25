@@ -12,6 +12,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
     [Dependency] private AnimationPlayerSystem _animationSystem = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private Content.Client._KS14.Doors.KsDoorEffectsSystem _ksDoorEffectsSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -174,6 +175,11 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                     return;
 
+                // KS14 start: the same, for a door reopened before its closing animation has ended
+                if (_animationSystem.HasRunningAnimation(entity, DoorComponent.CloseKey))
+                    _animationSystem.Stop(entity, null, DoorComponent.CloseKey);
+                // KS14 end
+
                 _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.OpenKey);
 
                 return;
@@ -183,6 +189,11 @@ public sealed partial class DoorSystem : SharedDoorSystem
 
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.CloseKey))
                     return;
+
+                // KS14 start: an opening animation may outlast the door's opening, and the two would fight over the layers
+                if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
+                    _animationSystem.Stop(entity, null, DoorComponent.OpenKey);
+                // KS14 end
 
                 _animationSystem.Play(entity, (Animation)entity.Comp.ClosingAnimation, DoorComponent.CloseKey);
 
@@ -215,5 +226,6 @@ public sealed partial class DoorSystem : SharedDoorSystem
             return;
 
         _sprite.SetBaseRsi(sprite.AsNullable(), targetSprite.BaseRSI);
+        _ksDoorEffectsSystem.Refresh(sprite.AsNullable()); // KS14: overlays follow the new style
     }
 }
