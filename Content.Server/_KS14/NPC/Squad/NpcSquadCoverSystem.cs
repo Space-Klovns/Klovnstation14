@@ -335,7 +335,7 @@ public sealed partial class NpcSquadCoverSystem : EntitySystem
         // Otherwise the squad's claims from its previous plan push every member off the spot it already holds.
         foreach (var memberUid in squadEntity.Comp.Members)
         {
-            _npcTacticalPositionClaimSystem.ReleaseClaim(memberUid);
+            _npcTacticalPositionClaimSystem.ReleaseClaimUnlessPlanHolds(memberUid);
         }
 
         var candidatesPerThreshold = new List<(Vector2i Tile, float Score)>[plan.Thresholds.Count];
@@ -376,7 +376,7 @@ public sealed partial class NpcSquadCoverSystem : EntitySystem
                 var facingLocal = threshold.Center - coverCoordinates.Position;
                 var facingWorld = _transformSystem.GetWorldRotation(gridEntity).RotateVec(facingLocal);
 
-                _npcTacticalPositionClaimSystem.Claim(memberUid, coverCoordinates, claimTtl, settings.ClaimClearanceRadius);
+                _npcTacticalPositionClaimSystem.ClaimUnlessPlanHolds(memberUid, coverCoordinates, claimTtl, settings.ClaimClearanceRadius);
                 plan.Assignments[memberUid] = new NpcSquadCoverAssignment(thresholdIndex, coverCoordinates, facingWorld.ToWorldAngle());
                 assignedAny = true;
             }
@@ -431,7 +431,7 @@ public sealed partial class NpcSquadCoverSystem : EntitySystem
                 continue;
 
             var coordinates = new EntityCoordinates(gridEntity, _mapSystem.TileCenterToVector(gridEntity, tile));
-            var score = baseScore * _npcTacticalPositionClaimSystem.GetClaimPenalty(coordinates, settings.ClaimClearanceRadius);
+            var score = baseScore * _npcTacticalPositionClaimSystem.GetClaimPenalty(coordinates, settings.ClaimClearanceRadius, reservedPositions: assignedPositions);
 
             if (avoidFireLanes)
                 score *= NpcSquadFireLaneSystem.GetPenalty(coordinates.Position, threshold.AimPoint, assignedPositions, assignedLanes);

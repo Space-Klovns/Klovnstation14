@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Server._KS14.NPC.Components;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
@@ -14,7 +15,7 @@ namespace Content.Server._KS14.NPC.Systems;
 /// entity-lifetime-bound for free (deleting the owning NPC removes its claim automatically, no leak to sweep),
 /// and reading every live claim reuses the same query enumerator every other NPC subsystem iterates with. Nothing
 /// ticks them: a claim that no longer holds is skipped wherever claims are read, and replaced or removed by the next
-/// <see cref="Claim"/> or <see cref="ReleaseClaim"/>.
+/// <see cref="Claim"/> or <see cref="ReleaseClaimUnlessPlanHolds"/>.
 /// </summary>
 public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
 {
@@ -40,6 +41,21 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     }
 
     /// <summary>
+    /// As <see cref="Claim"/>, for a spot <paramref name="owner"/> is only meant to take up later: a claim a plan of its own
+    /// made, and still holds, stands instead. That one is where it is, or is going.
+    /// </summary>
+    public void ClaimUnlessPlanHolds(EntityUid owner, EntityCoordinates coordinates, TimeSpan ttl, float clearanceRadius)
+    {
+        if (!HasPlanClaim(owner))
+            Claim(owner, coordinates, ttl, clearanceRadius);
+    }
+
+    private bool HasPlanClaim(EntityUid owner)
+    {
+        return _claimQuery.TryComp(owner, out var claim) && claim.Source is not null && IsLive(owner, claim);
+    }
+
+    /// <summary>
     /// The plan <paramref name="source"/> claimed for is over: <paramref name="owner"/>'s claim holds only for as long as
     /// it is still being steered to the spot, as a retreat that outlives its plan is. A claim something else made is
     /// left alone.
@@ -51,11 +67,13 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     }
 
     /// <summary>
-    /// Releases <paramref name="owner"/>'s claim early, if any, whatever made it. One never released just expires.
+    /// Releases <paramref name="owner"/>'s claim early, if any, unless a plan of its own made it and still holds it. One
+    /// never released just expires.
     /// </summary>
-    public void ReleaseClaim(EntityUid owner)
+    public void ReleaseClaimUnlessPlanHolds(EntityUid owner)
     {
-        RemComp<NpcTacticalPositionClaimComponent>(owner);
+        if (!HasPlanClaim(owner))
+            RemComp<NpcTacticalPositionClaimComponent>(owner);
     }
 
     /// <summary>
@@ -110,11 +128,24 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
     /// Returns a penalty multiplier in [0, 1] for how "claimed" the given candidate position is, considering
     /// every live claim on the same grid within its (or the caller's) clearance radius. 1 = unclaimed/clear,
     /// 0 = coincides with a live claim. <paramref name="ignoreClaimantUid"/>'s own claim, if given, is left out.
+    /// <paramref name="reservedPositions"/>, if given, count as claimed too: positions relative to what
+    /// <paramref name="candidate"/> is, such as spots just handed out to NPCs whose claims are elsewhere.
     /// </summary>
-    public float GetClaimPenalty(EntityCoordinates candidate, float clearanceRadius, EntityUid? ignoreClaimantUid = null)
+    public float GetClaimPenalty(EntityCoordinates candidate,
+        float clearanceRadius,
+        EntityUid? ignoreClaimantUid = null,
+        List<Vector2>? reservedPositions = null)
     {
         var candidateMap = _transformSystem.ToMapCoordinates(candidate);
         var penalty = 1f;
+
+        if (reservedPositions is not null)
+        {
+            foreach (var reservedPosition in reservedPositions)
+            {
+                penalty = MathF.Min(penalty, GetProximityPenalty(reservedPosition, candidate.Position, clearanceRadius));
+            }
+        }
 
         var query = EntityQueryEnumerator<NpcTacticalPositionClaimComponent>();
         while (query.MoveNext(out var claimantUid, out var claim))
@@ -128,18 +159,20 @@ public sealed partial class NpcTacticalPositionClaimSystem : EntitySystem
                 continue;
 
             var radius = MathF.Max(clearanceRadius, claim.ClearanceRadius);
-            var distance = (claimMap.Position - candidateMap.Position).Length();
-
-            if (distance >= radius)
-                continue;
-
-            // Linearly ramp the penalty down to 0 as the candidate approaches the claimed spot, rather than a
-            // hard cutoff, so nearby-but-distinct candidates are merely discouraged instead of excluded outright.
-            var proximity = 1f - distance / radius;
-            penalty = MathF.Min(penalty, 1f - proximity);
+            penalty = MathF.Min(penalty, GetProximityPenalty(claimMap.Position, candidateMap.Position, radius));
         }
 
-        return Math.Clamp(penalty, 0f, 1f);
+        return penalty;
+    }
+
+    /// <summary>
+    /// Ramps linearly down to 0 as the candidate approaches the claimed spot, rather than a hard cutoff, so
+    /// nearby-but-distinct candidates are merely discouraged instead of excluded outright.
+    /// </summary>
+    private static float GetProximityPenalty(Vector2 claimedPosition, Vector2 candidatePosition, float radius)
+    {
+        var distance = (claimedPosition - candidatePosition).Length();
+        return distance >= radius ? 1f : distance / radius;
     }
 
     /// <summary>
