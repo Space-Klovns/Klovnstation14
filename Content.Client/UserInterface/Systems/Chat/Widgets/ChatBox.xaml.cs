@@ -1,3 +1,4 @@
+using Content.Client._KS14.Tgui.TextSelection; // KS14
 using Content.Client.UserInterface.Systems.Chat.Controls;
 using Content.Shared.Chat;
 using Content.Shared.Input;
@@ -155,7 +156,7 @@ public partial class ChatBox : UIWidget
             return; // mapping desynced somehow; the next full Repopulate reconciles it
 
         var color = msg.MessageColorOverride ?? msg.Channel.TextColor();
-        Contents.SetMessage(entryIndex, KsBuildLine(msg.WrappedMessage, color) /* KS14: tgui font size */, tagsAllowed: null);
+        Contents.KsReplaceMessage/* KS14: was SetMessage, tells the text selection */(entryIndex, KsBuildLine(msg.WrappedMessage, color) /* KS14: tgui font size */, tagsAllowed: null);
     }
 
     public void Focus(ChatSelectChannel? channel = null)
