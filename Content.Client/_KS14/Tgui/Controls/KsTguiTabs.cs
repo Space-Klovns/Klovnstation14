@@ -522,8 +522,9 @@ public sealed class KsTguiTabs : BoxContainer
         _maskDrawn = true;
 
         // The child is placed at the strip's corner plus its own offset, so that gives the corner whatever frame this is
-        //      drawn in. Not args.Position or GlobalPixelPosition, which are not it when drawn out of the tree.
-        var origin = position - (Vector2i)Vector2.Transform(GetChild(childIndex).PixelPosition, args.CoordinateTransform);
+        //      drawn in. Not args.Position or GlobalPixelPosition, which are not it when drawn out of the tree. Nothing
+        //      transforms the coordinates here, and content can't: args.CoordinateTransform is a ref field (see below).
+        var origin = position - GetChild(childIndex).PixelPosition;
         var size = PixelSize;
         var handle = args.Handle;
         var target = EnsureMaskTarget(size);
@@ -539,24 +540,13 @@ public sealed class KsTguiTabs : BoxContainer
             drawing.Modulate = Color.White;
             DrawStripes(drawing);
 
-            var total = 0;
-            var transform = Matrix3x2.Identity;
             foreach (var child in Children)
             {
                 if (child is not KsTguiTabItem)
                     continue;
 
-                var tabArguments = new ControlRenderArguments
-                {
-                    Handle = handle,
-                    Total = ref total,
-                    Position = child.PixelPosition,
-                    Modulate = Color.White,
-                    ScissorBox = UIBox2i.FromDimensions(Vector2i.Zero, size),
-                    CoordinateTransform = ref transform,
-                };
-
-                UserInterfaceManager.RenderControl(in tabArguments, child);
+                // Not a ControlRenderArguments of our own: a client's sandbox can reject its ref fields.
+                UserInterfaceManager.RenderControl(handle, child, child.PixelPosition);
             }
 
             handle.SetScissor(null);
