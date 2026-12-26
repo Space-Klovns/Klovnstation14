@@ -54,19 +54,15 @@ public sealed class KsNpcBreachHeldTest : GameTest
         Shot,
     }
 
-    [TestCase(Trouble.OrderTakenBack)]
-    [TestCase(Trouble.Bleeding)]
-    [TestCase(Trouble.Grazed)]
-    [TestCase(Trouble.Shot)]
-    public async Task TestGetsThroughADoorItForces(Trouble trouble)
+    /// <summary>
+    ///     A Redacted in one room, a room it has to force its way into, and someone walled in to be the one hurting it.
+    /// </summary>
+    private async Task<(EntityUid GridUid, EntityUid AttackerUid, EntityUid NpcUid)> SetUpScene()
     {
         if (!Server.ProtoMan.HasIndex<EntityPrototype>(RedactedSpawner))
             Assert.Ignore("the Redacted are in the private _KsModule submodule, which is not present");
 
         var entManager = Server.EntMan;
-        var handsSystem = entManager.System<SharedHandsSystem>();
-        var orderSystem = entManager.System<NpcSquadOrderSystem>();
-        var tickRate = (int) Server.Timing.TickRate;
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default, doorUid = default, attackerUid = default, npcUid = default;
 
@@ -108,6 +104,21 @@ public sealed class KsNpcBreachHeldTest : GameTest
 
             Assert.That(npcUid, Is.Not.EqualTo(default(EntityUid)), "the test needs its Redacted");
         });
+
+        return (gridUid, attackerUid, npcUid);
+    }
+
+    [TestCase(Trouble.OrderTakenBack)]
+    [TestCase(Trouble.Bleeding)]
+    [TestCase(Trouble.Grazed)]
+    [TestCase(Trouble.Shot)]
+    public async Task TestGetsThroughADoorItForces(Trouble trouble)
+    {
+        var (gridUid, attackerUid, npcUid) = await SetUpScene();
+        var entManager = Server.EntMan;
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
+        var tickRate = (int) Server.Timing.TickRate;
 
         // Half a second between, shorter than a pry takes. Someone hurting it stops after a while: then it has to get through.
         var troubleInterval = tickRate / 2;
@@ -176,6 +187,39 @@ public sealed class KsNpcBreachHeldTest : GameTest
             Assert.That(swaps, Is.LessThanOrEqualTo(2 * maxBreaches), $"it swapped its rifle and the jaws {swaps} times: {log}");
             Assert.That(!fights || breaches > 1, $"someone hurting it should have it leave the pry to fight: {log}");
             Assert.That(crossed, $"it should get through the door: {log}");
+        });
+    }
+
+    /// <summary>
+    ///     A plan's order to take cover, from a charge about to go off say, does not wait for the pry: the squad has seconds.
+    /// </summary>
+    [Test]
+    public async Task TestTakingCoverDoesNotWaitForThePry()
+    {
+        var (gridUid, attackerUid, npcUid) = await SetUpScene();
+        var entManager = Server.EntMan;
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
+        var tickRate = (int) Server.Timing.TickRate;
+
+        await Server.WaitPost(() => orderSystem.IssueOrder(npcUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)), overCombat: true));
+
+        var breaching = false;
+        for (var tick = 0; tick < 20 * tickRate && !breaching; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => breaching = entManager.HasComponent<NpcBreachingComponent>(npcUid));
+        }
+
+        Assert.That(breaching, "the test needs it to force the door on its way");
+
+        await Server.WaitPost(() => orderSystem.IssueOrder(npcUid, NpcOrderKind.TakeCover, entManager.GetComponent<TransformComponent>(attackerUid).Coordinates, overCombat: true));
+
+        // Long enough to plan, and far less than the pry takes.
+        await Pair.RunSeconds(1.5f);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(entManager.HasComponent<NpcBreachingComponent>(npcUid), Is.False, "it should leave the pry to take cover");
         });
     }
 }

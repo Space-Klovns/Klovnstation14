@@ -715,8 +715,8 @@ runs out, and puts the tool back with the weapon in hand. Two things start one: 
 order (it stops the breach in `TaskShutdown` if cut short), and steering, for a door in the way that will not open
 (`TryBreachBlockingDoor`, off with `NpcDoorUser.breachWhenBlocked: false`); a breach steering started also ends when
 steering does. So a plan on a move, and new orders, wait for a breach steering started until its do-after ends
-(`HoldsPlan`), unless someone is hurting the NPC or a hostile is close; harm with nobody behind it (bleeding, thin air)
-is no fight. A breach cut short anyway goes on after `NpcDoorUser.breachRestartDelay`, and it waits at the door until
+(`HoldsPlan`). The plan doesn't wait while someone is hurting the NPC or a hostile is close; harm with nobody behind it
+(bleeding, thin air) is no fight. An order to take cover doesn't wait either, and ends the breach itself (`SetOrder`). A breach cut short anyway goes on after `NpcDoorUser.breachRestartDelay`, and it waits at the door until
 then. Not a chain of draw, use and stow tasks: one cut short halfway would leave the tool in hand with nothing
 to put it away. Note `TrySetActiveHand` returns false for a hand that is already active.
 
