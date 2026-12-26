@@ -175,6 +175,31 @@ public sealed class KsSetOutfitTest : GameTest
     }
 
     [Test]
+    public async Task CursedBagIsDeletedWithoutItsContents()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid mobUid = default, bagUid = default, keepsakeUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            Assert.That(Outfits.SetOutfit(mobUid, CursedGear));
+            bagUid = Worn(mobUid, "back");
+            keepsakeUid = SEntMan.SpawnEntity(_trinket, testMap.GridCoords);
+            Assert.That(SEntMan.System<SharedContainerSystem>().Insert(keepsakeUid, SEntMan.GetComponent<StorageComponent>(bagUid).Container));
+
+            Assert.That(Outfits.SetOutfit(mobUid, BaglessGear));
+        });
+        await Server.WaitRunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.EntityExists(bagUid), Is.False, "control: the cursed bag is deleted by taking it off");
+            Assert.That(SEntMan.EntityExists(keepsakeUid), "what was in the cursed bag survives it");
+            AssertBeside(keepsakeUid, mobUid);
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
     public async Task DependantSlotListedFirstKeepsItsItem()
     {
         var testMap = await Pair.CreateTestMap();

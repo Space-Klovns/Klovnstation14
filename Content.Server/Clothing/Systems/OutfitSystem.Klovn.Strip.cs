@@ -1,27 +1,67 @@
+using System.Linq;
 using Content.Shared._KS14.Station;
 using Content.Shared.Access.Systems;
+using Content.Shared.Clothing.Components;
+using Content.Shared.Interaction.Components;
 using Content.Shared.Inventory;
+using Content.Shared.Item;
 using Content.Shared.Roles;
+using Robust.Shared.Containers;
 
 namespace Content.Server.Clothing.Systems;
 
 // Clearing the target before an outfit, and what is done with the outfit once it is on.
 public sealed partial class OutfitSystem
 {
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedIdCardSystem _idCardSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<AttachedClothingComponent> _attachedClothingQuery = default!;
+    [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
+    [Dependency] private EntityQuery<UnremoveableComponent> _unremoveableQuery = default!;
 
     /// <summary>
-    ///     Drops everything the target wears at its feet.
+    ///     Drops everything the target wears at its feet. Worn items that are deleted by being taken off leave their
+    ///     contents behind.
     /// </summary>
     private void StripOutfit(Entity<InventoryComponent> target)
     {
         if (!_invSystem.TryGetSlots(target, out var slots))
             return;
 
+        // All of them before any is taken off: taking one off also takes off the slots that depend on it.
+        foreach (var slot in slots)
+        {
+            if (_invSystem.TryGetSlotEntity(target, slot.Name, out var wornUid, target.Comp) &&
+                _unremoveableQuery.TryComp(wornUid, out var unremoveableComponent) &&
+                unremoveableComponent.DeleteOnDrop)
+            {
+                DropContents(wornUid.Value, target);
+            }
+        }
+
         foreach (var slot in slots)
         {
             _invSystem.TryUnequip(target, slot.Name, silent: true, force: true, inventory: target.Comp);
+        }
+    }
+
+    /// <summary>
+    ///     Puts the items inside something beside the target. What isn't an item (actions, solutions) and a suit's own
+    ///     helmet are part of it, and go with it.
+    /// </summary>
+    private void DropContents(EntityUid containerUid, EntityUid targetUid)
+    {
+        if (!TryComp<ContainerManagerComponent>(containerUid, out var containerManagerComponent))
+            return;
+
+        foreach (var container in _containerSystem.GetAllContainers(containerUid, containerManagerComponent).ToArray())
+        {
+            foreach (var containedUid in container.ContainedEntities.ToArray())
+            {
+                if (_itemQuery.HasComp(containedUid) && !_attachedClothingQuery.HasComp(containedUid))
+                    _transformSystem.DropNextTo(containedUid, targetUid);
+            }
         }
     }
 
