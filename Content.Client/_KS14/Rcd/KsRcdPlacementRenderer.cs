@@ -51,18 +51,19 @@ public static class KsRcdPlacementRenderer
                 continue;
 
             var worldPosition = transformSystem.ToMapCoordinates(coordinate).Position;
-            var worldRotation = transformSystem.GetWorldRotation(coordinate.EntityId) + directionAngle;
+            var gridRotation = transformSystem.GetWorldRotation(coordinate.EntityId);
             var color = placementMode.IsValidPosition(coordinate) ? placementMode.ValidPlaceColor : placementMode.InvalidPlaceColor;
 
             spriteSystem.SetColor((ghostUid, spriteComponent), color);
-            spriteSystem.RenderSprite((ghostUid, spriteComponent), worldHandle, eyeRotation, worldRotation, worldPosition);
+            spriteSystem.RenderSprite((ghostUid, spriteComponent), worldHandle, eyeRotation, gridRotation + directionAngle, worldPosition);
 
             if (!drawArrow)
                 continue;
 
             // TODO LCDC: the chemical beacon's ghost was reported locked to north/south. What it builds faces every way
             //      (KsRcdBeaconRotationTest), and the ghost's look hasn't been checked in a running client.
-            worldHandle.SetTransform(Matrix3Helpers.CreateTransform(worldPosition, -eyeRotation) * spriteComponent.LocalMatrix);
+            // In the grid's frame, which the direction is given in, so the arrow points where the ghost faces.
+            worldHandle.SetTransform(Matrix3Helpers.CreateTransform(worldPosition, gridRotation) * spriteComponent.LocalMatrix);
             worldHandle.DrawTexture(arrowTexture, arrowPosition, directionAngle, modulate: color);
         }
     }
