@@ -35,6 +35,13 @@ public sealed partial class KsVoiceSystem
     }
 
     /// <summary>
+    ///     The name of a player who has been on the server since it started, gone or not, or their user id if they
+    ///         haven't.
+    /// </summary>
+    public string GetPlayerName(NetUserId userId)
+        => _playerManager.TryGetPlayerData(userId, out var data) ? data.UserName : userId.ToString();
+
+    /// <summary>
     ///     Fills <paramref name="autoMutes"/> with every active automatic mute and the time it has left. Kept apart from
     ///         <see cref="Mutes"/>, which are admin mutes, because they run on game time and are tracked per talker.
     /// </summary>
@@ -57,15 +64,14 @@ public sealed partial class KsVoiceSystem
         var until = duration == null ? (TimeSpan?)null : _gameTiming.RealTime + duration.Value;
         _mutes[userId] = new KsVoiceMute(until, reason, adminSession?.Name ?? Loc.GetString("ks-voice-mute-by-server"));
 
-        var targetName = _playerManager.TryGetSessionById(userId, out var targetSession) ? targetSession.Name : userId.ToString();
         var length = duration == null
             ? Loc.GetString("ks-voice-mute-length-round")
             : Loc.GetString("ks-voice-mute-length-minutes", ("minutes", (int)Math.Ceiling(duration.Value.TotalMinutes)));
 
         _adminLogManager.Add(LogType.KsVoice, LogImpact.Medium,
-            $"{adminSession?.Name ?? "Server"} voice-muted {targetName} ({length}): {reason}");
+            $"{adminSession?.Name ?? "Server"} voice-muted {GetPlayerName(userId)} ({length}): {reason}");
 
-        if (targetSession?.AttachedEntity is { } attachedUid)
+        if (_playerManager.TryGetSessionById(userId, out var targetSession) && targetSession.AttachedEntity is { } attachedUid)
             _popupSystem.PopupEntity(KsPopupMessage.Create("ks-voice-popup-muted"), attachedUid, targetSession, type: PopupType.MediumCaution);
 
         RefreshPageState(userId);
@@ -87,8 +93,7 @@ public sealed partial class KsVoiceSystem
         if (!removed)
             return false;
 
-        var targetName = _playerManager.TryGetSessionById(userId, out var targetSession) ? targetSession.Name : userId.ToString();
-        _adminLogManager.Add(LogType.KsVoice, LogImpact.Medium, $"{adminSession?.Name ?? "Server"} voice-unmuted {targetName}");
+        _adminLogManager.Add(LogType.KsVoice, LogImpact.Medium, $"{adminSession?.Name ?? "Server"} voice-unmuted {GetPlayerName(userId)}");
 
         RefreshPageState(userId);
         return true;

@@ -1,14 +1,18 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Extraction;
+using Content.Server._KS14.Voice;
 using Content.Server.Administration.Managers;
 using Robust.Client.Console;
 using Robust.Server.Console;
+using Robust.Shared.Console;
 
 namespace Content.IntegrationTests.Tests._KS14.Voice;
 
 /// <summary>
 ///     Who may run the voice commands: the moderation commands are locked to moderators, and the player commands
-///         that open the voice page are open to everyone.
+///         that open the voice page are open to everyone. Also that a mute can be lifted once its player has left.
 /// </summary>
 public sealed class KsVoiceCommandAccessTests : GameTest
 {
@@ -33,6 +37,37 @@ public sealed class KsVoiceCommandAccessTests : GameTest
                     $"an admin must be able to run {command}");
             }
         });
+    }
+
+    [Test]
+    public async Task AMuteIsListedByNameAndLiftedAfterThePlayerLeft([Values] bool byUserId)
+    {
+        var player = await Server.AddDummySession("KsVoiceMutedPlayer");
+        await Server.WaitPost(() =>
+            Server.System<KsVoiceSystem>().Mute(player.UserId, TimeSpan.FromMinutes(10), "test", adminSession: null));
+        await Pair.RunTicksSync(5); // their player data has to be loaded before they can leave
+        await Server.RemoveDummySession(player);
+
+        // A shell of its own: the pair's fails the test on any error the command writes.
+        var shell = new KsRaidAdminCommandsTest.RecordingShell(Server.ResolveDependency<IConsoleHost>(), null);
+        async Task Run(string command, params string[] args)
+        {
+            shell.Clear();
+            await Server.WaitPost(() => shell.ConsoleHost.AvailableCommands[command].Execute(shell, string.Join(' ', args), args));
+        }
+
+        await Run("vcmutes");
+        Assert.That(shell.Lines.Any(line => line.Text.Contains(player.Name)), "the mute is listed under the player's name");
+
+        await Run("vcunmute", "KsVoiceNobodyOfThatName");
+        Assert.That(shell.Lines.Single().Error, "the control: a name nobody has had is refused");
+
+        await Run("vcunmute", byUserId ? player.UserId.ToString() : player.Name);
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(shell.Lines.Any(line => line.Error), Is.False, "the command accepts a player who has left");
+            Assert.That(Server.System<KsVoiceSystem>().IsMuted(player.UserId), Is.False, "and lifts their mute");
+        }));
     }
 
     [Test]

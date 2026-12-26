@@ -306,8 +306,8 @@ being dropped, which used to cut off the start of what they said.
   | Command or verb | Effect |
   | --- | --- |
   | `vcmute <player> [minutes, 0 = rest of round] [reason...]` | Mutes the player. Timed mutes run on real time and survive round restarts; round mutes lift at round end. |
-  | `vcunmute <player>` | Lifts a mute, admin or automatic. |
-  | `vcmutes` | Lists active mutes, auto-mutes included (with the time they have left). |
+  | `vcunmute <player or user id>` | Lifts a mute, admin or automatic, whether or not the player is still online. Any name the server has seen since it started will do. |
+  | `vcmutes` | Lists active mutes by player name, offline players and auto-mutes included (the latter with the time they have left). |
   | *Voice mute (round)* / *Voice unmute* | Admin-menu verbs on a player. |
 
 - **Players.** A client-side *Mute voice* verb on anyone who has talked silences them locally.
