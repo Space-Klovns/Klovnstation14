@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
@@ -220,6 +221,15 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     /// </summary>
     public virtual void ReleaseToServer(EntityUid uid)
     {
+    }
+
+    /// <summary>
+    ///     A reflected shot can be on its way back to its shooter, whose own copy may have hit the reflector instead.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileReflected(Entity<KsPredictedSpawnComponent> entity, ref KsProjectileReflectedEvent args)
+    {
+        ReleaseToServer(entity.Owner);
     }
 
     /// <summary>

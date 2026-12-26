@@ -9,6 +9,7 @@ using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Reflect;
 using Robust.Client.GameObjects;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -48,12 +49,14 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     private const string MobHuman = "MobHuman";
     private const string RealPistol = "WeaponPistolMk58"; // a magazine, a chambered round and an ejected casing
     private const string TestWall = "KsPredictedSpawnTestWall";
+    private const string TestReflector = "KsPredictedSpawnTestReflector";
     private const string TestOverlapper = "KsPredictedSpawnTestOverlapper";
     private const string BulletImpactEffect = "BulletImpactEffect";
 
     private readonly EntProtoId _testEffect = TestEffect;
     private readonly EntProtoId _testDart = TestDart;
     private readonly EntProtoId _testWall = TestWall;
+    private readonly EntProtoId _testReflector = TestReflector;
     private readonly EntProtoId _testOverlapper = TestOverlapper;
     private static readonly EntProtoId WallSolid = "WallSolid";
     private static readonly EntProtoId BulletPistol = "BulletPistol";
@@ -184,6 +187,14 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         mask:
         - FullTileMask
   - type: Damageable
+
+- type: entity
+  parent: {TestWall}
+  id: {TestReflector}
+  components:
+  - type: Reflect
+    reflectProb: 1
+    spread: 0.0001 # as good as straight back; not 0, which NextAngle's min < max debug assert refuses
 
 - type: entity
   id: {TestOverlapper}
@@ -794,6 +805,73 @@ public sealed class KsPredictedSpawnTest : InteractionTest
                 Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
             });
         });
+    }
+
+    /// <summary>
+    ///     A shot the server says was reflected, where the shooter's own copy was not, comes back as something they can see.
+    /// </summary>
+    [Test]
+    public async Task ReflectedServerCopyIsShownToItsShooter()
+    {
+        var shooterPosition = Vector2.Zero;
+        var reflectorUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(12f, 0f), MapData.MapId));
+        });
+        var gunNetEntity = await PrepareGun(TestDartGun);
+
+        // The client has it wrong, without dirtying it, so no state puts it right.
+        await Client.WaitPost(() => CEntMan.GetComponent<ReflectComponent>(ToClient(reflectorUid)).ReflectProb = 0f);
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+
+        var sawReflected = false;
+        var sawShown = false;
+        for (var tick = 0; tick < 60 && !sawShown; tick++)
+        {
+            await RunTicks(1);
+            var reflected = new List<EntityUid>();
+            await Server.WaitPost(() => reflected = FindBullets(SEntMan, reflectorUid));
+            if (reflected.Count == 0)
+                continue;
+
+            sawReflected = true;
+            await Client.WaitPost(() => sawShown = ShownOnClient(reflected.Single()) == (true, true) && KeptBullets().Count == 0);
+        }
+
+        Assert.That(sawReflected, "precondition: the server's shot is reflected");
+        Assert.That(sawShown, "the reflected shot stayed hidden from its shooter");
+    }
+
+    /// <summary>
+    ///     Whether a user's shot is reflected goes by the shot, not by the tick it gets there, which is not the same on the
+    ///         shooter's client and on the server.
+    /// </summary>
+    [Test]
+    public async Task ReflectionOfAShotDoesNotDependOnTheTick()
+    {
+        EntityUid reflectorUid = default, shotUid = default;
+        await Server.WaitPost(() =>
+        {
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, SpaceCoordinates(0f));
+            SEntMan.GetComponent<ReflectComponent>(reflectorUid).ReflectProb = 0.5f;
+            shotUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(10f), user: SPlayer);
+        });
+
+        var outcomes = new List<bool>();
+        for (var tick = 0; tick < 20; tick++)
+        {
+            await Server.WaitPost(() =>
+            {
+                var ev = new ProjectileReflectAttemptEvent(shotUid, SEntMan.GetComponent<ProjectileComponent>(shotUid), false);
+                SEntMan.EventBus.RaiseLocalEvent(reflectorUid, ref ev);
+                outcomes.Add(ev.Cancelled);
+            });
+            await RunTicks(1);
+        }
+
+        Assert.That(outcomes.Distinct().Count(), Is.EqualTo(1), "the same shot at the same reflector is reflected on some ticks and not on others");
     }
 
     /// <summary>
