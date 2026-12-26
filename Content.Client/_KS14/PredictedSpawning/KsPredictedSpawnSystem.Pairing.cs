@@ -38,43 +38,7 @@ public sealed partial class KsPredictedSpawnSystem
         _pairCandidates.Clear();
         foreach (var serverUid in _unpairedServerCopies)
         {
-            if (!TryGetServerCopyMotion(serverUid, out var serverCoordinates, out _) ||
-                !TryComp(serverUid, out KsPredictedSpawnComponent? serverComponent))
-                continue;
-
-            var serverOrdinal = serverComponent.ShotOrdinal;
-            int SameTickRank(int shotOrdinal) => shotOrdinal == serverOrdinal ? 0 : 1;
-
-            var serverPrototype = MetaData(serverUid).EntityPrototype;
-            var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
-            while (keptEnumerator.MoveNext(out var keptUid, out var keptComponent, out var keptMetaDataComponent))
-            {
-                if (keptComponent.ServerCopy != null ||
-                    keptComponent.ServerCopyNetEntity != null ||
-                    keptComponent.DeletionDeferred ||
-                    keptMetaDataComponent.EntityPrototype != serverPrototype)
-                    continue;
-
-                var keptCoordinates = _transformSystem.GetMapCoordinates(keptUid);
-                if (keptCoordinates.MapId != serverCoordinates.MapId)
-                    continue;
-
-                var distance = Vector2.Distance(keptCoordinates.Position, serverCoordinates.Position);
-                if (keptComponent.SpawnTick == serverComponent.SpawnTick)
-                    _pairCandidates.Add((SameTickRank(keptComponent.ShotOrdinal), distance, serverUid, keptUid, null));
-                else if (keptComponent.SpawnTick < serverComponent.SpawnTick && distance <= MaxPairDistance)
-                    _pairCandidates.Add((2, distance, serverUid, keptUid, null));
-            }
-
-            foreach (var gone in _goneShots)
-            {
-                if (gone.ServerCopyNetEntity != null ||
-                    gone.SpawnTick != serverComponent.SpawnTick ||
-                    gone.Prototype != serverPrototype?.ID)
-                    continue;
-
-                _pairCandidates.Add((SameTickRank(gone.ShotOrdinal), DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
-            }
+            CollectPairCandidates(serverUid);
         }
 
         _pairCandidates.Sort((first, second) => first.Rank != second.Rank
@@ -82,33 +46,81 @@ public sealed partial class KsPredictedSpawnSystem
             : first.Distance.CompareTo(second.Distance));
         foreach (var (_, _, serverUid, keptUid, gone) in _pairCandidates)
         {
-            if (!_unpairedServerCopies.Contains(serverUid))
-                continue;
-
-            if (keptUid is { } liveUid)
-            {
-                var keptComponent = _keptQuery.GetComponent(liveUid);
-                if (keptComponent.ServerCopy != null || keptComponent.ServerCopyNetEntity != null)
-                    continue;
-
-                keptComponent.ServerCopy = serverUid;
-                keptComponent.ServerCopyNetEntity = GetNetEntity(serverUid);
-
-                // Released before it was matched.
-                if (CompOrNull<KsPredictedSpawnComponent>(serverUid) is { Released: true })
-                    keptComponent.DeletionDeferred = true;
-            }
-            else if (gone is { ServerCopyNetEntity: null })
-            {
-                gone.ServerCopyNetEntity = GetNetEntity(serverUid);
-            }
-            else
-            {
-                continue;
-            }
-
-            _unpairedServerCopies.Remove(serverUid);
+            if (_unpairedServerCopies.Contains(serverUid) && TryPair(serverUid, keptUid, gone))
+                _unpairedServerCopies.Remove(serverUid);
         }
+    }
+
+    /// <summary>
+    ///     Adds every shot that <paramref name="serverUid"/> could be the server copy of to <see cref="_pairCandidates"/>.
+    /// </summary>
+    private void CollectPairCandidates(EntityUid serverUid)
+    {
+        if (!TryGetServerCopyMotion(serverUid, out var serverCoordinates, out _) ||
+            !TryComp(serverUid, out KsPredictedSpawnComponent? serverComponent))
+            return;
+
+        var serverOrdinal = serverComponent.ShotOrdinal;
+        int SameTickRank(int shotOrdinal) => shotOrdinal == serverOrdinal ? 0 : 1;
+
+        var serverPrototype = MetaData(serverUid).EntityPrototype;
+        var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
+        while (keptEnumerator.MoveNext(out var keptUid, out var keptComponent, out var keptMetaDataComponent))
+        {
+            if (keptComponent.ServerCopy != null ||
+                keptComponent.ServerCopyNetEntity != null ||
+                keptComponent.DeletionDeferred ||
+                keptMetaDataComponent.EntityPrototype != serverPrototype)
+                continue;
+
+            var keptCoordinates = _transformSystem.GetMapCoordinates(keptUid);
+            if (keptCoordinates.MapId != serverCoordinates.MapId)
+                continue;
+
+            var distance = Vector2.Distance(keptCoordinates.Position, serverCoordinates.Position);
+            if (keptComponent.SpawnTick == serverComponent.SpawnTick)
+                _pairCandidates.Add((SameTickRank(keptComponent.ShotOrdinal), distance, serverUid, keptUid, null));
+            else if (keptComponent.SpawnTick < serverComponent.SpawnTick && distance <= MaxPairDistance)
+                _pairCandidates.Add((2, distance, serverUid, keptUid, null));
+        }
+
+        foreach (var gone in _goneShots)
+        {
+            if (gone.ServerCopyNetEntity != null ||
+                gone.SpawnTick != serverComponent.SpawnTick ||
+                gone.Prototype != serverPrototype?.ID)
+                continue;
+
+            _pairCandidates.Add((SameTickRank(gone.ShotOrdinal), DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
+        }
+    }
+
+    /// <summary>
+    ///     Matches a server copy to the shot it was paired with, unless that shot already has one.
+    /// </summary>
+    private bool TryPair(EntityUid serverUid, EntityUid? keptUid, GoneShot? gone)
+    {
+        if (keptUid is { } liveUid)
+        {
+            var keptComponent = _keptQuery.GetComponent(liveUid);
+            if (keptComponent.ServerCopy != null || keptComponent.ServerCopyNetEntity != null)
+                return false;
+
+            keptComponent.ServerCopy = serverUid;
+            keptComponent.ServerCopyNetEntity = GetNetEntity(serverUid);
+
+            // Released before it was matched.
+            if (CompOrNull<KsPredictedSpawnComponent>(serverUid) is { Released: true })
+                keptComponent.DeletionDeferred = true;
+
+            return true;
+        }
+
+        if (gone is not { ServerCopyNetEntity: null })
+            return false;
+
+        gone.ServerCopyNetEntity = GetNetEntity(serverUid);
+        return true;
     }
 
     private static float DistanceOrMax(MapCoordinates first, MapCoordinates second)
