@@ -267,6 +267,36 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
     }
 
     /// <summary>
+    ///     A reactor that melts down where there is no air, as inside a wall, spills its liquid all the same.
+    /// </summary>
+    [Test]
+    public async Task MeltdownWithoutTileAirSpillsItsLiquid()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var reactorUid = await SpawnDevice(testMap, ReactorPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+#pragma warning disable RA0002 // Only what the reactor finds matters, not how the tile lost its air.
+            server.EntMan.GetComponent<GridAtmosphereComponent>(testMap.Grid.Owner).Tiles[testMap.Tile.GridIndices].Air = null;
+#pragma warning restore RA0002
+            Assert.That(server.System<AtmosphereSystem>().GetTileMixture(reactorUid), Is.Null, "precondition: the tile has no air");
+
+            var reactorComponent = server.EntMan.GetComponent<NuclearReactorComponent>(reactorUid);
+            // Drawn into the casing by the same update that melts it down.
+            FillWithFluid(NodeAir(reactorUid, reactorComponent.InletName));
+            reactorComponent.Temperature = 2f * reactorComponent.ReactorMeltdownTemp;
+
+            UpdateDevice(testMap, reactorUid);
+            Assert.That(reactorComponent.Melted, "precondition: the reactor melted down");
+            Assert.That(reactorComponent.AirContents, Is.Not.Null, "precondition: the casing held something");
+            Assert.That(reactorComponent.AirContents!.Fluid, Is.Null, "The liquid stayed in the ruined reactor.");
+            Assert.That(server.EntMan.HasComponent<KsFluidmosTileBufferComponent>(reactorUid), "The liquid went nowhere.");
+        });
+    }
+
+    /// <summary>
     ///     A trickle of coolant too thin for a reactor's channels to hold passes straight through them. Melted channels
     ///         have no earlier packet for it to join, on any update; intact ones have none only on their first.
     /// </summary>
