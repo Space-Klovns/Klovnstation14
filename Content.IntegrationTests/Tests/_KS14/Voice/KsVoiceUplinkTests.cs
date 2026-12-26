@@ -78,10 +78,10 @@ public sealed class KsVoiceUplinkTests : GameTest
     [Test]
     public async Task PageIsServedInTheGamesLanguage()
     {
-        var uplinkManager = Server.ResolveDependency<KsVoiceUplinkManager>();
+        var pageServer = Server.ResolveDependency<KsVoicePageServer>();
         var gameCulture = Server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture?.Name;
 
-        Assert.That(uplinkManager.TryGetStaticFile(KsVoiceLinkManager.PagePath, out var page, out var contentType), Is.True);
+        Assert.That(pageServer.TryGetStaticFile(KsVoiceLinkManager.PagePath, out var page, out var contentType), Is.True);
         var html = Encoding.UTF8.GetString(page!);
 
         Assert.Multiple(() =>
