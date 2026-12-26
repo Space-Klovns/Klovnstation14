@@ -49,12 +49,22 @@ public sealed partial class GasCondenserSystem : EntitySystem
                 continue;
 
             if (_atmosphereSystem.GetGas(i).Reagent is not { } gasReagent)
+            // KS14 start: put back, it was destroyed
+            {
+                inlet.Air.AdjustMoles(i, moles);
                 continue;
+            }
+            // KS14 end
 
             var moleToReagentMultiplier = entity.Comp.MolesToReagentMultiplier;
             var amount = FixedPoint2.Min(FixedPoint2.New(moles * moleToReagentMultiplier), solution.AvailableVolume);
             if (amount <= 0)
+            // KS14 start: put back, it was destroyed
+            {
+                inlet.Air.AdjustMoles(i, moles);
                 continue;
+            }
+            // KS14 end
 
             solution.AddReagent(gasReagent, amount);
 

@@ -1,4 +1,6 @@
 #nullable enable
+using Content.Server.Atmos.Piping.Unary.Components;
+using Content.Shared.FixedPoint;
 using Content.Server._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
@@ -154,6 +156,14 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
                 Assert.That(Water(air), Is.EqualTo(WaterUnits).Within(0.001f), "The condenser destroyed liquid.");
                 Assert.That(air.Fluid?.VaporMoles ?? 0f, Is.EqualTo(vapor).Within(0.0001f), "The condenser destroyed vapor.");
             }
+
+            // Steam that makes less than the least a solution holds stays steam.
+            air.Clear();
+            air.Temperature = Atmospherics.T0C + 150f;
+            var trace = 0.5f * (float)FixedPoint2.Epsilon / server.EntMan.GetComponent<GasCondenserComponent>(condenserUid).MolesToReagentMultiplier;
+            air.SetMoles(Gas.WaterVapor, trace);
+            UpdateDevice(testMap, condenserUid);
+            Assert.That(air.GetMoles(Gas.WaterVapor), Is.EqualTo(trace).Within(0.1f).Percent, "The condenser destroyed a trace of steam.");
         });
     }
 
