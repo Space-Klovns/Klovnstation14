@@ -313,4 +313,30 @@ public sealed class KsGhostRespawnReconnectTest : GameTest
             "the end of a body they no longer have started the timer"));
         await ConnectAsync(session);
     }
+
+    /// <summary>
+    ///     The other body is: losing it starts the timer, though they were never in it.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task ABodyGivenWhileDisconnectedStartsTheTimerWhenLost([Values] Loss loss)
+    {
+        await SpawnPlayerBodyAsync();
+        var session = await DisconnectAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            var newBodyUid = SEntMan.SpawnEntity(_mob, MapCoordinates.Nullspace);
+            SEntMan.System<MobStateSystem>().ChangeMobState(newBodyUid, MobState.Alive);
+            MoveMindTo(newBodyUid, session.UserId);
+            Assert.That(ServerRespawn.GetRespawnTime(session), Is.Null, "being given a living body started the timer");
+
+            LoseBody(newBodyUid, session.UserId, loss);
+            Assert.That(ServerRespawn.GetRespawnTime(session), Is.EqualTo(Server.Timing.CurTime + TimeSpan.FromSeconds(CooldownSeconds)),
+                "losing the body they were given didn't start the timer");
+        });
+        await ConnectAsync(session);
+    }
 }

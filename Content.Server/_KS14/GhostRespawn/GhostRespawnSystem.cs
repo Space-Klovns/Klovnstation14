@@ -10,6 +10,8 @@ using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body.Components;
 using Content.Shared.GameTicking;
+using Content.Shared.Mind;
+using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Popups;
@@ -385,6 +387,27 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
 
         RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
+    }
+
+    /// <summary>
+    ///     A body the mind of a player who isn't in the game is moved to is theirs from then on. One who is in the game has
+    ///         theirs tracked when they leave it.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnMindGotAdded(Entity<MindComponent> entity, ref MindGotAddedEvent args)
+    {
+        var bodyUid = args.Container.Owner;
+        if (entity.Comp.UserId is not { } userId ||
+            _respawnTimes.ContainsKey(userId) ||
+            IsInGame(userId) ||
+            !HasComp<MobStateComponent>(bodyUid) ||
+            HasComp<KsTemporaryBodyComponent>(bodyUid) ||
+            TerminatingOrDeleted(bodyUid))
+        {
+            return;
+        }
+
+        TrackBody(bodyUid, userId);
     }
 
     // Before the mind leaves it for a ghost, which is what tells whose it is.
