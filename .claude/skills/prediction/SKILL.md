@@ -38,8 +38,17 @@ predicting client ends up showing**. Pick by that.
     `GatherableSystem` makes a plasma cutter's bolt unspent again after its hit, and released at its first rock it vanished
     for its shooter and played every later rock twice.
   - **A kept copy that predicts the release itself** (it was reflected first) **hits nothing more and is not steered**
-    (`KsKeptPredictedSpawnComponent.HandedOver`): the server's released copy makes those hits, and they are not matched to
-    the kept one's, so the impact and the damage showed twice.
+    (`IsHandedOver`): the server's released copy makes those hits, and they are not matched to the kept one's, so the
+    impact and the damage showed twice. Ask it where the hit is dealt (`DoHit`) as well as in `PreventCollideEvent`:
+    contacts already made, and hits put off by a state reset, are not filtered again.
+  - **It can be wrong about the release.** Once the server's state is well past where it was handed over and the server's
+    copy still isn't released, it is taken back (`TryTakeBack`): put straight on the server's copy, not steered there
+    through whatever turned it away.
+  - **A shot released and spent on the tick it was spawned is never sent**, so its hit is all the client hears of it.
+    `KsPredictedSpawnImpactEvent` names the shot to its user, released or not; the client ends the live copy of the
+    same `ShotOrdinal`, and never takes another live one, whose own server copy is still to come.
+  - **The tick a kept copy does something on is not `CurTick`** in its handler, which may be a re-predicted tick or
+    state application: use the last first-time predicted tick (`_lastFirstTimeTick`).
   - Whatever hides the server's copy checks `Released` as well as `PredictingUser` (`KsParticlesSystem.IsHidden`).
 - **What a kept copy rolls comes from `GetShotSeed`**, never the tick: it is the same on both sides, and different for each
   pellet of a shell (`ShotOrdinal`, counted per user and tick by the server and their client alike). It outlives a release,
