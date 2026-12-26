@@ -30,7 +30,7 @@ public sealed partial class OutfitSystem : EntitySystem
     /* [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!; */ // KS14: removed, unused
     /* [Dependency] private StorageSystem _storageSystem = default!; */ // KS14: removed, unused
 
-    public bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false)
+    public bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false, List<EntityUid>? unplaced = null /* KS14: added, collects what nothing could hold */)
     {
         if (!TryComp(target, out InventoryComponent? inventoryComponent))
             return false;
@@ -56,6 +56,7 @@ public sealed partial class OutfitSystem : EntitySystem
             _transformSystem.DropNextTo(itemUid, target);
         }
 
+        unplaced?.AddRange(placement.Unplaced);
         return true;
     }
 

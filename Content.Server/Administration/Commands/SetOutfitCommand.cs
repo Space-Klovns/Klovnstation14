@@ -12,6 +12,7 @@ namespace Content.Server.Administration.Commands
     {
         [Dependency] private EuiManager _euiManager = default!;
         [Dependency] private OutfitSystem _outfitSystem = default!;
+        [Dependency] private Content.Server._KS14.Administration.Outfit.KsOutfitReportSystem _ksOutfitReportSystem = default!; // KS14
 
         public override string Command => "setoutfit";
         public override string Description => Loc.GetString("cmd-setoutfit-desc", ("requiredComponent", nameof(InventoryComponent)));
@@ -57,8 +58,11 @@ namespace Content.Server.Administration.Commands
                 return;
             }
 
-            if (!_outfitSystem.SetOutfit(target.Value, args[1]))
+            var unplaced = new List<EntityUid>(); // KS14
+            if (!_outfitSystem.SetOutfit(target.Value, args[1], unplaced: unplaced /* KS14: added arg */))
                 shell.WriteLine(Loc.GetString("cmd-setoutfit-invalid-outfit-id-error"));
+
+            _ksOutfitReportSystem.ReportUnplaced(shell, unplaced); // KS14: say what ended up on the floor
         }
     }
 }

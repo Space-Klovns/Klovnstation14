@@ -165,11 +165,13 @@ public sealed class KsSetOutfitTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
-            Assert.That(Outfits.SetOutfit(mobUid, JobGear));
+            var unplaced = new List<EntityUid>();
+            Assert.That(Outfits.SetOutfit(mobUid, JobGear, unplaced: unplaced));
 
             var bagUid = Worn(mobUid, "back");
             Assert.That(SEntMan.GetComponent<StorageComponent>(bagUid).Container.ContainedEntities.Count(IsTrinket),
                 Is.EqualTo(2), "the outfit's items are in the loadout's bag");
+            Assert.That(unplaced, Is.Empty, "nothing is reported as left on the floor");
             SEntMan.DeleteEntity(mobUid);
         });
     }
@@ -262,6 +264,23 @@ public sealed class KsSetOutfitTest : GameTest
                 AssertBeside(heldUid, mobUid);
             }
 
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
+    public async Task ItemsNothingCouldHoldAreReported()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            var unplaced = new List<EntityUid>();
+            Assert.That(Outfits.SetOutfit(mobUid, BaglessGear, unplaced: unplaced));
+
+            Assert.That(unplaced, Has.Count.EqualTo(1), "the item for a bag the outfit doesn't have");
+            Assert.That(IsTrinket(unplaced[0]));
+            AssertBeside(unplaced[0], mobUid);
             SEntMan.DeleteEntity(mobUid);
         });
     }
