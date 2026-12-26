@@ -181,7 +181,7 @@ Nothing in HTN remembers anything between calls:
 - every consideration runs again for each candidate;
 - a plan can span several ticks.
 
-Perception (every 0.2s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
+Perception (every 0.1s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
 that holds for one tick, like `NpcLightLevelCacheComponent`, rarely helps the second caller. So when a sense-layer
 system has worked something out on the way to a decision, it keeps it on its component, and everything after reads it
 from there:

@@ -16,6 +16,7 @@ public sealed partial class TileEmissionOverlay : Overlay
     [Dependency] private IOverlayManager _overlay = default!;
 
     private SharedMapSystem _mapSystem;
+    private readonly IEntityManager _ksEntityManager; // KS14
     private SharedTransformSystem _xformSystem;
     private KsPlanetWrapSystem _ksPlanetWrap; // KS14
 
@@ -36,6 +37,7 @@ public sealed partial class TileEmissionOverlay : Overlay
     public TileEmissionOverlay(IEntityManager entManager)
     {
         IoCManager.InjectDependencies(this);
+        _ksEntityManager = entManager; // KS14
 
         _lookup = entManager.System<EntityLookupSystem>();
         _mapSystem = entManager.System<SharedMapSystem>();
@@ -49,6 +51,10 @@ public sealed partial class TileEmissionOverlay : Overlay
     protected override void Draw(in OverlayDrawArgs args)
     {
         if (args.Viewport.Eye == null)
+            return;
+
+        // KS14: most maps have no tile emitter at all, so don't look for grids then
+        if (_ksEntityManager.Count<TileEmissionComponent>() == 0)
             return;
 
         var mapId = args.MapId;

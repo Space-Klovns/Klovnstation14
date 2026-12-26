@@ -23,7 +23,9 @@ public sealed partial class HTNSystem : EntitySystem
     [Dependency] private NPCSystem _npc = default!;
     [Dependency] private NPCUtilitySystem _utility = default!;
 
-    private readonly JobQueue _planQueue = new(0.004);
+    private const double KsPlanBudget = 0.004; // KS14
+
+    private readonly JobQueue _planQueue = new(KsPlanBudget /* KS14: named */);
 
     private readonly HashSet<ICommonSession> _subscribers = new();
 
@@ -177,30 +179,13 @@ public sealed partial class HTNSystem : EntitySystem
         component.PlanAccumulator = 0f;
     }
 
-    public void UpdateNPC(ref int count, int maxUpdates, float frameTime)
+    public void UpdateNPC(/* KS14: removed the update cap and its cursor, every active NPC updates every tick */ float frameTime)
     {
         _planQueue.Process();
         var query = EntityQueryEnumerator<ActiveNPCComponent, HTNComponent>();
 
-        // Move ahead "count" entries in the query.
-        // This is to ensure that if we didn't process all the npcs the first time,
-        // we get to the remaining ones instead of iterating over the beginning again.
-        for (var i = 0; i < count; i++)
-        {
-            query.MoveNext(out _, out _);
-        }
-
-        // the amount of updates we've processed during this iteration.
-        var updates = 0;
         while (query.MoveNext(out var uid, out _, out var comp))
         {
-            // If we're over our max count or it's not MapInit then ignore the NPC.
-            if (updates >= maxUpdates)
-            {
-                // Intentional return. We don't want to go to the end logic and reset count.
-                return;
-            }
-
             if (!comp.Enabled)
                 continue;
 
@@ -221,85 +206,86 @@ public sealed partial class HTNSystem : EntitySystem
                 }
 
                 // If a new planning job has finished then handle it.
-                if (comp.PlanningJob.Status != JobStatus.Finished)
-                    continue;
-
-                var newPlanBetter = false;
-
-                // If old traversal is better than new traversal then ignore the new plan
-                if (comp.Plan != null && comp.PlanningJob.Result != null)
-                {
-                    var oldMtr = comp.Plan.BranchTraversalRecord;
-                    var mtr = comp.PlanningJob.Result.BranchTraversalRecord;
-
-                    for (var i = 0; i < oldMtr.Count; i++)
-                    {
-                        if (i < mtr.Count && oldMtr[i] > mtr[i])
-                        {
-                            newPlanBetter = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (comp.Plan == null || newPlanBetter)
-                {
-                    comp.CheckServices = false;
-
-                    if (comp.Plan != null)
-                    {
-                        ShutdownTask(comp.Plan.CurrentOperator, comp.Blackboard, HTNOperatorStatus.BetterPlan);
-                        ShutdownPlan(comp);
-                    }
-
-                    comp.Plan = comp.PlanningJob.Result;
-
-                    // Startup the first task and anything else we need to do.
-                    if (comp.Plan != null)
-                    {
-                        StartupTask(comp.Plan.Tasks[comp.Plan.Index], comp.Blackboard, comp.Plan.Effects[comp.Plan.Index]);
-                    }
-
-                    // Send debug info
-                    foreach (var session in _subscribers)
-                    {
-                        var text = new StringBuilder();
-
-                        if (comp.Plan != null)
-                        {
-                            text.AppendLine($"BTR: {string.Join(", ", comp.Plan.BranchTraversalRecord)}");
-                            text.AppendLine($"tasks:");
-                            var root = comp.RootTask;
-                            var btr = new List<int>();
-                            var level = -1;
-                            AppendDebugText(root, text, comp.Plan.BranchTraversalRecord, btr, ref level);
-                        }
-
-                        RaiseNetworkEvent(new HTNMessage()
-                        {
-                            Uid = GetNetEntity(uid),
-                            Text = text.ToString(),
-                        }, session.Channel);
-                    }
-                }
-                // Keeping old plan
-                else
-                {
-                    comp.CheckServices = true;
-                }
-
-                comp.PlanningJob = null;
-                comp.PlanningToken = null;
+                if (comp.PlanningJob.Status == JobStatus.Finished) // KS14: != continue -> ==, the running plan is not paused while a new one is worked out
+                    KsAdoptPlan(uid, comp); // KS14
             }
 
             Update(comp, frameTime);
-            count++;
-            updates++;
+            /* count++; updates++; */ // KS14: removed, see above
         }
 
-        // only reset our counter back to 0 if we finish iterating.
-        // otherwise it lets us know where we left off.
-        count = 0;
+        /* count = 0; */ // KS14: removed, see above
+    }
+
+    // KS14: moved out of UpdateNPC, unchanged but for its indentation
+    private void KsAdoptPlan(EntityUid uid, HTNComponent comp)
+    {
+        var newPlanBetter = false;
+
+        // If old traversal is better than new traversal then ignore the new plan
+        if (comp.Plan != null && comp.PlanningJob!.Result != null)
+        {
+            var oldMtr = comp.Plan.BranchTraversalRecord;
+            var mtr = comp.PlanningJob!.Result.BranchTraversalRecord;
+
+            for (var i = 0; i < oldMtr.Count; i++)
+            {
+                if (i < mtr.Count && oldMtr[i] > mtr[i])
+                {
+                    newPlanBetter = true;
+                    break;
+                }
+            }
+        }
+
+        if (comp.Plan == null || newPlanBetter)
+        {
+            comp.CheckServices = false;
+
+            if (comp.Plan != null)
+            {
+                ShutdownTask(comp.Plan.CurrentOperator, comp.Blackboard, HTNOperatorStatus.BetterPlan);
+                ShutdownPlan(comp);
+            }
+
+            comp.Plan = comp.PlanningJob!.Result;
+
+            // Startup the first task and anything else we need to do.
+            if (comp.Plan != null)
+            {
+                StartupTask(comp.Plan.Tasks[comp.Plan.Index], comp.Blackboard, comp.Plan.Effects[comp.Plan.Index]);
+            }
+
+            // Send debug info
+            foreach (var session in _subscribers)
+            {
+                var text = new StringBuilder();
+
+                if (comp.Plan != null)
+                {
+                    text.AppendLine($"BTR: {string.Join(", ", comp.Plan.BranchTraversalRecord)}");
+                    text.AppendLine($"tasks:");
+                    var root = comp.RootTask;
+                    var btr = new List<int>();
+                    var level = -1;
+                    AppendDebugText(root, text, comp.Plan.BranchTraversalRecord, btr, ref level);
+                }
+
+                RaiseNetworkEvent(new HTNMessage()
+                {
+                    Uid = GetNetEntity(uid),
+                    Text = text.ToString(),
+                }, session.Channel);
+            }
+        }
+        // Keeping old plan
+        else
+        {
+            comp.CheckServices = true;
+        }
+
+        comp.PlanningJob = null;
+        comp.PlanningToken = null;
     }
 
     private void AppendDebugText(HTNTask task, StringBuilder text, List<int> planBtr, List<int> btr, ref int level)
@@ -378,8 +364,7 @@ public sealed partial class HTNSystem : EntitySystem
             {
                 foreach (var service in currentTask.Services)
                 {
-                    var serviceResult = _utility.GetEntities(blackboard, service.Prototype);
-                    blackboard.SetValue(service.Key, serviceResult.GetHighest());
+                    blackboard.SetValue(service.Key, _utility.KsGetHighest(blackboard, service.Prototype)); // KS14: GetEntities(..).GetHighest() -> KsGetHighest
                 }
 
                 component.CheckServices = false;
@@ -406,12 +391,12 @@ public sealed partial class HTNSystem : EntitySystem
                 case HTNOperatorStatus.Finished:
                     ShutdownTask(currentOperator, blackboard, status);
                     component.Plan.Index++;
+                    KsDiscardStalePlanning(component); // KS14: asked for before this task finished
 
                     // Plan finished!
                     if (component.Plan.Tasks.Count <= component.Plan.Index)
                     {
                         ShutdownPlan(component);
-                        KsDiscardStalePlanning(component); // KS14
                         break;
                     }
 
@@ -505,7 +490,7 @@ public sealed partial class HTNSystem : EntitySystem
         var branchTraversal = component.Plan?.BranchTraversalRecord;
 
         var job = new HTNPlanJob(
-            0.02,
+            KsPlanBudget, // KS14: 0.02 -> the queue's budget, as a job no longer suspends between tasks
             ProtoMan,
             component.RootTask,
             component.Blackboard.ShallowClone(), branchTraversal, cancelToken.Token);

@@ -20,8 +20,7 @@ public sealed partial class TacticalPositionOperator
         // anti-stacking for the marker pool is out of scope (mappers already space markers out).
         if (MarkerPrototype is not null)
         {
-            var markerResult = _npcUtilitySystem.GetEntities(blackboard, MarkerPrototype);
-            var markerTarget = markerResult.GetHighest();
+            var markerTarget = _npcUtilitySystem.KsGetHighest(blackboard, MarkerPrototype);
 
             if (markerTarget.IsValid())
             {

@@ -43,6 +43,8 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     public const float MinCasterAlpha = 0.1f;
 
     [Dependency] private SpriteSystem _spriteSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<KsAmbientOcclusionCasterComponent> _casterQuery = default!;
 
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<OccluderComponent> _occluderQuery = default!;
@@ -55,6 +57,17 @@ public sealed partial class KsAmbientOcclusionCasterSystem
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
     [Dependency] private EntityQuery<PlaceableSurfaceComponent> _placeableSurfaceQuery = default!;
 
+    /// <summary>
+    ///     Changes whenever a caster or occluder moves, or a caster appears, leaves or enters a container, so the overlay's
+    ///         cached AO is redrawn. Sprite changes don't count: the cache's lifetime covers those.
+    /// </summary>
+    public uint Version { get; private set; }
+
+    /// <summary>
+    ///     Changes whenever an occluder moves, so cached sight checks are asked again.
+    /// </summary>
+    public uint OccluderVersion { get; private set; }
+
     protected override bool DoFrameUpdate => true;
     protected override bool DoTickUpdate => false;
     protected override bool Recursive => false;
@@ -64,11 +77,13 @@ public sealed partial class KsAmbientOcclusionCasterSystem
         base.Initialize();
 
         EntityManager.EntityInitialized += OnEntityInitialized;
+        _transformSystem.OnGlobalMoveEvent += OnMove;
     }
 
     public override void Shutdown()
     {
         EntityManager.EntityInitialized -= OnEntityInitialized;
+        _transformSystem.OnGlobalMoveEvent -= OnMove;
 
         base.Shutdown();
     }
@@ -124,6 +139,21 @@ public sealed partial class KsAmbientOcclusionCasterSystem
         casterComponent.IsItem = _itemQuery.HasComp(uid);
         casterComponent.IsSurface = _placeableSurfaceQuery.HasComp(uid);
         casterComponent.InContainer = (entity.Comp.Flags & MetaDataFlags.InContainer) != 0;
+        Version++;
+    }
+
+    // Deletion and leaving PVS both move the entity to nullspace, so this covers those too.
+    private void OnMove(ref MoveEvent args)
+    {
+        if (_casterQuery.HasComp(args.Sender))
+        {
+            Version++;
+        }
+        else if (_occluderQuery.HasComp(args.Sender)) // never a caster too
+        {
+            Version++;
+            OccluderVersion++;
+        }
     }
 
     // By-value container messages, so the (uid, component, args) form: the engine has no Entity<T> handler for them.
@@ -145,6 +175,7 @@ public sealed partial class KsAmbientOcclusionCasterSystem
             return;
 
         entity.Comp.InContainer = inContainer;
+        Version++;
         QueueTreeUpdate(entity.Owner, entity.Comp);
     }
 }
