@@ -24,7 +24,12 @@ public sealed partial class ExplosionSystem
 
         var bodyHeat = firestacks * explosionPrototype.KsBodyHeatPerFireStack;
         if (bodyHeat != 0f && _temperatureQuery.TryGetComponent(uid, out var temperatureComponent))
+        {
             _temperatureSystem.ChangeHeat((uid, temperatureComponent), bodyHeat, ignoreHeatResistance: false);
+
+            // What is in a body (a mob's blood) is not heated apart from it, even if its protection kept all the heat out.
+            return;
+        }
 
         var solutionHeat = firestacks * explosionPrototype.KsSolutionHeatPerFireStack;
         if (solutionHeat == 0f)

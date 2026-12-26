@@ -27,7 +27,8 @@ public sealed partial class ExplosionPrototype
 
     /// <summary>
     ///     Joules put at once into each solution of each thing it reaches, puddles included, per fire stack it gives
-    ///         (<see cref="FireStacks"/>).
+    ///         (<see cref="FireStacks"/>). A thing with a temperature that <see cref="KsBodyHeatPerFireStack"/> went to gets
+    ///         none, so a mob's blood isn't heated apart from its body, however much of the body heat its protection stopped.
     /// </summary>
     [DataField]
     public float KsSolutionHeatPerFireStack;

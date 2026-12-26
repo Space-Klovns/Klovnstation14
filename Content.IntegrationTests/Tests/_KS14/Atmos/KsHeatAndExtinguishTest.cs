@@ -6,6 +6,7 @@ using Content.Server.Tiles;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.EntityEffects;
@@ -34,7 +35,9 @@ public sealed class KsHeatAndExtinguishTest : GameTest
 
     private readonly ProtoId<ExplosionPrototype> _coldExplosion = "KsTestColdExplosion";
     private readonly ProtoId<ExplosionPrototype> _hotExplosion = "KsTestHotExplosion";
+    private readonly ProtoId<ExplosionPrototype> _solutionOnlyExplosion = "KsTestSolutionOnlyExplosion";
     private readonly EntProtoId _heated = "KsTestHeatedThing";
+    private readonly EntProtoId _shielded = "KsTestShieldedThing";
     private readonly EntProtoId _burner = "KsTestBurner";
     private static readonly EntProtoId Beaker = "Beaker";
     private static readonly ProtoId<ExplosionPrototype> FireBomb = "FireBomb";
@@ -67,9 +70,32 @@ public sealed class KsHeatAndExtinguishTest : GameTest
   ksBodyHeatPerFireStack: 50000
   ksSolutionHeatPerFireStack: 500
 
+- type: explosion
+  id: KsTestSolutionOnlyExplosion
+  damagePerIntensity:
+    types:
+      Blunt: 1
+  tileBreakChance: [ 0 ]
+  tileBreakIntensity: [ 0 ]
+  texturePath: /Textures/Effects/fire.rsi
+  fireStates: 3
+  fireStacks: 2
+  ksSolutionHeatPerFireStack: 500
+
+- type: entity
+  parent: KsTestHeatedThing
+  id: KsTestShieldedThing
+  components:
+  - type: TemperatureProtection
+    coefficient: 0
+
 - type: entity
   id: KsTestHeatedThing
   components:
+  - type: Solution
+    id: beaker
+    solution:
+      maxVol: 50
   - type: Temperature
   - type: Physics
     bodyType: Static
@@ -100,38 +126,40 @@ public sealed class KsHeatAndExtinguishTest : GameTest
         density: 185
 ";
 
-    [Test]
-    public async Task ExplosionHeatsOnlyWhenItsTypeSays([Values] bool hot)
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    public async Task ExplosionHeatsOnlyWhenItsTypeSays(bool heatsBodies, bool heatsSolutions)
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
-        EntityUid thingUid = default;
-        EntityUid beakerUid = default;
-        EntityUid controlThingUid = default;
-        EntityUid controlBeakerUid = default;
+        var explosionId = heatsBodies ? _hotExplosion : heatsSolutions ? _solutionOnlyExplosion : _coldExplosion;
+
+        // Each thing in the blast has a twin far from it, so anything else that warms or cools them cancels out.
+        (EntityUid InBlast, EntityUid Control) thing = default;
+        (EntityUid InBlast, EntityUid Control) shielded = default;
+        (EntityUid InBlast, EntityUid Control) beaker = default;
 
         await server.WaitPost(() =>
         {
             var solutionContainerSystem = server.System<SharedSolutionContainerSystem>();
+            var inBlast = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f);
+            var farAway = new EntityCoordinates(testMap.Grid, 8.5f, 8.5f);
 
-            // One of each in the blast and one of each far from it, so anything else that warms or cools them cancels out.
-            EntityUid SpawnBeaker(EntityCoordinates coordinates)
+            EntityUid SpawnFilled(EntProtoId prototype, EntityCoordinates coordinates)
             {
-                var uid = server.EntMan.SpawnAtPosition(Beaker, coordinates);
+                var uid = server.EntMan.SpawnAtPosition(prototype, coordinates);
                 Assert.That(solutionContainerSystem.TryGetSolution(uid, SolutionName, out var solutionEntity, out _));
                 solutionContainerSystem.TryAddReagent(solutionEntity!.Value, Water.Id, FixedPoint2.New(10), out _);
                 return uid;
             }
 
-            var inBlast = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f);
-            var farAway = new EntityCoordinates(testMap.Grid, 8.5f, 8.5f);
-            thingUid = server.EntMan.SpawnAtPosition(_heated, inBlast);
-            beakerUid = SpawnBeaker(inBlast);
-            controlThingUid = server.EntMan.SpawnAtPosition(_heated, farAway);
-            controlBeakerUid = SpawnBeaker(farAway);
+            thing = (SpawnFilled(_heated, inBlast), SpawnFilled(_heated, farAway));
+            shielded = (SpawnFilled(_shielded, inBlast), SpawnFilled(_shielded, farAway));
+            beaker = (SpawnFilled(Beaker, inBlast), SpawnFilled(Beaker, farAway));
 
             var epicenter = server.System<SharedTransformSystem>().ToMapCoordinates(inBlast);
-            server.System<ExplosionSystem>().QueueExplosion(epicenter, hot ? _hotExplosion : _coldExplosion,
+            server.System<ExplosionSystem>().QueueExplosion(epicenter, explosionId,
                 totalIntensity: 1f, slope: 1f, maxTileIntensity: 1f, cause: null);
         });
 
@@ -140,31 +168,37 @@ public sealed class KsHeatAndExtinguishTest : GameTest
         await server.WaitAssertion(() =>
         {
             var solutionContainerSystem = server.System<SharedSolutionContainerSystem>();
+            var explosion = SProtoMan.Index(explosionId);
+
             float BodyTemperature(EntityUid uid) => server.EntMan.GetComponent<TemperatureComponent>(uid).Temperature;
-            float SolutionTemperature(EntityUid uid)
+            float BodyWarming((EntityUid InBlast, EntityUid Control) pair) => BodyTemperature(pair.InBlast) - BodyTemperature(pair.Control);
+            Solution SolutionOf(EntityUid uid)
             {
                 Assert.That(solutionContainerSystem.TryGetSolution(uid, SolutionName, out _, out var solution));
-                return solution!.Temperature;
+                return solution!;
             }
+            float SolutionWarming((EntityUid InBlast, EntityUid Control) pair) => SolutionOf(pair.InBlast).Temperature - SolutionOf(pair.Control).Temperature;
+            float ExpectedSolutionWarming(EntityUid uid) => heatsSolutions
+                ? explosion.FireStacks!.Value * explosion.KsSolutionHeatPerFireStack / SolutionOf(uid).GetHeatCapacity(SProtoMan)
+                : 0f;
 
-            var bodyWarming = BodyTemperature(thingUid) - BodyTemperature(controlThingUid);
-            var solutionWarming = SolutionTemperature(beakerUid) - SolutionTemperature(controlBeakerUid);
+            Assert.That(server.EntMan.HasComponent<TemperatureComponent>(beaker.InBlast), Is.False, "the beaker has a temperature, so proves nothing");
 
-            if (!hot)
+            var heatCapacity = server.EntMan.GetComponent<TemperatureComponent>(thing.InBlast).HeatCapacity;
+            var expectedBodyWarming = explosion.FireStacks!.Value * explosion.KsBodyHeatPerFireStack / heatCapacity;
+
+            using (Assert.EnterMultipleScope())
             {
-                Assert.That(bodyWarming, Is.EqualTo(0f).Within(0.001f), "an explosion that names no heat warmed the body");
-                Assert.That(solutionWarming, Is.EqualTo(0f).Within(0.001f), "an explosion that names no heat warmed a solution");
-                return;
+                Assert.That(BodyWarming(thing), Is.EqualTo(expectedBodyWarming).Within(0.01f), "the body takes its heat per fire stack");
+                Assert.That(BodyWarming(shielded), Is.EqualTo(0f).Within(0.001f), "heat protection did not keep the heat out");
+                Assert.That(SolutionWarming(beaker), Is.EqualTo(ExpectedSolutionWarming(beaker.InBlast)).Within(0.5f),
+                    "a thing with no temperature takes solution heat per fire stack");
+                // A body that was given body heat has its solutions left alone, whether or not the heat got in.
+                Assert.That(SolutionWarming(thing), Is.EqualTo(heatsBodies ? 0f : ExpectedSolutionWarming(thing.InBlast)).Within(0.5f),
+                    "wrong solution heat in a thing with a temperature");
+                Assert.That(SolutionWarming(shielded), Is.EqualTo(heatsBodies ? 0f : ExpectedSolutionWarming(shielded.InBlast)).Within(0.5f),
+                    "wrong solution heat in a heat-protected thing");
             }
-
-            var explosion = SProtoMan.Index(_hotExplosion);
-            var heatCapacity = server.EntMan.GetComponent<TemperatureComponent>(thingUid).HeatCapacity;
-            Assert.That(bodyWarming, Is.EqualTo(explosion.FireStacks!.Value * explosion.KsBodyHeatPerFireStack / heatCapacity).Within(0.01f),
-                "the body takes its heat per fire stack");
-            Assert.That(solutionContainerSystem.TryGetSolution(beakerUid, SolutionName, out _, out var heatedSolution));
-            var solutionHeatCapacity = heatedSolution!.GetHeatCapacity(SProtoMan);
-            Assert.That(solutionWarming, Is.EqualTo(explosion.FireStacks!.Value * explosion.KsSolutionHeatPerFireStack / solutionHeatCapacity).Within(0.5f),
-                "the solution takes its own heat per fire stack");
         });
     }
 
