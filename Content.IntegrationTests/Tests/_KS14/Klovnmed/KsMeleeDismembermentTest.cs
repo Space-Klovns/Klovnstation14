@@ -51,6 +51,16 @@ public sealed class KsMeleeDismembermentTest : GameTest
     damage:
       types:
         Slash: 1
+
+- type: entity
+  id: KsTestDismemberFastBlade
+  parent: KsTestDismemberBlade
+  components:
+  - type: MeleeWeapon
+    attackRate: 4
+    damage:
+      types:
+        Slash: 10
 ";
 
     private static readonly EntProtoId Human = "MobHuman";
@@ -58,6 +68,8 @@ public sealed class KsMeleeDismembermentTest : GameTest
 
     private readonly EntProtoId _blade = "KsTestDismemberBlade";
     private readonly EntProtoId _weakBlade = "KsTestDismemberWeakBlade";
+
+    private readonly EntProtoId _fastBlade = "KsTestDismemberFastBlade";
 
     private EntityUid _userUid;
     private EntityUid _victimUid;
@@ -174,6 +186,28 @@ public sealed class KsMeleeDismembermentTest : GameTest
         var swingDelay = SEntMan.GetComponent<KsMeleeDismemberableComponent>(_victimUid).SwingDelay;
         await Pair.RunTicksSync((int)(swingDelay.TotalSeconds * 1.5 * SGameTiming.TickRate));
         await Server.WaitAssertion(() => Assert.That(Organs(_victimUid), Does.Not.ContainKey(category), "one swing should have been enough"));
+    }
+
+    /// <summary>
+    ///     In the time a weapon attacking once a second swings once, a faster one has swung more often.
+    /// </summary>
+    [Test]
+    public async Task AFastWeaponSwingsFaster()
+    {
+        await SetUpFight(_fastBlade);
+
+        var hitDamage = 0f;
+        await Server.WaitAssertion(() =>
+        {
+            hitDamage = (float)SEntMan.System<SharedMeleeWeaponSystem>().GetDamage(_weaponUid, _userUid).GetTotal();
+            Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(_userUid, _victimUid, _weaponUid, CheapestLimb()), "it starts");
+        });
+
+        var swingDelay = SEntMan.GetComponent<KsMeleeDismemberableComponent>(_victimUid).SwingDelay;
+        await Pair.RunTicksSync((int)(swingDelay.TotalSeconds * 1.2 * SGameTiming.TickRate));
+        await Server.WaitAssertion(() =>
+            // The blade's own type only, as the airless test map hurts them too.
+            Assert.That((float)SEntMan.System<DamageableSystem>().GetAllDamage(_victimUid).DamageDict["Slash"], Is.GreaterThan(hitDamage * 2f), "it swung no faster than a slow weapon"));
     }
 
     [Test]

@@ -85,7 +85,11 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
             !CanDismember(userUid, (victimEntity.Owner, victimEntity.Comp), weaponUid, category, out var part, out _))
             return false;
 
-        var doAfterArgs = new DoAfterArgs(EntityManager, userUid, victimEntity.Comp.SwingDelay, new KsMeleeDismemberDoAfterEvent(category), weaponUid, target: victimEntity.Owner, used: weaponUid)
+        var attackRate = _meleeWeaponSystem.GetAttackRate(weaponUid, userUid);
+        if (attackRate <= 0f)
+            return false;
+
+        var doAfterArgs = new DoAfterArgs(EntityManager, userUid, victimEntity.Comp.SwingDelay / attackRate, new KsMeleeDismemberDoAfterEvent(category), weaponUid, target: victimEntity.Owner, used: weaponUid)
         {
             BreakOnMove = true,
             BreakOnDamage = true,

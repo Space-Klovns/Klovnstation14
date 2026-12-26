@@ -15,7 +15,7 @@ public sealed partial class KsMeleeDismemberableComponent : Component
     public Dictionary<ProtoId<OrganCategoryPrototype>, KsMeleeDismemberablePart> Parts = new();
 
     /// <summary>
-    ///     Time taken by each swing.
+    ///     Time taken by each swing of a weapon that attacks once a second. One that attacks twice as fast takes half.
     /// </summary>
     [DataField]
     public TimeSpan SwingDelay = TimeSpan.FromSeconds(1.5);
