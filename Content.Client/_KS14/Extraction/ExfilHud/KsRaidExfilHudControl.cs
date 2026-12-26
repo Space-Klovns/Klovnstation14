@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Client._KS14.Lobby;
 using Content.Client._KS14.Tgui;
+using Content.Client._KS14.Tgui.Controls;
 using Content.Client._KS14.UserInterface.Controls;
 using Content.Client.Resources;
 using Content.Shared._KS14.CCVar;
@@ -66,10 +67,12 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private readonly KsRaidExfilRowFlashes _flashes = new();
     private readonly Label _timerLabel = new() { FontColorOverride = Color.White, HorizontalAlignment = HAlignment.Center };
     private readonly Label _barLabel = new() { Text = Loc.GetString("ks-exfil-hud-header"), FontColorOverride = Color.Black };
-    private readonly PanelContainer _timerBox = new() { PanelOverride = new KsRaidExfilRowBox { BackgroundColor = TimerColor } };
-    private readonly PanelContainer _bar = new() { PanelOverride = new KsRaidExfilRowBox { BackgroundColor = BarColor } };
+    private readonly KsRaidExfilRowBox _timerBackground = new() { BackgroundColor = TimerColor, TopRight = true };
+    private readonly KsRaidExfilRowBox _barBackground = new() { BackgroundColor = BarColor, TopLeft = true };
+    private readonly PanelContainer _timerBox = new();
+    private readonly PanelContainer _bar = new();
     private readonly Label _alertLabel = new();
-    private readonly KsRaidCautionIcon _alertIcon = new();
+    private readonly KsTguiIcon _alertIcon = MakeIcon(KsTguiIcons.Warning);
     private readonly KsRaidExfilRowBox _alertBackdrop = new() { BackgroundColor = Color.Black.WithAlpha(0f) };
     private readonly KsRaidExfilRowBox _alertBox = new();
     private readonly PanelContainer _alert = new();
@@ -124,7 +127,9 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         LayoutContainer.SetGrowHorizontal(this, LayoutContainer.GrowDirection.Begin);
         Visible = false;
 
-        _bar.AddChild(MakeBarContents(new KsRaidExfilIcon { Color = Color.Black }, _barLabel));
+        _timerBox.PanelOverride = _timerBackground;
+        _bar.PanelOverride = _barBackground;
+        _bar.AddChild(MakeBarContents(MakeIcon(KsTguiIcons.RightFromBracket), _barLabel));
         _barFold.AddChild(_bar);
 
         _timerLabel.Margin = new Thickness(10, 5, 10, 5);
@@ -147,6 +152,22 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
         _rowsFold.AddChild(_rows);
         AddChild(_rowsFold);
+    }
+
+    /// <summary>
+    ///     A bar's icon, all of them as wide, so that the words after them line up.
+    /// </summary>
+    private static KsTguiIcon MakeIcon(string glyph)
+    {
+        return new KsTguiIcon
+        {
+            Glyph = glyph,
+            IconSize = 1.5f,
+            IconColor = Color.Black,
+            Align = Label.AlignMode.Center,
+            MinWidth = 22f,
+            VerticalAlignment = VAlignment.Center,
+        };
     }
 
     private static BoxContainer MakeBarContents(Control icon, Label label)
@@ -283,6 +304,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
         // Folded, the time keeps its own width above an alert that is wider.
         _header.HorizontalAlignment = _rowsFold.Visible ? HAlignment.Stretch : HAlignment.Right;
+        UpdateCorners();
         if (!_rowsFold.Visible)
             return;
 
@@ -357,8 +379,8 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             _alertStage = stage;
             var isActive = stage == KsRaidResonatorControlStage.Running;
             _alertBox.BackgroundColor = isActive ? OverrideActiveColor : OverrideRequestedColor;
-            _alertIcon.Color = isActive ? Color.White : Color.Black;
-            _alertLabel.FontColorOverride = _alertIcon.Color;
+            _alertIcon.IconColor = isActive ? Color.White : Color.Black;
+            _alertLabel.FontColorOverride = _alertIcon.IconColor;
             _alertLabel.Text = Loc.GetString(isActive ? "ks-exfil-hud-override-active" : "ks-exfil-hud-override-requested");
         }
 
@@ -370,6 +392,25 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         _alertFold.Share = Ease(_alertOpenness);
         _alertLine.Share = Ease(_alertOpenness * 4f);
         _alertLine.Visible = _alertOpenness > 0f;
+    }
+
+    /// <summary>
+    ///     Rounds the corners that are the outline's, whatever is folded out: a line's own are square where another
+    ///         line, or the rest of its own, meets them.
+    /// </summary>
+    private void UpdateCorners()
+    {
+        var isBarShown = _barFold.Visible;
+        var isLast = !_alertLine.Visible && !_rowsFold.Visible;
+        _barBackground.BottomLeft = isLast;
+        _timerBackground.TopLeft = !isBarShown;
+        _timerBackground.BottomLeft = isLast && !isBarShown;
+        _timerBackground.BottomRight = isLast;
+
+        // It sticks out left of the line above it while that is the shorter.
+        _alertBox.TopLeft = _alert.MinWidth > _timerBox.MinWidth + _bar.MinWidth * _barFold.Share;
+        _alertBox.BottomLeft = !_rowsFold.Visible;
+        _alertBox.BottomRight = !_rowsFold.Visible;
     }
 
     /// <summary>
@@ -463,7 +504,8 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             }
 
             var sideCell = new Control { MinWidth = _timerBox.MinWidth, Children = { side } };
-            var background = new KsRaidExfilRowBox { BackgroundColor = GetRowColor(index) };
+            var isLast = index == rows.Count - 1;
+            var background = new KsRaidExfilRowBox { BackgroundColor = GetRowColor(index), BottomLeft = isLast, BottomRight = isLast };
             _rows.AddChild(new PanelContainer
             {
                 PanelOverride = background,

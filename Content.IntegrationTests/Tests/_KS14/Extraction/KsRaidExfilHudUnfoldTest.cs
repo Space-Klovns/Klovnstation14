@@ -61,6 +61,7 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
             foldedSize = panel.Size;
             Assert.That(panel.IsOpen, Is.True, "precondition: it opens on entering a raid");
             Assert.That(foldedSize.X, Is.GreaterThan(0f), "folded, the time shows");
+            Assert.That(GetRoundedCorners(panel), Is.EqualTo(new[] { "TL TR BR BL" }), "a box by itself, round at every corner");
         });
 
         var sawBarAlone = false;
@@ -86,6 +87,9 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
             Assert.That(sawBarAlone, Is.True, "the bar comes out by itself");
             Assert.That(panel.RowsShare, Is.EqualTo(1f), "then the exits");
             Assert.That(panel.Size.Y, Is.GreaterThan(foldedSize.Y * 2f), "below it");
+
+            // The bar, the time, and the rows: only the corners of the whole.
+            Assert.That(GetRoundedCorners(panel), Is.EqualTo(new[] { "TL", "TR", "", "BR BL" }), "round only at the outline's corners");
         });
 
         // A click folds it, back to only the time.
@@ -160,6 +164,7 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
             Assert.That(PanelHasPoint(new Vector2(2f, 2f)), Is.False, "the empty corner beside the time isn't the panel's");
             Assert.That(PanelHasPoint(new Vector2(panel.Size.X - 2f, 2f)), Is.True, "the time is");
             Assert.That(PanelHasPoint(new Vector2(2f, panel.Size.Y - 2f)), Is.True, "and so is the alert");
+            Assert.That(GetRoundedCorners(panel), Is.EqualTo(new[] { "TL TR", "TL BR BL" }), "round where the alert sticks out, square where the two meet");
             requestedText = panel.AlertText;
         });
 
@@ -228,6 +233,27 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
             parent.Orphan();
             configurationManager.SetCVar(KsCCVars.LobbyFont, previousFont);
         });
+    }
+
+    /// <summary>
+    ///     The rounded corners of each line that shows, in the order they are drawn.
+    /// </summary>
+    private static string[] GetRoundedCorners(Control panel)
+    {
+        return Descendants(panel)
+            .OfType<PanelContainer>()
+            .Where(control => control.VisibleInTree)
+            .Select(control => control.PanelOverride)
+            .OfType<KsRaidExfilRowBox>()
+            .Where(box => box.BackgroundColor.A > 0f)
+            .Select(box => string.Join(" ", new[]
+            {
+                box.TopLeft ? "TL" : null,
+                box.TopRight ? "TR" : null,
+                box.BottomRight ? "BR" : null,
+                box.BottomLeft ? "BL" : null,
+            }.Where(corner => corner != null)))
+            .ToArray();
     }
 
     private static IEnumerable<Control> Descendants(Control control)
