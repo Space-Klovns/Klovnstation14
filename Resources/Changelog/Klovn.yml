@@ -4045,3 +4045,11 @@ Entries:
       message: A mass driver now says why it refuses a second link.
   id: 335
   time: '2026-12-26T09:47:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed the client refusing to load because of "Field is not visible"
+        errors.
+  id: 336
+  time: '2026-12-26T11:03:24.0000000+00:00'
