@@ -49,7 +49,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [Dependency] private PopupSystem _popupSystem = default!;
 
     /// <param name="Time">When the player may respawn.</param>
-    /// <param name="BodyUid">The body whose loss started the timer. May be gone.</param>
+    /// <param name="BodyUid">The body whose loss started the timer. May be gone, or invalid if none did.</param>
     /// <param name="LeftAliveAt">When they left that body, if they left it alive.</param>
     private record struct PendingRespawn(TimeSpan Time, EntityUid BodyUid, GameTick? LeftAliveAt);
 
@@ -354,5 +354,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         ClearRespawnTimer(session.UserId);
 
         _gameTicker.Respawn(session);
+
+        // In the lobby, or watching for want of a job. Leaving a corpse has started a timer, a body long gone hasn't, and
+        //     whoever doesn't go on to play needs one to ever respawn. A new character stops it.
+        if (!IsLivingBody(session.AttachedEntity))
+            StartRespawnTimer(session.UserId, EntityUid.Invalid);
     }
 }

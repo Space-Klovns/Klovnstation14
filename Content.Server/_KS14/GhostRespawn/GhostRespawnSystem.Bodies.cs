@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Minigames.TemporaryBody;
 using Content.Server.Polymorph.Components;
+using Content.Shared._KS14.GameTicking;
 using Content.Shared.GameTicking;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
@@ -105,6 +106,17 @@ public sealed partial class GhostRespawnSystem
     private void OnPlayerSpawnComplete(PlayerSpawnCompleteEvent args)
     {
         ClearRespawnTimer(args.Player.UserId);
+    }
+
+    /// <summary>
+    ///     Game rules that make the character themselves, as deathmatch does, raise no <see cref="PlayerSpawnCompleteEvent"/>,
+    ///         but the player is in it by now.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnPlayerLeftLobby(KsPlayerLeftLobbyEvent args)
+    {
+        if (IsLivingBody(args.PlayerSession.AttachedEntity))
+            ClearRespawnTimer(args.PlayerSession.UserId);
     }
 
     /// <param name="destinationUid">What the player is in now, if anything.</param>

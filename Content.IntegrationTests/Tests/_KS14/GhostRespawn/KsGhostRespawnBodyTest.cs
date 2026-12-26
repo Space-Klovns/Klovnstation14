@@ -2,8 +2,10 @@
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.GameTicking;
+using Content.Server.KillTracking;
 using Content.Server.Polymorph.Systems;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.GhostRespawn;
 using Content.Shared.Actions.Components;
 using Content.Shared.CCVar;
 using Content.Shared.Ghost;
@@ -45,6 +47,8 @@ public sealed class KsGhostRespawnBodyTest : KsGhostRespawnTestBase
         Dead,
         Gone,
     }
+
+    private static readonly EntProtoId Deathmatch = "DeathMatch31";
 
     private ICommonSession? _absentSession;
 
@@ -338,6 +342,63 @@ public sealed class KsGhostRespawnBodyTest : KsGhostRespawnTestBase
         {
             Assert.That(SEntMan.HasComponent<GhostComponent>(session.AttachedEntity), "precondition: observes");
             Assert.That(IsPending(session), "they can never respawn");
+        });
+    }
+
+    /// <summary>
+    ///     As above, but asked for by the player, whose body may be long gone.
+    /// </summary>
+    [Test]
+    public async Task ARespawnToTheLobbyAlwaysLeavesATimer([Values] bool alwaysStart, [Values] bool isBodyGone)
+    {
+        var (bodyUid, session) = await SetUpBodyAsync(alwaysStart);
+        await OverrideCVar(Side.Server, CCVars.GameLobbyEnabled, true);
+        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnCooldownSeconds, 0f);
+
+        await Server.WaitPost(() =>
+        {
+            SetMobState(bodyUid, MobState.Dead);
+            if (isBodyGone)
+                GhostForGood(session.UserId);
+
+            Assert.That(IsPending(session), "precondition: dying started the timer");
+        });
+        await Pair.RunTicksSync(3);
+
+        await Client.WaitPost(() => CEntMan.EntityNetManager.SendSystemNetworkMessage(new GhostRespawnActMessage()));
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(session.AttachedEntity, Is.Null, "precondition: in the lobby");
+            SEntMan.System<GameTicker>().JoinAsObserver(session);
+            Assert.That(IsPending(session), "they can never respawn");
+        });
+    }
+
+    /// <summary>
+    ///     Deathmatch makes the character itself, so the spawn isn't completed as others are.
+    /// </summary>
+    [Test]
+    public async Task ADeathmatchCharacterStartsWithoutATimer([Values] bool alwaysStart)
+    {
+        var (bodyUid, session) = await SetUpBodyAsync(alwaysStart);
+
+        await Server.WaitPost(() =>
+        {
+            var ticker = SEntMan.System<GameTicker>();
+            ticker.StartGameRule(Deathmatch);
+
+            SetMobState(bodyUid, MobState.Dead);
+            Assert.That(IsPending(session), "precondition: dying started the timer");
+            ticker.Respawn(session);
+        });
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KillTrackerComponent>(session.AttachedEntity), "precondition: respawned by the rule");
+            Assert.That(IsPending(session), Is.False, "the new character has a respawn timer running");
         });
     }
 
