@@ -8,7 +8,7 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Power;
 
-// Which act a job needs next from a crew member (the generator first, then its strip), and where to stand for it.
+// Which act a job needs next from a crew member, and where to stand for it.
 public sealed partial class KsRaidRepairDispatchSystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -23,26 +23,39 @@ public sealed partial class KsRaidRepairDispatchSystem
     [SubscribeLocalEvent]
     private void OnGetNextStep(Entity<KsRaidRepairJobComponent> entity, ref KsNpcRepairGetNextStepEvent args)
     {
-        if (_crewQuery.TryComp(entity, out var crewComponent) &&
-            TryGetJobStrip(entity.Comp, out var strip) &&
-            TryGetNextStep((entity.Owner, crewComponent), entity.Comp.RaidMap!.Value, strip, out var step))
+        if (entity.Comp.RaidMap is { } raidMapUid &&
+            _crewQuery.TryComp(entity, out var crewComponent) &&
+            TryGetNextStep((entity.Owner, crewComponent), raidMapUid, entity.Comp.District, out var step))
             args.Step = step;
     }
 
-    private bool TryGetNextStep(Entity<KsNpcRepairCrewComponent> crew, EntityUid raidMapUid, KsRaidStrip strip, out KsRepairStep step)
+    /// <summary>
+    ///     The next act of the job of <paramref name="district"/>, or of the generator's if null. Nothing feeds the strips
+    ///         without a generator that is on, so only its own job has anything to do until it is.
+    /// </summary>
+    private bool TryGetNextStep(Entity<KsNpcRepairCrewComponent> crew, EntityUid raidMapUid, int? district, out KsRepairStep step)
     {
         step = default;
-
-        // Nothing feeds the strips without a generator: putting them right would light nothing.
-        if (!TryGetStandingGenerator(raidMapUid, out var generatorUid))
+        if (!TryGetWorkableGenerator(raidMapUid, out var generatorUid))
             return false;
 
-        if (IsSwitchedOff(generatorUid))
+        if (district is not { } number)
         {
+            if (!IsSwitchedOff(generatorUid))
+                return false;
+
             step = new KsRepairStep(KsRepairStepKind.Switch, generatorUid, GetWorkCoordinates(generatorUid));
             return true;
         }
 
+        return !IsSwitchedOff(generatorUid) &&
+            _gridQuery.TryComp(raidMapUid, out var gridComponent) &&
+            gridComponent.Strips.TryGetValue(number, out var strip) &&
+            TryGetStripStep(crew, strip, out step);
+    }
+
+    private bool TryGetStripStep(Entity<KsNpcRepairCrewComponent> crew, KsRaidStrip strip, out KsRepairStep step)
+    {
         if (IsStanding(strip.Relay) && IsSwitchedOff(strip.Relay))
         {
             step = new KsRepairStep(KsRepairStepKind.Switch, strip.Relay, GetWorkCoordinates(strip.Relay));

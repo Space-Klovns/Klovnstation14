@@ -1,10 +1,8 @@
-using Content.Server._KS14.NPC.Repair;
 using Content.Shared._KS14.Power;
 
 namespace Content.Server._KS14.Extraction.Power;
 
-// The plant's generator, which every strip hangs on: the first act of any job while it is switched off, and whoever
-//      switches it on leaves the strips that still need work to be dispatched again (KsRaidRepairDispatchSystem.Waiting.cs).
+// The plant's generator, which every strip hangs on: a job of its own, and nothing for any other job until it is on.
 public sealed partial class KsRaidRepairDispatchSystem
 {
     [Dependency] private EntityQuery<KsRaidPowerComponent> _raidPowerQuery = default!;
@@ -12,31 +10,27 @@ public sealed partial class KsRaidRepairDispatchSystem
     [SubscribeLocalEvent]
     private void OnPowerSwitched(ref KsPowerSwitchedEvent args)
     {
-        if (!args.On ||
-            Transform(args.MachineUid).MapUid is not { } raidMapUid ||
-            !_raidPowerQuery.TryComp(raidMapUid, out var powerComponent) ||
-            powerComponent.Generator != args.MachineUid)
-            return;
-
-        // A member sent only for the generator, to a district with nothing else it can do, is free again.
-        EndFinishedJobs(raidMapUid);
-        DispatchWaitingStrips(raidMapUid);
-    }
-
-    private void EndFinishedJobs(EntityUid raidMapUid)
-    {
-        var query = EntityQueryEnumerator<KsRaidRepairJobComponent, KsNpcRepairCrewComponent>();
-        while (query.MoveNext(out var uid, out var jobComponent, out var crewComponent))
-        {
-            if (jobComponent.RaidMap == raidMapUid && !IsBusy((uid, crewComponent), out _))
-                _repairCrewSystem.EndJob((uid, crewComponent));
-        }
+        if (Transform(args.MachineUid).MapUid is { } raidMapUid &&
+            _raidPowerQuery.TryComp(raidMapUid, out var powerComponent) &&
+            powerComponent.Generator == args.MachineUid)
+            _raidMapsToLookOver.Add(raidMapUid);
     }
 
     /// <summary>
-    ///     The raid map's generator, if it can still be worked: not gone, and bolted down.
+    ///     A machine bolted or unbolted, or going with its deletion, need not change any district's power: the generator
+    ///         bolted down again with every relay open lights nothing.
     /// </summary>
-    private bool TryGetStandingGenerator(EntityUid raidMapUid, out EntityUid generatorUid)
+    [SubscribeLocalEvent]
+    private void OnAnchorStateChanged(Entity<KsPowerSwitchComponent> entity, ref AnchorStateChangedEvent args)
+    {
+        if (Transform(entity).MapUid is { } raidMapUid)
+            _raidMapsToLookOver.Add(raidMapUid);
+    }
+
+    /// <summary>
+    ///     The raid map's generator, if the crew can work with it: not gone, and bolted down.
+    /// </summary>
+    private bool TryGetWorkableGenerator(EntityUid raidMapUid, out EntityUid generatorUid)
     {
         generatorUid = default;
         if (!_raidPowerQuery.TryComp(raidMapUid, out var powerComponent) ||
@@ -46,10 +40,5 @@ public sealed partial class KsRaidRepairDispatchSystem
 
         generatorUid = uid;
         return true;
-    }
-
-    private bool TryGetSwitchedOffGenerator(EntityUid raidMapUid, out EntityUid generatorUid)
-    {
-        return TryGetStandingGenerator(raidMapUid, out generatorUid) && IsSwitchedOff(generatorUid);
     }
 }
