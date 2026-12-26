@@ -28,12 +28,13 @@ public sealed partial class KsRaidRepairDispatchSystem
     }
 
     /// <summary>
-    ///     The raid map's generator, if the crew can work with it: not gone, and bolted down.
+    ///     The raid map's generator, if the crew may work with it: not gone, bolted down, and not cut from afar.
     /// </summary>
     private bool TryGetWorkableGenerator(EntityUid raidMapUid, out EntityUid generatorUid)
     {
         generatorUid = default;
         if (!_raidPowerQuery.TryComp(raidMapUid, out var powerComponent) ||
+            powerComponent.CutRemotely ||
             powerComponent.Generator is not { } uid ||
             !IsStanding(uid))
             return false;

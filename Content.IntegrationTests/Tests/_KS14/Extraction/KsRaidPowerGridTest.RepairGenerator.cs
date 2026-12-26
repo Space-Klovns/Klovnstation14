@@ -242,6 +242,48 @@ public sealed partial class KsRaidPowerGridTest
     }
 
     /// <summary>
+    ///     A power cut from afar is not the crew's to undo, whatever it was doing: only a later move of the generator's
+    ///         switch, a player's or a remote restore, puts the facility back in its hands.
+    /// </summary>
+    [Test]
+    public async Task ARemoteCutStandsAgainstACrewMemberOnARelayJob([Values] bool remoteRestore)
+    {
+        var (near, far, strip, raidMapUid) = await SetUpCrewAtSector(1);
+        var generatorUid = Generator(raidMapUid);
+        var powerSystem = Server.System<KsRaidPowerSystem>();
+        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(strip.Relay, false));
+        await WaitUntil(() => HasJob(near, strip));
+        await Server.WaitAssertion(() => Assert.That(HasJob(near, strip), Is.True, "precondition: one is on a relay job"));
+
+        await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, on: false), Is.True));
+        // As long as any repair is given to happen: the generator must not come on in it.
+        await WaitUntilRepaired(() => SComp<KsPowerSwitchComponent>(generatorUid).On);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsPowerSwitchComponent>(generatorUid).On, Is.False, "nobody may undo a remote cut");
+            Assert.That(OnAJob(near), Is.False, "the job it was on is over");
+            Assert.That(OnAJob(far), Is.False);
+        });
+
+        // A restore from afar closes the relays itself: open one again afterwards. By hand, the relay is still open.
+        if (remoteRestore)
+        {
+            await Server.WaitPost(() => Assert.That(powerSystem.TrySwitchPower(raidMapUid, on: true), Is.True));
+            await WaitUntil(() => AllDistrictsLive(raidMapUid));
+            await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(strip.Relay, false));
+            await WaitUntil(() => !IsDistrictLive(raidMapUid, strip));
+        }
+        else
+        {
+            await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(generatorUid, true));
+        }
+
+        await WaitUntilRepaired(() => IsDistrictLive(raidMapUid, strip));
+        await Server.WaitAssertion(() =>
+            Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "with the generator on again the relay is the crew's to close"));
+    }
+
+    /// <summary>
     ///     A relay opened while the generator was unbolted raises nothing when the generator is bolted down again, if no
     ///         other district can come back with it (<paramref name="othersWrecked"/>).
     /// </summary>
