@@ -318,12 +318,19 @@ public sealed class KsVoiceUplinkConnection
                 return true;
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (IsBadJson(e))
         {
         }
 
         return false;
     }
+
+    /// <summary>
+    ///     What reading a page's JSON throws when it is malformed: text that isn't JSON, or, only once a string is read,
+    ///         one that isn't valid Unicode (an escaped lone surrogate).
+    /// </summary>
+    private static bool IsBadJson(Exception exception)
+        => exception is JsonException or InvalidOperationException;
 
     private bool ConsumeAllowance(int sampleCount)
     {
@@ -384,7 +391,7 @@ public sealed class KsVoiceUplinkConnection
             token = tokenElement.GetString() ?? string.Empty;
             return token.Length > 0;
         }
-        catch (JsonException)
+        catch (Exception e) when (IsBadJson(e))
         {
             return false;
         }

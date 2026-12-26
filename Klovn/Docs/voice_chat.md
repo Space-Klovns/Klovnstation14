@@ -458,7 +458,7 @@ All under `Content.IntegrationTests/Tests/_KS14/Voice/`.
   - the engine field used to release finished websockets still existing
 - `KsVoiceUplinkTests`, using real websocket framing over loopback TCP:
   - the token appears only in the fragment
-  - wrong tokens and audio before auth are rejected; a valid token attributes audio to its owner
+  - wrong tokens, tokens that are no valid text and audio before auth are rejected; a valid token attributes audio to its owner
   - audio encoded with the configured codec, switching codec mid-stream
   - reset and revoked tokens stop working
   - malformed, oversized and faster-than-real-time audio each close the socket

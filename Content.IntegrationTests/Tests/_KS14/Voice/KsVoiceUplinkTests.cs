@@ -141,6 +141,49 @@ public sealed class KsVoiceUplinkTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     An escaped lone surrogate is valid JSON, but no string can be read from it.
+    /// </summary>
+    [Test]
+    public async Task ATokenThatIsNoTextIsAFailedAuthentication()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        await SendText(pair.Client, """{"type":"auth","token":"\ud800"}""");
+        var (_, close) = await ReadUntilClosed(pair.Client);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(close, Is.EqualTo("auth-failed"));
+            Assert.That(host.AuthFailures, Is.EqualTo(1), "it must count towards the address being throttled");
+        });
+
+        await run.WaitAsync(SocketTimeout);
+    }
+
+    [Test]
+    public async Task AMessageThatIsNoTextClosesTheSocket()
+    {
+        var token = await IssueToken();
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
+        await ReadText(pair.Client);
+        await SendText(pair.Client, """{"type":"\ud800"}""");
+        var (_, close) = await ReadUntilClosed(pair.Client);
+
+        Assert.That(close, Is.EqualTo("bad-message"));
+        await run.WaitAsync(SocketTimeout);
+    }
+
     [Test]
     public async Task AudioBeforeAuthenticationIsRejected()
     {
