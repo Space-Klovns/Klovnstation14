@@ -39,5 +39,6 @@ public static partial class PoolManager
         (Content.Shared._KS14.CCVar.KsCCVars.AtmosPuddleVacuumDissipationRate.Name, "0") /* KS14: test maps are in space, so every test puddle would waste away; tests that want it turn it on */,
         (Content.Shared._KS14.CCVar.KsCCVars.AtmosPuddleExposedDissipationRate.Name, "0") /* KS14: likewise, for maps with air */,
         (Content.Shared._KS14.CCVar.KsCCVars.VoteRoundEndPresetEnabled.Name, "false") /* KS14: a vote opened by a round ending would linger in the pooled pair; its own test turns it on */,
+        (Content.Shared._KS14.CCVar.KsCCVars.SpeczonesEnabled.Name, "false") /* KS14: every round started would load their maps, thousands of entities; their own tests turn them on */,
     };
 }
