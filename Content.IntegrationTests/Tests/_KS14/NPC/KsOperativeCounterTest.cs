@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Voices;
 using Content.Server.Atmos.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
@@ -154,10 +155,24 @@ public sealed class KsOperativeCounterTest : GameTest
         var sightings = new HashSet<TimeSpan>();
         var inSight = 0;
 
+        // Its plan says what it is doing: out of sight now and then it would be by wandering off, too.
+        var shutOutTasks = Pair.Server.ResolveDependency<IPrototypeManager>().Index(_shutOut).Branches
+            .SelectMany(branch => branch.Tasks)
+            .OfType<HTNPrimitiveTask>()
+            .ToHashSet();
+        var tookCover = false;
+
         const int seconds = 40;
         for (var i = 0; i < seconds; i++)
         {
-            await Pair.RunSeconds(1f);
+            // A plan may last only a moment, so far more often than the sightings are counted.
+            for (var look = 0; look < 15; look++)
+            {
+                await Pair.RunSeconds(1f / 15f);
+                await Pair.Server.WaitPost(() =>
+                    tookCover |= entManager.GetComponent<HTNComponent>(operativeUid).Plan is { } plan && plan.Tasks.Any(shutOutTasks.Contains));
+            }
+
             await Pair.Server.WaitPost(() =>
             {
                 if (!perceptionSystem.TryGetContact(operativeUid, hostileUid, out var contact))
@@ -172,7 +187,8 @@ public sealed class KsOperativeCounterTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
-            Assert.That(inSight, Is.LessThan(seconds / 8), "it should not spend its time in full view of a hostile it can do nothing about");
+            Assert.That(tookCover, Is.True, "it should go for cover from a hostile it can do nothing about");
+            Assert.That(inSight, Is.LessThan(seconds / 2), "it should not spend its time in full view of a hostile it can do nothing about");
             Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
         });
     }

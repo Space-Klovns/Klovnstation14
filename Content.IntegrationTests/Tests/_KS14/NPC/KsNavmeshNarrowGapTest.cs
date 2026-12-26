@@ -72,8 +72,10 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
     [TestCase("MobHuman", 0f, false, PathFlags.None, true)]
     [TestCase("FenceMetalGate", 0f, true, PathFlags.Interact, true)]
     [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, true, null, true)]
     [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, false, "ReinforcedWindow")]
-    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath, string? onTop = null)
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, false, "ReinforcedWindow", true)] // a table does not fill its tile: from here, nothing else is in the way
+    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath, string? onTop = null, bool sideways = false)
     {
         await OverrideCVar(Side.Server, CCVars.MovementMobPushing, true);
 
@@ -86,10 +88,11 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
         {
             gridUid = MakeGrid(SEntMan, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(0, 0), new Vector2i(6, 6)).Owner;
 
-            for (var x = 0; x <= 6; x++)
+            for (var i = 0; i <= 6; i++)
             {
-                if (x != Gap.X)
-                    SpawnAt(SEntMan, "WallSolid", gridUid, x, Gap.Y);
+                var wall = sideways ? new Vector2i(Gap.X, i) : new Vector2i(i, Gap.Y);
+                if (wall != Gap)
+                    SpawnAt(SEntMan, "WallSolid", gridUid, wall.X, wall.Y);
             }
 
             if (onTop != null)
@@ -112,9 +115,11 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
 
         await WaitForNavmeshSettled(Pair, gridUid);
 
+        var start = sideways ? new Vector2(0.5f, Gap.Y + 0.5f) : new Vector2(Gap.X + 0.5f, 0.5f);
+        var end = sideways ? new Vector2(6.5f, Gap.Y + 0.5f) : new Vector2(Gap.X + 0.5f, 6.5f);
         System.Threading.Tasks.Task<PathResultEvent> pathTask = default!;
-        await Server.WaitPost(() => pathTask = pathfindingSystem.GetPath(new EntityCoordinates(gridUid, new Vector2(Gap.X + 0.5f, 0.5f)),
-            new EntityCoordinates(gridUid, new Vector2(Gap.X + 0.5f, 6.5f)),
+        await Server.WaitPost(() => pathTask = pathfindingSystem.GetPath(new EntityCoordinates(gridUid, start),
+            new EntityCoordinates(gridUid, end),
             0f,
             PathfindingSystem.PathfindingCollisionLayer,
             PathfindingSystem.PathfindingCollisionMask,
