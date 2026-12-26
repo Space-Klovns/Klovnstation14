@@ -681,6 +681,9 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   round it as it would a really locked door (`TryDetourAroundDoor` with `believedLocked`), so access added behind its
   back is found out by trying the door, never known. Nothing in steering may ask the door itself (`IsAllowed`): collision
   avoidance goes by `HasAdvertisedAccess` too.
+- **Doors over a counter:** steering handles a door by tile, so a windoor on the far edge counts from the near side, and
+  from on top. While a door on a `Door` poly is shut nothing climbs what it stands over; standing on it is no way past one
+  either (`IsFreeSpace`).
 - **Doors no hand opens:** shutters and blast doors (no `clickOpen`, no `bumpOpen`) open from their buttons. The navmesh
   flags them `PryOnly` and `Sealed`, so paths treat them as walls, not as public doors. Shutters are a way through for
   an NPC that pries for itself (`PathFlags.Prying`), or carries something that pries and forces doors in its way
