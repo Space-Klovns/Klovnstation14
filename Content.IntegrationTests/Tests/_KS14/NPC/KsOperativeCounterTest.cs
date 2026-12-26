@@ -118,6 +118,72 @@ public sealed class KsOperativeCounterTest : GameTest
     }
 
     /// <summary>
+    ///     One with neither access nor tools has no shot and no way across: it goes out of the hostile's sight rather than
+    ///         stand at the glass in front of it, and calls it out once each time it comes into sight, not over and over.
+    /// </summary>
+    [Test]
+    public async Task TestOperativeWithNoWayTakesCover()
+    {
+        var (entManager, gridUid) = await SetUp();
+        EntityUid hostileUid = default, operativeUid = default;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, -3, 0);
+            entManager.System<SharedGodmodeSystem>().EnableGodmode(hostileUid);
+            SpawnAt(entManager, WithoutAccess, gridUid, 5, 0);
+        });
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitPost(() =>
+        {
+            operativeUid = GetOperatives(entManager, gridUid).Single(uid => uid != hostileUid);
+            foreach (var toolUid in GetContained(entManager, operativeUid).Where(uid => entManager.HasComponent<PryingComponent>(uid)).ToList())
+            {
+                entManager.DeleteEntity(toolUid);
+            }
+
+            entManager.System<KsNpcSpeechProbeSystem>().Lines.Clear();
+        });
+
+        var perceptionSystem = entManager.System<NpcPerceptionSystem>();
+        var sightings = new HashSet<TimeSpan>();
+        var inSight = 0;
+
+        const int seconds = 40;
+        for (var i = 0; i < seconds; i++)
+        {
+            await Pair.RunSeconds(1f);
+            await Pair.Server.WaitPost(() =>
+            {
+                if (!perceptionSystem.TryGetContact(operativeUid, hostileUid, out var contact))
+                    return;
+
+                sightings.Add(contact.FirstSeen);
+                if (contact.State == NpcContactState.Visible)
+                    inSight++;
+            });
+        }
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
+            Assert.That(inSight, Is.LessThan(seconds / 8), "it should not spend its time in full view of a hostile it can do nothing about");
+            Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
+        });
+    }
+
+    private int CountContactLines(IEntityManager entManager, EntityUid operativeUid)
+    {
+        var prototypeManager = Pair.Server.ResolveDependency<IPrototypeManager>();
+        var localizationManager = Pair.Server.ResolveDependency<ILocalizationManager>();
+        var lineSet = entManager.System<NpcVoiceSystem>().ResolveLineSet(operativeUid, _contactLines);
+        var lines = prototypeManager.Index(lineSet).Values.Select(line => localizationManager.GetString(line)).ToHashSet();
+
+        return entManager.System<KsNpcSpeechProbeSystem>().Lines.Count(line => line.Source == operativeUid && lines.Contains(line.Message));
+    }
+
+    /// <summary>
     ///     The operatives on the grid, leftmost first, none of whom can be hurt: these tests are about where they go.
     /// </summary>
     private static List<EntityUid> GetOperatives(IEntityManager entManager, EntityUid gridUid)
