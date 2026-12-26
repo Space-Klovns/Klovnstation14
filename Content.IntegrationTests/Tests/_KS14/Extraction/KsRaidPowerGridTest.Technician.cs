@@ -5,6 +5,8 @@ using Content.Shared._KS14.Extraction;
 using Content.Server._KS14.NPC.Repair;
 using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
+using Content.Server._KS14.Power;
+using Content.Shared._KS14.Power;
 using Content.Shared.Maps;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -190,6 +192,57 @@ public sealed partial class KsRaidPowerGridTest
             Assert.That(IsDistrictLive(raidMapUid, strip), Is.True, "the district should be live again");
             Assert.That(startDistance, Is.GreaterThanOrEqualTo(MinWalk), "it should start far from the strip");
             Assert.That(nearest, Is.LessThanOrEqualTo(SComp<KsNpcRepairCrewComponent>(technician).ReachRange), "it should have walked to the APC");
+        });
+    }
+
+    /// <summary>
+    ///     The generator is a solid machine on its own tile: the technician has to get within reach of it all the same.
+    /// </summary>
+    [Test]
+    public async Task ATechnicianWalksToTheGeneratorAndSwitchesItOn()
+    {
+        if (!SProtoMan.HasIndex(_technicianSpawner))
+        {
+            Assert.Ignore($"{_technicianSpawner} is module data and the module is not here.");
+            return;
+        }
+
+        var raidMapUid = await MakeRaid(1);
+        var sectorStrip = FirstSectorStrip(SComp<KsRaidPowerGridComponent>(raidMapUid));
+        var generatorUid = Generator(raidMapUid);
+
+        // From a sector's room, as a live technician does: the doors between are dead while the generator is off.
+        var start = FreeTilesNear(raidMapUid, sectorStrip)[0];
+        await WaitUntil(() => HasPolys(raidMapUid, start));
+        var technician = await SpawnTechnician(raidMapUid, start);
+        var startDistance = 0f;
+        await Server.WaitPost(() => startDistance = DistanceBetween(technician, generatorUid));
+
+        await Server.WaitPost(() => Server.System<KsPowerSwitchSystem>().SetOn(generatorUid, false));
+        await WaitUntil(() => AllDistrictsLive(raidMapUid, live: false));
+
+        var nearest = float.MaxValue;
+        for (var tick = 0; tick < TechnicianCapTicks; tick++)
+        {
+            var live = false;
+            await Server.WaitPost(() =>
+            {
+                nearest = MathF.Min(nearest, DistanceBetween(technician, generatorUid));
+                live = AllDistrictsLive(raidMapUid);
+            });
+            if (live)
+                break;
+
+            await Pair.RunTicksSync(1);
+        }
+
+        await Server.WaitAssertion(() =>
+        {
+            var reach = SComp<KsNpcRepairCrewComponent>(technician).ReachRange;
+            Assert.That(SComp<KsPowerSwitchComponent>(generatorUid).On, Is.True, "the technician should switch the generator on");
+            Assert.That(AllDistrictsLive(raidMapUid), Is.True, "every district should be live again");
+            Assert.That(startDistance, Is.GreaterThan(reach), "it should start out of reach");
+            Assert.That(nearest, Is.LessThanOrEqualTo(reach), "it should have walked to the generator");
         });
     }
 
