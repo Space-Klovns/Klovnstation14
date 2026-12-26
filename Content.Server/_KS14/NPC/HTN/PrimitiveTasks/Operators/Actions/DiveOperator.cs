@@ -9,6 +9,8 @@ using Content.Server.NPC.Pathfinding;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Shared.Physics;
 using Robust.Shared.Map;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Actions;
 
@@ -44,6 +46,7 @@ public sealed partial class DiveOperator : KsBaseActionOperator
     [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [DataField] public string DestinationKey = "RetreatTargetCoordinates";
@@ -101,10 +104,31 @@ public sealed partial class DiveOperator : KsBaseActionOperator
             diveCoordinates = plannedCoordinates;
         }
 
-        if (!TryPerformWorldAction(blackboard, diveCoordinates, throwOnWrongEvent: false))
+        if (!TryDive(blackboard, ownerUid, diveCoordinates))
             return HTNOperatorStatus.Failed;
 
         return HTNOperatorStatus.Finished;
+    }
+
+    /// <summary>
+    ///     Dives from a standstill: the jump adds to the speed the owner has, and at a run would take it well off the way
+    ///         worked out for it.
+    /// </summary>
+    private bool TryDive(NPCBlackboard blackboard, EntityUid ownerUid, EntityCoordinates diveCoordinates)
+    {
+        if (!EntityManager.TryGetComponent<PhysicsComponent>(ownerUid, out var physicsComponent))
+            return false;
+
+        var runningVelocity = physicsComponent.LinearVelocity;
+        _physicsSystem.SetLinearVelocity(ownerUid, Vector2.Zero, body: physicsComponent);
+
+        var performed = TryPerformWorldAction(blackboard, diveCoordinates, throwOnWrongEvent: false);
+
+        // It may do nothing: there is no jumping without gravity, or lying down.
+        if (physicsComponent.LinearVelocity == Vector2.Zero)
+            _physicsSystem.SetLinearVelocity(ownerUid, runningVelocity, body: physicsComponent);
+
+        return performed;
     }
 
     public override void TaskShutdown(NPCBlackboard blackboard, HTNOperatorStatus status)

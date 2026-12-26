@@ -9,11 +9,15 @@ using Content.Server._KS14.NPC.Dangers;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
+using Content.Shared.Standing;
+using Content.Shared.Throwing;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 using Robust.UnitTesting.Pool;
 using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 
@@ -36,6 +40,7 @@ public sealed class KsNpcDiveLandingTest : GameTest
   parent: KsSquadTestMobSyndicate
   id: KsDiveLandingTestDiver
   components:
+  - type: StandingState
   - type: Actions
   - type: JumpAbility
     action: KsDiveLandingTestDiveAction
@@ -140,6 +145,75 @@ public sealed class KsNpcDiveLandingTest : GameTest
 
         await Server.WaitAssertion(() =>
             Assert.That(diveOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "it dived into the fire"));
+    }
+
+    /// <summary>
+    ///     A dive at a run flies the way it was checked for, not off to the side the diver was running to. One
+    ///         that is down cannot jump, and slides on as it was.
+    /// </summary>
+    [TestCase(true, 0f, 5f)]
+    [TestCase(true, 5f, 0f)]
+    [TestCase(false, 0f, 5f)]
+    public async Task TestDiveAtARunGoesWhereItWasPlanned(bool standing, float runningX, float runningY)
+    {
+        var running = new Vector2(runningX, runningY);
+        const float tolerance = 0.25f;
+        const float landingTolerance = 0.7f; // two ticks of a dive
+
+        var (entManager, gridUid) = await SetUpGrid();
+        await Server.WaitPost(() => GiveGravity(entManager, gridUid));
+
+        var diveOperator = new DiveOperator { Id = DiveAction };
+        var blackboard = await SpawnDiver(entManager, gridUid, diveOperator);
+        var diverUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var start = Vector2.Zero;
+        var landing = Vector2.Zero;
+
+        await Server.WaitAssertion(() =>
+        {
+            var planned = PlanDive(diveOperator, blackboard);
+            Assert.That(planned, Is.Not.Null, "nothing is in the way of it");
+            blackboard.SetValue(diveOperator.Key, planned!.Value);
+            start = transformSystem.GetWorldPosition(diverUid);
+            landing = transformSystem.ToMapCoordinates(planned.Value).Position;
+
+            if (!standing)
+                Assert.That(entManager.System<StandingStateSystem>().Down(diverUid), "it should go down");
+
+            entManager.System<SharedPhysicsSystem>().SetLinearVelocity(diverUid, running);
+            Assert.That(diveOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Finished));
+
+            var velocity = entManager.GetComponent<PhysicsComponent>(diverUid).LinearVelocity;
+            if (standing)
+                Assert.That(entManager.HasComponent<ThrownItemComponent>(diverUid), "it should be diving");
+            else
+                Assert.That(velocity, Is.EqualTo(running), "with no dive it should go on as it was");
+        });
+
+        if (!standing)
+            return;
+
+        for (var tick = 0; tick < 60; tick++)
+        {
+            await Pair.RunTicksSync(1);
+
+            var flying = true;
+            await Server.WaitAssertion(() =>
+            {
+                flying = entManager.HasComponent<ThrownItemComponent>(diverUid);
+                var position = transformSystem.GetWorldPosition(diverUid);
+                Assert.That(position.Y, Is.EqualTo(start.Y).Within(tolerance), $"it went off the way it checked, to {position}");
+
+                if (!flying)
+                    Assert.That(position.X, Is.EqualTo(landing.X).Within(landingTolerance), "it should land where it checked");
+            });
+
+            if (!flying)
+                return;
+        }
+
+        Assert.Fail("it never landed");
     }
 
     /// <summary>
