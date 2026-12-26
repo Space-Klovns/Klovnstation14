@@ -25,6 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.MassDriver;
 public sealed class KsMassDriverLaunchTest : GameTest
 {
     private static readonly EntProtoId LiveDriver = "MassDriver";
+    private static readonly ProtoId<SinkPortPrototype> ConsoleReceiverPort = "MassDriverConsoleReceiver";
     private readonly EntProtoId _driver = "KsMassDriverLaunchTestDriver";
     private readonly EntProtoId _console = "KsMassDriverLaunchTestConsole";
     private readonly EntProtoId _item = "KsMassDriverLaunchTestItem";
@@ -242,7 +243,7 @@ public sealed class KsMassDriverLaunchTest : GameTest
             Assert.That(consoleComponent.MassDrivers, Is.EqualTo(new[] { driverUid }), "the driver is listed once");
 
             // The link made first still unlinks as before.
-            deviceLinkSystem.ToggleLink(null, consoleUid, driverUid, consoleComponent.LinkingPort, "MassDriverConsoleReceiver");
+            deviceLinkSystem.ToggleLink(null, consoleUid, driverUid, consoleComponent.LinkingPort, ConsoleReceiverPort);
             Assert.That(consoleComponent.MassDrivers, Is.Empty);
         });
     }

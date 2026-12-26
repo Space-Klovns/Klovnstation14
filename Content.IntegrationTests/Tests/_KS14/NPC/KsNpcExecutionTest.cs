@@ -135,13 +135,13 @@ public sealed class KsNpcExecutionTest : GameTest
         await Pair.Server.WaitAssertion(() =>
         {
             entManager.RemoveComponent<HandsComponent>(npcUid);
+            var executionSystem = entManager.System<SharedExecutionSystem>();
+            Assert.That(executionSystem.CanBeExecuted(victimUid, npcUid), "only the do-after should be refused");
 
             if (melee)
             {
                 var knifeUid = entManager.SpawnEntity(Knife, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
                 var executionComponent = entManager.GetComponent<ExecutionComponent>(knifeUid);
-                var executionSystem = entManager.System<SharedExecutionSystem>();
-                Assert.That(executionSystem.CanBeExecuted(victimUid, npcUid), "only the do-after should be refused");
                 executionSystem.TryStartExecutionDoAfter(knifeUid, victimUid, npcUid, executionComponent);
             }
             else
