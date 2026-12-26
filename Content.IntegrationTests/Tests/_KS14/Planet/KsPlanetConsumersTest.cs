@@ -254,4 +254,35 @@ public sealed class KsPlanetConsumersTest : GameTest
             Assert.That(server.EntMan.GetComponent<KsPlanetComponent>(testMap.MapUid).Prototype.Id, Is.EqualTo("KsTestConsumerPlanet"));
         });
     }
+
+    /// <summary>
+    ///     Every region under a box is there once asked for, wherever the box lies against the regions' lines and past
+    ///         the planet's edge too.
+    /// </summary>
+    [TestCase(-130, 130)]
+    [TestCase(-1100, -900)]
+    public async Task RegionsAreEnsuredUnderAWholeBox(int from, int to)
+    {
+        var server = Pair.Server;
+        var planets = server.System<KsPlanetSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var planet = planets.CreatePlanet("KsTestPlanetLarge", seed: 7);
+            planets.EnsureRegionsIn(planet, new Box2i(from, from, to, to));
+            var terrain = planets.GetTerrain(planet)!;
+            var missing = new List<Vector2i>();
+
+            for (var y = from; y < to; y++)
+            {
+                for (var x = from; x < to; x++)
+                {
+                    if (!terrain.TryGet(terrain.WrapTile(new Vector2i(x, y)), out _, out _))
+                        missing.Add(new Vector2i(x, y));
+                }
+            }
+
+            Assert.That(missing, Is.Empty, "the terrain answers for every tile of the box");
+        });
+    }
 }

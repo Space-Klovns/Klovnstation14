@@ -23,4 +23,28 @@ public static class KsActionBarIdentity
     {
         return string.IsNullOrWhiteSpace(providerPrototype) ? null : providerPrototype;
     }
+
+    /// <summary>
+    ///     The identity as a value that can be compared and hashed.
+    /// </summary>
+    public static KsActionBarKey ToKey(KsSavedActionIdentity identity)
+    {
+        return new KsActionBarKey(
+            identity.ActionPrototype,
+            NormalizeProvider(identity.ProviderPrototype),
+            identity.Occurrence);
+    }
 }
+
+/// <summary>
+///     Identity of one action across sessions.
+/// </summary>
+/// <param name="ActionPrototype">Prototype of the action entity itself.</param>
+/// <param name="ProviderPrototype">Prototype of the item granting it, or null if innate.</param>
+/// <param name="Occurrence">
+///     Which of several otherwise identical actions this is, counted in a stable sort order.
+/// </param>
+public readonly record struct KsActionBarKey(
+    string ActionPrototype,
+    string? ProviderPrototype,
+    int Occurrence);

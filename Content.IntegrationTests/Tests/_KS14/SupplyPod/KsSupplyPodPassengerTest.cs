@@ -103,6 +103,37 @@ public sealed class KsSupplyPodPassengerTest : GameTest
     }
 
     /// <summary>
+    ///     A player who has taken control of a passenger keeps it: being let out must not set its AI going under them.
+    /// </summary>
+    [Test]
+    public async Task APassengerUnderAPlayersControlIsNotWoken()
+    {
+        var server = Pair.Server;
+        var testMap = await Pair.CreateTestMap();
+        var player = await server.AddDummySession();
+        EntityUid passengerUid = default;
+
+        await server.WaitPost(() =>
+        {
+            var podUid = server.EntMan.SpawnAtPosition(CargoPod, testMap.GridCoords);
+            passengerUid = server.EntMan.SpawnAtPosition(_passenger, testMap.GridCoords);
+            Assert.That(server.System<KsSupplyPodPassengerSystem>().TryBoard(passengerUid, podUid), Is.True);
+            server.PlayerMan.SetAttachedEntity(player, passengerUid);
+        });
+
+        await RunUntilLetOut(passengerUid);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<SharedContainerSystem>().IsEntityInContainer(passengerUid), Is.False, "the pod should have opened by now");
+            Assert.That(player.AttachedEntity, Is.EqualTo(passengerUid), "precondition: still the player's");
+            Assert.That(server.EntMan.HasComponent<ActiveNPCComponent>(passengerUid), Is.False,
+                "an NPC a player controls must not start thinking for itself when its pod opens");
+            Assert.That(server.EntMan.HasComponent<KsSupplyPodPassengerComponent>(passengerUid), Is.False);
+        });
+    }
+
+    /// <summary>
     ///     A pod that brings its own crew, such as a field support pod's paramilitaries, has them aboard and asleep from
     ///         the moment it exists, and lets them out awake.
     /// </summary>

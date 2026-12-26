@@ -398,6 +398,12 @@ public sealed partial class NPCUtilitySystem : EntitySystem
                 {
                     if (TryComp<MeleeWeaponComponent>(targetUid, out var melee))
                     {
+                        // KS14 start: lets the NPC replace the score
+                        var ksScoreEvent = new Content.Server._KS14.NPC.Melee.KsGetMeleePickupScoreEvent((targetUid, melee));
+                        RaiseLocalEvent(owner, ref ksScoreEvent);
+                        if (ksScoreEvent.Score is { } ksScore)
+                            return ksScore;
+                        // KS14 end
                         return melee.Damage.GetTotal().Float() * melee.AttackRate / 100f;
                     }
 

@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Client._KS14.Particles;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Particles;
+using Content.Shared._KS14.PredictedSpawning;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -129,6 +130,13 @@ public sealed class KsParticlesNetworkTest : GameTest
                 Assert.That(listed, Does.Contain(otherClientUid));
             });
         });
+
+        // Released, the server's copy is the one its user sees too (a flare stuck in somebody, still smoking).
+        await Server.WaitPost(() => SEntMan.System<KsSharedPredictedSpawnSystem>().ReleaseToServer(ownUid));
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(ClientSystem.IsHiddenHere(ownClientUid), Is.False, "the particles of a released copy stay hidden from its user"));
     }
 
     /// <summary>

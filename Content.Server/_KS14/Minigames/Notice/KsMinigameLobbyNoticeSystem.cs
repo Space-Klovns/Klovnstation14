@@ -1,3 +1,4 @@
+using Content.Server._KS14.ChatLine;
 using Content.Shared._KS14.Minigames.Notice;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Ghost;
@@ -17,6 +18,7 @@ namespace Content.Server._KS14.Minigames.Notice;
 public sealed partial class KsMinigameLobbyNoticeSystem : EntitySystem
 {
     [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private KsChatLineSystem _chatLineSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private KsMinigameLobbySystem _lobbies = default!;
@@ -58,7 +60,7 @@ public sealed partial class KsMinigameLobbyNoticeSystem : EntitySystem
 
     /// <summary>Prints a line in the chat of each given player, in their own language.</summary>
     public void SendChatLine(Filter recipients, KsPopupMessage message)
-        => RaiseNetworkEvent(new KsMinigameChatLineEvent(message.ToPayload(EntityManager)), recipients);
+        => _chatLineSystem.Send(recipients, message);
 
     /// <summary>Prints a deadchat line to the given ghosts, in each one's own language. No sound.</summary>
     public void NotifyGhosts(KsPopupMessage message, Filter ghosts)

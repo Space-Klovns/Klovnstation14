@@ -138,6 +138,16 @@ public abstract partial class KsLosSensorSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The point of a target's bounding box nearest the sensor, in the target's frame: on a hull long enough, it
+    ///         may be the only one in range. Null for a sensor inside the box, as a point at no distance is
+    ///         always in sight and would show the target through any wall.
+    /// </summary>
+    private static Vector2? GetNearestSample(Box2 localAabb, Vector2 localSensorPos)
+    {
+        return localAabb.Contains(localSensorPos) ? null : localAabb.ClosestPoint(localSensorPos);
+    }
+
+    /// <summary>
     ///     Whether the sensor has an unobstructed line of sight to any sampled point of the
     ///         target's bounding box (its <see cref="MapGridComponent.LocalAABB"/>, the same
     ///         rectangle the radar draws as the silhouette), within range.
@@ -166,20 +176,22 @@ public abstract partial class KsLosSensorSystem : EntitySystem
         Span<Vector2> samples = stackalloc Vector2[AabbSampleCount];
         GetAabbSamples(localAabb, samples);
 
-        var rangeSq = range * range;
-
         foreach (var local in samples)
         {
-            var world = gridWorldPos + gridWorldRot.RotateVec(local);
-
-            if ((world - sensorPos).LengthSquared() > rangeSq)
-                continue;
-
-            if (HasLos(mapId, sensorPos, world, targetGrid, ownGrid, transparent))
+            if (IsSampleVisible(local))
                 return true;
         }
 
-        return false;
+        return GetNearestSample(localAabb, (-gridWorldRot).RotateVec(sensorPos - gridWorldPos)) is { } nearest
+            && IsSampleVisible(nearest);
+
+        bool IsSampleVisible(Vector2 local)
+        {
+            var world = gridWorldPos + gridWorldRot.RotateVec(local);
+
+            return (world - sensorPos).LengthSquared() <= range * range
+                && HasLos(mapId, sensorPos, world, targetGrid, ownGrid, transparent);
+        }
     }
 
     /// <summary>

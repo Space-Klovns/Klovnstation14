@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Weapons.Hitscan;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Vehicle.Components;
 using Content.Shared.Vehicle.Systems;
@@ -39,13 +40,15 @@ public sealed partial class KsRiderProjectileSystem : EntitySystem
         return ev.Vehicle;
     }
 
-    /// <summary>
-    ///     Whether <paramref name="hullUid"/> is the hull <paramref name="targetUid"/> rides, which a shot aimed at the
-    ///         rider passes.
-    /// </summary>
-    public bool IsRiddenBy(EntityUid hullUid, EntityUid? targetUid)
+    // A hitscan shot also passes the hull ridden by whoever it is aimed at.
+    [SubscribeLocalEvent]
+    private void OnModifyHitscanTargets(ref KsModifyHitscanTargetsEvent args)
     {
-        return _rideSystem.IsRiderOf(targetUid, hullUid);
+        if (GetShooterVehicle(args.Shooter) is { } vehicleUid)
+            args.Results.RemoveAll(hit => hit.HitEntity == vehicleUid);
+
+        var targetUid = args.Target;
+        args.Results.RemoveAll(hit => _rideSystem.IsRiderOf(targetUid, hit.HitEntity));
     }
 
     [SubscribeLocalEvent]

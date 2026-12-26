@@ -111,6 +111,12 @@ public sealed partial class ZLevelElevatorSystem
         UpdateControllerUi(entity);
     }
 
+    /// <inheritdoc/>
+    protected override void OnZLevelCalled(Entity<ZLevelElevatorComponent> entity)
+    {
+        RefreshControllers(entity.Owner);
+    }
+
     /// <summary>
     ///     Pushes the floor list and the elevator's current position to whoever has the console open.
     /// </summary>

@@ -1,0 +1,5 @@
+# A hit on anything made of Flood: a puff of spores, and wet chunks of it for a ballistic one.
+- type: ksImpactMaterial
+  id: KsFloodFlesh
+  smoke: KsFloodSporePuff
+  debris: KsFloodFleshDebris

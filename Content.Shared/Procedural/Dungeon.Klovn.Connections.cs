@@ -146,6 +146,48 @@ public sealed class KsDungeonCore
 
         return false;
     }
+
+    /// <summary>
+    ///     The structural core of whichever dungeon has one, its room indices shifted to index every dungeon's rooms one
+    ///         after another. Null if none has a core.
+    /// </summary>
+    public static KsDungeonCore? Flatten(IReadOnlyList<Dungeon> dungeons)
+    {
+        var offset = 0;
+        foreach (var dungeon in dungeons)
+        {
+            if (dungeon.KsCore is { } core)
+                return core.Shifted(offset);
+
+            offset += dungeon.Rooms.Count;
+        }
+
+        return null;
+    }
+
+    private KsDungeonCore Shifted(int roomOffset)
+    {
+        var shifted = new KsDungeonCore
+        {
+            Bounds = Bounds,
+            Layout = Layout,
+            MinConnectors = MinConnectors,
+            GeneratorRoom = GeneratorRoom + roomOffset,
+        };
+
+        foreach (var roomIndex in CoreRooms)
+        {
+            shifted.CoreRooms.Add(roomIndex + roomOffset);
+        }
+
+        foreach (var connector in Connectors)
+        {
+            shifted.Connectors.Add(connector with { Room = connector.Room + roomOffset });
+        }
+
+        shifted.CoreCorridorTiles.UnionWith(CoreCorridorTiles);
+        return shifted;
+    }
 }
 
 /// <summary>

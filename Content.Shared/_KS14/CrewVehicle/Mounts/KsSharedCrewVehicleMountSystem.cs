@@ -107,5 +107,8 @@ public abstract partial class KsSharedCrewVehicleMountSystem : EntitySystem
 
         vehicle.Comp.Weapons.Remove(mountId);
         Dirty(vehicle);
+
+        var ev = new KsCrewVehicleWeaponRemovedEvent(mountId, weaponUid);
+        RaiseLocalEvent(vehicle.Owner, ref ev);
     }
 }

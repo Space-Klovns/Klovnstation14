@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Windows.LateJoin;
+using Content.Client.GameTicking.Managers;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
@@ -13,6 +15,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
+using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
@@ -185,5 +188,83 @@ public sealed class KsTguiLateJoinTest : GameTest
         var field = typeof(BaseButton).GetField(nameof(BaseButton.OnPressed), BindingFlags.Instance | BindingFlags.NonPublic);
         var handler = (Action<BaseButton.ButtonEventArgs>)field.GetValue(button);
         handler?.Invoke(new BaseButton.ButtonEventArgs(button, null!));
+    }
+
+    /// <summary>
+    ///     The lobby makes a window per press of Join and closing one does not dispose it, so nothing may hold a closed one.
+    /// </summary>
+    [Test]
+    public async Task AClosedWindowIsCollected()
+    {
+        WeakReference reference = null;
+        await Client.WaitPost(() => reference = OpenAndClose());
+
+        for (var attempt = 0; attempt < 10 && reference.IsAlive; attempt++)
+        {
+            await Pair.RunTicksSync(1);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        Assert.That(reference.IsAlive, Is.False, "A closed late join window was still referenced.");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenAndClose()
+    {
+        var window = new KsTguiLateJoinWindow((_, _) => { });
+        window.OpenCentered();
+        window.Close();
+        return new WeakReference(window);
+    }
+
+    [Test]
+    public async Task OnlyAnOpenWindowFollowsTheSlots()
+    {
+        var station = new NetEntity(901);
+        await Client.WaitPost(() =>
+        {
+            var window = new KsTguiLateJoinWindow((_, _) => { });
+            window.OpenCentered();
+            window.Populate(
+                new Dictionary<NetEntity, string> { [station] = "First" },
+                new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>> { [station] = new() { [JanitorJob] = 2 } });
+            var entry = window.JobEntries.Single();
+
+            RaiseSlots(station, 1);
+            Assert.That(entry.Amount, Is.EqualTo(1), "An open window should follow the slots.");
+
+            window.Close();
+            RaiseSlots(station, 0);
+            Assert.That(entry.Amount, Is.EqualTo(1), "A closed window should not still be working.");
+        });
+    }
+
+    private void RaiseSlots(NetEntity station, int amount)
+    {
+        var field = typeof(ClientGameTicker).GetField(nameof(ClientGameTicker.LobbyJobsAvailableUpdated), BindingFlags.Instance | BindingFlags.NonPublic);
+        var handler = (Action<IReadOnlyDictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>>>)field.GetValue(Client.System<ClientGameTicker>());
+        handler?.Invoke(new Dictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>> { [station] = new() { [JanitorJob] = amount } });
+    }
+
+    private static PoolSettings LobbySettings => new() { Connected = true, InLobby = true, Dirty = true };
+
+    [Test]
+    [PairConfig(nameof(LobbySettings))]
+    public async Task ADisconnectClosesTheWindow()
+    {
+        KsTguiLateJoinWindow window = null;
+        await Client.WaitPost(() =>
+        {
+            window = new KsTguiLateJoinWindow((_, _) => { });
+            window.OpenCentered();
+        });
+        await Pair.RunTicksSync(2);
+        await Client.WaitAssertion(() => Assert.That(window.IsOpen, Is.True));
+
+        await Client.WaitPost(() => Client.ResolveDependency<IClientNetManager>().ClientDisconnect("Testing the late join window."));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(window.IsOpen, Is.False, "The window outlived the connection it was for."));
     }
 }

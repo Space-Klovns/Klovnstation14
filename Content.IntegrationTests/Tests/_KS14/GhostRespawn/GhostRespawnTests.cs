@@ -349,4 +349,23 @@ public sealed class KsGhostRespawnTest : GameTest
             await Server.WaitPost(() => probe.DenyReason = null);
         }
     }
+
+    /// <summary>
+    ///     What is remembered about a body goes with it: nothing keeps tracking a deleted one.
+    /// </summary>
+    [Test]
+    public async Task ADeletedBodyIsNoLongerTracked()
+    {
+        var body = await SpawnMobAsync();
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession!, body));
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession!, null));
+
+        await Server.WaitAssertion(() =>
+            Assert.That(ServerRespawn.IsEntityTrackingThisSessionsDeath(body, ServerSession!), Is.True, "precondition: the body is tracked"));
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(body));
+
+        await Server.WaitAssertion(() =>
+            Assert.That(ServerRespawn.IsEntityTrackingThisSessionsDeath(body, ServerSession!), Is.False, "a deleted body is still remembered"));
+    }
 }

@@ -48,6 +48,11 @@ public sealed partial class DungeonJob
         public readonly HashSet<Vector2i> LinkDoors = new();
 
         /// <summary>
+        ///     The link each tile of a passage belongs to: the straight run strictly between its two doors.
+        /// </summary>
+        public readonly Dictionary<Vector2i, KsDungeonConnection> LinkOfPassage = new();
+
+        /// <summary>
         ///     How far a corridor's floor is widened past its path: <c>ceil(Width - 2)</c>.
         /// </summary>
         public readonly int Expansion;

@@ -36,8 +36,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     private readonly BoxContainer _inputInfo;
     private readonly BoxContainer _bufferInfo;
     private readonly BoxContainer _outputInfo;
-    private readonly Label _drawSourceLabel;
-    private readonly KsTguiAnimatedNumber _bufferVolumeLabel;
     private readonly KsTguiAnimatedNumber _bufferListVolume = MakeVolume();
     private readonly KsTguiAnimatedNumber _inputVolume = MakeVolume();
     private readonly KsTguiAnimatedNumber _outputVolume = MakeVolume();
@@ -149,9 +147,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         OutputBufferDraw.OnPressed += _ => OnDrawSourcePressed?.Invoke(ChemMasterDrawSource.Internal);
         OutputBeakerDraw = new KsTguiButton { Text = Loc.GetString("chem-master-output-beaker-draw") };
         OutputBeakerDraw.OnPressed += _ => OnDrawSourcePressed?.Invoke(ChemMasterDrawSource.External);
-
-        _drawSourceLabel = new Label();
-        _bufferVolumeLabel = MakeVolume();
 
         var sourceTitle = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, VerticalAlignment = Control.VAlignment.Center };
         sourceTitle.AddChild(new Label
@@ -344,18 +339,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
         UpdatePanelInfo(state);
 
-        switch (state.DrawSource)
-        {
-            case ChemMasterDrawSource.Internal:
-                SetBufferText(state.BufferCurrentVolume, "chem-master-output-buffer-draw");
-                break;
-            case ChemMasterDrawSource.External:
-                SetBufferText(state.InputContainerInfo?.CurrentVolume, "chem-master-output-beaker-draw");
-                break;
-            default:
-                throw new($"Chemmaster {state.OutputContainerInfo} draw source is not set");
-        }
-
         InputEjectButton.Filled = state.InputContainerInfo is not null;
         _inputLabelRow.Visible = state.InputContainerInfo is not null;
         if (!_inputLabelEdit.HasKeyboardFocus())
@@ -370,14 +353,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
         UpdateDosageFields(state);
         _firstStateShown = true;
-    }
-
-    private void SetBufferText(FixedPoint2? volume, string text)
-    {
-        _bufferVolumeLabel.Initial = NewVolumeStart;
-        _bufferVolumeLabel.Format = displayed => $" {Units(displayed)}u";
-        _bufferVolumeLabel.Value = (float)(volume ?? FixedPoint2.Zero);
-        _drawSourceLabel.Text = Loc.GetString(text);
     }
 
     private void UpdateDosageFields(ChemMasterBoundUserInterfaceState state)
@@ -443,8 +418,6 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         BuildContainerUi(_inputInfo, state.InputContainerInfo, addReagentButtons: true, _inputVolume, _inputNumbers);
         BuildContainerUi(_outputInfo, state.OutputContainerInfo, addReagentButtons: false, _outputVolume, _outputNumbers);
 
-        _bufferInfo.RemoveAllChildren();
-
         _sortButton.Text = state.SortingType switch
         {
             ChemMasterSortingType.Alphabetical => Loc.GetString("chem-master-window-sort-type-alphabetical"),
@@ -456,9 +429,18 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         OutputBufferDraw.Selected = state.DrawSource == ChemMasterDrawSource.Internal;
         OutputBeakerDraw.Selected = state.DrawSource == ChemMasterDrawSource.External;
 
+        BuildBufferUi(state);
+    }
+
+    private void BuildBufferUi(ChemMasterBoundUserInterfaceState state)
+    {
+        _bufferInfo.RemoveAllChildren();
+
         if (!state.BufferReagents.Any())
         {
             _bufferInfo.AddChild(new Label { Text = Loc.GetString("chem-master-window-buffer-empty-text") });
+            _bufferNumbers.Sweep();
+            _bufferListVolume.ShowText(string.Empty); // the next amount starts over, not from the one that left
             return;
         }
 
@@ -512,6 +494,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         if (info is null)
         {
             control.AddChild(new Label { Text = Loc.GetString("chem-master-window-no-container-loaded-text") });
+            volume.ShowText(string.Empty); // the next container starts over, not from the one that left
             rowNumbers.Sweep();
             return;
         }

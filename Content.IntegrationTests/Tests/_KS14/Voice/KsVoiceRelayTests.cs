@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Numerics;
 using System.Text.Json;
@@ -24,6 +25,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
 using Robust.Shared.Replays;
+using Robust.Shared.Serialization;
 
 using static Content.IntegrationTests.Tests._KS14.Voice.KsVoiceTestSockets;
 
@@ -816,7 +818,76 @@ public sealed class KsVoiceRelayTests : GameTest
         {
             Assert.That(received, Is.EqualTo(1), "the replayed chunk reaches playback");
             Assert.That(buffered, Is.EqualTo(KsVoiceConstants.MaxChunkSamples), "decoded, whole, for its talker");
+            Assert.That(playbackSystem.TryGetHullPosition(speakerNetEntity, out _), Is.False, "a recording with no position plays from the talker");
         });
+    }
+
+    /// <summary>
+    ///     Voice heard through a crew vehicle's hull is played from a place, not from its talker, who the recording client
+    ///         may never have been sent.
+    /// </summary>
+    [Test]
+    public async Task VoiceThroughAHullPlaysInAClientReplay()
+    {
+        await Setup();
+
+        var playbackSystem = Client.System<KsVoicePlaybackSystem>();
+        var unknownSpeaker = new NetEntity(int.MaxValue - 1);
+        var elsewhereSpeaker = new NetEntity(int.MaxValue - 2);
+        var position = _map.MapCoords.Position + new Vector2(1f, 0f);
+        const float hullRange = 20f;
+
+        await Client.WaitPost(() =>
+        {
+            var recorded = playbackSystem.ToReplayEvent(new KsVoiceFrameMessage
+            {
+                Source = unknownSpeaker,
+                Sequence = 1,
+                StreamStart = true,
+                Payload = EncodedSpeech(),
+                HasPosition = true,
+                Position = position,
+                HullRange = hullRange,
+            });
+
+            // The same, recorded by somebody on a map the camera isn't on now.
+            var elsewhere = new KsVoiceReplayFrameEvent(elsewhereSpeaker, 1, KsVoiceCodec.Adpcm, true, EncodedSpeech(),
+                hullCoordinates: new MapCoordinates(position, new MapId(int.MaxValue)),
+                hullRange: hullRange);
+
+            var entityManager = Client.ResolveDependency<IClientEntityManager>();
+            entityManager.DispatchReceivedNetworkMsg(ThroughAReplay(recorded));
+            entityManager.DispatchReceivedNetworkMsg(ThroughAReplay(elsewhere));
+        });
+        await Pair.RunTicksSync(2);
+
+        await Client.WaitAssertion(() =>
+        {
+            var placed = playbackSystem.TryGetHullPosition(unknownSpeaker, out var heardFrom);
+            playbackSystem.TryGetHullRange(unknownSpeaker, out var heardRange);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(placed, Is.True, "the recording keeps where the talker was heard from");
+                Assert.That(heardFrom, Is.EqualTo(position));
+                Assert.That(heardRange, Is.EqualTo(hullRange));
+                Assert.That(playbackSystem.IsHullSpeakerAudible(unknownSpeaker), Is.True, "so they are heard again");
+                Assert.That(playbackSystem.IsHullSpeakerAudible(elsewhereSpeaker), Is.False,
+                    "but not at the same spot of another map");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     The event as it comes back out of a replay file.
+    /// </summary>
+    private KsVoiceReplayFrameEvent ThroughAReplay(KsVoiceReplayFrameEvent recorded)
+    {
+        var serializer = Client.ResolveDependency<IRobustSerializer>();
+        using var stream = new MemoryStream();
+        serializer.Serialize(stream, recorded);
+        stream.Position = 0;
+        return serializer.Deserialize<KsVoiceReplayFrameEvent>(stream);
     }
 
     private async Task SetListenerVoiceActivation(bool enabled)

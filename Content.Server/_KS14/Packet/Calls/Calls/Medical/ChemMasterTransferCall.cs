@@ -6,6 +6,7 @@ using Content.Server.Lathe;
 using Content.Shared._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
 using Content.Shared.VendingMachines;
@@ -35,19 +36,24 @@ public sealed class ChemMasterTransferCall : DeviceCall
         if (Enum.TryParse<ChemMasterMode>(Mode, out var chemMode))
             mode =  chemMode;
 
-        if (mode == ChemMasterMode.Transfer)
+        // The script can give fewer amounts than reagents, and amounts that aren't any.
+        var count = Math.Min(Reagents.Length, Amount.Length);
+        for (var i = 0; i < count; i++)
         {
-            for (var i = 0; i < Reagents.Length; i++)
-            {
-                packetSystem.ChemMasterSystem.TransferReagents((entity, chemMasterComponent), new ReagentId(Reagents[i], null), Amount[i], FromBuffer ?? true);
-            }
-        }
+            if (!float.IsFinite(Amount[i]) || Amount[i] <= 0f)
+                continue;
 
-        if (mode == ChemMasterMode.Discard)
-        {
-            for (var i = 0; i < Reagents.Length; i++)
+            var reagentId = new ReagentId(Reagents[i], null);
+            var amount = FixedPoint2.New(Amount[i]);
+
+            switch (mode)
             {
-                packetSystem.ChemMasterSystem.DiscardReagents((entity, chemMasterComponent), new ReagentId(Reagents[i], null), Amount[i], FromBuffer ?? true);
+                case ChemMasterMode.Transfer:
+                    packetSystem.ChemMasterSystem.TransferReagents((entity, chemMasterComponent), reagentId, amount, FromBuffer ?? true);
+                    break;
+                case ChemMasterMode.Discard:
+                    packetSystem.ChemMasterSystem.DiscardReagents((entity, chemMasterComponent), reagentId, amount, FromBuffer ?? true);
+                    break;
             }
         }
     }

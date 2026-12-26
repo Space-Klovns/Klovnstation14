@@ -6,7 +6,7 @@ using Robust.Client.UserInterface.Controls;
 
 namespace Content.Client.UserInterface.ControlExtensions;
 
-public static class ControlExtension
+public static partial /* KS14: made partial for KsCollectText */ class ControlExtension
 {
     public static List<T> GetControlOfType<T>(this Control parent) where T : Control
     {

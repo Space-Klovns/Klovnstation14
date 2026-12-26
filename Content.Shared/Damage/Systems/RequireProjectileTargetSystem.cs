@@ -35,6 +35,11 @@ public sealed partial class RequireProjectileTargetSystem : EntitySystem
         if (TryComp(other, out ProjectileComponent? projectile) &&
             CompOrNull<TargetedProjectileComponent>(other)?.Target != ent)
         {
+            // KS14 start: a lagging player's shot at someone who has only just gone down hits them, as their client showed
+            if (!KsRequiresTarget(ent.AsNullable(), KsGetShotLag(other)))
+                return;
+            // KS14 end
+
             // Prevents shooting out of while inside of crates
             var shooter = projectile.Shooter;
             if (!shooter.HasValue)
@@ -56,6 +61,7 @@ public sealed partial class RequireProjectileTargetSystem : EntitySystem
             return;
 
         ent.Comp.Active = value;
+        ent.Comp.KsActiveSince = _ksGameTiming.CurTime; // KS14: added
         Dirty(ent);
     }
 

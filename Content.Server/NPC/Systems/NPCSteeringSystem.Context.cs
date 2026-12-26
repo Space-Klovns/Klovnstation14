@@ -381,6 +381,12 @@ public sealed partial class NPCSteeringSystem
             return false;
         }
 
+        // KS14 start: keep out of portals it does not mean to use, by standing still if there is no way round
+        direction = KsRoundDoorways((uid, steering), ourMap.Position, direction);
+        if (direction == Vector2.Zero)
+            return true;
+        // KS14 end
+
         var input = direction.Normalized();
         input = KsCancelDrift(input, body.LinearVelocity, moveSpeed); // KS14: steer against sideways drift, not only at the target
         var tickMovement = moveSpeed * frameTime;

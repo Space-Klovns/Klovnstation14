@@ -127,7 +127,7 @@
   - type: ClothingGrantComponent
     component:
     - type: GunDodger
-    - type: Clumsy # TODO KS14 DODGENN: make this into something eventbased on the clothing entity instead of this bs
+    - type: Clumsy
       clumsyDefaultCheck: 1
       clumsyHypo: true
       clumsyGuns: true

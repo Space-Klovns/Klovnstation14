@@ -4,7 +4,7 @@
   components:
   - type: Physics
     bodyType: Dynamic
-    canCollide: false # lol whatever. TODO: give proper collision(?)
+    canCollide: false # cosmetic and short-lived, many at once: not worth colliding
     bodyStatus: InAir
     linearDamping: 0
     angularDamping: 0

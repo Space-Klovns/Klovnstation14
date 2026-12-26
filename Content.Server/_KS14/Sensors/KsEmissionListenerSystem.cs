@@ -42,7 +42,7 @@ public abstract partial class KsEmissionListenerSystem : KsLosSensorSystem
     ///         Jammer override, carrying the heard emission's band/pattern/strength as
     ///         identification intel.
     /// </summary>
-    protected KsSensorDetection BuildEmitterDetection(EntityUid emitterGrid, Dictionary<ProtoId<KsSensorIntelPrototype>, string>? intel, KsSensorType? typeOverride,
+    protected KsSensorDetection BuildEmitterDetection(EntityUid emitterGrid, Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel, KsSensorType? typeOverride,
         ProtoId<KsEmitterBandPrototype>? band, KsEmissionPattern pattern, float signalStrength)
     {
         var bounds = new Box2();

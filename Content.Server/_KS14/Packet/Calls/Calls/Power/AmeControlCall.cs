@@ -22,7 +22,13 @@ public sealed class AmeControlCall : DeviceCall
         if (!entityMan.TryGetComponent<AmeControllerComponent>(entity, out var ameControllerComponent))
             return;
 
-        packetSystem.AmeControllerSystem.SetInjectionAmount(entity, Injection ?? ameControllerComponent.InjectionAmount);
+        if (Injection is { } injection)
+        {
+            // Unlike the controller's own buttons, SetInjectionAmount takes any amount, and a negative one fills the jar.
+            var maxInjection = packetSystem.AmeControllerSystem.GetMaxInjectionAmount((entity, ameControllerComponent));
+            packetSystem.AmeControllerSystem.SetInjectionAmount(entity, Math.Clamp(injection, 0, maxInjection));
+        }
+
         packetSystem.AmeControllerSystem.SetInjecting(entity, Injecting ?? ameControllerComponent.Injecting);
     }
 }

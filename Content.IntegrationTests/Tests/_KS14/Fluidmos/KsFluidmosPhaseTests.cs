@@ -528,6 +528,33 @@ public sealed class KsFluidmosPhaseTests : GameTest
     }
 
     /// <summary>
+    ///     A pump gives a half flooded net only the gas that fits above the liquid.
+    /// </summary>
+    [Test]
+    public async Task PumpFillsOnlyTheFreeVolume()
+    {
+        var server = Pair.Server;
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            float Pumped(float condensedFraction)
+            {
+                var inlet = MakePipe(Atmospherics.T20C);
+                AddHeadspace(inlet, 2f * Atmospherics.MaxOutputPressure);
+
+                var outlet = MakePipe(Atmospherics.T20C);
+                outlet.Fluid = new KsFluidMixture();
+                outlet.Fluid.AddLiquid(WaterKey, condensedFraction * NodeVolume / KsFluidmos.LitersPerUnit);
+                Assert.That(atmosphereSystem.PumpGasTo(inlet, outlet, Atmospherics.OneAtmosphere), "precondition: the pump moves gas");
+                return outlet.GetMoles(Gas.Nitrogen);
+            }
+
+            Assert.That(Pumped(0.5f), Is.EqualTo(0.5f * Pumped(0f)).Within(1f).Percent);
+        });
+    }
+
+    /// <summary>
     ///     Ice takes up room as liquid does: a net packed with it has the same hydraulic pressure, and pumps stop.
     /// </summary>
     [Test]

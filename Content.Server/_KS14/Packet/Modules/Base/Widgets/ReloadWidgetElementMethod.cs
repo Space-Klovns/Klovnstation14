@@ -16,10 +16,16 @@ public sealed class ReloadWidgetElementMethod : ModuleMethod
         if (Module is not {  } module)
             return;
 
+        if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, element, out var copy))
+        {
+            module.Log(LogState.Error, "executor-log-widget-too-large");
+            return;
+        }
+
         module.PacketSystem.TryWrapSystemCall(() => module.PacketSystem.UserInterfaceSystem.ServerSendUiMessage(
             module.Executor.Owner,
             ExecutorUiKey.Key,
-            new WidgetUpdateElementMessage(element)));
+            new WidgetUpdateElementMessage(copy)));
     }
 
     public ReloadWidgetElementMethod(PacketModule? module) : base(module)

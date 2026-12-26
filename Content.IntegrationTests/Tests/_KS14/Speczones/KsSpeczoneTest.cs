@@ -87,8 +87,9 @@ public sealed class KsSpeczoneTest : GameTest
         });
     }
 
-    private async Task StartRoundAsync()
+    private async Task StartRoundAsync(bool speczonesEnabled = true)
     {
+        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, speczonesEnabled); // off in tests otherwise
         await ClearExistingSpeczonesAsync();
 
         // Raising RoundStartingEvent for everyone would also run every other system's round start a second time, and
@@ -138,9 +139,8 @@ public sealed class KsSpeczoneTest : GameTest
     [Test]
     public async Task WithTheCvarOffNoSpeczoneIsLoaded()
     {
-        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, false);
         var outsider = await SpawnOutsideEntityAsync();
-        await StartRoundAsync();
+        await StartRoundAsync(speczonesEnabled: false);
 
         await Server.WaitAssertion(() =>
         {
@@ -154,7 +154,6 @@ public sealed class KsSpeczoneTest : GameTest
         });
 
         // The control: turn it back on, and the very next round start does load them.
-        await OverrideCVar(Side.Server, KsCCVars.SpeczonesEnabled, true);
         await StartRoundAsync();
         await Server.WaitAssertion(() => GetTestSpeczone());
     }

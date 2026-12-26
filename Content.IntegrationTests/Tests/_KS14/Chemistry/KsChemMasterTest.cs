@@ -129,12 +129,11 @@ public sealed class KsChemMasterTest : GameTest
             Assert.That(_source.GetTotalPrototypeQuantity(WaterReagent), Is.EqualTo((FixedPoint2) 20));
             Assert.That(_source.GetTotalPrototypeQuantity(SugarReagent), Is.EqualTo((FixedPoint2) 20));
             Assert.That(Label(_canisterUid), Is.EqualTo(label));
-            Assert.That(NewInsertionSounds().Count(), Is.EqualTo(3), "Successful pills retain their storage sounds.");
-            foreach (var sound in NewInsertionSounds())
-            {
-                Assert.That(sound.Params.Volume, Is.EqualTo(-2f));
-                Assert.That(sound.Params.MaxDistance, Is.EqualTo(7f));
-            }
+            var sounds = NewInsertionSounds().ToList();
+            Assert.That(sounds, Has.Count.EqualTo(1), "A batch goes in with one storage sound.");
+            Assert.That(sounds[0].Params.Volume, Is.EqualTo(-2f));
+            Assert.That(sounds[0].Params.MaxDistance, Is.EqualTo(7f));
+            Assert.That(sounds[0].ExcludedEntity, Is.Null, "Nothing predicts the sound, so whoever makes the pills must be sent it too.");
             foreach (var pill in _storageComponent.Container.ContainedEntities)
             {
                 Assert.That(_entities.GetComponent<PillComponent>(pill).PillType, Is.EqualTo(4));

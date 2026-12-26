@@ -63,8 +63,7 @@ public sealed partial class ExplosionSystem
                 out _,
                 direction: positionalDelta,
                 throwSpeed: throwForce * 0.65f,
-                cause: cause,
-                predictedRandom: predictedRandom
+                cause: cause
             );
         }
 

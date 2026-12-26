@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Atmos;
+using Content.Server.Atmos.Piping.EntitySystems;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
 using Content.Server.Power.EntitySystems;
@@ -113,6 +114,10 @@ public sealed class KsPumpSoundsTest : GameTest
             }
 
             Assert.That(nodeContainerSystem.TryGetNodes(uid, inletName, outletName, out inlet, out outlet), "pump has nodes");
+
+            // Only the test runs the pump: the game's own atmos update, landing between two steps of a test, would find
+            //      the inlet already emptied and rightly go idle.
+            SEntMan.System<AtmosDeviceSystem>().LeaveAtmosphere((uid, SEntMan.GetComponent<AtmosDeviceComponent>(uid)));
         });
         return (uid, inlet!, outlet!);
     }
@@ -194,11 +199,7 @@ public sealed class KsPumpSoundsTest : GameTest
             Check(uid, idle: false, active: true, "volume pump moving gas");
         });
 
-        await Pair.RunTicksSync(3);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(ClientPumpClips(uid), Is.EquivalentTo(new[] { ActiveFile }), "client hears the active loop");
-        });
+        await WaitForPumpClips(uid, new[] { ActiveFile }, "client hears the active loop");
 
         await Server.WaitAssertion(() =>
         {

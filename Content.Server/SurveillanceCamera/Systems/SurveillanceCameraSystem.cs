@@ -298,7 +298,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
     {
         if (!Resolve(camera, ref component)
             || !component.Active
-            || !Resolve(player, ref actor))
+            || !Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
         {
             return;
         }
@@ -328,7 +328,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         }
 
         // Add monitor without viewers
-        if (players.Count == 0 && monitor != null)
+        if (/* KS14: removed players.Count == 0 &&, a viewer who left their body adds no monitor */ monitor != null)
         {
             component.ActiveMonitors.Add(monitor.Value);
             UpdateVisuals(camera, component);
@@ -364,7 +364,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         if (!Resolve(camera, ref component))
             return;
 
-        if (Resolve(player, ref actor))
+        if (Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
             _viewSubscriberSystem.RemoveViewSubscriber(camera, actor.PlayerSession);
 
         component.ActivePvsViewers.Remove(player);

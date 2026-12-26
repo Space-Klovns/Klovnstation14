@@ -308,6 +308,17 @@ public sealed partial class PathfindingSystem
             DirtyChunkArea(oldGridUid.Value, aabb);
         }
 
+        // KS14 start: a jump on one grid (a teleport) leaves what it stood on blocked, which a slide does not, as each step
+        //      of one dirties the chunk it is leaving.
+        if (gridUid != null &&
+            ev.OldPosition.EntityId == gridUid &&
+            ev.NewPosition.EntityId == gridUid &&
+            (ev.NewPosition.Position - ev.OldPosition.Position).LengthSquared() > 1f)
+        {
+            DirtyChunkArea(gridUid.Value, _lookup.GetAABBNoContainer(ev.Sender, ev.OldPosition.Position, ev.OldRotation));
+        }
+        // KS14 end
+
         if (gridUid != null)
         {
             var aabb = _lookup.GetAABBNoContainer(ev.Sender, ev.NewPosition.Position, ev.NewRotation);

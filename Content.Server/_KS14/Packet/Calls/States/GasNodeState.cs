@@ -38,15 +38,19 @@ public sealed class GasNodeState : DeviceCall
 
         var gasEnum = new GasMixture.GasEnumerator(pipeNode.Air);
 
+        var gases = new List<string>();
+        var moles = new List<float>();
         while (gasEnum.MoveNext())
         {
             if (gasEnum.Current.moles == 0)
                 continue;
 
-            Gas[(int) gasEnum.Current.gas] = gasEnum.Current.gas.ToString();
-            Moles[(int)gasEnum.Current.gas] = gasEnum.Current.moles;
+            gases.Add(gasEnum.Current.gas.ToString());
+            moles.Add(gasEnum.Current.moles);
         }
 
+        Gas = gases.ToArray();
+        Moles = moles.ToArray();
         Temperature = pipeNode.Air.Temperature;
         Pressure = pipeNode.Air.Pressure;
         TotalMoles = pipeNode.Air.TotalMoles;

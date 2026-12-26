@@ -19,7 +19,7 @@ namespace Content.IntegrationTests.Tests._KS14.Planet;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsPlanetRegionGenerator))]
-public sealed class KsPlanetLayoutTest : GameTest
+public sealed partial class KsPlanetLayoutTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = false };
 

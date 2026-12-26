@@ -1,0 +1,29 @@
+# What anything made of Flood sounds like when it is hit.
+- type: entity
+  abstract: true
+  id: KsBaseFloodFlesh
+  components:
+  - type: MeleeSound
+    soundGroups:
+      Brute:
+        collection: KsFloodHit
+        params:
+          variation: 0.125
+    soundTypes:
+      Heat:
+        collection: MeatLaserImpact
+        params:
+          variation: 0.125
+  - type: RangedDamageSound
+    soundGroups:
+      Brute:
+        collection: KsFloodHit
+        params:
+          variation: 0.125
+    soundTypes:
+      Heat:
+        collection: MeatLaserImpact
+        params:
+          variation: 0.125
+  - type: KsImpactSurface
+    material: KsFloodFlesh

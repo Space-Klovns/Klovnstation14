@@ -396,6 +396,23 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         StopCarrying(uid);
     }
 
+    /// <summary>
+    ///     Whatever takes the carried off the carrier's back ends the carry, as a teleport or being buckled to a bed:
+    ///         otherwise both stay stuck in it apart.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCarriedParentChanged(Entity<KsBeingCarriedComponent> carried, ref EntParentChangedMessage args)
+    {
+        // Leaving a client's view reparents too, while a state is applied.
+        if (_gameTiming.ApplyingState || TerminatingOrDeleted(carried) ||
+            args.Transform.ParentUid == carried.Comp.Carrier)
+        {
+            return;
+        }
+
+        StopCarrying(carried);
+    }
+
     #endregion
 
     #region Being carried

@@ -368,4 +368,46 @@ public sealed class KsTguiChemWindowTest : GameTest
             window.Close();
         });
     }
+
+    /// <summary>
+    ///     An emptied buffer, or an ejected container, starts over: what comes next counts up from 0 and not down from the
+    ///         amount that left.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ChemMasterAmountsStartOverAfterBeingEmptied(bool buffer)
+    {
+        await Client.WaitPost(() =>
+        {
+            var window = new KsTguiChemMasterWindow();
+            window.UpdateState(MasterState(100f, buffer));
+            window.UpdateState(MasterState(null, buffer));
+            window.UpdateState(MasterState(60f, buffer));
+
+            var numbers = Descendants<KsTguiAnimatedNumber>(window).Where(number => number.Value == 60f).ToList();
+            Assert.That(numbers, Has.Count.EqualTo(2), "The total and the reagent's row should show.");
+            Assert.That(numbers.Select(number => number.Displayed), Is.All.EqualTo(0f));
+            window.Dispose();
+        });
+    }
+
+    /// <param name="units">Water in the buffer or in the input beaker; null for an empty buffer, or no beaker.</param>
+    private static ChemMasterBoundUserInterfaceState MasterState(float? units, bool buffer)
+    {
+        var volume = FixedPoint2.New(units ?? 0f);
+        List<ReagentQuantity> reagents = units == null ? [] : [new ReagentQuantity(WaterReagent.Id, volume)];
+        var beaker = buffer || units == null ? null : new ContainerInfo("beaker", volume, FixedPoint2.New(100)) { Reagents = reagents };
+        return new ChemMasterBoundUserInterfaceState(
+            ChemMasterMode.Transfer,
+            ChemMasterSortingType.Alphabetical,
+            beaker,
+            null,
+            buffer ? reagents : [],
+            buffer ? volume : FixedPoint2.Zero,
+            selectedPillType: 2,
+            pillDosageLimit: 50,
+            updateLabel: false,
+            ChemMasterDrawSource.Internal,
+            valveOpen: false);
+    }
 }

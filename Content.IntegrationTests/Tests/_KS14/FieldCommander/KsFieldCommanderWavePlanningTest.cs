@@ -28,6 +28,7 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
     private readonly EntProtoId _doctrineRule = "KsTestFcPlanningDoctrineRule";
     private readonly EntProtoId _hoardRule = "KsTestFcPlanningHoardRule";
     private readonly EntProtoId _queueRule = "KsTestFcPlanningQueueRule";
+    private readonly EntProtoId _strandedRule = "KsTestFcPlanningStrandedRule";
     private readonly EntProtoId _defender = "KsTestFcPlanningDefender";
     private readonly EntProtoId _unit = "KsTestFcPlanningUnit";
 
@@ -138,6 +139,30 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
       minPhase: 1
     assets:
     - entity: KsTestFcPlanningUnit
+
+# Nowhere is far enough from the objective for a pod.
+- type: entity
+  parent: KsTestFcPlanningBaseRule
+  id: KsTestFcPlanningStrandedRule
+  components:
+  - type: KsFieldCommanderRule
+    minPodObjectiveDistance: 1000
+    phases:
+    - name: ks-fieldcommander-phase-probing
+      start: 1000
+      waveInterval: 1000
+      firstWaveDelay: 1000
+      budget: 10
+      budgetPerExtraDefender: 0
+    assets:
+    - entity: KsTestFcPlanningUnit
+      maxAlive: 1
+      intel: ks-fieldcommander-intel-sniper
+    - entity: KsTestFcPlanningUnit
+      cost: 4
+      maxAlive: 1
+      delivery: Pod
+      intel: ks-fieldcommander-intel-tank
 
 - type: entity
   parent: KsTestFcPlanningBaseRule
@@ -436,6 +461,33 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
             }
 
             Assert.That(component.Assets, Has.Count.EqualTo(KsFieldCommanderRuleSystem.MaxAssets), "assets are added only up to the cap");
+        });
+    }
+
+    [Test]
+    public async Task WhatFindsNowhereToArriveIsRefundedAndNotAnnounced()
+    {
+        var server = Pair.Server;
+        var ruleUid = await SetUp(_strandedRule);
+
+        await server.WaitAssertion(() =>
+        {
+            var rule = GetRule(ruleUid);
+            server.System<KsFieldCommanderRuleSystem>().SetPhase(rule, 0);
+            var budget = KsFieldCommanderRuleSystem.GetWaveBudget(rule.Comp1.Phases[0], 1, rule.Comp1.AdaptiveMultiplier);
+            var assets = rule.Comp1.Assets;
+            Assert.That(budget, Is.GreaterThanOrEqualTo(assets[0].Cost + assets[1].Cost), "precondition: the budget buys both");
+
+            var sent = SendWave(ruleUid, new HashSet<EntityUid>());
+            Assert.That(sent, Is.EqualTo(new[] { 0 }), "precondition: the one on foot came, the one by pod had nowhere to land");
+
+            Assert.That(rule.Comp1.CarriedBudget, Is.EqualTo(budget - assets[0].Cost).Within(0.001f),
+                "what never arrived should not be paid for");
+
+            var intel = rule.Comp1.PendingIntel.Select(pending => pending.Message).ToList();
+            var localisation = server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>();
+            Assert.That(intel, Does.Contain(localisation.GetString(assets[0].Intel!.Value)), "what came should be reported");
+            Assert.That(intel, Does.Not.Contain(localisation.GetString(assets[1].Intel!.Value)), "what never arrived should not be");
         });
     }
 }

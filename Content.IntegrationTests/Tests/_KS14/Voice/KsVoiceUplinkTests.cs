@@ -78,10 +78,10 @@ public sealed class KsVoiceUplinkTests : GameTest
     [Test]
     public async Task PageIsServedInTheGamesLanguage()
     {
-        var uplinkManager = Server.ResolveDependency<KsVoiceUplinkManager>();
+        var pageServer = Server.ResolveDependency<KsVoicePageServer>();
         var gameCulture = Server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>().DefaultCulture?.Name;
 
-        Assert.That(uplinkManager.TryGetStaticFile(KsVoiceLinkManager.PagePath, out var page, out var contentType), Is.True);
+        Assert.That(pageServer.TryGetStaticFile(KsVoiceLinkManager.PagePath, out var page, out var contentType), Is.True);
         var html = Encoding.UTF8.GetString(page!);
 
         Assert.Multiple(() =>
@@ -139,6 +139,108 @@ public sealed class KsVoiceUplinkTests : GameTest
             Assert.That(connection.Authenticated, Is.False);
             Assert.That(host.AuthFailures, Is.EqualTo(1));
         });
+    }
+
+    /// <summary>
+    ///     An escaped lone surrogate is valid JSON, but no string can be read from it.
+    /// </summary>
+    [Test]
+    public async Task ATokenThatIsNoTextIsAFailedAuthentication()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        await SendText(pair.Client, """{"type":"auth","token":"\ud800"}""");
+        var (_, close) = await ReadUntilClosed(pair.Client);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(close, Is.EqualTo("auth-failed"));
+            Assert.That(host.AuthFailures, Is.EqualTo(1), "it must count towards the address being throttled");
+        });
+
+        await run.WaitAsync(SocketTimeout);
+    }
+
+    /// <summary>
+    ///     The page stops retrying when told it was too slow, so it has to be told rather than dropped.
+    /// </summary>
+    [Test]
+    public async Task APageThatNeverAuthenticatesIsToldWhy()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        // Longer than the server waits for the page to authenticate.
+        var buffer = new byte[64];
+        using var timeout = new CancellationTokenSource(KsVoiceUplinkConnection.AuthTimeout + SocketTimeout);
+        string close = null;
+        try
+        {
+            close = (await pair.Client.ReceiveAsync(buffer, timeout.Token)).CloseStatusDescription;
+        }
+        catch (WebSocketException)
+        {
+            // Dropped without a close frame.
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(close, Is.EqualTo("auth-timeout"), "the page must be told why it was closed");
+            Assert.That(host.AuthFailures, Is.EqualTo(1));
+        });
+
+        // It never answers the close, which must not hold the connection open.
+        await run.WaitAsync(SocketTimeout);
+        Assert.That(connection.Authenticated, Is.False);
+    }
+
+    /// <summary>
+    ///     A socket that always has something to read never gives the thread back.
+    /// </summary>
+    [Test]
+    public async Task AFloodThatNeverMakesAMessageStillTimesOut()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        using var socket = new KsFloodingWebSocket();
+        using var shutdown = new CancellationTokenSource(); // stops the flood if nothing else does
+
+        var connection = new KsVoiceUplinkConnection(socket, IPAddress.Loopback, host);
+        var run = Task.Run(() => connection.RunAsync(shutdown.Token));
+        var ended = await Task.WhenAny(run, Task.Delay(KsVoiceUplinkConnection.AuthTimeout + SocketTimeout)) == run;
+        shutdown.Cancel();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ended, "the connection must not outlive the time to authenticate");
+            Assert.That(socket.CloseStatusDescription, Is.EqualTo("auth-timeout"));
+            Assert.That(host.AuthFailures, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task AMessageThatIsNoTextClosesTheSocket()
+    {
+        var token = await IssueToken();
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        await SendText(pair.Client, JsonSerializer.Serialize(new { type = "auth", token }));
+        await ReadText(pair.Client);
+        await SendText(pair.Client, """{"type":"\ud800"}""");
+        var (_, close) = await ReadUntilClosed(pair.Client);
+
+        Assert.That(close, Is.EqualTo("bad-message"));
+        await run.WaitAsync(SocketTimeout);
     }
 
     [Test]

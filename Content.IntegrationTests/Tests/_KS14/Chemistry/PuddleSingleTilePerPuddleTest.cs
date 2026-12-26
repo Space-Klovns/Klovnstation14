@@ -64,9 +64,13 @@ public sealed class PuddleSingleTilePerPuddleTest : GameTest
                 "The tile has no cached puddle.");
 
             var count = 0;
-            var query = entityManager.EntityQueryEnumerator<PuddleComponent>();
-            while (query.MoveNext(out _, out _))
-                count++;
+            var query = entityManager.EntityQueryEnumerator<PuddleComponent, TransformComponent>();
+            while (query.MoveNext(out _, out _, out var transformComponent))
+            {
+                // Other tests on this server may have left puddles on maps of their own.
+                if (transformComponent.MapID == testMap.MapId)
+                    count++;
+            }
 
             Assert.That(count, Is.EqualTo(1), "Duplicate puddle was not deleted.");
             Assert.That(entityManager.EntityExists(first) && entityManager.EntityExists(second), Is.False,

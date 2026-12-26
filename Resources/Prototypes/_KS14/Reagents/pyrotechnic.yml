@@ -54,3 +54,12 @@
     id: ChemicalFireSuspendedKlovnideTrioxide
   tileReactions:
   - !type:FlammableTileReaction {}
+
+- type: reagent
+  id: KsStabilizingAgent
+  name: reagent-name-ks-stabilizing-agent
+  group: Pyrotechnic
+  desc: reagent-desc-ks-stabilizing-agent
+  physicalDesc: reagent-physical-desc-grainy
+  flavor: bitter
+  color: '#d8d860'

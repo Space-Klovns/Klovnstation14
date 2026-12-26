@@ -1,0 +1,67 @@
+- type: utilityQuery
+  id: KsFloodNearbyCorpses
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: MobState
+    - type: Body
+  considerations:
+  - !type:KsFloodCorpseCon
+    curve: !type:BoolCurve
+  - !type:TargetIsVisibleCon
+    curve: !type:BoolCurve
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodWeapons
+  query:
+  - !type:KsFloodWeaponUpgradesQuery
+  considerations:
+  - !type:KsFloodWeaponCon
+    curve: !type:QuadraticCurve
+      slope: 1
+      exponent: 1
+  # Takes up to a fifth off a distant item: less than any rank is above the one below it.
+  - !type:TargetDistanceCon
+    curve: !type:QuadraticCurve
+      slope: -0.2
+      exponent: 1
+      yOffset: 1
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodWindows
+  query:
+  - !type:ComponentQuery
+    components:
+    - type: Damageable
+  considerations:
+  - !type:FitsWhitelistCon
+    curve: !type:BoolCurve
+    whitelist:
+      tags:
+      - Window
+    blacklist:
+      components:
+      - KsFloodBiomass
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve
+
+- type: utilityQuery
+  id: KsFloodConvertibleWalls
+  query:
+  - !type:KsFloodConvertibleWallsQuery
+  considerations:
+  - !type:TargetDistanceCon
+    curve: !type:PresetCurve
+      preset: TargetDistance
+  - !type:TargetInLOSCon
+    curve: !type:BoolCurve

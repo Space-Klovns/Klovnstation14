@@ -10,19 +10,20 @@ namespace Content.Shared._KS14.TeslaGate;
 /// <summary>
 ///     This is used for tesla gate and storing the time it has to / from the next pulse
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, AutoGenerateComponentPause, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class TeslaGateComponent : Component
 {
     /// <summary>
     ///     When can the gate pulse again?
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), ViewVariables(VVAccess.ReadWrite)]
+    [AutoPausedField]
     public TimeSpan NextPulse = TimeSpan.Zero;
 
     /// <summary>
     ///     Last time the gate turned on.
     /// </summary>
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), ViewVariables(VVAccess.ReadOnly)]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField, ViewVariables(VVAccess.ReadOnly)]
     public TimeSpan LastShockTime = TimeSpan.Zero;
 
     [DataField]
@@ -76,15 +77,18 @@ public sealed partial class TeslaGateComponent : Component
     public List<string> EnabledAlertLevels = new() { "red", "violet", "epsilon", "delta" };
 
 
+    /// <summary>
+    ///     Time between pulses while the wires are left alone.
+    /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan PulseInterval = TimeSpan.FromSeconds(3);
 
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan ShockLength = TimeSpan.FromSeconds(1);
 
-
-    [DataField, ViewVariables(VVAccess.ReadWrite)]
-    public TimeSpan DefaultPulseInterval = TimeSpan.FromSeconds(3);
+    /// <summary>
+    ///     Time between pulses while <see cref="IsIntervalHacked"/>.
+    /// </summary>
     [DataField, ViewVariables(VVAccess.ReadWrite)]
     public TimeSpan HackedPulseInterval = TimeSpan.FromSeconds(1.5);
 

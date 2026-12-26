@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests.Helpers;
 using Content.Server.Atmos.EntitySystems;
@@ -7,6 +8,7 @@ using Content.Server.Fluids.EntitySystems;
 using Content.Shared._KS14.Atmos.ChemicalFire;
 using Content.Shared._KS14.Decals;
 using Content.Shared._KS14.Sparks;
+using Content.Shared._KS14.TileEffects.Effects;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry.Components;
@@ -14,6 +16,7 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Decals;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids;
+using Content.Shared.Fluids.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -51,6 +54,13 @@ public sealed class ChemicalFireTest : GameTest
   - !type:ChemicalFireTileEffect
     id: KsTestChemicalFire
     removed: 0.1
+
+# Has no tile effects, so a puddle of it has no tile effect updates.
+- type: reagent
+  id: KsTestChemicalFireInert
+  name: reagent-name-water
+  desc: reagent-desc-water
+  physicalDesc: reagent-physical-desc-translucent
 
 - type: entity
   parent: BaseChemicalFire
@@ -148,6 +158,7 @@ public sealed class ChemicalFireTest : GameTest
 
     // Deliberately NOT static: it only exists in the test YAML above, and the YAML linter validates static ids.
     private readonly ProtoId<ReagentPrototype> _fuelReagent = "KsTestChemicalFireFuel";
+    private readonly ProtoId<ReagentPrototype> _inertReagent = "KsTestChemicalFireInert";
 
     /// <summary>One second of simulation, which every duration here is a whole multiple of.</summary>
     private const int TicksPerSecond = 30;
@@ -205,6 +216,52 @@ public sealed class ChemicalFireTest : GameTest
         }
 
         Assert.That(changedOnTick, Is.EqualTo(-1), $"The puddle's fire went out, or was replaced, {changedOnTick} ticks in.");
+    }
+
+    /// <summary>
+    ///     Fuel poured into a puddle that has lain there without any burns from then on, not for the time the puddle lay
+    ///         there before it.
+    /// </summary>
+    [Test]
+    public async Task TestFuelPouredIntoAnOldPuddleBurnsFromThenOn()
+    {
+        const int secondsBefore = 20;
+        const int secondsAfter = 2;
+
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var puddleSystem = entityManager.System<PuddleSystem>();
+        var testMap = await Pair.CreateTestMap();
+
+        // Little enough for the puddle not to spread.
+        var fuelPoured = FixedPoint2.New(5);
+        var puddleUid = EntityUid.Invalid;
+        await server.WaitAssertion(() =>
+        {
+            var inert = new Solution(_inertReagent.Id, FixedPoint2.New(5));
+            Assert.That(puddleSystem.TrySpillAt(testMap.Tile, inert, out puddleUid, sound: false, tileReact: false));
+        });
+
+        await server.WaitRunTicks(TicksPerSecond * secondsBefore);
+
+        await server.WaitAssertion(() =>
+        {
+            var fuel = new Solution(_fuelReagent.Id, fuelPoured);
+            Assert.That(puddleSystem.TrySpillAt(testMap.Tile, fuel, out var filledUid, sound: false, tileReact: false));
+            Assert.That(filledUid, Is.EqualTo(puddleUid), "The fuel did not go into the puddle that was there.");
+        });
+
+        await server.WaitRunTicks(TicksPerSecond * secondsAfter);
+
+        await server.WaitAssertion(() =>
+        {
+            var burnRate = server.ProtoMan.Index(_fuelReagent).KsTileEffects.OfType<ChemicalFireTileEffect>().Single().Removed;
+            var solution = entityManager.GetComponent<PuddleComponent>(puddleUid).Solution!.Value.Comp.Solution;
+            var burnt = (float)(fuelPoured - solution.GetTotalPrototypeQuantity(_fuelReagent));
+
+            Assert.That(burnt, Is.GreaterThan(0f), "The fuel did not burn at all.");
+            Assert.That(burnt, Is.LessThanOrEqualTo(burnRate * secondsAfter + 0.01f), "The fuel burnt for the puddle's past too.");
+        });
     }
 
     [Test]

@@ -24,7 +24,7 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///     The popup is a control of its own, in the popup layer, like the knob's: <see cref="PopupControl"/> is where a
 ///         backdrop blur goes.
 /// </remarks>
-public sealed class KsTguiSlider : Control
+public sealed class KsTguiSlider : KsTguiDragControl
 {
     /// <summary>
     ///     <c>--button-height</c>, 1.667em, the bar's minimum height.
@@ -595,7 +595,7 @@ public sealed class KsTguiSlider : Control
         EndEditing();
     }
 
-    private void CancelPress()
+    protected override void CancelPress()
     {
         _pressed = false;
         _holdPassed = false;

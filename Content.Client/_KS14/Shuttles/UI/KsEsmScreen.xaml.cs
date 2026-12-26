@@ -203,6 +203,7 @@ public sealed partial class KsEsmScreen : BoxContainer
             .Select(c => (Contact: c, Channel: _hasRwr && c.EmitterLive ? KsThreatEval.MatchChannel(c, _channels) : null))
             .OrderByDescending(t => t.Contact.EmitterLive)
             .ThenByDescending(t => t.Channel?.Priority ?? int.MinValue)
+            .ThenBy(t => t.Contact.Designation!.Length) // so that E-1000 comes after E-999
             .ThenBy(t => t.Contact.Designation, StringComparer.Ordinal)
             .ToList();
 

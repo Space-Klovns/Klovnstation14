@@ -112,7 +112,7 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Every group that is due: stopped if the raid is near its end, else topped up if below its plan, and
+    ///     Every group that is due: passed over if the raid is near its end, else topped up if below its plan, and
     ///         scheduled again.
     /// </summary>
     private void ArriveDue(Entity<KsRaidReinforcementStateComponent, KsRaidMapComponent> raid, TimeSpan now)
@@ -134,9 +134,16 @@ public sealed partial class KsRaidReinforcementSystem : EntitySystem
             var group = stateComponent.Groups[key];
             var source = KsRaidNpcSource.Of(theme, group);
             var reinforcement = source.Reinforcement!;
-            if (remaining is not { } timeLeft || timeLeft < reinforcement.StopBeforeEnd)
+            if (remaining is not { } timeLeft)
             {
                 stateComponent.GroupNextArrival.Remove(key);
+                continue;
+            }
+
+            // Asked again later rather than stopped for good: the end can move back out, as a lifted override moves it.
+            if (timeLeft < reinforcement.StopBeforeEnd)
+            {
+                stateComponent.GroupNextArrival[key] = now + reinforcement.Interval;
                 continue;
             }
 

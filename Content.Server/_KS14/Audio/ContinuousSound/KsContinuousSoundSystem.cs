@@ -27,8 +27,8 @@ public sealed partial class KsContinuousSoundSystem : KsSharedContinuousSoundSys
     /// </summary>
     public void PruneExpiredStopped(TimeSpan now)
     {
-        var query = AllEntityQuery<KsContinuousSoundComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var component, out _))
+        var query = AllEntityQuery<KsContinuousSoundComponent>();
+        while (query.MoveNext(out var uid, out var component))
         {
             if (PruneStopped(component, now))
                 Dirty(uid, component);

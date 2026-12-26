@@ -1,0 +1,127 @@
+- type: entity
+  abstract: true
+  parent: BaseAction
+  id: KsBaseFloodBuildAction
+  components:
+  - type: TargetAction
+    range: -1 # Checked from where the builder builds, which for an overseer is not its body.
+    checkCanAccess: false
+  - type: WorldTargetAction
+    rotateOnUse: false
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionCarpet
+  name: Infest floor
+  description: Spread living biomass across the floor.
+  components:
+  - type: Action
+    useDelay: 5
+    icon:
+      sprite: _KS14/Flood/floor.rsi
+      state: floor
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodCarpet
+      sound:
+        collection: KsFloodSquelch
+        params:
+          volume: -5
+          variation: 0.125
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionGrowth
+  name: Grow a bladder nest
+  description: Raise a fleshy growth that breeds bloated bladders.
+  components:
+  - type: Action
+    useDelay: 90
+    icon:
+      sprite: _KS14/Flood/biomass.rsi
+      state: growth
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodGrowth
+      carpetAround: true
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionSporeTrap
+  name: Plant spores
+  description: Seed a cluster of spores that lies in wait for the unwary.
+  components:
+  - type: Action
+    useDelay: 180
+    icon:
+      sprite: _KS14/Flood/biomass.rsi
+      state: spores
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodSporeTrap
+      sound:
+        collection: KsFloodSquelch
+        params:
+          volume: -5
+          variation: 0.125
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionWall
+  name: Grow a wall
+  description: Raise a barrier of hardened flesh.
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/wall.rsi
+      state: wall
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodWall
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionReinforcedWall
+  name: Grow a ribbed wall
+  description: Raise a barrier braced with bone, once the infestation is far enough along.
+  components:
+  - type: Action
+    useDelay: 30
+    icon:
+      sprite: _KS14/Flood/reinforced_wall.rsi
+      state: wall
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodReinforcedWall
+      minimumStage: 2
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionMembrane
+  name: Grow a membrane
+  description: Stretch a thin, translucent sheet of flesh across a passage.
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/membrane.rsi
+      state: membrane
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodMembrane
+
+- type: entity
+  parent: KsBaseFloodBuildAction
+  id: KsFloodActionDoor
+  name: Grow a door
+  description: Grow a fleshy doorway that parts for the hive.
+  components:
+  - type: Action
+    useDelay: 15
+    icon:
+      sprite: _KS14/Flood/door.rsi
+      state: open
+  - type: WorldTargetAction
+    event: !type:KsFloodBuildActionEvent
+      prototype: KsFloodDoor

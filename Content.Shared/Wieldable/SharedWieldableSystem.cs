@@ -128,6 +128,12 @@ public abstract partial class SharedWieldableSystem : EntitySystem
             args.AngleDecay += bonus.Comp.AngleDecay;
             args.AngleIncrease += bonus.Comp.AngleIncrease;
         }
+        // KS14 start: one-handed fire builds up from close to the wielded spread, instead of flying anywhere at once
+        else
+        {
+            KsAddOneHandedSpread(bonus, ref args);
+        }
+        // KS14 end
     }
 
     private void OnSpeedModifierWielded(EntityUid uid, SpeedModifiedOnWieldComponent component, ItemWieldedEvent args)

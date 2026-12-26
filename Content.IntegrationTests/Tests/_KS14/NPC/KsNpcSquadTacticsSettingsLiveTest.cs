@@ -5,6 +5,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -57,6 +58,7 @@ public sealed class KsNpcSquadTacticsSettingsLiveTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var map = await Pair.CreateTestMap();
         var members = new List<EntityUid>();
         EntityUid gridUid = default, hostileUid = default;
@@ -91,7 +93,7 @@ public sealed class KsNpcSquadTacticsSettingsLiveTest : GameTest
             tacticsSystem.NoteBlast(members[0], hostileCoordinates);
             tacticsSystem.UpdateNow();
 
-            var pushing = members.Count(memberUid => tacticsSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Push);
+            var pushing = members.Count(memberUid => orderSystem.TryGetOrder(memberUid, out var order) && order.Kind == NpcOrderKind.Push);
             Assert.That(pushing > 0, Is.EqualTo(pushes), $"{pushing} of the pair pushing");
         });
     }

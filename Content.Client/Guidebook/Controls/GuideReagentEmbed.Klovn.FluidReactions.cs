@@ -23,13 +23,13 @@ public sealed partial class GuideReagentEmbed
         {
             if (KsMakes(reaction, reagent))
             {
-                RecipesDescriptionContainer.AddChild(new GuideReagentReaction(reaction, _prototype, _systemManager));
+                KsDefer(RecipesDescriptionContainer, () => new GuideReagentReaction(reaction, _prototype, _systemManager));
                 RecipesContainer.Visible = true;
             }
 
             if (KsNeeds(reaction, reagent))
             {
-                KsFluidReactionsDescriptionContainer.AddChild(new GuideReagentReaction(reaction, _prototype, _systemManager));
+                KsDefer(KsFluidReactionsDescriptionContainer, () => new GuideReagentReaction(reaction, _prototype, _systemManager));
                 usedInPipes = true;
             }
         }

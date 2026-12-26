@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Extraction.Generation;
@@ -10,6 +11,9 @@ using NUnit.Framework;
 using Robust.UnitTesting;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Log;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
@@ -30,7 +34,37 @@ public sealed class KsRaidGenerationJobTest : GameTest
     private readonly EntProtoId _flakyRule = KsRaidTestPrototypes.Ids.FlakyRuleId;
     private readonly EntProtoId _npcA = KsRaidTestPrototypes.Ids.NpcAId;
 
+    private readonly EntProtoId _scatteredRule = "KsTestExtractionRuleScattered";
+
     private const float GenerationCapSeconds = 120f;
+
+    // Rooms with nothing between them, and a theme content with the few that touch.
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: ksRaidTheme
+  id: KsTestRaidThemeScattered
+  dungeon: KsTestRaidConfigIsolated
+  insertionCount: 1
+  extractionCount: 1
+  minExtractionDistance: 1
+  minReachableRooms: 1
+  npcSafeDistance: 0
+  zones:
+  - {}
+
+- type: entity
+  parent: BaseGameRule
+  id: KsTestExtractionRuleScattered
+  components:
+  - type: KsExtractionRule
+    firstRaidDelay: 0
+    extractionPoint: KsTestRaidBeacon
+    raids:
+    - duration: 600
+      seed: 1
+      themes:
+      - KsTestRaidThemeScattered
+";
 
     /// <summary>
     ///     A theme that fills every free tile with NPCs spawns them a few a tick, not all in one, and the raid still
@@ -131,5 +165,70 @@ public sealed class KsRaidGenerationJobTest : GameTest
 
             Server.System<KsExtractionRuleSystem>().ForceEndRaid((ruleUid, rule));
         });
+    }
+
+    /// <summary>
+    ///     Rooms the corridors never reached stay on the facility's grid. As grids of their own they would have neither its
+    ///         gravity, air and roof nor its tile lock, and keep the atlas's power.
+    /// </summary>
+    [Test]
+    public async Task RoomsCutOffStayOnTheFacilitysGrid()
+    {
+        var ruleUid = await KsRaidTestHelpers.StartRule(Pair, _scatteredRule);
+        await KsRaidTestHelpers.WaitForPhase(Pair, ruleUid, KsRaidPhase.Active, GenerationCapSeconds);
+
+        await Server.WaitAssertion(() =>
+        {
+            var rule = SEntMan.GetComponent<KsExtractionRuleComponent>(ruleUid);
+            var mapUid = rule.RaidMapUid!.Value;
+
+            var gridUids = new List<EntityUid>();
+            var query = SEntMan.AllEntityQueryEnumerator<MapGridComponent, TransformComponent>();
+            while (query.MoveNext(out var gridUid, out _, out var transformComponent))
+            {
+                if (transformComponent.MapUid == mapUid)
+                    gridUids.Add(gridUid);
+            }
+
+            var facilityUid = SEntMan.GetComponent<KsRaidMapComponent>(mapUid).GridUid;
+            Assert.That(gridUids, Is.EqualTo(new[] { facilityUid }), "a room nothing leads to split off from the facility");
+            Assert.That(CountTileIslands(facilityUid), Is.GreaterThan(1), "the test needs a room that nothing leads to");
+
+            Server.System<KsExtractionRuleSystem>().ForceEndRaid((ruleUid, rule));
+        });
+    }
+
+    /// <summary>
+    ///     How many groups of touching tiles a grid has.
+    /// </summary>
+    private int CountTileIslands(EntityUid gridUid)
+    {
+        var mapSystem = Server.System<SharedMapSystem>();
+        var tiles = new HashSet<Vector2i>();
+        foreach (var tileRef in mapSystem.GetAllTiles(gridUid, SEntMan.GetComponent<MapGridComponent>(gridUid)))
+        {
+            tiles.Add(tileRef.GridIndices);
+        }
+
+        var islands = 0;
+        var frontier = new Stack<Vector2i>();
+        while (tiles.Count > 0)
+        {
+            islands++;
+            var start = tiles.First();
+            tiles.Remove(start);
+            frontier.Push(start);
+
+            while (frontier.TryPop(out var tile))
+            {
+                foreach (var offset in new Vector2i[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
+                {
+                    if (tiles.Remove(tile + offset))
+                        frontier.Push(tile + offset);
+                }
+            }
+        }
+
+        return islands;
     }
 }

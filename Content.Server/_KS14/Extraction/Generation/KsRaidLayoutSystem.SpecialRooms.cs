@@ -174,7 +174,7 @@ public sealed partial class KsRaidLayoutSystem
     }
 
     /// <summary>
-    ///     What every dungeon recorded of its rooms, their indices shifted as in <see cref="FlattenCore"/>.
+    ///     What every dungeon recorded of its rooms, their indices shifted as in <see cref="KsDungeonCore.Flatten"/>.
     /// </summary>
     public static KsRaidDungeonRoomRecords FlattenRoomRecords(List<Dungeon> dungeons)
     {

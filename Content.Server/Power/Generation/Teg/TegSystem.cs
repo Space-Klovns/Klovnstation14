@@ -195,9 +195,9 @@ public sealed partial class TegSystem : EntitySystem
         var circBComp = Comp<TegCirculatorComponent>(circB);
 
         circAComp.LastPressureDelta = δpA;
-        circAComp.LastMolesTransferred = airA.TotalMoles;
+        circAComp.LastMolesTransferred = airA.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */;
         circBComp.LastPressureDelta = δpB;
-        circBComp.LastMolesTransferred = airB.TotalMoles;
+        circBComp.LastMolesTransferred = airB.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */;
 
         _atmosphere.Merge(outletA.Air, airA);
         _atmosphere.Merge(outletB.Air, airB);
@@ -330,12 +330,12 @@ public sealed partial class TegSystem : EntitySystem
 
     private static (GasMixture, float δp) GetCirculatorAirTransfer(GasMixture airInlet, GasMixture airOutlet)
     {
-        var n1 = airInlet.TotalMoles;
-        var n2 = airOutlet.TotalMoles;
+        var n1 = airInlet.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, vapor makes pressure too */;
+        var n2 = airOutlet.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */;
         var p1 = airInlet.Pressure;
         var p2 = airOutlet.Pressure;
-        var V1 = airInlet.Volume;
-        var V2 = airOutlet.Volume;
+        var V1 = airInlet.FreeVolume /* KS14: Volume -> FreeVolume, liquid takes up room */;
+        var V2 = airOutlet.FreeVolume /* KS14: Volume -> FreeVolume */;
         var T1 = airInlet.Temperature;
         var T2 = airOutlet.Temperature;
 
@@ -346,7 +346,7 @@ public sealed partial class TegSystem : EntitySystem
         if (δp > 0 && p1 > 0 && denom > 0)
         {
             var transferMoles = n1 - (n1 + n2) * T2 * V1 / denom;
-            return (airInlet.Remove(transferMoles), δp);
+            return (airInlet.KsRemoveGasShare/* KS14: Remove -> KsRemoveGasShare, sweeps liquid along */(transferMoles), δp);
         }
 
         return (new GasMixture(), δp);

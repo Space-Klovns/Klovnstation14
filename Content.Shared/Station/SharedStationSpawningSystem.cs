@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._KS14.Station; // KS14
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -31,7 +32,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
     /// <summary>
     ///     Equips the data from a `RoleLoadout` onto an entity.
     /// </summary>
-    public void EquipRoleLoadout(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto)
+    public void EquipRoleLoadout(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto, bool applyName = true, KsGearPlacement? placement = null /* KS14: added applyName and placement */)
     {
         // Order loadout selections by the order they appear on the prototype.
         foreach (var group in loadout.SelectedLoadouts.OrderBy(x => roleProto.Groups.FindIndex(e => e == x.Key)))
@@ -44,11 +45,12 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
                     continue;
                 }
 
-                EquipStartingGear(entity, loadoutProto, raiseEvent: false);
+                KsEquipLoadout(entity, loadoutProto, placement); // KS14: was EquipStartingGear(entity, loadoutProto, raiseEvent: false), which can't report placement
             }
         }
 
-        EquipRoleName(entity, loadout, roleProto);
+        if (applyName) // KS14: an outfit doesn't rename its target
+            EquipRoleName(entity, loadout, roleProto);
     }
 
     /// <summary>
@@ -103,10 +105,13 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
     /// <param name="entity">Entity to load out.</param>
     /// <param name="startingGear">Starting gear to use.</param>
     /// <param name="raiseEvent">Should we raise the event for equipped. Set to false if you will call this manually</param>
-    public void EquipStartingGear(EntityUid entity, IEquipmentLoadout? startingGear, bool raiseEvent = true)
+    /// <param name="placement">If given, collects what was equipped and what nothing could hold.</param>
+    public void EquipStartingGear(EntityUid entity, IEquipmentLoadout? startingGear, bool raiseEvent = true, KsGearPlacement? placement = null /* KS14: added */)
     {
         if (startingGear == null)
             return;
+
+        KsCollectMissing(entity, startingGear, placement); // KS14
 
         var xform = _xformQuery.GetComponent(entity);
 
@@ -118,7 +123,10 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
                 if (!string.IsNullOrEmpty(equipmentStr))
                 {
                     var equipmentEntity = Spawn(equipmentStr, xform.Coordinates);
-                    InventorySystem.TryEquip(entity, equipmentEntity, slot.Name, silent: true, force: true);
+                    // KS14 start: report where it went
+                    var equipped = InventorySystem.TryEquip(entity, equipmentEntity, slot.Name, silent: true, force: true);
+                    (equipped ? placement?.Equipped : placement?.Unplaced)?.Add(equipmentEntity);
+                    // KS14 end
                 }
             }
         }
@@ -133,10 +141,13 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
             {
                 var inhandEntity = Spawn(prototype, coords);
 
-                if (_handsSystem.TryGetEmptyHand((entity, handsComponent), out var emptyHand))
+                // KS14 start: report it if no hand took it
+                if (!_handsSystem.TryGetEmptyHand((entity, handsComponent), out var emptyHand) ||
+                    !_handsSystem.TryPickup(entity, inhandEntity, emptyHand, checkActionBlocker: false, handsComp: handsComponent))
                 {
-                    _handsSystem.TryPickup(entity, inhandEntity, emptyHand, checkActionBlocker: false, handsComp: handsComponent);
+                    placement?.Unplaced.Add(inhandEntity);
                 }
+                // KS14 end
             }
         }
 
@@ -159,9 +170,16 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
                     {
                         var spawnedEntity = Spawn(entProto, coords);
 
-                        _storage.Insert(slotEnt.Value, spawnedEntity, out _, storageComp: storage, playSound: false);
+                        if (!_storage.Insert(slotEnt.Value, spawnedEntity, out _, storageComp: storage, playSound: false)) // KS14: report it if it didn't fit
+                            placement?.Unplaced.Add(spawnedEntity);
                     }
                 }
+                // KS14 start: item slots, or no bag at all
+                else
+                {
+                    KsFillWithoutStorage(entity, slotName, entProtos, placement);
+                }
+                // KS14 end
             }
         }
 

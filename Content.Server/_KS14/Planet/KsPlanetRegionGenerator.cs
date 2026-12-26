@@ -1246,7 +1246,7 @@ public sealed class KsPlanetRegionGenerator
 
             if (_gen._barrierTiles.Contains(tile))
                 _flags[index] |= TileFlags.Barrier;
-            else
+            else if ((_flags[index] & TileFlags.Liquid) == 0) // the liquid is a barrier whatever is under it
                 _flags[index] &= ~TileFlags.Barrier;
         }
 

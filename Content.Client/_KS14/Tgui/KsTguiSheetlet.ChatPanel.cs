@@ -17,9 +17,15 @@ public sealed partial class KsTguiSheetlet
         var sayFont = IoCManager.Resolve<KsTguiFonts>().GetFont(13);
         rules.Add(E<TextEdit>().Class(KsTguiSayBar.StyleClassEdit).Prop("font", sayFont));
 
-        // tgui-panel's own size for what is in the messages, and 12 for the settings' inputs.
+        // An output panel measures each line's height by its own font, not by the fonts in the line, so it has to be the
+        //      message size the player set: one rule per size, and the box swaps the class.
         var fonts = IoCManager.Resolve<KsTguiFonts>();
-        rules.Add(E<OutputPanel>().Class(KsTguiChatHeader.StyleClassOutput).Prop("font", fonts.GetFont(13)));
+        for (var size = KsTguiChatSettings.MinFontSize; size <= KsTguiChatSettings.MaxFontSize; size++)
+        {
+            rules.Add(E<OutputPanel>().Class(KsTguiChatHeader.StyleClassOutputSize(size)).Prop("font", fonts.GetFont(size)));
+        }
+
+        // 12 for the settings' inputs.
         rules.Add(E<LineEdit>().Class(KsTguiChatSettings.StyleClassInput).Prop("font", fonts.GetFont(12)));
         rules.Add(E<TextEdit>().Class(KsTguiChatSettings.StyleClassInput).Prop("font", fonts.GetFont(12)));
     }

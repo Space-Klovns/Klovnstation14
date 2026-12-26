@@ -21,7 +21,7 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///         scale. The drag is <c>DraggableControl</c> with the matrix [0, -1], and its numbers are in
 ///         <see cref="KsTguiKnobMath"/>.
 /// </summary>
-public sealed class KsTguiKnob : Control
+public sealed class KsTguiKnob : KsTguiDragControl
 {
     /// <summary>
     ///     How long a press must be held before it is a drag, and a release sooner than this is a click
@@ -648,7 +648,7 @@ public sealed class KsTguiKnob : Control
         EndEditing();
     }
 
-    private void CancelPress()
+    protected override void CancelPress()
     {
         _pressed = false;
         _holdPassed = false;

@@ -1,0 +1,13 @@
+ks-flood-scout-description = Исследуйте станцию, проходя сквозь стены. Выберите свободный пол вдали от глаз экипажа и нажмите «Пустить корни».
+ks-flood-ghost-role-combat-name = Дёрганая марионетка
+ks-flood-ghost-role-combat-description = Сражайтесь за улей тем, что удержат украденные руки, и берегите юркие мешочки.
+ks-flood-ghost-role-stalker-name = Жилистый бегун
+ks-flood-ghost-role-stalker-description = Настигайте отставших и не давайте экипажу ускользнуть.
+ks-flood-ghost-role-vanguard-name = Грузный заслон
+ks-flood-ghost-role-vanguard-description = Идите в первых рядах и принимайте на себя удары, предназначенные улью.
+ks-flood-ghost-role-constructor-name = Лепщик плоти
+ks-flood-ghost-role-constructor-description = Растите гнездо и укрепляйте его против экипажа.
+ks-flood-ghost-role-carrier-name = Раздутый пузырь
+ks-flood-ghost-role-carrier-description = Доковыляйте до самой гущи экипажа и лопните, выпустив рой.
+ks-flood-ghost-role-overseer-name = Укоренившийся разум
+ks-flood-ghost-role-overseer-description = Направляйте улей из безопасного гнезда.

@@ -97,7 +97,8 @@ public sealed partial class SharedExecutionSystem : EntitySystem
         Dirty(attacker, executionComponent);
         // KS14 end
 
-        _doAfter.TryStartDoAfter(doAfter);
+        if (!_doAfter.TryStartDoAfter(doAfter)) // KS14: added check, a refused do-after never ends and so never takes the component off
+            RemComp<_KS14.Execution.KsActiveExecutionComponent>(attacker); // KS14
 
     }
 

@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Hands;
+using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.Execution;
 using Content.Shared.Execution;
 using Content.Shared.Mobs;
@@ -15,6 +16,7 @@ public sealed partial class NpcExecutionSystem : EntitySystem
 {
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
+    [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private SharedExecutionSystem _sharedExecutionSystem = default!;
     [Dependency] private SharedGunExecutionSystem _sharedGunExecutionSystem = default!;
 
@@ -33,26 +35,37 @@ public sealed partial class NpcExecutionSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether an execution of <paramref name="targetUid"/> was cancelled, so that executioners shoot it instead of trying
-    ///         again. It stays that way until the target is back on its feet.
+    ///     Whether an execution of <paramref name="targetUid"/> by <paramref name="uid"/> or its squad was cancelled, so
+    ///         that it shoots it instead of trying again. It stays that way until the target gets up or dies.
     /// </summary>
-    public bool IsRefused(EntityUid targetUid)
+    public bool IsRefused(EntityUid uid, EntityUid targetUid)
     {
-        return _refusedQuery.HasComp(targetUid);
+        return _refusedQuery.TryComp(targetUid, out var refusedComponent) &&
+               refusedComponent.RefusedBy.Includes(_npcSquadSystem, uid);
     }
 
     /// <summary>
-    ///     Whether <paramref name="targetUid"/> is critical and still one to walk up to, rather than shoot.
+    ///     Whether <paramref name="targetUid"/> is critical and still one for <paramref name="uid"/> to walk up to, rather
+    ///         than shoot.
     /// </summary>
-    public bool AwaitsExecution(EntityUid targetUid)
+    public bool AwaitsExecution(EntityUid uid, EntityUid targetUid)
     {
-        return _mobStateSystem.IsCritical(targetUid) && !IsRefused(targetUid);
+        return _mobStateSystem.IsCritical(targetUid) && !IsRefused(uid, targetUid);
+    }
+
+    /// <summary>
+    ///     Has <paramref name="uid"/>'s squad, or <paramref name="uid"/> itself with no squad, give up on executing
+    ///         <paramref name="targetUid"/>.
+    /// </summary>
+    internal void NoteRefused(EntityUid uid, EntityUid targetUid)
+    {
+        EnsureComp<NpcExecutionRefusedComponent>(targetUid).RefusedBy.Add(_npcSquadSystem, uid);
     }
 
     /// <summary>
     ///     Called when the execution <paramref name="uid"/> started on <paramref name="targetUid"/> is over and the victim is
     ///         still alive. If the do-after was cancelled - for whatever reason, the victim being moved as much as the
-    ///         executioner - the victim is not tried again, but shot. The execution systems say nothing of why a do-after
+    ///         executioner - the victim is not tried again by it or its squad, but shot. The execution systems say nothing of why a do-after
     ///         ended, but a completed one leaves its victim dead, so one that did not is one that was cancelled. Not counted
     ///         is an execution that never started (the do-after was refused), a task that was dropped before it was over
     ///         (that goes through <see cref="FinishExecution"/>, and the do-after is not this system's to judge any more),
@@ -67,15 +80,44 @@ public sealed partial class NpcExecutionSystem : EntitySystem
             _mobStateSystem.IsDead(targetUid))
             return;
 
-        EnsureComp<NpcExecutionRefusedComponent>(targetUid);
+        NoteRefused(uid, targetUid);
     }
 
     [SubscribeLocalEvent]
     private void OnMobStateChanged(Entity<NpcExecutionRefusedComponent> entity, ref MobStateChangedEvent args)
     {
-        // Back on its feet, it starts afresh the next time it goes down.
-        if (args.NewMobState == MobState.Alive)
-            RemCompDeferred<NpcExecutionRefusedComponent>(entity);
+        // Back on its feet, it starts afresh the next time it goes down. Dead, there is nothing left to refuse.
+        if (args.NewMobState is not (MobState.Alive or MobState.Dead))
+            return;
+
+        // Cleared as well: the component is only taken off at the end of the tick.
+        entity.Comp.RefusedBy.Clear();
+        RemCompDeferred<NpcExecutionRefusedComponent>(entity);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnSquadDisbanded(ref NpcSquadDisbandedEvent args)
+    {
+        ForgetRefuser(args.SquadUid);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnExecutionerShutdown(Entity<NpcExecutionerComponent> entity, ref ComponentShutdown args)
+    {
+        ForgetRefuser(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Drops a squad or an NPC that is gone from every victim it had given up on.
+    /// </summary>
+    private void ForgetRefuser(EntityUid refuserUid)
+    {
+        var refusedEnumerator = AllEntityQuery<NpcExecutionRefusedComponent>();
+        while (refusedEnumerator.MoveNext(out var victimUid, out var refusedComponent))
+        {
+            if (refusedComponent.RefusedBy.Remove(refuserUid) && refusedComponent.RefusedBy.IsEmpty)
+                RemCompDeferred(victimUid, refusedComponent);
+        }
     }
 
     /// <summary>

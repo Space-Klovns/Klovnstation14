@@ -46,8 +46,7 @@ public sealed partial class KsShockwaveOverlay(ShaderInstance shader) : Overlay
             var worldPosition = _transformSystem.GetWorldPosition(uid);
             var tempCoords = args.Viewport.WorldToLocal(worldPosition);
 
-            // normalized coords, 0 - 1 plane. This is pure hell, we subtract 1 because fragment calculates from the bottom and local goes from the top of the viewport
-            // TODO fix this
+            // Normalised to 0-1. Flipped because viewport-local Y runs downwards, while the fragment shader's UV runs upwards.
             tempCoords.Y = 1 - tempCoords.Y / args.Viewport.Size.Y;
             tempCoords.X /= args.Viewport.Size.X;
 

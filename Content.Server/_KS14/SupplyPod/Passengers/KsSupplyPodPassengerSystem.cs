@@ -6,6 +6,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Containers;
+using Robust.Shared.Player;
 
 namespace Content.Server._KS14.SupplyPod.Passengers;
 
@@ -18,6 +19,7 @@ public sealed partial class KsSupplyPodPassengerSystem : EntitySystem
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private RandomHumanoidSystem _randomHumanoidSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
 
@@ -68,7 +70,9 @@ public sealed partial class KsSupplyPodPassengerSystem : EntitySystem
             !CanWake(entity.Owner))
             return;
 
-        _npcSystem.WakeNPC(entity.Owner, htnComponent);
+        // A player in control of it keeps it, as anywhere else an NPC would wake.
+        if (!_actorQuery.HasComp(entity.Owner))
+            _npcSystem.WakeNPC(entity.Owner, htnComponent);
 
         var ev = new KsSupplyPodPassengerDisembarkedEvent(entity.Comp.PodUid);
         RaiseLocalEvent(entity.Owner, ref ev);

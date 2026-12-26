@@ -28,6 +28,11 @@ internal sealed class KsFakeTtsEndpoint : IDisposable
     /// </summary>
     public volatile bool Failing;
 
+    /// <summary>
+    ///     A voice this endpoint can't say: every request for it is answered with a 500.
+    /// </summary>
+    public volatile string FailingVoice;
+
     public string Url { get; }
 
     public KsFakeTtsEndpoint(byte[] vorbis)
@@ -66,9 +71,10 @@ internal sealed class KsFakeTtsEndpoint : IDisposable
             using var reader = new StreamReader(context.Request.InputStream);
             var body = JsonDocument.Parse(await reader.ReadToEndAsync()).RootElement;
             var format = body.TryGetProperty("format", out var formatElement) ? formatElement.GetString() : null;
-            Requests.Enqueue(new Request(body.GetProperty("text").GetString()!, body.GetProperty("voice").GetString()!, format));
+            var voice = body.GetProperty("voice").GetString()!;
+            Requests.Enqueue(new Request(body.GetProperty("text").GetString()!, voice, format));
 
-            if (Failing)
+            if (Failing || voice == FailingVoice)
             {
                 context.Response.StatusCode = 500;
                 context.Response.Close();

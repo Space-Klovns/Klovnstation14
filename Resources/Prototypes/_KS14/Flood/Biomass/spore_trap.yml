@@ -1,0 +1,32 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodSporeTrap
+  name: bloated spore cluster
+  description: A knot of thin-skinned sacs, swollen with yellow dust and waiting for a careless step.
+  placement:
+    mode: PlaceFree
+  components:
+  - type: Transform
+    anchored: false
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: spores
+  - type: KsFloodBiomass
+  - type: KsFloodLooseBiomass
+  - type: StepTrigger
+    requiredTriggeredSpeed: 0
+    stepOn: true
+  - type: KsFloodSporeTrap
+    swellTime: 2
+    infectorPrototype: KsFloodInfector
+    infectors: 4
+    crowdLimit: 2
+    crowdRadius: 3
+    minSpacing: 1
+  - type: KsFloodSporeRelease
+    cloudPrototype: KsFloodSporeCloud
+    solution:
+      reagents:
+      - ReagentId: Histamine
+        Quantity: 1

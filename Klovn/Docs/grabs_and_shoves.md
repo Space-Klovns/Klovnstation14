@@ -564,7 +564,8 @@ removes it or deletes either side cleans up the same way. Triggers:
 - the hand item is deleted
 - the `KsCarrying` alert
 - the carrier is downed, inserted into a container or removed
-- the carried is inserted into a container
+- the carried is inserted into a container, or moved off the carrier in any other way, as by a teleport or being buckled
+  (`EntParentChangedMessage`)
 - an escape do-after started from the `KsCarried` alert, a move key or the resist button (`KsResistAttemptEvent`).
   `CanWriggle` refuses it to anyone incapacitated (crit, dead), asleep or stunned, and the do-after's `ExtraCheck`
   cancels a wriggle under way when they go down. `RequireCanInteract` is off because someone carried is knocked down;

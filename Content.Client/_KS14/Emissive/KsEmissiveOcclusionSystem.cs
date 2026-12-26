@@ -4,7 +4,6 @@ using Content.Shared._KS14.Emissive;
 using Robust.Client.ComponentTrees;
 using Robust.Client.GameObjects;
 using Robust.Shared.ComponentTrees;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
@@ -45,16 +44,17 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
     ///     Appends to <paramref name="result"/> every emitter in <paramref name="emitters"/> and every sprite that is drawn
     ///         over one and overlaps it, then sorts all of <paramref name="result"/> into draw order. The caller clears it.
     /// </summary>
+    /// <param name="treeUid">The grid, or map, whose trees hold the emitters.</param>
     /// <param name="eyeRotation">The eye's rotation, which decides what is lower on screen.</param>
     public void GatherEmissionSprites(
         List<KsEmissionSprite> result,
-        Entity<MapGridComponent> grid,
+        EntityUid treeUid,
         List<ComponentTreeEntry<EmissiveLayersComponent>> emitters,
         Angle eyeRotation)
     {
         _seen.Clear();
-        var hasTree = _spriteTreeQuery.TryComp(grid.Owner, out var spriteTreeComponent);
-        var gridInverseMatrix = _transformSystem.GetInvWorldMatrix(grid.Owner);
+        var hasTree = _spriteTreeQuery.TryComp(treeUid, out var spriteTreeComponent);
+        var treeInverseMatrix = _transformSystem.GetInvWorldMatrix(treeUid);
 
         foreach (var emitter in emitters)
         {
@@ -70,7 +70,7 @@ public sealed partial class KsEmissiveOcclusionSystem : EntitySystem
             if (!hasTree)
                 continue;
 
-            var localBounds = gridInverseMatrix.TransformBox(emitterBounds.CalcBoundingBox()).Enlarged(-EdgeTouchMargin); // a sprite that only touches the edge covers nothing
+            var localBounds = treeInverseMatrix.TransformBox(emitterBounds.CalcBoundingBox()).Enlarged(-EdgeTouchMargin); // a sprite that only touches the edge covers nothing
             var emitterDrawDepth = emitterSprite.DrawDepth;
 
             _candidates.Clear();

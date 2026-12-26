@@ -110,7 +110,6 @@ public abstract partial class KsSharedLawnmowerBladesSystem : EntitySystem
         }
     }
 
-    // TODO KS14: maybe generalise this code into its own system.
     /// <summary>
     ///     Picks the drive clip to play and how long it lasts, so the next one can follow straight on. The clip is
     ///         picked from what client and server agree on, so the rider's prediction plays the same one and waits as

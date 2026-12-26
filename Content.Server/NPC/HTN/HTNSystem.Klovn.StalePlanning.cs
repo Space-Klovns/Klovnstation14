@@ -21,4 +21,20 @@ public sealed partial class HTNSystem
         component.PlanningJob = null;
         component.PlanAccumulator = 0f;
     }
+
+    /// <summary>
+    /// Drops what an NPC is doing and what it was about to do, so that its next plan is made afresh. For when what it
+    /// was asked to do has changed: a new plan on the same branch never replaces the running one.
+    /// </summary>
+    public void KsAbandonPlan(HTNComponent component)
+    {
+        if (component.Plan is { } plan)
+        {
+            ShutdownTask(plan.CurrentOperator, component.Blackboard, HTNOperatorStatus.Failed);
+            ShutdownPlan(component);
+            component.PlanAccumulator = 0f;
+        }
+
+        KsDiscardStalePlanning(component);
+    }
 }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Graphics;
 using Content.Client.Graphics;
 using Content.Shared._KS14.Trail;
 using Robust.Client.GameObjects;
@@ -46,7 +47,7 @@ public sealed partial class KsTrailOverlay : Overlay
         if (args.Viewport.Eye == null)
             return false;
 
-        return _entityManager.EntityQueryEnumerator<KsTrailComponent>().MoveNext(out _, out _);
+        return _entityManager.KsAnyOnMap<KsTrailComponent>(args.MapId);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -62,8 +63,8 @@ public sealed partial class KsTrailOverlay : Overlay
         worldHandle.UseShader(null);
         _blurredTrails.Clear();
 
-        var eqe = _entityManager.EntityQueryEnumerator<KsTrailComponent, TransformComponent>();
-        while (eqe.MoveNext(out var trailComponent, out var transformComponent))
+        var enumerator = _entityManager.KsEntitiesOnMap<KsTrailComponent>(args.MapId);
+        while (enumerator.MoveNext(out _, out var trailComponent, out var transformComponent))
         {
             if (trailComponent.Color.A <= 0f || _trailSystem.GetDrawLength(trailComponent) <= 0)
                 continue;

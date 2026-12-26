@@ -42,6 +42,15 @@ public sealed class KsPredictedSpawnImpactEvent : EntityEventArgs
     /// <inheritdoc cref="Prototype"/>
     public GameTick SpawnTick;
 
+    /// <inheritdoc cref="KsPredictedSpawnComponent.ShotOrdinal"/>
+    public int ShotOrdinal;
+
+    /// <summary>
+    ///     Whether the projectile had been released to its user already (<see cref="KsPredictedSpawnComponent.Released"/>):
+    ///         this is no hit of the kept copy's then, however near it is to one, and is played beside them.
+    /// </summary>
+    public bool Released;
+
     /// <summary>
     ///     Where the server's copy was when it hit.
     /// </summary>

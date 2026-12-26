@@ -3,7 +3,7 @@ using Content.Shared._KS14.TTS;
 
 namespace Content.Server._KS14.TTS;
 
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class TtsVoiceComponent : Component
 {
     [ViewVariables(VVAccess.ReadWrite)]
@@ -15,5 +15,6 @@ public sealed partial class TtsVoiceComponent : Component
     ///         line, longer for longer lines.
     /// </summary>
     [ViewVariables, Access(typeof(TtsSystem))]
+    [AutoPausedField]
     public TimeSpan CooldownEnd;
 }

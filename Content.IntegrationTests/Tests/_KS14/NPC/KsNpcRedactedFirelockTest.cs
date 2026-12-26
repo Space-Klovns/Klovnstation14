@@ -5,6 +5,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using System.Numerics;
 using Content.Shared.Doors.Components;
@@ -122,10 +123,11 @@ public sealed class KsNpcRedactedFirelockTest : GameTest
                 {
                     // A reason to cross: look into the room beyond the door.
                     var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+                    var orderSystem = entManager.System<NpcSquadOrderSystem>();
                     tacticsSystem.UpdatesPaused = true;
                     foreach (var mob in mobs)
                     {
-                        tacticsSystem.IssueOrder(mob, NpcOrderKind.Investigate, new EntityCoordinates(gridUid, new Vector2(8.5f, 0.5f)));
+                        orderSystem.IssueOrder(mob, NpcOrderKind.Investigate, new EntityCoordinates(gridUid, new Vector2(8.5f, 0.5f)));
                     }
                 }
 

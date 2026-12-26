@@ -107,7 +107,7 @@ namespace Content.Server.GameTicking
 
         private TickerLobbyInfoEvent GetInfoMsg()
         {
-            return new(GetInfoText());
+            return new(GetInfoText(), KsGetLobbyInfo() /* KS14: sent unformatted for the client's language */);
         }
 
         private void UpdateLateJoinStatus()

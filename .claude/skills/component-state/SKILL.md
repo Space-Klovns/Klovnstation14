@@ -1,6 +1,6 @@
 ---
 name: component-state
-description: Component data rules in this repo - [Access] and ViewVariables write bypass (VV paths), per-player networked state (SendOnlyToOwner, SessionSpecific, per-player ComponentGetState) and its stale-answer traps, and map-save persistence (only DataFields persist, UninitializedSaveTest fixes, readOnly/serverOnly). Use when adding or changing a component or its fields, hiding data from some players, locking a field behind a setter, or when UninitializedSaveTest fails.
+description: Component data rules in this repo - [Access] and ViewVariables write bypass (VV paths), per-player networked state (SendOnlyToOwner, SessionSpecific, per-player ComponentGetState) and its stale-answer traps, hiding whole entities from some players with visibility layers, and map-save persistence (only DataFields persist, UninitializedSaveTest fixes, readOnly/serverOnly). Use when adding or changing a component or its fields, hiding data or entities from some players (or keeping them from modified clients), locking a field behind a setter, or when UninitializedSaveTest fails.
 ---
 
 # component-state
@@ -45,7 +45,9 @@ The command is `vvwrite /entity/<uid>/KsPortalView/Width 3`: the local `EntityUi
 
 ## Component state that differs per player
 
-A networked component's state goes to every player who can see the entity, and a modified client can read all of it. When that is wrong (private data, a hidden role, an answer that is different for each player), there are three tools. Pick the first that fits:
+A networked component's state goes to every player who can see the entity, and a modified client can read all of it. When that is wrong (private data, a hidden role, an answer that is different for each player), there are three tools. Pick the first that fits.
+
+**When secrecy is the only reason, hide only what gives a player an advantage** (positions, plans, hidden roles, timers they could act on); hiding the rest from modified clients costs code and server time for nothing. Answers that differ per player so the game behaves correctly still need these tools.
 
 | You want | Use | Cost |
 | --- | --- | --- |
@@ -95,6 +97,16 @@ Traps, all silent:
 - **Refusing is not removing.** A refused player is sent nothing; a copy their client already has, from an earlier send or from the entity's prototype, stays as it was. Don't read `HasComp` on a client as "I was allowed to see this" unless the component is only ever added at runtime.
 - **A client's own copy of unsent data is the prototype's.** Shared code that reads it on a client decides wrongly, the same way every time: NPC factions are the standing example (the `prediction` skill).
 
+## Hiding a whole entity
+
+The tools above withhold a component; the entity, its position and its sprite still arrive. To withhold entities altogether, use **visibility layers**. They suit a few whole groups of entities (ghosts, subfloor pipes, admin stealth: `VisibilityFlags`), not one-off secrets about single entities.
+
+- An entity's layer lives on `VisibilityComponent` and is changed with `VisibilitySystem.AddLayer`/`RemoveLayer`/`SetLayer` (server). A player is sent the entity only if their mask (all their viewers' eye masks combined) holds **every** bit of its layer, and children inherit their parent's bits. PVS force-send overrides ignore masks, and with `net.pvs` off everything is sent.
+- A player's mask is collected by `GetVisMaskEvent`: add the bit in a handler (`GhostSystem.OnGhostVis`), and call `SharedEyeSystem.RefreshVisibilityMask` whenever the answer changes, including when the component granting it starts and shuts down (the engine never does; a shutting-down component is still found, so the handler checks `LifeStage`). Forgotten, the player keeps seeing, or not seeing, what they did before.
+- A new group needs a new bit in `VisibilityFlags` (an upstream file: mark it).
+- A client that was already sent the entity keeps a stale copy after it becomes hidden.
+- PVS is off in pooled test pairs, so nothing is hidden there: test with `CVars.NetPVS` on (skill `integration-testing`).
+
 ## Map saves: only `[DataField]`s persist
 
 A map save writes a component's `[DataField]`s and nothing else, so a `[ViewVariables]`-only or plain field comes back at its default: fine for caches, a silent bug for an owner, a charge or a timer. Mobs are never written to map saves by default, so mob data gets leeway, but keep it as serialisable as is reasonable.
@@ -107,7 +119,7 @@ A map save writes a component's `[DataField]`s and nothing else, so a `[ViewVari
 **`PrototypeSaveTest.UninitializedSaveTest`** spawns every map-savable prototype on an **uninitialised** map, saves each component and diffs it against the prototype; nothing else checks this. Run it after adding or changing a component or prototype:
 
 ```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'UninitializedSaveTest'"
 ```
 
 It fails with `modifies component on spawn: <Comp>. Modified yaml: ...`. Fixes:

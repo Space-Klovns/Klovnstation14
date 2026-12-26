@@ -133,7 +133,7 @@ namespace Content.Client.GameTicking.Managers
 
         private void LobbyInfo(TickerLobbyInfoEvent message)
         {
-            ServerInfoBlob = message.TextBlob;
+            ServerInfoBlob = message.KsInfo?.Format(Loc) ?? message.TextBlob /* KS14: formatted in the client's culture */;
 
             InfoBlobUpdated?.Invoke();
         }

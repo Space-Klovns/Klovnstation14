@@ -125,7 +125,7 @@ public sealed partial class KsCrewVehicleTurretSystem : EntitySystem
                 localUid != null && localSelectedUid != uid)
                 continue;
 
-            var delta = Angle.ShortestDistance(transformComponent.LocalRotation, aimComponent.TargetAngle).Theta;
+            var delta = RemainingTurn(uid, transformComponent.LocalRotation, aimComponent.TargetAngle);
             var step = turretComponent.TraverseRate.Theta * frameTime;
             if (Math.Abs(delta) <= step)
             {
@@ -139,6 +139,22 @@ public sealed partial class KsCrewVehicleTurretSystem : EntitySystem
 
             _transformSystem.SetLocalRotation(uid, transformComponent.LocalRotation + new Angle(Math.Sign(delta) * step), transformComponent);
         }
+    }
+
+    /// <summary>
+    ///     How far, and which way, a turret has still to turn, in radians. The short way, unless its fire arc leaves a gap
+    ///         it can't point into: then the way that stays inside the arc, which is measured from rest and so never
+    ///         crosses the back of it.
+    /// </summary>
+    private double RemainingTurn(EntityUid turretUid, Angle current, Angle target)
+    {
+        if (!_weaponQuery.TryComp(turretUid, out var weaponComponent) ||
+            weaponComponent.FireArc is not { } fireArc ||
+            fireArc.Theta >= Math.Tau)
+            return Angle.ShortestDistance(current, target).Theta;
+
+        var rest = _mountSystem.GetRestRotation((turretUid, weaponComponent));
+        return Angle.ShortestDistance(rest, target).Theta - Angle.ShortestDistance(rest, current).Theta;
     }
 
     /// <summary>

@@ -366,6 +366,8 @@ public sealed partial class KsRaidResponseSystem
             if (squad.Members.Count == 0)
                 continue;
 
+            // Left to find each other, one that walks out of the others' sight first would found a squad of its own.
+            _npcSquadSystem.FormSquad(squad.Members);
             stateComponent.Squads.Add(squad);
             members += squad.Members.Count;
         }

@@ -22,6 +22,7 @@ public sealed class KsRadiatorFluidTests : GameTest
 {
     private static readonly ProtoId<ReagentPrototype> AmmoniaReagent = "Ammonia";
     private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
+    private static readonly ProtoId<ReagentPrototype> EthanolReagent = "Ethanol";
     private static readonly EntProtoId RadiatorPrototype = "HeatExchanger";
 
     private const float DeltaTime = 0.5f;
@@ -200,6 +201,48 @@ public sealed class KsRadiatorFluidTests : GameTest
                 //      little more.
                 Assert.That(ladenMoved, Is.GreaterThanOrEqualTo(0.95f * dryMoved), "Liquid in the net choked the radiator's gas flow.");
                 Assert.That(laden.Outlet.Fluid?.LiquidUnits ?? 0f, Is.GreaterThan(0f), "The gas didn't sweep any liquid along.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A flow worked out from pressures moves the same moles whether gas or unlinked vapor makes the pressure.
+    /// </summary>
+    [Test]
+    public async Task RadiatorMovesAsMuchOfAVaporLadenNetAsOfADryOne()
+    {
+        var server = Pair.Server;
+        var dry = await SpawnRadiator();
+        var laden = await SpawnRadiator();
+
+        await server.WaitAssertion(() =>
+        {
+            // Hot enough that none of the vapor condenses, with the tiles as hot, so no heat moves either.
+            const float temperature = 600f;
+            foreach (var radiator in new[] { dry, laden })
+            {
+                Fill(radiator.Inlet, Gas.Nitrogen, 3f * Atmospherics.OneAtmosphere, temperature);
+                Fill(radiator.Outlet, Gas.Nitrogen, Atmospherics.OneAtmosphere, temperature);
+                radiator.Tile.Temperature = temperature;
+            }
+
+            // Nine tenths of the inlet's nitrogen becomes ethanol vapor, at the same pressure.
+            var vaporMoles = 0.9f * laden.Inlet.TotalMoles;
+            laden.Inlet.AdjustMoles(Gas.Nitrogen, -vaporMoles);
+            laden.Inlet.Fluid = new KsFluidMixture();
+            laden.Inlet.Fluid.SetAmount(new KsFluidReagentKey(EthanolReagent, null), new KsFluidAmount(0f, 0f, vaporMoles));
+            var before = dry.Outlet.KsGasAndVaporMoles;
+            Assert.That(laden.Inlet.Pressure, Is.EqualTo(dry.Inlet.Pressure).Within(0.01f).Percent);
+
+            Update(server.EntMan, dry.Uid);
+            Update(server.EntMan, laden.Uid);
+
+            var dryMoved = dry.Outlet.KsGasAndVaporMoles - before;
+            var ladenMoved = laden.Outlet.KsGasAndVaporMoles - before;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dryMoved, Is.GreaterThan(0f), "The dry radiator moved no gas.");
+                Assert.That(ladenMoved, Is.EqualTo(dryMoved).Within(1f).Percent, "The radiator didn't count vapor as part of what flows.");
             }
         });
     }

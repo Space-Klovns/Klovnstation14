@@ -1,0 +1,50 @@
+# The short end pieces of a straight railing: one post, at either end of its run.
+- type: entity
+  parent: RailingCornerSmall
+  id: KsRailingEnd
+  suffix: End
+  components:
+  - type: Sprite
+    layers:
+    - state: end
+      map: ["railing"] # don't change this; see DirectionalSpriteManipulationComponent on BaseRailing
+  - type: Icon
+    state: end
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,-0.36,-0.36"
+        density: 1000
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: Construction
+    node: ksRailingEnd
+
+- type: entity
+  parent: RailingCornerSmall
+  id: KsRailingEndFlip
+  suffix: End, flipped
+  components:
+  - type: Sprite
+    layers:
+    - state: end_flip
+      map: ["railing"] # don't change this; see DirectionalSpriteManipulationComponent on BaseRailing
+  - type: Icon
+    state: end_flip
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "0.36,-0.49,0.49,-0.36"
+        density: 1000
+        mask:
+        - TableMask
+        layer:
+        - TableLayer
+  - type: Construction
+    node: ksRailingEndFlip

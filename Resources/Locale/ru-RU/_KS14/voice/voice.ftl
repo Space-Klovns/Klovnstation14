@@ -12,14 +12,15 @@ cmd-vcmute-reason-completion = [reason]
 cmd-vcmute-success = Отключение звука { $player }.
 cmd-vcmutes-desc = Отображает список отключений звука в голосовом чате.
 cmd-vcmutes-entry = { $player }: { $length }, автор { $admin }: { $reason }
-cmd-vcmutes-entry-auto = { $player }: автоматически отключается звук при оскорбительном звуке. { $seconds }слева (vcunmute поднимает его)
+cmd-vcmutes-entry-auto = { $player }: голос отключён автоматически из-за слишком громкого звука, осталось { $seconds } с (vcunmute снимает запрет)
 cmd-vcmutes-help = vcmutes
 cmd-vcmutes-none = Ни у кого не отключен звук.
-cmd-vcunmute-desc = Отключает звук в голосовом чате игрока.
-cmd-vcunmute-help =
-    vcunmute <игрок>
-    Голосовой чат
-cmd-vcunmute-invalid-args = Ожидается ровно одно имя игрока.
+cmd-vcunmute-desc = Снимает с игрока запрет на голосовой чат.
+cmd-vcunmute-help = vcunmute <игрок или ID пользователя>
+    Игрок может быть не в сети.
+cmd-vcunmute-invalid-args = Ожидается ровно одно имя игрока или ID пользователя.
+cmd-vcunmute-no-player = Игрок с именем { $player } не заходил на сервер с момента его запуска.
+cmd-vcunmute-player-completion = <игрок или ID пользователя>
 cmd-vcunmute-not-muted = { $player } не имеет отключения звука.
 cmd-vcunmute-success = Голосовой звук включен { $player }.
 # Client command

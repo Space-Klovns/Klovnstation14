@@ -16,6 +16,7 @@ using Content.Server.Radio.EntitySystems;
 using Content.Server.VendingMachines;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.GameTicking;
@@ -41,6 +42,10 @@ public sealed partial class PacketSystem : EntitySystem
     [Dependency] internal ChatSystem ChatSystem = default!;
     [Dependency] internal AmeControllerSystem AmeControllerSystem = default!;
     [Dependency] internal ChemMasterSystem ChemMasterSystem = default!;
+    [Dependency] internal GasPressurePumpSystem GasPressurePumpSystem = default!;
+    [Dependency] internal GasVolumePumpSystem GasVolumePumpSystem = default!;
+    [Dependency] internal NuclearReactorSystem NuclearReactorSystem = default!;
+    [Dependency] internal SharedSolutionContainerSystem SolutionContainerSystem = default!;
     [Dependency] internal RadioSystem RadioSystem = default!;
     [Dependency] internal UserInterfaceSystem UserInterfaceSystem = default!;
 
@@ -67,7 +72,10 @@ public sealed partial class PacketSystem : EntitySystem
 
         SubscribeLocalEvent<PacketExecutorComponent, SignalReceivedEvent>(OnExecutorSignal);
 
+        SubscribeLocalEvent<PacketExecutorComponent, ComponentShutdown>(OnExecutorShutdown);
+
         SubscribeLocalEvent<PacketNetworkComponent, MapInitEvent>(OnPacketInit);
+        SubscribeLocalEvent<PacketNetworkComponent, ComponentShutdown>(OnPacketShutdown);
 
         SubscribeLocalEvent<FrequenciesPaperComponent, MapInitEvent>(OnFrequencyPaperInit);
 
@@ -76,23 +84,23 @@ public sealed partial class PacketSystem : EntitySystem
     }
 
     /// <summary>
-    /// Processes system call queue, execution cooldowns and logging.
+    /// Processes system call queue and logging.
     /// </summary>
     /// <param name="frameTime"></param>
     public override void Update(float frameTime)
     {
         UpdateSystemCalls();
-        foreach (var (uid, _) in _executorEntities)
-        {
-            if (uid.Comp.CurrentCooldown > TimeSpan.Zero)
-                uid.Comp.CurrentCooldown -= TimeSpan.FromSeconds(frameTime);
 
-            if (uid.Comp.Log == string.Empty)
+        // Every executor, as a killed one has no engine but still logs that its script was stopped.
+        var executorQuery = EntityQueryEnumerator<PacketExecutorComponent>();
+        while (executorQuery.MoveNext(out var uid, out var executorComponent))
+        {
+            if (executorComponent.Log == string.Empty)
                 continue;
 
-            UserInterfaceSystem.ServerSendUiMessage(uid.Owner, ExecutorUiKey.Key, new LogExecutorMessage(uid.Comp.Log));
-            Logger.Info(uid.Comp.Log);
-            uid.Comp.Log = string.Empty;
+            UserInterfaceSystem.ServerSendUiMessage(uid, ExecutorUiKey.Key, new LogExecutorMessage(executorComponent.Log));
+            Logger.Info(executorComponent.Log);
+            executorComponent.Log = string.Empty;
         }
     }
 
@@ -147,10 +155,17 @@ public sealed partial class PacketSystem : EntitySystem
 
     private void OnWidgetButton(Entity<PacketExecutorComponent> ent, ref WidgetButtonClickedMessage ev)
     {
-        if (!TryFindWidgetElement<WidgetButton>(ent, ev.Button,  out var widget))
+        if (_gameTiming.CurTime < ent.Comp.NextWidgetButtonTime)
             return;
 
-        LoadVariables(ent, ev.Arguments);
+        if (!TryFindWidgetElement<WidgetButton>(ent, ev.Button, out var widget))
+            return;
+
+        ent.Comp.NextWidgetButtonTime = _gameTiming.CurTime + ent.Comp.WidgetButtonCooldown;
+
+        if (!TryLoadArguments(ent, ev.Arguments))
+            return;
+
         InvokeAction(widget.MethodName, ent);
     }
 
@@ -183,13 +198,21 @@ public sealed partial class PacketSystem : EntitySystem
         var maxMemory = ent.Comp.MemoryAllocation;
         var command = ent.Comp.Command;
 
+        // Scripts can still change a widget after showing it, so each is checked again.
+        var widgets = new List<Widget>();
+        foreach (var widget in ent.Comp.Widgets.Values)
+        {
+            if (TryCopyWidgetElement(ent.Comp, widget, out var copy))
+                widgets.Add(copy);
+        }
+
         UserInterfaceSystem.SetUiState(ent.Owner,
             ExecutorUiKey.Key,
             new ExecutorBoundUserInterfaceState(
                 maxStatements,
                 maxMemory,
                 command,
-                [.. ent.Comp.Widgets.Values]));
+                widgets.ToArray()));
     }
 
     private void OnRoundStart(RoundStartingEvent ev)
@@ -201,6 +224,18 @@ public sealed partial class PacketSystem : EntitySystem
     {
         SetupAddress(ent);
         ReloadFrequencies(ent);
+    }
+
+    private void OnPacketShutdown(Entity<PacketNetworkComponent> ent, ref ComponentShutdown ev)
+    {
+        // One that never got an address of its own still has the default, which another can have by chance.
+        if (_packetEntities.TryGetValue(ent.Comp.Address, out var addressed) && addressed.Owner == ent.Owner)
+            _packetEntities.Remove(ent.Comp.Address);
+    }
+
+    private void OnExecutorShutdown(Entity<PacketExecutorComponent> ent, ref ComponentShutdown ev)
+    {
+        Cancel(ent);
     }
 
     private void OnFrequencyPaperInit(Entity<FrequenciesPaperComponent> ent, ref MapInitEvent ev)
@@ -215,6 +250,13 @@ public sealed partial class PacketSystem : EntitySystem
 
     private void Dispose()
     {
+        // Scripts of the old round must not act on the next one.
+        foreach (var cts in _engineCts.Values)
+        {
+            cts.Cancel();
+        }
+
+        _callQueue.Clear();
         _packetEntities.Clear();
         _executorEntities.Clear();
         _methods.Clear();

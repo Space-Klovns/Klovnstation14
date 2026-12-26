@@ -76,6 +76,25 @@ public sealed class KsStainCleaningTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A source at the entity's very centre has no direction, which normalized to NaN and was networked.
+    /// </summary>
+    [Test]
+    public async Task ASourceAtTheEntitysCentreStainsItsCentre()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var coordinates = new EntityCoordinates(testMap.Grid, 0.5f, 0.5f);
+            var uid = SEntMan.SpawnAtPosition(_stainable, coordinates);
+            SEntMan.System<StainSystem>().ApplyStain(uid, coordinates, Color.Red);
+
+            var stains = SEntMan.GetComponent<StainedComponent>(uid).Stains;
+            Assert.That(stains, Has.Count.EqualTo(1), "precondition: stained");
+            Assert.That(stains[0].Offset, Is.EqualTo(Vector2.Zero));
+        });
+    }
+
     [Test]
     public async Task OtherReagentsLeaveStainsAlone()
     {

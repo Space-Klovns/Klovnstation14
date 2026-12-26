@@ -126,8 +126,8 @@ public sealed class KsRaidExtraInsertionTest : GameTest
             theme,
             new System.Random(seed),
             out _,
-            core: KsRaidLayoutSystem.FlattenCore(dungeons),
-            sectors: KsRaidLayoutSystem.FlattenSectors(dungeons),
+            core: KsDungeonCore.Flatten(dungeons),
+            sectors: KsDungeonSectors.Flatten(dungeons),
             extraInsertionRandom: new System.Random(seed + 1));
 
         return built ? raidMapComponent : null;

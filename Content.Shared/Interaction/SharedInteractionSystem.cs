@@ -93,7 +93,6 @@ namespace Content.Shared.Interaction
         // KS14 Start
         [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _ksPlanetWrap = default!;
         [Dependency] private EntityQuery<Content.Shared._KS14.Planet.KsPlanetSeamProxyComponent> _ksProxyQuery = default!;
-        private readonly List<(System.Numerics.Vector2 Start, System.Numerics.Vector2 End)> _ksWrapPieces = new();
         // KS14 End
 
         /// <summary>
@@ -639,15 +638,17 @@ namespace Content.Shared.Interaction
             out float distance)
         {
             distance = 0f;
-            _ksPlanetWrap.SplitAcross(mapId, from, from + translation, _ksWrapPieces);
-            Func<EntityUid, bool> ignored = _ksWrapPieces.Count > 1
+            // Its own list, not one kept by the system: the engine checks the range of open windows on several threads.
+            var wrapPieces = new List<(System.Numerics.Vector2 Start, System.Numerics.Vector2 End)>(1);
+            _ksPlanetWrap.SplitAcross(mapId, from, from + translation, wrapPieces);
+            Func<EntityUid, bool> ignored = wrapPieces.Count > 1
                 ? e => _ksProxyQuery.HasComp(e) || predicate(e)
                 : predicate.Invoke;
             var travelled = 0f;
 
-            for (var i = 0; i < _ksWrapPieces.Count; i++)
+            for (var i = 0; i < wrapPieces.Count; i++)
             {
-                var (start, end) = _ksWrapPieces[i];
+                var (start, end) = wrapPieces[i];
                 var length = (end - start).Length();
 
                 if (length <= 0f)

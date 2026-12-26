@@ -208,4 +208,50 @@ public sealed class KsZLevelStackTest : KsZLevelTestBase
                 "something above the viewer is nearer the camera, so it has to render larger");
         }));
     }
+
+    /// <summary>
+    ///     A z-level moved from one stack to another ends up in the new one whatever order the states of the z-levels
+    ///         involved are applied in.
+    /// </summary>
+    [Test]
+    public async Task TestStatesOfAMovedLevelApplyInAnyOrder()
+    {
+        var server = Pair.Server;
+        var entManager = server.EntMan;
+
+        await server.WaitAssertion(() =>
+        {
+            var mapSystem = entManager.System<SharedMapSystem>();
+            var zLevelSystem = entManager.System<KsZLevelSystem>();
+            var levels = new EntityUid[4];
+            for (var i = 0; i < levels.Length; i++)
+            {
+                levels[i] = mapSystem.CreateMap(out _);
+                entManager.EnsureComponent<KsZLevelComponent>(levels[i]);
+            }
+
+            var (bottom, moved, top, target) = (levels[0], levels[1], levels[2], levels[3]);
+            zLevelSystem.AddZLevelDirectlyAbove(bottom, moved);
+            zLevelSystem.AddZLevelDirectlyAbove(moved, top);
+
+            // As a client gets the move of one from the first three onto the fourth: its new stack first, the old last.
+            ApplyStack(target, target, moved);
+            ApplyStack(moved, target, moved);
+            ApplyStack(top, bottom, top);
+            ApplyStack(bottom, bottom, top);
+
+            Assert.That(entManager.GetComponent<KsZLevelComponent>(moved).AssociatedStack,
+                Is.SameAs(entManager.GetComponent<KsZLevelComponent>(target).AssociatedStack),
+                "the old stack's state threw the moved z-level out of its new one");
+            Assert.That(zLevelSystem.AreInSameStack(bottom, moved), Is.False, "it should have left the old stack");
+            Assert.That(zLevelSystem.AreInSameStack(bottom, top), Is.True, "the z-levels it left should still be together");
+        });
+
+        void ApplyStack(EntityUid uid, params EntityUid[] stack)
+        {
+            var state = new KsZLevelComponentState(stack.Select(member => entManager.GetNetEntity(member)).ToArray(), 1f);
+            var ev = new Robust.Shared.GameStates.ComponentHandleState(state, null);
+            entManager.EventBus.RaiseComponentEvent(uid, entManager.GetComponent<KsZLevelComponent>(uid), ref ev);
+        }
+    }
 }

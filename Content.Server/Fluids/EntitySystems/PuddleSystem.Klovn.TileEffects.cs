@@ -49,6 +49,17 @@ public sealed partial class PuddleSystem
         entity.Comp.LastTileEffectUpdate = _gameTiming.CurTime;
     }
 
+    /// <summary>
+    ///     The scheduled pass skips a puddle without tile effects, so its last update may be as old as the puddle is. When
+    ///         it gets some, its updates cover the time from then on.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnTileEffectPuddleStartup(Entity<TileEffectPuddleComponent> entity, ref ComponentStartup args)
+    {
+        if (_puddleQuery.TryComp(entity, out var puddleComponent))
+            puddleComponent.LastTileEffectUpdate = _gameTiming.CurTime;
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);

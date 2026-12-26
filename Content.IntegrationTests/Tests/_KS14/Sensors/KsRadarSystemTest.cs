@@ -325,7 +325,7 @@ public sealed class KsRadarSystemTest : GameTest
                 var radarSource = pool.Contacts[gridHot.Owner].Sources.Values
                     .First(s => s.Type == KsSensorType.Radar);
                 Assert.That(radarSource.Intel, Is.Not.Null, "the radar detection carried no intel");
-                Assert.That(radarSource.Intel!["KsIntelRcs"], Is.EqualTo("100"),
+                Assert.That(radarSource.Intel!["KsIntelRcs"].Value, Is.EqualTo(100f),
                     "the RCS readout must be the grid's numeric radar cross-section");
             });
         });
@@ -575,7 +575,7 @@ public sealed class KsRadarSystemTest : GameTest
                 Assert.That(elintSource.Quality, Is.EqualTo(KsPositionQuality.Bearing),
                     "the shipped ELINT resolves a bearing, not a fix");
                 Assert.That(elintSource.Intel, Is.Not.Null, "the ELINT return carried no intel");
-                Assert.That(elintSource.Intel!["KsIntelEmitterRange"], Is.EqualTo("100m"),
+                Assert.That(elintSource.Intel!["KsIntelEmitterRange"].Value, Is.EqualTo(100f),
                     "ELINT reports the emitting radar's own detection range");
             });
         });

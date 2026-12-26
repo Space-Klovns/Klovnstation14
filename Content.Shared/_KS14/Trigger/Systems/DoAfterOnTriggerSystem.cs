@@ -34,7 +34,7 @@ public sealed partial class DoAfterOnTriggerSystem : EntitySystem
         {
             if (args.User is { } userUid &&
                 entity.Comp.DuplicatePopupLoc is { } duplicatePopupLoc)
-                _popupSystem.PopupClient(KsPopupMessage.Create(duplicatePopupLoc), userUid, userUid);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(duplicatePopupLoc), userUid, userUid);
 
             return;
         }
@@ -46,7 +46,7 @@ public sealed partial class DoAfterOnTriggerSystem : EntitySystem
                 entity.Comp.CooldownPopupLoc is { } cooldownPopupLoc)
             {
                 var timeLeftSeconds = (float)(entity.Comp.NextAllowedTime - curTime).TotalSeconds;
-                _popupSystem.PopupClient(KsPopupMessage.Create(cooldownPopupLoc, ("time", $"{timeLeftSeconds:0.#}")), userUid, userUid);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(cooldownPopupLoc, ("time", $"{timeLeftSeconds:0.#}")), userUid, userUid);
             }
 
             return;

@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.HTN;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
@@ -70,6 +71,7 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
         var doorSystem = entManager.System<NpcDoorSystem>();
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
         var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var gameTiming = Server.ResolveDependency<IGameTiming>();
         var map = await Pair.CreateTestMap();
         var mobs = new List<EntityUid>();
@@ -77,9 +79,12 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
 
         // The hostile, beyond the wall, seen from the door through the window beside it: far enough not to cut the breach short, or right by it.
         //      SeenByBreacher sits at y 5 so the line from either spawn tile crosses the middle of the y 1-4 window, not its edge.
+        //      Close starts out of sight and steps up to the window once the breach is under way (closeTile): a breacher who
+        //      already sees a hostile that near doesn't start one, and then there is nothing to cut short.
+        var closeTile = new Vector2i(1, 2);
         var hostileTile = scene switch
         {
-            FightScene.Close => new Vector2i(1, 2),
+            FightScene.Close => new Vector2i(8, -6),
             FightScene.SeenBySquadmate => new Vector2i(4, -6),
             FightScene.SeenByBreacher => new Vector2i(2, 5),
             _ => new Vector2i(2, 6),
@@ -193,9 +198,9 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
                 {
                     // The squad's orders, as its tactics would give them, given again as they would be.
                     tacticsSystem.UpdatesPaused = true;
-                    tacticsSystem.IssueOrder(breacherUid, NpcOrderKind.Breach, new EntityCoordinates(gridUid, new Vector2(-0.5f, 0.5f)),
+                    orderSystem.IssueOrder(breacherUid, NpcOrderKind.Breach, new EntityCoordinates(gridUid, new Vector2(-0.5f, 0.5f)),
                         targetUid: doorUid, toolUid: toolUid);
-                    tacticsSystem.IssueOrder(stagerUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, stagerSpot),
+                    orderSystem.IssueOrder(stagerUid, NpcOrderKind.Stage, new EntityCoordinates(gridUid, stagerSpot),
                         targetUid: doorUid);
 
                     if (scene == FightScene.Lost)
@@ -225,6 +230,12 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
                 {
                     breaches++;
                     log.Append($"[t{tick} breach]");
+
+                    if (hostileClose && breaches == 1)
+                    {
+                        entManager.System<SharedTransformSystem>().SetCoordinates(hostileUid,
+                            new EntityCoordinates(gridUid, closeTile + new Vector2(0.5f, 0.5f)));
+                    }
                 }
                 else if (!breaching && wasBreaching)
                 {
@@ -265,6 +276,8 @@ public sealed class KsNpcBreachUnderFireTest : GameTest
 
         if (hostileClose)
         {
+            Assert.That(breaches, Is.GreaterThanOrEqualTo(1), $"the test needs the breach to start before the hostile shows up, door {doorState}: {log}");
+
             // Cut short by the fight, as it may be, but never flipping back and forth: each restart waits.
             Assert.That(interruptions, Is.GreaterThanOrEqualTo(1), $"a hostile this close should cut the breach short, door {doorState}: {log}");
             Assert.That(breaches, Is.LessThanOrEqualTo(3), $"breach restarted {breaches} times, door {doorState}: {log}");

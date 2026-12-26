@@ -8,7 +8,6 @@ using Content.Shared.Interaction;
 using Content.Shared.Popups;
 using Content.Shared.Power;
 using Robust.Shared.Network;
-using Robust.Shared.Player;
 
 namespace Content.Shared._KS14.FieldGenerator;
 
@@ -84,7 +83,9 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
 
         if (entity.Comp.Enabled)
         {
-            if (TryUpdateAnchoredPosition(entity, Transform(entity)))
+            // The fields and the tile cache they are found by are the server's. A client's would be entities nothing
+            //     deletes.
+            if (_netManager.IsServer && TryUpdateAnchoredPosition(entity, Transform(entity)))
                 GenerateFields(entity);
         }
         else if (entity.Comp.LinkedGeneratorUid is { })
@@ -92,12 +93,10 @@ public sealed partial class KsFieldGeneratorSystem : EntitySystem
             UnlinkAndClearFields(entity);
         }
 
-        _popupSystem.PopupPredicted(
+        _popupSystem.PopupEntity(
             KsPopupMessage.Create(entity.Comp.Enabled ? "ks-field-generator-enabled" : "ks-field-generator-disabled"),
             entity.Owner,
-            user,
-            Filter.Empty(),
-            true
+            user
         );
     }
 

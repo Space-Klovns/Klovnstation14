@@ -84,9 +84,13 @@ namespace Content.Client.Administration.UI.SetOutfit
         private void PopulateByFilter(string filter)
         {
             OutfitList.Clear();
+            // KS14 start: clearing the list doesn't deselect
+            _selectedOutfit = null;
+            ConfirmButton.Disabled = true;
+            // KS14 end
             foreach (var gear in GetPrototypes())
             {
-                if (!string.IsNullOrEmpty(filter) &&
+                if (string.IsNullOrWhiteSpace(filter) || /* KS14: was !string.IsNullOrEmpty(filter) &&, which emptied the list */
                     gear.ID.ToLowerInvariant().Contains(filter.Trim().ToLowerInvariant()))
                 {
                     OutfitList.Add(GetItem(gear, OutfitList));

@@ -1,0 +1,13 @@
+ks-flood-scout-description = Scout the station through walls. Use Take root on a clear floor out of sight of the crew to begin the outbreak.
+ks-flood-ghost-role-combat-name = Lurching puppet
+ks-flood-ghost-role-combat-description = Fight for the hive with whatever your stolen hands can hold, and guard the skittering sacs.
+ks-flood-ghost-role-stalker-name = Wiry loper
+ks-flood-ghost-role-stalker-description = Run down stragglers and keep the crew from slipping away.
+ks-flood-ghost-role-vanguard-name = Lumbering bulwark
+ks-flood-ghost-role-vanguard-description = Lead the charge and soak up punishment meant for the rest of the hive.
+ks-flood-ghost-role-constructor-name = Flesh shaper
+ks-flood-ghost-role-constructor-description = Grow the nest and fortify it against the crew.
+ks-flood-ghost-role-carrier-name = Bloated bladder
+ks-flood-ghost-role-carrier-description = Waddle into the thick of the crew and burst into a swarm.
+ks-flood-ghost-role-overseer-name = Rooted mind
+ks-flood-ghost-role-overseer-description = Guide the hive from the safety of the nest.

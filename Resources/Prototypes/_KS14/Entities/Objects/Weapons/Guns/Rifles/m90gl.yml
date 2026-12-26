@@ -29,7 +29,6 @@
           tags:
           - KsAttachmentGrenadeLauncher
 
-# TODO KS14 LOC: russian locale for this
 - type: entity
   parent: WeaponRifleM90GrenadeLauncher
   id: KsWeaponRifleBfgAdmin

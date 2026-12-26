@@ -102,7 +102,8 @@ public static class KsTguiKnobMath
     /// </summary>
     public static float DragValue(float original, float drag, float step, float stepPixelSize, float min, float max)
     {
-        var value = MathF.Floor(original / step) * step + MathF.Truncate(drag / stepPixelSize) * step;
+        // The nudge is for a fractional step: in floats 1.3 / 0.1 is just under 13, and would floor a whole step down.
+        var value = MathF.Floor(original / step + 1e-3f) * step + MathF.Truncate(drag / stepPixelSize) * step;
         return Math.Clamp(value, min, MathF.Max(min, max));
     }
 

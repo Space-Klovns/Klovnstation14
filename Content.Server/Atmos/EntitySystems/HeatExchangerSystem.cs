@@ -70,9 +70,9 @@ public sealed partial class HeatExchangerSystem : EntitySystem
 
         GasMixture xfer;
         if (n > 0)
-            xfer = KsRemoveGasShare(inlet.Air, n); // KS14: inlet.Air.Remove(n) -> by the gas, sweeping liquid along
+            xfer = inlet.Air.KsRemoveGasShare(n); // KS14: inlet.Air.Remove(n) -> by the gas, sweeping liquid along
         else
-            xfer = KsRemoveGasShare(outlet.Air, -n); // KS14: outlet.Air.Remove(-n) -> by the gas, sweeping liquid along
+            xfer = outlet.Air.KsRemoveGasShare(-n); // KS14: outlet.Air.Remove(-n) -> by the gas, sweeping liquid along
 
         float CXfer = _atmosphereSystem.GetHeatCapacity(xfer, true);
         if (CXfer < Atmospherics.MinimumHeatCapacity)

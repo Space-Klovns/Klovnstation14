@@ -220,7 +220,12 @@ public abstract partial class SharedStationAiSystem : EntitySystem
 
         var targetTile = Maps.LocalToTile(targetXform.GridUid.Value, grid, targetXform.Coordinates);
 
-        args.InRange = _vision.IsAccessible((targetXform.GridUid.Value, broadphase, grid), targetTile);
+        // KS14 start: range checks run on several threads, and the vision system keeps scratch sets
+        lock (_vision)
+        {
+            args.InRange = _vision.IsAccessible((targetXform.GridUid.Value, broadphase, grid), targetTile);
+        }
+        // KS14 end
     }
 
 

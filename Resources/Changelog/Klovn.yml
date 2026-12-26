@@ -3783,3 +3783,293 @@ Entries:
         small shuttles you stand on.
   id: 314
   time: '2026-12-20T17:19:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The lobby's server info is now shown in the player's own language.
+    - type: Fix
+      message: Language names in character setup are translated into Russian.
+  id: 315
+  time: '2026-12-23T19:13:52.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: More guns, magazines and filled medkits at the extraction fence.
+    - type: Tweak
+      message: Extraction NT troopers and the Redacted fire in bursts at range.
+  id: 316
+  time: '2026-12-23T19:15:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Firing a rifle in one hand starts out steadier, but spreads quickly if
+        you hold the trigger.
+    - type: Add
+      message: >-
+        Added a setting to switch away from an empty underbarrel weapon when you
+        let go of the trigger.
+    - type: Fix
+      message: >-
+        The ammo counter shows the underbarrel weapon's ammo while it is
+        selected.
+  id: 317
+  time: '2026-12-25T00:39:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Text-to-speech no longer reads whispers and radio messages out to people
+        too far away to hear them.
+    - type: Fix
+      message: >-
+        Text-to-speech no longer talks over NPC lines that have their own
+        recording.
+    - type: Fix
+      message: >-
+        Admin music plays at the volume the admin set, can be heard by people
+        who join while it plays, and stops when you disconnect.
+  id: 318
+  time: '2026-12-25T00:42:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Mass drivers start in Auto mode, stop humming when they stop, need
+        power, and no longer throw backwards when crowded.
+    - type: Fix
+      message: The mass driver console shows the drivers' real settings.
+    - type: Fix
+      message: Portals on moving shuttles work for people drifting in space.
+    - type: Fix
+      message: >-
+        A revived mortar crewman no longer takes a mortar's side back from
+        whoever captured it.
+  id: 319
+  time: '2026-12-25T02:03:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed open windows sometimes closing, or staying open through a wall,
+        when many were open at once.
+  id: 320
+  time: '2026-12-25T09:35:02.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Lone operatives on planets no longer arrive inside walls or under
+        shuttles.
+    - type: Fix
+      message: >-
+        Open doors at the edge of a planet can be walked through from both
+        sides.
+    - type: Fix
+      message: >-
+        Creatures and plants on ice planets no longer appear right by plasma
+        rivers.
+  id: 321
+  time: '2026-12-25T09:35:42.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The field commander's uplink is sent again if it found nowhere to land.
+    - type: Fix
+      message: Field commander waves that find nowhere to arrive are refunded.
+    - type: Fix
+      message: Pausing the game no longer uses up the field commander respawn wait.
+    - type: Fix
+      message: Raid reinforcements still come when the raid is extended.
+    - type: Fix
+      message: >-
+        Elevators that are blown in half stop instead of destroying the other
+        half.
+    - type: Fix
+      message: Landing on another z-level is heard once, not twice.
+  id: 322
+  time: '2026-12-25T16:12:19.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Reconnecting no longer sometimes keeps the previous connection's game
+        world in memory.
+  id: 323
+  time: '2026-12-25T16:12:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Pneumatic hammers and other gas pistons now hurt and throw people
+        standing in their way, in the right direction even on a turned ship.
+    - type: Fix
+      message: >-
+        NPCs no longer walk into portals they don't mean to use, or get stuck
+        going back and forth through one.
+    - type: Fix
+      message: NPCs no longer dive into fire, explosions or holes.
+    - type: Fix
+      message: >-
+        NPCs no longer keep teammates off cover they aren't going to use, and no
+        longer stall when a teammate takes their spot first.
+  id: 324
+  time: '2026-12-25T17:33:00.0000000+00:00'
+- author: 305MISTERWORLDWIDE
+  changes:
+    - type: Add
+      message: >-
+        Added the Flood, a midround antagonist that spreads through neglected
+        bodies and builds a nest aboard the station.
+    - type: Add
+      message: Flood infectors can travel through the station's vents and pipes.
+  id: 325
+  time: '2026-12-25T18:38:11.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Ore receivers no longer lose small shares of ore, and start again by
+        themselves after a pause.
+    - type: Fix
+      message: Different emitters no longer share a label on linked sensor consoles.
+    - type: Fix
+      message: Sensor readouts and sensor names now follow your language.
+    - type: Fix
+      message: Very long ships flying alongside are now picked up by sensors.
+    - type: Fix
+      message: The fax LLM no longer gets stuck after one bad answer.
+  id: 326
+  time: '2026-12-25T19:07:28.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Special rooms on raid maps are no longer sometimes sealed off from the
+        rest of the map.
+  id: 327
+  time: '2026-12-25T23:39:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Whispers hidden from chat are no longer read aloud by text-to-speech.
+    - type: Fix
+      message: >-
+        Mass driver consoles no longer list the same driver twice, and idle mass
+        drivers draw their full idle power from the start.
+    - type: Fix
+      message: >-
+        A refused execution no longer stops you from executing anyone
+        afterwards.
+  id: 328
+  time: '2026-12-26T01:09:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Fixed a client crash when a shot of yours got stuck in something.
+    - type: Fix
+      message: Your own shots are no longer invisible to you after being reflected.
+    - type: Fix
+      message: Point-blank shots no longer fly on after hitting.
+    - type: Fix
+      message: >-
+        Chemical rounds fired together no longer add their chemicals to each
+        other's pellets.
+  id: 329
+  time: '2026-12-26T02:37:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Admins: Set Outfit now gives a job's full gear, including what belongs
+        in the bag.
+    - type: Fix
+      message: >-
+        Admins: Set Outfit no longer deletes what is inside a cursed bag, and no
+        longer renames the target.
+    - type: Tweak
+      message: >-
+        Admins: Set Outfit drops what the target is holding, and tells you what
+        it couldn't give them.
+  id: 330
+  time: '2026-12-26T04:15:14.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Voice through a vehicle's hull is kept in replays you record.
+    - type: Fix
+      message: The voice page says when signing in took too long instead of retrying.
+    - type: Tweak
+      message: >-
+        Admins: vcunmute works on players who have left, by name or user id, and
+        vcmutes lists names.
+  id: 331
+  time: '2026-12-26T05:16:18.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The server no longer sends players the invisible stand-ins it uses for
+        lag compensation.
+  id: 332
+  time: '2026-12-26T07:01:17.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: The Chemicals and Drinks guidebook pages open faster.
+  id: 333
+  time: '2026-12-26T07:02:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives that dive while running no longer end up off to the side of
+        where they meant to go.
+  id: 334
+  time: '2026-12-26T08:52:30.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Gas mixers, pumps, vents and phase separators no longer overfill pipes
+        that have liquid in them.
+    - type: Fix
+      message: Condensers no longer destroy small amounts of gas.
+    - type: Fix
+      message: >-
+        FPV drones can be linked to their controller again after a map is
+        loaded.
+    - type: Fix
+      message: The RCD's placement arrow now turns with the grid you're building on.
+    - type: Tweak
+      message: A mass driver now says why it refuses a second link.
+  id: 335
+  time: '2026-12-26T09:47:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed the client refusing to load because of "Field is not visible"
+        errors.
+  id: 336
+  time: '2026-12-26T11:03:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Your respawn timer now starts whenever you lose your body, even if you
+        were disconnected, and no longer runs on into a new character.
+    - type: Fix
+      message: >-
+        Being polymorphed or mind swapped into another living body no longer
+        starts your respawn timer.
+    - type: Fix
+      message: >-
+        Respawning to the lobby and then observing no longer leaves you unable
+        to respawn.
+    - type: Fix
+      message: >-
+        Getting your body back from a destroyed polymorph form no longer deletes
+        it.
+  id: 337
+  time: '2026-12-26T16:13:37.0000000+00:00'

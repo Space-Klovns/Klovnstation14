@@ -7,7 +7,7 @@ namespace Content.Shared._KS14.Mapping;
 public sealed partial class KsMappingFolderPrototype : IPrototype
 {
     [IdDataField] public string ID { get; private set; } = default!;
-    [DataField(required: true)] public string Name = default!;
+    [DataField(required: true)] public LocId Name;
     [DataField] public string? Parent;
     [DataField] public List<EntProtoId> Entities = [];
 }

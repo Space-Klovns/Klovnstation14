@@ -29,17 +29,20 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Links function to sink port.
+    /// Links function to sink port, replacing the one it had.
     /// </summary>
     /// <param name="port"></param>
     /// <param name="funName"></param>
     /// <param name="ent"></param>
     public void RegisterSignalMethod(ProtoId<SinkPortPrototype> port, string funName, Entity<PacketExecutorComponent> ent)
     {
-        var engine = EnsureEngine(ent);
+        // A killed script finishes what it is in the middle of, off the main thread. It must not make a new engine.
+        if (!_executorEntities.TryGetValue(ent, out var engine))
+            return;
+
         var value = engine.GetValue(funName);
 
-        ent.Comp.ListeningPorts.TryAdd(port, value);
+        ent.Comp.ListeningPorts[port] = value;
     }
 
     /// <summary>
@@ -53,7 +56,16 @@ public sealed partial class PacketSystem
             return;
 
         var engine = EnsureEngine(ent);
-        engine.Invoke(func);
+
+        // The sender still has other sinks to signal, so a failing script must not throw through it.
+        try
+        {
+            engine.Invoke(func);
+        }
+        catch (Exception e)
+        {
+            LogScriptError(ent, e);
+        }
     }
 
     private void InvokeAction(string func, Entity<PacketExecutorComponent> ent)

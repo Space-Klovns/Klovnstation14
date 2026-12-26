@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Lobby.UI;
 using Content.Client.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Chat.Widgets;
@@ -59,7 +60,7 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
     [Dependency] private IClyde _clyde = default!;
 
     private bool _textCursorShown;
-    private Vector2 _lastMousePosition = new(float.NaN, float.NaN);
+    private ScreenCoordinates _lastMousePosition;
     private Control? _lastCursorOwner;
 
     private Action? _applyQueuedTextCursor;
@@ -167,7 +168,7 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
         if (!Enabled)
             return false;
 
-        var hit = FindTextAt(position.Position);
+        var hit = FindTextAt(position);
         if (hit == null || !IsSelectable(hit))
         {
             _lastDownTarget = null;
@@ -269,7 +270,7 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
             _dragging = false;
         }
 
-        var mousePosition = _inputManager.MouseScreenPosition.Position;
+        var mousePosition = _inputManager.MouseScreenPosition;
         var cursorOwner = UIManager.ControlFocused ?? UIManager.CurrentlyHovered;
         if (mousePosition != _lastMousePosition || cursorOwner != _lastCursorOwner || _textCursorShown && !Enabled)
         {
@@ -299,8 +300,8 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
             return;
         }
 
-        if (_dragging && leftDown)
-            DragTo(_inputManager.MouseScreenPosition.Position);
+        if (_dragging && leftDown && mousePosition.Window == WindowId.Main)
+            DragTo(mousePosition.Position);
 
         UpdateCopyKey();
         UpdateHighlight();
@@ -317,7 +318,7 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
     ///         the mouse when it leaves. Text ignores the mouse, so the engine never asks it for a cursor: it takes the cursor
     ///         of the hovered control (or the one holding the mouse) when that one changes, and again on every mouse press and release.
     /// </summary>
-    public void UpdateCursor(Vector2 screenPosition)
+    public void UpdateCursor(ScreenCoordinates screenPosition)
     {
         var cursorOwner = UIManager.ControlFocused ?? UIManager.CurrentlyHovered;
         _lastCursorOwner = cursorOwner;
@@ -445,9 +446,10 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
     ///     What the engine's hit test finds under a point, except that a <c>Label</c> or <c>RichTextLabel</c> counts as a hit
     ///         though it ignores the mouse. Walks the same way, topmost first, so a control in front of the text still wins.
     /// </summary>
-    private Control? FindTextAt(Vector2 position)
+    private Control? FindTextAt(ScreenCoordinates position)
     {
-        return FindTextAt(UIManager.RootControl, position);
+        // Another OS window has positions and controls of its own.
+        return position.Window == WindowId.Main ? FindTextAt(UIManager.RootControl, position.Position) : null;
     }
 
     private static Control? FindTextAt(Control control, Vector2 position)
@@ -497,7 +499,7 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
         for (var ancestor = control; ancestor != null; ancestor = ancestor.Parent)
         {
             // Button text is not selectable, nor is anything that takes the mouse itself.
-            if (ancestor is BaseButton or LineEdit or TextEdit or Slider or ScrollBar)
+            if (ancestor is BaseButton or LineEdit or TextEdit or Slider or ScrollBar or IKsTguiTakesMouse)
                 return false;
 
             // A drag on the title bar moves the window.
@@ -524,73 +526,6 @@ public sealed partial class KsTguiTextSelectionUIController : UIController
     }
 
     // Layout.
-
-    /// <summary>
-    ///     Makes the document if there is none, or if the control's text or size has changed since.
-    /// </summary>
-    private bool Refresh()
-    {
-        if (_target == null)
-            return false;
-
-        if (_document != null && ComputeKey(_target) == _key)
-            return true;
-
-        // A message list moves under a selection as lines arrive and the oldest go; keep the selection on the same lines.
-        var oldDocument = _document;
-        var oldTexts = _entryTexts;
-        var oldAnchor = _anchor;
-        var oldCaret = _caret;
-
-        if (!Rebuild())
-            return false;
-
-        if (oldDocument == null || (oldAnchor == oldCaret))
-            return true;
-
-        if (_target is OutputPanel && oldTexts != null && _entryTexts != null)
-        {
-            var shift = FindShift(oldTexts, _entryTexts);
-            if (shift < 0)
-                return false;
-
-            _anchor = Remap(oldDocument, _document!, oldAnchor, shift);
-            _caret = Remap(oldDocument, _document!, oldCaret, shift);
-            return _anchor >= 0 && _caret >= 0;
-        }
-
-        // Anything else that changed is different text.
-        return false;
-    }
-
-    private static int FindShift(string[] oldTexts, string[] newTexts)
-    {
-        if (oldTexts.Length == 0)
-            return -1;
-
-        for (var shift = 0; shift + oldTexts.Length <= newTexts.Length; shift++)
-        {
-            if (newTexts[shift] == oldTexts[0] && newTexts[shift + oldTexts.Length - 1] == oldTexts[^1])
-                return shift;
-        }
-
-        return -1;
-    }
-
-    private static int Remap(KsTextDocument oldDocument, KsTextDocument newDocument, int caret, int shift)
-    {
-        for (var i = 0; i < oldDocument.Parts.Count; i++)
-        {
-            var part = oldDocument.Parts[i];
-            if (caret > part.FirstGlyph + part.Layout.Glyphs.Count)
-                continue;
-
-            var newPart = newDocument.Parts[i + shift];
-            return newPart.FirstGlyph + (caret - part.FirstGlyph);
-        }
-
-        return -1;
-    }
 
     private bool Rebuild()
     {
