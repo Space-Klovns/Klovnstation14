@@ -586,8 +586,10 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             FindShotBySpawnTick(args, impactCoordinates, out keptComponent, out gone);
 
             // The real shot is over, and nothing will ever say so of a server copy this client was never sent: a kept copy
-            //      that missed what that hit flew on.
-            if (keptComponent != null && !TryGetEntity(args.Projectile, out _))
+            //      that missed what that hit flew on. Not one only taken for being the nearest: its own server copy may be fine.
+            if (keptComponent != null &&
+                keptComponent.ShotOrdinal == args.ShotOrdinal &&
+                !TryGetEntity(args.Projectile, out _))
                 keptComponent.DeletionDeferred = true;
         }
 

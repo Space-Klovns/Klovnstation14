@@ -892,10 +892,11 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
 
     /// <summary>
     ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
-    ///         too, which may have missed what the server's hit. It once flew on until it was given up on.
+    ///         too, which may have missed what the server's hit. It once flew on until it was given up on. The hit of another
+    ///         shot of that tick (a pellet this client never fired) does not.
     /// </summary>
     [Test]
-    public async Task KeptBulletGoesWithAServerCopyThatNeverArrived()
+    public async Task KeptBulletGoesWithAServerCopyThatNeverArrived([Values] bool sameShot)
     {
         EntityUid keptUid = default;
         await Client.WaitPost(() =>
@@ -906,7 +907,9 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
 
         // The hit of a shot of the same tick, by a projectile this client was never told of.
         await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept copy is still about"));
-        var spawnTick = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).SpawnTick;
+        var keptComponent = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid);
+        var spawnTick = keptComponent.SpawnTick;
+        var shotOrdinal = keptComponent.ShotOrdinal + (sameShot ? 0 : 1);
         await Server.WaitPost(() =>
         {
             var projectileUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
@@ -917,6 +920,7 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
                 Coordinates = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates),
                 Prototype = _testEffect,
                 SpawnTick = spawnTick,
+                ShotOrdinal = shotOrdinal,
                 ToPredictingUser = true,
             }, ServerSession.Channel);
             SEntMan.DeleteEntity(projectileUid);
@@ -924,7 +928,8 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
         await RunTicks(5);
 
         await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the kept copy outlived the server's, which hit something at once"));
+            Assert.That(CEntMan.EntityExists(keptUid), Is.EqualTo(!sameShot),
+                sameShot ? "the kept copy outlived the server's, which hit something at once" : "the kept copy went with another shot's hit"));
     }
 
     /// <summary>
