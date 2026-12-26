@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Projectiles.Penetration;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -24,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.Projectiles;
 
 /// <summary>
 ///     A penetrating round hitting something that has no damage modifier set: the framework scales the round's damage to
-///         what the target needs to be penetrated (<c>PredictedProjectileSystem.CalculateMultiplier</c>), as it does
+///         what the target needs to be penetrated (<c>KsPenetrationMath.CalculateMultiplier</c>), as it does
 ///         through a modifier set. It once scaled it the wrong way round, so a round of 100 against a need of 250 dealt 40.
 /// </summary>
 [TestFixture]
@@ -155,13 +156,13 @@ public sealed class KsPenetrationUnmodifiedTargetTest : GameTest
             var modifierSet = new DamageModifierSet();
             modifierSet.Coefficients[StructuralDamage] = 0f;
 
-            var multiplier = SEntMan.System<PredictedProjectileSystem>().CalculateMultiplier(damage, modifierSet, required);
+            var multiplier = KsPenetrationMath.CalculateMultiplier(damage, modifierSet, required);
             var dealt = DamageSpecifier.ApplyModifierSet(damage * multiplier, modifierSet);
             Assert.That(dealt.GetTotal().Float(), Is.EqualTo(required).Within(0.1f), "the scaled round deals what was asked of it");
 
             // Immune to all of it: no multiplier gets anything through, and what comes back is still a number.
             modifierSet.Coefficients[PiercingDamage] = 0f;
-            Assert.That(SEntMan.System<PredictedProjectileSystem>().CalculateMultiplier(damage, modifierSet, required), Is.Zero,
+            Assert.That(KsPenetrationMath.CalculateMultiplier(damage, modifierSet, required), Is.Zero,
                 "against a target immune to all of it there is nothing to scale by");
         });
     }

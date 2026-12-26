@@ -21,8 +21,8 @@ using Robust.Shared.Physics.Systems; // KS14
 using Robust.Shared.Configuration; // KS14
 using Robust.Shared.Prototypes; // KS14
 using Content.Shared._KS14.CCVar; // KS14
+using Content.Shared._KS14.Projectiles.Penetration; // KS14
 using Content.Shared.Movement.Components; //KS14
-using System.Linq; //KS14
 using Content.Shared.Standing; // KS14
 
 namespace Content.Shared._Trauma.Projectiles;
@@ -244,10 +244,10 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
                 _prototypeManager.Resolve(damageable.DamageModifierSetId, out targetDamageModifiers);
             }
 
-            var multiplierValue = CalculateMultiplier(ev.Damage, targetDamageModifiers, damageRequired.Float());
-            var maxMultiplierValue = CalculateMultiplier(ev.Damage, targetDamageModifiers, comp.PenetrationThreshold.Float() - comp.PenetrationAmount.Float());
+            var multiplierValue = KsPenetrationMath.CalculateMultiplier(ev.Damage, targetDamageModifiers, damageRequired.Float());
+            var maxMultiplierValue = KsPenetrationMath.CalculateMultiplier(ev.Damage, targetDamageModifiers, comp.PenetrationThreshold.Float() - comp.PenetrationAmount.Float());
 
-            if (!IsFinite(multiplierValue) || !IsFinite(maxMultiplierValue))
+            if (!float.IsFinite(multiplierValue) || !float.IsFinite(maxMultiplierValue))
             {
                 multiplierValue = 0f;
                 maxMultiplierValue = 0f;
@@ -255,8 +255,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
             multiplier = multiplierValue;
             maxmultiplier = maxMultiplierValue;
-            var quantizedMultiplier = QuantizeMultiplier(multiplierValue);
-            var quantizedMaxMultiplier = QuantizeMultiplier(maxMultiplierValue);
+            var quantizedMultiplier = KsPenetrationMath.QuantizeMultiplier(multiplierValue);
+            var quantizedMaxMultiplier = KsPenetrationMath.QuantizeMultiplier(maxMultiplierValue);
             adjustedDamage = ev.Damage * FixedPoint2.Min(quantizedMultiplier, quantizedMaxMultiplier);
         }
         // KS14 - demonic penetrationcode end
@@ -392,162 +392,4 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         return true;
     }
-
-    // KS14 penetration demoncode start
-    /// <summary>
-    /// Calculates the multiplier needed to reach the requested effective damage.
-    /// This uses the same exact per-damage-type branch logic as the Python reference solver.
-    /// </summary>
-    private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-
-    public static FixedPoint2 QuantizeMultiplier(float multiplier)
-    {
-        if (!IsFinite(multiplier) || multiplier <= 0f)
-            return FixedPoint2.Zero;
-
-        return FixedPoint2.NewCeiling(multiplier);
-    }
-
-    public float CalculateMultiplier(
-        DamageSpecifier damage,
-        DamageModifierSet? modifierSet,
-        float requiredEffectiveDamage)
-    {
-        if (!IsFinite(requiredEffectiveDamage) || requiredEffectiveDamage <= 0f)
-            return 0f;
-
-        if (modifierSet == null)
-        {
-            var totalDamage = damage.GetTotal().Float();
-            return IsFinite(totalDamage) && totalDamage > 0f ? requiredEffectiveDamage / totalDamage : 0f; // KS14: totalDamage / requiredEffectiveDamage -> inverted, the multiplier that makes the damage equal the required amount
-        }
-
-        var typeData = new List<(float BaseDamage, float FlatReduction, float PercentileMultiplier, float ZeroThreshold, float SwitchThreshold)>();
-        var breakpoints = new HashSet<float> { 0f };
-
-        foreach (var (type, baseFp) in damage.DamageDict)
-        {
-            float baseDamage = baseFp.Float();
-            if (baseDamage <= 0f)
-                continue;
-
-            float flatReduction = 0f;
-            float percentileResistCoeff = 1f;
-
-            if (modifierSet != null)
-            {
-                modifierSet.FlatReductions.TryGetValue(type, out flatReduction);
-
-                // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
-                if (modifierSet.Coefficients.TryGetValue(type, out var coefficient))
-                    percentileResistCoeff = coefficient;
-            }
-
-            float flatPen = 0f;
-            float percentPen = 0f;
-
-            damage.FlatPenetration?.TryGetValue(type, out flatPen);
-            damage.PercentilePenetration?.TryGetValue(type, out percentPen);
-
-            if (!damage.DisableCrossInteraction)
-                flatReduction *= 1f - percentPen;
-
-            if (flatReduction > 0f)
-                flatReduction = Math.Max(0f, flatReduction - flatPen);
-            else
-                flatReduction -= flatPen;
-
-            float percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
-
-            float zeroThreshold = flatReduction > 0f ? flatReduction / baseDamage : 0f;
-            float switchThreshold = flatReduction > 0f && percentileMultiplier < 1f
-                ? flatReduction / (baseDamage * (1f - percentileMultiplier))
-                : float.PositiveInfinity;
-
-            breakpoints.Add(zeroThreshold);
-            if (switchThreshold != float.PositiveInfinity && switchThreshold > 0f)
-                breakpoints.Add(switchThreshold);
-
-            typeData.Add((baseDamage, flatReduction, percentileMultiplier, zeroThreshold, switchThreshold));
-        }
-
-        var sortedBreakpoints = breakpoints
-            .Where(x => x >= 0f && x != float.PositiveInfinity)
-            .OrderBy(x => x)
-            .ToList();
-
-        if (sortedBreakpoints.Count == 0)
-            return 0f;
-
-        float EvaluateTotalDamage(float multiplier)
-        {
-            if (!IsFinite(multiplier))
-                return float.NaN;
-
-            float totalDamage = 0f;
-            foreach (var (baseDamage, flatReduction, percentileMultiplier, _, _) in typeData)
-            {
-                float flatValue = Math.Max(0f, baseDamage * multiplier - flatReduction);
-                float percentileValue = baseDamage * multiplier * percentileMultiplier;
-                float contribution = Math.Min(flatValue, percentileValue);
-                if (!IsFinite(contribution))
-                    return float.NaN;
-
-                totalDamage += contribution;
-            }
-
-            return IsFinite(totalDamage) ? totalDamage : float.NaN;
-        }
-
-        float previousMultiplier = 0f;
-        float previousDamage = EvaluateTotalDamage(previousMultiplier);
-        if (!IsFinite(previousDamage))
-        {
-            return 0f;
-        }
-
-        foreach (var nextMultiplier in sortedBreakpoints)
-        {
-            if (nextMultiplier <= previousMultiplier)
-                continue;
-
-            float nextDamage = EvaluateTotalDamage(nextMultiplier);
-            if (!IsFinite(nextDamage))
-            {
-                break;
-            }
-
-            if (previousDamage >= requiredEffectiveDamage)
-                return previousMultiplier;
-
-            if (requiredEffectiveDamage <= nextDamage)
-            {
-                if (Math.Abs(nextDamage - previousDamage) < 1e-6f)
-                    return nextMultiplier;
-
-                var interpolatedMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (nextMultiplier - previousMultiplier) / (nextDamage - previousDamage);
-                return IsFinite(interpolatedMultiplier) ? interpolatedMultiplier : 0f;
-            }
-
-            previousMultiplier = nextMultiplier;
-            previousDamage = nextDamage;
-        }
-
-        if (previousDamage >= requiredEffectiveDamage)
-            return previousMultiplier;
-
-        float stepMultiplier = previousMultiplier + Math.Max(1f, requiredEffectiveDamage);
-        float stepDamage = EvaluateTotalDamage(stepMultiplier);
-        if (!IsFinite(stepDamage))
-        {
-            return 0f;
-        }
-
-        if (Math.Abs(stepDamage - previousDamage) < 1e-6f)
-            return previousMultiplier;
-
-        var finalMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (stepMultiplier - previousMultiplier) / (stepDamage - previousDamage);
-        return IsFinite(finalMultiplier) ? finalMultiplier : 0f;
-    }
-    //KS14 penetration demoncode end
 }
