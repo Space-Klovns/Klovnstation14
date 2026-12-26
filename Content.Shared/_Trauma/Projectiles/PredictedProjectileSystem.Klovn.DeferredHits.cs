@@ -21,13 +21,13 @@ public sealed partial class PredictedProjectileSystem
     /// <summary>
     ///     Keeps a hit for the next update if a state is being applied. The state reset raises collisions from a list of
     ///         contacts gathered beforehand, and a hit that destroys contacts (an embed) breaks the rest of it; and what is
-    ///         dirtied meanwhile is not put back by the next state, so the hit would never be undone. A kept copy is not
-    ///         put back by any state and defers its own deletion, so its hits are not kept.
+    ///         dirtied meanwhile is not put back by the next state, so the hit would never be undone. A client's kept copy
+    ///         of its shot embeds like any other, and changes what it embeds in, so it is no exception.
     /// </summary>
     /// <returns>Whether the hit was kept for later.</returns>
     private bool KsTryDeferHit(EntityUid projectileUid, EntityUid targetUid)
     {
-        if (!_timing.ApplyingState || _ksPredictedSpawnSystem.IsKeptLocally(projectileUid))
+        if (!_timing.ApplyingState)
             return false;
 
         _ksDeferredHits.Add((projectileUid, targetUid));

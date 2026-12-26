@@ -42,6 +42,8 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     private const string TestGun = "KsPredictedSpawnTestGun";
     private const string TestShotgun = "KsPredictedSpawnTestShotgun";
     private const string TestPellet = "KsPredictedSpawnTestPellet";
+    private const string TestDart = "KsPredictedSpawnTestDart";
+    private const string TestDartGun = "KsPredictedSpawnTestDartGun";
     private const string TestAutoGun = "KsPredictedSpawnTestAutoGun";
     private const string MobHuman = "MobHuman";
     private const string RealPistol = "WeaponPistolMk58"; // a magazine, a chambered round and an ejected casing
@@ -50,6 +52,7 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     private const string BulletImpactEffect = "BulletImpactEffect";
 
     private readonly EntProtoId _testEffect = TestEffect;
+    private readonly EntProtoId _testDart = TestDart;
     private readonly EntProtoId _testWall = TestWall;
     private readonly EntProtoId _testOverlapper = TestOverlapper;
     private static readonly EntProtoId WallSolid = "WallSolid";
@@ -118,6 +121,35 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     proto: BulletPistol
     count: 3
     spread: 30
+
+- type: entity
+  parent: BulletPistol
+  id: {TestDart}
+  components:
+  - type: PointLight
+    enabled: true
+  - type: EmbeddableProjectile
+  - type: Projectile
+    deleteOnCollide: false
+    damage:
+      types:
+        Piercing: 1
+
+- type: entity
+  parent: CartridgePistol
+  id: {TestDart}Cartridge
+  components:
+  - type: CartridgeAmmo
+    proto: {TestDart}
+
+- type: entity
+  parent: {TestGun}
+  id: {TestDartGun}
+  components:
+  - type: BasicEntityAmmoProvider
+    proto: {TestDart}Cartridge
+    capacity: 10
+    count: 10
 
 - type: entity
   parent: CartridgePistol
@@ -504,9 +536,11 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     ///
     ///     The offsets are where the bullet lies relative to the server's position. Further ahead, the predicted
     ///         player reaches it first, in an ordinary tick, and the hit never lands in the reset.
+    ///
+    ///     One that embeds destroys its contacts too, by going static, whatever becomes of it after.
     /// </summary>
     [Test]
-    public async Task KeptProjectileHitByTheStateReset([Values(-0.3f, -0.15f, 0f)] float offset)
+    public async Task KeptProjectileHitByTheStateReset([Values(-0.3f, -0.15f, 0f)] float offset, [Values] bool embeds)
     {
         // Far enough ahead of the server that the walking player's predicted and server positions are well apart.
         const int tickBias = 8;
@@ -534,7 +568,7 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         await Client.WaitPost(() =>
         {
             var bulletCoordinates = new MapCoordinates(serverPosition.Position + new Vector2(offset, 0f), serverPosition.MapId);
-            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, bulletCoordinates, user: CPlayer);
+            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(embeds ? _testDart : BulletPistol, bulletCoordinates, user: CPlayer);
         });
 
         // A tick at a time, so a failure names the tick it happened on.
@@ -551,7 +585,8 @@ public sealed class KsPredictedSpawnTest : InteractionTest
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.Deleted(keptUid), "the walking player never reached the kept bullet, so this proves nothing");
+            Assert.That(CEntMan.Deleted(keptUid) || CEntMan.TryGetComponent(keptUid, out EmbeddableProjectileComponent? embeddableComponent) && embeddableComponent.EmbeddedIntoUid == CPlayer,
+                "the walking player never reached the kept bullet, so this proves nothing");
         });
     }
 
