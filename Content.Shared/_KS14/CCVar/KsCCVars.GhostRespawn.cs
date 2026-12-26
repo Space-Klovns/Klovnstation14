@@ -14,9 +14,8 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.ghostrespawn.enabled", false, CVar.ARCHIVE | CVar.REPLICATED | CVar.SERVER);
 
     /// <summary>
-    ///     If false, then you your respawn timer may only start when your attached entity is
-    ///         sufficiently dead. Otherwise, this restriction is removed and your respawn timer will
-    ///         always start when you leave your body.
+    ///     If false, your respawn timer only starts when your body dies or is destroyed. If true, it also starts when
+    ///         you leave a living body for a ghost.
     /// </summary>
     [CVarControl(AdminFlags.Server)]
     public static readonly CVarDef<bool> GhostRespawnAlwaysStartTimer =
