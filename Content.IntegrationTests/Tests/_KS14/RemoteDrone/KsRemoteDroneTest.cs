@@ -1,5 +1,4 @@
 #nullable enable
-using Content.Shared.SurveillanceCamera.Components;
 using System.IO;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
@@ -9,6 +8,7 @@ using Content.Shared._KS14.RemoteDrone;
 using Content.Shared.DeviceLinking;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.PowerCell;
+using Content.Shared.SurveillanceCamera.Components;
 using NUnit.Framework;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
@@ -295,13 +295,23 @@ public sealed class KsRemoteDroneTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _triggerPort), Is.False, "precondition: refused");
-            Assert.That(SEntMan.GetComponent<DeviceLinkSourceComponent>(controllerUid).LinkedPorts, Is.Empty);
+            AssertNothingRemembered();
+
+            // As a device list or a network configurator links.
+            DeviceLink.SaveLinks(null, controllerUid, droneUid, [(_sourcePort, _triggerPort)]);
+            AssertNothingRemembered();
+
+            void AssertNothingRemembered()
+            {
+                Assert.That(SEntMan.GetComponent<DeviceLinkSourceComponent>(controllerUid).LinkedPorts, Is.Empty);
+                Assert.That(SEntMan.GetComponent<DeviceLinkSinkComponent>(droneUid).LinkedSources, Is.Empty, "the drone lists a controller it refused");
+            }
         });
     }
 
     /// <summary>
-    ///     A pilot who drops out of their body in flight is no error, though they no longer have a session to stop the
-    ///         picture for.
+    ///     A pilot who leaves their body in flight stops being sent the drone's surroundings, and is sent them again once
+    ///         back, as the body still has the monitor open. The flight ending without them is no error.
     /// </summary>
     [Test]
     public async Task PilotMayLeaveMidFlight()
@@ -314,7 +324,16 @@ public sealed class KsRemoteDroneTest : GameTest
             Assert.That(Fly(controllerUid, pilotUid), Is.True, "precondition: the drone flies");
             Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Does.Contain(pilotUid), "precondition: watched");
 
-            Server.PlayerMan.SetAttachedEntity(ServerSession!, null);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Contain(droneUid), "precondition: and sent its surroundings");
+
+            var otherBodyUid = SEntMan.SpawnEntity(_pilotPrototype, TestMap!.GridCoords);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, otherBodyUid);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Not.Contain(droneUid), "the pilot is still sent the drone's surroundings");
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, pilotUid);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Contain(droneUid), "the pilot came back to a monitor with no picture");
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, otherBodyUid);
             Land(controllerUid);
             Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Is.Empty, "the camera still counts them as watching");
         });
@@ -342,6 +361,23 @@ public sealed class KsRemoteDroneTest : GameTest
             DeviceLink.RemoveSinkFromSource(controllerUid, droneUid);
             Assert.That(Link(controllerUid, droneUid), Is.True, "the loaded drone doesn't link");
             AssertLinked(controllerUid, droneUid);
+        });
+    }
+
+    /// <summary>
+    ///     A controller saved while <see cref="FpvDroneControllerComponent"/> still was has one before it is linked.
+    /// </summary>
+    [Test]
+    public async Task ControllerWithAnOldSavesComponentCanBeLinked()
+    {
+        await Pair.CreateTestMap();
+        var controllerUid = await SpawnAsync(_controllerPrototype);
+        var droneUid = await SpawnAsync(_dronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.AddComponent<FpvDroneControllerComponent>(controllerUid);
+            Assert.That(Link(controllerUid, droneUid), Is.True, "the drone doesn't link");
+            Assert.That(SEntMan.GetComponent<FpvDroneControllerComponent>(controllerUid).HasSufficientCharge, Is.True, "the drone's charge isn't known");
         });
     }
 

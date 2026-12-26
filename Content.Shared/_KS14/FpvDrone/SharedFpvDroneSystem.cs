@@ -67,9 +67,10 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnFpvLinked(Entity<FpvDroneComponent> entity, ref RemoteDroneLinkedEvent args)
     {
-        var fpvControllerComponent = EntityManager.ComponentFactory.GetComponent<FpvDroneControllerComponent>();
+        // Maps saved before the component was left out of saves still have it.
+        var fpvControllerComponent = EnsureComp<FpvDroneControllerComponent>(args.ControllerEntity);
         fpvControllerComponent.HasSufficientCharge = _powerCellSystem.HasCharge(entity.Owner, ChargeThreshold);
-        AddComp(args.ControllerEntity, fpvControllerComponent);
+        Dirty(args.ControllerEntity.Owner, fpvControllerComponent);
     }
 
     [SubscribeLocalEvent]
