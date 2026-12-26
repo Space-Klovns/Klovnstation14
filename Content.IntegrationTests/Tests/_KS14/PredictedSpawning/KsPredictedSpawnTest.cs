@@ -893,7 +893,7 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
     /// <summary>
     ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
     ///         too, which may have missed what the server's hit. It once flew on until it was given up on. The hit of another
-    ///         shot of that tick (a pellet this client never fired) does not.
+    ///         shot of that tick (a pellet this client never fired) neither ends it nor takes the place of its own server copy.
     /// </summary>
     [Test]
     public async Task KeptBulletGoesWithAServerCopyThatNeverArrived([Values] bool sameShot)
@@ -930,6 +930,16 @@ public sealed partial class KsPredictedSpawnTest : InteractionTest
         await Client.WaitAssertion(() =>
             Assert.That(CEntMan.EntityExists(keptUid), Is.EqualTo(!sameShot),
                 sameShot ? "the kept copy outlived the server's, which hit something at once" : "the kept copy went with another shot's hit"));
+        if (sameShot)
+            return;
+
+        // The kept copy's own, late.
+        var serverUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+            serverUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(_testEffect, SpaceCoordinates(0f), user: SPlayer));
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+            Assert.That(keptComponent.ServerCopy, Is.EqualTo(ToClient(serverUid)), "after another shot's hit the kept copy was not matched to its own server copy"));
     }
 
     /// <summary>

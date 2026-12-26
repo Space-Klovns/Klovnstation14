@@ -103,10 +103,8 @@ public sealed partial class KsPredictedSpawnSystem
             FindShotBySpawnTick(args, impactCoordinates, out keptComponent, out gone);
 
             // The real shot is over, and nothing will ever say so of a server copy this client was never sent: a kept copy
-            //      that missed what that hit flew on. Not one only taken for being the nearest: its own server copy may be fine.
-            if (keptComponent != null &&
-                keptComponent.ShotOrdinal == args.ShotOrdinal &&
-                !TryGetEntity(args.Projectile, out _))
+            //      that missed what that hit flew on.
+            if (keptComponent != null && !TryGetEntity(args.Projectile, out _))
                 keptComponent.DeletionDeferred = true;
         }
 
@@ -161,8 +159,9 @@ public sealed partial class KsPredictedSpawnSystem
 
     /// <summary>
     ///     The unmatched shot, live or gone, of the prototype and spawn tick in <paramref name="args"/> that is counted the
-    ///         same (<see cref="KsPredictedSpawnComponent.ShotOrdinal"/>), or failing that the nearest. It is marked as
-    ///         matched, since its server copy is never coming.
+    ///         same (<see cref="KsPredictedSpawnComponent.ShotOrdinal"/>), or failing that the nearest of those gone. It is
+    ///         marked as matched, since its server copy is never coming. Never a live one counted otherwise: its own server
+    ///         copy is still to be matched to it.
     /// </summary>
     private void FindShotBySpawnTick(
         KsPredictedSpawnImpactEvent args,
@@ -172,27 +171,25 @@ public sealed partial class KsPredictedSpawnSystem
     {
         keptComponent = null;
         gone = null;
-        var bestDistance = float.PositiveInfinity;
 
+        // Either way it is now this server copy's shot, so another impact of the same tick and prototype (a shotgun's
+        //      next pellet) takes a different one.
         var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
-        while (keptEnumerator.MoveNext(out var keptUid, out var candidateComponent, out var metaDataComponent))
+        while (keptEnumerator.MoveNext(out var candidateComponent, out var metaDataComponent))
         {
             if (candidateComponent.ServerCopy != null ||
                 candidateComponent.ServerCopyNetEntity != null ||
                 candidateComponent.SpawnTick != args.SpawnTick ||
+                candidateComponent.ShotOrdinal != args.ShotOrdinal ||
                 metaDataComponent.EntityPrototype?.ID != args.Prototype)
                 continue;
 
-            var distance = candidateComponent.ShotOrdinal == args.ShotOrdinal
-                ? -1f
-                : DistanceOrMax(_transformSystem.GetMapCoordinates(keptUid), impactCoordinates);
-            if (distance >= bestDistance)
-                continue;
-
-            bestDistance = distance;
+            candidateComponent.ServerCopyNetEntity = args.Projectile;
             keptComponent = candidateComponent;
+            return;
         }
 
+        var bestDistance = float.PositiveInfinity;
         foreach (var candidate in _goneShots)
         {
             if (candidate.ServerCopyNetEntity != null ||
@@ -205,15 +202,10 @@ public sealed partial class KsPredictedSpawnSystem
                 continue;
 
             bestDistance = distance;
-            keptComponent = null;
             gone = candidate;
         }
 
-        // Either way it is now this server copy's shot, so another impact of the same tick and prototype (a shotgun's
-        //      next pellet) takes a different one.
         if (gone != null)
             gone.ServerCopyNetEntity = args.Projectile;
-        else if (keptComponent != null)
-            keptComponent.ServerCopyNetEntity = args.Projectile;
     }
 }
