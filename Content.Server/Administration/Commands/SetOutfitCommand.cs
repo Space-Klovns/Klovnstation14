@@ -58,11 +58,11 @@ namespace Content.Server.Administration.Commands
                 return;
             }
 
-            var unplaced = new List<EntityUid>(); // KS14
-            if (!_outfitSystem.SetOutfit(target.Value, args[1], unplaced: unplaced /* KS14: added arg */))
+            var placement = new Content.Shared._KS14.Station.KsGearPlacement(); // KS14
+            if (!_outfitSystem.SetOutfit(target.Value, args[1], placement: placement /* KS14: added arg */))
                 shell.WriteLine(Loc.GetString("cmd-setoutfit-invalid-outfit-id-error"));
 
-            _ksOutfitReportSystem.ReportUnplaced(shell, unplaced); // KS14: say what ended up on the floor
+            _ksOutfitReportSystem.Report(shell, placement); // KS14: say what the target did not get
         }
     }
 }

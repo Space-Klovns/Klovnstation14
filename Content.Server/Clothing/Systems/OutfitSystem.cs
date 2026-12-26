@@ -30,7 +30,7 @@ public sealed partial class OutfitSystem : EntitySystem
     /* [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!; */ // KS14: removed, unused
     /* [Dependency] private StorageSystem _storageSystem = default!; */ // KS14: removed, unused
 
-    public bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false, List<EntityUid>? unplaced = null /* KS14: added, collects what nothing could hold */)
+    public bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false, KsGearPlacement? placement = null /* KS14: added, collects where the gear went */)
     {
         if (!TryComp(target, out InventoryComponent? inventoryComponent))
             return false;
@@ -39,7 +39,7 @@ public sealed partial class OutfitSystem : EntitySystem
             return false;
 
         // KS14 start: strip everything first, then equip the way a spawn does (OutfitSystem.Klovn.Strip.cs)
-        var placement = new KsGearPlacement();
+        placement ??= new KsGearPlacement();
         StripOutfit((target, inventoryComponent));
         EquipOutfit(target, startingGear, placement);
 
@@ -56,7 +56,6 @@ public sealed partial class OutfitSystem : EntitySystem
             _transformSystem.DropNextTo(itemUid, target);
         }
 
-        unplaced?.AddRange(placement.Unplaced);
         return true;
     }
 

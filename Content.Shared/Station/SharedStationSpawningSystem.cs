@@ -111,6 +111,8 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
         if (startingGear == null)
             return;
 
+        KsCollectMissing(entity, startingGear, placement); // KS14
+
         var xform = _xformQuery.GetComponent(entity);
 
         if (InventorySystem.TryGetSlots(entity, out var slotDefinitions))

@@ -1,13 +1,14 @@
 using System.Linq;
 using Content.Server.Popups;
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Station;
 using Content.Shared.Popups;
 using Robust.Shared.Console;
 
 namespace Content.Server._KS14.Administration.Outfit;
 
 /// <summary>
-///     Tells whoever set an outfit which of its items nothing on the target could hold.
+///     Tells whoever set an outfit which of its items the target could not take.
 /// </summary>
 public sealed partial class KsOutfitReportSystem : EntitySystem
 {
@@ -16,9 +17,9 @@ public sealed partial class KsOutfitReportSystem : EntitySystem
     /// <summary>
     ///     A popup for a player, so that it follows their language, and a line of output on the server's console.
     /// </summary>
-    public void ReportUnplaced(IConsoleShell shell, IReadOnlyCollection<EntityUid> unplaced)
+    public void Report(IConsoleShell shell, KsGearPlacement placement)
     {
-        if (CreateMessage(unplaced) is not { } message)
+        if (CreateMessage(placement) is not { } message)
             return;
 
         if (shell.Player is { } player)
@@ -27,23 +28,37 @@ public sealed partial class KsOutfitReportSystem : EntitySystem
             shell.WriteLine(message.Format(EntityManager));
     }
 
-    /// <summary>
-    ///     Names each kind of item once, with its count. By prototype, since the admin may be too far away to know the entities.
-    /// </summary>
-    public KsPopupMessage? CreateMessage(IReadOnlyCollection<EntityUid> unplaced)
+    private KsPopupMessage? CreateMessage(KsGearPlacement placement)
     {
-        if (unplaced.Count == 0)
-            return null;
+        var parts = new List<KsPopupMessage>();
 
-        var items = unplaced
-            .Select(itemUid => Prototype(itemUid)?.ID)
-            .OfType<string>()
+        // By prototype, since the admin may be too far away to know the entities.
+        if (placement.Unplaced.Count > 0)
+            parts.Add(CreatePart("ks-outfit-unplaced", placement.Unplaced.Select(itemUid => Prototype(itemUid)?.ID).OfType<string>()));
+
+        if (placement.Missing.Count > 0)
+            parts.Add(CreatePart("ks-outfit-missing", placement.Missing.Select(prototypeId => prototypeId.Id)));
+
+        return parts.Count switch
+        {
+            0 => null,
+            1 => parts[0],
+            _ => KsPopupMessage.Create("ks-outfit-report", ("parts", new KsPopupMessageList(" ", parts.ToArray()))),
+        };
+    }
+
+    /// <summary>
+    ///     Names each kind of item once, with its count.
+    /// </summary>
+    private static KsPopupMessage CreatePart(LocId messageId, IEnumerable<string> prototypeIds)
+    {
+        var items = prototypeIds
             .GroupBy(prototypeId => prototypeId)
-            .Select(group => KsPopupMessage.Create("ks-outfit-unplaced-item",
+            .Select(group => KsPopupMessage.Create("ks-outfit-item",
                 ("item", new KsPopupPrototypeName(group.Key)),
                 ("count", group.Count())))
             .ToArray();
 
-        return KsPopupMessage.Create("ks-outfit-unplaced", ("items", new KsPopupMessageList(", ", items)));
+        return KsPopupMessage.Create(messageId, ("items", new KsPopupMessageList(", ", items)));
     }
 }

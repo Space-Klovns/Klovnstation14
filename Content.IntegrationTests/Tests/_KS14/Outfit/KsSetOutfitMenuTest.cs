@@ -131,7 +131,7 @@ public sealed class KsSetOutfitMenuTest : GameTest
         {
             var localizationManager = Client.ResolveDependency<ILocalizationManager>();
             var expected = localizationManager.GetString("ks-outfit-unplaced",
-                ("items", localizationManager.GetString("ks-outfit-unplaced-item", ("item", TrinketName), ("count", 2))));
+                ("items", localizationManager.GetString("ks-outfit-item", ("item", TrinketName), ("count", 2))));
             Assert.That(CEntMan.System<PopupSystem>().CursorLabels.Select(label => label.Text), Does.Contain(expected));
         });
     }

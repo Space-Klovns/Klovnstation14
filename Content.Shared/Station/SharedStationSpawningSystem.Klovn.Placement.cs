@@ -22,18 +22,36 @@ public abstract partial class SharedStationSpawningSystem
     }
 
     /// <summary>
+    ///     Notes the gear that the mob has no slot or hands for, which is never spawned.
+    /// </summary>
+    private void KsCollectMissing(EntityUid entity, IEquipmentLoadout startingGear, KsGearPlacement? placement)
+    {
+        if (placement == null)
+            return;
+
+        foreach (var (slotName, equipmentId) in startingGear.Equipment)
+        {
+            if (!string.IsNullOrEmpty(equipmentId) && !InventorySystem.HasSlot(entity, slotName))
+                placement.Missing.Add(equipmentId);
+        }
+
+        if (!_handsQuery.HasComp(entity))
+            placement.Missing.AddRange(startingGear.Inhand);
+    }
+
+    /// <summary>
     ///     Spawns the contents meant for a worn item that isn't a storage: into its item slots if it has them.
-    ///     With nothing to hold them they are left at the mob's feet, but only for a caller that asked to be told:
-    ///     a round-start spawn skips the contents of a bag that wasn't picked.
+    ///     With nothing to hold them they are left at the mob's feet. Only for a caller that asked to be told:
+    ///     a round-start spawn skips such contents.
     /// </summary>
     private void KsFillWithoutStorage(EntityUid entity, string slotName, List<EntProtoId> contents, KsGearPlacement? placement)
     {
+        if (placement == null)
+            return;
+
         ItemSlotsComponent? itemSlotsComponent = null;
         if (InventorySystem.TryGetSlotEntity(entity, slotName, out var containerUid))
             TryComp(containerUid, out itemSlotsComponent);
-
-        if (itemSlotsComponent == null && placement == null)
-            return;
 
         var coordinates = _xformSystem.GetMapCoordinates(entity);
         foreach (var content in contents)
@@ -45,7 +63,7 @@ public abstract partial class SharedStationSpawningSystem
                 continue;
             }
 
-            placement?.Unplaced.Add(itemUid);
+            placement.Unplaced.Add(itemUid);
         }
     }
 }

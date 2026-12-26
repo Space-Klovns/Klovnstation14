@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Clothing.Systems;
+using Content.Shared._KS14.Station;
 using Content.Shared.Access.Components;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction.Components;
 using Content.Shared.Inventory;
 using Content.Shared.PDA;
 using Content.Shared.Storage;
@@ -110,6 +113,56 @@ public sealed class KsSetOutfitTest : GameTest
     back:
     - KsOutfitTestTrinket
 
+- type: entity
+  parent: BaseItem
+  id: KsOutfitTestHolster
+  components:
+  - type: Clothing
+    slots: [ BELT ]
+  - type: ItemSlots
+    slots:
+      ksOutfitTestSlot: {}
+
+- type: startingGear
+  id: KsOutfitTestHolsterGear
+  storage:
+    belt:
+    - KsOutfitTestTrinket
+    - KsOutfitTestTrinket
+
+# The holster comes from the loadout: StartingGearPrototypeStorageTest wants whatever a gear fills itself to be a storage.
+- type: loadout
+  id: KsOutfitTestHolsterLoadout
+  equipment:
+    belt: KsOutfitTestHolster
+
+- type: loadoutGroup
+  id: KsOutfitTestHolsterLoadoutGroup
+  name: generic-unknown
+  loadouts:
+  - KsOutfitTestHolsterLoadout
+
+- type: roleLoadout
+  id: JobKsOutfitHolsterTester
+  groups:
+  - KsOutfitTestHolsterLoadoutGroup
+
+- type: job
+  id: KsOutfitHolsterTester
+  playTimeTracker: PlayTimeKsOutfitHolsterTester
+  startingGear: KsOutfitTestHolsterGear
+
+- type: playTimeTracker
+  id: PlayTimeKsOutfitHolsterTester
+
+- type: startingGear
+  id: KsOutfitTestSlotlessGear
+  equipment:
+    outerClothing: KsOutfitTestSuit
+    back: KsOutfitTestBag
+  inhand:
+  - KsOutfitTestTrinket
+
 - type: startingGear
   id: KsOutfitTestJobGear
   equipment:
@@ -148,10 +201,13 @@ public sealed class KsSetOutfitTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
 
     private readonly EntProtoId _dependantFirstMob = "KsOutfitTestDependantFirstMob";
+    private readonly EntProtoId _bag = "KsOutfitTestBag";
     private readonly EntProtoId _trinket = "KsOutfitTestTrinket";
     private const string JobGear = "KsOutfitTestJobGear";
     private const string CursedGear = "KsOutfitTestCursedGear";
     private const string BaglessGear = "KsOutfitTestBaglessGear";
+    private const string HolsterGear = "KsOutfitTestHolsterGear";
+    private const string SlotlessGear = "KsOutfitTestSlotlessGear";
     private const string SuitGear = "KsOutfitTestSuitGear";
 
     private OutfitSystem Outfits => SEntMan.System<OutfitSystem>();
@@ -165,13 +221,13 @@ public sealed class KsSetOutfitTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
-            var unplaced = new List<EntityUid>();
-            Assert.That(Outfits.SetOutfit(mobUid, JobGear, unplaced: unplaced));
+            var placement = new KsGearPlacement();
+            Assert.That(Outfits.SetOutfit(mobUid, JobGear, placement: placement));
 
             var bagUid = Worn(mobUid, "back");
             Assert.That(SEntMan.GetComponent<StorageComponent>(bagUid).Container.ContainedEntities.Count(IsTrinket),
                 Is.EqualTo(2), "the outfit's items are in the loadout's bag");
-            Assert.That(unplaced, Is.Empty, "nothing is reported as left on the floor");
+            Assert.That(placement.Unplaced, Is.Empty, "nothing is reported as left on the floor");
             SEntMan.DeleteEntity(mobUid);
         });
     }
@@ -275,12 +331,65 @@ public sealed class KsSetOutfitTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
-            var unplaced = new List<EntityUid>();
-            Assert.That(Outfits.SetOutfit(mobUid, BaglessGear, unplaced: unplaced));
+            var placement = new KsGearPlacement();
+            Assert.That(Outfits.SetOutfit(mobUid, BaglessGear, placement: placement));
 
-            Assert.That(unplaced, Has.Count.EqualTo(1), "the item for a bag the outfit doesn't have");
-            Assert.That(IsTrinket(unplaced[0]));
-            AssertBeside(unplaced[0], mobUid);
+            Assert.That(placement.Unplaced, Has.Count.EqualTo(1), "the item for a bag the outfit doesn't have");
+            Assert.That(IsTrinket(placement.Unplaced[0]));
+            AssertBeside(placement.Unplaced[0], mobUid);
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
+    public async Task GearTheTargetHasNoSlotOrHandsForIsReported()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SEntMan.SpawnEntity(_dependantFirstMob, testMap.GridCoords);
+            var placement = new KsGearPlacement();
+            Assert.That(Outfits.SetOutfit(mobUid, SlotlessGear, placement: placement));
+
+            Assert.That(placement.Missing, Is.EquivalentTo(new[] { _bag, _trinket }), "the bag and the in-hand item, not the suit");
+            Assert.That(placement.Equipped, Is.EqualTo(new[] { Worn(mobUid, "outerClothing") }));
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
+    public async Task ItemSlotsAreFilledAndTheRestReported()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            var placement = new KsGearPlacement();
+            Assert.That(Outfits.SetOutfit(mobUid, HolsterGear, placement: placement));
+
+            var slot = SEntMan.GetComponent<ItemSlotsComponent>(Worn(mobUid, "belt")).Slots.Values.Single();
+            Assert.That(slot.Item is { } itemUid && IsTrinket(itemUid), "the first item is in the slot");
+            Assert.That(placement.Unplaced, Has.Count.EqualTo(1), "the second has no room");
+            AssertBeside(placement.Unplaced[0], mobUid);
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
+    public async Task UnremovableCoversWhatIsWornAndNothingElse()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            var calledFor = new List<EntityUid>();
+            Assert.That(Outfits.SetOutfit(mobUid, HolsterGear, (_, equipmentUid) => calledFor.Add(equipmentUid), unremovable: true));
+
+            var holsterUid = Worn(mobUid, "belt");
+            var slot = SEntMan.GetComponent<ItemSlotsComponent>(holsterUid).Slots.Values.Single();
+            Assert.That(calledFor, Is.EqualTo(new[] { holsterUid }));
+            Assert.That(SEntMan.HasComponent<UnremoveableComponent>(holsterUid));
+            Assert.That(SEntMan.HasComponent<UnremoveableComponent>(slot.Item!.Value), Is.False);
             SEntMan.DeleteEntity(mobUid);
         });
     }
