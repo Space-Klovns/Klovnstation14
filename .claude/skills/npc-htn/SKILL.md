@@ -720,7 +720,7 @@ goes on the request instead. When steering gives up at a door it could neither o
 (`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). Path requests run on worker threads, so anything
 `GetTileCost` reads has to be captured on the request when it is made.
 
-**Testing doors.** Test grids have no power, and an unpowered airlock opens for nobody by hand: spawn doors with
+**Testing doors.** Test grids have no power, and an unpowered airlock or firelock opens for nobody by hand: spawn doors with
 `SpawnPoweredDoorAt`. A wall meant to force a path through a door has to run the whole width of the grid.
 
 ## Long paths
@@ -839,7 +839,8 @@ straight-line distance).
     `UtilityOperator`'s `believedCoordinates: true`.
   - **`InventoryQuery` walks worn slots, not hands.** For "the gun in hand, or else something carried", use two compound
     branches: `GetActiveHeldItemOperator`, then `UtilityOperator`.
-- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. A line said once per squad uses
+- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. `ksSightingKey` (the hostile's key) says
+  a line once per sighting of it, however often the plan is made again. A line said once per squad uses
   `InSquadPrecondition { leaderOnly: true, orAlone: true }`: the leader, or an NPC in no squad. `invert` flips the whole
   answer, `orAlone` included.
 - **Actions:** `DoActionOperator` and `DoWorldActionOperator` only check that their target key exists at plan time.
