@@ -28,11 +28,10 @@ namespace Content.IntegrationTests.Tests._KS14.GhostRespawn;
 /// </summary>
 /// <remarks>
 ///     A real round (no dummy ticker), as reconnecting writes the player to it.
-///     Not dirty, as a new pair for each test would take minutes: each starts a round of its own instead.
 /// </remarks>
 public abstract class KsGhostRespawnTestBase : GameTest
 {
-    public override PoolSettings PoolSettings => new() { DummyTicker = false, Connected = true };
+    public override PoolSettings PoolSettings => new() { DummyTicker = false, Connected = true, Dirty = true };
 
     // Long enough that a respawn never becomes allowed during a test.
     protected const float CooldownSeconds = 300f;
@@ -83,16 +82,6 @@ public abstract class KsGhostRespawnTestBase : GameTest
         Death,
         Deletion,
         Gibbing,
-    }
-
-    /// <summary>
-    ///     The pool hands a pair of the same settings on as it is, with the last test's round, timers and all.
-    /// </summary>
-    [SetUp]
-    public async Task StartRound()
-    {
-        await Server.WaitPost(() => SEntMan.System<GameTicker>().RestartRound());
-        await Pair.RunTicksSync(5);
     }
 
     protected ServerGhostRespawnSystem ServerRespawn => SEntMan.System<ServerGhostRespawnSystem>();
