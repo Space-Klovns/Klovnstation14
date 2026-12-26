@@ -1,7 +1,7 @@
-ks-flood-countdown = A bloated bladder will emerge in { $seconds } s.
-ks-flood-hold-offspring = Bladder release paused. This growth already has too many living offspring.
-ks-flood-hold-population = Bladder release paused. The hive has reached its population limit.
-ks-flood-hold-crowded = Bladder release paused. Move nearby Flood away to make room.
+ks-flood-countdown = A shambling pod will emerge in { $seconds } s.
+ks-flood-hold-offspring = Pod release paused. This growth already has too many living offspring.
+ks-flood-hold-population = Pod release paused. The hive has reached its population limit.
+ks-flood-hold-crowded = Pod release paused. Move nearby Flood away to make room.
 ks-flood-swarm-count = This swarm contains { $count } skittering sacs.
 ks-flood-spent = This puppet has already been reanimated.
 ks-flood-examine-converting = It is converting a corpse. Kill the skittering sac to stop the takeover.

@@ -22,7 +22,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 | Overseer | rooted mind | leads the hive | the scout taking root, or a constructor succeeding it |
 | Infector | skittering sac | latches onto bodies and converts them | spawned, or burst from carriers and spore traps |
 | Combat form | lurching puppet | basic fighter, uses station weapons | converted humanoids and monkeys |
-| Carrier | bloated bladder | bursts into infectors | converted animals, evolution, growths |
+| Carrier | shambling pod | bursts into infectors | converted animals, evolution, growths |
 | Constructor | flesh shaper | builds the nest | evolution from a combat form, or the overseer |
 | Stalker | wiry loper | fast, fragile hunter | evolution from a combat form |
 | Vanguard | lumbering bulwark | slow, tough defender | evolution from a combat form |

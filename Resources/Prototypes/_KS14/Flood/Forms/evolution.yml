@@ -16,7 +16,7 @@
 - type: entity
   parent: BaseAction
   id: KsFloodActionEvolveCarrier
-  name: Evolve into a bloated bladder
+  name: Evolve into a shambling pod
   description: Swell this body into a living vessel for the swarm.
   components:
   - type: Action
