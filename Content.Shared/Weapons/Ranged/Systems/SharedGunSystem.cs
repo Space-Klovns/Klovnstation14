@@ -407,7 +407,7 @@ public abstract partial class SharedGunSystem : EntitySystem
         {
             if (attemptEv.Message != null)
             {
-                PopupSystem.PopupClient(attemptEv.Message, gun, KsGetPredictingUser(user) /* KS14: user -> its predicting user, a mech's pilot */);
+                PopupSystem.PopupEntity/* KS14: PopupClient -> PopupEntity, obsolete */(attemptEv.Message, gun, KsGetPredictingUser(user) /* KS14: user -> its predicting user, a mech's pilot */);
             }
             gun.Comp.BurstActivated = false;
             gun.Comp.BurstShotsCount = 0;
@@ -470,7 +470,7 @@ public abstract partial class SharedGunSystem : EntitySystem
 
                 // MNET14: ent-popup
                 if (gun.Comp.EmptyFireLoc is { } emptyFireLoc)
-                    PopupSystem.PopupPredicted(KsPopupMessage.Create /* KS14: localize popups on the recipient */(emptyFireLoc), user, KsGetPredictingUser(user) /* KS14: user -> its predicting user, a mech's pilot */);
+                    PopupSystem.PopupEntity/* KS14: PopupPredicted -> PopupEntity, obsolete; still shown to everyone */(KsPopupMessage.Create /* KS14: localize popups on the recipient */(emptyFireLoc), user /* KS14: removed the recipient, it was never a filter here */);
 
                 // Don't spam safety sounds at gun fire rate, play it at a reduced rate.
                 // May cause prediction issues? Needs more tweaking
@@ -695,30 +695,7 @@ public abstract partial class SharedGunSystem : EntitySystem
             FiredProjectiles = shotProjectiles,
         });
 
-        // KS14 start: KsAmmoUsedEvent, KsGunFiredProjectilesEvent
-        if (shotProjectiles.Count > 0)
-        {
-            var ammoUsedEv = new _KS14.Weapons.Ranged.KsAmmoUsedEvent(shotProjectiles, user);
-            foreach (var (firedAmmoUid, _) in ammo)
-            {
-                if (firedAmmoUid is not { })
-                    continue;
-
-                RaiseLocalEvent(firedAmmoUid.Value, ref ammoUsedEv);
-            }
-
-            // Once per shot, whatever it fired.
-            var firedProjectilesEv = new _KS14.Weapons.Ranged.KsGunFiredProjectilesEvent(shotProjectiles, user);
-            RaiseLocalEvent(gun, ref firedProjectilesEv);
-        }
-
-        // The same once per shot on whoever fired, hitscan included, for abilities of the shooter rather than the gun.
-        if (user is { } ksShooterUid)
-        {
-            var shooterFiredEv = new _KS14.Weapons.Ranged.KsShooterFiredGunEvent(gun, shotProjectiles);
-            RaiseLocalEvent(ksShooterUid, ref shooterFiredEv);
-        }
-        // KS14 end
+        KsRaiseShotEvents(gun, ammo, shotProjectiles, user); // KS14
 
         void CreateAndFireProjectiles(EntityUid ammoEnt, AmmoComponent ammoComp)
         {

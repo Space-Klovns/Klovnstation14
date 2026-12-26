@@ -5,7 +5,6 @@ using Content.Shared.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Damage.Prototypes; // KS14
 using Content.Shared.Database;
 using Content.Shared.FixedPoint;
 using Content.Shared.Projectiles;
@@ -17,13 +16,6 @@ using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
-using Robust.Shared.Physics.Systems; // KS14
-using Robust.Shared.Configuration; // KS14
-using Robust.Shared.Prototypes; // KS14
-using Content.Shared._KS14.CCVar; // KS14
-using Content.Shared.Movement.Components; //KS14
-using System.Linq; //KS14
-using Content.Shared.Standing; // KS14
 
 namespace Content.Shared._Trauma.Projectiles;
 
@@ -42,84 +34,21 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
     [Dependency] private SharedDestructibleSystem _destructible = default!;
     [Dependency] private SharedGunSystem _gun = default!;
     [Dependency] private SharedProjectileSystem _projectile = default!;
-    [Dependency] private SharedPhysicsSystem _physicsSystem = default!; // KS14
-    [Dependency] private _KS14.RayCollision.KsRayCollisionSystem _ksRayCollisionSystem = default!; // KS14
-    [Dependency] private IConfigurationManager _config = default!; // KS14
-    [Dependency] private IPrototypeManager _prototypeManager = default!; // KS14
-    [Dependency] private StandingStateSystem _standingStateSystem = default!; // KS14
-    [Dependency] private SharedTransformSystem _transformSystem = default!; // KS14
-    [Dependency] private SharedMapSystem _mapSystem = default!; // KS14
-    [Dependency] private _KS14.Projectiles.KsProjectileFalloffSystem _ksProjectileFalloffSystem = default!; // KS14
-    [Dependency] private _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
-    [Dependency] private _KS14.Impacts.KsImpactSurfaceSystem _ksImpactSurfaceSystem = default!; // KS14
-    [Dependency] private _KS14.Damage.Pending.KsPendingDamageSystem _ksPendingDamageSystem = default!; // KS14
-    [Dependency] private _KS14.BloodSpray.BloodSpraySystem _ksBloodSpraySystem = default!; // KS14
 
     private EntityQuery<ProjectileComponent> _query;
     private EntityQuery<PhysicsComponent> _physicsQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
 
-    /// <summary>
-    /// KS14, impulse cvar <see cref="KsCCVars"/>.
-    /// </summary>
-    private float _gunImpulse = 0f;
-    /// <summary>
-    /// KS14, penetration cvar <see cref="KsCCVars"/>.
-    /// </summary>
-    private float _gunPenetrationMinShots = 1f;
-
     public override void Initialize()
     {
         base.Initialize();
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunImpulseMultiplier, x => _gunImpulse = x, invokeImmediately: true);
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunPenetrationMinShots, x => _gunPenetrationMinShots = x, invokeImmediately: true);
         _query = GetEntityQuery<ProjectileComponent>();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
 
         SubscribeLocalEvent<ProjectileComponent, StartCollideEvent>(OnStartCollide);
-        // KS14 start: a round moves more than a tile a tick, and steps over what is thinner than that, or onto it and what is
-        //      behind it at once: what it is about to go through is looked for before each step (KsRayCollisionSystem)
-        SubscribeLocalEvent<ProjectileComponent, ComponentStartup>(KsOnProjectileStartup);
-        SubscribeLocalEvent<ProjectileComponent, MapInitEvent>(KsOnProjectileMapInit);
-        SubscribeLocalEvent<ProjectileComponent, _KS14.RayCollision.KsRayCollisionEvent>(KsOnRayCollision);
-        KsInitializeDeferredHits();
-        // KS14 end
+        KsInitialize(); // KS14
     }
-
-    // KS14 start
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        KsHitDeferred();
-    }
-
-    /// <summary>
-    ///     Looked ahead of from startup, on a map that is initialised; on one that is not, from its map init
-    ///         (<see cref="KsOnProjectileMapInit"/>).
-    /// </summary>
-    private void KsOnProjectileStartup(Entity<ProjectileComponent> entity, ref ComponentStartup args)
-    {
-        // Not on a map yet to be initialised, where nothing moves and a save of it would write the component into the
-        //      map (UninitializedSaveTest): there it starts with the map. Startup rather than map init alone, as a
-        //      client is not told of the map init of what the server sends it.
-        if (_mapSystem.IsInitialized(Transform(entity).MapUid))
-            _ksRayCollisionSystem.StartChecking(entity, SharedProjectileSystem.ProjectileFixture);
-    }
-
-    private void KsOnProjectileMapInit(Entity<ProjectileComponent> entity, ref MapInitEvent args)
-    {
-        _ksRayCollisionSystem.StartChecking(entity, SharedProjectileSystem.ProjectileFixture);
-    }
-
-    /// <summary>
-    ///     About to go through something this step: hit it now, from where it was moved up to.
-    /// </summary>
-    private void KsOnRayCollision(Entity<ProjectileComponent> entity, ref _KS14.RayCollision.KsRayCollisionEvent args)
-    {
-        DoHit(entity, args.OtherUid);
-    }
-    // KS14 end
 
     private void OnStartCollide(EntityUid uid, ProjectileComponent component, ref StartCollideEvent args)
     {
@@ -176,21 +105,9 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (comp.ProjectileSpent || comp is { Weapon: null, OnlyCollideWhenShot: true })
             return;
 
-        // KS14: a client's kept copy that was reflected leaves what it hits after to the server's
-        if (_ksPredictedSpawnSystem.IsHandedOver(uid))
+        var keptCopy = _ksPredictedSpawnSystem.IsKeptLocally(uid); // KS14
+        if (!KsMayHit(ent, target, keptCopy)) // KS14: added
             return;
-
-        // KS14: one meant to cross what cannot be damaged (PA particles, the containment field) does not count it as a hit
-        if (comp.KsPassesUndamageable && !HasComp<DamageableComponent>(target))
-            return;
-
-        // KS14 start: on a client, only what it predicts hits anything. Anyone else's shot, and the hidden server copy of
-        //      its own, is the server's to resolve: a hit made here dealt damage the next state put back, and the server's
-        //      hit dealt again (health flickered), and left the copy spent, which no state undoes.
-        var keptCopy = _ksPredictedSpawnSystem.IsKeptLocally(uid);
-        if (_net.IsClient && !keptCopy && !IsClientSide(uid) && !ourBody.Predict)
-            return;
-        // KS14 end
 
         // it's here so this check is only done once before possible hit
         var attemptEv = new ProjectileReflectAttemptEvent(uid, comp, false);
@@ -215,86 +132,19 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var otherName = ToPrettyString(target);
         var damageRequired = _destructible.DestroyedAt(target);
 
-        //KS14 pen start
-        bool isAMob = HasComp<MobCollisionComponent>(target);
-        if (comp.PenetrationThreshold > 0 && !isAMob) damageRequired /= _gunPenetrationMinShots;
-
-        // Nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
-        //      returned here, and a round went on through any hard thing with no DamageableComponent.
+        // KS14 start: nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
+        //      returned here, and a round went on through any hard thing with no DamageableComponent. A downed mob is pushed
+        //      (KsPushDowned), and the damage needed to go through is worked out from what the target resists (KsWorkOutPenetration).
         TryComp<DamageableComponent>(target, out var damageable);
-        //KS14 pen end
-
-        // KS14 Impact start
-        // dont really like this but whatever
-        if (_net.IsServer &&
-            ent.Comp2.FixturesMass > float.Epsilon &&
-            _standingStateSystem.IsDown(target))
-            _physicsSystem.ApplyLinearImpulse(target, ent.Comp2.Momentum * _gunImpulse);
-        // KS14 Impact end
-
-        // KS14 - demonic penetrationcode start
-        var multiplier = FixedPoint2.Zero;
-        var maxmultiplier = FixedPoint2.Zero;
-        var adjustedDamage = new DamageSpecifier();
-        if (comp.PenetrationThreshold > 0 && !isAMob)
-        {
-            DamageModifierSetPrototype? targetDamageModifiers = null;
-            if (damageable?.DamageModifierSetId != null)
-            {
-                _prototypeManager.Resolve(damageable.DamageModifierSetId, out targetDamageModifiers);
-            }
-
-            var multiplierValue = CalculateMultiplier(ev.Damage, targetDamageModifiers, damageRequired.Float());
-            var maxMultiplierValue = CalculateMultiplier(ev.Damage, targetDamageModifiers, comp.PenetrationThreshold.Float() - comp.PenetrationAmount.Float());
-
-            if (!IsFinite(multiplierValue) || !IsFinite(maxMultiplierValue))
-            {
-                multiplierValue = 0f;
-                maxMultiplierValue = 0f;
-            }
-
-            multiplier = multiplierValue;
-            maxmultiplier = maxMultiplierValue;
-            var quantizedMultiplier = QuantizeMultiplier(multiplierValue);
-            var quantizedMaxMultiplier = QuantizeMultiplier(maxMultiplierValue);
-            adjustedDamage = ev.Damage * FixedPoint2.Min(quantizedMultiplier, quantizedMaxMultiplier);
-        }
-        // KS14 - demonic penetrationcode end
+        KsPushDowned(target, ourBody);
+        var damageToDeal = KsWorkOutPenetration(comp, (target, damageable), ev.Damage, ref damageRequired);
+        // KS14 end
 
         var deleted = Deleted(target);
 
-        // KS14 start: a client's kept copy of its own shot works out what the hit would deal and deals none of it. Nothing
-        //      about a kept copy is re-predicted, so damage it dealt was put back by the next state and dealt again by the
-        //      server's hit: the target's health flickered. What follows (going through, the impact) uses the amount.
-        var damageToDeal = !adjustedDamage.Empty ? adjustedDamage : ev.Damage;
-        DamageSpecifier damage;
-        bool damaged;
-        if (keptCopy)
-        {
-            damage = _damageable.PreviewDamage((target, damageable), damageToDeal, ignoreResistances: comp.IgnoreResistances, origin: shooter);
-            damaged = !damage.Empty;
+        var damaged = KsDealOrPreview((uid, comp), (target, damageable), damageToDeal, shooter, keptCopy, out var damage); // KS14
 
-            // What the hit shows at once (its blood) plays off this, as it played off the damage when that was dealt here.
-            if (damaged)
-            {
-                // Shown at once, as pending until the server's hit of this shot deals it (KsPendingDamageSystem).
-                if (_ksPredictedSpawnSystem.GetKeptShotId(uid) is { } shotId)
-                    _ksPendingDamageSystem.Add(target, damage, shotId);
-
-                var previewedEv = new _KS14.Damage.Events.KsPreviewedDamageEvent(damage, shooter);
-                using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: true))
-                    RaiseLocalEvent(target, ref previewedEv);
-            }
-        }
-        else
-        {
-            // The blood this sprays is rolled from the shot, as its user's kept copy rolled it, not from this tick.
-            using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: false))
-                damaged = _damageable.TryChangeDamage((target, damageable), damageToDeal, out damage, comp.IgnoreResistances, origin: shooter);
-        }
-        // KS14 end
-
-        if (damaged /* KS14: _damageable.TryChangeDamage(...) -> either of the above */ && Exists(shooter)) //KS14
+        if (damaged /* KS14: _damageable.TryChangeDamage(...) -> KsDealOrPreview */ && Exists(shooter)) //KS14
         {
             if (!deleted && _net.IsServer) // intentionally not predicting so you know if color flashes its 100% a hit
             {
@@ -326,16 +176,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         if (!deleted)
         {
-            // KS14 start: once for a kept client copy, whose hit can land on a re-predicted tick. TGMC's per-surface impact
-            //      particles and ricochets, client only; armour that soaked the hit plays its own sound instead of the hit's
-            if (playImpact && _ksPredictedSpawnSystem.IsFirstTimePredicted(uid))
-            {
-                var hitsArmor = TryComp(uid, out TransformComponent? impactTransform) &&
-                                _ksImpactSurfaceSystem.PlayImpact(target, impactTransform.Coordinates, worldDirection, ev.Damage, damage);
-                if (!hitsArmor)
-                    _gun.PlayImpactSound(target, damage, comp.SoundHit, comp.ForceSound, once: true);
-            }
-            // KS14 end
+            if (playImpact) // KS14: added
+                KsPlayHit/* KS14: _gun.PlayImpactSound -> KsPlayHit, which calls it unless the surface has its own effects */((uid, comp), target, damage, ev.Damage, worldDirection);
 
             if (!ourBody.LinearVelocity.IsLengthZero() && _ksPredictedSpawnSystem.IsFirstTimePredicted(uid) /* KS14: _timing.IsFirstTimePredicted -> once for a kept client copy, whose hit can land on a re-predicted tick */)
                 _recoil.KickCamera(target, ourBody.LinearVelocity.Normalized());
@@ -392,162 +234,4 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         return true;
     }
-
-    // KS14 penetration demoncode start
-    /// <summary>
-    /// Calculates the multiplier needed to reach the requested effective damage.
-    /// This uses the same exact per-damage-type branch logic as the Python reference solver.
-    /// </summary>
-    private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
-
-    public static FixedPoint2 QuantizeMultiplier(float multiplier)
-    {
-        if (!IsFinite(multiplier) || multiplier <= 0f)
-            return FixedPoint2.Zero;
-
-        return FixedPoint2.NewCeiling(multiplier);
-    }
-
-    public float CalculateMultiplier(
-        DamageSpecifier damage,
-        DamageModifierSet? modifierSet,
-        float requiredEffectiveDamage)
-    {
-        if (!IsFinite(requiredEffectiveDamage) || requiredEffectiveDamage <= 0f)
-            return 0f;
-
-        if (modifierSet == null)
-        {
-            var totalDamage = damage.GetTotal().Float();
-            return IsFinite(totalDamage) && totalDamage > 0f ? requiredEffectiveDamage / totalDamage : 0f; // KS14: totalDamage / requiredEffectiveDamage -> inverted, the multiplier that makes the damage equal the required amount
-        }
-
-        var typeData = new List<(float BaseDamage, float FlatReduction, float PercentileMultiplier, float ZeroThreshold, float SwitchThreshold)>();
-        var breakpoints = new HashSet<float> { 0f };
-
-        foreach (var (type, baseFp) in damage.DamageDict)
-        {
-            float baseDamage = baseFp.Float();
-            if (baseDamage <= 0f)
-                continue;
-
-            float flatReduction = 0f;
-            float percentileResistCoeff = 1f;
-
-            if (modifierSet != null)
-            {
-                modifierSet.FlatReductions.TryGetValue(type, out flatReduction);
-
-                // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
-                if (modifierSet.Coefficients.TryGetValue(type, out var coefficient))
-                    percentileResistCoeff = coefficient;
-            }
-
-            float flatPen = 0f;
-            float percentPen = 0f;
-
-            damage.FlatPenetration?.TryGetValue(type, out flatPen);
-            damage.PercentilePenetration?.TryGetValue(type, out percentPen);
-
-            if (!damage.DisableCrossInteraction)
-                flatReduction *= 1f - percentPen;
-
-            if (flatReduction > 0f)
-                flatReduction = Math.Max(0f, flatReduction - flatPen);
-            else
-                flatReduction -= flatPen;
-
-            float percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
-
-            float zeroThreshold = flatReduction > 0f ? flatReduction / baseDamage : 0f;
-            float switchThreshold = flatReduction > 0f && percentileMultiplier < 1f
-                ? flatReduction / (baseDamage * (1f - percentileMultiplier))
-                : float.PositiveInfinity;
-
-            breakpoints.Add(zeroThreshold);
-            if (switchThreshold != float.PositiveInfinity && switchThreshold > 0f)
-                breakpoints.Add(switchThreshold);
-
-            typeData.Add((baseDamage, flatReduction, percentileMultiplier, zeroThreshold, switchThreshold));
-        }
-
-        var sortedBreakpoints = breakpoints
-            .Where(x => x >= 0f && x != float.PositiveInfinity)
-            .OrderBy(x => x)
-            .ToList();
-
-        if (sortedBreakpoints.Count == 0)
-            return 0f;
-
-        float EvaluateTotalDamage(float multiplier)
-        {
-            if (!IsFinite(multiplier))
-                return float.NaN;
-
-            float totalDamage = 0f;
-            foreach (var (baseDamage, flatReduction, percentileMultiplier, _, _) in typeData)
-            {
-                float flatValue = Math.Max(0f, baseDamage * multiplier - flatReduction);
-                float percentileValue = baseDamage * multiplier * percentileMultiplier;
-                float contribution = Math.Min(flatValue, percentileValue);
-                if (!IsFinite(contribution))
-                    return float.NaN;
-
-                totalDamage += contribution;
-            }
-
-            return IsFinite(totalDamage) ? totalDamage : float.NaN;
-        }
-
-        float previousMultiplier = 0f;
-        float previousDamage = EvaluateTotalDamage(previousMultiplier);
-        if (!IsFinite(previousDamage))
-        {
-            return 0f;
-        }
-
-        foreach (var nextMultiplier in sortedBreakpoints)
-        {
-            if (nextMultiplier <= previousMultiplier)
-                continue;
-
-            float nextDamage = EvaluateTotalDamage(nextMultiplier);
-            if (!IsFinite(nextDamage))
-            {
-                break;
-            }
-
-            if (previousDamage >= requiredEffectiveDamage)
-                return previousMultiplier;
-
-            if (requiredEffectiveDamage <= nextDamage)
-            {
-                if (Math.Abs(nextDamage - previousDamage) < 1e-6f)
-                    return nextMultiplier;
-
-                var interpolatedMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (nextMultiplier - previousMultiplier) / (nextDamage - previousDamage);
-                return IsFinite(interpolatedMultiplier) ? interpolatedMultiplier : 0f;
-            }
-
-            previousMultiplier = nextMultiplier;
-            previousDamage = nextDamage;
-        }
-
-        if (previousDamage >= requiredEffectiveDamage)
-            return previousMultiplier;
-
-        float stepMultiplier = previousMultiplier + Math.Max(1f, requiredEffectiveDamage);
-        float stepDamage = EvaluateTotalDamage(stepMultiplier);
-        if (!IsFinite(stepDamage))
-        {
-            return 0f;
-        }
-
-        if (Math.Abs(stepDamage - previousDamage) < 1e-6f)
-            return previousMultiplier;
-
-        var finalMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (stepMultiplier - previousMultiplier) / (stepDamage - previousDamage);
-        return IsFinite(finalMultiplier) ? finalMultiplier : 0f;
-    }
-    //KS14 penetration demoncode end
 }

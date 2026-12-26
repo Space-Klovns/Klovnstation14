@@ -92,11 +92,16 @@ public sealed class KsFluidGuidebookTests : GameTest
     private const string ReactionTemperature = "123.5";
 
     /// <summary>
-    ///     Collapsed sections stay in the tree, so a section's own visibility is what says the card offers it.
+    ///     A section's own visibility is what says the card offers it, and opening it is what builds its reactions.
     /// </summary>
     private static bool HasReactionIn(GuideReagentEmbed card, string section, string sectionBody)
     {
-        return Section(card, section).Visible && Section(card, sectionBody).ChildrenContainText(ReactionTemperature);
+        if (!Section(card, section).Visible)
+            return false;
+
+        var contents = Section(card, sectionBody);
+        contents.Parent!.Visible = true;
+        return contents.ChildrenContainText(ReactionTemperature);
     }
 
     private static Control Section(GuideReagentEmbed card, string name)

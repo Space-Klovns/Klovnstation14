@@ -94,10 +94,32 @@ public sealed partial class KsHitscanLagCompensationSystem : EntitySystem
 
         args.Lag = lagDuration;
 
-        var results = args.Results;
+        GatherCandidates(args, lagDuration);
 
+        var sentTime = _gameTiming.CurTime - lagDuration;
+        _compensated.Clear();
+        _rewoundHits.Clear();
+
+        foreach (var candidate in _candidates)
+        {
+            RewindCandidate(args, candidate, sentTime);
+        }
+
+        // Where each of them stands now no longer counts: where it was does, or it was not on the ray.
+        ReplaceResults(args.Results);
+
+        _candidates.Clear();
+        _compensated.Clear();
+        _rewoundHits.Clear();
+    }
+
+    /// <summary>
+    ///     Finds every mob that was near enough to the ray to have been on it, into <see cref="_candidates"/>.
+    /// </summary>
+    private void GatherCandidates(in KsModifyHitscanRaycastResultsEvent args, TimeSpan lagDuration)
+    {
         // A box along the whole ray, as wide as the fastest mob could have got from it in that time, hitbox included.
-        var halfWidth = _lagCompProjectileSystem.GetMaxCompensationSpeed(args.MapId, args.Shooter) * lagSeconds + LagCompProjectileSystem.MaxHitboxRadius;
+        var halfWidth = _lagCompProjectileSystem.GetMaxCompensationSpeed(args.MapId, args.Shooter) * (float)lagDuration.TotalSeconds + LagCompProjectileSystem.MaxHitboxRadius;
         var localBounds = new Box2(args.Origin.X, args.Origin.Y - halfWidth, args.Origin.X + args.MaxDistance, args.Origin.Y + halfWidth);
         var searchBounds = new Box2Rotated(localBounds, args.Direction.ToAngle(), args.Origin);
 
@@ -108,42 +130,47 @@ public sealed partial class KsHitscanLagCompensationSystem : EntitySystem
             LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Approximate);
 
         // And whatever the ray crossed where it stands now, however it got there.
-        foreach (var result in results)
+        foreach (var result in args.Results)
         {
             if (_lagCompensationQuery.TryComp(result.HitEntity, out var lagCompensationComponent))
                 _candidates.Add((result.HitEntity, lagCompensationComponent));
         }
+    }
 
-        var sentTime = _gameTiming.CurTime - lagDuration;
-        _compensated.Clear();
-        _rewoundHits.Clear();
+    /// <summary>
+    ///     Decides whether <paramref name="candidate"/> was on the ray at <paramref name="sentTime"/>, and where.
+    /// </summary>
+    private void RewindCandidate(in KsModifyHitscanRaycastResultsEvent args, Entity<LagCompensationComponent> candidate, TimeSpan sentTime)
+    {
+        var targetUid = candidate.Owner;
+        if (targetUid == args.Shooter ||
+            !_physicsQuery.TryComp(targetUid, out var physicsComponent) ||
+            !physicsComponent.CanCollide ||
+            _containerSystem.IsEntityInContainer(targetUid))
+            return;
 
-        foreach (var candidate in _candidates)
-        {
-            var targetUid = candidate.Owner;
-            if (targetUid == args.Shooter ||
-                !_physicsQuery.TryComp(targetUid, out var physicsComponent) ||
-                !physicsComponent.CanCollide ||
-                _containerSystem.IsEntityInContainer(targetUid))
-                continue;
+        // Every mob's hitbox is a circle; anything else is left as the ray found it.
+        if (GetHitbox(targetUid, args.CollisionMask) is not { } hitbox)
+            return;
 
-            // Every mob's hitbox is a circle; anything else is left as the ray found it.
-            if (GetHitbox(targetUid, args.CollisionMask) is not { } hitbox)
-                continue;
+        var transformComponent = Transform(targetUid);
+        var rewoundCoordinates = LagCompProjectileSystem.GetCompensatedCoordinates((targetUid, candidate.Comp, transformComponent), sentTime);
+        var rewoundMapCoordinates = _transformSystem.ToMapCoordinates(rewoundCoordinates);
+        if (rewoundMapCoordinates.MapId != args.MapId)
+            return;
 
-            var transformComponent = Transform(targetUid);
-            var rewoundCoordinates = LagCompProjectileSystem.GetCompensatedCoordinates((targetUid, candidate.Comp, transformComponent), sentTime);
-            var rewoundMapCoordinates = _transformSystem.ToMapCoordinates(rewoundCoordinates);
-            if (rewoundMapCoordinates.MapId != args.MapId)
-                continue;
+        _compensated.Add(targetUid);
 
-            _compensated.Add(targetUid);
+        if (TryIntersectCircle(args.Origin, args.Direction, args.MaxDistance, rewoundMapCoordinates.Position + hitbox.Position, hitbox.Radius, out var distance))
+            _rewoundHits.Add(new RayCastResults(distance, args.Origin + args.Direction * distance, targetUid));
+    }
 
-            if (TryIntersectCircle(args.Origin, args.Direction, args.MaxDistance, rewoundMapCoordinates.Position + hitbox.Position, hitbox.Radius, out var distance))
-                _rewoundHits.Add(new RayCastResults(distance, args.Origin + args.Direction * distance, targetUid));
-        }
-
-        // Where each of them stands now no longer counts: where it was does, or it was not on the ray.
+    /// <summary>
+    ///     Takes everyone in <see cref="_compensated"/> out of <paramref name="results"/>, and puts <see cref="_rewoundHits"/>
+    ///         in, nearest first.
+    /// </summary>
+    private void ReplaceResults(List<RayCastResults> results)
+    {
         var removed = false;
         for (var i = results.Count - 1; i >= 0; i--)
         {
@@ -159,10 +186,6 @@ public sealed partial class KsHitscanLagCompensationSystem : EntitySystem
             results.AddRange(_rewoundHits);
             results.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
         }
-
-        _candidates.Clear();
-        _compensated.Clear();
-        _rewoundHits.Clear();
     }
 
     /// <summary>
