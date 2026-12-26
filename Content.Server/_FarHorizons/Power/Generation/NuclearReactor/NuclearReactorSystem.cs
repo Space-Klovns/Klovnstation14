@@ -362,9 +362,9 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
         comp.AirContents.Temperature = Math.Max(comp.Temperature, comp.AirContents.Temperature);
 
         var T = _atmosphereSystem.GetTileMixture(ent.Owner, excite: true);
+        _ksFluidmosTileSystem.ReleaseToTile(ent, comp.AirContents); // KS14: puddles need no tile air
         if (T != null)
         {
-            _ksFluidmosTileSystem.ReleaseToTile(ent, comp.AirContents); // KS14
             _atmosphereSystem.Merge(T, comp.AirContents);
         }
 

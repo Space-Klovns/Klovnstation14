@@ -48,7 +48,7 @@ public sealed partial class KsPhaseSeparatorSystem : EntitySystem
         if (pressureDelta < 0.01f || gasMoles <= 0f || inlet.Temperature <= 0f)
             return;
 
-        var transferMoles = pressureDelta * outlet.Volume / (inlet.Temperature * Atmospherics.R);
+        var transferMoles = pressureDelta * outlet.FreeVolume / (inlet.Temperature * Atmospherics.R);
         var inletPressure = inlet.Pressure;
         var removed = inlet.RemoveRatio(MathF.Min(transferMoles / gasMoles, 1f), includeLiquid: false);
         _transferThermoSystem.Apply(removed, inletPressure, outletPressure, doesWork: true, deviceUid: entity.Owner);

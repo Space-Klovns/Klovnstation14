@@ -1,4 +1,5 @@
 #nullable enable
+using System.IO;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.SurveillanceCamera;
@@ -7,7 +8,10 @@ using Content.Shared._KS14.RemoteDrone;
 using Content.Shared.DeviceLinking;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.PowerCell;
+using Content.Shared.SurveillanceCamera.Components;
 using NUnit.Framework;
+using Robust.Shared.EntitySerialization;
+using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 
@@ -277,6 +281,117 @@ public sealed class KsRemoteDroneTest : GameTest
             Assert.That(Fly(controllerUid, pilotUid), Is.True, "the drone still flies");
             Assert.That(Picture(controllerUid), Is.EqualTo(droneUid), "and still sends its picture");
         });
+    }
+
+    /// <summary>
+    ///     A refused link leaves nothing behind on a controller that had none.
+    /// </summary>
+    [Test]
+    public async Task RefusedLinkIsNotRemembered()
+    {
+        await Pair.CreateTestMap();
+        var controllerUid = await SpawnAsync(_controllerPrototype);
+        var droneUid = await SpawnAsync(_dronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _triggerPort), Is.False, "precondition: refused");
+            AssertNothingRemembered();
+
+            // As a device list or a network configurator links.
+            DeviceLink.SaveLinks(null, controllerUid, droneUid, [(_sourcePort, _triggerPort)]);
+            AssertNothingRemembered();
+
+            void AssertNothingRemembered()
+            {
+                Assert.That(SEntMan.GetComponent<DeviceLinkSourceComponent>(controllerUid).LinkedPorts, Is.Empty);
+                Assert.That(SEntMan.GetComponent<DeviceLinkSinkComponent>(droneUid).LinkedSources, Is.Empty, "the drone lists a controller it refused");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A pilot who leaves their body in flight stops being sent the drone's surroundings, and is sent them again once
+    ///         back, as the body still has the monitor open. The flight ending without them is no error.
+    /// </summary>
+    [Test]
+    public async Task PilotMayLeaveMidFlight()
+    {
+        var (controllerUid, droneUid, pilotUid) = await SpawnLinkedAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, pilotUid);
+            SEntMan.System<SurveillanceCameraMonitorSystem>().AfterOpenUserInterface(controllerUid, pilotUid);
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "precondition: the drone flies");
+            Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Does.Contain(pilotUid), "precondition: watched");
+
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Contain(droneUid), "precondition: and sent its surroundings");
+
+            var otherBodyUid = SEntMan.SpawnEntity(_pilotPrototype, TestMap!.GridCoords);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, otherBodyUid);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Not.Contain(droneUid), "the pilot is still sent the drone's surroundings");
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, pilotUid);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Contain(droneUid), "the pilot came back to a monitor with no picture");
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, otherBodyUid);
+            Land(controllerUid);
+            Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Is.Empty, "the camera still counts them as watching");
+        });
+    }
+
+    /// <summary>
+    ///     A saved map keeps the device link but not who flies what, so a loaded pair is linked anew.
+    /// </summary>
+    [Test]
+    public async Task LoadedPairCanBeLinkedAgain()
+    {
+        await SpawnLinkedAsync();
+        await Server.WaitAssertion(() =>
+        {
+            var mapLoaderSystem = SEntMan.System<MapLoaderSystem>();
+            using var writer = new StringWriter();
+            Assert.That(mapLoaderSystem.TrySaveGrid(TestMap!.Grid.Owner, writer), Is.True, "precondition: the grid saves");
+
+            using var reader = new StringReader(writer.ToString());
+            var options = DeserializationOptions.Default with { InitializeMaps = true };
+            Assert.That(mapLoaderSystem.TryLoadGrid(reader, "ks-drone-save-test", out _, out var grid, options), Is.True, "precondition: the grid loads");
+
+            var controllerUid = LoadedOnto<RemoteDroneControllerComponent>(grid!.Value.Owner);
+            var droneUid = LoadedOnto<RemoteDroneComponent>(grid.Value.Owner);
+            DeviceLink.RemoveSinkFromSource(controllerUid, droneUid);
+            Assert.That(Link(controllerUid, droneUid), Is.True, "the loaded drone doesn't link");
+            AssertLinked(controllerUid, droneUid);
+        });
+    }
+
+    /// <summary>
+    ///     A controller saved while <see cref="FpvDroneControllerComponent"/> still was has one before it is linked.
+    /// </summary>
+    [Test]
+    public async Task ControllerWithAnOldSavesComponentCanBeLinked()
+    {
+        await Pair.CreateTestMap();
+        var controllerUid = await SpawnAsync(_controllerPrototype);
+        var droneUid = await SpawnAsync(_dronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.AddComponent<FpvDroneControllerComponent>(controllerUid);
+            Assert.That(Link(controllerUid, droneUid), Is.True, "the drone doesn't link");
+            Assert.That(SEntMan.GetComponent<FpvDroneControllerComponent>(controllerUid).HasSufficientCharge, Is.True, "the drone's charge isn't known");
+        });
+    }
+
+    private EntityUid LoadedOnto<TComp>(EntityUid gridUid) where TComp : IComponent
+    {
+        var query = SEntMan.AllEntityQueryEnumerator<TComp, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.GridUid == gridUid)
+                return uid;
+        }
+
+        Assert.Fail($"No {typeof(TComp).Name} was loaded.");
+        return default;
     }
 
     /// <summary>
