@@ -64,15 +64,27 @@ public sealed partial class StatusIconSystem : SharedStatusIconSystem
     public List<StatusIconData> GetStatusIcons(EntityUid uid, MetaDataComponent? meta = null)
     {
         var list = new List<StatusIconData>();
+        KsGetStatusIcons(uid, list, meta); // KS14: split off, to fill a reused list
+        return list;
+    }
+
+    // KS14 start
+    /// <summary>
+    ///     <see cref="GetStatusIcons"/> into a list of the caller's, which is cleared first.
+    /// </summary>
+    public void KsGetStatusIcons(EntityUid uid, List<StatusIconData> list, MetaDataComponent? meta = null)
+    {
+        list.Clear();
+        // KS14 end
         if (!Resolve(uid, ref meta))
-            return list;
+            return; // KS14: list -> nothing
 
         if (meta.EntityLifeStage >= EntityLifeStage.Terminating)
-            return list;
+            return; // KS14: list -> nothing
 
         var ev = new GetStatusIconsEvent(list);
         RaiseLocalEvent(uid, ref ev);
-        return ev.StatusIcons;
+        /* return ev.StatusIcons; */ // KS14: removed, handlers only ever add to the list
     }
 
     /// <summary>

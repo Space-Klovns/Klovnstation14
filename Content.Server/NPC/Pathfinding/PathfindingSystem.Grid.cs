@@ -82,9 +82,6 @@ public sealed partial class PathfindingSystem
             return;
 
         var curTime = _timing.CurTime;
-#if DEBUG
-        var updateCount = 0;
-#endif
         _stopwatch.Restart();
 
         // We defer chunk updates because rebuilding a navmesh is hella costly
@@ -114,6 +111,7 @@ public sealed partial class PathfindingSystem
             }
             // KS14 End
 
+            var ksStart = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14: stages are timed, see KsLastRebuild
             var dirtyPortals = comp.DirtyPortals;
             dirtyPortals.Clear();
 
@@ -150,6 +148,7 @@ public sealed partial class PathfindingSystem
             // This is for map <> grid pathfinding
 
             CollectPushableBodies((uid, mapGridComp), dirt); // KS14: asked here, on the main thread, as the build below is not
+            var ksCollected = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
 
             // Without parallel this is roughly 3x slower on my desktop.
             Parallel.For(0, dirt.Length, options, i =>
@@ -157,6 +156,7 @@ public sealed partial class PathfindingSystem
                 BuildBreadcrumbs(dirt[i], (uid, mapGridComp));
             });
 
+            var ksBuilt = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             const int Division = 4;
 
             // You can safely do this in parallel as long as no neighbor chunks are being touched in the same iteration.
@@ -182,33 +182,14 @@ public sealed partial class PathfindingSystem
                     if (index != it1)
                         return;
 
-                    ClearOldPolys(chunk);
+                    ClearOldPolys(chunk, uid /* KS14: added */);
                 });
             }
 
-            // TODO: You can probably skimp on some neighbor chunk caches
-            for (var it = 0; it < Division; it++)
-            {
-                var it1 = it;
+            var ksCleared = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
+            KsLinkChunks(dirt, pathfinding, options); // KS14: moved there
 
-                Parallel.For(0, dirt.Length, options, j =>
-                {
-                    var chunk = dirt[j];
-                    // Check if the chunk is safe on this iteration.
-                    var x = Math.Abs(chunk.Origin.X % 2);
-                    var y = Math.Abs(chunk.Origin.Y % 2);
-                    var index = x * 2 + y;
-
-                    if (index != it1)
-                        return;
-
-                    BuildNavmesh(chunk, pathfinding);
-#if DEBUG
-                    Interlocked.Increment(ref updateCount);
-#endif
-                });
-            }
-
+            var ksLinked = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             // Handle portals at the end after having cleared their neighbors above.
             // We do this because there's no guarantee of where these are for chunks.
             foreach (var portal in dirtyPortals)
@@ -235,6 +216,7 @@ public sealed partial class PathfindingSystem
 
             DropAbstractions(pathfinding, dirt); // KS14
             comp.DirtyChunks.Clear();
+            KsRecordRebuild(dirt.Length, ksStart, ksCollected, ksBuilt, ksCleared, ksLinked); // KS14
         }
     }
 
@@ -302,20 +284,12 @@ public sealed partial class PathfindingSystem
             ? gridUid
             : _transform.GetGrid(ev.OldPosition); // KS14: (ev.Entity.Owner, ev.Component) -> ev.OldPosition, the transform is already where it moved to, so a wall deleted (detached to nullspace) never cleared its tile
 
-        if (oldGridUid != null && oldGridUid != gridUid)
+        // KS14 start: (only after a change of grid) -> whenever it stood right on a grid. What it left can be in a chunk that
+        //      where it is now doesn't reach, and that tile then stayed blocked
+        if (oldGridUid != null && ev.OldPosition.EntityId == oldGridUid)
         {
             var aabb = _lookup.GetAABBNoContainer(ev.Sender, ev.OldPosition.Position, ev.OldRotation);
             DirtyChunkArea(oldGridUid.Value, aabb);
-        }
-
-        // KS14 start: a jump on one grid (a teleport) leaves what it stood on blocked, which a slide does not, as each step
-        //      of one dirties the chunk it is leaving.
-        if (gridUid != null &&
-            ev.OldPosition.EntityId == gridUid &&
-            ev.NewPosition.EntityId == gridUid &&
-            (ev.NewPosition.Position - ev.OldPosition.Position).LengthSquared() > 1f)
-        {
-            DirtyChunkArea(gridUid.Value, _lookup.GetAABBNoContainer(ev.Sender, ev.OldPosition.Position, ev.OldRotation));
         }
         // KS14 end
 
@@ -378,7 +352,7 @@ public sealed partial class PathfindingSystem
         var chunks = comp.DirtyChunks;
 
         // This assumes you never have bounds equal to or larger than 2 * ChunkSize.
-        var corners = new Vector2[] { aabb.BottomLeft, aabb.TopRight, aabb.BottomRight, aabb.TopLeft };
+        ReadOnlySpan<Vector2> corners = [aabb.BottomLeft, aabb.TopRight, aabb.BottomRight, aabb.TopLeft]; // KS14: array -> span, this runs for every move
         foreach (var corner in corners)
         {
             var sampledPoint = new Vector2i(
@@ -800,8 +774,7 @@ public sealed partial class PathfindingSystem
                         (Vector2)(poly.TopRight + Vector2i.One) / SubStep + polyOffset);
                     var polyData = points[x * SubStep + poly.Left, y * SubStep + poly.Bottom].Data;
 
-                    var neighbors = new HashSet<PathPoly>();
-                    tilePoly.Add(new PathPoly(grid, chunk.Origin, GetIndex(x, y), box, polyData, neighbors));
+                    tilePoly.Add(new KsBufferedPoly(box, polyData)); // KS14: a PathPoly is made only for a tile that changed, see ClearOldPolys
                 }
             }
         }
@@ -838,7 +811,7 @@ public sealed partial class PathfindingSystem
         poly.Neighbors.Clear();
     }
 
-    private void ClearOldPolys(GridPathfindingChunk chunk)
+    private void ClearOldPolys(GridPathfindingChunk chunk, EntityUid gridUid /* KS14: added */)
     {
         // Can't do this in BuildBreadcrumbs because it mutates neighbors
         // but also we need this entirely done before BuildNavmesh
@@ -863,7 +836,7 @@ public sealed partial class PathfindingSystem
                         var ePoly = existing[i];
                         var poly = polys[i];
 
-                        if (!ePoly.IsEquivalent(poly))
+                        if (!KsIsEquivalent(ePoly, poly)) // KS14: !ePoly.IsEquivalent(poly)
                         {
                             isEquivalent = false;
                             break;
@@ -876,17 +849,13 @@ public sealed partial class PathfindingSystem
                         continue;
                 }
 
-                ClearTilePolys(existing);
-                existing.AddRange(polys);
+                KsReplaceTile(chunk, gridUid, index, existing); // KS14: ClearTilePolys(existing); existing.AddRange(polys);
             }
         }
     }
 
     private void BuildNavmesh(GridPathfindingChunk chunk, Entity<GridPathfindingComponent> pathfinding)
     {
-        var sw = new Stopwatch();
-        sw.Start();
-
         var chunkPolys = chunk.Polygons;
         var component = pathfinding.Comp;
         // KS14 Start: on a wrapping planet the chunks along an edge neighbour those along the opposite one, their boxes
@@ -903,25 +872,70 @@ public sealed partial class PathfindingSystem
         var rightChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(1, 0), ksWrapSize, out var ksRightShift);
         var topChunk = KsGetNeighborChunk(component, chunk.Origin + new Vector2i(0, 1), ksWrapSize, out var ksTopShift);
         // KS14 End
+        // KS14 start: only tiles whose links can have changed are linked, see KsGetTilesToLink
+        var ksNeighbors = new KsNeighborChunks(leftChunk, bottomChunk, rightChunk, topChunk,
+            ksLeftShift, ksBottomShift, ksRightShift, ksTopShift);
+        var ksTiles = KsGetTilesToLink(chunk, ksNeighbors, ksWrapSize);
+        // KS14 end
 
         // Now we can get the neighbors for our tile polys
         for (var x = 0; x < ChunkSize; x++)
         {
             for (var y = 0; y < ChunkSize; y++)
             {
-                var index = GetIndex(x, y);
-                var tile = chunkPolys[index];
+                // KS14 start: the loop's body is LinkTile
+                if ((ksTiles & (1UL << GetIndex(x, y))) != 0)
+                    LinkTile(chunkPolys, ksNeighbors, x, y);
+                // KS14 end
+            }
+        }
 
-                for (byte i = 0; i < tile.Count; i++)
+        // Log.Debug($"Built navmesh in {sw.Elapsed.TotalMilliseconds}ms");
+        SendPolys(chunk, pathfinding, chunkPolys);
+    }
+
+    // KS14: the body of BuildNavmesh's loop, moved out of it
+    private void LinkTile(List<PathPoly>[] chunkPolys, in KsNeighborChunks neighbors, int x, int y)
+    {
+        var tile = chunkPolys[GetIndex(x, y)];
+
+        for (byte i = 0; i < tile.Count; i++)
+        {
+            var poly = tile[i];
+            var enlarged = poly.Box.Enlarged(StepOffset);
+
+            // Shouldn't need to wraparound as previous neighbors would've handled us.
+            for (var j = (byte)(i + 1); j < tile.Count; j++)
+            {
+                var neighbor = tile[j];
+                var enlargedNeighbor = neighbor.Box.Enlarged(StepOffset);
+                var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
+
+                // Need to ensure they intersect by at least 2 tiles.
+                if (overlap <= 0.5f / SubStep)
+                    continue;
+
+                AddNeighbors(poly, neighbor);
+            }
+
+            // TODO: Get neighbor tile polys
+            for (var ix = -1; ix <= 1; ix++)
+            {
+                for (var iy = -1; iy <= 1; iy++)
                 {
-                    var poly = tile[i];
-                    var enlarged = poly.Box.Enlarged(StepOffset);
+                    if (ix != 0 && iy != 0)
+                        continue;
 
-                    // Shouldn't need to wraparound as previous neighbors would've handled us.
-                    for (var j = (byte)(i + 1); j < tile.Count; j++)
+                    // KS14: finding the tile, in this chunk or the next one, is KsGetNeighborTile
+                    var neighborTile = KsGetNeighborTile(chunkPolys, neighbors, x + ix, y + iy, out var ksShift);
+
+                    if (neighborTile == null)
+                        continue;
+
+                    for (byte j = 0; j < neighborTile.Count; j++)
                     {
-                        var neighbor = tile[j];
-                        var enlargedNeighbor = neighbor.Box.Enlarged(StepOffset);
+                        var neighbor = neighborTile[j];
+                        var enlargedNeighbor = neighbor.Box.Translated(ksShift).Enlarged(StepOffset); // KS14: neighbor.Box.Enlarged(StepOffset)
                         var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
 
                         // Need to ensure they intersect by at least 2 tiles.
@@ -930,86 +944,9 @@ public sealed partial class PathfindingSystem
 
                         AddNeighbors(poly, neighbor);
                     }
-
-                    // TODO: Get neighbor tile polys
-                    for (var ix = -1; ix <= 1; ix++)
-                    {
-                        for (var iy = -1; iy <= 1; iy++)
-                        {
-                            if (ix != 0 && iy != 0)
-                                continue;
-
-                            var neighborX = x + ix;
-                            var neighborY = y + iy;
-                            var neighborIndex = GetIndex(neighborX, neighborY);
-                            List<PathPoly> neighborTile;
-                            var ksShift = Vector2.Zero; // KS14
-
-                            if (neighborX < 0)
-                            {
-                                if (leftChunk == null)
-                                    continue;
-
-                                neighborX = ChunkSize - 1;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = leftChunk.Polygons[neighborIndex];
-                                ksShift = ksLeftShift; // KS14
-                            }
-                            else if (neighborY < 0)
-                            {
-                                if (bottomChunk == null)
-                                    continue;
-
-                                neighborY = ChunkSize - 1;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = bottomChunk.Polygons[neighborIndex];
-                                ksShift = ksBottomShift; // KS14
-                            }
-                            else if (neighborX >= ChunkSize)
-                            {
-                                if (rightChunk == null)
-                                    continue;
-
-                                neighborX = 0;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = rightChunk.Polygons[neighborIndex];
-                                ksShift = ksRightShift; // KS14
-                            }
-                            else if (neighborY >= ChunkSize)
-                            {
-                                if (topChunk == null)
-                                    continue;
-
-                                neighborY = 0;
-                                neighborIndex = GetIndex(neighborX, neighborY);
-                                neighborTile = topChunk.Polygons[neighborIndex];
-                                ksShift = ksTopShift; // KS14
-                            }
-                            else
-                            {
-                                neighborTile = chunkPolys[neighborIndex];
-                            }
-
-                            for (byte j = 0; j < neighborTile.Count; j++)
-                            {
-                                var neighbor = neighborTile[j];
-                                var enlargedNeighbor = neighbor.Box.Translated(ksShift).Enlarged(StepOffset); // KS14: neighbor.Box.Enlarged(StepOffset)
-                                var overlap = Box2.Area(enlarged.Intersect(enlargedNeighbor));
-
-                                // Need to ensure they intersect by at least 2 tiles.
-                                if (overlap <= 0.5f / SubStep)
-                                    continue;
-
-                                AddNeighbors(poly, neighbor);
-                            }
-                        }
-                    }
                 }
             }
         }
-
-        // Log.Debug($"Built navmesh in {sw.Elapsed.TotalMilliseconds}ms");
-        SendPolys(chunk, pathfinding, chunkPolys);
     }
 
     private void AddNeighbors(PathPoly polyA, PathPoly polyB)

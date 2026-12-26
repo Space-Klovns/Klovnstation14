@@ -1,8 +1,8 @@
 # Resources\Prototypes\_KS14\Flood\Biomass\build_actions.yml
 ent-KsFloodActionCarpet = Заразить пол
     .desc = Покройте пол живой биомассой.
-ent-KsFloodActionGrowth = Вырастить гнездо пузырей
-    .desc = Вырастите мясистый нарост, порождающий раздутые пузыри.
+ent-KsFloodActionGrowth = Вырастить гнездо коконов
+    .desc = Вырастите мясистый нарост, порождающий ковыляющие коконы.
 ent-KsFloodActionSporeTrap = Посадить споры
     .desc = Посейте скопление спор, поджидающее неосторожных.
 ent-KsFloodActionWall = Вырастить стену

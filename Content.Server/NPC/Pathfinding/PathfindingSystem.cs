@@ -113,6 +113,7 @@ namespace Content.Server.NPC.Pathfinding
             var results = ArrayPool<PathResult>.Shared.Rent(amount);
 
 
+            var ksSearchStart = System.Diagnostics.Stopwatch.GetTimestamp(); // KS14
             Parallel.For(0, amount, options, i =>
             {
                 // If we're over the limit (either time-sliced or hard cap).
@@ -149,6 +150,12 @@ namespace Content.Server.NPC.Pathfinding
                     throw;
                 }
             });
+
+            // KS14 start: see KsWorstSearchPass
+            var ksSearchTime = System.Diagnostics.Stopwatch.GetElapsedTime(ksSearchStart);
+            if (ksSearchTime > KsWorstSearchPass)
+                KsWorstSearchPass = ksSearchTime;
+            // KS14 end
 
             var offset = 0;
 

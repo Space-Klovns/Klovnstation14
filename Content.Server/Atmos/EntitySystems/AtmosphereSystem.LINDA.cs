@@ -126,7 +126,13 @@ namespace Content.Server.Atmos.EntitySystems
             {
                 // TODO ATMOS: This is an extremely large hotspot in LINDA, accounting for 1/5th of its time.
                 // Please make GasMixture a struct or use a FauxGasMixture with an InlineArray to handle copying this sanely.
-                tile.AirArchived = new GasMixture(tile.Air);
+                // KS14 start: overwrite last cycle's archive rather than allocate one per tile and neighbour. A tile made
+                // from immutable air starts with that shared mixture as its archive, which CopyFrom would leave unchanged.
+                if (tile.AirArchived is { Immutable: false } archived)
+                    archived.CopyFrom(tile.Air);
+                else
+                    tile.AirArchived = new GasMixture(tile.Air);
+                // KS14 end
             }
             tile.ArchivedCycle = fireCount;
         }

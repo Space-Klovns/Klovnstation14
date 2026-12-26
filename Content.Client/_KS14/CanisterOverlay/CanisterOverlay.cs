@@ -75,12 +75,24 @@ public sealed partial class CanisterOverlay : Overlay
     ///     Stores canister components and their matrix.
     /// </summary>
     private readonly List<(GasCanisterOverlayComponent, Matrix3x2)> _drawDataCache = new();
+
+    // The mask callback and what it reads, held here so no closure is allocated every frame.
+    private readonly Action _drawMask;
+    private DrawingHandleWorld _worldHandle = default!;
+    private Texture _maskTexture = default!;
+    private Matrix3x2 _worldToMaskMatrix;
+
+    /// <summary>
+    ///     How far outside the view a canister is still drawn: more than its window reaches from its position.
+    /// </summary>
+    private const float CullMargin = 1f;
     public const int CanisterZIndex = (int)Shared.DrawDepth.DrawDepth.Objects; // Under ghosts and fire, above mostly everything else
 
     public CanisterOverlay()
     {
         IoCManager.InjectDependencies(this);
         ZIndex = CanisterZIndex;
+        _drawMask = DrawMask;
 
         _atmosphereSystem = _entityManager.System<AtmosphereSystem>();
         _transformSystem = _entityManager.System<TransformSystem>();
@@ -126,7 +138,20 @@ public sealed partial class CanisterOverlay : Overlay
             !OverlayManager.TryGetOverlay(out _fireTileOverlay))
             return false;
 
-        return _entityManager.KsAnyOnMap<GasCanisterOverlayComponent>(args.MapId); // Don't draw anything if there are no canisters here at all.
+        GatherCanisters(args.MapId, args.Viewport.Eye?.Rotation ?? Angle.Zero, args.WorldAABB.Enlarged(CullMargin));
+        return _drawDataCache.Count > 0; // no canister in view costs no render target pass
+    }
+
+    private void DrawMask()
+    {
+        foreach (var (_, canisterWorldMatrix) in _drawDataCache)
+        {
+            // Apply the inverse matrix to transform to render target space. otherwise, we would be rendering in worldspace
+            _worldHandle.SetTransform(Matrix3x2.Multiply(canisterWorldMatrix, _worldToMaskMatrix));
+
+            // so, draw window mask to stencil target
+            _worldHandle.DrawTexture(_maskTexture, HalfNegativeVector2, modulate: Color.White);
+        }
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -144,25 +169,13 @@ public sealed partial class CanisterOverlay : Overlay
             resources.MaskTarget = _clyde.CreateRenderTarget(targetSize, new(RenderTargetColorFormat.Rgba8Srgb), name: "canister-overlay-mask");
         }
 
-        var maskTexture = _spriteSystem.GetState(WindowMaskSpriteSpecifier).Frame0;
-
-        GatherCanisters(args.MapId, viewport.Eye?.Rotation ?? Angle.Zero);
-        if (_drawDataCache.Count == 0)
-            return;
+        var scale = viewport.RenderScale / (Vector2.One / (targetSize / (Vector2)viewport.Size));
 
         // Draw on the stencil target
-        var scale = viewport.RenderScale / (Vector2.One / (targetSize / (Vector2)viewport.Size));
-        worldHandle.RenderInRenderTarget(resources.MaskTarget, () =>
-        {
-            var invMatrix = resources.MaskTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
-            foreach (var (_, canisterWorldMatrix) in _drawDataCache)
-            {
-                // Apply the inverse matrix to transform to render target space. otherwise, we would be rendering in worldspace
-                worldHandle.SetTransform(Matrix3x2.Multiply(canisterWorldMatrix, invMatrix));
-                worldHandle.DrawTexture(maskTexture, HalfNegativeVector2, modulate: Color.White);
-            }
-        },
-        Color.Transparent);
+        _worldHandle = worldHandle;
+        _maskTexture = _spriteSystem.GetState(WindowMaskSpriteSpecifier).Frame0;
+        _worldToMaskMatrix = resources.MaskTarget.GetWorldToLocalMatrix(viewport.Eye!, scale);
+        worldHandle.RenderInRenderTarget(resources.MaskTarget, _drawMask, Color.Transparent);
 
         // reset after setting transform million times
         worldHandle.SetTransform(Matrix3x2.Identity);
@@ -203,8 +216,11 @@ public sealed partial class CanisterOverlay : Overlay
     ///     Works out which canisters on a map have anything to show in their window, and where: always upright on screen,
     ///         as their sprites are.
     /// </summary>
+    /// <param name="bounds">Leaves out canisters placed outside it.</param>
     /// <returns>The list the next draw reads, until the next call.</returns>
-    public IReadOnlyList<(GasCanisterOverlayComponent Component, Matrix3x2 WorldMatrix)> GatherCanisters(MapId mapId, Angle eyeRotation)
+    public IReadOnlyList<(GasCanisterOverlayComponent Component, Matrix3x2 WorldMatrix)> GatherCanisters(MapId mapId,
+        Angle eyeRotation,
+        Box2? bounds = null)
     {
         _drawDataCache.Clear();
         var rotationMatrix = Matrix3Helpers.CreateRotation(-eyeRotation);
@@ -222,7 +238,11 @@ public sealed partial class CanisterOverlay : Overlay
                 tankInserted)
                 continue;
 
-            var scaledWorld = Matrix3x2.Multiply(ScaleMatrix, Matrix3Helpers.CreateTranslation(_transformSystem.GetWorldPosition(transformComponent)));
+            var worldPosition = _transformSystem.GetWorldPosition(transformComponent);
+            if (bounds is { } viewBounds && !viewBounds.Contains(worldPosition))
+                continue;
+
+            var scaledWorld = Matrix3x2.Multiply(ScaleMatrix, Matrix3Helpers.CreateTranslation(worldPosition));
             _drawDataCache.Add((canisterComponent, Matrix3x2.Multiply(rotationMatrix, scaledWorld)));
         }
 

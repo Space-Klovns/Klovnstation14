@@ -37,6 +37,8 @@ public sealed partial class EmissiveTreeSystem : ComponentTreeSystem<EmissiveTre
     [SubscribeLocalEvent]
     private void OnInit(Entity<EmissiveLayersComponent> entity, ref ComponentInit args)
     {
+        EnsureComp<KsEmissiveCacheComponent>(entity.Owner);
+
         // Read when the tree first adds it, which happens after this.
         entity.Comp.InContainer = (MetaData(entity.Owner).Flags & MetaDataFlags.InContainer) != 0;
     }

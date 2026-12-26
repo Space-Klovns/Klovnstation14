@@ -1,7 +1,7 @@
 # Resources\Prototypes\_KS14\Flood\Forms\evolution.yml
 ent-KsFloodActionEvolveConstructor = Evolve into a flesh shaper
     .desc = Reshape this body into a builder of the nest.
-ent-KsFloodActionEvolveCarrier = Evolve into a bloated bladder
+ent-KsFloodActionEvolveCarrier = Evolve into a shambling pod
     .desc = Swell this body into a living vessel for the swarm.
 ent-KsFloodActionEvolveStalker = Evolve into a wiry loper
     .desc = Once the hive has grown, shed bulk on its biomass to become a swift hunter.
