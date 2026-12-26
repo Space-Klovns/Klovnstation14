@@ -695,30 +695,7 @@ public abstract partial class SharedGunSystem : EntitySystem
             FiredProjectiles = shotProjectiles,
         });
 
-        // KS14 start: KsAmmoUsedEvent, KsGunFiredProjectilesEvent
-        if (shotProjectiles.Count > 0)
-        {
-            var ammoUsedEv = new _KS14.Weapons.Ranged.KsAmmoUsedEvent(shotProjectiles, user);
-            foreach (var (firedAmmoUid, _) in ammo)
-            {
-                if (firedAmmoUid is not { })
-                    continue;
-
-                RaiseLocalEvent(firedAmmoUid.Value, ref ammoUsedEv);
-            }
-
-            // Once per shot, whatever it fired.
-            var firedProjectilesEv = new _KS14.Weapons.Ranged.KsGunFiredProjectilesEvent(shotProjectiles, user);
-            RaiseLocalEvent(gun, ref firedProjectilesEv);
-        }
-
-        // The same once per shot on whoever fired, hitscan included, for abilities of the shooter rather than the gun.
-        if (user is { } ksShooterUid)
-        {
-            var shooterFiredEv = new _KS14.Weapons.Ranged.KsShooterFiredGunEvent(gun, shotProjectiles);
-            RaiseLocalEvent(ksShooterUid, ref shooterFiredEv);
-        }
-        // KS14 end
+        KsRaiseShotEvents(gun, ammo, shotProjectiles, user); // KS14
 
         void CreateAndFireProjectiles(EntityUid ammoEnt, AmmoComponent ammoComp)
         {
