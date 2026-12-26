@@ -251,6 +251,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
     private void OnShutdown(EntityUid uid, AirAlarmComponent component, ref ComponentShutdown args)
     {
         _activeUserInterfaces.Remove(uid);
+        _staleInterfaces.Remove(uid); // KS14
     }
 
     private void OnActivate(EntityUid uid, AirAlarmComponent component, ActivateInWorldEvent args)
@@ -565,7 +566,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
 
                 controller.KnownDevices.Add(args.SenderAddress);
 
-                UpdateUI(uid, controller);
+                _staleInterfaces.Add(uid); // KS14: was UpdateUI(uid, controller)
 
                 return;
             case AirAlarmSetMode:
@@ -584,6 +585,7 @@ public sealed partial class AirAlarmSystem : EntitySystem
 
     // List of active user interfaces.
     private readonly HashSet<EntityUid> _activeUserInterfaces = new();
+    private readonly HashSet<EntityUid> _staleInterfaces = new(); // KS14
 
     /// <summary>
     ///     Adds an active interface to be updated.
@@ -680,11 +682,20 @@ public sealed partial class AirAlarmSystem : EntitySystem
             new AirAlarmUIState(devNet.Address, deviceCount, pressure, temperature, dataToSend, alarm.CurrentMode, highestAlarm.Value, alarm.AutoMode, alarm.PanicWireCut));
     }
 
-    private const float Delay = 8f;
+    private const float Delay = 2f; // KS14: 8 -> 2, open windows were showing stale sensors
     private float _timer;
 
     public override void Update(float frameTime)
     {
+        // KS14 start: one state for all the replies that arrived since the last tick, not one per reply
+        foreach (var uid in _staleInterfaces)
+        {
+            UpdateUI(uid);
+        }
+
+        _staleInterfaces.Clear();
+        // KS14 end
+
         _timer += frameTime;
         if (_timer >= Delay)
         {

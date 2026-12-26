@@ -13,7 +13,7 @@ public sealed partial class NpcPerceptionComponent : Component
     ///     How often what the NPC can see is re-checked.
     /// </summary>
     [DataField]
-    public TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.2);
+    public TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.1);
 
     /// <summary>
     ///     How long a hostile out of sight is remembered.
