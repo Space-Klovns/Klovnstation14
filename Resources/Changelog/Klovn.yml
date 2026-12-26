@@ -4073,3 +4073,15 @@ Entries:
         it.
   id: 337
   time: '2026-12-26T16:13:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Technicians in raids switch the generator back on before the relays it
+        feeds, instead of closing relays with no power behind them.
+    - type: Fix
+      message: >-
+        A technician that is done with one dark sector goes on to the next, and
+        goes back to its post when there is nothing left to repair.
+  id: 338
+  time: '2026-12-26T21:08:32.0000000+00:00'
