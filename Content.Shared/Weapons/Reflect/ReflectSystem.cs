@@ -110,7 +110,7 @@ public sealed partial class ReflectSystem : EntitySystem
     private bool TryReflectProjectile(Entity<ReflectComponent> reflector, EntityUid user, Entity<ProjectileComponent?> projectile)
     {
         // <Trauma>
-        var seed = SharedRandomExtensions.HashCodeCombine(_ksPredictedSpawnSystem.GetShotSeed(projectile) ?? /* KS14: added, the shooter's copy and the server's get here on different ticks */ (int)_timing.CurTick.Value, GetNetEntity(reflector).Id);
+        var seed = SharedRandomExtensions.HashCodeCombine(_ksPredictedSpawnSystem.GetReflectionSeed(projectile) ?? /* KS14: added, the shooter's copy and the server's get here on different ticks */ (int)_timing.CurTick.Value, GetNetEntity(reflector).Id);
         var rand = new System.Random(seed);
         // </Trauma>
         if (!TryComp<ReflectiveComponent>(projectile, out var reflective) ||

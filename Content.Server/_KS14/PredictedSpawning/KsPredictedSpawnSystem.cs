@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._KS14.PredictedSpawning;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
+using Robust.Shared.Physics.Systems;
 using Robust.Shared.Player;
 
 namespace Content.Server._KS14.PredictedSpawning;
@@ -11,6 +12,42 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 {
     [Dependency] private EntityQuery<KsPredictedSpawnComponent> _predictedSpawnQuery = default!;
     [Dependency] private EntityQuery<KsNetworkedShotComponent> _networkedShotQuery = default!;
+    [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
+
+    /// <summary>
+    ///     Projectiles a hit of this tick left spent but not deleted, for <see cref="ReleaseSpent"/>.
+    /// </summary>
+    private readonly List<EntityUid> _spentProjectiles = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // Once the tick's hits have all been dealt with.
+        UpdatesAfter.Add(typeof(SharedPhysicsSystem));
+    }
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+        ReleaseSpent();
+    }
+
+    /// <summary>
+    ///     Releases the projectiles that are there to stay: stuck in what they hit, or lying by it, to be moved, picked up or
+    ///         burnt out by the server alone. Not decided as they hit, since what handles the hit after can have them go on
+    ///         (a plasma cutter's bolt is not spent by rock it gathers).
+    /// </summary>
+    private void ReleaseSpent()
+    {
+        foreach (var projectileUid in _spentProjectiles)
+        {
+            if (_projectileQuery.TryComp(projectileUid, out var projectileComponent) && projectileComponent.ProjectileSpent)
+                ReleaseToServer(projectileUid);
+        }
+
+        _spentProjectiles.Clear();
+    }
 
     protected override void KeepForUser(EntityUid uid, EntityUid user)
     {
@@ -82,8 +119,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
         RaiseNetworkEvent(MakeEvent(toPredictingUser: false), filter);
 
-        // Stuck in what it hit, or lying by it: there to stay, and to be moved, picked up or burnt out by the server alone.
         if (projectile.Comp is { ProjectileSpent: true, DeleteOnCollide: false })
-            ReleaseToServer(projectile.Owner);
+            _spentProjectiles.Add(projectile.Owner);
     }
 }

@@ -160,13 +160,28 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
 
     /// <summary>
     ///     A number the server's copy of a user's shot and that user's kept copy of it share, and no other shot of its tick:
-    ///         made from the tick it was spawned on, and which of that tick's it is. Seeds what both roll for the shot's hit (its blood stains), which lands on a different tick on each. Null
-    ///         for a shot no client keeps a copy of, or keeps it no longer, which nothing has to agree with.
+    ///         made from the tick it was spawned on, and which of that tick's it is. Seeds what both roll
+    ///         for the shot's hits (its blood stains, the loot of a rock it gathers), which land on different ticks on each.
+    ///         Null for a shot no client keeps a copy of. Still the same once it is released: the kept copy may have rolled
+    ///         its hits before it heard.
     /// </summary>
+    /// <seealso cref="GetReflectionSeed"/>
     public virtual int? GetShotSeed(EntityUid uid)
     {
-        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent is { PredictingUser: not null, Released: false }
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent is { PredictingUser: not null }
             ? MakeShotSeed(predictedSpawnComponent.SpawnTick, predictedSpawnComponent.ShotOrdinal)
+            : null;
+    }
+
+    /// <summary>
+    ///     <see cref="GetShotSeed"/> for whether, and which way, the shot is reflected. Null once it is released, as a
+    ///         reflection releases it: nothing has to agree with the rolls after that, and the same seed would turn it
+    ///         away from the same reflector the same way every time it came back.
+    /// </summary>
+    public int? GetReflectionSeed(EntityUid uid)
+    {
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && !predictedSpawnComponent.Released
+            ? GetShotSeed(uid)
             : null;
     }
 

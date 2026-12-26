@@ -846,7 +846,8 @@ public sealed class KsPredictedSpawnTest : InteractionTest
 
     /// <summary>
     ///     Whether a user's shot is reflected goes by the shot, not by the tick it gets there, which is not the same on the
-    ///         shooter's client and on the server.
+    ///         shooter's client and on the server. Once it is released nothing has to agree, and it goes by the tick again: a shot
+    ///         back at the same reflector is not bound to go the same way. What else its hits roll still goes by the shot.
     /// </summary>
     [Test]
     public async Task ReflectionOfAShotDoesNotDependOnTheTick()
@@ -859,19 +860,34 @@ public sealed class KsPredictedSpawnTest : InteractionTest
             shotUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(10f), user: SPlayer);
         });
 
-        var outcomes = new List<bool>();
-        for (var tick = 0; tick < 20; tick++)
+        async Task<int> CountOutcomes()
         {
-            await Server.WaitPost(() =>
+            var outcomes = new HashSet<bool>();
+            for (var tick = 0; tick < 30; tick++)
             {
-                var ev = new ProjectileReflectAttemptEvent(shotUid, SEntMan.GetComponent<ProjectileComponent>(shotUid), false);
-                SEntMan.EventBus.RaiseLocalEvent(reflectorUid, ref ev);
-                outcomes.Add(ev.Cancelled);
-            });
-            await RunTicks(1);
+                await Server.WaitPost(() =>
+                {
+                    var ev = new ProjectileReflectAttemptEvent(shotUid, SEntMan.GetComponent<ProjectileComponent>(shotUid), false);
+                    SEntMan.EventBus.RaiseLocalEvent(reflectorUid, ref ev);
+                    outcomes.Add(ev.Cancelled);
+                });
+                await RunTicks(1);
+            }
+
+            return outcomes.Count;
         }
 
-        Assert.That(outcomes.Distinct().Count(), Is.EqualTo(1), "the same shot at the same reflector is reflected on some ticks and not on others");
+        Assert.That(await CountOutcomes(), Is.EqualTo(1), "the same shot at the same reflector is reflected on some ticks and not on others");
+
+        await Server.WaitAssertion(() =>
+        {
+            var spawnSystem = SEntMan.System<KsSharedPredictedSpawnSystem>();
+            var seed = spawnSystem.GetShotSeed(shotUid);
+            spawnSystem.ReleaseToServer(shotUid);
+            Assert.That(seed, Is.Not.Null, "precondition: a user's shot has a seed");
+            Assert.That(spawnSystem.GetShotSeed(shotUid), Is.EqualTo(seed), "a released shot lost its seed, which its user's copy may have rolled a hit from");
+        });
+        Assert.That(await CountOutcomes(), Is.EqualTo(2), "a released shot always goes the same way off the same reflector");
     }
 
     /// <summary>
