@@ -32,7 +32,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
     /// <summary>
     ///     Equips the data from a `RoleLoadout` onto an entity.
     /// </summary>
-    public void EquipRoleLoadout(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto, KsGearPlacement? placement = null /* KS14: added */)
+    public void EquipRoleLoadout(EntityUid entity, RoleLoadout loadout, RoleLoadoutPrototype roleProto, bool applyName = true, KsGearPlacement? placement = null /* KS14: added applyName and placement */)
     {
         // Order loadout selections by the order they appear on the prototype.
         foreach (var group in loadout.SelectedLoadouts.OrderBy(x => roleProto.Groups.FindIndex(e => e == x.Key)))
@@ -49,7 +49,8 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
             }
         }
 
-        EquipRoleName(entity, loadout, roleProto);
+        if (applyName) // KS14: an outfit doesn't rename its target
+            EquipRoleName(entity, loadout, roleProto);
     }
 
     /// <summary>

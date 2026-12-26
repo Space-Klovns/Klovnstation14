@@ -71,8 +71,9 @@ public sealed partial class OutfitSystem
     /// </summary>
     private void EquipOutfit(EntityUid targetUid, StartingGearPrototype startingGear, KsGearPlacement placement)
     {
+        // The target keeps its name: the role's name is for a new character.
         if (TryGetOutfitLoadout(targetUid, startingGear, out var roleLoadout, out var roleLoadoutPrototype))
-            _spawningSystem.EquipRoleLoadout(targetUid, roleLoadout, roleLoadoutPrototype, placement: placement);
+            _spawningSystem.EquipRoleLoadout(targetUid, roleLoadout, roleLoadoutPrototype, applyName: false, placement: placement);
 
         _spawningSystem.EquipStartingGear(targetUid, (IEquipmentLoadout)startingGear, raiseEvent: true, placement: placement);
 

@@ -200,6 +200,24 @@ public sealed class KsSetOutfitTest : GameTest
     }
 
     [Test]
+    public async Task TargetKeepsItsNameAndTheCardCarriesIt()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            const string name = "Ks Outfit Target";
+            var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            SEntMan.System<MetaDataSystem>().SetEntityName(mobUid, name);
+            Assert.That(Outfits.SetOutfit(mobUid, JobGear));
+
+            Assert.That(SEntMan.GetComponent<MetaDataComponent>(mobUid).EntityName, Is.EqualTo(name), "the role's name isn't given");
+            var cardUid = SEntMan.GetComponent<PdaComponent>(Worn(mobUid, "id")).ContainedId;
+            Assert.That(SEntMan.GetComponent<IdCardComponent>(cardUid!.Value).FullName, Is.EqualTo(name), "the card names the target");
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
+    [Test]
     public async Task DependantSlotListedFirstKeepsItsItem()
     {
         var testMap = await Pair.CreateTestMap();
