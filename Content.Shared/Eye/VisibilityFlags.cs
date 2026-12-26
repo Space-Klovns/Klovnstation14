@@ -13,5 +13,6 @@ namespace Content.Shared.Eye
         Admin = 1 << 3, // Reserved for admins in stealth mode and admin tools.
         KsFlood = 1 << 4, // KS14: what only the Flood and ghosts may see, such as overseer views and order markers.
         KsVents = 1 << 5, // KS14: who is inside the pipes (KsVentHolderComponent). Only ghosts and the crawler are sent them.
+        KsServerOnly = 1 << 6, // KS14: what only the server simulates (lag compensation ghosts). Never add it to a visibility mask: no client is to be sent these.
     }
 }

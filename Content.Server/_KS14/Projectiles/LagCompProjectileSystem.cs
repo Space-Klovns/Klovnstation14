@@ -4,6 +4,7 @@ using Content.Server.Movement.Systems;
 using Content.Shared._KS14.Projectiles;
 using Content.Shared._KS14.RayCollision;
 using Content.Shared._Trauma.Projectiles;
+using Content.Shared.Eye;
 using Content.Shared.Projectiles;
 using Content.Shared.Trigger.Components.Triggers;
 using Content.Shared.Trigger.Systems;
@@ -14,6 +15,7 @@ using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
+using Robust.Server.GameObjects;
 using Robust.Server.Player;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Spawners;
@@ -45,6 +47,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private FixtureSystem _fixtures = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private TriggerSystem _triggerSystem = default!;
+    [Dependency] private VisibilitySystem _visibilitySystem = default!;
     [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
 
     [Dependency] private EntityQuery<LagCompensationComponent> _lagCompensationQuery = default;
@@ -337,6 +340,10 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
 
         var ghostTransformComponent = Transform(ghostUid);
         ghostTransformComponent.GridTraversal = false;
+
+        // Never sent to anyone: a client has no use for it, there is one per mob near each round's path, moved every tick,
+        //      and a modified client could read off them who is being compensated for whose lag.
+        _visibilitySystem.AddLayer(ghostUid, (ushort)VisibilityFlags.KsServerOnly);
 
         var ghostPhysicsComponent = AddComp<PhysicsComponent>(ghostUid);
         var ghostFixturesComponent = EnsureComp<FixturesComponent>(ghostUid);
