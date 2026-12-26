@@ -49,7 +49,7 @@ public sealed partial class NpcDoorSystem
             !CanBeOpenedByHand(doorComponent) ||
             doorComponent.State == DoorState.Welded ||
             IsBolted(doorUid) ||
-            IsUnpoweredAirlock(doorUid) ||
+            IsUnpowered(doorUid) ||
             IsFirelockHoldingBack(npcUid, doorUid))
             return NpcDoorAccess.Locked;
 
@@ -82,9 +82,14 @@ public sealed partial class NpcDoorSystem
         return _doorBoltQuery.TryComp(doorUid, out var doorBoltComponent) && doorBoltComponent.BoltsDown;
     }
 
-    private bool IsUnpoweredAirlock(EntityUid doorUid)
+    /// <summary>
+    ///     Whether <paramref name="doorUid"/> needs power to open by hand, and has none: an airlock or a firelock. Dark, so
+    ///         anyone can see it.
+    /// </summary>
+    private bool IsUnpowered(EntityUid doorUid)
     {
-        return _airlockQuery.TryComp(doorUid, out var airlockComponent) && !airlockComponent.Powered;
+        return _airlockQuery.TryComp(doorUid, out var airlockComponent) && !airlockComponent.Powered ||
+            _firelockQuery.TryComp(doorUid, out var firelockComponent) && !firelockComponent.Powered;
     }
 
     /// <summary>

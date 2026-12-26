@@ -293,6 +293,32 @@ public sealed class KsNpcDoorFirelockTest : GameTest
     }
 
     /// <summary>
+    ///     A firelock without power opens by hand for nobody, whatever holds it back: the NPC sees that it is dark and
+    ///         forces it, rather than trying the handle for ever.
+    /// </summary>
+    [Test]
+    public async Task TestUnpoweredFirelockIsForced()
+    {
+        var scene = await SetUp(lockedFirelock: false, airlockFirst: true, firelockPowered: false);
+        var entManager = scene.EntManager;
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(entManager.System<NpcDoorSystem>().GetDoorAccess(scene.WalkerUid, scene.FirelockUid), Is.EqualTo(NpcDoorAccess.Locked)));
+
+        await SendWalker(scene);
+
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var tickRate = (int) Pair.Server.ResolveDependency<Robust.Shared.Timing.IGameTiming>().TickRate;
+
+        for (var i = 0; i < 60 && transformSystem.GetWorldPosition(scene.WalkerUid).X <= 3f; i++)
+        {
+            await Pair.RunTicksSync(tickRate);
+        }
+
+        Assert.That(transformSystem.GetWorldPosition(scene.WalkerUid).X, Is.GreaterThan(3f), "it should have forced the firelock");
+    }
+
+    /// <summary>
     ///     A pry that starts nothing is not a breach: with the same pry already on the clock (a duplicate do-after is
     ///         refused, though the prying system still reports the attempt as made), starting one is refused, and leaves
     ///         no breach and the weapon in hand.
