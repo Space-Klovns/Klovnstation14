@@ -4005,3 +4005,11 @@ Entries:
         vcmutes lists names.
   id: 331
   time: '2026-12-26T05:16:18.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The server no longer sends players the invisible stand-ins it uses for
+        lag compensation.
+  id: 332
+  time: '2026-12-26T07:01:17.0000000+00:00'
