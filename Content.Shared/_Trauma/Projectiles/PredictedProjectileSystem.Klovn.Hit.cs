@@ -10,6 +10,25 @@ namespace Content.Shared._Trauma.Projectiles;
 public sealed partial class PredictedProjectileSystem
 {
     /// <summary>
+    ///     Whether a projectile that touched <paramref name="target"/> is to hit it, here.
+    /// </summary>
+    private bool KsMayHit(Entity<ProjectileComponent, PhysicsComponent> projectile, EntityUid target, bool keptCopy)
+    {
+        // A client's kept copy that was reflected leaves what it hits after to the server's.
+        if (_ksPredictedSpawnSystem.IsHandedOver(projectile))
+            return false;
+
+        // One meant to cross what cannot be damaged (PA particles, the containment field) does not count it as a hit.
+        if (projectile.Comp1.KsPassesUndamageable && !HasComp<DamageableComponent>(target))
+            return false;
+
+        // On a client, only what it predicts hits anything. Anyone else's shot, and the hidden server copy of its own, is
+        //      the server's to resolve: a hit made here dealt damage the next state put back, and the server's hit dealt
+        //      again (health flickered), and left the copy spent, which no state undoes.
+        return _net.IsServer || keptCopy || IsClientSide(projectile) || projectile.Comp2.Predict;
+    }
+
+    /// <summary>
     ///     A round pushes what is lying down, by its momentum.
     /// </summary>
     private void KsPushDowned(EntityUid target, PhysicsComponent projectileBody)

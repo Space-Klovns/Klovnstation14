@@ -105,21 +105,9 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (comp.ProjectileSpent || comp is { Weapon: null, OnlyCollideWhenShot: true })
             return;
 
-        // KS14: a client's kept copy that was reflected leaves what it hits after to the server's
-        if (_ksPredictedSpawnSystem.IsHandedOver(uid))
+        var keptCopy = _ksPredictedSpawnSystem.IsKeptLocally(uid); // KS14
+        if (!KsMayHit(ent, target, keptCopy)) // KS14: added
             return;
-
-        // KS14: one meant to cross what cannot be damaged (PA particles, the containment field) does not count it as a hit
-        if (comp.KsPassesUndamageable && !HasComp<DamageableComponent>(target))
-            return;
-
-        // KS14 start: on a client, only what it predicts hits anything. Anyone else's shot, and the hidden server copy of
-        //      its own, is the server's to resolve: a hit made here dealt damage the next state put back, and the server's
-        //      hit dealt again (health flickered), and left the copy spent, which no state undoes.
-        var keptCopy = _ksPredictedSpawnSystem.IsKeptLocally(uid);
-        if (_net.IsClient && !keptCopy && !IsClientSide(uid) && !ourBody.Predict)
-            return;
-        // KS14 end
 
         // it's here so this check is only done once before possible hit
         var attemptEv = new ProjectileReflectAttemptEvent(uid, comp, false);
