@@ -60,6 +60,16 @@ public sealed partial class NpcDoorSystem
     }
 
     /// <summary>
+    ///     Whether <paramref name="npcUid"/>'s plan should wait for a breach on the way (<see cref="IsBreachingOnTheWay"/>)
+    ///         before it goes on: a move that ends part way through a pry, as when what it was going to moves or its order is
+    ///         taken back, throws the pry away, and the next move starts it all over. Not when a fight should cut it short.
+    /// </summary>
+    public bool HoldsPlan(EntityUid npcUid)
+    {
+        return IsBreachingOnTheWay(npcUid) && !IsBreachUnderThreat(npcUid);
+    }
+
+    /// <summary>
     ///     The longest a breach on the way holds new orders back (<see cref="IsBreachingOnTheWay"/>): longer than a crowbar
     ///         takes on an unpowered airlock.
     /// </summary>
@@ -113,7 +123,21 @@ public sealed partial class NpcDoorSystem
     public bool IsBreachRetryPending(EntityUid npcUid, EntityUid doorUid)
     {
         return _doorUserQuery.TryComp(npcUid, out var doorUserComponent) &&
-            NpcExpiringMap.IsLive(doorUserComponent.BreachRetryAfter, doorUid, _gameTiming.CurTime);
+            (NpcExpiringMap.IsLive(doorUserComponent.BreachRetryAfter, doorUid, _gameTiming.CurTime) ||
+             NpcExpiringMap.IsLive(doorUserComponent.BreachResumeAfter, doorUid, _gameTiming.CurTime));
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="npcUid"/>'s breach of <paramref name="doorUid"/> was cut short a moment ago
+    ///         (<see cref="InterruptBreach"/>), and steering may take it up again shortly: it waits at the door, weapon in
+    ///         hand, rather than report as shut for good a door it was half way through.
+    /// </summary>
+    public bool IsWaitingToResumeBreach(EntityUid npcUid, EntityUid doorUid)
+    {
+        return BreachesWhenBlocked(npcUid) &&
+            IsMovingInForeground(npcUid) &&
+            _doorUserQuery.TryComp(npcUid, out var doorUserComponent) &&
+            NpcExpiringMap.IsLive(doorUserComponent.BreachResumeAfter, doorUid, _gameTiming.CurTime);
     }
 
     private bool BreachesWhenBlocked(EntityUid npcUid)
@@ -222,14 +246,14 @@ public sealed partial class NpcDoorSystem
             doorComponent.State is not (DoorState.Open or DoorState.Opening))
         {
             var doorUserComponent = EnsureComp<NpcDoorUserComponent>(npcUid);
-            Remember(doorUserComponent.BreachRetryAfter, breachingComponent.DoorUid, _gameTiming.CurTime, doorUserComponent.BreachRestartDelay);
+            Remember(doorUserComponent.BreachResumeAfter, breachingComponent.DoorUid, _gameTiming.CurTime, doorUserComponent.BreachRestartDelay);
         }
 
         StopBreach(npcUid);
     }
 
     /// <summary>
-    ///     Whether <paramref name="npcUid"/> is forcing a door and a fight should cut that short: it was hurt within
+    ///     Whether <paramref name="npcUid"/> is forcing a door and a fight should cut that short: someone hurt it within
     ///         <see cref="NpcDoorUserComponent.BreachInterruptDamageWindow"/>, or sees a hostile within
     ///         <see cref="NpcDoorUserComponent.BreachInterruptRange"/>. Otherwise a pry under way holds through the fight:
     ///         one cut short is thrown away, and the squad waits at the door. False when not forcing anything.
@@ -257,6 +281,11 @@ public sealed partial class NpcDoorSystem
     // A by-value event: there is no Entity<T> form of handler for one.
     private void OnBreachingDamaged(EntityUid uid, NpcBreachingComponent component, DamageChangedEvent args)
     {
+        // Bleeding, thin air or cold hurt with nobody behind them: there is no fight in it to put the tool away for, and one
+        //      that never lets up would keep it at the door for good.
+        if (args.Origin == null)
+            return;
+
         if (!args.DamageIncreased || args.DamageDelta is not { } delta || delta.GetTotal() <= 0)
             return;
 
@@ -271,7 +300,7 @@ public sealed partial class NpcDoorSystem
     public void StopSteeringBreach(EntityUid npcUid)
     {
         if (_breachingQuery.TryComp(npcUid, out var breachingComponent) && breachingComponent.FromSteering)
-            StopBreach(npcUid);
+            InterruptBreach(npcUid);
     }
 
     public override void Update(float frameTime)
@@ -292,7 +321,8 @@ public sealed partial class NpcDoorSystem
 
         foreach (var npcUid in _endedBreaches)
         {
-            StopBreach(npcUid);
+            // Ended with the door still shut, by a hit or a shove say: that waits too, or each one swaps its hands and back.
+            InterruptBreach(npcUid);
         }
     }
 

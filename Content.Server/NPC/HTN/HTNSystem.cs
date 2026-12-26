@@ -385,6 +385,11 @@ public sealed partial class HTNSystem : EntitySystem
                 component.CheckServices = false;
             }
 
+            // KS14 start: a door being forced on the way is seen through first. See HTNSystem.Klovn.DoorHold.cs
+            if (KsIsHeldAtDoor(component))
+                return;
+            // KS14 end
+
             // KS14 start: a task that asked for it stops as soon as its preconditions no longer hold, and replans at once
             var preconditionsBroken = currentTask.RecheckPreconditions && !currentTask.PreconditionsStillMet(blackboard);
             if (preconditionsBroken)
