@@ -24,13 +24,6 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
     private const string PagePathNoSlash = "/klovn/voice";
     private const string WebSocketPath = KsVoiceLinkManager.PagePath + "ws";
 
-    private static readonly TimeSpan AuthFailureWindow = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    ///     Above this many tracked addresses, stale ones are swept out whenever a new failure is recorded.
-    /// </summary>
-    private const int MaxTrackedAuthFailureAddresses = 256;
-
     /// <summary>
     ///     The engine's private <c>StatusHost.ContextImpl._context</c>. See <see cref="GetConnectionRelease"/>.
     /// </summary>
@@ -56,7 +49,7 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
     private readonly ConcurrentDictionary<NetUserId, KsVoiceUplinkConnection> _connections = new();
     private readonly ConcurrentQueue<KsVoiceInboundChunk> _inbound = new();
     private readonly ConcurrentQueue<(NetUserId UserId, bool Connected)> _connectionChanges = new();
-    private readonly Dictionary<IPAddress, Queue<DateTime>> _authFailures = [];
+    private readonly KsVoiceAuthThrottle _authThrottle = new();
     private readonly Lock _lock = new();
 
     private readonly CancellationTokenSource _shutdownSource = new();
@@ -66,7 +59,6 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
     private volatile bool _enabled;
     private volatile bool _uplinkEnabled;
     private volatile bool _checkOrigin;
-    private volatile int _authFailuresPerMinute;
     private float _uplinkRateFactor;
     private KsVoiceProcessorSettings _processorSettings;
     private KsVoiceEncoderSettings _encoderSettings;
@@ -90,7 +82,7 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
         _enabledHandler = value => SetAvailability(value, _uplinkEnabled);
         _uplinkEnabledHandler = value => SetAvailability(_enabled, value);
         _checkOriginHandler = value => _checkOrigin = value;
-        _authFailuresHandler = value => _authFailuresPerMinute = value;
+        _authFailuresHandler = value => _authThrottle.FailuresPerMinute = value;
         _rateFactorHandler = value => Volatile.Write(ref _uplinkRateFactor, value);
         _processorHandler = _ => ReloadProcessorSettings();
         _codecHandler = _ => ReloadEncoderSettings();
@@ -233,18 +225,7 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
 
     public void OnAuthenticationFailed(IPAddress remoteAddress)
     {
-        lock (_lock)
-        {
-            if (!_authFailures.TryGetValue(remoteAddress, out var failures))
-                _authFailures[remoteAddress] = failures = new Queue<DateTime>();
-
-            failures.Enqueue(DateTime.UtcNow);
-
-            // Addresses that never come back are otherwise only pruned when they reconnect.
-            if (_authFailures.Count > MaxTrackedAuthFailureAddresses)
-                PruneAuthFailuresNoLock();
-        }
-
+        _authThrottle.RecordFailure(remoteAddress);
         _sawmill.Info($"Voice page authentication failed from {remoteAddress}.");
     }
 
@@ -334,7 +315,7 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
         }
 
         var remoteAddress = GetClientAddress(context);
-        if (IsAuthThrottled(remoteAddress))
+        if (_authThrottle.IsThrottled(remoteAddress))
         {
             await context.RespondErrorAsync(HttpStatusCode.TooManyRequests);
             return true;
@@ -446,40 +427,6 @@ public sealed partial class KsVoiceUplinkManager : IKsVoiceUplinkHost
 
         var last = forwarded[forwarded.Count - 1]?.Split(',').LastOrDefault()?.Trim();
         return last != null && IPAddress.TryParse(last, out var parsed) ? parsed : remote;
-    }
-
-    private void PruneAuthFailuresNoLock()
-    {
-        var cutoff = DateTime.UtcNow - AuthFailureWindow;
-        foreach (var (address, failures) in _authFailures)
-        {
-            while (failures.TryPeek(out var time) && time < cutoff)
-                failures.Dequeue();
-
-            if (failures.Count == 0)
-                _authFailures.Remove(address);
-        }
-    }
-
-    private bool IsAuthThrottled(IPAddress remoteAddress)
-    {
-        lock (_lock)
-        {
-            if (!_authFailures.TryGetValue(remoteAddress, out var failures))
-                return false;
-
-            var cutoff = DateTime.UtcNow - AuthFailureWindow;
-            while (failures.TryPeek(out var time) && time < cutoff)
-                failures.Dequeue();
-
-            if (failures.Count == 0)
-            {
-                _authFailures.Remove(remoteAddress);
-                return false;
-            }
-
-            return failures.Count >= _authFailuresPerMinute;
-        }
     }
 
     private void SetAvailability(bool enabled, bool uplinkEnabled)
