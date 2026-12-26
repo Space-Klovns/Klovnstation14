@@ -1,6 +1,7 @@
 using Content.Server.Atmos.Components;
 using Content.Server._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared.Atmos;
 
 namespace Content.Server._KS14.Flood.Biomass;
 
@@ -11,8 +12,12 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
     [Dependency] private EntityQuery<AirtightComponent> _airtightQuery = default!;
 
     /// <inheritdoc/>
-    public override bool BlocksGrowth(EntityUid uid)
-        => _airtightQuery.HasComp(uid) || base.BlocksGrowth(uid);
+    protected override AtmosDirection GetAirtightSides(EntityUid uid)
+    {
+        return _airtightQuery.TryComp(uid, out var airtightComponent)
+            ? (AtmosDirection)airtightComponent.InitialAirBlockedDirection
+            : AtmosDirection.Invalid;
+    }
 
     /// <inheritdoc/>
     public override bool HasReachedStage(EntityUid builderUid, int stage)
