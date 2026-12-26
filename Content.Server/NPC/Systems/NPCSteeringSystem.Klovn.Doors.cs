@@ -80,6 +80,33 @@ public sealed partial class NPCSteeringSystem
     }
 
     /// <summary>
+    ///     What to hit first of what is in the way: a door, not the counter under it, and else anything, a barricade across
+    ///         the door say. Only what a blow gets to, as a firelock takes those meant for an airlock on its tile.
+    /// </summary>
+    private EntityUid? KsGetSmashTarget(EntityUid uid, MeleeWeaponComponent weaponComponent, List<EntityUid> obstacleUids)
+    {
+        EntityUid? targetUid = null;
+
+        foreach (var obstacleUid in obstacleUids)
+        {
+            var isDoor = _doorQuery.HasComponent(obstacleUid);
+            if (targetUid != null && !isDoor ||
+                !_destructibleQuery.HasComponent(obstacleUid) ||
+                !_interaction.InRangeUnobstructed(uid, obstacleUid, weaponComponent.Range))
+            {
+                continue;
+            }
+
+            if (isDoor)
+                return obstacleUid;
+
+            targetUid = obstacleUid;
+        }
+
+        return targetUid;
+    }
+
+    /// <summary>
     ///     Hits <paramref name="targetUid"/> with whatever <paramref name="uid"/> fights with. False if the blow did not
     ///         land, or did nothing: hitting it again would do no more.
     /// </summary>
