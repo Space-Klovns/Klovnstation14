@@ -4,6 +4,7 @@ using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.Shared._KS14.RayCollision;
 
@@ -28,6 +29,79 @@ public sealed partial class KsRayCollisionSystem
     private Fixture? _sweepingFixture;
 
     private Func<EntityUid, bool> _isIgnored = default!;
+
+    /// <summary>
+    ///     The first thing <paramref name="entity"/> collides with going <paramref name="step"/> from
+    ///         <paramref name="origin"/> with its <paramref name="fixture"/>, and where along the way it does. Moves nothing.
+    /// </summary>
+    private bool TryFindHitAhead(Entity<KsRayCollisionComponent, PhysicsComponent, TransformComponent> entity,
+        Fixture fixture,
+        Vector2 origin,
+        Vector2 step,
+        out EntityUid hitUid,
+        out Vector2 point)
+    {
+        var (uid, rayCollisionComponent, physicsComponent, transformComponent) = entity;
+        point = origin;
+
+        _sweeping = (uid, rayCollisionComponent, physicsComponent);
+        _sweepingFixture = fixture;
+
+        // Until it flies, each look finds one of what it starts inside, until none is left.
+        hitUid = default;
+        var startsInside = !rayCollisionComponent.Flying && TryGetStartOverlap(transformComponent.MapID, origin, out hitUid);
+        EntityUid? nearestUid = null;
+        var fraction = 1f;
+        if (!startsInside)
+        {
+            rayCollisionComponent.Flying = true;
+            nearestUid = FindNearest(rayCollisionComponent, fixture, transformComponent.MapID, origin, step, out fraction);
+        }
+
+        _sweeping = null;
+        _sweepingFixture = null;
+
+        if (startsInside)
+            return true;
+
+        // What it would collide with that the ray can't see: the hit so far stands unless an answer is nearer.
+        var lookAhead = new KsRayCollisionLookAheadEvent(transformComponent.MapID, origin, step, fraction, nearestUid);
+        RaiseLocalEvent(uid, ref lookAhead);
+
+        if (lookAhead.HitUid is not { } lookAheadHitUid)
+            return false;
+
+        hitUid = lookAheadHitUid;
+        point = origin + step * MathF.Max(0f, lookAhead.Fraction - ContactMargin / step.Length());
+        return true;
+    }
+
+    /// <summary>
+    ///     The nearest thing a ray along <paramref name="step"/> finds, or what the entity being swept was aimed at, if that
+    ///         is nearer and no ray could find it.
+    /// </summary>
+    /// <param name="fraction">How far along <paramref name="step"/> it is, as a fraction of it: 1 if there is nothing.</param>
+    private EntityUid? FindNearest(KsRayCollisionComponent component, Fixture fixture, MapId mapId, Vector2 origin, Vector2 step, out float fraction)
+    {
+        var result = _rayCastSystem.CastRayClosest(mapId,
+            origin,
+            step,
+            new QueryFilter
+            {
+                LayerBits = fixture.CollisionLayer,
+                MaskBits = fixture.CollisionMask,
+                IsIgnored = _isIgnored,
+            });
+
+        fraction = result.Hit ? result.Results[0].Fraction : 1f;
+        if (TryGetAimedAtFraction(component, mapId, origin, step, out var aimedAtFraction) && aimedAtFraction < fraction)
+        {
+            fraction = aimedAtFraction;
+            return component.AimedAt;
+        }
+
+        return result.Hit ? result.Results[0].Entity : null;
+    }
 
     /// <summary>
     ///     Something the entity being swept collides with whose fixture its middle, at <paramref name="origin"/>, is already

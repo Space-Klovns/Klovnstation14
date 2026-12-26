@@ -273,56 +273,8 @@ public sealed partial class KsRayCollisionSystem : EntitySystem
 
         var origin = _transformSystem.GetWorldPosition(transformComponent);
 
-        _sweeping = (uid, rayCollisionComponent, physicsComponent);
-        _sweepingFixture = fixture;
-
-        EntityUid hitUid;
-        var point = origin;
-
-        if (!rayCollisionComponent.Flying && TryGetStartOverlap(transformComponent.MapID, origin, out hitUid))
-        {
-            // Still not flying: each look finds one of what it starts inside, until none is left.
-        }
-        else
-        {
-            rayCollisionComponent.Flying = true;
-
-            var result = _rayCastSystem.CastRayClosest(transformComponent.MapID,
-                origin,
-                step,
-                new QueryFilter
-                {
-                    LayerBits = fixture.CollisionLayer,
-                    MaskBits = fixture.CollisionMask,
-                    IsIgnored = _isIgnored,
-                });
-
-            // What it was aimed at, if that is nearer and no ray could find it.
-            var fraction = result.Hit ? result.Results[0].Fraction : 1f;
-            EntityUid? nearestUid = result.Hit ? result.Results[0].Entity : null;
-            if (TryGetAimedAtFraction(rayCollisionComponent, transformComponent.MapID, origin, step, out var aimedAtFraction) &&
-                aimedAtFraction < fraction)
-            {
-                nearestUid = rayCollisionComponent.AimedAt!.Value;
-                fraction = aimedAtFraction;
-            }
-
-            _sweeping = null;
-            _sweepingFixture = null;
-
-            // What it would collide with that the ray can't see: the hit so far stands unless an answer is nearer.
-            var lookAhead = new KsRayCollisionLookAheadEvent(transformComponent.MapID, origin, step, fraction, nearestUid);
-            RaiseLocalEvent(uid, ref lookAhead);
-
-            if (lookAhead.HitUid is not { } lookAheadHitUid)
-                return false;
-
-            hitUid = lookAheadHitUid;
-            point = origin + step * MathF.Max(0f, lookAhead.Fraction - ContactMargin / step.Length());
-        }
-
-        _sweeping = null;
-        _sweepingFixture = null;
+        if (!TryFindHitAhead((uid, rayCollisionComponent, physicsComponent, transformComponent), fixture, origin, step, out var hitUid, out var point))
+            return false;
 
         rayCollisionComponent.SweptHits.Add((hitUid, curTick));
 
