@@ -75,7 +75,8 @@ public sealed partial class KsVoiceMuteCommand : LocalizedEntityCommands
 }
 
 /// <summary>
-///     <c>vcunmute &lt;player&gt;</c>
+///     <c>vcunmute &lt;player or user id&gt;</c>. A mute outlasts its player's connection, so this takes any player the
+///         server has seen since it started, not only those online.
 /// </summary>
 [AdminCommand(AdminFlags.Moderator)]
 public sealed partial class KsVoiceUnmuteCommand : LocalizedEntityCommands
@@ -93,22 +94,41 @@ public sealed partial class KsVoiceUnmuteCommand : LocalizedEntityCommands
             return;
         }
 
-        if (!_playerManager.TryGetSessionByUsername(args[0], out var targetSession))
+        if (!TryGetUserId(args[0], out var targetUserId))
         {
-            shell.WriteError(Loc.GetString("cmd-vcmute-no-player", ("player", args[0])));
+            shell.WriteError(Loc.GetString("cmd-vcunmute-no-player", ("player", args[0])));
             return;
         }
 
-        shell.WriteLine(_voiceSystem.Unmute(targetSession.UserId, shell.Player)
-            ? Loc.GetString("cmd-vcunmute-success", ("player", targetSession.Name))
-            : Loc.GetString("cmd-vcunmute-not-muted", ("player", targetSession.Name)));
+        var targetName = _voiceSystem.GetPlayerName(targetUserId);
+        shell.WriteLine(_voiceSystem.Unmute(targetUserId, shell.Player)
+            ? Loc.GetString("cmd-vcunmute-success", ("player", targetName))
+            : Loc.GetString("cmd-vcunmute-not-muted", ("player", targetName)));
+    }
+
+    private bool TryGetUserId(string nameOrUserId, out NetUserId userId)
+    {
+        if (_playerManager.TryGetUserId(nameOrUserId, out userId))
+            return true;
+
+        if (!Guid.TryParse(nameOrUserId, out var guid))
+            return false;
+
+        userId = new NetUserId(guid);
+        return true;
     }
 
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
     {
-        return args.Length == 1
-            ? CompletionResult.FromHintOptions(CompletionHelper.SessionNames(players: _playerManager), Loc.GetString("cmd-vcmute-player-completion"))
-            : CompletionResult.Empty;
+        if (args.Length != 1)
+            return CompletionResult.Empty;
+
+        var mutedNames = _playerManager.GetAllPlayerData()
+            .Where(data => _voiceSystem.IsMuted(data.UserId))
+            .Select(data => _playerManager.TryGetUserId(data.UserName, out var namedUserId) && namedUserId == data.UserId
+                ? new CompletionOption(data.UserName)
+                : new CompletionOption(data.UserId.ToString(), data.UserName));
+        return CompletionResult.FromHintOptions(mutedNames, Loc.GetString("cmd-vcunmute-player-completion"));
     }
 }
 
@@ -119,7 +139,6 @@ public sealed partial class KsVoiceUnmuteCommand : LocalizedEntityCommands
 public sealed partial class KsVoiceMuteListCommand : LocalizedEntityCommands
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private KsVoiceSystem _voiceSystem = default!;
 
     private readonly List<(NetUserId UserId, TimeSpan Remaining)> _autoMutes = [];
@@ -137,14 +156,13 @@ public sealed partial class KsVoiceMuteListCommand : LocalizedEntityCommands
 
         foreach (var (userId, mute) in _voiceSystem.Mutes)
         {
-            var playerName = _playerManager.TryGetSessionById(userId, out var session) ? session.Name : userId.ToString();
             var length = mute.Until == null
                 ? Loc.GetString("ks-voice-mute-length-round")
                 : Loc.GetString("ks-voice-mute-length-minutes",
                     ("minutes", (int)Math.Ceiling(Math.Max(0d, (mute.Until.Value - _gameTiming.RealTime).TotalMinutes))));
 
             shell.WriteLine(Loc.GetString("cmd-vcmutes-entry",
-                ("player", playerName),
+                ("player", _voiceSystem.GetPlayerName(userId)),
                 ("length", length),
                 ("admin", mute.AdminName),
                 ("reason", mute.Reason)));
@@ -152,9 +170,8 @@ public sealed partial class KsVoiceMuteListCommand : LocalizedEntityCommands
 
         foreach (var (userId, remaining) in _autoMutes)
         {
-            var playerName = _playerManager.TryGetSessionById(userId, out var session) ? session.Name : userId.ToString();
             shell.WriteLine(Loc.GetString("cmd-vcmutes-entry-auto",
-                ("player", playerName),
+                ("player", _voiceSystem.GetPlayerName(userId)),
                 ("seconds", (int)Math.Ceiling(remaining.TotalSeconds))));
         }
     }
