@@ -61,7 +61,7 @@ public sealed partial class GuideReagentEmbed : BoxContainer, IDocumentTag, ISea
 
     public bool CheckMatchesSearch(string query)
     {
-        return this.ChildrenContainText(query);
+        return this.ChildrenContainText(query) || KsUnbuiltTextContains(query) /* KS14: sections not built */;
     }
 
     public void SetHiddenState(bool state, string query)
@@ -121,7 +121,7 @@ public sealed partial class GuideReagentEmbed : BoxContainer, IDocumentTag, ISea
         {
             foreach (var reactionPrototype in reactions)
             {
-                RecipesDescriptionContainer.AddChild(new GuideReagentReaction(reactionPrototype, _prototype, _systemManager));
+                KsDefer/* KS14: built once opened */(RecipesDescriptionContainer, () => new GuideReagentReaction(reactionPrototype, _prototype, _systemManager));
             }
         }
         else
@@ -219,6 +219,7 @@ public sealed partial class GuideReagentEmbed : BoxContainer, IDocumentTag, ISea
         #endregion
 
         GenerateSources(reagent);
+        KsDropHiddenSections(); // KS14: hundreds of cards share a page
 
         FormattedMessage description = new();
         description.AddText(reagent.LocalizedDescription);
@@ -264,7 +265,7 @@ public sealed partial class GuideReagentEmbed : BoxContainer, IDocumentTag, ISea
         {
             if (source is ReagentEntitySourceData entitySourceData)
             {
-                SourcesDescriptionContainer.AddChild(new GuideReagentReaction(
+                KsDefer/* KS14: built once opened */(SourcesDescriptionContainer, () => new GuideReagentReaction(
                     entitySourceData.SourceEntProto,
                     entitySourceData.Solution,
                     entitySourceData.MixingType,
@@ -273,14 +274,14 @@ public sealed partial class GuideReagentEmbed : BoxContainer, IDocumentTag, ISea
             }
             else if (source is ReagentReactionSourceData reactionSourceData)
             {
-                SourcesDescriptionContainer.AddChild(new GuideReagentReaction(
+                KsDefer/* KS14: built once opened */(SourcesDescriptionContainer, () => new GuideReagentReaction(
                     reactionSourceData.ReactionPrototype,
                     _prototype,
                     _systemManager));
             }
             else if (source is ReagentGasSourceData gasSourceData)
             {
-                SourcesDescriptionContainer.AddChild(new GuideReagentReaction(
+                KsDefer/* KS14: built once opened */(SourcesDescriptionContainer, () => new GuideReagentReaction(
                     gasSourceData.GasPrototype,
                     gasSourceData.MixingType,
                     _prototype,
