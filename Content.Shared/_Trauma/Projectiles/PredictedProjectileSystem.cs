@@ -18,9 +18,7 @@ using Robust.Shared.Physics.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 using Robust.Shared.Physics.Systems; // KS14
-using Robust.Shared.Configuration; // KS14
 using Robust.Shared.Prototypes; // KS14
-using Content.Shared._KS14.CCVar; // KS14
 using Content.Shared._KS14.Projectiles.Penetration; // KS14
 using Content.Shared.Movement.Components; //KS14
 using Content.Shared.Standing; // KS14
@@ -42,84 +40,21 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
     [Dependency] private SharedDestructibleSystem _destructible = default!;
     [Dependency] private SharedGunSystem _gun = default!;
     [Dependency] private SharedProjectileSystem _projectile = default!;
-    [Dependency] private SharedPhysicsSystem _physicsSystem = default!; // KS14
-    [Dependency] private _KS14.RayCollision.KsRayCollisionSystem _ksRayCollisionSystem = default!; // KS14
-    [Dependency] private IConfigurationManager _config = default!; // KS14
-    [Dependency] private IPrototypeManager _prototypeManager = default!; // KS14
-    [Dependency] private StandingStateSystem _standingStateSystem = default!; // KS14
-    [Dependency] private SharedTransformSystem _transformSystem = default!; // KS14
-    [Dependency] private SharedMapSystem _mapSystem = default!; // KS14
-    [Dependency] private _KS14.Projectiles.KsProjectileFalloffSystem _ksProjectileFalloffSystem = default!; // KS14
-    [Dependency] private _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
-    [Dependency] private _KS14.Impacts.KsImpactSurfaceSystem _ksImpactSurfaceSystem = default!; // KS14
-    [Dependency] private _KS14.Damage.Pending.KsPendingDamageSystem _ksPendingDamageSystem = default!; // KS14
-    [Dependency] private _KS14.BloodSpray.BloodSpraySystem _ksBloodSpraySystem = default!; // KS14
 
     private EntityQuery<ProjectileComponent> _query;
     private EntityQuery<PhysicsComponent> _physicsQuery;
     private EntityQuery<FixturesComponent> _fixturesQuery;
 
-    /// <summary>
-    /// KS14, impulse cvar <see cref="KsCCVars"/>.
-    /// </summary>
-    private float _gunImpulse = 0f;
-    /// <summary>
-    /// KS14, penetration cvar <see cref="KsCCVars"/>.
-    /// </summary>
-    private float _gunPenetrationMinShots = 1f;
-
     public override void Initialize()
     {
         base.Initialize();
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunImpulseMultiplier, x => _gunImpulse = x, invokeImmediately: true);
-        Subs.CVar/* KS14: OnValueChanged -> Subs.CVar, unsubscribed at shutdown */(_config, KsCCVars.GunPenetrationMinShots, x => _gunPenetrationMinShots = x, invokeImmediately: true);
         _query = GetEntityQuery<ProjectileComponent>();
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
         _fixturesQuery = GetEntityQuery<FixturesComponent>();
 
         SubscribeLocalEvent<ProjectileComponent, StartCollideEvent>(OnStartCollide);
-        // KS14 start: a round moves more than a tile a tick, and steps over what is thinner than that, or onto it and what is
-        //      behind it at once: what it is about to go through is looked for before each step (KsRayCollisionSystem)
-        SubscribeLocalEvent<ProjectileComponent, ComponentStartup>(KsOnProjectileStartup);
-        SubscribeLocalEvent<ProjectileComponent, MapInitEvent>(KsOnProjectileMapInit);
-        SubscribeLocalEvent<ProjectileComponent, _KS14.RayCollision.KsRayCollisionEvent>(KsOnRayCollision);
-        KsInitializeDeferredHits();
-        // KS14 end
+        KsInitialize(); // KS14
     }
-
-    // KS14 start
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-        KsHitDeferred();
-    }
-
-    /// <summary>
-    ///     Looked ahead of from startup, on a map that is initialised; on one that is not, from its map init
-    ///         (<see cref="KsOnProjectileMapInit"/>).
-    /// </summary>
-    private void KsOnProjectileStartup(Entity<ProjectileComponent> entity, ref ComponentStartup args)
-    {
-        // Not on a map yet to be initialised, where nothing moves and a save of it would write the component into the
-        //      map (UninitializedSaveTest): there it starts with the map. Startup rather than map init alone, as a
-        //      client is not told of the map init of what the server sends it.
-        if (_mapSystem.IsInitialized(Transform(entity).MapUid))
-            _ksRayCollisionSystem.StartChecking(entity, SharedProjectileSystem.ProjectileFixture);
-    }
-
-    private void KsOnProjectileMapInit(Entity<ProjectileComponent> entity, ref MapInitEvent args)
-    {
-        _ksRayCollisionSystem.StartChecking(entity, SharedProjectileSystem.ProjectileFixture);
-    }
-
-    /// <summary>
-    ///     About to go through something this step: hit it now, from where it was moved up to.
-    /// </summary>
-    private void KsOnRayCollision(Entity<ProjectileComponent> entity, ref _KS14.RayCollision.KsRayCollisionEvent args)
-    {
-        DoHit(entity, args.OtherUid);
-    }
-    // KS14 end
 
     private void OnStartCollide(EntityUid uid, ProjectileComponent component, ref StartCollideEvent args)
     {
