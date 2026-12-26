@@ -75,6 +75,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         public int ShotId;
         public string? Prototype;
         public GameTick SpawnTick;
+        public int ShotOrdinal;
         public MapCoordinates Coordinates;
         public TimeSpan GoneTime;
         public EntityUid? ServerCopy;
@@ -140,7 +141,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Matches each newly arrived server copy to this client's copy of the same shot. The two were spawned on the
     ///         same tick, the input's, so a copy of the same prototype and spawn tick is the one; when several share
-    ///         it (a shotgun's pellets), the nearest to where the server copy is now. A copy already gone (it hit
+    ///         it (a shotgun's pellets), the one counted the same (<see cref="KsPredictedSpawnComponent.ShotOrdinal"/>),
+    ///         or failing that the nearest to where the server copy is now. A copy already gone (it hit
     ///         before its server copy arrived) still takes its own server copy. Otherwise that server copy would be
     ///         matched to the next shot's live copy, and delete it when it hit.
     ///
@@ -155,6 +157,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             if (!TryGetServerCopyMotion(serverUid, out var serverCoordinates, out _) ||
                 !TryComp(serverUid, out KsPredictedSpawnComponent? serverComponent))
                 continue;
+
+            var serverOrdinal = serverComponent.ShotOrdinal;
+            int SameTickRank(int shotOrdinal) => shotOrdinal == serverOrdinal ? 0 : 1;
 
             var serverPrototype = MetaData(serverUid).EntityPrototype;
             var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
@@ -172,9 +177,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
                 var distance = Vector2.Distance(keptCoordinates.Position, serverCoordinates.Position);
                 if (keptComponent.SpawnTick == serverComponent.SpawnTick)
-                    _pairCandidates.Add((0, distance, serverUid, keptUid, null));
+                    _pairCandidates.Add((SameTickRank(keptComponent.ShotOrdinal), distance, serverUid, keptUid, null));
                 else if (keptComponent.SpawnTick < serverComponent.SpawnTick && distance <= MaxPairDistance)
-                    _pairCandidates.Add((1, distance, serverUid, keptUid, null));
+                    _pairCandidates.Add((2, distance, serverUid, keptUid, null));
             }
 
             foreach (var gone in _goneShots)
@@ -184,7 +189,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
                     gone.Prototype != serverPrototype?.ID)
                     continue;
 
-                _pairCandidates.Add((0, DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
+                _pairCandidates.Add((SameTickRank(gone.ShotOrdinal), DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
             }
         }
 
@@ -345,7 +350,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
     public override int? GetKeptShotId(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? keptComponent.ShotId : null;
 
-    public override int? GetShotSeed(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? (int)keptComponent.SpawnTick.Value : base.GetShotSeed(uid);
+    public override int? GetShotSeed(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? MakeShotSeed(keptComponent.SpawnTick, keptComponent.ShotOrdinal) : base.GetShotSeed(uid);
 
     /// <summary>
     ///     The last id given to a shot this client keeps a copy of (<see cref="KsKeptPredictedSpawnComponent.ShotId"/>).
@@ -385,6 +390,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         var keptComponent = EnsureComp<KsKeptPredictedSpawnComponent>(uid);
         keptComponent.SpawnTime = GameTiming.CurTime;
         keptComponent.SpawnTick = GameTiming.CurTick;
+        keptComponent.ShotOrdinal = TakeShotOrdinal(user);
         keptComponent.ShotId = ++_lastShotId;
         EnsureComp<KsPredictedSpawnComponent>(uid);
         PhysicsSystem.UpdateIsPredicted(uid);
@@ -462,6 +468,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             ShotId = entity.Comp.ShotId,
             Prototype = MetaData(entity.Owner).EntityPrototype?.ID,
             SpawnTick = entity.Comp.SpawnTick,
+            ShotOrdinal = entity.Comp.ShotOrdinal,
             Coordinates = _transformSystem.GetMapCoordinates(entity.Owner),
             GoneTime = GameTiming.CurTime,
             ServerCopy = entity.Comp.ServerCopy,
@@ -591,8 +598,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     }
 
     /// <summary>
-    ///     The nearest unmatched shot, live or gone, of the prototype and spawn tick in <paramref name="args"/>. It is
-    ///         marked as matched, since its server copy is never coming.
+    ///     The unmatched shot, live or gone, of the prototype and spawn tick in <paramref name="args"/> that is counted the
+    ///         same (<see cref="KsPredictedSpawnComponent.ShotOrdinal"/>), or failing that the nearest. It is marked as
+    ///         matched, since its server copy is never coming.
     /// </summary>
     private void FindShotBySpawnTick(
         KsPredictedSpawnImpactEvent args,
@@ -613,7 +621,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
                 metaDataComponent.EntityPrototype?.ID != args.Prototype)
                 continue;
 
-            var distance = DistanceOrMax(_transformSystem.GetMapCoordinates(keptUid), impactCoordinates);
+            var distance = candidateComponent.ShotOrdinal == args.ShotOrdinal
+                ? -1f
+                : DistanceOrMax(_transformSystem.GetMapCoordinates(keptUid), impactCoordinates);
             if (distance >= bestDistance)
                 continue;
 
@@ -628,7 +638,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
                 candidate.Prototype != args.Prototype)
                 continue;
 
-            var distance = DistanceOrMax(candidate.Coordinates, impactCoordinates);
+            var distance = candidate.ShotOrdinal == args.ShotOrdinal ? -1f : DistanceOrMax(candidate.Coordinates, impactCoordinates);
             if (distance >= bestDistance)
                 continue;
 

@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
+using Content.Shared.Random.Helpers;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
@@ -69,6 +70,13 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         entity that already existed (an arrow taken from a quiver, say) has no client-side copy to keep.
     /// </summary>
     private readonly HashSet<EntityUid> _scopeSpawns = new();
+
+    /// <summary>
+    ///     How many user-mode spawns each user has had on <see cref="_shotCountTick"/>, for <see cref="TakeShotOrdinal"/>.
+    /// </summary>
+    private readonly Dictionary<EntityUid, int> _shotCounts = new();
+
+    private GameTick _shotCountTick;
 
     public override void Initialize()
     {
@@ -150,15 +158,38 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     public virtual int? GetKeptShotId(EntityUid uid) => null;
 
     /// <summary>
-    ///     A number the server's copy of a user's shot and that user's kept copy of it share: the tick it was spawned on.
-    ///         Seeds what both roll for the shot's hit (its blood stains), which lands on a different tick on each. Null
+    ///     A number the server's copy of a user's shot and that user's kept copy of it share, and no other shot of its tick:
+    ///         made from the tick it was spawned on, and which of that tick's it is. Seeds what both roll for the shot's hit (its blood stains), which lands on a different tick on each. Null
     ///         for a shot no client keeps a copy of, which nothing has to agree with.
     /// </summary>
     public virtual int? GetShotSeed(EntityUid uid)
     {
         return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent.PredictingUser != null
-            ? (int)predictedSpawnComponent.SpawnTick.Value
+            ? MakeShotSeed(predictedSpawnComponent.SpawnTick, predictedSpawnComponent.ShotOrdinal)
             : null;
+    }
+
+    protected static int MakeShotSeed(GameTick spawnTick, int shotOrdinal)
+    {
+        return SharedRandomExtensions.HashCodeCombine((int)spawnTick.Value, shotOrdinal);
+    }
+
+    /// <summary>
+    ///     The next <see cref="KsPredictedSpawnComponent.ShotOrdinal"/> of <paramref name="user"/>'s for this tick. Call it
+    ///         once for each user-mode spawn: the server and the user's client run the same code for the same input, so
+    ///         they count alike.
+    /// </summary>
+    protected int TakeShotOrdinal(EntityUid user)
+    {
+        if (_shotCountTick != GameTiming.CurTick)
+        {
+            _shotCountTick = GameTiming.CurTick;
+            _shotCounts.Clear();
+        }
+
+        var shotOrdinal = _shotCounts.GetValueOrDefault(user);
+        _shotCounts[user] = shotOrdinal + 1;
+        return shotOrdinal;
     }
 
     /// <summary>
@@ -246,6 +277,7 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     {
         entity.Comp.PredictingUser = user;
         entity.Comp.SpawnTick = GameTiming.CurTick;
+        entity.Comp.ShotOrdinal = TakeShotOrdinal(user);
         Dirty(entity);
     }
 

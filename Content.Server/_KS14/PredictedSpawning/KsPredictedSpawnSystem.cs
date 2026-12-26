@@ -53,6 +53,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             var userEvent = MakeEvent(toPredictingUser: true);
             userEvent.Prototype = MetaData(projectile.Owner).EntityPrototype?.ID;
             userEvent.SpawnTick = predictedSpawnComponent.SpawnTick;
+            userEvent.ShotOrdinal = predictedSpawnComponent.ShotOrdinal;
             RaiseNetworkEvent(userEvent, keptByUser);
         }
         else if (_networkedShotQuery.TryComp(projectile.Owner, out var networkedShotComponent) &&

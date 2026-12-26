@@ -77,6 +77,10 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     [ViewVariables]
     public GameTick SpawnTick;
 
+    /// <inheritdoc cref="KsPredictedSpawnComponent.ShotOrdinal"/>
+    [ViewVariables]
+    public int ShotOrdinal;
+
     /// <summary>
     ///     This client's id for the shot, which outlives this copy: the server's hits of the shot arrive after it is
     ///         gone, and what this copy predicted of them (pending damage) is found by it.

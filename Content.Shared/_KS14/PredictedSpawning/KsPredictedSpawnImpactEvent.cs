@@ -42,6 +42,9 @@ public sealed class KsPredictedSpawnImpactEvent : EntityEventArgs
     /// <inheritdoc cref="Prototype"/>
     public GameTick SpawnTick;
 
+    /// <inheritdoc cref="KsPredictedSpawnComponent.ShotOrdinal"/>
+    public int ShotOrdinal;
+
     /// <summary>
     ///     Where the server's copy was when it hit.
     /// </summary>

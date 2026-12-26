@@ -40,6 +40,8 @@ public sealed class KsPredictedSpawnTest : InteractionTest
 
     private const string TestEffect = "KsPredictedSpawnTestEffect";
     private const string TestGun = "KsPredictedSpawnTestGun";
+    private const string TestShotgun = "KsPredictedSpawnTestShotgun";
+    private const string TestPellet = "KsPredictedSpawnTestPellet";
     private const string TestAutoGun = "KsPredictedSpawnTestAutoGun";
     private const string MobHuman = "MobHuman";
     private const string RealPistol = "WeaponPistolMk58"; // a magazine, a chambered round and an ejected casing
@@ -107,6 +109,31 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     proto: CartridgePistol
     capacity: 30
     count: 30
+
+- type: entity
+  parent: BulletPistol
+  id: {TestPellet}Spread
+  components:
+  - type: ProjectileSpread
+    proto: BulletPistol
+    count: 3
+    spread: 30
+
+- type: entity
+  parent: CartridgePistol
+  id: {TestPellet}Shell
+  components:
+  - type: CartridgeAmmo
+    proto: {TestPellet}Spread
+
+- type: entity
+  parent: {TestGun}
+  id: {TestShotgun}
+  components:
+  - type: BasicEntityAmmoProvider
+    proto: {TestPellet}Shell
+    capacity: 10
+    count: 10
 
 - type: entity
   id: {TestWall}
@@ -882,9 +909,56 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         });
     }
 
-    private async Task<NetEntity> PrepareGun()
+    /// <summary>
+    ///     What a hit rolls (its blood stains) is seeded by the shot, and each pellet of one shell is a shot of its own: they
+    ///         once shared the tick's seed, and all left the same stains on a body they hit together. The shooter's client
+    ///         and the server have to number the pellets alike.
+    /// </summary>
+    [Test]
+    public async Task PelletsOfOneShellHaveTheirOwnSeedsAlikeOnBothSides()
     {
-        var gunNetEntity = await PlaceInHands(TestGun);
+        // Ahead of the server, so the client's own pellets are seen before anything of the server's steers them.
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
+
+        static List<(int? Seed, Vector2 Direction)> Pellets(IEntityManager entityManager, IEnumerable<EntityUid> pelletUids)
+        {
+            var spawnSystem = entityManager.System<KsSharedPredictedSpawnSystem>();
+            return pelletUids
+                .Select(uid => (spawnSystem.GetShotSeed(uid), entityManager.GetComponent<PhysicsComponent>(uid).LinearVelocity.Normalized()))
+                .ToList();
+        }
+
+        var gunNetEntity = await PrepareGun(TestShotgun);
+        await Shoot(gunNetEntity, SpaceCoordinates(0f).Position);
+
+        List<(int? Seed, Vector2 Direction)> clientPellets = [], serverPellets = [];
+        for (var tick = 0; tick < 30 && serverPellets.Count == 0; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                if (clientPellets.Count == 0)
+                    clientPellets = Pellets(CEntMan, FindBullets(CEntMan, CPlayer).Where(uid => CEntMan.HasComponent<KsKeptPredictedSpawnComponent>(uid)));
+            });
+            await Server.WaitPost(() => serverPellets = Pellets(SEntMan, FindBullets(SEntMan, SPlayer)));
+        }
+
+        Assert.That(serverPellets, Has.Count.GreaterThan(1), "precondition: the server fired several pellets");
+        Assert.That(clientPellets, Has.Count.EqualTo(serverPellets.Count), "precondition: the client fired as many");
+        Assert.That(serverPellets.Select(pellet => pellet.Seed), Is.Unique, "pellets of one shell share a seed");
+
+        foreach (var (seed, direction) in clientPellets)
+        {
+            var serverDirections = serverPellets.Where(pellet => pellet.Seed == seed).Select(pellet => pellet.Direction).ToList();
+            Assert.That(serverDirections, Has.Count.EqualTo(1), "a pellet's seed is not the same on the client and the server");
+            Assert.That((serverDirections[0] - direction).Length(), Is.LessThan(0.01f), "the client and the server number the pellets differently");
+        }
+    }
+
+    private async Task<NetEntity> PrepareGun(string gun = TestGun)
+    {
+        var gunNetEntity = await PlaceInHands(gun);
         await SetCombatMode(true);
         await RunSeconds(2f); // the pickup cooldown
         return gunNetEntity;

@@ -29,4 +29,11 @@ public sealed partial class KsPredictedSpawnComponent : Component
     /// </summary>
     [ViewVariables, AutoNetworkedField]
     public GameTick SpawnTick;
+
+    /// <summary>
+    ///     Which of its user's spawns of <see cref="SpawnTick"/> this is, counted from zero: a shell's pellets all share the
+    ///         tick, and are told apart by this. Their client counts its own the same.
+    /// </summary>
+    [ViewVariables, AutoNetworkedField]
+    public int ShotOrdinal;
 }
