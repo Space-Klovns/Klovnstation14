@@ -1,5 +1,6 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Repair;
+using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Extraction.Power;
 
@@ -7,6 +8,16 @@ namespace Content.Server._KS14.Extraction.Power;
 //      over the jobs, and several changes in a tick are one look.
 public sealed partial class KsRaidRepairDispatchSystem
 {
+    [Dependency] private IGameTiming _gameTiming = default!;
+
+    /// <summary>
+    ///     Every raid map is looked over this often anyway: much that gives or takes away work raises nothing the
+    ///         dispatcher hears (an APC's breaker, a smashed substation, a mended trunk, a cable coil lost).
+    /// </summary>
+    private static readonly TimeSpan LookOverInterval = TimeSpan.FromSeconds(5);
+
+    private TimeSpan _nextLookOver;
+
     private readonly HashSet<EntityUid> _raidMapsToLookOver = new();
     private readonly List<EntityUid> _raidMapsLookedOver = new();
 
@@ -14,6 +25,7 @@ public sealed partial class KsRaidRepairDispatchSystem
     {
         base.Update(frameTime);
 
+        QueueRegularLookOver();
         if (_raidMapsToLookOver.Count == 0)
             return;
 
@@ -24,6 +36,19 @@ public sealed partial class KsRaidRepairDispatchSystem
         foreach (var raidMapUid in _raidMapsLookedOver)
         {
             LookOver(raidMapUid);
+        }
+    }
+
+    private void QueueRegularLookOver()
+    {
+        if (_gameTiming.CurTime < _nextLookOver)
+            return;
+
+        _nextLookOver = _gameTiming.CurTime + LookOverInterval;
+        var query = EntityQueryEnumerator<KsRaidPowerGridComponent>();
+        while (query.MoveNext(out var raidMapUid, out _))
+        {
+            _raidMapsToLookOver.Add(raidMapUid);
         }
     }
 

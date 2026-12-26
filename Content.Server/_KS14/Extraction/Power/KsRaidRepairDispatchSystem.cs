@@ -11,7 +11,7 @@ namespace Content.Server._KS14.Extraction.Power;
 ///         is left the district stays dark. There are two kinds of job (<see cref="KsRaidRepairJobComponent"/>): the
 ///         generator's, and one district's. While the generator is switched off only its job has anything to do; while it
 ///         is gone, unbolted or cut from afar, neither has. Events only mark the raid map, which is looked over on the
-///         next tick (<c>KsRaidRepairDispatchSystem.LookOver.cs</c>). Which act comes next is in
+///         next tick, and every few seconds without one (<c>KsRaidRepairDispatchSystem.LookOver.cs</c>). Which act comes next is in
 ///         <c>KsRaidRepairDispatchSystem.Steps.cs</c>, the generator's part in
 ///         <c>KsRaidRepairDispatchSystem.Generator.cs</c>; the acts themselves are the crew's
 ///         (<see cref="KsNpcRepairCrewSystem"/>).
