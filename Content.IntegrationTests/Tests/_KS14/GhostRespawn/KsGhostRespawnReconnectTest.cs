@@ -112,6 +112,32 @@ public sealed class KsGhostRespawnReconnectTest : KsGhostRespawnTestBase
     }
 
     /// <summary>
+    ///     The timer of an earlier death runs on through a ghost role, and coming back to that is no new character.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task ReconnectingToASecondLifeKeepsTheFirstOnesTimer([Values] bool alwaysStart)
+    {
+        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnAlwaysStartTimer, alwaysStart);
+        var deadBodyUid = await SpawnPlayerBodyAsync();
+        await SetMobStateAsync(deadBodyUid, MobState.Dead);
+        var livingBodyUid = await SpawnPlayerBodyAsync();
+
+        TimeSpan? respawnTime = null;
+        await Server.WaitPost(() => respawnTime = ServerRespawn.GetRespawnTime(ServerSession!));
+        Assert.That(respawnTime, Is.Not.Null, "precondition: the first life's timer runs");
+
+        await ReconnectAsync();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ServerSession!.AttachedEntity, Is.EqualTo(livingBodyUid), "precondition: back in the second body");
+            Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.EqualTo(respawnTime), "reconnecting lost or moved the timer");
+        });
+    }
+
+    /// <summary>
     ///     Losing the living body while disconnected starts the timer there and then, however it goes. Without that, who
     ///         comes back as a ghost could never respawn.
     /// </summary>
