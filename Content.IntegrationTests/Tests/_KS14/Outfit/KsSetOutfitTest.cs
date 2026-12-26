@@ -236,6 +236,36 @@ public sealed class KsSetOutfitTest : GameTest
         });
     }
 
+    [Test]
+    public async Task HeldItemsAreDroppedAndTheOutfitsTakeTheirPlace()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            var heldBefore = new List<EntityUid>();
+            foreach (var hand in Hands.EnumerateHands(mobUid).ToArray())
+            {
+                var heldUid = SEntMan.SpawnEntity(_trinket, testMap.GridCoords);
+                Assert.That(Hands.TryPickup(mobUid, heldUid, hand, checkActionBlocker: false));
+                heldBefore.Add(heldUid);
+            }
+
+            Assert.That(Outfits.SetOutfit(mobUid, BaglessGear));
+
+            var heldNow = Hands.EnumerateHeld(mobUid).ToArray();
+            Assert.That(heldNow, Has.Length.EqualTo(1), "only the outfit's in-hand item is held");
+            Assert.That(heldBefore, Does.Not.Contain(heldNow[0]));
+            foreach (var heldUid in heldBefore)
+            {
+                Assert.That(SEntMan.EntityExists(heldUid) && !SEntMan.IsQueuedForDeletion(heldUid), "dropped, not deleted");
+                AssertBeside(heldUid, mobUid);
+            }
+
+            SEntMan.DeleteEntity(mobUid);
+        });
+    }
+
     private EntityUid Worn(EntityUid mobUid, string slot)
     {
         Assert.That(Inventory.TryGetSlotEntity(mobUid, slot, out var wornUid), $"something is worn in {slot}");

@@ -2,6 +2,7 @@ using System.Linq;
 using Content.Shared._KS14.Station;
 using Content.Shared.Access.Systems;
 using Content.Shared.Clothing.Components;
+using Content.Shared.Hands.Components;
 using Content.Shared.Interaction.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
@@ -21,11 +22,14 @@ public sealed partial class OutfitSystem
     [Dependency] private EntityQuery<UnremoveableComponent> _unremoveableQuery = default!;
 
     /// <summary>
-    ///     Drops everything the target wears at its feet. Worn items that are deleted by being taken off leave their
-    ///     contents behind.
+    ///     Drops everything the target holds and wears at its feet. Worn items that are deleted by being taken off leave
+    ///     their contents behind; held items that can't be let go of stay in hand.
     /// </summary>
     private void StripOutfit(Entity<InventoryComponent> target)
     {
+        if (TryComp<HandsComponent>(target, out var handsComponent))
+            _handSystem.DropAll((target, handsComponent), checkActionBlocker: false);
+
         if (!_invSystem.TryGetSlots(target, out var slots))
             return;
 
