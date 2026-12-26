@@ -4027,3 +4027,21 @@ Entries:
         where they meant to go.
   id: 334
   time: '2026-12-26T08:52:30.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Gas mixers, pumps, vents and phase separators no longer overfill pipes
+        that have liquid in them.
+    - type: Fix
+      message: Condensers no longer destroy small amounts of gas.
+    - type: Fix
+      message: >-
+        FPV drones can be linked to their controller again after a map is
+        loaded.
+    - type: Fix
+      message: The RCD's placement arrow now turns with the grid you're building on.
+    - type: Tweak
+      message: A mass driver now says why it refuses a second link.
+  id: 335
+  time: '2026-12-26T09:47:59.0000000+00:00'
