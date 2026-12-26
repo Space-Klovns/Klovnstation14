@@ -5,7 +5,7 @@ namespace Content.Server._KS14.Projectiles;
 /// The projectile ignores every entity in <see cref="IgnoredRealTargets"/> so a target is never hit
 /// twice - once through its ghost and once for real.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, Access(typeof(LagCompProjectileSystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class LagCompensatingProjectileComponent : Component
 {
     /// <summary>
