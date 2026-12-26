@@ -34,8 +34,17 @@ predicting client ends up showing**. Pick by that.
   gameplay-relevant entities don't use this mode. Where the server's copy goes on to do something the kept one can't
   follow (it stays where it hit, it is reflected), call `ReleaseToServer`: the user's client shows the server's copy and
   deletes its own.
+  - **Decide it once the tick's hits are dealt with, not in the hit handler**: a later handler can have the shot go on.
+    `GatherableSystem` makes a plasma cutter's bolt unspent again after its hit, and released at its first rock it vanished
+    for its shooter and played every later rock twice.
+  - **A kept copy that predicts the release itself** (it was reflected first) **hits nothing more and is not steered**
+    (`KsKeptPredictedSpawnComponent.HandedOver`): the server's released copy makes those hits, and they are not matched to
+    the kept one's, so the impact and the damage showed twice.
+  - Whatever hides the server's copy checks `Released` as well as `PredictingUser` (`KsParticlesSystem.IsHidden`).
 - **What a kept copy rolls comes from `GetShotSeed`**, never the tick: it is the same on both sides, and different for each
-  pellet of a shell (`ShotOrdinal`, counted per user and tick by the server and their client alike).
+  pellet of a shell (`ShotOrdinal`, counted per user and tick by the server and their client alike). It outlives a release,
+  as the kept copy may have rolled hits before it heard. Only a reflection uses `GetReflectionSeed`, null once released: with
+  one seed, a shot back at the same reflector would be turned the same way every time.
 - **Gate a kept copy's one-off effects on `KsSharedPredictedSpawnSystem.IsFirstTimePredicted(uid)`**, not
   `IGameTiming.IsFirstTimePredicted`. Its physics steps only on first-time ticks, but its contacts are found by the next
   pass, usually a re-predicted tick, so the timing gate drops its impact effect.
