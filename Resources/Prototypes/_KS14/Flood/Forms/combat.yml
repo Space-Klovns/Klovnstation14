@@ -43,6 +43,12 @@
       left:
         location: Left
   - type: ComplexInteraction
+  # A dead body's hands are no marksman's. Only while a player controls it.
+  - type: KsUnsteadyAim
+    extraMinAngle: 8
+    extraMaxAngle: 12
+    increaseMultiplier: 1.5
+    decayMultiplier: 0.6
   - type: HTN
     rootTask:
       task: KsFloodArmedAssault
