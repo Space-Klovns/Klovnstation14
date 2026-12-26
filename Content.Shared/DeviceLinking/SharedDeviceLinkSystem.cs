@@ -323,12 +323,16 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
 
             sourceComponent.Outputs.GetOrNew(source).Add(sinkUid);
             sourceComponent.LinkedPorts.GetOrNew(sinkUid).Add((source, sink));
+            sinkComponent.LinkedSources.Add(sourceUid); // KS14: moved up from below the loop, which added it with every link refused
 
             SendNewLinkEvent(userId, sourceUid, source, sinkUid, sink);
         }
 
+        // KS14: moved into the loop
+        /*
         if (links.Count > 0)
             sinkComponent.LinkedSources.Add(sourceUid);
+        */
     }
 
     /// <summary>
@@ -506,14 +510,14 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
         RaiseLocalEvent(sourceUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? KsPopupMessage.Create /* KS14: localize popups on the recipient, with the reason if one was given */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? /* KS14: added, the reason if one was given */ KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 
         RaiseLocalEvent(sinkUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? KsPopupMessage.Create /* KS14: localize popups on the recipient, with the reason if one was given */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? /* KS14: added, the reason if one was given */ KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 
