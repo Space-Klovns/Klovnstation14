@@ -13,6 +13,7 @@ using Content.Shared.Access.Systems;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
+using Content.Shared.Tools.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -33,6 +34,8 @@ public sealed class KsNpcCounterDoorTest : GameTest
 
     private const string Climber = "KsCounterDoorTestMobClimber";
     private const string Prier = "KsCounterDoorTestMobPrier";
+    private const string Smasher = "KsCounterDoorTestMobSmasher";
+    private const string WeakSmasher = "KsCounterDoorTestMobWeakSmasher";
     private const string Wall = "KsDoorTestUnbreakableWall";
     private const string Counter = "TableReinforced";
     private const string PublicWindoor = "Windoor";
@@ -58,6 +61,28 @@ public sealed class KsNpcCounterDoorTest : GameTest
   - type: Prying
     pryPowered: true
     force: true
+
+- type: entity
+  parent: KsCounterDoorTestMobPrier
+  id: KsCounterDoorTestMobSmasher
+  components:
+  - type: CombatMode
+  - type: MeleeWeapon
+    attackRate: 2
+    damage:
+      types:
+        Structural: 200
+
+# Hits, and does nothing to anything
+- type: entity
+  parent: KsCounterDoorTestMobSmasher
+  id: KsCounterDoorTestMobWeakSmasher
+  components:
+  - type: MeleeWeapon
+    attackRate: 2
+    damage:
+      types:
+        Structural: 0
 ";
 
     private readonly ProtoId<AccessLevelPrototype> _otherAccess = "Command";
@@ -136,13 +161,14 @@ public sealed class KsNpcCounterDoorTest : GameTest
     /// <summary>
     ///     Sends the walker across, able to do whatever its components are for.
     /// </summary>
-    private void Send(Scene scene, bool pries = false)
+    private void Send(Scene scene, bool pries = false, bool smashes = false)
     {
         var entManager = scene.EntManager;
         var htnComponent = entManager.GetComponent<HTNComponent>(scene.WalkerUid);
         htnComponent.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
         htnComponent.Blackboard.SetValue(NPCBlackboard.NavClimb, true);
         htnComponent.Blackboard.SetValue(NPCBlackboard.NavPry, pries);
+        htnComponent.Blackboard.SetValue(NPCBlackboard.NavSmash, smashes);
 
         var steeringComponent = entManager.System<NPCSteeringSystem>().Register(scene.WalkerUid, new EntityCoordinates(scene.GridUid, new Vector2(4.5f, 0.5f)));
         steeringComponent.Flags = entManager.System<PathfindingSystem>().GetFlags(scene.WalkerUid);
@@ -263,5 +289,70 @@ public sealed class KsNpcCounterDoorTest : GameTest
         Assert.That(gaveUp, $"it should give up; {scene.Describe()}");
         Assert.That(climbed, Is.False, "it should not climb towards a door that is shut to it");
         await AssertGivesUpAt(scene, scene.DoorUids[1]);
+    }
+
+    /// <summary>
+    ///     A welded door pries for nobody: one that also smashes hits it until it gives way, not once, and then climbs
+    ///         what it stood over.
+    /// </summary>
+    [Test]
+    public async Task TestWeldedDoorOverATableIsSmashed()
+    {
+        var scene = await SetUp(Smasher, (FullTileDoor, 0f));
+        await Weld(scene, scene.DoorUids[0]);
+        await Pair.RunSeconds(1f);
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        await Pair.Server.WaitPost(() => Send(scene, pries: true, smashes: true));
+
+        Assert.That(await WaitUntil(() => scene.IsAcross, 30f), $"it should smash the door and get across; {scene.Describe()}");
+    }
+
+    /// <summary>
+    ///     One whose blows do nothing to the door gives up at it rather than hit it for ever.
+    /// </summary>
+    [Test]
+    public async Task TestBlowsThatDoNothingStop()
+    {
+        var scene = await SetUp(WeakSmasher, (FullTileDoor, 0f));
+        await Weld(scene, scene.DoorUids[0]);
+        await Pair.RunSeconds(1f);
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        await Pair.Server.WaitPost(() => Send(scene, pries: true, smashes: true));
+        await AssertGivesUpAt(scene, scene.DoorUids[0]);
+    }
+
+    /// <summary>
+    ///     A door welded after its path was made stops one that only pries, for all that prying never says no.
+    /// </summary>
+    [Test]
+    public async Task TestWeldedDoorStopsOneThatOnlyPries()
+    {
+        var scene = await SetUp(Prier, (FullTileDoor, 0f));
+        var entManager = scene.EntManager;
+
+        await Pair.Server.WaitPost(() =>
+        {
+            // Just out of reach of the door when it has a path, and there before the navmesh shows the weld and it has none.
+            entManager.System<SharedTransformSystem>().SetCoordinates(scene.WalkerUid, new EntityCoordinates(scene.GridUid, new Vector2(0.75f, 0.5f)));
+
+            // Power gone, so that it does not open by hand in the meantime.
+            entManager.System<Content.Shared.Power.EntitySystems.SharedPowerReceiverSystem>().SetNeedsPower(scene.DoorUids[0], true);
+            Send(scene, pries: true);
+        });
+
+        Assert.That(await WaitUntil(() => entManager.GetComponent<NPCSteeringComponent>(scene.WalkerUid).CurrentPath.Count > 0, 5f), "the test needs it to have a path");
+        await Weld(scene, scene.DoorUids[0]);
+        await AssertGivesUpAt(scene, scene.DoorUids[0]);
+    }
+
+    private async Task Weld(Scene scene, EntityUid doorUid)
+    {
+        await Pair.Server.WaitAssertion(() =>
+        {
+            scene.EntManager.System<WeldableSystem>().SetWeldedState(doorUid, true);
+            Assert.That(scene.EntManager.GetComponent<DoorComponent>(doorUid).State, Is.EqualTo(DoorState.Welded), "the test needs it welded");
+        });
     }
 }
