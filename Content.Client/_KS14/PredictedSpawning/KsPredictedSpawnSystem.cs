@@ -66,7 +66,6 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         public int ShotOrdinal;
         public MapCoordinates Coordinates;
         public TimeSpan GoneTime;
-        public EntityUid? ServerCopy;
         public NetEntity? ServerCopyNetEntity;
         public List<(EntityUid Target, MapCoordinates Coordinates)> PlayedImpacts = new();
     }
@@ -207,7 +206,6 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             }
             else if (gone is { ServerCopyNetEntity: null })
             {
-                gone.ServerCopy = serverUid;
                 gone.ServerCopyNetEntity = GetNetEntity(serverUid);
             }
             else
@@ -475,7 +473,6 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             ShotOrdinal = entity.Comp.ShotOrdinal,
             Coordinates = _transformSystem.GetMapCoordinates(entity.Owner),
             GoneTime = GameTiming.CurTime,
-            ServerCopy = entity.Comp.ServerCopy,
             ServerCopyNetEntity = entity.Comp.ServerCopyNetEntity,
             PlayedImpacts = entity.Comp.PlayedImpacts,
         });
