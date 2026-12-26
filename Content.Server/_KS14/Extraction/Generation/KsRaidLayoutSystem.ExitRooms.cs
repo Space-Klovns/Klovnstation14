@@ -52,7 +52,7 @@ public sealed partial class KsRaidLayoutSystem
     ///         with wall inside its rect, like the pod room's two north rows, has its middle in the floor), the first in
     ///         tile order of a tie.
     /// </summary>
-    private static Vector2i GetMiddleTile(KsRaidRoom room)
+    internal static Vector2i GetMiddleTile(KsRaidRoom room)
     {
         var minimum = room.Tiles[0];
         var maximum = room.Tiles[0];

@@ -5,12 +5,12 @@ using Robust.Client.UserInterface;
 namespace Content.Client._KS14.Extraction.ExfilHud;
 
 /// <summary>
-///     The exit glyph on the folded exfil panel: a doorway with an arrow going out of it, drawn in lines so it follows
+///     The exit glyph on the exfil panel's bar: a doorway with an arrow going out of it, drawn in lines so it follows
 ///         the UI scale and needs no texture.
 /// </summary>
 public sealed class KsRaidExfilIcon : Control
 {
-    private const float IconSize = 26f;
+    private const float IconSize = 22f;
 
     /// <summary>
     ///     The side of the square the glyph's coordinates are given in, whatever size it is drawn at.

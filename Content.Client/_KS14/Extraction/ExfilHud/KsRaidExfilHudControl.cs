@@ -1,11 +1,13 @@
 using System.Numerics;
+using Content.Client._KS14.Lobby;
 using Content.Client._KS14.Tgui;
 using Content.Client._KS14.UserInterface.Controls;
-using Content.Client.Stylesheets;
+using Content.Client.Resources;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.ExfilHud;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Configuration;
@@ -15,36 +17,36 @@ using Robust.Shared.Timing;
 namespace Content.Client._KS14.Extraction.ExfilHud;
 
 /// <summary>
-///     The exfil panel, at the top of the game screen while the local player is in a raid. Folded, it is a small tab
-///         with an exit glyph and the time to the damping pulse (unless the player turned that off); opened, by itself
-///         now and then or by a click, a panel slides out under it listing the raid's extraction points as numbered
-///         rows with their status and, for those found, how far
-///         and which way they are, the nearest usable one marked. A row flashes when its status changes. Dumb: <see cref="Apply"/> is given the state every frame, and
-///         <see cref="KsRaidExfilHudFolding"/> decides when it is open.
+///     The exfil panel, at the top of the game screen while the local player is in a raid. Folded, it is only the time to
+///         the damping pulse (or its name, for a player who turned that off). Opened, by itself now and then or by a
+///         click, a bar folds out of the time to the left, and then the raid's exits fold out below: each with what it
+///         is and whether it works, how far and which way it is, and the nearest usable one marked; those not found or
+///         closed take less room. A row flashes when its status changes. Dumb: <see cref="Apply"/> is given the state
+///         every frame, and <see cref="KsRaidExfilHudFolding"/> decides when it is open.
 /// </summary>
-public sealed partial class KsRaidExfilHudControl : PanelContainer
+public sealed partial class KsRaidExfilHudControl : BoxContainer
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private IResourceCache _resourceCache = default!;
 
-    private static readonly Color PanelColor = Color.FromHex("#191f26").WithAlpha(0.92f);
-    private static readonly Color RowColor = Color.FromHex("#242c35");
-    private static readonly Color RowAlternateColor = Color.FromHex("#1e252d");
-    private static readonly Color HeaderColor = Color.FromHex("#8BE04E");
+    private static readonly Color TimerColor = Color.FromHex("#0b0d0f").WithAlpha(0.95f);
+    private static readonly Color BarColor = Color.FromHex("#6c9800");
+    private static readonly Color RowColor = Color.FromHex("#15191d");
+    private static readonly Color RowAlternateColor = Color.FromHex("#101316");
+    private static readonly Color NearestRowColor = Color.FromHex("#26380f");
+    private static readonly Color UsableColor = Color.FromHex("#9bd31c");
     private static readonly Color NumberColor = Color.FromHex("#C9D3DC");
 
     /// <summary>
-    ///     How fast the panel slides, as a share of its height a second.
+    ///     How fast the panel unfolds, as a share of the whole a second.
     /// </summary>
-    private const float SlideSpeed = 5f;
-
-    private static readonly Color NearestRowColor = Color.FromHex("#2c4a22");
+    private const float UnfoldSpeed = 2.2f;
 
     /// <summary>
-    ///     How wide the panel is where there is room, and the least it goes down to beside something else.
+    ///     How wide the panel is when open, unless the bar's text needs more.
     /// </summary>
-    private const float WideWidth = 530f;
-    private const float NarrowWidth = 440f;
+    private const float OpenWidth = 360f;
 
     /// <summary>
     ///     The space kept between the panel and what it is placed next to.
@@ -58,22 +60,29 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
 
     private readonly KsRaidExfilHudFolding _folding = new();
     private readonly KsRaidExfilRowFlashes _flashes = new();
-    private readonly KsRaidExfilIcon _icon = new() { Color = HeaderColor };
-    private readonly Label _tabLabel = new() { Text = Loc.GetString("ks-exfil-hud-tab"), FontColorOverride = Color.White, StyleClasses = { StyleClass.LabelHeadingBigger } };
-    private readonly Label _timerLabel = new() { FontColorOverride = Color.White, StyleClasses = { StyleClass.LabelHeadingBigger } };
-    private readonly BoxContainer _rows = new() { Orientation = BoxContainer.LayoutOrientation.Vertical, SeparationOverride = 1 };
-    private readonly BoxContainer _body = new() { Orientation = BoxContainer.LayoutOrientation.Vertical, VerticalAlignment = VAlignment.Top };
+    private readonly Label _timerLabel = new() { FontColorOverride = Color.White, HorizontalAlignment = HAlignment.Center };
+    private readonly Label _barLabel = new() { Text = Loc.GetString("ks-exfil-hud-header"), FontColorOverride = Color.Black };
+    private readonly PanelContainer _timerBox = new() { PanelOverride = new KsRaidExfilRowBox { BackgroundColor = TimerColor } };
+    private readonly PanelContainer _bar = new() { PanelOverride = new KsRaidExfilRowBox { BackgroundColor = BarColor } };
+    private readonly BoxContainer _rows = new() { Orientation = LayoutOrientation.Vertical, SeparationOverride = 0 };
+    private readonly KsFoldControl _barFold = new() { Orientation = LayoutOrientation.Horizontal, Visible = false };
+    private readonly KsFoldControl _rowsFold = new() { Orientation = LayoutOrientation.Vertical, Visible = false };
     private readonly List<RowControls> _rowControls = new();
-    private readonly Control _bodyClip = new() { RectClipContent = true, Visible = false };
 
+    private Fonts _fonts = default!;
     private bool _showTimer = true;
     private int _shownRevision = -1;
     private float _openness;
 
     /// <summary>
-    ///     The slide's progress: 0 folded, 1 fully open.
+    ///     How far the bar is folded out, from 0 to 1.
     /// </summary>
-    public float Openness => _openness;
+    public float BarShare => _barFold.Share;
+
+    /// <summary>
+    ///     How far the exits are folded out, from 0 to 1: nothing before the bar is all the way out.
+    /// </summary>
+    public float RowsShare => _rowsFold.Share;
 
     public bool IsOpen => _folding.IsOpen(_gameTiming.RealTime);
 
@@ -81,9 +90,10 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
     {
         IoCManager.InjectDependencies(this);
 
+        Orientation = LayoutOrientation.Vertical;
+        SeparationOverride = 0;
         MouseFilter = MouseFilterMode.Stop;
         ToolTip = Loc.GetString("ks-exfil-hud-tooltip");
-        MinWidth = WideWidth;
         HorizontalAlignment = HAlignment.Right;
         VerticalAlignment = VAlignment.Top;
 
@@ -91,54 +101,42 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         LayoutContainer.SetAnchorPreset(this, LayoutContainer.LayoutPreset.TopRight);
         LayoutContainer.SetGrowHorizontal(this, LayoutContainer.GrowDirection.Begin);
         Visible = false;
-        PanelOverride = new StyleBoxFlat
-        {
-            BackgroundColor = PanelColor,
-            BorderColor = Color.FromHex("#3d5a2c"),
-            BorderThickness = new Thickness(1f),
-        };
 
-        var root = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Vertical };
-        AddChild(root);
-
-        var tab = new BoxContainer
+        _bar.AddChild(new BoxContainer
         {
-            Orientation = BoxContainer.LayoutOrientation.Horizontal,
-            SeparationOverride = 12,
-            Margin = new Thickness(12, 9, 12, 9),
-        };
-        tab.AddChild(_icon);
-        tab.AddChild(_tabLabel);
-        tab.AddChild(new Control { HorizontalExpand = true });
-        tab.AddChild(_timerLabel);
-        root.AddChild(tab);
-
-        var header = new Label
-        {
-            Text = Loc.GetString("ks-exfil-hud-header"),
-            FontColorOverride = HeaderColor,
-            StyleClasses = { StyleClass.LabelHeading },
-            Margin = new Thickness(12, 6, 12, 6),
-        };
-        _body.AddChild(new PanelContainer
-        {
-            PanelOverride = new StyleBoxFlat { BackgroundColor = Color.FromHex("#12171c") },
-            Children = { header },
+            Orientation = LayoutOrientation.Horizontal,
+            SeparationOverride = 8,
+            Margin = new Thickness(9, 5, 10, 5),
+            Children = { new KsRaidExfilIcon { Color = Color.Black }, _barLabel },
         });
-        _body.AddChild(_rows);
-        _bodyClip.AddChild(_body);
-        root.AddChild(_bodyClip);
+        _barFold.AddChild(_bar);
+
+        _timerLabel.Margin = new Thickness(10, 5, 10, 5);
+        _timerBox.HorizontalExpand = true;
+        _timerBox.AddChild(_timerLabel);
+
+        AddChild(new BoxContainer
+        {
+            Orientation = LayoutOrientation.Horizontal,
+            SeparationOverride = 0,
+            Children = { _barFold, _timerBox },
+        });
+
+        _rowsFold.AddChild(_rows);
+        AddChild(_rowsFold);
     }
 
     // The configuration manager outlives the game screen, so the subscription lasts only while this is on it.
     protected override void EnteredTree()
     {
         base.EnteredTree();
+        _configurationManager.OnValueChanged(KsCCVars.LobbyFont, OnFontChanged, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.ExtractionHudPulseTimer, OnTimerSettingChanged, invokeImmediately: true);
     }
 
     protected override void ExitedTree()
     {
+        _configurationManager.UnsubValueChanged(KsCCVars.LobbyFont, OnFontChanged);
         _configurationManager.UnsubValueChanged(KsCCVars.ExtractionHudPulseTimer, OnTimerSettingChanged);
         base.ExitedTree();
     }
@@ -146,7 +144,26 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
     private void OnTimerSettingChanged(bool shown)
     {
         _showTimer = shown;
-        _timerLabel.Visible = shown;
+    }
+
+    /// <summary>
+    ///     The panel is in the lobby's font.
+    /// </summary>
+    private void OnFontChanged(string fontId)
+    {
+        var family = KsLobbySheetlet.ResolveFontFamily(fontId);
+        _fonts = new Fonts(
+            _resourceCache.GetFont(family.Bold, 15),
+            _resourceCache.GetFont(family.Regular, 13),
+            _resourceCache.GetFont(family.Bold, 13),
+            _resourceCache.GetFont(family.Regular, 13),
+            _resourceCache.GetFont(family.Bold, 11));
+        _timerLabel.FontOverride = _fonts.Timer;
+        _barLabel.FontOverride = _fonts.Bar;
+
+        // The width the time has kept was the old font's, and the rows are made again in the new one.
+        _timerBox.MinWidth = 0f;
+        _shownRevision = -1;
     }
 
     protected override void KeyBindDown(GUIBoundKeyEventArgs args)
@@ -156,8 +173,16 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         if (args.Function != EngineKeyFunctions.UIClick)
             return;
 
-        _folding.Toggle(_gameTiming.RealTime);
+        Toggle();
         args.Handle();
+    }
+
+    /// <summary>
+    ///     What a click does: opens it until the next, or folds it.
+    /// </summary>
+    public void Toggle()
+    {
+        _folding.Toggle(_gameTiming.RealTime);
     }
 
     /// <summary>
@@ -172,7 +197,8 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         {
             Visible = false;
             _openness = 0f;
-            _bodyClip.Visible = false;
+            _barFold.Visible = false;
+            _rowsFold.Visible = false;
             _shownRevision = -1;
             _flashes.Clear();
             return;
@@ -188,14 +214,23 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
 
         UpdateTimer(shown);
 
-        var target = _folding.IsOpen(now) ? 1f : 0f;
-        _openness = target > _openness
-            ? MathF.Min(target, _openness + SlideSpeed * frameTime)
-            : MathF.Max(target, _openness - SlideSpeed * frameTime);
+        // As wide as it has been: the time mustn't change width with its digits.
+        _timerBox.Measure(Vector2Helpers.Infinity);
+        _timerBox.MinWidth = MathF.Max(_timerBox.MinWidth, _timerBox.DesiredSize.X);
+        _bar.MinWidth = OpenWidth - _timerBox.MinWidth;
 
-        var wasShown = _bodyClip.Visible;
-        _bodyClip.Visible = _openness > 0.001f;
-        if (!_bodyClip.Visible)
+        var step = UnfoldSpeed * frameTime;
+        var target = _folding.IsOpen(now) ? 1f : 0f;
+        _openness = Math.Clamp(target, _openness - step, _openness + step);
+
+        // The first half is the bar's, the second the rows'.
+        _barFold.Share = Ease(_openness * 2f);
+        _rowsFold.Share = Ease(_openness * 2f - 1f);
+        _barFold.Visible = _barFold.Share > 0f;
+
+        var wasShown = _rowsFold.Visible;
+        _rowsFold.Visible = _rowsFold.Share > 0f;
+        if (!_rowsFold.Visible)
             return;
 
         // An opening panel shows every name from its start.
@@ -206,20 +241,14 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         }
 
         UpdateRows(shown, now);
-
-        // Slides out to what the rows need, clipped, and fades in with it.
-        _body.Measure(new Vector2(Size.X, float.PositiveInfinity));
-        var eased = _openness * _openness * (3f - 2f * _openness);
-        _bodyClip.SetHeight = _body.DesiredSize.Y * eased;
-        _bodyClip.Modulate = Color.White.WithAlpha(eased);
     }
 
     /// <summary>
     ///     Puts the panel's top right corner left of <paramref name="leftOf"/> (or at the right edge of its parent, for
-    ///         null), level with the top of <paramref name="levelWith"/>. It narrows to stay beside
-    ///         <paramref name="clearOf"/>, which has the left of the screen, and goes below that where even so it has no
-    ///         room. Called every
-    ///         frame, as any of them may move without an event to say so; does nothing while they stay put.
+    ///         null), level with the top of <paramref name="levelWith"/>. Where there is no room beside
+    ///         <paramref name="clearOf"/>, which has the left of the screen, for all of it opened, it goes below that
+    ///         instead, folded or not, so it doesn't jump as it opens. Called every frame, as any of them may move without
+    ///         an event to say so; does nothing while they stay put.
     /// </summary>
     public void Place(Control? leftOf, Control levelWith, Control? clearOf)
     {
@@ -229,19 +258,13 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         var origin = parent.GlobalPosition;
         var right = (leftOf == null ? parent.Size.X : leftOf.GlobalPosition.X - origin.X) - Gap;
         var top = levelWith.GlobalPosition.Y - origin.Y;
-        var room = right - Gap;
 
         if (clearOf is { VisibleInTree: true, Size: { X: > 0f, Y: > 0f } })
         {
             var clearEnd = clearOf.GlobalPosition + clearOf.Size - origin;
-            var roomBeside = right - clearEnd.X - Gap;
-            if (roomBeside >= NarrowWidth || top >= clearEnd.Y + Gap)
-                room = roomBeside;
-            else
+            if (right - GetOpenWidth() < clearEnd.X + Gap && top < clearEnd.Y + Gap)
                 top = clearEnd.Y + Gap;
         }
-
-        MinWidth = Math.Clamp(room, NarrowWidth, WideWidth);
 
         // From the parent's right edge, so that a resized window moves the panel with it at once.
         var marginRight = right - parent.Size.X;
@@ -257,21 +280,31 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         LayoutContainer.SetMarginBottom(this, top);
     }
 
+    private static float Ease(float progress)
+    {
+        progress = Math.Clamp(progress, 0f, 1f);
+        return progress * progress * (3f - 2f * progress);
+    }
+
+    private float GetOpenWidth()
+    {
+        _bar.Measure(Vector2Helpers.Infinity);
+        return _bar.DesiredSize.X + _timerBox.MinWidth;
+    }
+
     private void UpdateTimer(KsRaidExfilHudView view)
     {
-        if (!_showTimer)
-            return;
-
-        if (view.Purging)
+        if (_showTimer && view.Purging)
         {
             _timerLabel.Text = Loc.GetString("ks-exfil-hud-purging");
             _timerLabel.FontColorOverride = KsTguiPalettes.Bad;
             return;
         }
 
-        if (view.PulseRemaining is not { } remaining)
+        if (!_showTimer || view.PulseRemaining is not { } remaining)
         {
-            _timerLabel.Text = string.Empty;
+            _timerLabel.Text = Loc.GetString("ks-exfil-hud-tab");
+            _timerLabel.FontColorOverride = Color.White;
             return;
         }
 
@@ -287,51 +320,76 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];
-            var line = new BoxContainer
-            {
-                Orientation = BoxContainer.LayoutOrientation.Horizontal,
-                SeparationOverride = 14,
-                Margin = new Thickness(12, 6, 12, 6),
-            };
+            var isUnavailable = row.State is KsRaidExfilStatus.Unknown or KsRaidExfilStatus.Closed;
             var number = new Label
             {
                 Text = Loc.GetString("ks-exfil-hud-exit", ("number", row.Number)),
-                FontColorOverride = NumberColor,
-                StyleClasses = { StyleClass.LabelHeading },
-                MinWidth = 80,
+                FontOverride = _fonts.Number,
             };
-            line.AddChild(number);
 
-            // The name has what room the number and the status leave, and scrolls where that is too little.
+            // The name has what room the number leaves, and scrolls where that is too little.
             var name = new KsMarqueeLabel { HorizontalExpand = true, VerticalAlignment = VAlignment.Center };
             name.Label.Text = row.Name;
-            name.Label.FontColorOverride = row.State == KsRaidExfilStatus.Unknown ? KsTguiPalettes.TextDim : Color.White;
-            name.Label.AddStyleClass(StyleClass.FontLarge);
-            line.AddChild(name);
+            name.Label.FontOverride = _fonts.Name;
+            name.Label.FontColorOverride = isUnavailable ? KsTguiPalettes.TextDim : Color.White;
 
-            var status = new Label
-            {
-                Text = row.Status,
-                FontColorOverride = StatusColor(row.State),
-                StyleClasses = { StyleClass.LabelHeading },
-                HorizontalAlignment = HAlignment.Right,
-            };
-            line.AddChild(status);
-
-            // Both keep their room in a row with nothing to say, so the columns line up.
-            var distance = new Label
-            {
-                StyleClasses = { StyleClass.LabelHeading },
-                MinWidth = 52,
-                Align = Label.AlignMode.Right,
-            };
+            var status = new Label { Text = row.Status, FontOverride = _fonts.Status };
+            var distance = new Label { FontOverride = _fonts.Number };
             var arrow = new KsRaidExfilArrow();
-            line.AddChild(distance);
-            line.AddChild(arrow);
 
-            var background = new StyleBoxFlat { BackgroundColor = GetRowColor(index) };
-            _rows.AddChild(new PanelContainer { PanelOverride = background, Children = { line } });
-            _rowControls.Add(new RowControls(background, number, name, status, distance, arrow));
+            var text = new BoxContainer
+            {
+                Orientation = LayoutOrientation.Vertical,
+                SeparationOverride = 1,
+                HorizontalExpand = true,
+                VerticalAlignment = VAlignment.Center,
+                Margin = new Thickness(9, isUnavailable ? 3 : 5, 8, isUnavailable ? 3 : 5),
+                Children =
+                {
+                    new BoxContainer
+                    {
+                        Orientation = LayoutOrientation.Horizontal,
+                        SeparationOverride = 8,
+                        Children = { number, name },
+                    },
+                },
+            };
+
+            // Below the time: the way to an exit, or, for one there is no use going to, only that.
+            var side = new BoxContainer
+            {
+                Orientation = LayoutOrientation.Horizontal,
+                SeparationOverride = 8,
+                HorizontalAlignment = HAlignment.Center,
+                VerticalAlignment = VAlignment.Center,
+            };
+            if (isUnavailable)
+            {
+                side.AddChild(status);
+            }
+            else
+            {
+                text.AddChild(status);
+                side.AddChild(distance);
+                side.AddChild(arrow);
+            }
+
+            var sideCell = new Control { MinWidth = _timerBox.MinWidth, Children = { side } };
+            var background = new KsRaidExfilRowBox { BackgroundColor = GetRowColor(index) };
+            _rows.AddChild(new PanelContainer
+            {
+                PanelOverride = background,
+                Children =
+                {
+                    new BoxContainer
+                    {
+                        Orientation = LayoutOrientation.Horizontal,
+                        SeparationOverride = 0,
+                        Children = { text, sideCell },
+                    },
+                },
+            });
+            _rowControls.Add(new RowControls(background, number, name, status, distance, arrow, sideCell));
         }
     }
 
@@ -351,18 +409,20 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         {
             var controls = _rowControls[index];
             var isNearest = index == nearest;
-            var color = isNearest ? HeaderColor : NumberColor;
+            var color = isNearest ? UsableColor : NumberColor;
             var backgroundColor = isNearest ? NearestRowColor : GetRowColor(index);
-            controls.Number.FontColorOverride = color;
+            controls.Number.FontColorOverride = StatusNumberColor(view.Rows[index].State);
+            controls.SideCell.MinWidth = _timerBox.MinWidth;
             controls.Distance.FontColorOverride = color;
             controls.Arrow.Color = color;
 
+            var statusColor = StatusColor(view.Rows[index].State);
             controls.Background.BackgroundColor = backgroundColor;
+            controls.Status.FontColorOverride = statusColor;
             if (view.Rows[index].Position is not { } position)
                 continue;
 
             var flashStrength = _flashes.GetStrength(now, position);
-            var statusColor = StatusColor(view.Rows[index].State);
             if (flashStrength > 0f)
             {
                 var flashColor = KsRaidExfilGuidance.IsUsable(view.Rows[index].State) ? KsTguiPalettes.Good : KsTguiPalettes.Bad;
@@ -385,6 +445,14 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
         }
     }
 
+    private static Color StatusNumberColor(KsRaidExfilStatus status)
+    {
+        if (KsRaidExfilGuidance.IsUsable(status))
+            return UsableColor;
+
+        return status == KsRaidExfilStatus.Conditional ? NumberColor : KsTguiPalettes.TextDim;
+    }
+
     private static Color StatusColor(KsRaidExfilStatus status)
     {
         return status switch
@@ -399,14 +467,17 @@ public sealed partial class KsRaidExfilHudControl : PanelContainer
     /// <summary>
     ///     The parts of a row that change while it stays the same row.
     /// </summary>
-    private sealed class RowControls(StyleBoxFlat background, Label number, KsMarqueeLabel name, Label status, Label distance, KsRaidExfilArrow arrow)
+    private sealed class RowControls(KsRaidExfilRowBox background, Label number, KsMarqueeLabel name, Label status, Label distance, KsRaidExfilArrow arrow, Control sideCell)
     {
-        public readonly StyleBoxFlat Background = background;
+        public readonly KsRaidExfilRowBox Background = background;
         public readonly Label Number = number;
         public readonly KsMarqueeLabel Name = name;
         public readonly Label Status = status;
         public readonly Label Distance = distance;
         public readonly KsRaidExfilArrow Arrow = arrow;
+        public readonly Control SideCell = sideCell;
         public int? ShownDistance;
     }
+
+    private sealed record Fonts(Font Timer, Font Bar, Font Number, Font Name, Font Status);
 }

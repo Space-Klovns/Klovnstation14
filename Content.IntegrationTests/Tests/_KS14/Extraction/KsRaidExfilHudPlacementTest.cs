@@ -86,8 +86,8 @@ public sealed class KsRaidExfilHudPlacementTest : GameTest
     }
 
     /// <summary>
-    ///     With room, the panel is level with the chat, narrower where it must be; without, it is below what has the left of the screen; and it goes
-    ///         back up when there is room again.
+    ///     With room, the panel is level with the chat; without, it is below what has the left of the screen; and it goes back up
+    ///         when there is room again.
     /// </summary>
     [Test]
     public async Task GoesBelowWhatItHasNoRoomBeside()
@@ -124,16 +124,12 @@ public sealed class KsRaidExfilHudPlacementTest : GameTest
             Assert.That(panel.Position.X + panel.Size.X, Is.InRange(980f, 1000f), "next to the chat");
         });
 
-        var fullWidth = 0f;
-        await Client.WaitPost(() => fullWidth = panel.Size.X);
-
-        // A little less room than the panel would like.
-        await PlaceWithChatAt(topBar.Size.X + fullWidth);
+        // Folded it would fit here, but not opened, and it doesn't move as it opens.
+        await PlaceWithChatAt(topBar.Size.X + 200f);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(panel.Size.X, Is.LessThan(fullWidth), "a little short of room: narrower");
-            Assert.That(panel.Position.Y, Is.EqualTo(10f).Within(1f), "and still level with the chat");
-            Assert.That(panel.Position.X, Is.GreaterThanOrEqualTo(topBar.Position.X + topBar.Size.X), "clear of the bar");
+            Assert.That(panel.Position.X, Is.GreaterThan(topBar.Position.X + topBar.Size.X), "precondition: the folded panel is short enough for the room");
+            Assert.That(panel.Position.Y, Is.GreaterThanOrEqualTo(topBar.Position.Y + topBar.Size.Y), "no room to open: below the bar");
         });
 
         await PlaceWithChatAt(500f);

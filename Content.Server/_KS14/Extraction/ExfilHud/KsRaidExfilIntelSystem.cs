@@ -1,4 +1,5 @@
 using Content.Server._KS14.Extraction.Deployment;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction.Deployment;
@@ -12,16 +13,18 @@ namespace Content.Server._KS14.Extraction.ExfilHud;
 
 /// <summary>
 ///     Keeps what each player in a raid knows of its extraction points (<see cref="KsRaidExfilIntelComponent"/>), for
-///         their exfil panel: every point on the map gets a numbered row, but a player is told what a point is, where it
+///         their exfil panel: every exit on the map gets a numbered row, but a player is told what an exit is, where it
 ///         is, and whether it works, only once they have come within <see cref="KsCCVars.ExtractionExfilDiscoveryRange"/> of
-///         it. Players on the hub have none, and a body its player left keeps what it had, unrefreshed. The work is done a couple of times a second
-///         rather than as points change, as discovery follows where players walk.
+///         it. An exit is an extraction point, or several that are one (<see cref="KsRaidExitGroupSystem"/>) and work
+///         while any of them does. Players on the hub have none, and a body its player left keeps what it had, unrefreshed. The work
+///         is done a couple of times a second rather than as points change, as discovery follows where players walk.
 /// </summary>
 public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private KsExtractionPointSystem _extractionPointSystem = default!;
+    [Dependency] private KsRaidExitGroupSystem _exitGroupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsRaidExfilIntelComponent> _intelQuery = default!;
@@ -32,7 +35,7 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
     private float _discoveryRangeSquared;
 
     // Scratch lists, cleared before each use.
-    private readonly List<(EntityUid Uid, KsExtractionPointComponent Component, TransformComponent Transform)> _points = new();
+    private readonly List<Point> _points = new();
     private readonly List<KsRaidExfilEntry> _entries = new();
 
     public override void Initialize()
@@ -89,44 +92,83 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
             intelComponent.Discovered.Clear();
         }
 
-        // Numbered in a fixed order, so a point keeps its number for the whole raid.
-        _points.Clear();
-        var pointQuery = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
-        while (pointQuery.MoveNext(out var pointUid, out var pointComponent, out var pointTransform))
-        {
-            if (pointTransform.MapUid == mapUid)
-                _points.Add((pointUid, pointComponent, pointTransform));
-        }
-
-        _points.Sort(static (left, right) => left.Uid.Id.CompareTo(right.Uid.Id));
+        CollectPoints(mapUid);
 
         var bodyPosition = _transformSystem.GetWorldPosition(bodyTransform);
         _entries.Clear();
         for (var index = 0; index < _points.Count; index++)
         {
-            var (pointUid, pointComponent, pointTransform) = _points[index];
-            var pointPosition = _transformSystem.GetWorldPosition(pointTransform);
-            if (!intelComponent.Discovered.Contains(pointUid)
-                && (pointPosition - bodyPosition).LengthSquared() <= _discoveryRangeSquared)
+            // An exit is numbered by its first point; its others are part of it.
+            if (!IsFirstOfExit(index))
+                continue;
+
+            var main = _points[index];
+            var status = KsRaidExfilStatus.Closed;
+            var isDiscovered = false;
+            for (var memberIndex = index; memberIndex < _points.Count; memberIndex++)
             {
-                intelComponent.Discovered.Add(pointUid);
+                var member = _points[memberIndex];
+                if (member.MainUid != _points[index].MainUid)
+                    continue;
+
+                isDiscovered |= intelComponent.Discovered.Contains(member.Uid)
+                                || (_transformSystem.GetWorldPosition(member.Transform) - bodyPosition).LengthSquared() <= _discoveryRangeSquared;
+
+                // As good as its best point: the statuses are listed from best to worst.
+                var memberStatus = GetStatus((member.Uid, member.Component), bodyUid);
+                if (memberStatus < status)
+                    status = memberStatus;
+
+                if (member.Uid == member.MainUid)
+                    main = member;
             }
 
-            if (!intelComponent.Discovered.Contains(pointUid))
+            var number = _entries.Count + 1;
+            if (!isDiscovered)
             {
-                _entries.Add(new KsRaidExfilEntry(index + 1, null, KsRaidExfilStatus.Unknown, null));
+                _entries.Add(new KsRaidExfilEntry(number, null, KsRaidExfilStatus.Unknown, null));
                 continue;
             }
 
-            var status = GetStatus((pointUid, pointComponent), bodyUid);
+            intelComponent.Discovered.Add(main.Uid);
+
             EntProtoId? pointPrototype = null;
-            if (MetaData(pointUid).EntityPrototype is { } prototype)
+            if (MetaData(main.Uid).EntityPrototype is { } prototype)
                 pointPrototype = new EntProtoId(prototype.ID);
 
-            _entries.Add(new KsRaidExfilEntry(index + 1, pointPrototype, status, pointPosition));
+            _entries.Add(new KsRaidExfilEntry(number, pointPrototype, status, _transformSystem.GetWorldPosition(main.Transform)));
         }
 
         SetEntries((bodyUid, intelComponent), _entries);
+    }
+
+    /// <summary>
+    ///     Every extraction point on the map, in a fixed order, so an exit keeps its number for the whole raid.
+    /// </summary>
+    private void CollectPoints(EntityUid mapUid)
+    {
+        _points.Clear();
+        var pointQuery = EntityQueryEnumerator<KsExtractionPointComponent, TransformComponent>();
+        while (pointQuery.MoveNext(out var pointUid, out var pointComponent, out var pointTransform))
+        {
+            if (pointTransform.MapUid != mapUid)
+                continue;
+
+            _points.Add(new Point(pointUid, pointComponent, pointTransform, _exitGroupSystem.GetMain(pointUid)));
+        }
+
+        _points.Sort(static (left, right) => left.Uid.Id.CompareTo(right.Uid.Id));
+    }
+
+    private bool IsFirstOfExit(int index)
+    {
+        for (var earlier = 0; earlier < index; earlier++)
+        {
+            if (_points[earlier].MainUid == _points[index].MainUid)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -142,4 +184,13 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
 
         return point.Comp.Reliable ? KsRaidExfilStatus.Available : KsRaidExfilStatus.Ready;
     }
+
+    /// <param name="MainUid">
+    ///     The point standing for the exit it belongs to, the same for all of that exit's points.
+    /// </param>
+    private readonly record struct Point(
+        EntityUid Uid,
+        KsExtractionPointComponent Component,
+        TransformComponent Transform,
+        EntityUid MainUid);
 }

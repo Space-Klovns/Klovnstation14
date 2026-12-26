@@ -5,6 +5,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Tests._KS14.Extraction.Golden;
 using Content.Server._KS14.Extraction.Events;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.Exits;
@@ -248,6 +249,7 @@ public sealed class KsRaidExitRoomTest : GameTest
                 Assert.That(exitBay.Uid, Is.Not.EqualTo(default(EntityUid)), $"seed {seed}: a pod on the exit's tile");
                 Assert.That(raidMap.ExtractionPoints[0], Is.EqualTo(exitBay.Uid), $"seed {seed}: that pod is the exit's point");
                 Assert.That(exitBay.Bay.Announces, Is.True, $"seed {seed}: and the room's voice");
+                Assert.That(bays.Select(bay => SEntMan.System<KsRaidExitGroupSystem>().GetMain(bay.Uid)), Is.All.EqualTo(exitBay.Uid), $"seed {seed}: the pods are one exit, which goes by it");
                 Assert.That(bays.TrueForAll(bay => SEntMan.HasComponent<KsExtractionPointComponent>(bay.Uid)), Is.True, $"seed {seed}: every pod extracts");
 
                 Assert.That(room.Tiles.TrueForAll(raidMap.Distance.ContainsKey), Is.True, $"seed {seed}: every tile walkable from the insertions");

@@ -19,7 +19,7 @@ public sealed partial class KsRaidExfilIntelComponent : Component
     public override bool SendOnlyToOwner => true;
 
     /// <summary>
-    ///     A row for every extraction point on the player's map, in the order they are numbered.
+    ///     A row for every exit on the player's map, in the order they are numbered.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly), AutoNetworkedField]
     public List<KsRaidExfilEntry> Entries = new();
@@ -71,13 +71,13 @@ public enum KsRaidExfilStatus : byte
 }
 
 /// <summary>
-///     One row of the exfil panel.
+///     One row of the exfil panel: an extraction point, or several that are one exit, such as a room of escape pods.
 /// </summary>
 /// <param name="Number">
 ///     Which exit it is, counting from one. The panel writes it as <c>EXFIL01</c>.
 /// </param>
 /// <param name="Point">
-///     What kind of point it is, null until <see cref="KsRaidExfilStatus.Unknown"/> is no longer true. The panel reads
+///     What kind of point it is (of several, the one the exit goes by), null until <see cref="KsRaidExfilStatus.Unknown"/> is no longer true. The panel reads
 ///         its name, and what it asks, off the prototype.
 /// </param>
 /// <param name="Position">

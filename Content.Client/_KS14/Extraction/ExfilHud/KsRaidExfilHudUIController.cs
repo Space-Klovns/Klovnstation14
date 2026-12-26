@@ -18,6 +18,11 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 [UsedImplicitly]
 public sealed partial class KsRaidExfilHudUIController : UIController
 {
+    /// <summary>
+    ///     The most a frame counts for, in seconds: a hitch as the panel opens must not swallow the unfolding.
+    /// </summary>
+    private const float LongestFrameTime = 0.05f;
+
     [UISystemDependency] private readonly KsRaidExfilHudSystem? _hudSystem = default!;
 
     private KsRaidExfilHudControl? _control;
@@ -85,7 +90,7 @@ public sealed partial class KsRaidExfilHudUIController : UIController
         if (_hudSystem != null && _hudSystem.TryGetView(out var found))
             view = found;
 
-        _control.Apply(view, frameTime);
+        _control.Apply(view, MathF.Min(frameTime, LongestFrameTime));
         if (_control.Visible && _levelWith != null)
             _control.Place(_leftOf, _levelWith, _clearOf);
     }
