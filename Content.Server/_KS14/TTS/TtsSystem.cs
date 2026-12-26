@@ -232,8 +232,8 @@ public sealed partial class TtsSystem : SharedTtsSystem
     }
 
     /// <summary>
-    ///     The players the chat shows a whisper's words to, less those a sound at the speaker doesn't reach: observers too
-    ///         far away, and whoever listens from another map, as a crew vehicle's passengers do.
+    ///     The players the chat shows a whisper's words to, less observers too far away to hear anything of it
+    ///         and whoever listens from another map: a crew vehicle's passengers, or people on another z-level.
     /// </summary>
     private Filter GetClearWhisperListeners(EntityUid speakerUid, ChatTransmitRange range)
     {
@@ -251,7 +251,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
     }
 
     /// <summary>
-    ///     Whether the player hears what sounds on <paramref name="mapId"/>. They listen from where they look: an AI from
+    ///     Whether the player listens from <paramref name="mapId"/>. They listen from where they look: an AI from
     ///         its eye, a vehicle's gunner from the hull.
     /// </summary>
     private bool ListensFrom(ICommonSession session, MapId mapId)
