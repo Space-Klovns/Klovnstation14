@@ -34,7 +34,6 @@ public sealed partial class KsRaidRepairDispatchSystem
     private void LookOver(EntityUid raidMapUid)
     {
         // A job ended here marks the map again: the next look finds nothing to end, and marks nothing.
-        Log.Info("TMP lookover");
         EndFinishedJobs(raidMapUid);
 
         if (!_gridQuery.TryComp(raidMapUid, out var gridComponent) || !TryGetWorkableGenerator(raidMapUid, out var generatorUid))
