@@ -49,12 +49,15 @@ public sealed class KsGhostRespawnBodyTest : KsGhostRespawnTestBase
     private async Task<(EntityUid BodyUid, ICommonSession Session)> SetUpBodyAsync(bool alwaysStart, bool connected = true)
     {
         await OverrideCVar(Side.Server, KsCCVars.GhostRespawnEnabled, true);
-        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnAlwaysStartTimer, alwaysStart);
+        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnAlwaysStartTimer, false);
         await OverrideCVar(Side.Server, KsCCVars.GhostRespawnCooldownSeconds, CooldownSeconds);
 
         var testMap = await Pair.CreateTestMap();
         var bodyUid = await SpawnPlayerBodyAsync();
         await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetCoordinates(bodyUid, testMap.GridCoords));
+
+        // Only now, so that leaving whatever body the round gave them starts nothing.
+        await OverrideCVar(Side.Server, KsCCVars.GhostRespawnAlwaysStartTimer, alwaysStart);
 
         _absentSession = connected ? null : await DisconnectAsync();
         var session = _absentSession ?? ServerSession!;
