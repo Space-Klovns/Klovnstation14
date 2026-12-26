@@ -133,7 +133,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var damageRequired = _destructible.DestroyedAt(target);
 
         // KS14 start: nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
-        //      returned here, and a round went on through any hard thing with no DamageableComponent.
+        //      returned here, and a round went on through any hard thing with no DamageableComponent. A downed mob is pushed
+        //      (KsPushDowned), and the damage needed to go through is worked out from what the target resists (KsWorkOutPenetration).
         TryComp<DamageableComponent>(target, out var damageable);
         KsPushDowned(target, ourBody);
         var damageToDeal = KsWorkOutPenetration(comp, (target, damageable), ev.Damage, ref damageRequired);
@@ -176,7 +177,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (!deleted)
         {
             if (playImpact) // KS14: added
-                KsPlayHit((uid, comp), target, damage, ev.Damage, worldDirection);
+                KsPlayHit/* KS14: _gun.PlayImpactSound -> KsPlayHit, which calls it unless the surface has its own effects */((uid, comp), target, damage, ev.Damage, worldDirection);
 
             if (!ourBody.LinearVelocity.IsLengthZero() && _ksPredictedSpawnSystem.IsFirstTimePredicted(uid) /* KS14: _timing.IsFirstTimePredicted -> once for a kept client copy, whose hit can land on a re-predicted tick */)
                 _recoil.KickCamera(target, ourBody.LinearVelocity.Normalized());
