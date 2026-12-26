@@ -3977,3 +3977,19 @@ Entries:
         other's pellets.
   id: 329
   time: '2026-12-26T02:37:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Admins: Set Outfit now gives a job's full gear, including what belongs
+        in the bag.
+    - type: Fix
+      message: >-
+        Admins: Set Outfit no longer deletes what is inside a cursed bag, and no
+        longer renames the target.
+    - type: Tweak
+      message: >-
+        Admins: Set Outfit drops what the target is holding, and tells you what
+        it couldn't give them.
+  id: 330
+  time: '2026-12-26T04:15:14.0000000+00:00'
