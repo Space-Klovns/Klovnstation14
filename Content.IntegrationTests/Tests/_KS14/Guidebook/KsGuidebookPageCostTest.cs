@@ -81,6 +81,8 @@ public sealed class KsGuidebookPageCostTest : GameTest
                     TestContext.Out.WriteLine($"{page.ID}: {count} controls");
                     Assert.That(count, Is.LessThan(allowed), $"The {page.ID} page builds too many controls at once.");
 
+                    // What is closed isn't built yet, so a page parses even if one of its recipes can't be shown.
+                    Assert.That(() => OpenSections(document), Throws.Nothing, $"A closed section of the {page.ID} page can't be built.");
                     document.Dispose();
                 }
             }
@@ -115,6 +117,15 @@ public sealed class KsGuidebookPageCostTest : GameTest
                 Assert.That(opened.CheckMatchesSearch(ReactionTemperature), "An open card isn't found by its recipe.");
                 Assert.That(closed.CheckMatchesSearch("ks no reagent says this"), Is.False, "A card is found by text it doesn't have.");
             }
+
+            // Neither having been searched nor being opened again builds a section twice.
+            OpenSections(closed);
+            foreach (var body in Descendants(closed).OfType<CollapsibleBody>().ToList())
+            {
+                body.Visible = false;
+            }
+            OpenSections(closed);
+            Assert.That(Descendants(closed).Count(), Is.EqualTo(Descendants(opened).Count()), "A section was built more than once.");
 
             closed.Dispose();
             opened.Dispose();
