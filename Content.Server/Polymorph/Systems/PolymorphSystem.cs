@@ -57,7 +57,7 @@ public sealed partial class PolymorphSystem : EntitySystem
 
         SubscribeLocalEvent<PolymorphedEntityComponent, BeforeFullySlicedEvent>(OnBeforeFullySliced);
         SubscribeLocalEvent<PolymorphedEntityComponent, DestructionEventArgs>(OnDestruction);
-        SubscribeLocalEvent<PolymorphedEntityComponent, EntityTerminatingEvent>(OnPolymorphedTerminating);
+        SubscribeLocalEvent<PolymorphedEntityComponent, EntityTerminatingEvent>(OnPolymorphedTerminating, before: [typeof(Content.Server.Mind.MindSystem)] /* KS14: added, else the mind is already in a ghost when it reverts */);
 
         InitializeMap();
     }
@@ -154,11 +154,16 @@ public sealed partial class PolymorphSystem : EntitySystem
         if (ent.Comp.Reverted)
             return;
 
-        if (ent.Comp.Configuration.RevertOnDelete)
-            Revert(ent.AsNullable());
+        // KS14 start: an original that someone is back in stays. Revert doesn't null Parent, so it was deleted below, as an
+        //      empty one still is: a wall conjured into a door goes with the door.
+        if (ent.Comp.Configuration.RevertOnDelete &&
+            Revert(ent.AsNullable()) is { } originalUid &&
+            _mindSystem.TryGetMind(originalUid, out _, out _))
+            return;
+        // KS14 end
 
         // Remove our original entity too
-        // Note that Revert will set Parent to null, so reverted entities will not be deleted
+        // KS14: removed, it doesn't: Note that Revert will set Parent to null, so reverted entities will not be deleted
         QueueDel(ent.Comp.Parent);
     }
 
