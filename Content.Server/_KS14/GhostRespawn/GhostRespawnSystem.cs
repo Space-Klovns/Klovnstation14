@@ -10,11 +10,8 @@ using Content.Shared._KS14.GhostRespawn;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Body.Components;
 using Content.Shared.GameTicking;
-using Content.Shared.Mind;
-using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
-using Content.Shared.Polymorph;
 using Content.Shared.Popups;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
@@ -174,19 +171,8 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         return userId != null;
     }
 
-    /// <summary>
-    ///     Makes <paramref name="uid"/> the one body that tracks the player: what becomes of one they had before is no
-    ///         longer their life or death.
-    /// </summary>
     private void TrackBody(EntityUid uid, NetUserId userId)
     {
-        var bodyEnumerator = AllEntityQuery<KsGhostRespawnBodyComponent>();
-        while (bodyEnumerator.MoveNext(out var otherUid, out var otherComponent))
-        {
-            if (otherUid != uid && otherComponent.UserId == userId)
-                RemCompDeferred(otherUid, otherComponent);
-        }
-
         // One deferred for removal this tick is shut down, and would stay so.
         if (_bodyQuery.TryComp(uid, out var oldComponent) && oldComponent.LifeStage > ComponentLifeStage.Running)
             RemComp(uid, oldComponent);
@@ -399,49 +385,6 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
 
         RemCompDeferred<KsGhostRespawnBodyComponent>(args.Target);
-    }
-
-    /// <summary>
-    ///     A body the mind of a player who isn't in the game is moved to is theirs from then on. One who is in the game has
-    ///         theirs tracked when they leave it.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnMindGotAdded(Entity<MindComponent> entity, ref MindGotAddedEvent args)
-    {
-        var bodyUid = args.Container.Owner;
-        if (entity.Comp.UserId is not { } userId ||
-            _respawnTimes.ContainsKey(userId) ||
-            IsInGame(userId) ||
-            !HasComp<MobStateComponent>(bodyUid) ||
-            HasComp<KsTemporaryBodyComponent>(bodyUid) ||
-            TerminatingOrDeleted(bodyUid))
-        {
-            return;
-        }
-
-        TrackBody(bodyUid, userId);
-    }
-
-    /// <summary>
-    ///     A form's death that gives its player their own body back is not theirs, unless that body came back dead.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnTrackedBodyPolymorphed(Entity<KsGhostRespawnBodyComponent> entity, ref PolymorphedEvent args)
-    {
-        if (!args.IsRevert ||
-            !TryGetTrackedUser(entity.Owner, out var userId) ||
-            !_respawnTimes.ContainsKey(userId.Value) ||
-            !_mindSystem.TryGetMind(userId.Value, out _, out var mindComponent) ||
-            mindComponent.OwnedEntity != args.NewEntity ||
-            !TryComp<MobStateComponent>(args.NewEntity, out var mobStateComponent))
-        {
-            return;
-        }
-
-        if (!IsEligibleForRespawn(args.NewEntity, mobStateComponent.CurrentState))
-            ClearRespawnTimer(userId.Value);
-
-        TrackBody(args.NewEntity, userId.Value);
     }
 
     // Before the mind leaves it for a ghost, which is what tells whose it is.
