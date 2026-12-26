@@ -242,7 +242,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     private void FollowServerCopy(Entity<KsKeptPredictedSpawnComponent, TransformComponent> entity)
     {
         var (uid, keptComponent, transformComponent) = entity;
-        if (keptComponent.ServerCopy is not { } serverUid ||
+        if (keptComponent.HandedOver ||
+            keptComponent.ServerCopy is not { } serverUid ||
             !TryGetServerCopyMotion(serverUid, out var serverCoordinates, out var serverVelocity))
             return;
 
@@ -356,6 +357,18 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     public override int? GetKeptShotId(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? keptComponent.ShotId : null;
 
     public override int? GetShotSeed(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? MakeShotSeed(keptComponent.SpawnTick, keptComponent.ShotOrdinal) : base.GetShotSeed(uid);
+
+    /// <summary>
+    ///     The kept copy got there before the server's: it leaves the rest to that one, which is shown in its place once the
+    ///         server has released it. What it went on to hit would be played, and dealt, by the server's as well.
+    /// </summary>
+    public override void ReleaseToServer(EntityUid uid)
+    {
+        if (_keptQuery.TryComp(uid, out var keptComponent))
+            keptComponent.HandedOver = true;
+    }
+
+    private bool IsHandedOver(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) && keptComponent.HandedOver;
 
     /// <summary>
     ///     The last id given to a shot this client keeps a copy of (<see cref="KsKeptPredictedSpawnComponent.ShotId"/>).
@@ -698,12 +711,13 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
     /// <summary>
     ///     The hidden copy must not take part in anything here either: its predicted hit, impact effect or fly-by
-    ///         would play next to the kept copy's.
+    ///         would play next to the kept copy's. Nor must a kept copy that has been handed over, whose hits are the
+    ///         server's to show.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnPreventCollide(Entity<KsPredictedSpawnComponent> entity, ref PreventCollideEvent args)
     {
-        if (IsHiddenHere(entity))
+        if (IsHiddenHere(entity) || IsHandedOver(entity.Owner))
             args.Cancelled = true;
     }
 

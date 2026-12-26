@@ -35,7 +35,7 @@ namespace Content.IntegrationTests.Tests._KS14.PredictedSpawning;
 ///         and what both the "deleted on the next reset" and the "stepped too fast" bugs come from.
 /// </summary>
 [TestOf(typeof(KsSharedPredictedSpawnSystem))]
-public sealed class KsPredictedSpawnTest : InteractionTest
+public sealed partial class KsPredictedSpawnTest : InteractionTest
 {
     protected override string PlayerPrototype => "MobHuman"; // combat mode and hands, to fire a gun
 

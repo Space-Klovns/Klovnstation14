@@ -232,7 +232,9 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     /// <summary>
     ///     Hands a user-mode spawn over to the server's copy: its user's client shows that one from then on, as everyone
     ///         else's does, and deletes its own. For when what becomes of it is the server's to say (it stays where it
-    ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else, or on a client.
+    ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else.
+    ///
+    ///     On that client, where it can be predicted first, the kept copy hits nothing more, and is only there to be seen until the server's takes its place.
     /// </summary>
     public virtual void ReleaseToServer(EntityUid uid)
     {

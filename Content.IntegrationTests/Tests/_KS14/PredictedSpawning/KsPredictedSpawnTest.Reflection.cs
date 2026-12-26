@@ -1,0 +1,229 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.Client._KS14.PredictedSpawning;
+using Content.Shared._KS14.Damage.Pending;
+using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
+using Content.Shared.Projectiles;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Reflect;
+using Robust.Client.GameObjects;
+using Robust.Shared;
+using Robust.Shared.Configuration;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Prototypes;
+
+namespace Content.IntegrationTests.Tests._KS14.PredictedSpawning;
+
+/// <summary>
+///     Shots both the shooter's client and the server see reflected.
+/// </summary>
+public sealed partial class KsPredictedSpawnTest
+{
+    private const string TestInjurableWall = "KsPredictedSpawnTestInjurableWall";
+
+    /// <summary>
+    ///     How far ahead of the server the shooter's client runs, for time between its hits and the server's.
+    /// </summary>
+    private const int ReflectionTickBias = 10;
+
+    private readonly EntProtoId _testInjurableWall = TestInjurableWall;
+
+    [TestPrototypes]
+    private const string ReflectionPrototypes = $@"
+- type: entity
+  parent: {TestWall}
+  id: {TestInjurableWall}
+  components:
+  - type: Injurable
+";
+
+    private EntityUid? TryGetKeptCopy()
+    {
+        var enumerator = CEntMan.AllEntityQueryEnumerator<KsKeptPredictedSpawnComponent>();
+        return enumerator.MoveNext(out var uid, out _) ? uid : null;
+    }
+
+    private static Vector2 GetVelocity(IEntityManager entityManager, EntityUid uid)
+    {
+        return entityManager.GetComponent<PhysicsComponent>(uid).LinearVelocity;
+    }
+
+    /// <summary>
+    ///     A shot both sides reflect, back into a wall that came up behind it, which the shooter's own bullet gets to before the
+    ///         server's is even reflected: one bullet is seen throughout, the hit is played once, and the damage shown is the
+    ///         server's alone.
+    /// </summary>
+    [Test]
+    public async Task ShotReflectedOnBothSidesHitsOnce()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, ReflectionTickBias));
+
+        var gunNetEntity = await PrepareGun();
+
+        // The way back to the wall takes less than the client's lead, so its bullet is there before the server's reflection
+        //      reaches it, and more than half of it, so the wall is there by then. The preconditions below check both.
+        float shooterX = 0f, shooterY = 0f, wallX = 0f;
+        await Server.WaitPost(() =>
+        {
+            var shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            var stepLength = SEntMan.GetComponent<GunComponent>(SEntMan.GetEntity(gunNetEntity)).ProjectileSpeedModified * TickPeriod;
+            shooterX = shooterPosition.X;
+            shooterY = shooterPosition.Y;
+            wallX = shooterX + 6f * stepLength;
+            SEntMan.SpawnEntity(_testReflector, new MapCoordinates(new Vector2(wallX + (ReflectionTickBias - 1) * stepLength, shooterPosition.Y), MapData.MapId));
+        });
+        await RunTicks(ReflectionTickBias);
+
+        var wallUid = EntityUid.Invalid;
+        var impacts = new HashSet<EntityUid>();
+        var visibleBullets = new List<int>();
+        var keptFlewBackPastWall = false;
+        FixedPoint2 mostShown = FixedPoint2.Zero, mostPending = FixedPoint2.Zero, dealt = FixedPoint2.Zero;
+
+        await Shoot(gunNetEntity, new Vector2(shooterX + 40f, shooterY));
+        for (var tick = 0; tick < 90; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() =>
+            {
+                if (wallUid.Valid)
+                {
+                    dealt = SEntMan.System<DamageableSystem>().GetTotalDamage(wallUid);
+                    return;
+                }
+
+                // Once the server's bullet is past where it goes.
+                var bulletUid = FindBullets(SEntMan, SPlayer).FirstOrDefault();
+                if (bulletUid.Valid && SEntMan.System<SharedTransformSystem>().GetWorldPosition(bulletUid) is var position && position.X > wallX + 1f)
+                    wallUid = SEntMan.SpawnEntity(_testInjurableWall, new MapCoordinates(new Vector2(wallX, position.Y), MapData.MapId));
+            });
+            await Client.WaitPost(() =>
+            {
+                visibleBullets.Add(CountVisibleBullets());
+
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                        impacts.Add(uid);
+                }
+
+                if (!wallUid.Valid || !CEntMan.TryGetEntity(SEntMan.GetNetEntity(wallUid), out var clientWallUid))
+                    return;
+
+                mostShown = FixedPoint2.Max(mostShown, CEntMan.System<DamageableSystem>().GetTotalDamage(clientWallUid.Value));
+                mostPending = FixedPoint2.Max(mostPending, CEntMan.System<KsPendingDamageSystem>().GetPendingDamage(clientWallUid.Value));
+                keptFlewBackPastWall |= TryGetKeptCopy() is { } keptUid &&
+                                        GetVelocity(CEntMan, keptUid).X < 0f &&
+                                        CEntMan.System<SharedTransformSystem>().GetWorldPosition(keptUid).X < wallX;
+            });
+        }
+
+        // From the first tick the bullet is seen to the last.
+        var seen = visibleBullets.SkipWhile(count => count == 0).Reverse().SkipWhile(count => count == 0).ToList();
+        Assert.That(dealt, Is.GreaterThan(FixedPoint2.Zero), "precondition: the server's bullet came back and hit the wall");
+        Assert.Multiple(() =>
+        {
+            Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+            Assert.That(mostPending, Is.EqualTo(FixedPoint2.Zero), "the shooter's own reflected bullet dealt damage of its own");
+            Assert.That(mostShown, Is.EqualTo(dealt), "the shooter was shown more damage than the server dealt");
+            Assert.That(seen, Is.Not.Empty.And.All.EqualTo(1), $"the shooter did not see one bullet throughout: {string.Join(", ", visibleBullets)}");
+            Assert.That(keptFlewBackPastWall, "the shooter's own bullet did not fly on back, over where the wall is, until the server's took over");
+        });
+    }
+
+    private int CountVisibleBullets()
+    {
+        var count = 0;
+        var enumerator = CEntMan.EntityQueryEnumerator<ProjectileComponent, SpriteComponent, TransformComponent>();
+        while (enumerator.MoveNext(out _, out var spriteComponent, out var transformComponent))
+        {
+            if (spriteComponent.Visible && transformComponent.MapID == MapId)
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    ///     Which way a shot is turned away is rolled alike on the shooter's client and on the server, though it gets to the
+    ///         reflector on different ticks.
+    /// </summary>
+    [Test]
+    public async Task ShotIsReflectedTheSameWayOnBothSides()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, ReflectionTickBias));
+
+        var gunNetEntity = await PrepareGun();
+        var shooterPosition = Vector2.Zero;
+        var stepLength = 0f;
+        var reflectorUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            stepLength = SEntMan.GetComponent<GunComponent>(SEntMan.GetEntity(gunNetEntity)).ProjectileSpeedModified * TickPeriod;
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(8f * stepLength, 0f), MapData.MapId));
+
+            // Any way at all.
+            var reflectComponent = SEntMan.GetComponent<ReflectComponent>(reflectorUid);
+            reflectComponent.Spread = Angle.FromDegrees(170);
+            SEntMan.Dirty(reflectorUid, reflectComponent);
+        });
+        await RunTicks(ReflectionTickBias);
+
+        Vector2? clientDirection = null, serverDirection = null;
+        int? clientFlight = null, serverFlight = null;
+        int clientTicks = 0, serverTicks = 0;
+        var moved = false;
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+        for (var tick = 0; tick < 60 && serverDirection == null; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                if (clientDirection != null || TryGetKeptCopy() is not { } keptUid)
+                    return;
+
+                clientTicks++;
+                if (CEntMan.GetComponent<ProjectileComponent>(keptUid).Shooter == ToClient(reflectorUid))
+                {
+                    clientDirection = GetVelocity(CEntMan, keptUid).Normalized();
+                    clientFlight = clientTicks;
+                }
+
+                if (moved)
+                    return;
+
+                // A few ticks' flight ahead of where the server's will be, as the two never are in quite the same place.
+                moved = true;
+                var transformSystem = CEntMan.System<SharedTransformSystem>();
+                transformSystem.SetWorldPosition(keptUid, transformSystem.GetWorldPosition(keptUid) + new Vector2(3f * stepLength, 0f));
+            });
+            await Server.WaitPost(() =>
+            {
+                if (FindBullets(SEntMan, SPlayer).Count > 0)
+                    serverTicks++;
+
+                if (FindBullets(SEntMan, reflectorUid) is not [var reflectedUid])
+                    return;
+
+                serverDirection = GetVelocity(SEntMan, reflectedUid).Normalized();
+                serverFlight = serverTicks + 1;
+            });
+        }
+
+        Assert.That(clientDirection, Is.Not.Null, "precondition: the shooter's own bullet is reflected");
+        Assert.That(serverDirection, Is.Not.Null, "precondition: the server's bullet is reflected");
+        Assert.That(clientFlight, Is.LessThan(serverFlight ?? 0), "precondition: the two get to the reflector after flights of different lengths");
+        Assert.That((clientDirection!.Value - serverDirection!.Value).Length(), Is.LessThan(0.01f),
+            $"the shooter's own bullet was turned to {clientDirection}, and the server's to {serverDirection}");
+    }
+}

@@ -99,4 +99,12 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     /// </summary>
     [ViewVariables]
     public bool ServerImpactPlayed;
+
+    /// <summary>
+    ///     Whether this copy has done all it is to do (it was reflected), and flies on only until the server's copy, once
+    ///         released, takes its place: it hits nothing, and is not steered towards a server copy that has yet to get as far.
+    /// </summary>
+    /// <seealso cref="KsPredictedSpawnSystem.ReleaseToServer"/>
+    [ViewVariables]
+    public bool HandedOver;
 }
