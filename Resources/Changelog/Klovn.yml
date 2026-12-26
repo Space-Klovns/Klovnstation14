@@ -3963,3 +3963,17 @@ Entries:
         afterwards.
   id: 328
   time: '2026-12-26T01:09:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Fixed a client crash when a shot of yours got stuck in something.
+    - type: Fix
+      message: Your own shots are no longer invisible to you after being reflected.
+    - type: Fix
+      message: Point-blank shots no longer fly on after hitting.
+    - type: Fix
+      message: >-
+        Chemical rounds fired together no longer add their chemicals to each
+        other's pellets.
+  id: 329
+  time: '2026-12-26T02:37:46.0000000+00:00'
