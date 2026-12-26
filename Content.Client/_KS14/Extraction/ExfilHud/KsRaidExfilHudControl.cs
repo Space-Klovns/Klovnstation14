@@ -162,7 +162,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         return new KsTguiIcon
         {
             Glyph = glyph,
-            IconSize = 1.5f,
+            IconSize = 1.85f,
             IconColor = Color.Black,
             Align = Label.AlignMode.Center,
             MinWidth = 22f,
@@ -176,7 +176,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         {
             Orientation = LayoutOrientation.Horizontal,
             SeparationOverride = 8,
-            Margin = new Thickness(9, 5, 10, 5),
+            Margin = new Thickness(7, 5, 10, 5),
             Children = { icon, label },
         };
     }
