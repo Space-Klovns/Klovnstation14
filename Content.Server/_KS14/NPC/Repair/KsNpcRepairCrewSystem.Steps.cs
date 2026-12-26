@@ -148,7 +148,8 @@ public sealed partial class KsNpcRepairCrewSystem
         args.Handled = true;
 
         // The world may have changed in the delay: do what is needed now, and only if it is still the act it began.
-        var done = TryGetNextStep(entity.AsNullable(), out var step) && step.Kind == kind && PerformStep(entity, step);
+        var done = TryGetNextStep(entity.AsNullable(), out var step) && step.Kind == kind && step.Target == args.Target &&
+            PerformStep(entity, step);
 
         // Nothing left to do: the job is over, and the act it ended on stands as done.
         if (!TryGetNextStep(entity.AsNullable(), out _))

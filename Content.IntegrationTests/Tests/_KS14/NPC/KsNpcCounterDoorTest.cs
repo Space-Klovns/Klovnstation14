@@ -41,6 +41,7 @@ public sealed class KsNpcCounterDoorTest : GameTest
     private const string PublicWindoor = "Windoor";
     private const string LockedWindoor = "WindoorHydroponicsLocked";
     private const string FullTileDoor = "Firelock";
+    private const string LockedAirlock = "AirlockCommandLocked";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -306,6 +307,25 @@ public sealed class KsNpcCounterDoorTest : GameTest
         await Pair.Server.WaitPost(() => Send(scene, pries: true, smashes: true));
 
         Assert.That(await WaitUntil(() => scene.IsAcross, 30f), $"it should smash the door and get across; {scene.Describe()}");
+    }
+
+    /// <summary>
+    ///     A shut firelock takes every blow meant for an airlock on its tile: it hits the door it can reach, whichever of
+    ///         them it tried to open first, until both are gone.
+    /// </summary>
+    [Test]
+    public async Task TestTwoShutDoorsAreBothSmashed([Values] bool airlockFirst)
+    {
+        var scene = airlockFirst
+            ? await SetUp(Smasher, (LockedAirlock, 0f), (FullTileDoor, 0f))
+            : await SetUp(Smasher, (FullTileDoor, 0f), (LockedAirlock, 0f));
+        await Weld(scene, scene.DoorUids[airlockFirst ? 1 : 0]);
+        await Pair.RunSeconds(1f);
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        await Pair.Server.WaitPost(() => Send(scene, smashes: true));
+
+        Assert.That(await WaitUntil(() => scene.IsAcross, 25f), $"it should smash both doors and get across; {scene.Describe()}");
     }
 
     /// <summary>

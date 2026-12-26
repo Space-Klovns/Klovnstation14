@@ -284,7 +284,8 @@ public sealed partial class NPCSteeringSystem
                     {
                         // TODO: Validate we can damage it
                         if (_destructibleQuery.HasComponent(ent) &&
-                            (shutDoorUid == null || shutDoorUid == ent) /* KS14: the door that stops it, not the counter under it */)
+                            (shutDoorUid == null || _doorQuery.HasComponent(ent)) /* KS14: a door that stops it, not the counter under it */ &&
+                            _interaction.InRangeUnobstructed(uid, ent, meleeWeapon.Range) /* KS14: not what something else here takes the blows for, as a firelock does for an airlock */)
                         {
                             attackResult = KsTrySmash(uid, uid, meleeWeapon, ent); // KS14: _melee.AttemptLightAttack -> KsTrySmash, which fails if it does nothing
                             break;
