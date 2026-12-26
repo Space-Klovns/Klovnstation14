@@ -323,12 +323,16 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
 
             sourceComponent.Outputs.GetOrNew(source).Add(sinkUid);
             sourceComponent.LinkedPorts.GetOrNew(sinkUid).Add((source, sink));
+            sinkComponent.LinkedSources.Add(sourceUid); // KS14: moved up from below the loop, which added it with every link refused
 
             SendNewLinkEvent(userId, sourceUid, source, sinkUid, sink);
         }
 
+        // KS14: moved into the loop
+        /*
         if (links.Count > 0)
             sinkComponent.LinkedSources.Add(sourceUid);
+        */
     }
 
     /// <summary>
@@ -434,7 +438,7 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
             return false;
 
         var outputs = sourceComponent.Outputs.GetOrNew(source);
-        var linkedPorts = sourceComponent.LinkedPorts.GetOrNew(sinkUid);
+        var linkedPorts = sourceComponent.LinkedPorts.GetValueOrDefault(sinkUid) ?? []; // KS14: GetOrNew -> GetValueOrDefault, a refused link left an empty entry
 
         if (linkedPorts.Contains((source, sink)))
         {
@@ -466,6 +470,7 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
 
             outputs.Add(sinkUid);
             linkedPorts.Add((source, sink));
+            sourceComponent.LinkedPorts[sinkUid] = linkedPorts; // KS14: added, stored only once there is a link
             sinkComponent.LinkedSources.Add(sourceUid);
 
             SendNewLinkEvent(userId, sourceUid, source, sinkUid, sink);
@@ -505,14 +510,14 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
         RaiseLocalEvent(sourceUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? /* KS14: added, the reason if one was given */ KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 
         RaiseLocalEvent(sinkUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? /* KS14: added, the reason if one was given */ KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 

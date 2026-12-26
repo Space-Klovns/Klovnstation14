@@ -9,7 +9,7 @@ public sealed partial class ChatSystem
     ///     The players shown the words of a whisper from <paramref name="sourceUid"/>, not a muffled version: those near
     ///         it, in person or through a camera, AI eye or vehicle, and observers at any distance on its map - of those
     ///         <paramref name="range"/> sends the whisper to at all.
-    ///         Reading is not hearing: a vehicle's passengers are on another map, where a sound at the source is silent.
+    ///         Reading is not hearing: a vehicle's passengers are on another map than the source.
     /// </summary>
     /// <returns>Each player, and whether they are only reached as an observer.</returns>
     public IEnumerable<(ICommonSession Session, bool Observer)> KsGetClearWhisperListeners(EntityUid sourceUid, ChatTransmitRange range)

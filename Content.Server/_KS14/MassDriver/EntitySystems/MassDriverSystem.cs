@@ -2,6 +2,7 @@ using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.MassDriver.Components;
 using Content.Shared._KS14.MassDriver.EntitySystems;
 using Content.Shared._KS14.MassDriver;
+using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Audio;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Power;
@@ -56,8 +57,11 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
     [SubscribeLocalEvent]
     private void OnLinkAttempt(Entity<MassDriverConsoleComponent> console, ref LinkAttemptEvent args)
     {
-        if (args.Source == console.Owner && console.Comp.MassDrivers.Contains(args.Sink))
-            args.Cancel();
+        if (args.Source != console.Owner || !console.Comp.MassDrivers.Contains(args.Sink))
+            return;
+
+        args.KsRefusalReason = KsPopupMessage.Create("ks-mass-driver-link-refused-already-linked");
+        args.Cancel();
     }
 
     /// <summary>

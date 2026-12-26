@@ -2,6 +2,7 @@
 using Content.Server._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Server.Atmos.Piping.Unary.EntitySystems;
 using Content.Server.Movement.Systems;
 using Content.Server.Power.EntitySystems;
@@ -12,6 +13,7 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Inventory;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Events;
@@ -154,6 +156,14 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
                 Assert.That(Water(air), Is.EqualTo(WaterUnits).Within(0.001f), "The condenser destroyed liquid.");
                 Assert.That(air.Fluid?.VaporMoles ?? 0f, Is.EqualTo(vapor).Within(0.0001f), "The condenser destroyed vapor.");
             }
+
+            // Steam that makes less than the least a solution holds stays steam.
+            air.Clear();
+            air.Temperature = Atmospherics.T0C + 150f;
+            var trace = 0.5f * (float)FixedPoint2.Epsilon / server.EntMan.GetComponent<GasCondenserComponent>(condenserUid).MolesToReagentMultiplier;
+            air.SetMoles(Gas.WaterVapor, trace);
+            UpdateDevice(testMap, condenserUid);
+            Assert.That(air.GetMoles(Gas.WaterVapor), Is.EqualTo(trace).Within(0.1f).Percent, "The condenser destroyed a trace of steam.");
         });
     }
 
@@ -253,6 +263,36 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
                 Assert.That(inlet.GetMoles(Gas.Nitrogen) + outlet.GetMoles(Gas.Nitrogen) + tile.GetMoles(Gas.Nitrogen) + held.Nitrogen,
                     Is.EqualTo(nitrogen).Within(0.1f).Percent, "The reactor made or destroyed gas coolant.");
             }
+        });
+    }
+
+    /// <summary>
+    ///     A reactor that melts down where there is no air, as inside a wall, spills its liquid all the same.
+    /// </summary>
+    [Test]
+    public async Task MeltdownWithoutTileAirSpillsItsLiquid()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var reactorUid = await SpawnDevice(testMap, ReactorPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+#pragma warning disable RA0002 // Only what the reactor finds matters, not how the tile lost its air.
+            server.EntMan.GetComponent<GridAtmosphereComponent>(testMap.Grid.Owner).Tiles[testMap.Tile.GridIndices].Air = null;
+#pragma warning restore RA0002
+            Assert.That(server.System<AtmosphereSystem>().GetTileMixture(reactorUid), Is.Null, "precondition: the tile has no air");
+
+            var reactorComponent = server.EntMan.GetComponent<NuclearReactorComponent>(reactorUid);
+            // Drawn into the casing by the same update that melts it down.
+            FillWithFluid(NodeAir(reactorUid, reactorComponent.InletName));
+            reactorComponent.Temperature = 2f * reactorComponent.ReactorMeltdownTemp;
+
+            UpdateDevice(testMap, reactorUid);
+            Assert.That(reactorComponent.Melted, "precondition: the reactor melted down");
+            Assert.That(reactorComponent.AirContents, Is.Not.Null, "precondition: the casing held something");
+            Assert.That(reactorComponent.AirContents!.Fluid, Is.Null, "The liquid stayed in the ruined reactor.");
+            Assert.That(server.EntMan.HasComponent<KsFluidmosTileBufferComponent>(reactorUid), "The liquid went nowhere.");
         });
     }
 

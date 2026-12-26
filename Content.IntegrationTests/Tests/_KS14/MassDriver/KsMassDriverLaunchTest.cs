@@ -13,6 +13,7 @@ using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Throwing;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -246,6 +247,27 @@ public sealed class KsMassDriverLaunchTest : GameTest
             deviceLinkSystem.ToggleLink(null, consoleUid, driverUid, consoleComponent.LinkingPort, ConsoleReceiverPort);
             Assert.That(consoleComponent.MassDrivers, Is.Empty);
         });
+    }
+
+    /// <summary>
+    ///     Whoever links a driver a second time is told why it is refused.
+    /// </summary>
+    [Test]
+    public async Task ARefusedSecondLinkSaysWhy()
+    {
+        var (driverUid, consoleUid) = await SpawnLinkedDriver();
+        await Server.WaitPost(() =>
+        {
+            var userUid = SEntMan.SpawnEntity(null, SComp<TransformComponent>(consoleUid).Coordinates);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, userUid);
+            SEntMan.System<SharedDeviceLinkSystem>().ToggleLink(userUid, consoleUid, driverUid,
+                SComp<MassDriverConsoleComponent>(consoleUid).LinkingPort, SComp<MassDriverComponent>(driverUid).LaunchPort);
+        });
+        await RunTicksSync(10);
+
+        await Client.WaitAssertion(() => Assert.That(
+            CEntMan.System<Content.Client.Popups.PopupSystem>().CursorLabels.Select(label => label.Text),
+            Is.EqualTo(new[] { Client.ResolveDependency<ILocalizationManager>().GetString("ks-mass-driver-link-refused-already-linked") })));
     }
 
     private async Task<(EntityUid Driver, EntityUid Console)> SpawnLinkedDriver()
