@@ -39,9 +39,21 @@ public sealed partial class KsRaidPowerGridTest
   parent: MobHuman
   id: KsTestRepairCrewMob
   components:
+  # The plant stands behind the core's access doors, as a technician's ID opens them, and a dark district's doors are dead:
+  #   they are forced, as a technician forces them.
+  - type: Access
+    groups:
+    - AllAccess
+  - type: Prying
+    pryPowered: false
   - type: HTN
     rootTask:
       task: KsRepairCrewCompound
+    blackboard:
+      NavInteract: !type:Bool
+        true
+      NavPry: !type:Bool
+        true
   - type: KsNpcRepairCrew
     switchDelay: 0.3
     breakerDelay: 0.3
@@ -56,9 +68,9 @@ public sealed partial class KsRaidPowerGridTest
     /// </summary>
     private const int RepairCapTicks = 2400;
 
-    private async Task WaitUntilRepaired(Func<bool> condition)
+    private async Task WaitUntilRepaired(Func<bool> condition, int capTicks = RepairCapTicks)
     {
-        for (var tick = 0; tick < RepairCapTicks; tick++)
+        for (var tick = 0; tick < capTicks; tick++)
         {
             var holds = false;
             await Server.WaitPost(() => holds = condition());

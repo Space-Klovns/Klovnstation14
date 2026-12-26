@@ -8,7 +8,7 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.Extraction.Power;
 
-// Which act a strip needs next from a crew member, and where to stand for it.
+// Which act a job needs next from a crew member (the generator first, then its strip), and where to stand for it.
 public sealed partial class KsRaidRepairDispatchSystem
 {
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -25,13 +25,25 @@ public sealed partial class KsRaidRepairDispatchSystem
     {
         if (_crewQuery.TryComp(entity, out var crewComponent) &&
             TryGetJobStrip(entity.Comp, out var strip) &&
-            TryGetNextStep((entity.Owner, crewComponent), strip, out var step))
+            TryGetNextStep((entity.Owner, crewComponent), entity.Comp.RaidMap!.Value, strip, out var step))
             args.Step = step;
     }
 
-    private bool TryGetNextStep(Entity<KsNpcRepairCrewComponent> crew, KsRaidStrip strip, out KsRepairStep step)
+    private bool TryGetNextStep(Entity<KsNpcRepairCrewComponent> crew, EntityUid raidMapUid, KsRaidStrip strip, out KsRepairStep step)
     {
-        if (IsStanding(strip.Relay) && _switchQuery.TryComp(strip.Relay, out var switchComponent) && !switchComponent.On)
+        step = default;
+
+        // Nothing feeds the strips without a generator: putting them right would light nothing.
+        if (!TryGetStandingGenerator(raidMapUid, out var generatorUid))
+            return false;
+
+        if (IsSwitchedOff(generatorUid))
+        {
+            step = new KsRepairStep(KsRepairStepKind.Switch, generatorUid, GetWorkCoordinates(generatorUid));
+            return true;
+        }
+
+        if (IsStanding(strip.Relay) && IsSwitchedOff(strip.Relay))
         {
             step = new KsRepairStep(KsRepairStepKind.Switch, strip.Relay, GetWorkCoordinates(strip.Relay));
             return true;
@@ -66,6 +78,11 @@ public sealed partial class KsRaidRepairDispatchSystem
     private bool IsStanding(EntityUid machineUid)
     {
         return !TerminatingOrDeleted(machineUid) && Transform(machineUid).Anchored;
+    }
+
+    private bool IsSwitchedOff(EntityUid machineUid)
+    {
+        return _switchQuery.TryComp(machineUid, out var switchComponent) && !switchComponent.On;
     }
 
     /// <summary>

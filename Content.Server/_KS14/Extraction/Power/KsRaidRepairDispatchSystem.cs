@@ -9,9 +9,10 @@ namespace Content.Server._KS14.Extraction.Power;
 /// <summary>
 ///     Sends a repair crew member (<see cref="KsNpcRepairCrewComponent"/>) to a raid district that has gone dark. Nobody is
 ///         spawned: the nearest living crew member already on the raid map that is not busy takes the job, and when none
-///         is left the district stays dark. A district gone dark with nothing the crew can mend (the generator switched
-///         off, a wrecked substation) is nobody's job. Which act the strip needs next is in
-///         <c>KsRaidRepairDispatchSystem.Steps.cs</c>; the acts themselves are the crew's (<see cref="KsNpcRepairCrewSystem"/>).
+///         is left the district stays dark. A district gone dark with nothing the crew can mend (the generator gone, a
+///         wrecked substation) is nobody's job. Which act comes next is in <c>KsRaidRepairDispatchSystem.Steps.cs</c>, what
+///         a switched-off generator changes in <c>KsRaidRepairDispatchSystem.Generator.cs</c>; the acts themselves are the
+///         crew's (<see cref="KsNpcRepairCrewSystem"/>).
 /// </summary>
 public sealed partial class KsRaidRepairDispatchSystem : EntitySystem
 {
@@ -64,18 +65,23 @@ public sealed partial class KsRaidRepairDispatchSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnJobEnded(Entity<KsRaidRepairJobComponent> entity, ref KsNpcRepairJobEndedEvent args)
     {
+        if (entity.Comp.RaidMap is { } raidMapUid)
+            _raidMapsToLookOver.Add(raidMapUid);
+
         entity.Comp.RaidMap = null;
         entity.Comp.District = null;
     }
 
     /// <summary>
     ///     The nearest living crew member on the map that has work at the strip and is not already at work on a district's.
-    ///         A member that is repairing is never re-tasked, and a district one is on is not given a second.
+    ///         A member that is repairing is never re-tasked, and a district one is on is not given a second. While the
+    ///         generator is switched off it is every district's first act: one member on the map is enough, the nearest to it.
     /// </summary>
     private bool TryPickCrew(EntityUid raidMapUid, int district, KsRaidStrip strip, out Entity<KsNpcRepairCrewComponent> picked)
     {
         picked = default;
-        var stripPosition = GetStripPosition(strip);
+        var generatorOff = TryGetSwitchedOffGenerator(raidMapUid, out var generatorUid);
+        var targetPosition = generatorOff ? _transformSystem.GetWorldPosition(generatorUid) : GetStripPosition(strip);
         var bestDistance = float.MaxValue;
 
         var query = EntityQueryEnumerator<KsNpcRepairCrewComponent, TransformComponent>();
@@ -87,16 +93,16 @@ public sealed partial class KsRaidRepairDispatchSystem : EntitySystem
             var crew = (uid, crewComponent);
             if (IsBusy(crew, out var busyDistrict))
             {
-                if (busyDistrict == district)
+                if (busyDistrict == district || generatorOff)
                     return false;
 
                 continue;
             }
 
-            if (!TryGetNextStep(crew, strip, out _))
+            if (!TryGetNextStep(crew, raidMapUid, strip, out _))
                 continue;
 
-            var distance = (_transformSystem.GetWorldPosition(transformComponent) - stripPosition).LengthSquared();
+            var distance = (_transformSystem.GetWorldPosition(transformComponent) - targetPosition).LengthSquared();
             if (distance >= bestDistance)
                 continue;
 
@@ -115,7 +121,7 @@ public sealed partial class KsRaidRepairDispatchSystem : EntitySystem
         district = default;
         if (!_jobQuery.TryComp(crew, out var jobComponent) ||
             !TryGetJobStrip(jobComponent, out var strip) ||
-            !TryGetNextStep(crew, strip, out _))
+            !TryGetNextStep(crew, jobComponent.RaidMap!.Value, strip, out _))
             return false;
 
         district = jobComponent.District!.Value;
