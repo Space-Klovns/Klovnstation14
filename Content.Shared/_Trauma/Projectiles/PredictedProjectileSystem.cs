@@ -5,7 +5,6 @@ using Content.Shared.Camera;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.Damage.Prototypes; // KS14
 using Content.Shared.Database;
 using Content.Shared.FixedPoint;
 using Content.Shared.Projectiles;
@@ -17,11 +16,6 @@ using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
-using Robust.Shared.Physics.Systems; // KS14
-using Robust.Shared.Prototypes; // KS14
-using Content.Shared._KS14.Projectiles.Penetration; // KS14
-using Content.Shared.Movement.Components; //KS14
-using Content.Shared.Standing; // KS14
 
 namespace Content.Shared._Trauma.Projectiles;
 
@@ -150,58 +144,19 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var otherName = ToPrettyString(target);
         var damageRequired = _destructible.DestroyedAt(target);
 
-        //KS14 pen start
-        bool isAMob = HasComp<MobCollisionComponent>(target);
-        if (comp.PenetrationThreshold > 0 && !isAMob) damageRequired /= _gunPenetrationMinShots;
-
+        // KS14 start: added, and what going through it takes
         // Nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
         //      returned here, and a round went on through any hard thing with no DamageableComponent.
         TryComp<DamageableComponent>(target, out var damageable);
-        //KS14 pen end
-
-        // KS14 Impact start
-        // dont really like this but whatever
-        if (_net.IsServer &&
-            ent.Comp2.FixturesMass > float.Epsilon &&
-            _standingStateSystem.IsDown(target))
-            _physicsSystem.ApplyLinearImpulse(target, ent.Comp2.Momentum * _gunImpulse);
-        // KS14 Impact end
-
-        // KS14 - demonic penetrationcode start
-        var multiplier = FixedPoint2.Zero;
-        var maxmultiplier = FixedPoint2.Zero;
-        var adjustedDamage = new DamageSpecifier();
-        if (comp.PenetrationThreshold > 0 && !isAMob)
-        {
-            DamageModifierSetPrototype? targetDamageModifiers = null;
-            if (damageable?.DamageModifierSetId != null)
-            {
-                _prototypeManager.Resolve(damageable.DamageModifierSetId, out targetDamageModifiers);
-            }
-
-            var multiplierValue = KsPenetrationMath.CalculateMultiplier(ev.Damage, targetDamageModifiers, damageRequired.Float());
-            var maxMultiplierValue = KsPenetrationMath.CalculateMultiplier(ev.Damage, targetDamageModifiers, comp.PenetrationThreshold.Float() - comp.PenetrationAmount.Float());
-
-            if (!float.IsFinite(multiplierValue) || !float.IsFinite(maxMultiplierValue))
-            {
-                multiplierValue = 0f;
-                maxMultiplierValue = 0f;
-            }
-
-            multiplier = multiplierValue;
-            maxmultiplier = maxMultiplierValue;
-            var quantizedMultiplier = KsPenetrationMath.QuantizeMultiplier(multiplierValue);
-            var quantizedMaxMultiplier = KsPenetrationMath.QuantizeMultiplier(maxMultiplierValue);
-            adjustedDamage = ev.Damage * FixedPoint2.Min(quantizedMultiplier, quantizedMaxMultiplier);
-        }
-        // KS14 - demonic penetrationcode end
+        KsPushDowned(target, ourBody);
+        var damageToDeal = KsWorkOutPenetration(comp, (target, damageable), ev.Damage, ref damageRequired);
+        // KS14 end
 
         var deleted = Deleted(target);
 
         // KS14 start: a client's kept copy of its own shot works out what the hit would deal and deals none of it. Nothing
         //      about a kept copy is re-predicted, so damage it dealt was put back by the next state and dealt again by the
         //      server's hit: the target's health flickered. What follows (going through, the impact) uses the amount.
-        var damageToDeal = !adjustedDamage.Empty ? adjustedDamage : ev.Damage;
         DamageSpecifier damage;
         bool damaged;
         if (keptCopy)
