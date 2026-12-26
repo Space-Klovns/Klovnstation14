@@ -552,7 +552,14 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
         // Never reached this client (spawned and spent within a tick): the unmatched shot of the same tick, if any.
         if (keptComponent == null && gone == null)
+        {
             FindShotBySpawnTick(args, impactCoordinates, out keptComponent, out gone);
+
+            // The real shot is over, and nothing will ever say so of a server copy this client was never sent: a kept copy
+            //      that missed what that hit flew on.
+            if (keptComponent != null && !TryGetEntity(args.Projectile, out _))
+                keptComponent.DeletionDeferred = true;
+        }
 
         shotId = keptComponent?.ShotId ?? gone?.ShotId;
 

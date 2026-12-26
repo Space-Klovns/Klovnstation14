@@ -628,6 +628,43 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     }
 
     /// <summary>
+    ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
+    ///         too, which may have missed what the server's hit. It once flew on until it was given up on.
+    /// </summary>
+    [Test]
+    public async Task KeptBulletGoesWithAServerCopyThatNeverArrived()
+    {
+        EntityUid keptUid = default;
+        await Client.WaitPost(() =>
+        {
+            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(_testEffect, SpaceCoordinates(0f), user: CPlayer);
+        });
+        await RunTicks(2);
+
+        // The hit of a shot of the same tick, by a projectile this client was never told of.
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept copy is still about"));
+        var spawnTick = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).SpawnTick;
+        await Server.WaitPost(() =>
+        {
+            var projectileUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            SEntMan.EntityNetManager.SendSystemNetworkMessage(new KsPredictedSpawnImpactEvent
+            {
+                Projectile = SEntMan.GetNetEntity(projectileUid),
+                Target = SEntMan.GetNetEntity(SPlayer),
+                Coordinates = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates),
+                Prototype = _testEffect,
+                SpawnTick = spawnTick,
+                ToPredictingUser = true,
+            }, ServerSession.Channel);
+            SEntMan.DeleteEntity(projectileUid);
+        });
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the kept copy outlived the server's, which hit something at once"));
+    }
+
+    /// <summary>
     ///     The shooter's own bullet plays its impact the moment it hits, without waiting for the server. When it hit
     ///         the same wall the server's did, that is the only impact; when it hit a wall only this client has, the
     ///         server's hit on the wall behind plays as well.
