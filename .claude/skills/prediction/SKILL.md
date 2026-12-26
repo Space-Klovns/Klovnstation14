@@ -31,7 +31,11 @@ predicting client ends up showing**. Pick by that.
   - Sprays pass one only from their click and activate-in-world handlers (`SharedSpraySystem.Klovn.Predicted.cs`); a
     verb, action or test sprays the server's vapors alone.
 - **The kept copy never hears from the server again**, so it can't follow anything done to the real one. That's why
-  gameplay-relevant entities don't use this mode.
+  gameplay-relevant entities don't use this mode. Where the server's copy goes on to do something the kept one can't
+  follow (it stays where it hit, it is reflected), call `ReleaseToServer`: the user's client shows the server's copy and
+  deletes its own.
+- **What a kept copy rolls comes from `GetShotSeed`**, never the tick: it is the same on both sides, and different for each
+  pellet of a shell (`ShotOrdinal`, counted per user and tick by the server and their client alike).
 - **Gate a kept copy's one-off effects on `KsSharedPredictedSpawnSystem.IsFirstTimePredicted(uid)`**, not
   `IGameTiming.IsFirstTimePredicted`. Its physics steps only on first-time ticks, but its contacts are found by the next
   pass, usually a re-predicted tick, so the timing gate drops its impact effect.
@@ -55,7 +59,8 @@ returning them to the pool with their entities cleared to `EntityUid.Invalid`, a
 `KeyNotFoundException: Entity 0 does not have a component of type TransformComponent` from `ResetPredictedEntities`.
 Only kept copies hit this, as engine stand-ins are deleted before `ResetContacts`. The deferrable form flags the copy
 during state application and deletes it before the next physics step. The same goes for anything else a collision
-handler does that destroys contacts, such as `SetCanCollide(false)`. `KsPredictedSpawnTest.KeptProjectileHitByTheStateReset`
+handler does that destroys contacts, such as `SetCanCollide(false)` or going static, as an embed does: a projectile's hit
+found during state application waits for the next update (`KsTryDeferHit`). `KsPredictedSpawnTest.KeptProjectileHitByTheStateReset`
 reproduces it.
 
 ## What a kept copy spawns: placeholders
