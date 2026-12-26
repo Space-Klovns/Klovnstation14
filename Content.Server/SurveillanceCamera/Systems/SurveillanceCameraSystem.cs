@@ -328,7 +328,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         }
 
         // Add monitor without viewers
-        if (players.Count == 0 && monitor != null)
+        if (/* KS14: removed players.Count == 0 &&, a viewer who left their body adds no monitor */ monitor != null)
         {
             component.ActiveMonitors.Add(monitor.Value);
             UpdateVisuals(camera, component);
