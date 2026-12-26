@@ -9,3 +9,6 @@ ks-flood-round-end = The Flood infected { $count } { $count ->
     [one] host
    *[other] hosts
 }.
+ks-flood-round-end-victory = The Flood overran the station. No one was left to stop it.
+ks-flood-round-end-contained = The outbreak was contained. Nothing of the Flood was left alive.
+ks-flood-round-end-spreading = The Flood was still spreading when the shift ended.

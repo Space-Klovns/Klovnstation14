@@ -1,0 +1,199 @@
+using Content.Server._KS14.Flood.Forms;
+using Content.Server.Chat.Systems;
+using Content.Server.GameTicking;
+using Content.Server.RoundEnd;
+using Content.Server.Station.Systems;
+using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Forms;
+using Content.Shared._KS14.Flood.Overseer;
+using Content.Shared.GameTicking;
+using Content.Shared.GameTicking.Components;
+using Content.Shared.Humanoid;
+using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
+using Robust.Shared.Player;
+using Robust.Shared.Timing;
+
+namespace Content.Server._KS14.Flood.Hive;
+
+/// <summary>
+/// Decides how an outbreak ends. The shuttle comes once the Flood outnumbers the crew aboard, the round ends once no
+/// crew is left alive, and the stations are told once nothing is left of the Flood, after which the round goes on.
+/// </summary>
+public sealed partial class KsFloodOutcomeSystem : EntitySystem
+{
+    [Dependency] private ChatSystem _chatSystem = default!;
+    [Dependency] private GameTicker _gameTicker = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsFloodFormSystem _formSystem = default!;
+    [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private MobStateSystem _mobStateSystem = default!;
+    [Dependency] private RoundEndSystem _roundEndSystem = default!;
+    [Dependency] private StationSystem _stationSystem = default!;
+    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
+    [Dependency] private EntityQuery<KsFloodOutcomeComponent> _outcomeQuery = default!;
+
+    // While there is no hive yet, a form that no player ever controlled may be about.
+    private static readonly TimeSpan SearchInterval = TimeSpan.FromSeconds(5);
+
+    private TimeSpan _nextSearch;
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        if (_gameTicker.RunLevel != GameRunLevel.InRound)
+            return;
+
+        if (!_hiveSystem.TryGetHive(out var hive))
+        {
+            if (_gameTiming.CurTime < _nextSearch)
+                return;
+
+            _nextSearch = _gameTiming.CurTime + SearchInterval;
+            if (!_hiveSystem.HasLivingForms())
+                return;
+
+            hive = _hiveSystem.EnsureHive();
+        }
+
+        if (!_outcomeQuery.TryComp(hive, out var outcomeComponent) || _gameTiming.CurTime < outcomeComponent.NextCheck)
+            return;
+
+        outcomeComponent.NextCheck = _gameTiming.CurTime + outcomeComponent.CheckInterval;
+        CheckOutcome((hive.Owner, outcomeComponent));
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRoundEndTextAppend(RoundEndTextAppendEvent args)
+    {
+        var state = _hiveSystem.GetState();
+        if (!state.OutbreakStarted && state.InfectedHosts == 0)
+            return;
+
+        var tookOver = _hiveSystem.TryGetHive(out var hive) && _outcomeQuery.CompOrNull(hive)?.TookOver == true;
+        args.AddLine(Loc.GetString(tookOver ? "ks-flood-round-end-victory"
+            : IsFloodLeft() ? "ks-flood-round-end-spreading"
+            : "ks-flood-round-end-contained"));
+        args.AddLine(Loc.GetString("ks-flood-round-end", ("count", state.InfectedHosts)));
+    }
+
+    private void CheckOutcome(Entity<KsFloodOutcomeComponent> entity)
+    {
+        if (!IsFloodLeft())
+        {
+            CheckAllClear(entity);
+            return;
+        }
+
+        entity.Comp.GoneSince = null;
+        entity.Comp.AllClearGiven = false;
+
+        var (crew, crewAboard) = CountCrew();
+        entity.Comp.PeakCrew = Math.Max(entity.Comp.PeakCrew, crew);
+        if (entity.Comp.PeakCrew < entity.Comp.MinimumCrew)
+            return;
+
+        // A scout or a growth alone has taken nothing over.
+        if (crew == 0 && _hiveSystem.HasLivingForms())
+        {
+            entity.Comp.TookOver = true;
+            _roundEndSystem.EndRound();
+            return;
+        }
+
+        if (entity.Comp.EvacuationCalled || _roundEndSystem.IsRoundEndRequested() || CountFightersAboard() <= crewAboard)
+            return;
+
+        entity.Comp.EvacuationCalled = true;
+        _roundEndSystem.RequestRoundEnd(checkCooldown: false, callReason: Loc.GetString(entity.Comp.EvacuationReason));
+    }
+
+    private void CheckAllClear(Entity<KsFloodOutcomeComponent> entity)
+    {
+        entity.Comp.GoneSince ??= _gameTiming.CurTime;
+        if (entity.Comp.AllClearGiven || _gameTiming.CurTime < entity.Comp.GoneSince + entity.Comp.AllClearDelay)
+            return;
+
+        entity.Comp.AllClearGiven = true;
+        var sender = Loc.GetString(_hiveSystem.GetState().AlertSender);
+
+        // Those that were never warned have nothing to be relieved of.
+        var query = EntityQueryEnumerator<KsFloodStationAlertComponent>();
+        while (query.MoveNext(out var stationUid, out _))
+        {
+            _chatSystem.DispatchStationAnnouncement(
+                stationUid,
+                Loc.GetString(entity.Comp.AllClearAnnouncement),
+                sender,
+                colorOverride: entity.Comp.AllClearColor);
+        }
+    }
+
+    /// <summary>
+    /// Whether there is anything the Flood could still grow back from. Carpet alone makes no forms.
+    /// </summary>
+    public bool IsFloodLeft()
+    {
+        // Bodies waiting for a ghost are living forms too.
+        if (_hiveSystem.HasLivingForms() ||
+            HasAny<KsFloodScoutComponent>() || HasAny<KsFloodScoutRoleComponent>() ||
+            HasAny<KsFloodGrowthComponent>() || HasAny<KsFloodSporeTrapComponent>())
+            return true;
+
+        var query = EntityQueryEnumerator<KsFloodOutbreakRuleComponent, ActiveGameRuleComponent>();
+        while (query.MoveNext(out _, out var ruleComponent, out _))
+        {
+            if (ruleComponent.PendingGrid != null)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool HasAny<T>() where T : IComponent
+    {
+        var query = EntityQueryEnumerator<T>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (!EntityManager.IsQueuedForDeletion(uid))
+                return true;
+        }
+
+        return false;
+    }
+
+    // Everyone alive with a player in them, those in critical condition too, and how many of them are on a station.
+    private (int Total, int Aboard) CountCrew()
+    {
+        var total = 0;
+        var aboard = 0;
+        var query = AllEntityQuery<ActorComponent, HumanoidProfileComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var mobStateComponent))
+        {
+            if (_formQuery.HasComp(uid) || _mobStateSystem.IsDead(uid, mobStateComponent))
+                continue;
+
+            total++;
+            if (_stationSystem.GetOwningStation(uid) != null)
+                aboard++;
+        }
+
+        return (total, aboard);
+    }
+
+    // Sacs and pods come by the dozen, and would call the shuttle by themselves.
+    private int CountFightersAboard()
+    {
+        var count = 0;
+        var query = EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out var formComponent))
+        {
+            if (formComponent.Form is not (KsFloodFormKind.Infector or KsFloodFormKind.Carrier) &&
+                _formSystem.IsLiving(uid) && _stationSystem.GetOwningStation(uid) != null)
+                count++;
+        }
+
+        return count;
+    }
+}

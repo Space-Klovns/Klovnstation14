@@ -29,6 +29,9 @@
       infectedHosts: 12
       announcement: ks-flood-alert-3
       announcementColor: Orange
+  - type: KsFloodOutcome
+    allClearAnnouncement: ks-flood-alert-clear
+    evacuationReason: ks-flood-evacuation-reason
 
 - type: entity
   parent: BaseAction
