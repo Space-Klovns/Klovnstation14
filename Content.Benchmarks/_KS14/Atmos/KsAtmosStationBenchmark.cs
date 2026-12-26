@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,13 +8,17 @@ using BenchmarkDotNet.Attributes;
 using Content.IntegrationTests;
 using Content.IntegrationTests.Pair;
 using Content.Server.Atmos.EntitySystems;
+using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Robust.Shared;
 using Robust.Shared.Analyzers;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
+using Robust.Shared.Random;
 using Robust.Shared.Utility;
 
 namespace Content.Benchmarks._KS14.Atmos;
@@ -41,6 +46,13 @@ public class KsAtmosStationBenchmark
     private Entity<GridAtmosphereComponent, GasTileOverlayComponent, MapGridComponent, TransformComponent> _station;
     private Entity<MapAtmosphereComponent?> _mapAtmosphere;
 
+    /// <summary>
+    ///     The breached room's tiles and the air they held before the breach, put back before every call.
+    /// </summary>
+    private readonly List<(Vector2i Indices, GasMixture Air)> _room = new();
+
+    private bool _activeTilesLogged;
+
     [GlobalSetup]
     public void Setup()
     {
@@ -59,6 +71,8 @@ public class KsAtmosStationBenchmark
 
         server.WaitPost(() =>
         {
+            // Random spawns on the map would otherwise change how much there is to do from one run to the next.
+            server.ResolveDependency<IRobustRandom>().SetSeed(1);
             var options = DeserializationOptions.Default with { InitializeMaps = true };
             if (!entityManager.System<MapLoaderSystem>().TryLoadMap(new ResPath(MapPath), out _, out _, options))
                 throw new Exception("Map load failed");
@@ -88,6 +102,114 @@ public class KsAtmosStationBenchmark
             var mapUid = _station.Comp4.MapUid!.Value;
             _mapAtmosphere = (mapUid, entityManager.GetComponentOrNull<MapAtmosphereComponent>(mapUid));
         }).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    ///     As <see cref="Setup"/>, then opens the floor of a pressurised room to space, so that air moves every cycle.
+    /// </summary>
+    [GlobalSetup(Target = nameof(BreachedRoomCycles))]
+    public void SetupBreach()
+    {
+        Setup();
+        _pair.Server.WaitPost(Breach).GetAwaiter().GetResult();
+    }
+
+    private void Breach()
+    {
+        var mapSystem = _pair.Server.ResolveDependency<IEntityManager>().System<SharedMapSystem>();
+        var grid = (_station.Owner, _station.Comp3);
+        var tiles = mapSystem.GetAllTiles(_station.Owner, _station.Comp3)
+            .Select(tile => tile.GridIndices)
+            .OrderBy(indices => indices.X)
+            .ThenBy(indices => indices.Y);
+
+        foreach (var start in tiles)
+        {
+            var region = FloodRoom(start);
+            if (region.Count is < 80 or > 600)
+                continue;
+
+            // Surrounded by its own room on all eight sides, so removing it can't split the grid.
+            var members = region.ToHashSet();
+            var holes = region.Where(indices => Enumerable.Range(-1, 3)
+                    .All(x => Enumerable.Range(-1, 3).All(y => members.Contains(indices + new Vector2i(x, y)))))
+                .Take(1)
+                .ToList();
+            if (holes.Count == 0)
+                continue;
+
+            var hole = holes[0];
+            foreach (var indices in region)
+            {
+                if (indices != hole)
+                    _room.Add((indices, new GasMixture(TileAir(indices)!)));
+            }
+
+            mapSystem.SetTile(grid, hole, Tile.Empty);
+            Console.WriteLine($"KSATMOS breached a room of {region.Count} tiles at {hole}");
+            return;
+        }
+
+        throw new Exception("No room to breach.");
+    }
+
+    private GasMixture? TileAir(Vector2i indices, bool excite = false)
+    {
+        return _atmosphereSystem.GetTileMixture((_station.Owner, _station.Comp1, _station.Comp2), _mapAtmosphere, indices, excite);
+    }
+
+    private bool IsRoomTile(Vector2i indices)
+    {
+        return !_atmosphereSystem.IsTileAirBlocked(_station.Owner, indices, mapGridComp: _station.Comp3)
+               && TileAir(indices) is { Immutable: false, TotalMoles: > 50f };
+    }
+
+    /// <summary>
+    ///     The pressurised, unblocked tiles connected to <paramref name="start"/>, in breadth-first order.
+    /// </summary>
+    private List<Vector2i> FloodRoom(Vector2i start)
+    {
+        var region = new List<Vector2i>();
+        if (!IsRoomTile(start))
+            return region;
+
+        var seen = new HashSet<Vector2i> { start };
+        region.Add(start);
+        for (var i = 0; i < region.Count && region.Count <= 600; i++)
+        {
+            foreach (var offset in new[] { Vector2i.Up, Vector2i.Down, Vector2i.Left, Vector2i.Right })
+            {
+                var next = region[i] + offset;
+                if (seen.Add(next) && IsRoomTile(next))
+                    region.Add(next);
+            }
+        }
+
+        return region;
+    }
+
+    [Benchmark]
+    public async Task BreachedRoomCycles()
+    {
+        await _pair.Server.WaitPost(() =>
+        {
+            foreach (var (indices, air) in _room)
+            {
+                // A door that closes on the breach leaves its tile without air.
+                TileAir(indices, excite: true)?.CopyFrom(air);
+            }
+
+            for (var i = 0; i < CyclesPerCall; i++)
+            {
+                _atmosphereSystem.RunProcessingFull(_station, _mapAtmosphere, _atmosphereSystem.AtmosTime);
+            }
+
+            if (!_activeTilesLogged)
+            {
+                _activeTilesLogged = true;
+                Console.WriteLine($"KSATMOS active tiles after a call: {_station.Comp1.ActiveTilesCount}");
+            }
+        });
     }
 
     [GlobalCleanup]

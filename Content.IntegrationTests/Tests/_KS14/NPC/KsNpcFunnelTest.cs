@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Funnel;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -104,6 +105,8 @@ public sealed class KsNpcFunnelTest : GameTest
         var entManager = Server.EntMan;
         var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
         var transformSystem = entManager.System<SharedTransformSystem>();
+        var htnSystem = entManager.System<HTNSystem>();
+        var steeringSystem = entManager.System<NPCSteeringSystem>();
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default;
         var min = new Vector2i(-4, -18);
@@ -187,7 +190,13 @@ public sealed class KsNpcFunnelTest : GameTest
                 else
                     controlUid = uid;
 
+                // They have been fighting since they spawned: drop what they were doing, or one already walking to the room
+                // carries on from where it is put, and leaves the corridor before it has thought about anything.
+                var htnEntity = new Entity<HTNComponent>(uid, entManager.GetComponent<HTNComponent>(uid));
+                htnSystem.SetHTNEnabled(htnEntity, false);
+                steeringSystem.Unregister(uid);
                 transformSystem.SetCoordinates(uid, new EntityCoordinates(gridUid, new Vector2(12.5f, onFirstRow ? 0.5f : -9.5f)));
+                htnSystem.SetHTNEnabled(htnEntity, true);
             }
         });
 

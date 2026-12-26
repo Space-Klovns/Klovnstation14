@@ -36,6 +36,12 @@ public sealed partial class EventHorizonSystem : SharedEventHorizonSystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     #endregion Dependencies
 
+    // KS14 start: reused by every consume wave, which now runs five times as often
+    private readonly HashSet<EntityUid> _entitiesInRange = new();
+    private List<Entity<MapGridComponent>> _gridsInRange = new();
+    private readonly List<(Vector2i, Tile)> _tilesToConsume = new();
+    // KS14 end
+
     private static readonly ProtoId<TagPrototype> HighRiskItemTag = "HighRiskItem";
 
     public override void Initialize()
@@ -170,7 +176,9 @@ public sealed partial class EventHorizonSystem : SharedEventHorizonSystem
             return;
 
         // TODO: Should be sundries + static-sundries but apparently this is load-bearing for SpawnAndDeleteAllEntitiesInTheSameSpot so go figure.
-        foreach (var entity in _lookup.GetEntitiesInRange(uid, range, flags: LookupFlags.Uncontained))
+        _entitiesInRange.Clear(); // KS14: reused set
+        _lookup.GetEntitiesInRange(uid, range, _entitiesInRange /* KS14: reused set */, flags: LookupFlags.Uncontained);
+        foreach (var entity in _entitiesInRange /* KS14: reused set */)
         {
             if (entity == uid)
                 continue;
@@ -261,7 +269,8 @@ public sealed partial class EventHorizonSystem : SharedEventHorizonSystem
     /// </summary>
     public int AttemptConsumeTiles(EntityUid hungry, IEnumerable<TileRef> tiles, EntityUid gridId, MapGridComponent grid, EventHorizonComponent eventHorizon)
     {
-        var toConsume = new List<(Vector2i, Tile)>();
+        var toConsume = _tilesToConsume; // KS14: reused list
+        toConsume.Clear(); // KS14
         foreach (var tile in tiles)
         {
             if (CanConsumeTile((hungry, eventHorizon), tile, (gridId, grid)))
@@ -307,10 +316,10 @@ public sealed partial class EventHorizonSystem : SharedEventHorizonSystem
         var mapPos = _xformSystem.GetMapCoordinates(uid, xform: xform);
         var box = Box2.CenteredAround(mapPos.Position, new Vector2(range, range));
         var circle = new Circle(mapPos.Position, range);
-        var grids = new List<Entity<MapGridComponent>>();
-        _mapSystem.FindGridsIntersecting(mapPos.MapId, box, ref grids);
+        _gridsInRange.Clear(); // KS14: reused list
+        _mapSystem.FindGridsIntersecting(mapPos.MapId, box, ref _gridsInRange /* KS14: reused list */);
 
-        foreach (var grid in grids)
+        foreach (var grid in _gridsInRange /* KS14: reused list */)
         {
             // TODO: Remover grid.Owner when this iterator returns entityuids as well.
             AttemptConsumeTiles(uid, _mapSystem.GetTilesIntersecting(grid.Owner, grid.Comp, circle), grid, grid, eventHorizon);

@@ -1,3 +1,4 @@
+using Robust.Shared.Network; // KS14
 using Content.Shared.Alert;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
@@ -18,6 +19,7 @@ public sealed partial class ThirstSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private INetManager _netManager = default!; // KS14
     [Dependency] private AlertsSystem _alerts = default!;
     [Dependency] private MovementSpeedModifierSystem _movement = default!;
     [Dependency] private SharedJetpackSystem _jetpack = default!;
@@ -94,12 +96,23 @@ public sealed partial class ThirstSystem : EntitySystem
         SetThirst(uid, component, component.CurrentThirst + amount);
     }
 
+    // KS14 start: split from SetThirst, so the decay can change the value without sending it
+    private void KsDecay(ThirstComponent component)
+    {
+        component.CurrentThirst = KsClampThirst(component, component.CurrentThirst - component.ActualDecayRate);
+    }
+
+    private static float KsClampThirst(ThirstComponent component, float amount)
+    {
+        return Math.Clamp(amount,
+            component.ThirstThresholds[ThirstThreshold.Dead],
+            component.ThirstThresholds[ThirstThreshold.OverHydrated]);
+    }
+    // KS14 end
+
     public void SetThirst(EntityUid uid, ThirstComponent component, float amount)
     {
-        component.CurrentThirst = Math.Clamp(amount,
-            component.ThirstThresholds[ThirstThreshold.Dead],
-            component.ThirstThresholds[ThirstThreshold.OverHydrated]
-        );
+        component.CurrentThirst = KsClampThirst(component, amount); // KS14: clamp moved to KsClampThirst
 
         DirtyField(uid, component, nameof(ThirstComponent.CurrentThirst));
     }
@@ -201,6 +214,11 @@ public sealed partial class ThirstSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        // KS14 start: the decay is the server's alone. A client only ever shows the threshold, which it is sent on change
+        if (_netManager.IsClient)
+            return;
+        // KS14 end
+
         var query = EntityQueryEnumerator<ThirstComponent>();
         while (query.MoveNext(out var uid, out var thirst))
         {
@@ -209,7 +227,7 @@ public sealed partial class ThirstSystem : EntitySystem
 
             thirst.NextUpdateTime += thirst.UpdateRate;
 
-            ModifyThirst(uid, thirst, -thirst.ActualDecayRate);
+            KsDecay(thirst); // KS14: was ModifyThirst, which sends the new value every time
             var calculatedThirstThreshold = GetThirstThreshold(thirst, thirst.CurrentThirst);
 
             if (calculatedThirstThreshold == thirst.CurrentThirstThreshold)
@@ -217,6 +235,7 @@ public sealed partial class ThirstSystem : EntitySystem
 
             thirst.CurrentThirstThreshold = calculatedThirstThreshold;
             UpdateEffects(uid, thirst);
+            DirtyFields(uid, thirst, null, nameof(ThirstComponent.CurrentThirst), nameof(ThirstComponent.CurrentThirstThreshold)); // KS14
         }
     }
 }

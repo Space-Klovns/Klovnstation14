@@ -1,3 +1,5 @@
+using Content.Shared._KS14.Timing; // KS14
+using Robust.Shared.Network; // KS14
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Components.SolutionManager;
 using Content.Shared.FixedPoint;
@@ -10,6 +12,7 @@ public sealed partial class SolutionRegenerationSystem : EntitySystem
 {
     [Dependency] private SharedSolutionContainerSystem _solutionContainer = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private INetManager _netManager = default!; // KS14
 
     public override void Initialize()
     {
@@ -33,13 +36,11 @@ public sealed partial class SolutionRegenerationSystem : EntitySystem
         var query = EntityQueryEnumerator<SolutionRegenerationComponent, SolutionComponent>();
         while (query.MoveNext(out var uid, out var regen, out var solution))
         {
-            if (_timing.CurTime < regen.NextRegenTime)
-                continue;
-
             // timer ignores if its full, it's just a fixed cycle
-            regen.NextRegenTime += regen.Duration;
-            // Needs to be networked and dirtied so that the client can reroll it during prediction
-            Dirty(uid, regen);
+            // KS14 start: not dirtied, the client works the schedule out for itself
+            if (!KsSchedule.TryAdvance(ref regen.NextRegenTime, regen.Duration, _timing, _netManager.IsClient && !IsClientSide(uid)))
+                continue;
+            // KS14 end
             var amount = FixedPoint2.Min(solution.Solution.AvailableVolume, regen.Generated.Volume);
             if (amount <= FixedPoint2.Zero)
                 continue;

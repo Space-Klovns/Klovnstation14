@@ -23,6 +23,9 @@ namespace Content.Server.Power.Pow3r
         public GenIdStorage<Battery> Batteries = new();
         public List<List<Network>>? GroupedNets;
 
+        // KS14: the solver's layer lists, kept so a regroup refills them rather than allocating
+        [JsonIgnore] public List<List<Network>> KsLayers = new();
+
         public readonly struct NodeId : IEquatable<NodeId>
         {
             public readonly int Index;

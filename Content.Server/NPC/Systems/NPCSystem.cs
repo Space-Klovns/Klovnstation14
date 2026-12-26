@@ -33,9 +33,9 @@ namespace Content.Server.NPC.Systems
         /// </summary>
         public bool Enabled { get; set; } = true;
 
-        private int _maxUpdates;
+        /* private int _maxUpdates; */ // KS14: removed, no cap on how many NPCs update in a tick
 
-        private int _count;
+        /* private int _count; */ // KS14: removed
 
         /// <inheritdoc />
         public override void Initialize()
@@ -43,7 +43,7 @@ namespace Content.Server.NPC.Systems
             base.Initialize();
 
             Subs.CVar(_configurationManager, CCVars.NPCEnabled, value => Enabled = value, true);
-            Subs.CVar(_configurationManager, CCVars.NPCMaxUpdates, obj => _maxUpdates = obj, true);
+            /* Subs.CVar(_configurationManager, CCVars.NPCMaxUpdates, obj => _maxUpdates = obj, true); */ // KS14: removed
         }
 
         public void OnPlayerNPCAttach(EntityUid uid, HTNComponent component, PlayerAttachedEvent args)
@@ -137,6 +137,8 @@ namespace Content.Server.NPC.Systems
                     _htn.ShutdownPlan(htn);
                     htn.Plan = null;
                 }
+
+                _htn.KsDiscardStalePlanning(htn); // KS14: it was asked for before the sleep
             }
 
             Log.Debug($"Sleeping {ToPrettyString(uid)}");
@@ -152,7 +154,7 @@ namespace Content.Server.NPC.Systems
                 return;
 
             // Add your system here.
-            _htn.UpdateNPC(ref _count, _maxUpdates, frameTime);
+            _htn.UpdateNPC(/* KS14: removed, count and cap */ frameTime);
 
             ActiveGauge.Set(Count<ActiveNPCComponent>());
         }

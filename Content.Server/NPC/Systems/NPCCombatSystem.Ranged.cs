@@ -27,7 +27,7 @@ public sealed partial class NPCCombatSystem
     /// <summary>
     /// Cooldown on raycasting to check LOS.
     /// </summary>
-    public const float UnoccludedCooldown = 0.2f;
+    public const float UnoccludedCooldown = 0.1f; // KS14: 0.2f -> 0.1f, loses a target behind cover sooner
 
     private void InitializeRanged()
     {

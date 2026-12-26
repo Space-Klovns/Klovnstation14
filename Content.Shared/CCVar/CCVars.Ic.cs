@@ -82,12 +82,12 @@ public sealed partial class CCVars
     ///     Forces SSD characters to sleep after ICSSDSleepTime seconds
     /// </summary>
     public static readonly CVarDef<bool> ICSSDSleep =
-        CVarDef.Create("ic.ssd_sleep", true, CVar.SERVER);
+        CVarDef.Create("ic.ssd_sleep", true, CVar.SERVER | CVar.REPLICATED /* KS14: added, the client sets the sleep time too as its player leaves a body */);
 
     /// <summary>
     ///     Time between character getting SSD status and falling asleep
     ///     Won't work without ICSSDSleep
     /// </summary>
     public static readonly CVarDef<float> ICSSDSleepTime =
-        CVarDef.Create("ic.ssd_sleep_time", 600f, CVar.SERVER);
+        CVarDef.Create("ic.ssd_sleep_time", 600f, CVar.SERVER | CVar.REPLICATED /* KS14: added, as ic.ssd_sleep */);
 }

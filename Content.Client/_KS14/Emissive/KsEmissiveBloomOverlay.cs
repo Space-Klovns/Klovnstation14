@@ -1,5 +1,7 @@
+using System.Numerics;
 using Content.Shared._KS14.CCVar;
 using Robust.Client.Graphics;
+using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
@@ -14,6 +16,7 @@ namespace Content.Client._KS14.Emissive;
 public sealed partial class KsEmissiveBloomOverlay : Overlay
 {
     private static readonly ProtoId<ShaderPrototype> Shader = "KsAdditive";
+    private static readonly ProtoId<ShaderPrototype> BlurShader = "KsEmissiveBloomBlur";
 
     // Below FOV, so the bloom is hidden with everything else out of view.
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
@@ -24,25 +27,46 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
 
     private ShaderInstance? _shader;
 
+    // One per direction, since a shader's parameters are only read once it is drawn.
+    private ShaderInstance? _horizontalBlurShader;
+    private ShaderInstance? _verticalBlurShader;
+    private float _kernelFactor = float.NaN;
+    private bool _hasKernel;
+
+    // The render target callback and what it reads, held here so no closure is allocated every frame.
+    private readonly Action _drawBlurPass;
+    private DrawingHandleWorld _worldHandle = default!;
+    private IRenderTexture _blurSource = default!;
+    private ShaderInstance _blurShader = default!;
+
     private bool _enabled;
     private float _strength;
     private float _radius;
+    private float _blurFactor;
     private bool _occlusion;
 
     private Action<bool>? _enabledHandler;
     private Action<float>? _strengthHandler;
     private Action<float>? _radiusHandler;
+    private Action<float>? _blurFactorHandler;
     private Action<bool>? _occlusionHandler;
+
+    public KsEmissiveBloomOverlay()
+    {
+        _drawBlurPass = DrawBlurPass;
+    }
 
     public void SubscribeCVars()
     {
         _enabledHandler = value => _enabled = value;
         _strengthHandler = value => _strength = value;
         _radiusHandler = value => _radius = value;
+        _blurFactorHandler = value => _blurFactor = value;
         _occlusionHandler = value => _occlusion = value;
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloom, _enabledHandler, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomStrength, _strengthHandler, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomRadius, _radiusHandler, invokeImmediately: true);
+        _configurationManager.OnValueChanged(CVars.LightBlurFactor, _blurFactorHandler, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.EmissiveBloomOcclusion, _occlusionHandler, invokeImmediately: true);
     }
 
@@ -69,7 +93,7 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
             || !emissiveOverlay.TryGetGlow(args.Viewport, out var target, out var blurBuffer, out var subRegion))
             return;
 
-        _clyde.BlurRenderTarget(args.Viewport, target, blurBuffer, args.Viewport.Eye!, _radius);
+        Blur(args.WorldHandle, args.Viewport, target, blurBuffer);
 
         _shader ??= _prototypeManager.Index(Shader).InstanceUnique();
         _shader.SetParameter("strength", _strength);
@@ -83,6 +107,59 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
         worldHandle.UseShader(null);
     }
 
+    private void Blur(DrawingHandleWorld worldHandle, IClydeViewport viewport, IRenderTexture target, IRenderTexture blurBuffer)
+    {
+        // IClyde.BlurRenderTarget's own radius, in texels.
+        var eye = viewport.Eye!;
+        var cameraSize = eye.Zoom.Y * viewport.Size.Y / viewport.RenderScale.Y / EyeManager.PixelsPerMeter;
+        var factor = _blurFactor * _radius / cameraSize * target.Size.Y;
+        if (factor != _kernelFactor)
+        {
+            _kernelFactor = factor;
+            _hasKernel = KsBloomBlurKernel.TryCreate(factor, out var kernel);
+            if (_hasKernel)
+            {
+                SetKernel(ref _horizontalBlurShader, Vector2.UnitX, kernel);
+                SetKernel(ref _verticalBlurShader, Vector2.UnitY, kernel);
+            }
+        }
+
+        if (!_hasKernel)
+        {
+            _clyde.BlurRenderTarget(viewport, target, blurBuffer, eye, _radius);
+            return;
+        }
+
+        _worldHandle = worldHandle;
+        DrawBlurPass(target, blurBuffer, _horizontalBlurShader!);
+        DrawBlurPass(blurBuffer, target, _verticalBlurShader!);
+    }
+
+    private void SetKernel(ref ShaderInstance? shader, Vector2 direction, KsBloomBlurKernel kernel)
+    {
+        shader ??= _prototypeManager.Index(BlurShader).InstanceUnique();
+        shader.SetParameter("direction", direction);
+        shader.SetParameter("centreWeight", kernel.CentreWeight);
+        shader.SetParameter("tapOffsets", kernel.TapOffsets);
+        shader.SetParameter("tapWeights", kernel.TapWeights);
+    }
+
+    private void DrawBlurPass(IRenderTexture source, IRenderTexture destination, ShaderInstance shader)
+    {
+        _blurSource = source;
+        _blurShader = shader;
+        _worldHandle.RenderInRenderTarget(destination, _drawBlurPass, null); // the whole of it is drawn over, so no clear
+    }
+
+    private void DrawBlurPass()
+    {
+        // A world handle draws textures upside down in a target's frame, which the second pass undoes.
+        _worldHandle.SetTransform(Matrix3x2.Identity);
+        _worldHandle.UseShader(_blurShader);
+        _worldHandle.DrawTextureRect(_blurSource.Texture, Box2.FromDimensions(Vector2.Zero, _blurSource.Size));
+        _worldHandle.UseShader(null);
+    }
+
     protected override void DisposeBehavior()
     {
         if (_enabledHandler != null)
@@ -91,10 +168,14 @@ public sealed partial class KsEmissiveBloomOverlay : Overlay
             _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomStrength, _strengthHandler);
         if (_radiusHandler != null)
             _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomRadius, _radiusHandler);
+        if (_blurFactorHandler != null)
+            _configurationManager.UnsubValueChanged(CVars.LightBlurFactor, _blurFactorHandler);
         if (_occlusionHandler != null)
             _configurationManager.UnsubValueChanged(KsCCVars.EmissiveBloomOcclusion, _occlusionHandler);
 
         _shader?.Dispose();
+        _horizontalBlurShader?.Dispose();
+        _verticalBlurShader?.Dispose();
         base.DisposeBehavior();
     }
 }

@@ -23,6 +23,14 @@ namespace Content.Server.Power.Components
 
         public ApcPowerProviderComponent? Provider = null;
 
+        // KS14 start
+        /// <summary>
+        ///     Set once this has had an <see cref="Content.Shared.Power.Components.ApcPowerReceiverBatteryComponent"/>,
+        ///     so the per-tick pass only looks for a battery on receivers that may have one. Never cleared.
+        /// </summary>
+        public bool KsMayHaveInternalBattery;
+        // KS14 end
+
         /// <summary>
         ///     When false, causes this to appear powered even if not receiving power from an Apc.
         /// </summary>

@@ -7,6 +7,7 @@
   physicalDesc: reagent-physical-desc-foamy
   flavor: bitter
   color: "#e8eef2"
+  ksReflectivity: 0
   boilingPoint: 373.15
   meltingPoint: 273.15
   evaporationSpeed: 0.1

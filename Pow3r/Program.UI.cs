@@ -167,6 +167,7 @@ namespace Pow3r
                     if (Button("Link"))
                     {
                         _linking.Loads.Add(load.Id);
+                        _state.GroupedNets = null; // KS14: the solver skips networks that were empty when grouped
                         _linking = null;
                         RefreshLinks();
                     }
@@ -213,6 +214,7 @@ namespace Pow3r
                     if (Button("Link"))
                     {
                         _linking.Supplies.Add(supply.Id);
+                        _state.GroupedNets = null; // KS14: the solver skips networks that were empty when grouped
                         _linking = null;
                         RefreshLinks();
                     }

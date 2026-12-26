@@ -33,6 +33,7 @@
   physicalDesc: reagent-physical-desc-powdery
   flavor: bitter
   color: "#23201e"
+  ksReflectivity: 0
   meltingPoint: 3800
   fluidmos:
     molarMass: 12
