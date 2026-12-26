@@ -194,6 +194,10 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (attemptEv.Cancelled)
         {
             _projectile.SetShooter(uid, comp, target);
+            // KS14 start: added
+            var reflectedEv = new _KS14.Projectiles.KsProjectileReflectedEvent(target);
+            RaiseLocalEvent(uid, ref reflectedEv);
+            // KS14 end
             return;
         }
 
