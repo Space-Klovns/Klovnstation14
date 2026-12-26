@@ -1,6 +1,7 @@
-using System.Linq;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.FixedPoint;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.Projectiles.Penetration;
 
@@ -9,6 +10,48 @@ namespace Content.Shared._KS14.Projectiles.Penetration;
 /// </summary>
 public static class KsPenetrationMath
 {
+    /// <summary>
+    ///     Below this, two amounts of damage are the same.
+    /// </summary>
+    private const float DamageTolerance = 1e-6f;
+
+    /// <summary>
+    ///     One damage type of a round against one target. What gets through is the lesser of what the target's flat
+    ///         reduction leaves and what its percentile resistance does.
+    /// </summary>
+    private readonly record struct TypeDamage(float BaseDamage, float FlatReduction, float PercentileMultiplier)
+    {
+        public float Evaluate(float multiplier)
+        {
+            var flatValue = Math.Max(0f, BaseDamage * multiplier - FlatReduction);
+            var percentileValue = BaseDamage * multiplier * PercentileMultiplier;
+            return Math.Min(flatValue, percentileValue);
+        }
+
+        /// <summary>
+        ///     Adds the multipliers where what gets through stops being one straight line and starts on another: where the
+        ///         flat reduction is overcome, and where the percentile resistance takes over from it.
+        /// </summary>
+        public void AddBreakpoints(List<float> breakpoints)
+        {
+            if (FlatReduction <= 0f)
+                return;
+
+            AddBreakpoint(breakpoints, FlatReduction / BaseDamage);
+            if (PercentileMultiplier < 1f)
+                AddBreakpoint(breakpoints, FlatReduction / (BaseDamage * (1f - PercentileMultiplier)));
+        }
+
+        private static void AddBreakpoint(List<float> breakpoints, float multiplier)
+        {
+            if (multiplier > 0f && float.IsFinite(multiplier))
+                breakpoints.Add(multiplier);
+        }
+    }
+
+    /// <summary>
+    ///     Rounds up, or the scaled round would fall just short of what it has to deal.
+    /// </summary>
     public static FixedPoint2 QuantizeMultiplier(float multiplier)
     {
         if (!float.IsFinite(multiplier) || multiplier <= 0f)
@@ -18,13 +61,11 @@ public static class KsPenetrationMath
     }
 
     /// <summary>
-    /// Calculates the multiplier needed to reach the requested effective damage.
-    /// This uses the same exact per-damage-type branch logic as the Python reference solver.
+    ///     What to multiply <paramref name="damage"/> by for <paramref name="requiredEffectiveDamage"/> of it to get through
+    ///         <paramref name="modifierSet"/>. Follows the branches <see cref="DamageSpecifier"/> takes for each damage type.
     /// </summary>
-    public static float CalculateMultiplier(
-        DamageSpecifier damage,
-        DamageModifierSet? modifierSet,
-        float requiredEffectiveDamage)
+    /// <returns>Zero if no multiplier does.</returns>
+    public static float CalculateMultiplier(DamageSpecifier damage, DamageModifierSet? modifierSet, float requiredEffectiveDamage)
     {
         if (!float.IsFinite(requiredEffectiveDamage) || requiredEffectiveDamage <= 0f)
             return 0f;
@@ -35,131 +76,111 @@ public static class KsPenetrationMath
             return float.IsFinite(totalDamage) && totalDamage > 0f ? requiredEffectiveDamage / totalDamage : 0f;
         }
 
-        var typeData = new List<(float BaseDamage, float FlatReduction, float PercentileMultiplier, float ZeroThreshold, float SwitchThreshold)>();
-        var breakpoints = new HashSet<float> { 0f };
-
-        foreach (var (type, baseFp) in damage.DamageDict)
+        var typeDamages = new List<TypeDamage>(damage.DamageDict.Count);
+        var breakpoints = new List<float>(damage.DamageDict.Count * 2);
+        foreach (var (type, baseDamage) in damage.DamageDict)
         {
-            float baseDamage = baseFp.Float();
-            if (baseDamage <= 0f)
+            if (baseDamage <= FixedPoint2.Zero)
                 continue;
 
-            float flatReduction = 0f;
-            float percentileResistCoeff = 1f;
-
-            if (modifierSet != null)
-            {
-                modifierSet.FlatReductions.TryGetValue(type, out flatReduction);
-
-                // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
-                if (modifierSet.Coefficients.TryGetValue(type, out var coefficient))
-                    percentileResistCoeff = coefficient;
-            }
-
-            float flatPen = 0f;
-            float percentPen = 0f;
-
-            damage.FlatPenetration?.TryGetValue(type, out flatPen);
-            damage.PercentilePenetration?.TryGetValue(type, out percentPen);
-
-            if (!damage.DisableCrossInteraction)
-                flatReduction *= 1f - percentPen;
-
-            if (flatReduction > 0f)
-                flatReduction = Math.Max(0f, flatReduction - flatPen);
-            else
-                flatReduction -= flatPen;
-
-            float percentileMultiplier = 1f - (1f - percentileResistCoeff) * (1f - percentPen);
-
-            float zeroThreshold = flatReduction > 0f ? flatReduction / baseDamage : 0f;
-            float switchThreshold = flatReduction > 0f && percentileMultiplier < 1f
-                ? flatReduction / (baseDamage * (1f - percentileMultiplier))
-                : float.PositiveInfinity;
-
-            breakpoints.Add(zeroThreshold);
-            if (switchThreshold != float.PositiveInfinity && switchThreshold > 0f)
-                breakpoints.Add(switchThreshold);
-
-            typeData.Add((baseDamage, flatReduction, percentileMultiplier, zeroThreshold, switchThreshold));
+            var typeDamage = GetTypeDamage(damage, modifierSet, type, baseDamage.Float());
+            typeDamage.AddBreakpoints(breakpoints);
+            typeDamages.Add(typeDamage);
         }
 
-        var sortedBreakpoints = breakpoints
-            .Where(x => x >= 0f && x != float.PositiveInfinity)
-            .OrderBy(x => x)
-            .ToList();
+        breakpoints.Sort();
+        return Solve(typeDamages, breakpoints, requiredEffectiveDamage);
+    }
 
-        if (sortedBreakpoints.Count == 0)
-            return 0f;
+    private static TypeDamage GetTypeDamage(DamageSpecifier damage, DamageModifierSet modifierSet, ProtoId<DamageTypePrototype> type, float baseDamage)
+    {
+        modifierSet.FlatReductions.TryGetValue(type, out var flatReduction);
 
-        float EvaluateTotalDamage(float multiplier)
-        {
-            if (!float.IsFinite(multiplier))
-                return float.NaN;
+        // A type with no coefficient is not resisted; one of zero is resisted entirely, and adds nothing.
+        if (!modifierSet.Coefficients.TryGetValue(type, out var coefficient))
+            coefficient = 1f;
 
-            float totalDamage = 0f;
-            foreach (var (baseDamage, flatReduction, percentileMultiplier, _, _) in typeData)
-            {
-                float flatValue = Math.Max(0f, baseDamage * multiplier - flatReduction);
-                float percentileValue = baseDamage * multiplier * percentileMultiplier;
-                float contribution = Math.Min(flatValue, percentileValue);
-                if (!float.IsFinite(contribution))
-                    return float.NaN;
+        var flatPenetration = 0f;
+        var percentilePenetration = 0f;
+        damage.FlatPenetration?.TryGetValue(type, out flatPenetration);
+        damage.PercentilePenetration?.TryGetValue(type, out percentilePenetration);
 
-                totalDamage += contribution;
-            }
+        if (!damage.DisableCrossInteraction)
+            flatReduction *= 1f - percentilePenetration;
 
-            return float.IsFinite(totalDamage) ? totalDamage : float.NaN;
-        }
+        if (flatReduction > 0f)
+            flatReduction = Math.Max(0f, flatReduction - flatPenetration);
+        else
+            flatReduction -= flatPenetration;
 
-        float previousMultiplier = 0f;
-        float previousDamage = EvaluateTotalDamage(previousMultiplier);
+        return new TypeDamage(baseDamage, flatReduction, 1f - (1f - coefficient) * (1f - percentilePenetration));
+    }
+
+    /// <summary>
+    ///     What gets through only grows with the multiplier, along straight lines between <paramref name="breakpoints"/>
+    ///         (sorted): finds the line the required damage is on, and where on it.
+    /// </summary>
+    private static float Solve(List<TypeDamage> typeDamages, List<float> breakpoints, float requiredDamage)
+    {
+        var previousMultiplier = 0f;
+        var previousDamage = EvaluateTotal(typeDamages, previousMultiplier);
         if (!float.IsFinite(previousDamage))
-        {
             return 0f;
-        }
 
-        foreach (var nextMultiplier in sortedBreakpoints)
+        foreach (var nextMultiplier in breakpoints)
         {
             if (nextMultiplier <= previousMultiplier)
                 continue;
 
-            float nextDamage = EvaluateTotalDamage(nextMultiplier);
+            var nextDamage = EvaluateTotal(typeDamages, nextMultiplier);
             if (!float.IsFinite(nextDamage))
-            {
                 break;
-            }
 
-            if (previousDamage >= requiredEffectiveDamage)
+            if (previousDamage >= requiredDamage)
                 return previousMultiplier;
 
-            if (requiredEffectiveDamage <= nextDamage)
+            if (requiredDamage <= nextDamage)
             {
-                if (Math.Abs(nextDamage - previousDamage) < 1e-6f)
-                    return nextMultiplier;
-
-                var interpolatedMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (nextMultiplier - previousMultiplier) / (nextDamage - previousDamage);
-                return float.IsFinite(interpolatedMultiplier) ? interpolatedMultiplier : 0f;
+                return Math.Abs(nextDamage - previousDamage) < DamageTolerance
+                    ? nextMultiplier
+                    : Interpolate(previousMultiplier, previousDamage, nextMultiplier, nextDamage, requiredDamage);
             }
 
             previousMultiplier = nextMultiplier;
             previousDamage = nextDamage;
         }
 
-        if (previousDamage >= requiredEffectiveDamage)
+        if (previousDamage >= requiredDamage)
             return previousMultiplier;
 
-        float stepMultiplier = previousMultiplier + Math.Max(1f, requiredEffectiveDamage);
-        float stepDamage = EvaluateTotalDamage(stepMultiplier);
+        // Past the last breakpoint there is one line, however far: any second point on it will do.
+        var stepMultiplier = previousMultiplier + Math.Max(1f, requiredDamage);
+        var stepDamage = EvaluateTotal(typeDamages, stepMultiplier);
         if (!float.IsFinite(stepDamage))
-        {
             return 0f;
+
+        return Math.Abs(stepDamage - previousDamage) < DamageTolerance
+            ? previousMultiplier
+            : Interpolate(previousMultiplier, previousDamage, stepMultiplier, stepDamage, requiredDamage);
+    }
+
+    private static float EvaluateTotal(List<TypeDamage> typeDamages, float multiplier)
+    {
+        var totalDamage = 0f;
+        foreach (var typeDamage in typeDamages)
+        {
+            totalDamage += typeDamage.Evaluate(multiplier);
         }
 
-        if (Math.Abs(stepDamage - previousDamage) < 1e-6f)
-            return previousMultiplier;
+        return totalDamage;
+    }
 
-        var finalMultiplier = previousMultiplier + (requiredEffectiveDamage - previousDamage) * (stepMultiplier - previousMultiplier) / (stepDamage - previousDamage);
-        return float.IsFinite(finalMultiplier) ? finalMultiplier : 0f;
+    /// <summary>
+    ///     The multiplier at which the line through both points reaches the required damage.
+    /// </summary>
+    private static float Interpolate(float fromMultiplier, float fromDamage, float toMultiplier, float toDamage, float requiredDamage)
+    {
+        var multiplier = fromMultiplier + (requiredDamage - fromDamage) * (toMultiplier - fromMultiplier) / (toDamage - fromDamage);
+        return float.IsFinite(multiplier) ? multiplier : 0f;
     }
 }
