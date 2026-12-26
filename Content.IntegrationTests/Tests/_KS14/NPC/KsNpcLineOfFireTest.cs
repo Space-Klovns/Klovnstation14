@@ -25,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 ///     Whether an NPC could hit something goes by what its gun's next shot collides with, not by what it can see or by what
 ///         would stop a hand. Glass is the case that matters: it stops a bullet, and lets through lasers and some bolts.
 /// </summary>
-public sealed class KsNpcLineOfFireTest : GameTest
+public sealed partial class KsNpcLineOfFireTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 

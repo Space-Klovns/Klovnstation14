@@ -396,9 +396,18 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     }
 
     /// <inheritdoc cref="HasLineOfFire(EntityUid, EntityUid, float)"/>
-    public bool HasLineOfFire(EntityUid shooterUid, EntityCoordinates coordinates, float range)
+    /// <remarks>
+    ///     What is shot at can be solid and no mob, a turret say, and is not in the way of a shot at itself: what
+    ///         <paramref name="coordinates"/> are on, and <paramref name="targetUid"/> where they are of a spot it is at.
+    /// </remarks>
+    public bool HasLineOfFire(EntityUid shooterUid, EntityCoordinates coordinates, float range, EntityUid? targetUid = null)
     {
-        return _interactionSystem.InRangeUnobstructed(shooterUid, coordinates, range, GetShotMask(shooterUid), _isMob);
+        var onUid = coordinates.EntityId;
+        return _interactionSystem.InRangeUnobstructed(shooterUid,
+            coordinates,
+            range,
+            GetShotMask(shooterUid),
+            uid => uid == onUid || uid == targetUid || _isMob(uid));
     }
 
     /// <summary>
