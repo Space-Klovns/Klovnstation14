@@ -1,6 +1,7 @@
 using System.Numerics;
 using Content.Shared._KS14.Network;
 using Lidgren.Network;
+using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Serialization;
 
@@ -155,7 +156,14 @@ public sealed class KsVoiceUplinkStatusEvent(bool connected) : EntityEventArgs
 ///         had been.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsVoiceReplayFrameEvent(NetEntity source, ushort sequence, KsVoiceCodec codec, bool streamStart, byte[] payload)
+public sealed class KsVoiceReplayFrameEvent(
+    NetEntity source,
+    ushort sequence,
+    KsVoiceCodec codec,
+    bool streamStart,
+    byte[] payload,
+    MapCoordinates? hullCoordinates = null,
+    float hullRange = 0f)
     : EntityEventArgs
 {
     public readonly NetEntity Source = source;
@@ -163,4 +171,15 @@ public sealed class KsVoiceReplayFrameEvent(NetEntity source, ushort sequence, K
     public readonly KsVoiceCodec Codec = codec;
     public readonly bool StreamStart = streamStart;
     public readonly byte[] Payload = payload;
+
+    /// <summary>
+    ///     Where the player who recorded this heard the talker from, when it was through a crew vehicle's hull
+    ///         (<see cref="KsVoiceFrameMessage.Position"/>), with the map they were on: whoever watches the replay may be
+    ///         on another. Null otherwise, in server recordings, which are nobody's hearing, and in recordings older
+    ///         than this field.
+    /// </summary>
+    public readonly MapCoordinates? HullCoordinates = hullCoordinates;
+
+    /// <inheritdoc cref="KsVoiceFrameMessage.HullRange"/>
+    public readonly float HullRange = hullRange;
 }

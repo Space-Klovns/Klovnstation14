@@ -138,7 +138,8 @@ public sealed partial class KsVoicePlaybackSystem
         => speaker.HullRange > 0f ? speaker.HullRange : _range;
 
     /// <param name="hullPosition">
-    ///     Where the talker is heard from on the listener's map when it is through a crew vehicle's hull, with no
+    ///     Where the talker is heard from when it is through a crew vehicle's hull, on the listener's map unless
+    ///         <see cref="KsVoiceSpeaker.HullMapId"/> says otherwise, with no
     ///         occlusion: the hull is what separates them, and speech is meant to carry through it.
     /// </param>
     private void UpdateSources(KsVoiceSpeaker speaker, EntityUid speakerUid, bool locallyMuted, MapCoordinates listenerCoordinates, TimeSpan now, Vector2? hullPosition = null)
@@ -146,7 +147,7 @@ public sealed partial class KsVoicePlaybackSystem
         var maxDistance = MaxDistanceOf(speaker);
         var gain = locallyMuted ? 0f : _volume;
         var speakerCoordinates = hullPosition is { } heardPosition
-            ? new MapCoordinates(heardPosition, listenerCoordinates.MapId)
+            ? new MapCoordinates(heardPosition, speaker.HullMapId ?? listenerCoordinates.MapId)
             : _transformSystem.GetMapCoordinates(speakerUid);
         var delta = speakerCoordinates.Position - listenerCoordinates.Position;
         var distance = delta.Length();
@@ -154,6 +155,7 @@ public sealed partial class KsVoicePlaybackSystem
         var audible = speakerCoordinates.MapId != MapId.Nullspace &&
                       speakerCoordinates.MapId == listenerCoordinates.MapId &&
                       distance <= maxDistance;
+        speaker.Audible = audible;
 
         if (!audible || hullPosition != null)
         {

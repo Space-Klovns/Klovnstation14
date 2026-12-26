@@ -61,6 +61,13 @@ public sealed partial class KsVoicePlaybackSystem
     }
 
     /// <summary>
+    ///     Whether a talker heard through a crew vehicle's hull is in earshot, as of the last frame. For tests and
+    ///         diagnostics.
+    /// </summary>
+    public bool IsHullSpeakerAudible(NetEntity speakerNetEntity)
+        => _hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker) && hullSpeaker.Audible;
+
+    /// <summary>
     ///     How far a talker heard through a crew vehicle's hull is heard from there: what their sources are capped at.
     ///         For tests and diagnostics.
     /// </summary>
@@ -98,13 +105,14 @@ public sealed partial class KsVoicePlaybackSystem
         return pendingSpeaker;
     }
 
-    private KsVoiceSpeaker ResolveHullSpeaker(NetEntity speakerNetEntity, Vector2 heardPosition, float hullRange)
+    private KsVoiceSpeaker ResolveHullSpeaker(NetEntity speakerNetEntity, Vector2 heardPosition, float hullRange, MapId? hullMapId)
     {
         if (!_hullSpeakers.TryGetValue(speakerNetEntity, out var hullSpeaker))
             _hullSpeakers[speakerNetEntity] = hullSpeaker = new KsVoiceSpeaker();
 
         hullSpeaker.HullPosition = heardPosition;
         hullSpeaker.HullRange = hullRange;
+        hullSpeaker.HullMapId = hullMapId;
         return hullSpeaker;
     }
 

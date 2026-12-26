@@ -9,6 +9,7 @@ using Robust.Client.Audio;
 using Robust.Client.Player;
 using Robust.Client.Replays.Playback;
 using Robust.Shared.Configuration;
+using Robust.Shared.Map;
 using Robust.Shared.Replays;
 using Robust.Shared.Timing;
 
@@ -152,10 +153,29 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     {
         // A client-side recording keeps what this player heard, like it keeps their popups.
         if (_replayRecordingManager.IsRecording)
-            _replayRecordingManager.RecordClientMessage(
-                new KsVoiceReplayFrameEvent(message.Source, message.Sequence, message.Codec, message.StreamStart, message.Payload));
+            _replayRecordingManager.RecordClientMessage(ToReplayEvent(message));
 
         HandleFrame(message);
+    }
+
+    /// <summary>
+    ///     What a client-side recording keeps of a frame: everything, and, for one heard through a crew vehicle's hull,
+    ///         the map its position is on, which is the one this player's eye is on. Public so tests can check it without
+    ///         recording a replay.
+    /// </summary>
+    public KsVoiceReplayFrameEvent ToReplayEvent(KsVoiceFrameMessage message)
+    {
+        MapCoordinates? hullCoordinates = message.HasPosition
+            ? new MapCoordinates(message.Position, _audioSystem.GetListenerCoordinates().MapId)
+            : null;
+
+        return new KsVoiceReplayFrameEvent(message.Source,
+            message.Sequence,
+            message.Codec,
+            message.StreamStart,
+            message.Payload,
+            hullCoordinates: hullCoordinates,
+            hullRange: message.HullRange);
     }
 
     /// <summary>
@@ -165,7 +185,12 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     /// </summary>
     [SubscribeNetworkEvent]
     private void OnReplayFrame(KsVoiceReplayFrameEvent args)
-        => HandleFrame(args.Source, args.Sequence, new KsVoicePacket(args.Codec, args.Payload, args.StreamStart), hullPosition: null);
+        => HandleFrame(args.Source,
+            args.Sequence,
+            new KsVoicePacket(args.Codec, args.Payload, args.StreamStart),
+            args.HullCoordinates?.Position,
+            hullRange: KsVoiceFrameMessage.SanitizeHullRange(args.HullRange),
+            hullMapId: args.HullCoordinates?.MapId);
 
     /// <summary>
     ///     Accepts one relayed voice frame, as if it had just arrived from the server. Public so tests can drive playback
@@ -176,7 +201,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
             message.Sequence,
             new KsVoicePacket(message.Codec, message.Payload, message.StreamStart),
             message.HasPosition ? message.Position : null,
-            message.HasPosition ? KsVoiceFrameMessage.SanitizeHullRange(message.HullRange) : 0f);
+            hullRange: message.HasPosition ? KsVoiceFrameMessage.SanitizeHullRange(message.HullRange) : 0f);
 
     /// <param name="hullPosition">
     ///     Where the talker is heard from when it is through a crew vehicle's hull, otherwise null: they are heard from
@@ -185,7 +210,17 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
     /// <param name="hullRange">
     ///     How far they are heard from there when that is not the voice range setting's, otherwise zero.
     /// </param>
-    private void HandleFrame(NetEntity speakerNetEntity, ushort sequence, KsVoicePacket packet, Vector2? hullPosition, float hullRange = 0f)
+    /// <param name="hullMapId">
+    ///     The map <paramref name="hullPosition"/> is on, when it is not whichever the listener is on: in a replay, the
+    ///         camera can be anywhere.
+    /// </param>
+    private void HandleFrame(
+        NetEntity speakerNetEntity,
+        ushort sequence,
+        KsVoicePacket packet,
+        Vector2? hullPosition,
+        float hullRange = 0f,
+        MapId? hullMapId = null)
     {
         ReceivedFrameCount++;
 
@@ -195,7 +230,7 @@ public sealed partial class KsVoicePlaybackSystem : EntitySystem
         // Kept encoded until its turn: Opus is stateful, so packets have to be decoded in sequence order, which is
         //      only known once the jitter buffer has put them in it.
         var speaker = hullPosition is { } heardPosition
-            ? ResolveHullSpeaker(speakerNetEntity, heardPosition, hullRange)
+            ? ResolveHullSpeaker(speakerNetEntity, heardPosition, hullRange, hullMapId)
             : ResolveSpeaker(speakerNetEntity);
         speaker.LastReceived = _gameTiming.RealTime;
         speaker.Receive(sequence, packet, _jitterSamples, _decodeScratch);

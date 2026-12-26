@@ -217,7 +217,10 @@ was in range, since a replay can be watched from anywhere.
   while skipping.
 - Rewinding stops whatever voice is playing, since a talker's sequence numbers then go backwards and would be taken as
   stale. Stepping forward, which scrubbing does every tick, leaves it alone.
-- Client-side recordings keep the frames that client received, as they keep its popups.
+- Client-side recordings keep the frames that client received, as they keep its popups. A frame heard through a crew
+  vehicle's hull is kept with its place, its range and the map the listener was on, because the talker's entity may not
+  be in the recording. It is silent for a replay camera on another map. A recorded frame without a place, which is every
+  server-side one, plays from the talker's entity.
 - `klovn.voice.record_in_replays` turns server-side recording off.
 - Voice makes replays bigger, while someone is talking: 8 KB per second per talker with ADPCM, and a few KB per second
   with Opus.
@@ -430,14 +433,23 @@ empty and the transfer endpoint default (`http://localhost:1212/`) is used.
 | `Content.Shared/_KS14/Voice/KsVoiceMessages.cs` | Relay net message; PTT, link and status network events. |
 | `Content.Shared/_KS14/Voice/KsVoiceIndicatorComponent.cs` | Talking indicator component and appearance keys. |
 | `Content.Server/_KS14/Voice/KsVoiceLinkManager.cs` | Token issue, lookup, revocation; public URL. |
-| `Content.Server/_KS14/Voice/KsVoiceUplinkManager.cs` | Status-host routes, page files, connection registry, auth throttling. |
-| `Content.Server/_KS14/Voice/KsVoiceUplinkConnection.cs` | One page's websocket: auth, parsing, rate limit, processor. |
+| `Content.Server/_KS14/Voice/KsVoiceUplinkManager.cs` | Status-host routes, connection registry, settings. |
+| `Content.Server/_KS14/Voice/KsVoicePageServer.cs` | The page's files, in the game's language. |
+| `Content.Server/_KS14/Voice/KsVoiceAuthThrottle.cs` | Failed authentications per address. |
+| `Content.Server/_KS14/Voice/KsVoiceUplinkConnection.cs` | One page's websocket: auth, rate limit, processor. |
+| `Content.Server/_KS14/Voice/KsVoicePageMessages.cs` | Reads the page's text messages. |
 | `Content.Server/_KS14/Voice/KsVoiceProcessor.cs` | Limiter and abuse detection. |
-| `Content.Server/_KS14/Voice/KsVoiceSystem.cs` | Gating, relay, indicator, PTT and link events. |
+| `Content.Server/_KS14/Voice/KsVoiceSystem.cs` | Relay, indicator, PTT and link events. |
+| `Content.Server/_KS14/Voice/KsVoiceSystem.Gating.cs` | Whether a player may talk, and why not. |
+| `Content.Server/_KS14/Voice/KsVoiceSystem.Listeners.cs` | Who hears a talker, and from where. |
+| `Content.Server/_KS14/Voice/KsVoiceSystem.PageState.cs` | What the page is told about it. |
 | `Content.Server/_KS14/Voice/KsVoiceSystem.Moderation.cs` | Admin mutes, auto-mute, admin verbs. |
 | `Content.Server/_KS14/Voice/Commands/KsVoiceMuteCommands.cs` | `vcmute`, `vcunmute`, `vcmutes`. |
 | `Content.Server/_KS14/Voice/Web/` | The microphone page. |
-| `Content.Client/_KS14/Voice/KsVoicePlaybackSystem.cs` | Jitter buffer, crossfaded chunk playback, positioning, local mutes. |
+| `Content.Client/_KS14/Voice/KsVoicePlaybackSystem.cs` | Receiving frames, live or from a replay; local mutes. |
+| `Content.Client/_KS14/Voice/KsVoicePlaybackSystem.Speakers.cs` | Where each talker's playback state is held. |
+| `Content.Client/_KS14/Voice/KsVoicePlaybackSystem.Playback.cs` | Crossfaded chunk playback and positioning. |
+| `Content.Client/_KS14/Voice/KsVoiceSpeaker.cs` | One talker's jitter buffer. |
 | `Content.Client/_KS14/Voice/KsVoicePlaybackComponent.cs` | Per-talker playback state and local mute, on the talker's entity. |
 | `Content.Client/_KS14/Voice/KsVoiceChunkTiming.cs` | When the next chunk starts, and how it is padded or skipped to line up. |
 | `Content.Client/_KS14/Voice/KsVoiceUIController.cs` | Push-to-talk key and link window. |
@@ -476,7 +488,7 @@ All under `Content.IntegrationTests/Tests/_KS14/Voice/`.
   - links following `klovn.voice.public_path`, and an invalid one falling back to the default
   - range
   - the master switch
-  - admin mute and unmute
+  - admin mute and unmute (lifting the mute of a player who has left is in `KsVoiceCommandAccessTests`)
   - freeze-mute through `CanSpeak`
   - auto-mute, which is listed with the other mutes and can be lifted by an admin
   - the indicator showing and clearing on the client
@@ -487,7 +499,7 @@ All under `Content.IntegrationTests/Tests/_KS14/Voice/`.
     one per utterance, and none while a connected page merely has its state updated
   - relayed voice going into a replay recording (even with nobody in range) and written out with it, and
     `klovn.voice.record_in_replays` turning that off; a recorded chunk, raised the way a replay raises it, reaching
-    playback
+    playback; one heard through a hull playing from its place, on its map only
 - `KsVoiceOptionsTabTests`: the options tab showing the voice section when the server turns voice on and following a
   volume change made elsewhere while open, and letting go of the configuration manager once closed
 - `KsVoiceLinkWindowTests`: resizing the link window never cuts anything off. Its minimum size follows its contents

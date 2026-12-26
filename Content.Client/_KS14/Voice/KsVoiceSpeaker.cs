@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.Voice;
+using Robust.Shared.Map;
 
 namespace Content.Client._KS14.Voice;
 
@@ -50,6 +51,11 @@ internal sealed class KsVoiceSpeaker : IDisposable
     /// </summary>
     public TimeSpan LastChunkEndsAt;
 
+    /// <summary>
+    ///     Whether this talker is on the listener's map and in range, as of the last frame.
+    /// </summary>
+    public bool Audible;
+
     public float Occlusion;
     public TimeSpan OcclusionRefreshAt;
 
@@ -64,6 +70,11 @@ internal sealed class KsVoiceSpeaker : IDisposable
     ///         (a crew vehicle's intercom), otherwise zero.
     /// </summary>
     public float HullRange;
+
+    /// <summary>
+    ///     The map <see cref="HullPosition"/> is on, in a replay; null for the one the listener is on.
+    /// </summary>
+    public MapId? HullMapId;
 
     public int BufferedSamples => _buffer.Count;
 
