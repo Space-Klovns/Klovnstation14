@@ -628,6 +628,69 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     }
 
     /// <summary>
+    ///     Makes the player somebody else, as dying or a mind swap does.
+    /// </summary>
+    private async Task ChangeBody(MapCoordinates coordinates)
+    {
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, SEntMan.SpawnEntity(MobHuman, coordinates)));
+        await RunTicks(5);
+    }
+
+    /// <summary>
+    ///     A bullet in flight when its shooter becomes somebody else still ends with the server's.
+    /// </summary>
+    [Test]
+    public async Task KeptBulletDiesWithTheServersCopyAfterChangingBody()
+    {
+        var (keptUid, serverBulletUid) = await FireAlongX(new Vector2(40f, 0f));
+        await ChangeBody(SpaceCoordinates(0f));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept bullet still flies"));
+
+        await Server.WaitPost(() => SEntMan.QueueDeleteEntity(serverBulletUid));
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the kept bullet outlived the server's"));
+    }
+
+    /// <summary>
+    ///     And its hit is shown once: the server tells the player's new body of it as it tells anybody, beside the kept
+    ///         bullet's own.
+    /// </summary>
+    [Test]
+    public async Task ImpactPlaysOnceAfterChangingBody()
+    {
+        var shooterPosition = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(25f, 0f), MapData.MapId));
+        });
+        await RunTicks(5);
+
+        var (keptUid, _) = await FireAlongX(new Vector2(40f, 0f));
+        await ChangeBody(new MapCoordinates(shooterPosition + new Vector2(20f, 5f), MapData.MapId));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept bullet still flies"));
+
+        var impacts = new HashSet<EntityUid>();
+        for (var tick = 0; tick < 60; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                        impacts.Add(uid);
+                }
+            });
+        }
+
+        Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+    }
+
+    /// <summary>
     ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
     ///         too, which may have missed what the server's hit. It once flew on until it was given up on.
     /// </summary>

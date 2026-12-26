@@ -438,14 +438,13 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
     /// <summary>
     ///     A server copy the server deleted takes its kept copy with it, wherever that has got to: the real shot is
-    ///         over, by a hit or by running out.
+    ///         over, by a hit or by running out. Told by the pairing and not by <see cref="IsHiddenHere"/>, which no longer
+    ///         holds for a shot in flight once this player is somebody else.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnShutdown(Entity<KsPredictedSpawnComponent> entity, ref ComponentShutdown args)
     {
         _unpairedServerCopies.Remove(entity.Owner);
-        if (!IsHiddenHere(entity))
-            return;
 
         // Deferred, as this usually runs while a state is applied (see PredictedQueueDelDeferrable).
         var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent>();
@@ -506,7 +505,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     private void OnImpact(KsPredictedSpawnImpactEvent args)
     {
         TryGetEntity(args.Target, out var targetUid);
-        if (args.ToPredictingUser)
+
+        // Sent as to anyone if this player has since become somebody else, but this client still keeps the shot.
+        if (args.ToPredictingUser || IsOwnShot(args.Projectile))
         {
             var showImpact = ClaimServerImpact(args, targetUid, out var shotId);
 
@@ -577,6 +578,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             keptComponent.ServerImpactPlayed = true;
 
         return true;
+    }
+
+    private bool IsOwnShot(NetEntity serverNetEntity)
+    {
+        FindShot(serverNetEntity, out var keptComponent, out var gone);
+        return keptComponent != null || gone != null;
     }
 
     private void FindShot(NetEntity serverNetEntity, out KsKeptPredictedSpawnComponent? keptComponent, out GoneShot? gone)
