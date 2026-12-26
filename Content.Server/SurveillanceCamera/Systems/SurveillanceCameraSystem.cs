@@ -364,7 +364,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
         if (!Resolve(camera, ref component))
             return;
 
-        if (Resolve(player, ref actor))
+        if (Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
             _viewSubscriberSystem.RemoveViewSubscriber(camera, actor.PlayerSession);
 
         component.ActivePvsViewers.Remove(player);

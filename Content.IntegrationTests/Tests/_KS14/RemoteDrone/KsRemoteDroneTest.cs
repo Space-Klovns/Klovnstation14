@@ -1,4 +1,5 @@
 #nullable enable
+using Content.Shared.SurveillanceCamera.Components;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.SurveillanceCamera;
@@ -292,6 +293,27 @@ public sealed class KsRemoteDroneTest : GameTest
         {
             Assert.That(DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _triggerPort), Is.False, "precondition: refused");
             Assert.That(SEntMan.GetComponent<DeviceLinkSourceComponent>(controllerUid).LinkedPorts, Is.Empty);
+        });
+    }
+
+    /// <summary>
+    ///     A pilot who drops out of their body in flight is no error, though they no longer have a session to stop the
+    ///         picture for.
+    /// </summary>
+    [Test]
+    public async Task PilotMayLeaveMidFlight()
+    {
+        var (controllerUid, droneUid, pilotUid) = await SpawnLinkedAsync();
+        await Server.WaitAssertion(() =>
+        {
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, pilotUid);
+            SEntMan.System<SurveillanceCameraMonitorSystem>().AfterOpenUserInterface(controllerUid, pilotUid);
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "precondition: the drone flies");
+            Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Does.Contain(pilotUid), "precondition: watched");
+
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, null);
+            Land(controllerUid);
+            Assert.That(SEntMan.GetComponent<SurveillanceCameraComponent>(droneUid).ActivePvsViewers, Is.Empty, "the camera still counts them as watching");
         });
     }
 
