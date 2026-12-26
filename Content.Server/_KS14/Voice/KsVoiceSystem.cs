@@ -79,7 +79,6 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private EntityQuery<SleepingComponent> _sleepingQuery = default!;
     [Dependency] private EntityQuery<MutedComponent> _mutedQuery = default!;
     [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
-    [Dependency] private EntityQuery<MetaDataComponent> _metaQuery = default!;
 
     private readonly Dictionary<NetUserId, KsVoiceTalkerState> _talkers = [];
     private readonly List<NetUserId> _scratchUsers = [];

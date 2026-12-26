@@ -27,7 +27,7 @@ public sealed partial class KsVoiceSystem
     private void GatherRecipients(ICommonSession speakerSession, EntityUid speakerUid)
     {
         var speakerCoordinates = _transformSystem.GetMapCoordinates(speakerUid);
-        var speakerVisibilityMask = _metaQuery.Comp(speakerUid).VisibilityMask;
+        var speakerVisibilityMask = EntityManager.MetaQuery.Comp(speakerUid).VisibilityMask;
 
         _recipientChannels.Clear();
         _hullRecipients.Clear();
