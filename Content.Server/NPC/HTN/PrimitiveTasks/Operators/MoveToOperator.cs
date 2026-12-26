@@ -175,6 +175,12 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             cancelToken,
             _pathfind.GetFlags(blackboard));
 
+        // KS14 start: as near as a clear line got from here need not be anywhere with one: with a shut door between them, it is
+        //      this side of the door. Then all the way, or not at all. See MoveToOperator.Klovn.ClearEnd.cs
+        if (RequireLosForRangeCheck && path.Result == PathResult.Path && !KsEndsClear(owner, path.Path, targetMapCoords, range))
+            path = await _pathfind.GetPath(owner, xform.Coordinates, targetCoordinates, 0f, cancelToken, _pathfind.GetFlags(blackboard));
+        // KS14 end
+
         if (path.Result != PathResult.Path)
         {
             return (false, null);
