@@ -130,6 +130,25 @@ public sealed class KsOperativeCounterTest : GameTest
             Assert.Ignore("the operatives here do not take cover from what they cannot reach");
 
         var (entManager, gridUid) = await SetUp();
+        var (hostileUid, operativeUid) = await SpawnShutOut(entManager, gridUid);
+
+        const int seconds = 40;
+        var (sightings, inSight, tookCover) = await WatchForCover(entManager, operativeUid, hostileUid, seconds);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
+            Assert.That(tookCover, Is.True, "it should go for cover from a hostile it can do nothing about");
+            Assert.That(inSight, Is.LessThan(seconds / 2), "it should not spend its time in full view of a hostile it can do nothing about");
+            Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
+        });
+    }
+
+    /// <summary>
+    ///     An operative that can neither open nor force what is between it and a hostile that cannot be hurt.
+    /// </summary>
+    private async Task<(EntityUid Hostile, EntityUid Operative)> SpawnShutOut(IEntityManager entManager, EntityUid gridUid)
+    {
         EntityUid hostileUid = default, operativeUid = default;
 
         await Pair.Server.WaitPost(() =>
@@ -151,6 +170,18 @@ public sealed class KsOperativeCounterTest : GameTest
             entManager.System<KsNpcSpeechProbeSystem>().Lines.Clear();
         });
 
+        return (hostileUid, operativeUid);
+    }
+
+    /// <summary>
+    ///     Watches the operative: each time the hostile came into its sight, how many of the seconds it was still in sight
+    ///         at the end of, and whether it ever planned to take cover.
+    /// </summary>
+    private async Task<(HashSet<TimeSpan> Sightings, int InSight, bool TookCover)> WatchForCover(IEntityManager entManager,
+        EntityUid operativeUid,
+        EntityUid hostileUid,
+        int seconds)
+    {
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
         var sightings = new HashSet<TimeSpan>();
         var inSight = 0;
@@ -162,7 +193,6 @@ public sealed class KsOperativeCounterTest : GameTest
             .ToHashSet();
         var tookCover = false;
 
-        const int seconds = 40;
         for (var i = 0; i < seconds; i++)
         {
             // A plan may last only a moment, so far more often than the sightings are counted.
@@ -184,13 +214,7 @@ public sealed class KsOperativeCounterTest : GameTest
             });
         }
 
-        await Pair.Server.WaitAssertion(() =>
-        {
-            Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
-            Assert.That(tookCover, Is.True, "it should go for cover from a hostile it can do nothing about");
-            Assert.That(inSight, Is.LessThan(seconds / 2), "it should not spend its time in full view of a hostile it can do nothing about");
-            Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
-        });
+        return (sightings, inSight, tookCover);
     }
 
     private int CountContactLines(IEntityManager entManager, EntityUid operativeUid)
