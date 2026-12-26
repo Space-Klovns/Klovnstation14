@@ -89,7 +89,10 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             PairServerCopies();
 
         if (firstTimePredicted)
+        {
+            _lastFirstTimeTick = GameTiming.CurTick;
             _goneShots.RemoveAll(gone => GameTiming.CurTime > gone.GoneTime + UnpairedLifetime);
+        }
 
         var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, TransformComponent>();
         while (keptEnumerator.MoveNext(out var keptUid, out var keptComponent, out var transformComponent))
@@ -224,13 +227,13 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Pulls a kept copy towards where its server copy is now, and its velocity towards the server copy's, so a
     ///         shot the server fired differently (lag compensation, a reflection) ends up with the real one over a
-    ///         few frames, instead of flying on apart from it or jumping to it.
+    ///         few frames, instead of flying on apart from it or jumping to it. One that was handed over is left alone,
+    ///         unless it turns out that only this client saw it reflected.
     /// </summary>
     private void FollowServerCopy(Entity<KsKeptPredictedSpawnComponent, TransformComponent> entity)
     {
         var (uid, keptComponent, transformComponent) = entity;
-        if (keptComponent.HandedOver ||
-            keptComponent.ServerCopy is not { } serverUid ||
+        if (keptComponent.ServerCopy is not { } serverUid ||
             !TryGetServerCopyMotion(serverUid, out var serverCoordinates, out var serverVelocity))
             return;
 
@@ -239,6 +242,15 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             return;
 
         var fraction = 1f - MathF.Exp(-(float)GameTiming.TickPeriod.TotalSeconds / CorrectionTime);
+        if (IsHandedOver(uid))
+        {
+            if (!TryTakeBack((uid, keptComponent), serverUid))
+                return;
+
+            // Straight there: what lies between the two, which only this client's was reflected by, is not to be hit again.
+            fraction = 1f;
+        }
+
         var offset = serverCoordinates.Position - keptCoordinates.Position;
         if (offset.LengthSquared() > 1e-8f)
             _transformSystem.SetWorldPosition((uid, transformComponent), keptCoordinates.Position + offset * fraction);

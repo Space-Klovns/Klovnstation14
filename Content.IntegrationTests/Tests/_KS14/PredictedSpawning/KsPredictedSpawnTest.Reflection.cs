@@ -334,4 +334,63 @@ public sealed partial class KsPredictedSpawnTest
                 impacts.Add(uid);
         }
     }
+
+    /// <summary>
+    ///     A shot only the shooter's client sees reflected: the server's flies on, is never released, and stays hidden. Once
+    ///         that is clear the shooter's own bullet joins it, is theirs again, and hits what it hits.
+    /// </summary>
+    [Test]
+    public async Task ShotOnlyTheClientSeesReflectedRejoinsTheServers()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, ReflectionTickBias));
+
+        var gunNetEntity = await PrepareGun();
+        var shooterPosition = Vector2.Zero;
+        var stepLength = 0f;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            stepLength = SEntMan.GetComponent<GunComponent>(SEntMan.GetEntity(gunNetEntity)).ProjectileSpeedModified * TickPeriod;
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(60f * stepLength, 0f), MapData.MapId));
+        });
+        await RunTicks(ReflectionTickBias);
+        await Client.WaitPost(() =>
+            CEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(5f * stepLength, 0f), MapData.MapId)));
+
+        var impacts = new HashSet<EntityUid>();
+        bool wasReflected = false, rejoined = false;
+        var serverHit = false;
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(100f * stepLength, 0f));
+        for (var tick = 0; tick < 120; tick++)
+        {
+            await RunTicks(1);
+            await Server.WaitPost(() => serverHit = tick > 2 * ReflectionTickBias && FindBullets(SEntMan, SPlayer).Count == 0);
+            await Client.WaitAssertion(() =>
+            {
+                CollectImpacts(impacts);
+                if (TryGetKeptCopy() is not { } keptUid)
+                    return;
+
+                var velocity = GetVelocity(CEntMan, keptUid);
+                wasReflected |= velocity.X < 0f;
+                if (rejoined || !wasReflected || velocity.X <= 0f)
+                    return;
+
+                rejoined = true;
+                var transformSystem = CEntMan.System<SharedTransformSystem>();
+                var serverUid = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).ServerCopy!.Value;
+                Assert.That(CEntMan.GetComponent<ProjectileComponent>(keptUid).Shooter, Is.EqualTo(CPlayer), "the bullet that rejoined the server's is not its shooter's");
+                Assert.That(transformSystem.GetWorldRotation(keptUid).EqualsApprox(transformSystem.GetWorldRotation(serverUid)), "it flies backwards");
+            });
+        }
+
+        Assert.That(wasReflected, "precondition: the shooter's own bullet is reflected");
+        Assert.That(serverHit, "precondition: the server's bullet hits the wall");
+        Assert.Multiple(() =>
+        {
+            Assert.That(rejoined, "the shooter's own bullet flew off instead of joining the server's");
+            Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+        });
+    }
 }
