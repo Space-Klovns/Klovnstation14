@@ -6,8 +6,10 @@ using Content.Server.Construction;
 using Content.Shared._KS14.Klovnmed;
 using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared._KS14.Klovnmed.ItemLimb;
+using Content.Shared._KS14.Klovnmed.MeleeDismemberment;
 using Content.Shared.Administration.Systems;
 using Content.Shared.Body;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Inventory;
 using Content.Shared.Inventory.VirtualItem;
@@ -74,7 +76,49 @@ public sealed class KsItemLimbTest : InteractionTest
     size: Small
   - type: Edible
     transferAmount: 1000 # one bite
+
+- type: entity
+  parent: BaseItem
+  id: KsItemLimbTestChopper
+  components:
+  - type: Sharp
+  - type: MeleeWeapon
+    attackRate: 4
+    damage:
+      types:
+        Slash: 20
 ";
+
+    /// <summary>
+    ///     An item can be hacked off like the limb it stands for, though it can't be damaged once it is an item again.
+    /// </summary>
+    [Test]
+    public async Task AnItemLimbCanBeHackedOff()
+    {
+        var patient = await SpawnPatient();
+        await RemoveOrgan(patient, "HandRight");
+        var blade = await Attach(patient, Blade);
+        var chopper = ToServer(await PlaceInHands("KsItemLimbTestChopper"));
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Organ(patient, "HandRight"), Is.EqualTo(blade), "precondition: the blade is the right hand");
+            Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(ToServer(Player), patient, chopper, "HandRight"), "it starts");
+        });
+
+        for (var i = 0; i < 200 && Organ(patient, "HandRight") != null; i++)
+        {
+            await RunTicks(5);
+        }
+
+        await RunTicks(2);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Organ(patient, "HandRight"), Is.Null, "the blade never came off");
+            Assert.That(SEntMan.EntityExists(blade), "the blade is left as an item");
+            Assert.That(SEntMan.HasComponent<DamageableComponent>(blade), Is.False, "an item again, it kept being damageable");
+        });
+    }
 
     [Test]
     public async Task ASmallWeaponIsAHandThatAttacksWithIt()

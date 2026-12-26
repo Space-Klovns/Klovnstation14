@@ -1,9 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
+using Content.Shared._KS14.Damage.SelfHealing;
 using Content.Shared._KS14.InventoryRequiresOrgan;
 using Content.Shared._KS14.Klovnmed.OrganAttachmentOperation;
 using Content.Shared._KS14.Klovnmed.OrganHeldItem;
 using Content.Shared._KS14.Klovnmed.OrganStandsInFor;
 using Content.Shared.Body;
+using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
@@ -235,6 +237,15 @@ public abstract partial class KsSharedItemLimbSystem : EntitySystem
             Dirty(itemUid, standsInForComponent);
         }
 
+        // Takes damage as any organ does. An item that already could keeps its own, and doesn't heal.
+        if (!HasComp<DamageableComponent>(itemUid))
+        {
+            itemLimbComponent.MadeDamageable = true;
+            EnsureComp<InjurableComponent>(itemUid);
+            EnsureComp<DamageableComponent>(itemUid);
+            EnsureComp<KsSelfHealingComponent>(itemUid);
+        }
+
         EnsureComp<KsImproperProstheticComponent>(itemUid);
         return true;
     }
@@ -254,6 +265,13 @@ public abstract partial class KsSharedItemLimbSystem : EntitySystem
     {
         if (_netManager.IsClient || TerminatingOrDeleted(uid))
             return;
+
+        if (_itemLimbQuery.CompOrNull(uid)?.MadeDamageable == true)
+        {
+            RemCompDeferred<KsSelfHealingComponent>(uid);
+            RemCompDeferred<DamageableComponent>(uid);
+            RemCompDeferred<InjurableComponent>(uid);
+        }
 
         RemCompDeferred<KsOrganHeldItemComponent>(uid);
         RemCompDeferred<KsImproperProstheticComponent>(uid);

@@ -5,9 +5,9 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Klovnmed.DismembermentByDamage;
 using Content.Shared._KS14.Klovnmed.MeleeDismemberment;
-using Content.Shared._KS14.Klovnmed.OrganDamage;
 using Content.Shared.Body;
 using Content.Shared.CombatMode;
+using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
@@ -110,6 +110,13 @@ public sealed class KsMeleeDismembermentTest : GameTest
             .MinBy(pair => pair.Value.Threshold).Key;
     }
 
+    private static DamageSpecifier Damage(string type, float amount)
+    {
+        var damage = new DamageSpecifier();
+        damage.DamageDict[type] = FixedPoint2.New(amount);
+        return damage;
+    }
+
     [Test]
     public async Task HacksOffTheChosenPartOnly()
     {
@@ -138,7 +145,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
         var sawPartialDamage = false;
         await RunUntil(() =>
         {
-            sawPartialDamage |= SEntMan.System<KsOrganDamageSystem>().GetDamage(limbUid) > 0f;
+            sawPartialDamage |= SEntMan.System<DamageableSystem>().GetTotalDamage(limbUid) > 0;
             return !Organs(_victimUid).ContainsKey(category);
         });
 
@@ -148,7 +155,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
             Assert.That(Organs(_victimUid), Does.Not.ContainKey(category), "the part is still on");
             Assert.That(Organs(_victimUid), Has.Count.EqualTo(before - 1), "something else came off too");
             Assert.That(SEntMan.EntityExists(limbUid), "the part is left on the ground");
-            Assert.That(SEntMan.System<KsOrganDamageSystem>().GetDamage(limbUid), Is.Zero, "a part that came off keeps no damage");
+            Assert.That(SEntMan.System<DamageableSystem>().GetTotalDamage(limbUid), Is.EqualTo(FixedPoint2.Zero), "a part that came off keeps no damage");
             Assert.That(SEntMan.System<DismembermentByDamageSystem>().GetWeakeningDamage(_victimUid), Is.GreaterThan(0f), "the swings hurt the body too");
             Assert.That(SEntMan.System<SharedCombatModeSystem>().IsInCombatMode(_userUid), Is.False, "it does not take combat mode");
         });
@@ -175,11 +182,9 @@ public sealed class KsMeleeDismembermentTest : GameTest
 
             // Between the fully weakened threshold and the fresh one, less what recovers during the swing.
             var organUid = Organs(_victimUid)[category].Owner;
-            SEntMan.System<KsOrganDamageSystem>().AddDamage(organUid, part.Threshold * (1f + byDamageComponent.MinimumThresholdMultiplier) / 2f);
+            SEntMan.System<DamageableSystem>().ChangeDamage(organUid, Damage("Slash", part.Threshold * (1f + byDamageComponent.MinimumThresholdMultiplier) / 2f), ignoreResistances: true);
 
-            var damage = new Content.Shared.Damage.DamageSpecifier();
-            damage.DamageDict["Heat"] = FixedPoint2.New(byDamageComponent.WeakeningEnd);
-            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, damage, ignoreResistances: true);
+            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, Damage("Heat", byDamageComponent.WeakeningEnd), ignoreResistances: true);
             Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(_userUid, _victimUid, _weaponUid, category), "it starts");
         });
 
@@ -208,6 +213,39 @@ public sealed class KsMeleeDismembermentTest : GameTest
         await Server.WaitAssertion(() =>
             // The blade's own type only, as the airless test map hurts them too.
             Assert.That((float)SEntMan.System<DamageableSystem>().GetAllDamage(_victimUid).DamageDict["Slash"], Is.GreaterThan(hitDamage * 2f), "it swung no faster than a slow weapon"));
+    }
+
+    /// <summary>
+    ///     A part lying about is hurt by an ordinary attack; one on a body isn't by an attack on the body.
+    /// </summary>
+    [Test]
+    public async Task OnlyALoosePartIsHurtByOrdinaryAttacks()
+    {
+        await SetUpFight(_blade);
+        await Pair.RunTicksSync(2 * SGameTiming.TickRate); // a weapon just picked up isn't ready
+
+        EntityUid attachedUid = default;
+        EntityUid looseUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            attachedUid = Organs(_victimUid)[CheapestLimb()].Owner;
+            looseUid = SEntMan.SpawnEntity(SEntMan.GetComponent<MetaDataComponent>(attachedUid).EntityPrototype!.ID, SEntMan.GetComponent<TransformComponent>(_victimUid).Coordinates);
+            Attack(_victimUid);
+        });
+        await Pair.RunTicksSync(2 * SGameTiming.TickRate);
+        await Server.WaitAssertion(() =>
+        {
+            Attack(looseUid);
+            var damageableSystem = SEntMan.System<DamageableSystem>();
+            Assert.That(damageableSystem.GetAllDamage(_victimUid).DamageDict["Slash"], Is.GreaterThan(FixedPoint2.Zero), "precondition: the body was hit");
+            Assert.That(Organs(_victimUid).Values.All(organ => damageableSystem.GetTotalDamage(organ.Owner) == 0), "hitting a body hurt its parts");
+            Assert.That(damageableSystem.GetTotalDamage(looseUid), Is.GreaterThan(FixedPoint2.Zero), "hitting a loose part did nothing to it");
+        });
+
+        void Attack(EntityUid targetUid)
+        {
+            Assert.That(SEntMan.System<SharedMeleeWeaponSystem>().AttemptLightAttack(_userUid, _weaponUid, SEntMan.GetComponent<MeleeWeaponComponent>(_weaponUid), targetUid, ksRequireCombatMode: false), "precondition: it attacks");
+        }
     }
 
     [Test]

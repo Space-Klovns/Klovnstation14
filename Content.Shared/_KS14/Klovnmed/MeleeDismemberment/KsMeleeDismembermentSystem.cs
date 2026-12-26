@@ -1,11 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared._KS14.Klovnmed.DismembermentByDamage;
-using Content.Shared._KS14.Klovnmed.OrganDamage;
+using Content.Shared._KS14.Klovnmed.ItemLimb;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Body;
 using Content.Shared.CombatMode;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Systems;
 using Content.Shared.Database;
 using Content.Shared.DoAfter;
 using Content.Shared.IdentityManagement;
@@ -24,21 +26,23 @@ namespace Content.Shared._KS14.Klovnmed.MeleeDismemberment;
 /// </summary>
 /// <remarks>
 ///     How much is enough falls with the body's damage, as for any other dismemberment by damage
-///         (<see cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>).
+///         (<see cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>). The part's own damage is ordinary damage, so
+///         any it already had counts. Nothing else that hurts a body hurts its parts: that is a balance decision.
 /// </remarks>
 public sealed partial class KsMeleeDismembermentSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private BodyHierarchySystem _bodyHierarchySystem = default!;
+    [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private DismembermentByDamageSystem _dismembermentByDamageSystem = default!;
     [Dependency] private DismembermentSystem _dismembermentSystem = default!;
-    [Dependency] private KsOrganDamageSystem _organDamageSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
     [Dependency] private SharedMeleeWeaponSystem _meleeWeaponSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     [Dependency] private EntityQuery<KsMeleeDismemberableComponent> _dismemberableQuery = default!;
+    [Dependency] private EntityQuery<KsItemLimbComponent> _itemLimbQuery = default!;
     [Dependency] private EntityQuery<MeleeWeaponComponent> _meleeWeaponQuery = default!;
 
     private const float PartThrowSpeed = 5f;
@@ -123,7 +127,7 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
             return;
         }
 
-        var damageBefore = _dismembermentByDamageSystem.GetWeakeningDamage(victimUid);
+        var damageBefore = _damageableSystem.GetAllDamage(victimUid);
 
         // Not by entering combat mode for the swing: that closes the user's open menus, every time.
         if (!_meleeWeaponSystem.AttemptLightAttack(args.User, entity.Owner, meleeWeaponComponent, victimUid, ksRequireCombatMode: false))
@@ -135,8 +139,12 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
             organAfterEntity.Value.Owner != organEntity.Value.Owner)
             return;
 
-        var damageDealt = _dismembermentByDamageSystem.GetWeakeningDamage(victimUid) - damageBefore;
-        var organDamage = _organDamageSystem.AddDamage(organEntity.Value.Owner, damageDealt);
+        // What got through to the body, so its resistances aren't applied again.
+        var organUid = organEntity.Value.Owner;
+        var damageDealt = DamageSpecifier.GetPositive(_damageableSystem.GetAllDamage(victimUid) - damageBefore);
+        _damageableSystem.ChangeDamage(organUid, damageDealt, ignoreResistances: true, interruptsDoAfters: false, origin: args.User, ignoreGlobalModifiers: true);
+
+        var organDamage = _dismembermentByDamageSystem.SumWeakeningDamage(victimUid, _damageableSystem.GetAllDamage(organUid));
 
         if (organDamage < part.Threshold * _dismembermentByDamageSystem.GetThresholdMultiplier(victimUid))
         {
@@ -146,9 +154,11 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
 
         PopupAbout("ks-dismember-finish", args.User, victimUid, part);
 
-        // Or it would come off again at a touch, once reattached.
-        _organDamageSystem.ClearDamage(organEntity.Value.Owner);
-        _dismembermentSystem.DismemberPart(victimUid, organEntity.Value.Owner, throwSpeed: PartThrowSpeed, cause: args.User);
+        // Or it would come off again at a touch, once reattached. Not an item, which this would repair.
+        if (!_itemLimbQuery.HasComp(organUid))
+            _damageableSystem.ClearAllDamage(organUid);
+
+        _dismembermentSystem.DismemberPart(victimUid, organUid, throwSpeed: PartThrowSpeed, cause: args.User);
     }
 
     private bool CanDismember(
