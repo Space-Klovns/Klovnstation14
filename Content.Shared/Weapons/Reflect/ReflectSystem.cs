@@ -34,6 +34,7 @@ public sealed partial class ReflectSystem : EntitySystem
     // <Trauma>
     [Dependency] private IGameTiming _timing = default!;
     // </Trauma>
+    [Dependency] private _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private ItemToggleSystem _toggle = default!;
@@ -109,7 +110,7 @@ public sealed partial class ReflectSystem : EntitySystem
     private bool TryReflectProjectile(Entity<ReflectComponent> reflector, EntityUid user, Entity<ProjectileComponent?> projectile)
     {
         // <Trauma>
-        var seed = SharedRandomExtensions.HashCodeCombine((int)_timing.CurTick.Value, GetNetEntity(reflector).Id);
+        var seed = SharedRandomExtensions.HashCodeCombine(_ksPredictedSpawnSystem.GetReflectionSeed(projectile) ?? /* KS14: added, the shooter's copy and the server's get here on different ticks */ (int)_timing.CurTick.Value, GetNetEntity(reflector).Id);
         var rand = new System.Random(seed);
         // </Trauma>
         if (!TryComp<ReflectiveComponent>(projectile, out var reflective) ||

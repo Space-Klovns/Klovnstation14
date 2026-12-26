@@ -9,6 +9,7 @@ using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Weapons.Ranged.Events;
+using Content.Shared.Weapons.Reflect;
 using Robust.Client.GameObjects;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -34,21 +35,28 @@ namespace Content.IntegrationTests.Tests._KS14.PredictedSpawning;
 ///         and what both the "deleted on the next reset" and the "stepped too fast" bugs come from.
 /// </summary>
 [TestOf(typeof(KsSharedPredictedSpawnSystem))]
-public sealed class KsPredictedSpawnTest : InteractionTest
+public sealed partial class KsPredictedSpawnTest : InteractionTest
 {
     protected override string PlayerPrototype => "MobHuman"; // combat mode and hands, to fire a gun
 
     private const string TestEffect = "KsPredictedSpawnTestEffect";
     private const string TestGun = "KsPredictedSpawnTestGun";
+    private const string TestShotgun = "KsPredictedSpawnTestShotgun";
+    private const string TestPellet = "KsPredictedSpawnTestPellet";
+    private const string TestDart = "KsPredictedSpawnTestDart";
+    private const string TestDartGun = "KsPredictedSpawnTestDartGun";
     private const string TestAutoGun = "KsPredictedSpawnTestAutoGun";
     private const string MobHuman = "MobHuman";
     private const string RealPistol = "WeaponPistolMk58"; // a magazine, a chambered round and an ejected casing
     private const string TestWall = "KsPredictedSpawnTestWall";
+    private const string TestReflector = "KsPredictedSpawnTestReflector";
     private const string TestOverlapper = "KsPredictedSpawnTestOverlapper";
     private const string BulletImpactEffect = "BulletImpactEffect";
 
     private readonly EntProtoId _testEffect = TestEffect;
+    private readonly EntProtoId _testDart = TestDart;
     private readonly EntProtoId _testWall = TestWall;
+    private readonly EntProtoId _testReflector = TestReflector;
     private readonly EntProtoId _testOverlapper = TestOverlapper;
     private static readonly EntProtoId WallSolid = "WallSolid";
     private static readonly EntProtoId BulletPistol = "BulletPistol";
@@ -109,6 +117,60 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     count: 30
 
 - type: entity
+  parent: BulletPistol
+  id: {TestPellet}Spread
+  components:
+  - type: ProjectileSpread
+    proto: BulletPistol
+    count: 3
+    spread: 30
+
+- type: entity
+  parent: BulletPistol
+  id: {TestDart}
+  components:
+  - type: PointLight
+    enabled: true
+  - type: EmbeddableProjectile
+  - type: Projectile
+    deleteOnCollide: false
+    damage:
+      types:
+        Piercing: 1
+
+- type: entity
+  parent: CartridgePistol
+  id: {TestDart}Cartridge
+  components:
+  - type: CartridgeAmmo
+    proto: {TestDart}
+
+- type: entity
+  parent: {TestGun}
+  id: {TestDartGun}
+  components:
+  - type: BasicEntityAmmoProvider
+    proto: {TestDart}Cartridge
+    capacity: 10
+    count: 10
+
+- type: entity
+  parent: CartridgePistol
+  id: {TestPellet}Shell
+  components:
+  - type: CartridgeAmmo
+    proto: {TestPellet}Spread
+
+- type: entity
+  parent: {TestGun}
+  id: {TestShotgun}
+  components:
+  - type: BasicEntityAmmoProvider
+    proto: {TestPellet}Shell
+    capacity: 10
+    count: 10
+
+- type: entity
   id: {TestWall}
   components:
   - type: Physics
@@ -125,6 +187,14 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         mask:
         - FullTileMask
   - type: Damageable
+
+- type: entity
+  parent: {TestWall}
+  id: {TestReflector}
+  components:
+  - type: Reflect
+    reflectProb: 1
+    spread: 0.0001 # as good as straight back; not 0, which NextAngle's min < max debug assert refuses
 
 - type: entity
   id: {TestOverlapper}
@@ -477,9 +547,11 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     ///
     ///     The offsets are where the bullet lies relative to the server's position. Further ahead, the predicted
     ///         player reaches it first, in an ordinary tick, and the hit never lands in the reset.
+    ///
+    ///     One that embeds destroys its contacts too, by going static, whatever becomes of it after.
     /// </summary>
     [Test]
-    public async Task KeptProjectileHitByTheStateReset([Values(-0.3f, -0.15f, 0f)] float offset)
+    public async Task KeptProjectileHitByTheStateReset([Values(-0.3f, -0.15f, 0f)] float offset, [Values] bool embeds)
     {
         // Far enough ahead of the server that the walking player's predicted and server positions are well apart.
         const int tickBias = 8;
@@ -507,7 +579,7 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         await Client.WaitPost(() =>
         {
             var bulletCoordinates = new MapCoordinates(serverPosition.Position + new Vector2(offset, 0f), serverPosition.MapId);
-            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, bulletCoordinates, user: CPlayer);
+            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(embeds ? _testDart : BulletPistol, bulletCoordinates, user: CPlayer);
         });
 
         // A tick at a time, so a failure names the tick it happened on.
@@ -524,7 +596,8 @@ public sealed class KsPredictedSpawnTest : InteractionTest
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.Deleted(keptUid), "the walking player never reached the kept bullet, so this proves nothing");
+            Assert.That(CEntMan.Deleted(keptUid) || CEntMan.TryGetComponent(keptUid, out EmbeddableProjectileComponent? embeddableComponent) && embeddableComponent.EmbeddedIntoUid == CPlayer,
+                "the walking player never reached the kept bullet, so this proves nothing");
         });
     }
 
@@ -598,6 +671,275 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         {
             Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the kept bullet outlived the server's");
         });
+    }
+
+    /// <summary>
+    ///     Makes the player somebody else, as dying or a mind swap does.
+    /// </summary>
+    private async Task ChangeBody(MapCoordinates coordinates)
+    {
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, SEntMan.SpawnEntity(MobHuman, coordinates)));
+        await RunTicks(5);
+    }
+
+    /// <summary>
+    ///     A bullet in flight when its shooter becomes somebody else still ends with the server's.
+    /// </summary>
+    [Test]
+    public async Task KeptBulletDiesWithTheServersCopyAfterChangingBody()
+    {
+        var (keptUid, serverBulletUid) = await FireAlongX(new Vector2(40f, 0f));
+        await ChangeBody(SpaceCoordinates(0f));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept bullet still flies"));
+
+        await Server.WaitPost(() => SEntMan.QueueDeleteEntity(serverBulletUid));
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the kept bullet outlived the server's"));
+    }
+
+    /// <summary>
+    ///     And its hit is shown once: the server tells the player's new body of it as it tells anybody, beside the kept
+    ///         bullet's own.
+    /// </summary>
+    [Test]
+    public async Task ImpactPlaysOnceAfterChangingBody()
+    {
+        var shooterPosition = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(25f, 0f), MapData.MapId));
+        });
+        await RunTicks(5);
+
+        var (keptUid, _) = await FireAlongX(new Vector2(40f, 0f));
+        await ChangeBody(new MapCoordinates(shooterPosition + new Vector2(20f, 5f), MapData.MapId));
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept bullet still flies"));
+
+        var impacts = new HashSet<EntityUid>();
+        for (var tick = 0; tick < 60; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                        impacts.Add(uid);
+                }
+            });
+        }
+
+        Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+    }
+
+    /// <summary>
+    ///     Whether the client shows the server's copy of a shot: its sprite and its light.
+    /// </summary>
+    private (bool Sprite, bool Light) ShownOnClient(EntityUid serverUid)
+    {
+        var clientUid = ToClient(serverUid);
+        return (CEntMan.GetComponent<SpriteComponent>(clientUid).Visible, CEntMan.GetComponent<PointLightComponent>(clientUid).Enabled);
+    }
+
+    private List<EntityUid> KeptBullets()
+    {
+        return FindBullets(CEntMan, CPlayer).Where(uid => CEntMan.HasComponent<KsKeptPredictedSpawnComponent>(uid)).ToList();
+    }
+
+    /// <summary>
+    ///     A projectile that stays where it hits (a flare burning in somebody) is the server's from then on: its shooter sees
+    ///         the server's copy, lit, in place of their own, which would never hear of it being pulled out or burning out.
+    ///         The hit is still shown once.
+    /// </summary>
+    [Test]
+    public async Task ServerCopyThatEmbedsIsShownInPlaceOfTheKeptOne()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
+
+        var shooterPosition = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(6f, 0f), MapData.MapId));
+        });
+
+        var gunNetEntity = await PrepareGun(TestDartGun);
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+
+        var impacts = new HashSet<EntityUid>();
+        var sawKept = false;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                sawKept |= KeptBullets().Count > 0;
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                        impacts.Add(uid);
+                }
+            });
+        }
+
+        var dartUid = EntityUid.Invalid;
+        await Server.WaitAssertion(() =>
+        {
+            dartUid = FindBullets(SEntMan, SPlayer).Single();
+            Assert.That(SEntMan.GetComponent<EmbeddableProjectileComponent>(dartUid).EmbeddedIntoUid, Is.Not.Null, "precondition: the server's dart is stuck in the wall");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(sawKept, "precondition: the shooter's client kept a dart of its own");
+            Assert.Multiple(() =>
+            {
+                Assert.That(ShownOnClient(dartUid), Is.EqualTo((true, true)), "the server's dart, sprite and light, is not shown to its shooter");
+                Assert.That(KeptBullets(), Is.Empty, "the shooter's own dart is still there beside the server's");
+                Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     A shot the server says was reflected, where the shooter's own copy was not, comes back as something they can see.
+    /// </summary>
+    [Test]
+    public async Task ReflectedServerCopyIsShownToItsShooter()
+    {
+        var shooterPosition = Vector2.Zero;
+        var reflectorUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, new MapCoordinates(shooterPosition + new Vector2(12f, 0f), MapData.MapId));
+        });
+        var gunNetEntity = await PrepareGun(TestDartGun);
+
+        // The client has it wrong, without dirtying it, so no state puts it right.
+        await Client.WaitPost(() => CEntMan.GetComponent<ReflectComponent>(ToClient(reflectorUid)).ReflectProb = 0f);
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+
+        var sawReflected = false;
+        var sawShown = false;
+        for (var tick = 0; tick < 60 && !sawShown; tick++)
+        {
+            await RunTicks(1);
+            var reflected = new List<EntityUid>();
+            await Server.WaitPost(() => reflected = FindBullets(SEntMan, reflectorUid));
+            if (reflected.Count == 0)
+                continue;
+
+            sawReflected = true;
+            await Client.WaitPost(() => sawShown = ShownOnClient(reflected.Single()) == (true, true) && KeptBullets().Count == 0);
+        }
+
+        Assert.That(sawReflected, "precondition: the server's shot is reflected");
+        Assert.That(sawShown, "the reflected shot stayed hidden from its shooter");
+    }
+
+    /// <summary>
+    ///     Whether a user's shot is reflected goes by the shot, not by the tick it gets there, which is not the same on the
+    ///         shooter's client and on the server. Once it is released nothing has to agree, and it goes by the tick again: a shot
+    ///         back at the same reflector is not bound to go the same way. What else its hits roll still goes by the shot.
+    /// </summary>
+    [Test]
+    public async Task ReflectionOfAShotDoesNotDependOnTheTick()
+    {
+        EntityUid reflectorUid = default, shotUid = default;
+        await Server.WaitPost(() =>
+        {
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, SpaceCoordinates(0f));
+            SEntMan.GetComponent<ReflectComponent>(reflectorUid).ReflectProb = 0.5f;
+            shotUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(10f), user: SPlayer);
+        });
+
+        async Task<int> CountOutcomes()
+        {
+            var outcomes = new HashSet<bool>();
+            for (var tick = 0; tick < 30; tick++)
+            {
+                await Server.WaitPost(() =>
+                {
+                    var ev = new ProjectileReflectAttemptEvent(shotUid, SEntMan.GetComponent<ProjectileComponent>(shotUid), false);
+                    SEntMan.EventBus.RaiseLocalEvent(reflectorUid, ref ev);
+                    outcomes.Add(ev.Cancelled);
+                });
+                await RunTicks(1);
+            }
+
+            return outcomes.Count;
+        }
+
+        Assert.That(await CountOutcomes(), Is.EqualTo(1), "the same shot at the same reflector is reflected on some ticks and not on others");
+
+        await Server.WaitAssertion(() =>
+        {
+            var spawnSystem = SEntMan.System<KsSharedPredictedSpawnSystem>();
+            var seed = spawnSystem.GetShotSeed(shotUid);
+            spawnSystem.ReleaseToServer(shotUid);
+            Assert.That(seed, Is.Not.Null, "precondition: a user's shot has a seed");
+            Assert.That(spawnSystem.GetShotSeed(shotUid), Is.EqualTo(seed), "a released shot lost its seed, which its user's copy may have rolled a hit from");
+        });
+        Assert.That(await CountOutcomes(), Is.EqualTo(2), "a released shot always goes the same way off the same reflector");
+    }
+
+    /// <summary>
+    ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
+    ///         too, which may have missed what the server's hit. It once flew on until it was given up on. The hit of another
+    ///         shot of that tick (a pellet this client never fired) neither ends it nor takes the place of its own server copy.
+    /// </summary>
+    [Test]
+    public async Task KeptBulletGoesWithAServerCopyThatNeverArrived([Values] bool sameShot)
+    {
+        EntityUid keptUid = default;
+        await Client.WaitPost(() =>
+        {
+            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(_testEffect, SpaceCoordinates(0f), user: CPlayer);
+        });
+        await RunTicks(2);
+
+        // The hit of a shot of the same tick, by a projectile this client was never told of.
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the kept copy is still about"));
+        var keptComponent = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid);
+        var spawnTick = keptComponent.SpawnTick;
+        var shotOrdinal = keptComponent.ShotOrdinal + (sameShot ? 0 : 1);
+        await Server.WaitPost(() =>
+        {
+            var projectileUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            SEntMan.EntityNetManager.SendSystemNetworkMessage(new KsPredictedSpawnImpactEvent
+            {
+                Projectile = SEntMan.GetNetEntity(projectileUid),
+                Target = SEntMan.GetNetEntity(SPlayer),
+                Coordinates = SEntMan.GetNetCoordinates(SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates),
+                Prototype = _testEffect,
+                SpawnTick = spawnTick,
+                ShotOrdinal = shotOrdinal,
+                ToPredictingUser = true,
+            }, ServerSession.Channel);
+            SEntMan.DeleteEntity(projectileUid);
+        });
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.EntityExists(keptUid), Is.EqualTo(!sameShot),
+                sameShot ? "the kept copy outlived the server's, which hit something at once" : "the kept copy went with another shot's hit"));
+        if (sameShot)
+            return;
+
+        // The kept copy's own, late.
+        var serverUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+            serverUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(_testEffect, SpaceCoordinates(0f), user: SPlayer));
+        await RunTicks(5);
+        await Client.WaitAssertion(() =>
+            Assert.That(keptComponent.ServerCopy, Is.EqualTo(ToClient(serverUid)), "after another shot's hit the kept copy was not matched to its own server copy"));
     }
 
     /// <summary>
@@ -882,9 +1224,56 @@ public sealed class KsPredictedSpawnTest : InteractionTest
         });
     }
 
-    private async Task<NetEntity> PrepareGun()
+    /// <summary>
+    ///     What a hit rolls (its blood stains) is seeded by the shot, and each pellet of one shell is a shot of its own: they
+    ///         once shared the tick's seed, and all left the same stains on a body they hit together. The shooter's client
+    ///         and the server have to number the pellets alike.
+    /// </summary>
+    [Test]
+    public async Task PelletsOfOneShellHaveTheirOwnSeedsAlikeOnBothSides()
     {
-        var gunNetEntity = await PlaceInHands(TestGun);
+        // Ahead of the server, so the client's own pellets are seen before anything of the server's steers them.
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
+
+        static List<(int? Seed, Vector2 Direction)> Pellets(IEntityManager entityManager, IEnumerable<EntityUid> pelletUids)
+        {
+            var spawnSystem = entityManager.System<KsSharedPredictedSpawnSystem>();
+            return pelletUids
+                .Select(uid => (spawnSystem.GetShotSeed(uid), entityManager.GetComponent<PhysicsComponent>(uid).LinearVelocity.Normalized()))
+                .ToList();
+        }
+
+        var gunNetEntity = await PrepareGun(TestShotgun);
+        await Shoot(gunNetEntity, SpaceCoordinates(0f).Position);
+
+        List<(int? Seed, Vector2 Direction)> clientPellets = [], serverPellets = [];
+        for (var tick = 0; tick < 30 && serverPellets.Count == 0; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                if (clientPellets.Count == 0)
+                    clientPellets = Pellets(CEntMan, FindBullets(CEntMan, CPlayer).Where(uid => CEntMan.HasComponent<KsKeptPredictedSpawnComponent>(uid)));
+            });
+            await Server.WaitPost(() => serverPellets = Pellets(SEntMan, FindBullets(SEntMan, SPlayer)));
+        }
+
+        Assert.That(serverPellets, Has.Count.GreaterThan(1), "precondition: the server fired several pellets");
+        Assert.That(clientPellets, Has.Count.EqualTo(serverPellets.Count), "precondition: the client fired as many");
+        Assert.That(serverPellets.Select(pellet => pellet.Seed), Is.Unique, "pellets of one shell share a seed");
+
+        foreach (var (seed, direction) in clientPellets)
+        {
+            var serverDirections = serverPellets.Where(pellet => pellet.Seed == seed).Select(pellet => pellet.Direction).ToList();
+            Assert.That(serverDirections, Has.Count.EqualTo(1), "a pellet's seed is not the same on the client and the server");
+            Assert.That((serverDirections[0] - direction).Length(), Is.LessThan(0.01f), "the client and the server number the pellets differently");
+        }
+    }
+
+    private async Task<NetEntity> PrepareGun(string gun = TestGun)
+    {
+        var gunNetEntity = await PlaceInHands(gun);
         await SetCombatMode(true);
         await RunSeconds(2f); // the pickup cooldown
         return gunNetEntity;

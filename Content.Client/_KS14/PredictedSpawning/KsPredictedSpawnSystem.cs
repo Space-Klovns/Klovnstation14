@@ -1,15 +1,11 @@
 using System.Numerics;
-using Content.Shared._KS14.Impacts;
 using Content.Shared._KS14.PredictedSpawning;
-using Content.Shared.Projectiles;
-using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Client.GameObjects;
 using Robust.Client.Physics;
 using Robust.Client.Player;
 using Robust.Client.Timing;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
-using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 
@@ -24,11 +20,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsKeptPredictedSpawnComponent> _keptQuery = default!;
+    [Dependency] private EntityQuery<KsHiddenServerCopyComponent> _hiddenQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
-    [Dependency] private SharedGunSystem _gunSystem = default!;
-    [Dependency] private KsImpactSurfaceSystem _impactSurfaceSystem = default!;
-    [Dependency] private Content.Shared._KS14.Damage.Pending.KsPendingDamageSystem _pendingDamageSystem = default!;
 
     /// <summary>
     ///     How far, in metres, a server copy may be from a kept copy for the two to be matched as one spawn.
@@ -58,12 +52,6 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     private readonly List<(int Rank, float Distance, EntityUid ServerUid, EntityUid? KeptUid, GoneShot? Gone)> _pairCandidates = new();
 
     /// <summary>
-    ///     How far apart, in metres, a server hit and a hit the kept copy already played may be and still be shown
-    ///         once: the same wall, or the grille and window on one tile, rather than a wall only this client has.
-    /// </summary>
-    private const float SameImpactDistance = 1f;
-
-    /// <summary>
     ///     Kept copies already gone, by a hit or otherwise, kept for as long as their server copy can still be on its
     ///         way: that server copy is matched to them and not to the next shot's live copy, and its impact to theirs.
     ///         Not per-entity state, since the entity they describe no longer exists. Pruned in <see cref="Update"/>.
@@ -75,6 +63,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         public int ShotId;
         public string? Prototype;
         public GameTick SpawnTick;
+        public int ShotOrdinal;
         public MapCoordinates Coordinates;
         public TimeSpan GoneTime;
         public EntityUid? ServerCopy;
@@ -100,7 +89,10 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             PairServerCopies();
 
         if (firstTimePredicted)
+        {
+            _lastFirstTimeTick = GameTiming.CurTick;
             _goneShots.RemoveAll(gone => GameTiming.CurTime > gone.GoneTime + UnpairedLifetime);
+        }
 
         var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, TransformComponent>();
         while (keptEnumerator.MoveNext(out var keptUid, out var keptComponent, out var transformComponent))
@@ -140,7 +132,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Matches each newly arrived server copy to this client's copy of the same shot. The two were spawned on the
     ///         same tick, the input's, so a copy of the same prototype and spawn tick is the one; when several share
-    ///         it (a shotgun's pellets), the nearest to where the server copy is now. A copy already gone (it hit
+    ///         it (a shotgun's pellets), the one counted the same (<see cref="KsPredictedSpawnComponent.ShotOrdinal"/>),
+    ///         or failing that the nearest to where the server copy is now. A copy already gone (it hit
     ///         before its server copy arrived) still takes its own server copy. Otherwise that server copy would be
     ///         matched to the next shot's live copy, and delete it when it hit.
     ///
@@ -155,6 +148,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             if (!TryGetServerCopyMotion(serverUid, out var serverCoordinates, out _) ||
                 !TryComp(serverUid, out KsPredictedSpawnComponent? serverComponent))
                 continue;
+
+            var serverOrdinal = serverComponent.ShotOrdinal;
+            int SameTickRank(int shotOrdinal) => shotOrdinal == serverOrdinal ? 0 : 1;
 
             var serverPrototype = MetaData(serverUid).EntityPrototype;
             var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
@@ -172,9 +168,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
                 var distance = Vector2.Distance(keptCoordinates.Position, serverCoordinates.Position);
                 if (keptComponent.SpawnTick == serverComponent.SpawnTick)
-                    _pairCandidates.Add((0, distance, serverUid, keptUid, null));
+                    _pairCandidates.Add((SameTickRank(keptComponent.ShotOrdinal), distance, serverUid, keptUid, null));
                 else if (keptComponent.SpawnTick < serverComponent.SpawnTick && distance <= MaxPairDistance)
-                    _pairCandidates.Add((1, distance, serverUid, keptUid, null));
+                    _pairCandidates.Add((2, distance, serverUid, keptUid, null));
             }
 
             foreach (var gone in _goneShots)
@@ -184,7 +180,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
                     gone.Prototype != serverPrototype?.ID)
                     continue;
 
-                _pairCandidates.Add((0, DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
+                _pairCandidates.Add((SameTickRank(gone.ShotOrdinal), DistanceOrMax(gone.Coordinates, serverCoordinates), serverUid, null, gone));
             }
         }
 
@@ -204,6 +200,10 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
                 keptComponent.ServerCopy = serverUid;
                 keptComponent.ServerCopyNetEntity = GetNetEntity(serverUid);
+
+                // Released before it was matched.
+                if (CompOrNull<KsPredictedSpawnComponent>(serverUid) is { Released: true })
+                    keptComponent.DeletionDeferred = true;
             }
             else if (gone is { ServerCopyNetEntity: null })
             {
@@ -227,7 +227,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Pulls a kept copy towards where its server copy is now, and its velocity towards the server copy's, so a
     ///         shot the server fired differently (lag compensation, a reflection) ends up with the real one over a
-    ///         few frames, instead of flying on apart from it or jumping to it.
+    ///         few frames, instead of flying on apart from it or jumping to it. One that was handed over is left alone,
+    ///         unless it turns out that only this client saw it reflected.
     /// </summary>
     private void FollowServerCopy(Entity<KsKeptPredictedSpawnComponent, TransformComponent> entity)
     {
@@ -241,6 +242,15 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             return;
 
         var fraction = 1f - MathF.Exp(-(float)GameTiming.TickPeriod.TotalSeconds / CorrectionTime);
+        if (IsHandedOver(uid))
+        {
+            if (!TryTakeBack((uid, keptComponent), serverUid))
+                return;
+
+            // Straight there: what lies between the two, which only this client's was reflected by, is not to be hit again.
+            fraction = 1f;
+        }
+
         var offset = serverCoordinates.Position - keptCoordinates.Position;
         if (offset.LengthSquared() > 1e-8f)
             _transformSystem.SetWorldPosition((uid, transformComponent), keptCoordinates.Position + offset * fraction);
@@ -345,7 +355,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
     public override int? GetKeptShotId(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? keptComponent.ShotId : null;
 
-    public override int? GetShotSeed(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? (int)keptComponent.SpawnTick.Value : base.GetShotSeed(uid);
+    public override int? GetShotSeed(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) ? MakeShotSeed(keptComponent.SpawnTick, keptComponent.ShotOrdinal) : base.GetShotSeed(uid);
 
     /// <summary>
     ///     The last id given to a shot this client keeps a copy of (<see cref="KsKeptPredictedSpawnComponent.ShotId"/>).
@@ -385,6 +395,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         var keptComponent = EnsureComp<KsKeptPredictedSpawnComponent>(uid);
         keptComponent.SpawnTime = GameTiming.CurTime;
         keptComponent.SpawnTick = GameTiming.CurTick;
+        keptComponent.ShotOrdinal = TakeShotOrdinal(user);
         keptComponent.ShotId = ++_lastShotId;
         EnsureComp<KsPredictedSpawnComponent>(uid);
         PhysicsSystem.UpdateIsPredicted(uid);
@@ -393,22 +404,28 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Whether this is the server's copy of a spawn this client keeps a copy of itself.
     /// </summary>
-    private bool IsHiddenHere(Entity<KsPredictedSpawnComponent> entity)
+    private bool IsOwnServerCopy(Entity<KsPredictedSpawnComponent> entity)
     {
         return entity.Comp.PredictingUser is { } predictingUser &&
                predictingUser == _playerManager.LocalEntity &&
                !IsClientSide(entity.Owner);
     }
 
+    /// <summary>
+    ///     Whether it is, and this client's own copy is the one to show.
+    /// </summary>
+    private bool IsHiddenHere(Entity<KsPredictedSpawnComponent> entity)
+    {
+        return !entity.Comp.Released && IsOwnServerCopy(entity);
+    }
+
     [SubscribeLocalEvent]
     private void OnUpdateIsPredicted(Entity<KsPredictedSpawnComponent> entity, ref UpdateIsPredictedEvent args)
     {
-        // Not the server's copy of another user's spawn. Predicted, it would run this client's whole lead ahead of
-        //      its last state, so another player's shot would appear that far out from where it was fired (#410);
-        //      left alone, it is interpolated like any other networked entity.
-        if (entity.Comp.PredictingUser is not { } predictingUser ||
-            predictingUser == _playerManager.LocalEntity ||
-            IsClientSide(entity.Owner))
+        // Not the server's copy of a user's spawn. Predicted, it would run this client's whole lead ahead of its last
+        //      state, so another player's shot would appear that far out from where it was fired (#410); left alone, it
+        //      is interpolated like any other networked entity, as this player's own is once it is released.
+        if (entity.Comp.PredictingUser == null || IsClientSide(entity.Owner))
             args.IsPredicted = true;
 
         // A kept copy steps on first-time-predicted ticks only; the hidden server copy never steps here.
@@ -426,28 +443,21 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         PhysicsSystem.UpdateIsPredicted(entity.Owner);
         RefreshHidden(entity);
 
-        if (IsHiddenHere(entity))
+        if (IsOwnServerCopy(entity))
             _unpairedServerCopies.Add(entity.Owner);
     }
 
     /// <summary>
     ///     A server copy the server deleted takes its kept copy with it, wherever that has got to: the real shot is
-    ///         over, by a hit or by running out.
+    ///         over, by a hit or by running out. Told by the pairing and not by <see cref="IsHiddenHere"/>, which no longer
+    ///         holds for a shot in flight once this player is somebody else.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnShutdown(Entity<KsPredictedSpawnComponent> entity, ref ComponentShutdown args)
     {
         _unpairedServerCopies.Remove(entity.Owner);
-        if (!IsHiddenHere(entity))
-            return;
 
-        // Deferred, as this usually runs while a state is applied (see PredictedQueueDelDeferrable).
-        var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent>();
-        while (keptEnumerator.MoveNext(out var keptComponent))
-        {
-            if (keptComponent.ServerCopy == entity.Owner)
-                keptComponent.DeletionDeferred = true;
-        }
+        DeleteKeptCopyOf(entity.Owner);
     }
 
     /// <summary>
@@ -462,221 +472,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             ShotId = entity.Comp.ShotId,
             Prototype = MetaData(entity.Owner).EntityPrototype?.ID,
             SpawnTick = entity.Comp.SpawnTick,
+            ShotOrdinal = entity.Comp.ShotOrdinal,
             Coordinates = _transformSystem.GetMapCoordinates(entity.Owner),
             GoneTime = GameTiming.CurTime,
             ServerCopy = entity.Comp.ServerCopy,
             ServerCopyNetEntity = entity.Comp.ServerCopyNetEntity,
             PlayedImpacts = entity.Comp.PlayedImpacts,
         });
-    }
-
-    /// <summary>
-    ///     A kept copy plays each of its hits at once, unless the server's copy of the same shot played the shot's
-    ///         impact before this one hit anything.
-    /// </summary>
-    public override bool ClaimImpact(EntityUid projectile, EntityUid target)
-    {
-        if (!_keptQuery.TryComp(projectile, out var keptComponent))
-            return true;
-
-        if (keptComponent.ServerImpactPlayed)
-            return false;
-
-        keptComponent.PlayedImpacts.Add((target, _transformSystem.GetMapCoordinates(projectile)));
-        return true;
-    }
-
-    /// <summary>
-    ///     The server's copy of a projectile hit something. Unless it is this player's own, nothing here predicted that
-    ///         hit, and this is its impact.
-    ///
-    ///     For this player's own, the shot is found by its server copy, or by its spawn tick when that copy never
-    ///         arrived. If its kept copy already played this hit (the same target, or close by), nothing plays. If the
-    ///         kept copy has not hit anything yet, this plays and the kept copy plays none. A hit the kept copy never
-    ///         made (the wall behind one only this client has) plays as well.
-    /// </summary>
-    [SubscribeNetworkEvent]
-    private void OnImpact(KsPredictedSpawnImpactEvent args)
-    {
-        TryGetEntity(args.Target, out var targetUid);
-        if (args.ToPredictingUser)
-        {
-            var showImpact = ClaimServerImpact(args, targetUid, out var shotId);
-
-            // The server's hit of this shot has been dealt: the state of its tick, applied before this was handed over,
-            //      has its damage in it. What the kept copy's hit showed as pending for it no longer is.
-            if (shotId != null && targetUid != null)
-                _pendingDamageSystem.Resolve(targetUid.Value, shotId.Value);
-
-            if (!showImpact)
-                return;
-        }
-
-        // No sparks on flesh, which sprays blood instead.
-        if (args.ImpactEffect is { } impactEffect && (targetUid == null || _impactSurfaceSystem.ShowsProjectileImpactEffect(targetUid.Value)))
-            RaiseLocalEvent(new ImpactEffectEvent(impactEffect, args.Coordinates));
-
-        if (targetUid != null && !TerminatingOrDeleted(targetUid.Value))
-        {
-            // Armour that soaked the hit plays its own sound instead of the hit's.
-            if (!_impactSurfaceSystem.PlayImpact(targetUid.Value, GetCoordinates(args.Coordinates), args.Direction, args.RawDamage, args.Damage))
-                _gunSystem.PlayImpactSound(targetUid.Value, args.Damage, args.SoundHit, args.ForceSound);
-        }
-    }
-
-    /// <summary>
-    ///     Whether the server's hit on this player's own shot still has to be shown here. If it is shown before the
-    ///         shot's kept copy hit anything, the kept copy is muted.
-    /// </summary>
-    /// <param name="shotId">This client's id for the shot the hit is of, if it is one this client kept a copy of.</param>
-    private bool ClaimServerImpact(KsPredictedSpawnImpactEvent args, EntityUid? targetUid, out int? shotId)
-    {
-        shotId = null;
-
-        // A server copy that arrived since the last tick is matched first.
-        if (_unpairedServerCopies.Count > 0)
-            PairServerCopies();
-
-        var impactCoordinates = _transformSystem.ToMapCoordinates(GetCoordinates(args.Coordinates));
-
-        KsKeptPredictedSpawnComponent? keptComponent = null;
-        GoneShot? gone = null;
-        FindShot(args.Projectile, out keptComponent, out gone);
-
-        // Never reached this client (spawned and spent within a tick): the unmatched shot of the same tick, if any.
-        if (keptComponent == null && gone == null)
-            FindShotBySpawnTick(args, impactCoordinates, out keptComponent, out gone);
-
-        shotId = keptComponent?.ShotId ?? gone?.ShotId;
-
-        var playedImpacts = keptComponent?.PlayedImpacts ?? gone?.PlayedImpacts;
-        if (playedImpacts == null)
-            return true;
-
-        foreach (var (playedTarget, playedCoordinates) in playedImpacts)
-        {
-            if (playedTarget == targetUid || DistanceOrMax(playedCoordinates, impactCoordinates) <= SameImpactDistance)
-                return false;
-        }
-
-        if (keptComponent != null && playedImpacts.Count == 0)
-            keptComponent.ServerImpactPlayed = true;
-
-        return true;
-    }
-
-    private void FindShot(NetEntity serverNetEntity, out KsKeptPredictedSpawnComponent? keptComponent, out GoneShot? gone)
-    {
-        keptComponent = null;
-        gone = null;
-
-        var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent>();
-        while (keptEnumerator.MoveNext(out var candidateComponent))
-        {
-            if (candidateComponent.ServerCopyNetEntity != serverNetEntity)
-                continue;
-
-            keptComponent = candidateComponent;
-            return;
-        }
-
-        foreach (var candidate in _goneShots)
-        {
-            if (candidate.ServerCopyNetEntity != serverNetEntity)
-                continue;
-
-            gone = candidate;
-            return;
-        }
-    }
-
-    /// <summary>
-    ///     The nearest unmatched shot, live or gone, of the prototype and spawn tick in <paramref name="args"/>. It is
-    ///         marked as matched, since its server copy is never coming.
-    /// </summary>
-    private void FindShotBySpawnTick(
-        KsPredictedSpawnImpactEvent args,
-        MapCoordinates impactCoordinates,
-        out KsKeptPredictedSpawnComponent? keptComponent,
-        out GoneShot? gone)
-    {
-        keptComponent = null;
-        gone = null;
-        var bestDistance = float.PositiveInfinity;
-
-        var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent, MetaDataComponent>();
-        while (keptEnumerator.MoveNext(out var keptUid, out var candidateComponent, out var metaDataComponent))
-        {
-            if (candidateComponent.ServerCopy != null ||
-                candidateComponent.ServerCopyNetEntity != null ||
-                candidateComponent.SpawnTick != args.SpawnTick ||
-                metaDataComponent.EntityPrototype?.ID != args.Prototype)
-                continue;
-
-            var distance = DistanceOrMax(_transformSystem.GetMapCoordinates(keptUid), impactCoordinates);
-            if (distance >= bestDistance)
-                continue;
-
-            bestDistance = distance;
-            keptComponent = candidateComponent;
-        }
-
-        foreach (var candidate in _goneShots)
-        {
-            if (candidate.ServerCopyNetEntity != null ||
-                candidate.SpawnTick != args.SpawnTick ||
-                candidate.Prototype != args.Prototype)
-                continue;
-
-            var distance = DistanceOrMax(candidate.Coordinates, impactCoordinates);
-            if (distance >= bestDistance)
-                continue;
-
-            bestDistance = distance;
-            keptComponent = null;
-            gone = candidate;
-        }
-
-        // Either way it is now this server copy's shot, so another impact of the same tick and prototype (a shotgun's
-        //      next pellet) takes a different one.
-        if (gone != null)
-            gone.ServerCopyNetEntity = args.Projectile;
-        else if (keptComponent != null)
-            keptComponent.ServerCopyNetEntity = args.Projectile;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnAfterAutoHandleState(Entity<KsPredictedSpawnComponent> entity, ref AfterAutoHandleStateEvent args)
-    {
-        if (entity.Comp.LifeStage < ComponentLifeStage.Running)
-            return; // a new entity's; OnStartup handles it
-
-        RefreshHidden(entity);
-    }
-
-    /// <summary>
-    ///     The hidden copy must not take part in anything here either: its predicted hit, impact effect or fly-by
-    ///         would play next to the kept copy's.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnPreventCollide(Entity<KsPredictedSpawnComponent> entity, ref PreventCollideEvent args)
-    {
-        if (IsHiddenHere(entity))
-            args.Cancelled = true;
-    }
-
-    private void RefreshHidden(Entity<KsPredictedSpawnComponent> entity)
-    {
-        if (!IsHiddenHere(entity))
-            return;
-
-        if (_spriteQuery.TryComp(entity.Owner, out var spriteComponent))
-            _spriteSystem.SetVisible((entity.Owner, spriteComponent), false);
-
-        // Done outside prediction (state application), so the reset does not restore it; it stays off until the
-        //      server next changes the light, which a projectile's does not.
-        _pointLightSystem.SetEnabled(entity.Owner, false);
-
-        PhysicsSystem.UpdateIsPredicted(entity.Owner);
     }
 }

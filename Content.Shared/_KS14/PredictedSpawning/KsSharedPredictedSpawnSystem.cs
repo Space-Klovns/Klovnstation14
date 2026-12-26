@@ -1,7 +1,9 @@
 using System.Numerics;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Damage;
 using Content.Shared.Projectiles;
+using Content.Shared.Random.Helpers;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
@@ -69,6 +71,13 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         entity that already existed (an arrow taken from a quiver, say) has no client-side copy to keep.
     /// </summary>
     private readonly HashSet<EntityUid> _scopeSpawns = new();
+
+    /// <summary>
+    ///     How many user-mode spawns each user has had on <see cref="_shotCountTick"/>, for <see cref="TakeShotOrdinal"/>.
+    /// </summary>
+    private readonly Dictionary<EntityUid, int> _shotCounts = new();
+
+    private GameTick _shotCountTick;
 
     public override void Initialize()
     {
@@ -150,15 +159,53 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     public virtual int? GetKeptShotId(EntityUid uid) => null;
 
     /// <summary>
-    ///     A number the server's copy of a user's shot and that user's kept copy of it share: the tick it was spawned on.
-    ///         Seeds what both roll for the shot's hit (its blood stains), which lands on a different tick on each. Null
-    ///         for a shot no client keeps a copy of, which nothing has to agree with.
+    ///     A number the server's copy of a user's shot and that user's kept copy of it share, and no other shot of its tick:
+    ///         made from the tick it was spawned on, and which of that tick's it is. Seeds what both roll
+    ///         for the shot's hits (its blood stains, the loot of a rock it gathers), which land on different ticks on each.
+    ///         Null for a shot no client keeps a copy of. Still the same once it is released: the kept copy may have rolled
+    ///         its hits before it heard.
     /// </summary>
+    /// <seealso cref="GetReflectionSeed"/>
     public virtual int? GetShotSeed(EntityUid uid)
     {
-        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent.PredictingUser != null
-            ? (int)predictedSpawnComponent.SpawnTick.Value
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent is { PredictingUser: not null }
+            ? MakeShotSeed(predictedSpawnComponent.SpawnTick, predictedSpawnComponent.ShotOrdinal)
             : null;
+    }
+
+    /// <summary>
+    ///     <see cref="GetShotSeed"/> for whether, and which way, the shot is reflected. Null once it is released, as a
+    ///         reflection releases it: nothing has to agree with the rolls after that, and the same seed would turn it
+    ///         away from the same reflector the same way every time it came back.
+    /// </summary>
+    public int? GetReflectionSeed(EntityUid uid)
+    {
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && !predictedSpawnComponent.Released
+            ? GetShotSeed(uid)
+            : null;
+    }
+
+    protected static int MakeShotSeed(GameTick spawnTick, int shotOrdinal)
+    {
+        return SharedRandomExtensions.HashCodeCombine((int)spawnTick.Value, shotOrdinal);
+    }
+
+    /// <summary>
+    ///     The next <see cref="KsPredictedSpawnComponent.ShotOrdinal"/> of <paramref name="user"/>'s for this tick. Call it
+    ///         once for each user-mode spawn: the server and the user's client run the same code for the same input, so
+    ///         they count alike.
+    /// </summary>
+    protected int TakeShotOrdinal(EntityUid user)
+    {
+        if (_shotCountTick != GameTiming.CurTick)
+        {
+            _shotCountTick = GameTiming.CurTick;
+            _shotCounts.Clear();
+        }
+
+        var shotOrdinal = _shotCounts.GetValueOrDefault(user);
+        _shotCounts[user] = shotOrdinal + 1;
+        return shotOrdinal;
     }
 
     /// <summary>
@@ -181,6 +228,37 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         <see cref="KsPredictedSpawnImpactEvent"/>), so the shooter sees each hit once.
     /// </summary>
     public virtual bool ClaimImpact(EntityUid projectile, EntityUid target) => true;
+
+    /// <summary>
+    ///     Hands a user-mode spawn over to the server's copy: its user's client shows that one from then on, as everyone
+    ///         else's does, and deletes its own. For when what becomes of it is the server's to say (it stays where it
+    ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else.
+    ///
+    ///     On that client, where it can be predicted first, the kept copy hits nothing more (<see cref="IsHandedOver"/>),
+    ///         and is only there to be seen until the server's takes its place.
+    /// </summary>
+    public virtual void ReleaseToServer(EntityUid uid)
+    {
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> is this client's kept copy of a shot it has left to the server's
+    ///         (<see cref="ReleaseToServer"/>), and so hits nothing. Never true on the server.
+    /// </summary>
+    /// <remarks>
+    ///     Asked where a hit is dealt, and not only of new contacts: those it already has, and hits put off to the next
+    ///         update, are not filtered again.
+    /// </remarks>
+    public virtual bool IsHandedOver(EntityUid uid) => false;
+
+    /// <summary>
+    ///     A reflected shot can be on its way back to its shooter, whose own copy may have hit the reflector instead.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileReflected(Entity<KsPredictedSpawnComponent> entity, ref KsProjectileReflectedEvent args)
+    {
+        ReleaseToServer(entity.Owner);
+    }
 
     /// <summary>
     ///     Called when a projectile hits something. On the server, sends the hit's impact to every client that did not
@@ -240,12 +318,22 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Marks the server's copy, so the user's client shows it again.
+    /// </summary>
+    protected void SetReleased(Entity<KsPredictedSpawnComponent> entity)
+    {
+        entity.Comp.Released = true;
+        Dirty(entity);
+    }
+
+    /// <summary>
     ///     Marks the server's copy, so the user's client hides it.
     /// </summary>
     protected void SetPredictingUser(Entity<KsPredictedSpawnComponent> entity, EntityUid user)
     {
         entity.Comp.PredictingUser = user;
         entity.Comp.SpawnTick = GameTiming.CurTick;
+        entity.Comp.ShotOrdinal = TakeShotOrdinal(user);
         Dirty(entity);
     }
 

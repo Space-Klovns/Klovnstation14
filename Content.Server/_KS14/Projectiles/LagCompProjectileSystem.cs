@@ -95,6 +95,9 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         var projectileUid = args.Projectile;
         var shooterUid = args.User;
 
+        // The lag of whoever shot it before (an arrow is shot again and again) is not this shot's.
+        RemComp<LagCompensatingProjectileComponent>(projectileUid);
+
         // A mech shoots as itself, and is piloted by the player whose shot it is.
         if (_gunSystem.KsGetPredictingUser(shooterUid) is not { } predictingUid ||
             !_lagCompensationQuery.HasComp(predictingUid))
@@ -428,6 +431,16 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
 
         if (projectile.Comp.IgnoredRealTargets.Contains(args.OtherEntity))
             args.Cancelled = true;
+    }
+
+    /// <summary>
+    ///     A reflected round is no longer its shooter's: nobody saw the world late for it, so it hits what is there now, and
+    ///         not the ghosts left on its way.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileReflected(Entity<LagCompensatingProjectileComponent> projectile, ref KsProjectileReflectedEvent args)
+    {
+        RemComp(projectile.Owner, projectile.Comp);
     }
 
     [SubscribeLocalEvent]

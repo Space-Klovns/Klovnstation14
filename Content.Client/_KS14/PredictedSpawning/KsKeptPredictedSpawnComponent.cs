@@ -77,6 +77,10 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     [ViewVariables]
     public GameTick SpawnTick;
 
+    /// <inheritdoc cref="KsPredictedSpawnComponent.ShotOrdinal"/>
+    [ViewVariables]
+    public int ShotOrdinal;
+
     /// <summary>
     ///     This client's id for the shot, which outlives this copy: the server's hits of the shot arrive after it is
     ///         gone, and what this copy predicted of them (pending damage) is found by it.
@@ -95,4 +99,13 @@ public sealed partial class KsKeptPredictedSpawnComponent : Component
     /// </summary>
     [ViewVariables]
     public bool ServerImpactPlayed;
+
+    /// <summary>
+    ///     The tick this copy was left to the server's on (it was reflected), if it was. It flies on only until the server's
+    ///         copy, once released, takes its place: it hits nothing, and is not steered towards a server copy that has yet to
+    ///         get as far. Null again if the server's copy gets well past that point without being released.
+    /// </summary>
+    /// <seealso cref="KsPredictedSpawnSystem.ReleaseToServer"/>
+    [ViewVariables]
+    public GameTick? HandedOverTick;
 }

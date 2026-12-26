@@ -338,7 +338,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     /// <summary>
     ///     Whether this is the server's copy of something this client already shows its own copy of, so its
     ///         particles would double the local ones: a spawn this client's player made and keeps a copy of
-    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), or a predicted effect (<see cref="SpawnPredictedEffect"/>).
+    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), until it is released, or a predicted effect (<see cref="SpawnPredictedEffect"/>).
     /// </summary>
     public bool IsHiddenHere(EntityUid uid)
     {
@@ -349,6 +349,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     {
         return emitterComponent.SupersededByPrediction ||
                (_predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
+                !predictedSpawnComponent.Released &&
                 predictedSpawnComponent.PredictingUser is { } predictingUser &&
                 predictingUser == _playerManager.LocalEntity &&
                 !IsClientSide(uid));

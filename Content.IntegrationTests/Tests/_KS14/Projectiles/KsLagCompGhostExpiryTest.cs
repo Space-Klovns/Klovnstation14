@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Projectiles;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
@@ -30,6 +31,7 @@ public sealed class KsLagCompGhostExpiryTest : GameTest
     private readonly EntProtoId _target = "KsLagCompGhostExpiryTestTarget";
     private readonly EntProtoId _round = "KsLagCompGhostExpiryTestRound";
     private readonly EntProtoId _dart = "KsLagCompGhostExpiryTestDart";
+    private readonly EntProtoId _reflector = "KsLagCompGhostExpiryTestReflector";
     private readonly EntProtoId _shooter = "KsLagCompGhostExpiryTestShooter";
 
     [TestPrototypes]
@@ -75,6 +77,14 @@ public sealed class KsLagCompGhostExpiryTest : GameTest
         - MobMask
   - type: Damageable
   - type: Injurable
+
+- type: entity
+  parent: KsLagCompGhostExpiryTestTarget
+  id: KsLagCompGhostExpiryTestReflector
+  components:
+  - type: Reflect
+    reflectProb: 1
+    spread: 0.0001 # as good as straight back; not 0, which NextAngle's min < max debug assert refuses
 ";
 
     [Test]
@@ -170,6 +180,73 @@ public sealed class KsLagCompGhostExpiryTest : GameTest
             var distance = (transformSystem.GetWorldPosition(dartUid) - transformSystem.GetWorldPosition(targetUid)).Length();
             Assert.That(distance, Is.LessThan(Reach(targetUid, "fix1") + Reach(dartUid, SharedProjectileSystem.ProjectileFixture) + 0.05f),
                 "the dart is stuck in the air where the target was, not in the target");
+        });
+    }
+
+    private TimeSpan ShotLag(EntityUid projectileUid)
+    {
+        var ev = new KsGetShotLagEvent();
+        SEntMan.EventBus.RaiseLocalEvent(projectileUid, ref ev);
+        return ev.Lag;
+    }
+
+    /// <summary>
+    ///     The same dart shot again, by one with no lag, is judged by their view, not by the lag of whoever shot it first.
+    /// </summary>
+    [Test]
+    public async Task ProjectileShotAgainForgetsTheFirstShootersLag()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var shooterUid = SEntMan.Spawn(_shooter, new MapCoordinates(new Vector2(20f, 20f), testMap.MapId));
+            var dartUid = SEntMan.Spawn(_dart, new MapCoordinates(Vector2.Zero, testMap.MapId));
+            var gunSystem = SEntMan.System<SharedGunSystem>();
+            gunSystem.ShootProjectile(dartUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: shooterUid, speed: 10f);
+            SEntMan.System<LagCompProjectileSystem>().CompensateProjectile(dartUid, shooterUid, TimeSpan.FromMilliseconds(200));
+            Assert.That(ShotLag(dartUid), Is.GreaterThan(TimeSpan.Zero), "precondition: the first shot is a lagging one");
+
+            gunSystem.ShootProjectile(dartUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: shooterUid, speed: 10f);
+            Assert.That(ShotLag(dartUid), Is.EqualTo(TimeSpan.Zero), "the second shot still has the first shooter's lag");
+        });
+    }
+
+    /// <summary>
+    ///     A reflected round is the reflector's from there: its first shooter's lag goes, and with it any ghosts standing
+    ///         in for whoever is about.
+    /// </summary>
+    [Test]
+    public async Task ReflectedProjectileForgetsItsShootersLag()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid roundUid = default, reflectorUid = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            reflectorUid = SEntMan.Spawn(_reflector, new MapCoordinates(new Vector2(0f, 5f), testMap.MapId));
+            var shooterUid = SEntMan.Spawn(_shooter, new MapCoordinates(new Vector2(20f, 20f), testMap.MapId));
+            roundUid = SEntMan.Spawn(_round, new MapCoordinates(Vector2.Zero, testMap.MapId));
+            SEntMan.System<SharedGunSystem>().ShootProjectile(roundUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: shooterUid, speed: 10f);
+            SEntMan.System<LagCompProjectileSystem>().CompensateProjectile(roundUid, shooterUid, TimeSpan.FromMilliseconds(200));
+            Assert.That(ShotLag(roundUid), Is.GreaterThan(TimeSpan.Zero), "precondition: the shot is a lagging one");
+        });
+
+        var reflected = false;
+        for (var tick = 0; tick < SGameTiming.TickRate && !reflected; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitAssertion(() =>
+            {
+                Assert.That(SEntMan.EntityExists(roundUid), "precondition: the round is reflected, not spent");
+                reflected = SEntMan.GetComponent<ProjectileComponent>(roundUid).Shooter == reflectorUid;
+            });
+        }
+
+        Assert.That(reflected, "precondition: the round is reflected");
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(ShotLag(roundUid), Is.EqualTo(TimeSpan.Zero), "the reflected round still has its first shooter's lag");
+            Assert.That(SEntMan.HasComponent<LagCompensatingProjectileComponent>(roundUid), Is.False, "the reflected round still has ghosts to hit");
         });
     }
 
