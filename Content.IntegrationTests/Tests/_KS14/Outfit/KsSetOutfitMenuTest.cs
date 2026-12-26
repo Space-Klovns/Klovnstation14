@@ -5,6 +5,7 @@ using Content.Client.Popups;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -41,6 +42,30 @@ public sealed class KsSetOutfitMenuTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private const string Gear = "KsOutfitMenuTestGear";
     private const string TrinketName = "outfit menu trinket";
+
+    [Test]
+    public async Task SearchingForgetsTheSelectionAndClearingItListsEverything()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var menu = new SetOutfitMenu();
+            var list = menu.FindControl<ItemList>("OutfitList");
+            var search = menu.FindControl<LineEdit>("SearchBar");
+            var confirm = menu.FindControl<Button>("ConfirmButton");
+            var everything = list.Select(item => item.Text).ToArray();
+
+            list.Single(item => item.Text == Gear).Selected = true;
+            Assert.That(confirm.Disabled, Is.False, "control: a selected outfit can be confirmed");
+
+            search.SetText(Gear, invokeEvent: true);
+            Assert.That(list.Select(item => item.Text), Is.EqualTo(new[] { Gear }), "control: the search filters");
+            Assert.That(confirm.Disabled, "nothing is selected any more, so nothing can be confirmed");
+
+            search.SetText(string.Empty, invokeEvent: true);
+            Assert.That(list.Select(item => item.Text), Is.EqualTo(everything), "an empty search lists every outfit");
+            menu.Dispose();
+        });
+    }
 
     [TestCase("en-US")]
     [TestCase("ru-RU")]
