@@ -144,8 +144,7 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         var otherName = ToPrettyString(target);
         var damageRequired = _destructible.DestroyedAt(target);
 
-        // KS14 start: added, and what going through it takes
-        // Nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
+        // KS14 start: nothing to damage is still something hit: the round is spent on it below, as on anything it fails to damage. This
         //      returned here, and a round went on through any hard thing with no DamageableComponent.
         TryComp<DamageableComponent>(target, out var damageable);
         KsPushDowned(target, ourBody);
@@ -154,37 +153,9 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         var deleted = Deleted(target);
 
-        // KS14 start: a client's kept copy of its own shot works out what the hit would deal and deals none of it. Nothing
-        //      about a kept copy is re-predicted, so damage it dealt was put back by the next state and dealt again by the
-        //      server's hit: the target's health flickered. What follows (going through, the impact) uses the amount.
-        DamageSpecifier damage;
-        bool damaged;
-        if (keptCopy)
-        {
-            damage = _damageable.PreviewDamage((target, damageable), damageToDeal, ignoreResistances: comp.IgnoreResistances, origin: shooter);
-            damaged = !damage.Empty;
+        var damaged = KsDealOrPreview((uid, comp), (target, damageable), damageToDeal, shooter, keptCopy, out var damage); // KS14
 
-            // What the hit shows at once (its blood) plays off this, as it played off the damage when that was dealt here.
-            if (damaged)
-            {
-                // Shown at once, as pending until the server's hit of this shot deals it (KsPendingDamageSystem).
-                if (_ksPredictedSpawnSystem.GetKeptShotId(uid) is { } shotId)
-                    _ksPendingDamageSystem.Add(target, damage, shotId);
-
-                var previewedEv = new _KS14.Damage.Events.KsPreviewedDamageEvent(damage, shooter);
-                using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: true))
-                    RaiseLocalEvent(target, ref previewedEv);
-            }
-        }
-        else
-        {
-            // The blood this sprays is rolled from the shot, as its user's kept copy rolled it, not from this tick.
-            using (_ksBloodSpraySystem.BeginHit(_ksPredictedSpawnSystem.GetShotSeed(uid), kept: false))
-                damaged = _damageable.TryChangeDamage((target, damageable), damageToDeal, out damage, comp.IgnoreResistances, origin: shooter);
-        }
-        // KS14 end
-
-        if (damaged /* KS14: _damageable.TryChangeDamage(...) -> either of the above */ && Exists(shooter)) //KS14
+        if (damaged /* KS14: _damageable.TryChangeDamage(...) -> KsDealOrPreview */ && Exists(shooter)) //KS14
         {
             if (!deleted && _net.IsServer) // intentionally not predicting so you know if color flashes its 100% a hit
             {
