@@ -64,25 +64,7 @@ public sealed partial class LagCompProjectileSystem
         float maxDodgeDistance,
         TimeSpan lagDuration)
     {
-        // Ghosts never outlive GhostLifetime, so a candidate further down the trajectory than the projectile
-        // could travel in that time isn't worth spawning one for - its ghost would time out before the
-        // projectile could ever reach it.
-        var maxTravelDistance = projectileSpeed * GhostLifetime;
-        var halfWidth = maxDodgeDistance + MaxHitboxRadius;
-
-        // A rectangle hugging the projectile's entire flight path rather than a circle around its muzzle -
-        // a dodging target could plausibly be anywhere near the trajectory line, not only near where the gun
-        // was fired from. Box2Rotated rotates its Box's corners *around* Origin, so the box itself has to be
-        // built in world space starting at the muzzle, not at local (0,0) - otherwise the whole rectangle
-        // rotates into empty space nowhere near the projectile. Straight down the trajectory (+X after
-        // rotation) starts exactly at the muzzle, so nothing behind the shooter is ever included.
-        var muzzlePosition = projectileOrigin.Position;
-        var localBounds = new Box2(
-            muzzlePosition.X,
-            muzzlePosition.Y - halfWidth,
-            muzzlePosition.X + maxTravelDistance,
-            muzzlePosition.Y + halfWidth);
-        var searchBounds = new Box2Rotated(localBounds, projectileDirection.ToAngle(), muzzlePosition);
+        var searchBounds = GetFlightPathBounds(projectileOrigin.Position, projectileDirection, projectileSpeed, maxDodgeDistance);
 
         // Dynamic/Static cover every mob hitbox; Sundries (non-collidable bodies), Sensors (non-hard
         // fixtures), and Contained (recursing into container contents) are all irrelevant for a hard mob
@@ -121,6 +103,32 @@ public sealed partial class LagCompProjectileSystem
 
             SpawnGhost(projectileUid, targetUid, targetFixture, targetShape, rewoundCoordinates, lagDuration);
         }
+    }
+
+    /// <summary>
+    /// Everywhere a target of a round fired from <paramref name="muzzlePosition"/> could be: along its whole flight, as
+    /// far to either side as one could have dodged.
+    /// </summary>
+    private static Box2Rotated GetFlightPathBounds(Vector2 muzzlePosition, Vector2 projectileDirection, float projectileSpeed, float maxDodgeDistance)
+    {
+        // Ghosts never outlive GhostLifetime, so a candidate further down the trajectory than the projectile
+        // could travel in that time isn't worth spawning one for - its ghost would time out before the
+        // projectile could ever reach it.
+        var maxTravelDistance = projectileSpeed * GhostLifetime;
+        var halfWidth = maxDodgeDistance + MaxHitboxRadius;
+
+        // A rectangle hugging the projectile's entire flight path rather than a circle around its muzzle -
+        // a dodging target could plausibly be anywhere near the trajectory line, not only near where the gun
+        // was fired from. Box2Rotated rotates its Box's corners *around* Origin, so the box itself has to be
+        // built in world space starting at the muzzle, not at local (0,0) - otherwise the whole rectangle
+        // rotates into empty space nowhere near the projectile. Straight down the trajectory (+X after
+        // rotation) starts exactly at the muzzle, so nothing behind the shooter is ever included.
+        var localBounds = new Box2(
+            muzzlePosition.X,
+            muzzlePosition.Y - halfWidth,
+            muzzlePosition.X + maxTravelDistance,
+            muzzlePosition.Y + halfWidth);
+        return new Box2Rotated(localBounds, projectileDirection.ToAngle(), muzzlePosition);
     }
 
     /// <summary>
