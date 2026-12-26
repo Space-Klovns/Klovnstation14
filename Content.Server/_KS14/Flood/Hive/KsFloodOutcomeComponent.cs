@@ -21,11 +21,24 @@ public sealed partial class KsFloodOutcomeComponent : Component
     public TimeSpan NextCheck;
 
     /// <summary>
-    /// The living crew that a round must have had at once for the Flood to call the shuttle or end it. Keeps an
-    /// outbreak on a near-empty server from ending the round at once.
+    /// The living crew that a round must have had at once for the Flood to call the shuttle. Keeps a few
+    /// forms on a near-empty server from calling it at once. A takeover only needs there to have been any crew.
     /// </summary>
     [DataField]
     public int MinimumCrew = 10;
+
+    /// <summary>
+    /// Whether only an outbreak that a game rule started can end the round in a takeover. Forms that an admin spawned
+    /// then never do.
+    /// </summary>
+    [DataField]
+    public bool TakeoverNeedsRule = true;
+
+    /// <summary>
+    /// Whether a game rule started this outbreak.
+    /// </summary>
+    [DataField]
+    public bool FromRule;
 
     /// <summary>
     /// The most living crew seen at once since the outbreak began.

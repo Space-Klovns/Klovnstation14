@@ -91,18 +91,17 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
 
         var (crew, crewAboard) = CountCrew();
         entity.Comp.PeakCrew = Math.Max(entity.Comp.PeakCrew, crew);
-        if (entity.Comp.PeakCrew < entity.Comp.MinimumCrew)
-            return;
 
-        // A scout or a growth alone has taken nothing over.
-        if (crew == 0 && _hiveSystem.HasLivingForms())
+        // Where there never was any crew, nothing was taken over. Nor has a scout or a growth alone taken anything over.
+        if (crew == 0 && entity.Comp.PeakCrew > 0 &&
+            (entity.Comp.FromRule || !entity.Comp.TakeoverNeedsRule) && _hiveSystem.HasLivingForms())
         {
             entity.Comp.TookOver = true;
             _roundEndSystem.EndRound();
             return;
         }
 
-        if (entity.Comp.EvacuationCalled || _roundEndSystem.IsRoundEndRequested() || CountFightersAboard() <= crewAboard)
+        if (entity.Comp.PeakCrew < entity.Comp.MinimumCrew || entity.Comp.EvacuationCalled || _roundEndSystem.IsRoundEndRequested() || CountFightersAboard() <= crewAboard)
             return;
 
         entity.Comp.EvacuationCalled = true;
@@ -116,6 +115,8 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
             return;
 
         entity.Comp.AllClearGiven = true;
+        // Whatever comes after this is another outbreak.
+        entity.Comp.FromRule = false;
         var sender = Loc.GetString(_hiveSystem.GetState().AlertSender);
 
         // Those that were never warned have nothing to be relieved of.
@@ -128,6 +129,15 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
                 sender,
                 colorOverride: entity.Comp.AllClearColor);
         }
+    }
+
+    /// <summary>
+    /// Records that a game rule started this outbreak, rather than an admin or a stray spawn.
+    /// </summary>
+    public void MarkFromRule()
+    {
+        if (_outcomeQuery.TryComp(_hiveSystem.EnsureHive(), out var outcomeComponent))
+            outcomeComponent.FromRule = true;
     }
 
     /// <summary>

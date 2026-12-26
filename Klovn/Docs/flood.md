@@ -15,7 +15,7 @@ Player-facing rules are in the guidebook (`Resources/ServerInfo/_KS14/Guidebook/
    - **Takeover.** Once no crew is alive anywhere, the round ends as a Flood victory. Crew means humanoids with a player in them, those in critical condition too.
    - **All clear.** Once nothing is left that the Flood could grow back from, the stations that had been warned are told so and the round goes on. If the Flood returns, all of this applies again.
 
-   Evacuation and takeover need the round to have had `minimumCrew` alive at once. The round-end text says whether the Flood took over, was contained or was still spreading, and how many hosts it converted.
+   Evacuation needs the outbreak to have seen `minimumCrew` alive at once. A takeover needs it to have seen any crew at all, and, while `takeoverNeedsRule` is on, only counts for an outbreak that a game rule such as `KsFloodOutbreak` started: forms an admin spawned don't end the round. The round-end text says whether the Flood took over, was contained or was still spreading, and how many hosts it converted.
 
 ## Names
 

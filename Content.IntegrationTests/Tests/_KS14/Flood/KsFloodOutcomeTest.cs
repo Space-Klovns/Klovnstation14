@@ -60,7 +60,7 @@ public sealed class KsFloodOutcomeTest : GameTest
     private GameRunLevel RunLevel => SEntMan.System<GameTicker>().RunLevel;
 
     // A station with this many players aboard, the client's own among them, and nobody else alive with one.
-    private async Task CreateStation(int crew)
+    private async Task CreateStation(int crew, bool fromRule = true)
     {
         _map = await Pair.CreateTestMap();
         if (crew > 1)
@@ -86,10 +86,13 @@ public sealed class KsFloodOutcomeTest : GameTest
 #pragma warning disable RA0002 // The hive has a fixed prototype.
             var outcomeComponent = SComp<KsFloodOutcomeComponent>(SEntMan.System<KsFloodHiveSystem>().EnsureHive());
             outcomeComponent.MinimumCrew = MinimumCrew;
+            outcomeComponent.TakeoverNeedsRule = true;
             outcomeComponent.CheckInterval = TimeSpan.Zero;
             outcomeComponent.AllClearDelay = TimeSpan.FromSeconds(1);
 #pragma warning restore RA0002
             SEntMan.System<KsFloodHiveSystem>().StartOutbreak();
+            if (fromRule)
+                SEntMan.System<KsFloodOutcomeSystem>().MarkFromRule();
         });
     }
 
@@ -167,18 +170,55 @@ public sealed class KsFloodOutcomeTest : GameTest
     }
 
     [Test]
-    public async Task ATooSmallCrewEndsNothing()
+    public async Task ASmallCrewGetsNoShuttleButCanStillLose()
     {
         await CreateStation(crew: 1);
         await Server.WaitPost(() => SpawnForms(_combat, 3));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RoundEnd.IsRoundEndRequested(), Is.False, "The shuttle was called on a near-empty server.");
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound));
+            KillCrew();
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.PostRound), "Nobody is left, however few there were."));
+    }
+
+    [Test]
+    public async Task OnlyARulesOutbreakTakesOverUnlessToldOtherwise()
+    {
+        await CreateStation(crew: 1, fromRule: false);
+        await Server.WaitPost(() => SpawnForms(_combat, 1));
         await Pair.RunTicksSync(5);
         await Server.WaitPost(KillCrew);
         await Pair.RunTicksSync(5);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(RoundEnd.IsRoundEndRequested(), Is.False, "The shuttle was called on a near-empty server.");
-            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "The round ended on a near-empty server.");
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "No game rule started this outbreak.");
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            Outcome().TakeoverNeedsRule = false;
+#pragma warning restore RA0002
         });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.PostRound), "Any outbreak should do with the setting off."));
+    }
+
+    [Test]
+    public async Task ARoundThatNeverHadCrewIsNotTakenOver()
+    {
+        await CreateStation(crew: 1);
+        await Server.WaitPost(() =>
+        {
+            // Dead before there is any Flood, so the outbreak never sees them alive.
+            KillCrew();
+            SpawnForms(_combat, 1);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "There was no crew to take the station from."));
     }
 
     [Test]
@@ -204,6 +244,7 @@ public sealed class KsFloodOutcomeTest : GameTest
         {
             Assert.That(Outcome().AllClearGiven, Is.True, "Nothing is left.");
             Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "The round goes on.");
+            Assert.That(Outcome().FromRule, Is.False, "What comes next is not the rule's outbreak.");
             AssertRoundEndText("ks-flood-round-end-contained");
             SpawnForms(_infector, 1);
         });
