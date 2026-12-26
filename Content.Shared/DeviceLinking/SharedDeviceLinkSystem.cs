@@ -434,7 +434,7 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
             return false;
 
         var outputs = sourceComponent.Outputs.GetOrNew(source);
-        var linkedPorts = sourceComponent.LinkedPorts.GetOrNew(sinkUid);
+        var linkedPorts = sourceComponent.LinkedPorts.GetValueOrDefault(sinkUid) ?? []; // KS14: GetOrNew -> GetValueOrDefault, a refused link left an empty entry
 
         if (linkedPorts.Contains((source, sink)))
         {
@@ -466,6 +466,7 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
 
             outputs.Add(sinkUid);
             linkedPorts.Add((source, sink));
+            sourceComponent.LinkedPorts[sinkUid] = linkedPorts; // KS14: added, stored only once there is a link
             sinkComponent.LinkedSources.Add(sourceUid);
 
             SendNewLinkEvent(userId, sourceUid, source, sinkUid, sink);

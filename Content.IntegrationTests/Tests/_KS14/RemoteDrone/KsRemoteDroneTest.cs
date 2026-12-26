@@ -280,6 +280,22 @@ public sealed class KsRemoteDroneTest : GameTest
     }
 
     /// <summary>
+    ///     A refused link leaves nothing behind on a controller that had none.
+    /// </summary>
+    [Test]
+    public async Task RefusedLinkIsNotRemembered()
+    {
+        await Pair.CreateTestMap();
+        var controllerUid = await SpawnAsync(_controllerPrototype);
+        var droneUid = await SpawnAsync(_dronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _triggerPort), Is.False, "precondition: refused");
+            Assert.That(SEntMan.GetComponent<DeviceLinkSourceComponent>(controllerUid).LinkedPorts, Is.Empty);
+        });
+    }
+
+    /// <summary>
     ///     The client hears that a drone was unlinked: it predicts from it who may pick the drone up, and what examining
     ///         it says.
     /// </summary>
