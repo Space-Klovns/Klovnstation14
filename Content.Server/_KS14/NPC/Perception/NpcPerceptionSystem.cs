@@ -490,7 +490,8 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
 
         foreach (var (targetUid, contact) in observer.Comp.Contacts)
         {
-            if (states.Contains(contact.State) && (!reactedOnly || contact.Reacted))
+            // A deleted one is only forgotten on the next perception update.
+            if (states.Contains(contact.State) && (!reactedOnly || contact.Reacted) && !TerminatingOrDeleted(targetUid))
                 results.Add(targetUid);
         }
     }
