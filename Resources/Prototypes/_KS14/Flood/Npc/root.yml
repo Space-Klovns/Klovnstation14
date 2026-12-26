@@ -15,6 +15,9 @@
       task: KsFloodDefend
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodForage
+  - tasks:
+    - !type:HTNCompoundTask
       task: IdleCompound
 
 - type: htnCompound
@@ -69,6 +72,9 @@
   - tasks:
     - !type:HTNCompoundTask
       task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodForage
   - tasks:
     - !type:HTNCompoundTask
       task: IdleCompound

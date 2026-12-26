@@ -39,6 +39,9 @@
     - KsFloodActionRupture
   - type: KsFloodAssignment
     focuses: true
+    foraging:
+      crowdLimit: 2
+      groupSize: 1
   - type: KsFloodForm
     form: Carrier
     hiveHelp: ks-flood-help-carrier
