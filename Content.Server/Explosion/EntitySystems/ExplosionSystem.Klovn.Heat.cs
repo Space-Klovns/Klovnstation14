@@ -24,7 +24,7 @@ public sealed partial class ExplosionSystem
 
         var bodyHeat = firestacks * explosionPrototype.KsBodyHeatPerFireStack;
         if (bodyHeat != 0f && _temperatureQuery.TryGetComponent(uid, out var temperatureComponent))
-            _temperatureSystem.ChangeHeat(uid, bodyHeat, ignoreHeatResistance: false, temperature: temperatureComponent);
+            _temperatureSystem.ChangeHeat((uid, temperatureComponent), bodyHeat, ignoreHeatResistance: false);
 
         var solutionHeat = firestacks * explosionPrototype.KsSolutionHeatPerFireStack;
         if (solutionHeat == 0f)

@@ -2,7 +2,6 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Explosion.EntitySystems;
-using Content.Server.Temperature.Systems;
 using Content.Server.Tiles;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -141,7 +140,7 @@ public sealed class KsHeatAndExtinguishTest : GameTest
         await server.WaitAssertion(() =>
         {
             var solutionContainerSystem = server.System<SharedSolutionContainerSystem>();
-            float BodyTemperature(EntityUid uid) => server.EntMan.GetComponent<TemperatureComponent>(uid).CurrentTemperature;
+            float BodyTemperature(EntityUid uid) => server.EntMan.GetComponent<TemperatureComponent>(uid).Temperature;
             float SolutionTemperature(EntityUid uid)
             {
                 Assert.That(solutionContainerSystem.TryGetSolution(uid, SolutionName, out _, out var solution));
@@ -159,7 +158,7 @@ public sealed class KsHeatAndExtinguishTest : GameTest
             }
 
             var explosion = SProtoMan.Index(_hotExplosion);
-            var heatCapacity = server.System<TemperatureSystem>().GetHeatCapacity(thingUid);
+            var heatCapacity = server.EntMan.GetComponent<TemperatureComponent>(thingUid).HeatCapacity;
             Assert.That(bodyWarming, Is.EqualTo(explosion.FireStacks!.Value * explosion.KsBodyHeatPerFireStack / heatCapacity).Within(0.01f),
                 "the body takes its heat per fire stack");
             Assert.That(solutionContainerSystem.TryGetSolution(beakerUid, SolutionName, out _, out var heatedSolution));

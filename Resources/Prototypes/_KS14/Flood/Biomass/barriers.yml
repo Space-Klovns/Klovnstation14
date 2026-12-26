@@ -126,6 +126,8 @@
   name: fleshy maw
   description: A curtain of heavy folds that parts and closes like a mouth.
   components:
+  - type: Temperature
+    heatCapacity: 4802 # ten times as dense as the other biomass
   - type: InteractionOutline
   - type: Sprite
     sprite: _KS14/Flood/door.rsi
