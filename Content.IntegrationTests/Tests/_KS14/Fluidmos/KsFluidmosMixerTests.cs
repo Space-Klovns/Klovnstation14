@@ -1,11 +1,16 @@
 #nullable enable
-using Content.Shared.Atmos.Components;
 using Content.Server._KS14.Atmos.Piping.Trinary.Components;
 using Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems;
+using Content.Server._KS14.Fluidmos.Devices;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Trinary.Components;
+using Content.Server.Atmos.Piping.Unary.Components;
+using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Audio;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -23,6 +28,16 @@ public sealed class KsFluidmosMixerTests : KsFluidmosDeviceTestBase
     private static readonly EntProtoId GasMixerPrototype = "GasMixer";
     private static readonly EntProtoId MolarMixerPrototype = "MolarMixer";
     private static readonly EntProtoId PressurePumpPrototype = "GasPressurePump";
+    private static readonly EntProtoId PhaseSeparatorPrototype = "KsPhaseSeparator";
+    private static readonly EntProtoId VentPumpPrototype = "GasVentPump";
+
+    public enum Filler
+    {
+        Mixer,
+        PressurePump,
+        PhaseSeparator,
+        SiphoningVent,
+    }
 
     // Fluid pseudo-moles would make a net of this much liquid look many times fuller than its gas is.
     private const float LiquidUnits = 2000f;
@@ -140,21 +155,33 @@ public sealed class KsFluidmosMixerTests : KsFluidmosDeviceTestBase
     ///     Liquid in the outlet leaves the gas less room, so it takes that much less gas to reach the target pressure.
     /// </summary>
     [Test]
-    public async Task FloodedOutletTakesOnlyWhatFitsAboveTheLiquid([Values] bool pump)
+    public async Task FloodedOutletTakesOnlyWhatFitsAboveTheLiquid([Values] Filler filler)
     {
         var server = Pair.Server;
         var testMap = await CreateBreathableTestMap();
-        var deviceUid = await SpawnDevice(testMap, pump ? PressurePumpPrototype : GasMixerPrototype);
+        var deviceUid = await SpawnDevice(testMap, filler switch
+        {
+            Filler.PressurePump => PressurePumpPrototype,
+            Filler.PhaseSeparator => PhaseSeparatorPrototype,
+            Filler.SiphoningVent => VentPumpPrototype,
+            _ => GasMixerPrototype,
+        });
         await server.WaitPost(() =>
         {
-            if (pump)
+            if (server.EntMan.HasComponent<ApcPowerReceiverComponent>(deviceUid))
                 server.System<PowerReceiverSystem>().SetNeedsPower(deviceUid, false);
         });
         await server.WaitRunTicks(5);
 
         await server.WaitAssertion(() =>
         {
-            var (inlets, outlet) = pump ? EnablePump(deviceUid) : EnableMixer(deviceUid);
+            var (inlets, outlet) = filler switch
+            {
+                Filler.PressurePump => EnablePump(deviceUid),
+                Filler.PhaseSeparator => SeparatorAir(deviceUid),
+                Filler.SiphoningVent => EnableSiphon(deviceUid),
+                _ => EnableMixer(deviceUid),
+            };
 
             float Moved(float condensedFraction)
             {
@@ -192,6 +219,23 @@ public sealed class KsFluidmosMixerTests : KsFluidmosDeviceTestBase
         pumpComponent.Enabled = true;
 #pragma warning restore RA0002
         return ([NodeAir(pumpUid, pumpComponent.InletName)], NodeAir(pumpUid, pumpComponent.OutletName));
+    }
+
+    private (GasMixture[] Inlets, GasMixture Outlet) SeparatorAir(EntityUid separatorUid)
+    {
+        var separatorComponent = Pair.Server.EntMan.GetComponent<KsPhaseSeparatorComponent>(separatorUid);
+        return ([NodeAir(separatorUid, separatorComponent.InletName)], NodeAir(separatorUid, separatorComponent.GasOutletName));
+    }
+
+    private (GasMixture[] Inlets, GasMixture Outlet) EnableSiphon(EntityUid ventUid)
+    {
+        var ventComponent = Pair.Server.EntMan.GetComponent<GasVentPumpComponent>(ventUid);
+        ventComponent.Enabled = true;
+        ventComponent.PumpDirection = VentPumpDirection.Siphoning;
+        ventComponent.PressureChecks = VentPressureBound.NoBound;
+        var tileAir = Pair.Server.System<AtmosphereSystem>().GetTileMixture(ventUid, excite: true);
+        Assert.That(tileAir, Is.Not.Null, "precondition: the vent's tile has air");
+        return ([tileAir!], NodeAir(ventUid, ventComponent.Outlet));
     }
 
     private static void FillWithVapor(GasMixture air, float vaporMoles)

@@ -156,7 +156,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
                     if (internalDelta <= 0)
                         return;
 
-                    var maxTransfer = internalDelta * pipe.Air.Volume / (pipe.Air.Temperature * Atmospherics.R);
+                    var maxTransfer = internalDelta * pipe.Air.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / (pipe.Air.Temperature * Atmospherics.R);
                     transferMoles = MathF.Min(transferMoles, maxTransfer);
                 }
 
@@ -181,7 +181,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
 
                 // how many moles to transfer to change internal pressure by pressureDelta
                 // (ignoring temperature differences because I am lazy)
-                var transferMoles = pressureDelta * pipe.Air.Volume / (environment.Temperature * Atmospherics.R);
+                var transferMoles = pressureDelta * pipe.Air.FreeVolume /* KS14: Volume -> FreeVolume */ / (environment.Temperature * Atmospherics.R);
 
                 // limit transferMoles so the source doesn't go below its bound.
                 if ((vent.PressureChecks & VentPressureBound.ExternalBound) != 0)

@@ -206,7 +206,7 @@ namespace Content.Server.Atmos.EntitySystems
             if (!(mixture.TransferMoles /* KS14: TotalMoles -> TransferMoles, so pure-liquid pipes still flow */ > 0) || !(mixture.Temperature > 0)) return false;
 
             // We calculate the necessary moles to transfer with the ideal gas law.
-            var transferMoles = pressureDelta * output.Volume / (mixture.Temperature * Atmospherics.R);
+            var transferMoles = pressureDelta * output.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / (mixture.Temperature * Atmospherics.R);
 
             // And now we transfer the gas.
             var ksInputPressure = mixture.Pressure; // KS14
