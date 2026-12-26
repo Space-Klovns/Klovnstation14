@@ -1,0 +1,214 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad;
+using Content.Server._KS14.NPC.Voices;
+using Content.Server.Atmos.Components;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Systems;
+using Content.Shared._KS14.NPC;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Dataset;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
+using Content.Shared.Prying.Components;
+using Robust.Shared.Containers;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Prototypes;
+using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
+
+namespace Content.IntegrationTests.Tests._KS14.NPC;
+
+/// <summary>
+///     Live operatives on either side of a service counter in a wall: a glass firelock held shut by a pressure difference, a
+///         reinforced table and two windoors facing opposite ways, on one tile. They see each other through it.
+/// </summary>
+public sealed class KsOperativeCounterTest : GameTest
+{
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+# Nothing of its own to do, so that it goes where the test sends it.
+- type: htnCompound
+  id: KsOperativeCounterTestStand
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: KsOperativeCounterTestWait
+";
+
+    private const string WithAccess = "KsRandomHumanoidSpawnerOperativeRedacted";
+    private const string WithoutAccess = "KsRandomHumanoidSpawnerOperativeSynArmedPistol";
+
+    private readonly List<EntityUid> _counterDoors = new();
+
+    private readonly ProtoId<HTNCompoundPrototype> _operativeRoot = "KsOperativeCombatCompound";
+    private readonly ProtoId<LocalizedDatasetPrototype> _contactLines = "KsOperativeContact";
+
+    /// <summary>
+    ///     One whose access opens every door on the counter opens them and has a shot through, or climbs over, rather than
+    ///         stand calling the other one out. Then, with nobody left to shoot, it walks across: by hand, over the table.
+    /// </summary>
+    [Test]
+    public async Task TestOperativeWithAccessGetsAcross()
+    {
+        var (entManager, gridUid) = await SetUp();
+        await Pair.Server.WaitPost(() =>
+        {
+            SpawnAt(entManager, WithAccess, gridUid, -5, 0);
+            SpawnAt(entManager, WithoutAccess, gridUid, 5, 0);
+        });
+        await Pair.RunTicksSync(1);
+
+        var operatives = new List<EntityUid>();
+        await Pair.Server.WaitPost(() => operatives = GetOperatives(entManager, gridUid));
+        Assert.That(operatives, Has.Count.EqualTo(2));
+
+        var lineOfFireSystem = entManager.System<NpcLineOfFireSystem>();
+        Assert.That(await WaitUntil(() => lineOfFireSystem.HasLineOfFire(operatives[0], operatives[1], 20f)), "it should have opened the doors");
+
+        await Pair.Server.WaitPost(() =>
+        {
+            entManager.DeleteEntity(operatives[1]);
+
+            foreach (var doorUid in _counterDoors)
+            {
+                entManager.System<SharedDoorSystem>().StartClosing(doorUid);
+            }
+
+            entManager.System<SharedTransformSystem>().SetCoordinates(operatives[0], new EntityCoordinates(gridUid, new Vector2(-4.5f, 0.5f)));
+            var htnComponent = entManager.GetComponent<HTNComponent>(operatives[0]);
+            htnComponent.Blackboard.SetValue("KsOperativeCounterTestWait", 600f);
+            htnComponent.RootTask = new HTNCompoundTask { Task = "KsOperativeCounterTestStand" };
+            entManager.System<HTNSystem>().Replan(htnComponent);
+        });
+
+        // The doors shutting, and the navmesh with them
+        await Pair.RunSeconds(5f);
+        await Pair.Server.WaitPost(() =>
+        {
+            var steeringComponent = entManager.System<NPCSteeringSystem>().Register(operatives[0], new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)));
+            steeringComponent.Flags = entManager.System<PathfindingSystem>().GetFlags(operatives[0]);
+        });
+
+        var crossed = await WaitUntil(() => entManager.GetComponent<TransformComponent>(operatives[0]).LocalPosition.X > 1.5f);
+        Assert.That(crossed, $"it should have opened the doors and climbed the table; it is at {entManager.GetComponent<TransformComponent>(operatives[0]).LocalPosition}, steering {entManager.GetComponentOrNull<Content.Server.NPC.Components.NPCSteeringComponent>(operatives[0])?.Status}");
+    }
+
+    private async Task<bool> WaitUntil(Func<bool> condition)
+    {
+        var met = false;
+        for (var i = 0; i < 60 && !met; i++)
+        {
+            await Pair.RunSeconds(1f);
+            await Pair.Server.WaitPost(() => met = condition());
+        }
+
+        return met;
+    }
+
+    /// <summary>
+    ///     The operatives on the grid, leftmost first, none of whom can be hurt: these tests are about where they go.
+    /// </summary>
+    private static List<EntityUid> GetOperatives(IEntityManager entManager, EntityUid gridUid)
+    {
+        var operatives = new List<EntityUid>();
+        var query = entManager.EntityQueryEnumerator<NpcSquadMemberComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        {
+            if (transformComponent.GridUid != gridUid)
+                continue;
+
+            entManager.System<SharedGodmodeSystem>().EnableGodmode(uid);
+            operatives.Add(uid);
+        }
+
+        return operatives.OrderBy(uid => entManager.GetComponent<TransformComponent>(uid).LocalPosition.X).ToList();
+    }
+
+    private static IEnumerable<EntityUid> GetContained(IEntityManager entManager, EntityUid uid)
+    {
+        if (!entManager.TryGetComponent<ContainerManagerComponent>(uid, out var containerManagerComponent))
+            yield break;
+
+        foreach (var container in containerManagerComponent.Containers.Values)
+        {
+            foreach (var insideUid in container.ContainedEntities)
+            {
+                yield return insideUid;
+
+                foreach (var deeperUid in GetContained(entManager, insideUid))
+                {
+                    yield return deeperUid;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    ///     A wall across the grid at x = 0 with the counter in it, at y = 0, the only way through.
+    /// </summary>
+    private async Task<(IEntityManager EntManager, EntityUid GridUid)> SetUp()
+    {
+        if (!Pair.Server.ResolveDependency<IPrototypeManager>().HasIndex(_operativeRoot))
+            Assert.Ignore("the operatives are not here to test");
+
+        var entManager = Pair.Server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default;
+        _counterDoors.Clear();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-10, -9), new Vector2i(10, 9)).Owner;
+            GiveGravity(entManager, gridUid);
+
+            for (var y = -9; y <= 9; y++)
+            {
+                if (y != 0)
+                    SpawnAt(entManager, "WallSolid", gridUid, 0, y);
+            }
+
+            // Somewhere to be out of sight, each side
+            foreach (var x in new[] { -5, 5 })
+            {
+                for (var y = 3; y <= 5; y++)
+                {
+                    SpawnAt(entManager, "WallSolid", gridUid, x, y);
+                }
+            }
+
+            SpawnAt(entManager, "TableReinforced", gridUid, 0, 0);
+            SpawnFacing(entManager, "Windoor", gridUid, -90);
+            SpawnFacing(entManager, "WindoorHydroponicsLocked", gridUid, 90);
+
+            // Held shut: without its airtight body, the firelock system does not read the pressure back from the air.
+            var firelockUid = SpawnPoweredDoorAt(entManager, "FirelockGlass", gridUid, 0, 0);
+            entManager.System<SharedDoorSystem>().StartClosing(firelockUid);
+            entManager.GetComponent<FirelockComponent>(firelockUid).Pressure = true;
+            entManager.RemoveComponent<AirtightComponent>(firelockUid);
+            _counterDoors.Add(firelockUid);
+        });
+
+        await WaitForNavmeshSettled(Pair, gridUid);
+        return (entManager, gridUid);
+    }
+
+    private void SpawnFacing(IEntityManager entManager, string prototype, EntityUid gridUid, double degrees)
+    {
+        var doorUid = SpawnPoweredDoorAt(entManager, prototype, gridUid, 0, 0);
+        entManager.System<SharedTransformSystem>().SetLocalRotation(doorUid, Angle.FromDegrees(degrees));
+        _counterDoors.Add(doorUid);
+    }
+}

@@ -72,6 +72,15 @@ public sealed partial class PathfindingSystem
         bool MissesEveryPoint);
 
     /// <summary>
+    /// Whether an entity covering a point tells more about it than the entities already counted there do, however much
+    /// they collide with.
+    /// </summary>
+    private static bool AddsToPoint(TileEntity tileEntity, PathfindingBreadcrumbFlag flags, bool blockedBesidesDoors)
+    {
+        return (tileEntity.Flags & ~flags) != 0x0 || tileEntity.BlockedBesidesDoors && !blockedBesidesDoors;
+    }
+
+    /// <summary>
     /// Whether no hard fixture of an entity reaches any of its tile's points. The points are a quarter of a tile apart,
     /// so anything narrower than that, centred on its tile, fits between them: a snowy tree or a conifer is a fifth of
     /// a tile wide. The navmesh then took the tile for open floor, paths ran straight through the trunk, and NPCs walked
@@ -231,10 +240,14 @@ public sealed partial class PathfindingSystem
             flags |= PathfindingBreadcrumbFlag.Access;
         }
 
+        // Not a crew vehicle's hull, climbable to ride on: climber NPCs go round it, as everyone else does.
+        var isClimbable = _climbableQuery.HasComponent(uid) && !_vehicleQuery.HasComponent(uid);
+
         // Something anchored and solid here that is not a door - a window under its shutters, a grille - so opening every
-        //      door here still leaves no way through.
+        //      door here still leaves no way through. Not something to climb, a counter under its shutters: with the doors
+        //      open that is a way over, so the point is both, Door and Climb. See GetClimbPastDoorCost.
         var isDoor = _doorQuery.TryGetComponent(uid, out var doorComponent);
-        var blockedBesidesDoors = !isDoor && transformComponent.Anchored;
+        var blockedBesidesDoors = !isDoor && !isClimbable && transformComponent.Anchored;
 
         if (isDoor)
         {
@@ -255,8 +268,7 @@ public sealed partial class PathfindingSystem
                 flags |= doorComponent.CanPry ? PathfindingBreadcrumbFlag.PryOnly : PathfindingBreadcrumbFlag.Sealed;
         }
 
-        // Not a crew vehicle's hull, climbable to ride on: climber NPCs go round it, as everyone else does.
-        if (_climbableQuery.HasComponent(uid) && !_vehicleQuery.HasComponent(uid))
+        if (isClimbable)
             flags |= PathfindingBreadcrumbFlag.Climb;
 
         // Shatters under one of a person's weight that climbs onto it: a plain glass table, not a reinforced or plasma one,

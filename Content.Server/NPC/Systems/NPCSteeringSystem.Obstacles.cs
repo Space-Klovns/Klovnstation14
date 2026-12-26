@@ -204,7 +204,8 @@ public sealed partial class NPCSteeringSystem
             }
             // KS14 end
 
-            if ((component.Flags & PathFlags.Prying) != 0x0 && isDoor)
+            if ((component.Flags & PathFlags.Prying) != 0x0 && isDoor &&
+                !AreDoorsOutOfTheWay(obstacleEnts) /* KS14: the doors here are open, and there is something to climb behind them */)
             {
                 // Get the relevant obstacle
                 foreach (var ent in obstacleEnts)
@@ -294,6 +295,21 @@ public sealed partial class NPCSteeringSystem
     }
 
     // KS14 start
+    /// <summary>
+    ///     Whether something is in the way and none of it is a door: the poly's flags say Door until its chunk is rebuilt, but
+    ///         every door on it is open, and what is left is whatever they stood over, a counter say.
+    /// </summary>
+    private bool AreDoorsOutOfTheWay(List<EntityUid> obstacleUids)
+    {
+        foreach (var obstacleUid in obstacleUids)
+        {
+            if (_doorQuery.HasComponent(obstacleUid))
+                return false;
+        }
+
+        return obstacleUids.Count > 0;
+    }
+
     /// <summary>
     ///     Gives up on the way through, remembering the door that stopped it, if one did, so that its next path goes
     ///         round that door rather than back into it. See <see cref="NpcDoorSystem.ReportBlocked"/>.

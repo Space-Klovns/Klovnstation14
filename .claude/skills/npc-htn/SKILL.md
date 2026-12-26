@@ -713,7 +713,8 @@ to put it away. Note `TrySetActiveHand` returns false for a hand that is already
 **Pathfinding** flags bolted and welded doors (`PathfindingBreadcrumbFlag.Bolted`, `.Welded`) as walls, and rebuilds
 the chunk when bolts, welds or emergency access change (`PathfindingSystem.Klovn.Access.cs`). A crumb where a door
 shares the space with anything else anchored and solid (a window under shutters) loses its door flags, so it isn't a
-doorway to paths or to room detection, which takes doorways from `Door`. The navmesh is shared, so per-NPC knowledge
+doorway to paths or to room detection, which takes doorways from `Door`. Something climbable under the doors, a counter,
+is the exception: `Door | Climb`, the doors and then the climb (`GetClimbPastDoorCost`). The navmesh is shared, so per-NPC knowledge
 goes on the request instead. When steering gives up at a door it could neither open nor force, it reports it
 (`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests carry the door's tile as a wall
 (`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). Path requests run on worker threads, so anything

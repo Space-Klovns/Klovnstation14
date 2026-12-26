@@ -552,7 +552,8 @@ public sealed partial class PathfindingSystem
                                 if (!fixture.Hard ||
                                     (collisionMask & fixture.CollisionMask) == fixture.CollisionMask &&
                                     (collisionLayer & fixture.CollisionLayer) == fixture.CollisionLayer &&
-                                    (tileEntity.Pushable || blockedUnpushable) /* KS14: unless it is what makes the point more than pushable */)
+                                    (tileEntity.Pushable || blockedUnpushable) /* KS14: unless it is what makes the point more than pushable */ &&
+                                    !AddsToPoint(tileEntity, flags, blockedBesidesDoors) /* KS14: nor if it says more of it: a table under a firelock, which is as solid, was left out or not by which came first */)
                                 {
                                     continue;
                                 }
