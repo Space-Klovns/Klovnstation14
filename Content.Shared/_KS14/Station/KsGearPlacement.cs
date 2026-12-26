@@ -1,0 +1,17 @@
+namespace Content.Shared._KS14.Station;
+
+/// <summary>
+///     Filled in while starting gear is equipped, for a caller that needs to know what became of it.
+/// </summary>
+public sealed class KsGearPlacement
+{
+    /// <summary>
+    ///     What ended up in an inventory slot.
+    /// </summary>
+    public readonly List<EntityUid> Equipped = new();
+
+    /// <summary>
+    ///     What nothing could hold: no such bag, no room, no empty hand, or a slot already taken. It lies at the mob's feet.
+    /// </summary>
+    public readonly List<EntityUid> Unplaced = new();
+}

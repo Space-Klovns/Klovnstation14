@@ -1,6 +1,8 @@
-﻿using Content.Server.Hands.Systems;
+﻿using System.Diagnostics.CodeAnalysis; // KS14
+using Content.Server.Hands.Systems;
 using Content.Server.Preferences.Managers;
 using Content.Server.Storage.EntitySystems;
+using Content.Shared._KS14.Station; // KS14
 using Content.Shared.Access.Components;
 using Content.Shared.Clothing;
 using Content.Shared.Hands.Components;
@@ -25,8 +27,8 @@ public sealed partial class OutfitSystem : EntitySystem
     [Dependency] private HandsSystem _handSystem = default!;
     [Dependency] private InventorySystem _invSystem = default!;
     [Dependency] private SharedStationSpawningSystem _spawningSystem = default!;
-    [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
-    [Dependency] private StorageSystem _storageSystem = default!;
+    /* [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!; */ // KS14: removed, unused
+    /* [Dependency] private StorageSystem _storageSystem = default!; */ // KS14: removed, unused
 
     public bool SetOutfit(EntityUid target, string gear, Action<EntityUid, EntityUid>? onEquipped = null, bool unremovable = false)
     {
@@ -35,6 +37,40 @@ public sealed partial class OutfitSystem : EntitySystem
 
         if (!ProtoMan.TryIndex<StartingGearPrototype>(gear, out var startingGear))
             return false;
+
+        // KS14 start: strip everything first, then equip the way a spawn does (OutfitSystem.Klovn.Strip.cs)
+        var placement = new KsGearPlacement();
+        StripOutfit((target, inventoryComponent));
+        EquipOutfit(target, startingGear, placement);
+
+        foreach (var equipmentUid in placement.Equipped)
+        {
+            if (unremovable)
+                EnsureComp<UnremoveableComponent>(equipmentUid);
+
+            onEquipped?.Invoke(target, equipmentUid);
+        }
+
+        foreach (var itemUid in placement.Unplaced)
+        {
+            _transformSystem.DropNextTo(itemUid, target);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Gets the role loadout of the job that starts with this gear, as the target's player set it up.
+    /// </summary>
+    private bool TryGetOutfitLoadout(
+        EntityUid target,
+        StartingGearPrototype startingGear,
+        [NotNullWhen(true)] out RoleLoadout? roleLoadout,
+        [NotNullWhen(true)] out RoleLoadoutPrototype? jobProto)
+    {
+        roleLoadout = null;
+        jobProto = null;
+        // KS14 end
 
         HumanoidCharacterProfile? profile = null;
         ICommonSession? session = null;
@@ -47,6 +83,8 @@ public sealed partial class OutfitSystem : EntitySystem
             profile = prefs.SelectedCharacter as HumanoidCharacterProfile;
         }
 
+        // KS14: replaced by StripOutfit and EquipOutfit, above
+        /*
         if (_invSystem.TryGetSlots(target, out var slots))
         {
             foreach (var slot in slots)
@@ -107,16 +145,17 @@ public sealed partial class OutfitSystem : EntitySystem
                 _handSystem.TryPickup(target, inhandEntity, checkActionBlocker: false, handsComp: handsComponent);
             }
         }
+        */
 
         // See if this starting gear is associated with a job
         var jobs = ProtoMan.EnumeratePrototypes<JobPrototype>();
         foreach (var job in jobs)
         {
-            if (job.StartingGear != gear)
+            if (job.StartingGear != startingGear.ID /* KS14: gear -> startingGear.ID */)
                 continue;
 
             var jobProtoId = LoadoutSystem.GetJobPrototype(job.ID);
-            if (!ProtoMan.TryIndex<RoleLoadoutPrototype>(jobProtoId, out var jobProto))
+            if (!ProtoMan.TryIndex<RoleLoadoutPrototype>(jobProtoId, out jobProto /* KS14: removed var */))
                 break;
 
             // Don't require a player, so this works on Urists
@@ -124,7 +163,7 @@ public sealed partial class OutfitSystem : EntitySystem
                 ? HumanoidCharacterProfile.DefaultWithSpecies(comp.Species, comp.Sex)
                 : new HumanoidCharacterProfile();
             // Try to get the user's existing loadout for the role
-            profile.Loadouts.TryGetValue(jobProtoId, out var roleLoadout);
+            profile.Loadouts.TryGetValue(jobProtoId, out roleLoadout /* KS14: removed var */);
 
             if (roleLoadout == null)
             {
@@ -133,10 +172,10 @@ public sealed partial class OutfitSystem : EntitySystem
                 roleLoadout.SetDefault(profile, session, ProtoMan);
             }
 
-            // Equip the target with the job loadout
-            _spawningSystem.EquipRoleLoadout(target, roleLoadout, jobProto);
+            /* _spawningSystem.EquipRoleLoadout(target, roleLoadout, jobProto); */ // KS14: removed, equipped by EquipOutfit
+            return true; // KS14
         }
 
-        return true;
+        return false; // KS14: true -> false
     }
 }
