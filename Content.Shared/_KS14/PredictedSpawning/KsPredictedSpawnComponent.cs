@@ -7,8 +7,8 @@ namespace Content.Shared._KS14.PredictedSpawning;
 ///     Marks an entity spawned through <see cref="KsSharedPredictedSpawnSystem"/>, whose physics the client predicts.
 ///
 ///     With <see cref="PredictingUser"/> set, the entity is one copy of a user-owned spawn: the user's own client
-///         spawned and keeps a copy of its own, so on that client this, the server's copy, is hidden and inert. Every
-///         other client shows it as usual.
+///         spawned and keeps a copy of its own, so on that client this, the server's copy, is hidden and inert, until it is
+///         <see cref="Released"/>. Every other client shows it as usual.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
 [Access(typeof(KsSharedPredictedSpawnSystem))]
@@ -36,4 +36,11 @@ public sealed partial class KsPredictedSpawnComponent : Component
     /// </summary>
     [ViewVariables, AutoNetworkedField]
     public int ShotOrdinal;
+
+    /// <summary>
+    ///     Whether this copy is <see cref="PredictingUser"/>'s client's to show from now on, its own being done with.
+    /// </summary>
+    /// <seealso cref="KsSharedPredictedSpawnSystem.ReleaseToServer"/>
+    [ViewVariables, AutoNetworkedField]
+    public bool Released;
 }

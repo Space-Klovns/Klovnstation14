@@ -726,6 +726,77 @@ public sealed class KsPredictedSpawnTest : InteractionTest
     }
 
     /// <summary>
+    ///     Whether the client shows the server's copy of a shot: its sprite and its light.
+    /// </summary>
+    private (bool Sprite, bool Light) ShownOnClient(EntityUid serverUid)
+    {
+        var clientUid = ToClient(serverUid);
+        return (CEntMan.GetComponent<SpriteComponent>(clientUid).Visible, CEntMan.GetComponent<PointLightComponent>(clientUid).Enabled);
+    }
+
+    private List<EntityUid> KeptBullets()
+    {
+        return FindBullets(CEntMan, CPlayer).Where(uid => CEntMan.HasComponent<KsKeptPredictedSpawnComponent>(uid)).ToList();
+    }
+
+    /// <summary>
+    ///     A projectile that stays where it hits (a flare burning in somebody) is the server's from then on: its shooter sees
+    ///         the server's copy, lit, in place of their own, which would never hear of it being pulled out or burning out.
+    ///         The hit is still shown once.
+    /// </summary>
+    [Test]
+    public async Task ServerCopyThatEmbedsIsShownInPlaceOfTheKeptOne()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, 4));
+
+        var shooterPosition = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            shooterPosition = SEntMan.System<SharedTransformSystem>().GetWorldPosition(SPlayer);
+            SEntMan.SpawnEntity(_testWall, new MapCoordinates(shooterPosition + new Vector2(6f, 0f), MapData.MapId));
+        });
+
+        var gunNetEntity = await PrepareGun(TestDartGun);
+        await Shoot(gunNetEntity, shooterPosition + new Vector2(40f, 0f));
+
+        var impacts = new HashSet<EntityUid>();
+        var sawKept = false;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                sawKept |= KeptBullets().Count > 0;
+                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+                {
+                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                        impacts.Add(uid);
+                }
+            });
+        }
+
+        var dartUid = EntityUid.Invalid;
+        await Server.WaitAssertion(() =>
+        {
+            dartUid = FindBullets(SEntMan, SPlayer).Single();
+            Assert.That(SEntMan.GetComponent<EmbeddableProjectileComponent>(dartUid).EmbeddedIntoUid, Is.Not.Null, "precondition: the server's dart is stuck in the wall");
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(sawKept, "precondition: the shooter's client kept a dart of its own");
+            Assert.Multiple(() =>
+            {
+                Assert.That(ShownOnClient(dartUid), Is.EqualTo((true, true)), "the server's dart, sprite and light, is not shown to its shooter");
+                Assert.That(KeptBullets(), Is.Empty, "the shooter's own dart is still there beside the server's");
+                Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+            });
+        });
+    }
+
+    /// <summary>
     ///     A server copy spawned and spent within one tick, point blank, is never sent, only its hit: that ends the kept bullet
     ///         too, which may have missed what the server's hit. It once flew on until it was given up on.
     /// </summary>

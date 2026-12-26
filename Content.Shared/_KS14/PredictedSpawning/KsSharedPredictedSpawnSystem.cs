@@ -160,11 +160,11 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     /// <summary>
     ///     A number the server's copy of a user's shot and that user's kept copy of it share, and no other shot of its tick:
     ///         made from the tick it was spawned on, and which of that tick's it is. Seeds what both roll for the shot's hit (its blood stains), which lands on a different tick on each. Null
-    ///         for a shot no client keeps a copy of, which nothing has to agree with.
+    ///         for a shot no client keeps a copy of, or keeps it no longer, which nothing has to agree with.
     /// </summary>
     public virtual int? GetShotSeed(EntityUid uid)
     {
-        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent.PredictingUser != null
+        return TryComp<KsPredictedSpawnComponent>(uid, out var predictedSpawnComponent) && predictedSpawnComponent is { PredictingUser: not null, Released: false }
             ? MakeShotSeed(predictedSpawnComponent.SpawnTick, predictedSpawnComponent.ShotOrdinal)
             : null;
     }
@@ -212,6 +212,15 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         <see cref="KsPredictedSpawnImpactEvent"/>), so the shooter sees each hit once.
     /// </summary>
     public virtual bool ClaimImpact(EntityUid projectile, EntityUid target) => true;
+
+    /// <summary>
+    ///     Hands a user-mode spawn over to the server's copy: its user's client shows that one from then on, as everyone
+    ///         else's does, and deletes its own. For when what becomes of it is the server's to say (it stays where it
+    ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else, or on a client.
+    /// </summary>
+    public virtual void ReleaseToServer(EntityUid uid)
+    {
+    }
 
     /// <summary>
     ///     Called when a projectile hits something. On the server, sends the hit's impact to every client that did not
@@ -268,6 +277,15 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     /// </summary>
     protected virtual void SetNetworkedShotUser(EntityUid uid, EntityUid? user)
     {
+    }
+
+    /// <summary>
+    ///     Marks the server's copy, so the user's client shows it again.
+    /// </summary>
+    protected void SetReleased(Entity<KsPredictedSpawnComponent> entity)
+    {
+        entity.Comp.Released = true;
+        Dirty(entity);
     }
 
     /// <summary>

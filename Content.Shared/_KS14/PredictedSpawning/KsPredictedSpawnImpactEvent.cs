@@ -46,6 +46,12 @@ public sealed class KsPredictedSpawnImpactEvent : EntityEventArgs
     public int ShotOrdinal;
 
     /// <summary>
+    ///     Whether the projectile had been released to its user already (<see cref="KsPredictedSpawnComponent.Released"/>):
+    ///         this is no hit of the kept copy's then, however near it is to one.
+    /// </summary>
+    public bool Released;
+
+    /// <summary>
     ///     Where the server's copy was when it hit.
     /// </summary>
     public NetCoordinates Coordinates;

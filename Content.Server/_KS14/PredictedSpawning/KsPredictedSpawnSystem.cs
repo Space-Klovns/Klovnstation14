@@ -25,8 +25,18 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             RemComp<KsNetworkedShotComponent>(uid);
     }
 
+    public override void ReleaseToServer(EntityUid uid)
+    {
+        if (_predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
+            predictedSpawnComponent is { PredictingUser: not null, Released: false })
+            SetReleased((uid, predictedSpawnComponent));
+    }
+
     public override void OnProjectileHit(Entity<ProjectileComponent> projectile, EntityUid target, DamageSpecifier? damage, DamageSpecifier? rawDamage, Vector2 direction)
     {
+        _predictedSpawnQuery.TryComp(projectile.Owner, out var predictedSpawnComponent);
+        var released = predictedSpawnComponent is { Released: true };
+
         // A new instance per send: a queued network event is not serialised at once.
         KsPredictedSpawnImpactEvent MakeEvent(bool toPredictingUser) => new()
         {
@@ -40,12 +50,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             RawDamage = rawDamage,
             Direction = direction,
             ToPredictingUser = toPredictingUser,
+            Released = released,
         };
 
         // The one client that predicted this shot, if any: it played the hit itself, or reconciles it with its own.
         EntityUid? predictingUser = null;
-        if (_predictedSpawnQuery.TryComp(projectile.Owner, out var predictedSpawnComponent) &&
-            predictedSpawnComponent.PredictingUser is { } keptByUser)
+        if (!released && predictedSpawnComponent?.PredictingUser is { } keptByUser)
         {
             predictingUser = keptByUser;
 
@@ -71,5 +81,9 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             filter.RemoveWhereAttachedEntity(attachedUid => attachedUid == excludedUser);
 
         RaiseNetworkEvent(MakeEvent(toPredictingUser: false), filter);
+
+        // Stuck in what it hit, or lying by it: there to stay, and to be moved, picked up or burnt out by the server alone.
+        if (projectile.Comp is { ProjectileSpent: true, DeleteOnCollide: false })
+            ReleaseToServer(projectile.Owner);
     }
 }

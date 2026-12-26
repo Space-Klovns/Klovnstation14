@@ -24,6 +24,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     [Dependency] private SpriteSystem _spriteSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsKeptPredictedSpawnComponent> _keptQuery = default!;
+    [Dependency] private EntityQuery<KsHiddenServerCopyComponent> _hiddenQuery = default!;
     [Dependency] private EntityQuery<SpriteComponent> _spriteQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
@@ -209,6 +210,10 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
 
                 keptComponent.ServerCopy = serverUid;
                 keptComponent.ServerCopyNetEntity = GetNetEntity(serverUid);
+
+                // Released before it was matched.
+                if (CompOrNull<KsPredictedSpawnComponent>(serverUid) is { Released: true })
+                    keptComponent.DeletionDeferred = true;
             }
             else if (gone is { ServerCopyNetEntity: null })
             {
@@ -399,22 +404,28 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     /// <summary>
     ///     Whether this is the server's copy of a spawn this client keeps a copy of itself.
     /// </summary>
-    private bool IsHiddenHere(Entity<KsPredictedSpawnComponent> entity)
+    private bool IsOwnServerCopy(Entity<KsPredictedSpawnComponent> entity)
     {
         return entity.Comp.PredictingUser is { } predictingUser &&
                predictingUser == _playerManager.LocalEntity &&
                !IsClientSide(entity.Owner);
     }
 
+    /// <summary>
+    ///     Whether it is, and this client's own copy is the one to show.
+    /// </summary>
+    private bool IsHiddenHere(Entity<KsPredictedSpawnComponent> entity)
+    {
+        return !entity.Comp.Released && IsOwnServerCopy(entity);
+    }
+
     [SubscribeLocalEvent]
     private void OnUpdateIsPredicted(Entity<KsPredictedSpawnComponent> entity, ref UpdateIsPredictedEvent args)
     {
-        // Not the server's copy of another user's spawn. Predicted, it would run this client's whole lead ahead of
-        //      its last state, so another player's shot would appear that far out from where it was fired (#410);
-        //      left alone, it is interpolated like any other networked entity.
-        if (entity.Comp.PredictingUser is not { } predictingUser ||
-            predictingUser == _playerManager.LocalEntity ||
-            IsClientSide(entity.Owner))
+        // Not the server's copy of a user's spawn. Predicted, it would run this client's whole lead ahead of its last
+        //      state, so another player's shot would appear that far out from where it was fired (#410); left alone, it
+        //      is interpolated like any other networked entity, as this player's own is once it is released.
+        if (entity.Comp.PredictingUser == null || IsClientSide(entity.Owner))
             args.IsPredicted = true;
 
         // A kept copy steps on first-time-predicted ticks only; the hidden server copy never steps here.
@@ -432,7 +443,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         PhysicsSystem.UpdateIsPredicted(entity.Owner);
         RefreshHidden(entity);
 
-        if (IsHiddenHere(entity))
+        if (IsOwnServerCopy(entity))
             _unpairedServerCopies.Add(entity.Owner);
     }
 
@@ -446,11 +457,16 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     {
         _unpairedServerCopies.Remove(entity.Owner);
 
+        DeleteKeptCopyOf(entity.Owner);
+    }
+
+    private void DeleteKeptCopyOf(EntityUid serverUid)
+    {
         // Deferred, as this usually runs while a state is applied (see PredictedQueueDelDeferrable).
         var keptEnumerator = EntityQueryEnumerator<KsKeptPredictedSpawnComponent>();
         while (keptEnumerator.MoveNext(out var keptComponent))
         {
-            if (keptComponent.ServerCopy == entity.Owner)
+            if (keptComponent.ServerCopy == serverUid)
                 keptComponent.DeletionDeferred = true;
         }
     }
@@ -507,7 +523,7 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
         TryGetEntity(args.Target, out var targetUid);
 
         // Sent as to anyone if this player has since become somebody else, but this client still keeps the shot.
-        if (args.ToPredictingUser || IsOwnShot(args.Projectile))
+        if (args.ToPredictingUser || !args.Released && IsOwnShot(args.Projectile))
         {
             var showImpact = ClaimServerImpact(args, targetUid, out var shotId);
 
@@ -676,6 +692,8 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             return; // a new entity's; OnStartup handles it
 
         RefreshHidden(entity);
+        if (entity.Comp.Released)
+            DeleteKeptCopyOf(entity.Owner);
     }
 
     /// <summary>
@@ -692,15 +710,46 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
     private void RefreshHidden(Entity<KsPredictedSpawnComponent> entity)
     {
         if (!IsHiddenHere(entity))
-            return;
+        {
+            if (entity.Comp.Released)
+                ShowHidden(entity.Owner);
 
-        if (_spriteQuery.TryComp(entity.Owner, out var spriteComponent))
+            return;
+        }
+
+        var hiddenComponent = EnsureComp<KsHiddenServerCopyComponent>(entity.Owner);
+        if (_spriteQuery.TryComp(entity.Owner, out var spriteComponent) && spriteComponent.Visible)
+        {
             _spriteSystem.SetVisible((entity.Owner, spriteComponent), false);
+            hiddenComponent.SpriteHidden = true;
+        }
 
         // Done outside prediction (state application), so the reset does not restore it; it stays off until the
         //      server next changes the light, which a projectile's does not.
-        _pointLightSystem.SetEnabled(entity.Owner, false);
+        if (_pointLightSystem.TryGetLight(entity.Owner, out var lightComponent) && lightComponent.Enabled)
+        {
+            _pointLightSystem.SetEnabled(entity.Owner, false, lightComponent);
+            hiddenComponent.LightDisabled = true;
+        }
 
         PhysicsSystem.UpdateIsPredicted(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Undoes <see cref="RefreshHidden"/> for a server copy that has been released.
+    /// </summary>
+    private void ShowHidden(EntityUid uid)
+    {
+        if (!_hiddenQuery.TryComp(uid, out var hiddenComponent))
+            return;
+
+        if (hiddenComponent.SpriteHidden && _spriteQuery.TryComp(uid, out var spriteComponent))
+            _spriteSystem.SetVisible((uid, spriteComponent), true);
+
+        if (hiddenComponent.LightDisabled)
+            _pointLightSystem.SetEnabled(uid, true);
+
+        RemComp(uid, hiddenComponent);
+        PhysicsSystem.UpdateIsPredicted(uid);
     }
 }
