@@ -30,7 +30,7 @@ public sealed partial class KsRaidOverrideSystem
         }
 
         Log.Warning($"Raid override on {ToPrettyString(args.RaidMapUid)} found no place for its console; no override this raid.");
-        stateComponent.Stage = KsRaidOverrideStage.Done;
+        SetStage((args.RaidMapUid, stateComponent), KsRaidOverrideStage.Done);
     }
 
     /// <summary>

@@ -278,14 +278,26 @@ public sealed partial class KsRaidOverrideTest : GameTest
         var original = PhaseEnd(ruleUid);
         var crew = await Arrive(ruleUid, mapUid, crewCount, atConsole: true);
         Assert.That(Stage(mapUid), Is.EqualTo(KsRaidOverrideStage.WindingUp), "precondition: the arrival starts the wind-up");
+        await AssertNotice(mapUid, KsRaidResonatorControlStage.WindingUp, "requested");
 
         if (running)
         {
             var windUp = Seconds(SComp<KsRaidOverrideComponent>(ruleUid).WindUp);
             await WaitFor(() => Stage(mapUid) == KsRaidOverrideStage.Running, windUp + SlackSeconds, "precondition: the wind-up completes into the run");
+            await AssertNotice(mapUid, KsRaidResonatorControlStage.Running, "active");
         }
 
         return (ruleUid, mapUid, crew, original);
+    }
+
+    /// <summary>
+    ///     What the player's client has been told of the override, wherever they stand.
+    /// </summary>
+    private async Task AssertNotice(EntityUid mapUid, KsRaidResonatorControlStage expected, string what)
+    {
+        await Pair.RunTicksSync(SettleTicks);
+        await Client.WaitAssertion(() =>
+            Assert.That(CComp<KsRaidOverrideNoticeComponent>(ToClientUid(mapUid)).Stage, Is.EqualTo(expected), $"{what}: what the players are shown"));
     }
 
     private async Task AssertStopped(EntityUid ruleUid, EntityUid mapUid, TimeSpan original, KsRaidOverrideStage expected, string what)
@@ -295,6 +307,7 @@ public sealed partial class KsRaidOverrideTest : GameTest
         Assert.That(PhaseEnd(ruleUid), Is.EqualTo(original), $"{what}: the raid's end should be put back as it was");
         Assert.That(state.OriginalEnd, Is.Null, $"{what}: nothing is cut any more");
         Assert.That(SComp<KsRaidResonatorControlComponent>(ConsoleOf(mapUid)).Stage, Is.EqualTo(KsRaidResonatorControlStage.Idle), $"{what}: the console goes quiet");
+        await AssertNotice(mapUid, KsRaidResonatorControlStage.Idle, what);
 
         // Nothing starts it again by itself, however long the wind-up would have taken.
         var config = SComp<KsRaidOverrideComponent>(ruleUid);

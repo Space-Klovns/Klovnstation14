@@ -1,11 +1,19 @@
 #nullable enable
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Extraction.ExfilHud;
+using Content.Client._KS14.UserInterface.Controls;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction.ExfilHud;
+using Content.Shared._KS14.Extraction.Response;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.UnitTesting.Pool;
 
@@ -90,5 +98,140 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
         await Client.WaitAssertion(() => Assert.That(panel.Size, Is.EqualTo(foldedSize), "folded again, only the time"));
 
         await Client.WaitPost(() => parent.Orphan());
+    }
+
+    /// <summary>
+    ///     The damping override's alert folds out by itself while there is one, whether the panel is open or not, and says
+    ///         which stage it is at; it takes no room otherwise.
+    /// </summary>
+    [Test]
+    public async Task AlertShowsWhileThereIsAnOverride()
+    {
+        LayoutContainer parent = default!;
+        KsRaidExfilHudControl panel = default!;
+        KsRaidExfilRow[] rows = [new("01", "exit", "status", KsRaidExfilStatus.Ready, new Vector2(20f, 0f))];
+        var idleView = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, TimeSpan.FromSeconds(700), false);
+
+        await Client.WaitPost(() =>
+        {
+            parent = new LayoutContainer { SetSize = new Vector2(1200f, 700f) };
+            panel = new KsRaidExfilHudControl();
+            parent.AddChild(panel);
+            Client.ResolveDependency<IUserInterfaceManager>().StateRoot.AddChild(parent);
+        });
+
+        bool PanelHasPoint(Vector2 point)
+            => Client.ResolveDependency<IUserInterfaceManager>().MouseGetControl(
+                new ScreenCoordinates((panel.GlobalPosition + point) * panel.UIScale, panel.Window!.Id)) == panel;
+
+        async Task Settle(KsRaidResonatorControlStage stage)
+        {
+            // In, out again with the new words, and all the way.
+            for (var i = 0; i < 4; i++)
+            {
+                await Client.WaitPost(() => panel.Apply(idleView with { OverrideStage = stage }, 1f));
+                await Pair.RunTicksSync(2);
+            }
+        }
+
+        await Settle(KsRaidResonatorControlStage.Idle);
+        var openSize = Vector2.Zero;
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.RowsShare, Is.EqualTo(1f), "precondition: open");
+            Assert.That(panel.AlertText, Is.Null, "nothing to say");
+            openSize = panel.Size;
+        });
+
+        await Settle(KsRaidResonatorControlStage.WindingUp);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.AlertShare, Is.EqualTo(1f), "it folds out in the open panel");
+            Assert.That(panel.Size.Y, Is.GreaterThan(openSize.Y), "on a line of its own");
+        });
+
+        await Client.WaitPost(() => panel.Toggle());
+        await Settle(KsRaidResonatorControlStage.WindingUp);
+        string? requestedText = null;
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.BarShare, Is.EqualTo(0f), "precondition: folded");
+            Assert.That(panel.AlertShare, Is.EqualTo(1f), "it stays when the panel folds");
+            Assert.That(PanelHasPoint(new Vector2(2f, 2f)), Is.False, "the empty corner beside the time isn't the panel's");
+            Assert.That(PanelHasPoint(new Vector2(panel.Size.X - 2f, 2f)), Is.True, "the time is");
+            Assert.That(PanelHasPoint(new Vector2(2f, panel.Size.Y - 2f)), Is.True, "and so is the alert");
+            requestedText = panel.AlertText;
+        });
+
+        // Partway to the other stage, it is folding in with the old words still on it.
+        await Client.WaitAssertion(() =>
+        {
+            panel.Apply(idleView with { OverrideStage = KsRaidResonatorControlStage.Running }, 0.05f);
+            Assert.That(panel.AlertShare, Is.InRange(0.01f, 0.99f), "it folds in to change");
+            Assert.That(panel.AlertText, Is.EqualTo(requestedText), "and doesn't change before");
+        });
+
+        await Settle(KsRaidResonatorControlStage.Running);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.AlertShare, Is.EqualTo(1f), "then out again");
+            Assert.That(panel.AlertText, Is.Not.Null.And.Not.EqualTo(requestedText), "with the new stage");
+        });
+
+        await Settle(KsRaidResonatorControlStage.Idle);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.AlertText, Is.Null, "gone when the override is");
+            Assert.That(panel.Size.Y, Is.LessThan(openSize.Y), "and its room with it");
+        });
+
+        await Client.WaitPost(() => parent.Orphan());
+    }
+
+    /// <summary>
+    ///     The names line up, whatever the width of the digits before them, in every font the panel can be in.
+    /// </summary>
+    [Test]
+    public async Task NamesStartInLine([Values("jura", "bender")] string font)
+    {
+        // On the client's thread, as the stylesheets are rebuilt at once; put back the same way below.
+        var configurationManager = Client.ResolveDependency<IConfigurationManager>();
+        var previousFont = configurationManager.GetCVar(KsCCVars.LobbyFont);
+        await Client.WaitPost(() => configurationManager.SetCVar(KsCCVars.LobbyFont, font));
+
+        LayoutContainer parent = default!;
+        KsRaidExfilHudControl panel = default!;
+        var rows = Enumerable.Range(1, 4)
+            .Select(number => new KsRaidExfilRow($"{number:D2}", "unexplored", "?", KsRaidExfilStatus.Unknown, null))
+            .ToList();
+        var view = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, null, false);
+
+        await Client.WaitPost(() =>
+        {
+            parent = new LayoutContainer { SetSize = new Vector2(1200f, 700f) };
+            panel = new KsRaidExfilHudControl();
+            parent.AddChild(panel);
+            Client.ResolveDependency<IUserInterfaceManager>().StateRoot.AddChild(parent);
+        });
+
+        for (var i = 0; i < 3; i++)
+        {
+            await Client.WaitPost(() => panel.Apply(view, 1f));
+            await Pair.RunTicksSync(2);
+        }
+
+        await Client.WaitAssertion(() =>
+        {
+            var starts = Descendants(panel).OfType<KsMarqueeLabel>().Select(name => name.GlobalPosition.X).ToList();
+            Assert.That(starts, Has.Count.EqualTo(rows.Count), "precondition: a name in every row");
+            Assert.That(starts, Is.All.EqualTo(starts[0]).Within(0.01f));
+            parent.Orphan();
+            configurationManager.SetCVar(KsCCVars.LobbyFont, previousFont);
+        });
+    }
+
+    private static IEnumerable<Control> Descendants(Control control)
+    {
+        return control.Children.SelectMany(child => Descendants(child).Prepend(child));
     }
 }

@@ -4,6 +4,7 @@ using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
 using Content.Shared._KS14.Extraction.Purge;
+using Content.Shared._KS14.Extraction.Response;
 using Content.Shared.Localizations;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
@@ -15,7 +16,7 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 
 /// <summary>
 ///     What the exfil panel shows, worked out from what the server told the local player (<see cref="KsRaidExfilIntelComponent"/>)
-///         and from the clock of the map they stand on (<see cref="KsRaidPurgeClockComponent"/>, for the pulse timer).
+///         and from the clock of the map they stand on (<see cref="KsRaidPurgeClockComponent"/>, for the pulse timer; <see cref="KsRaidOverrideNoticeComponent"/>, for the alert).
 ///         Rows are made again only when the server's change, and in the player's language; the timer follows the
 ///         frame. Null view: the local player is not in a raid, and there is no panel.
 /// </summary>
@@ -28,6 +29,7 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
     [Dependency] private EntityQuery<KsRaidExfilIntelComponent> _intelQuery = default!;
     [Dependency] private EntityQuery<KsRaidPurgeClockComponent> _clockQuery = default!;
+    [Dependency] private EntityQuery<KsRaidOverrideNoticeComponent> _overrideNoticeQuery = default!;
 
     private static readonly LocId UnknownNameMessage = "ks-exfil-hud-name-unknown";
     private static readonly LocId UnknownStatusMessage = "ks-exfil-hud-status-unknown";
@@ -75,7 +77,8 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
             _transformSystem.GetWorldPosition(localUid),
             _eyeManager.CurrentEye.Rotation,
             pulseRemaining,
-            purging);
+            purging,
+            _overrideNoticeQuery.CompOrNull(mapUid)?.Stage ?? KsRaidResonatorControlStage.Idle);
         return true;
     }
 
@@ -147,7 +150,8 @@ public readonly record struct KsRaidExfilHudView(
     Vector2 ViewerPosition,
     Angle EyeRotation,
     TimeSpan? PulseRemaining,
-    bool Purging);
+    bool Purging,
+    KsRaidResonatorControlStage OverrideStage = KsRaidResonatorControlStage.Idle);
 
 /// <summary>
 ///     One row of the panel, as text, in the player's language, and where the exit is on the map, if they found it.

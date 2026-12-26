@@ -10,12 +10,12 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 /// </summary>
 public sealed class KsRaidExfilIcon : Control
 {
-    private const float IconSize = 22f;
+    public const float IconSize = 22f;
 
     /// <summary>
     ///     The side of the square the glyph's coordinates are given in, whatever size it is drawn at.
     /// </summary>
-    private const float DesignSize = 18f;
+    public const float DesignSize = 18f;
 
     public Color Color = Color.White;
 

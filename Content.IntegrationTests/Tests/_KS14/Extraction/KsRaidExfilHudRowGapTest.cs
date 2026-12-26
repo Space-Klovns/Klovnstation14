@@ -6,6 +6,7 @@ using Content.Client._KS14.Extraction.ExfilHud;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.Extraction.ExfilHud;
+using Content.Shared._KS14.Extraction.Response;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared;
@@ -32,7 +33,7 @@ public sealed class KsRaidExfilHudRowGapTest : GameTest
         var rows = Enumerable.Range(1, 6)
             .Select(number => new KsRaidExfilRow($"{number:D2}", "exit", "status", KsRaidExfilStatus.Available, new Vector2(number, 0f)))
             .ToList();
-        var view = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, null, false);
+        var view = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, null, false, KsRaidResonatorControlStage.WindingUp);
 
         await Client.WaitPost(() =>
         {
@@ -61,8 +62,10 @@ public sealed class KsRaidExfilHudRowGapTest : GameTest
                     .OfType<PanelContainer>()
                     .Where(control => control.PanelOverride is KsRaidExfilRowBox && control.GlobalPixelPosition.X == panel.GlobalPixelPosition.X)
                     .Select(control => (UIBox2)control.GlobalPixelRect)
+                    
+                    .OrderBy(line => line.Top)
                     .ToList();
-                Assert.That(lines, Has.Count.EqualTo(rows.Count + 1), "precondition: the bar and every row");
+                Assert.That(lines, Has.Count.EqualTo(rows.Count + 3), "precondition: the bar, the alert with what is behind it, and every row");
 
                 for (var i = 1; i < lines.Count; i++)
                 {

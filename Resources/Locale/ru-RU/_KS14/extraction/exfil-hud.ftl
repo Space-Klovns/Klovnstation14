@@ -11,3 +11,5 @@ ks-exfil-hud-status-ready = Готов
 ks-exfil-hud-status-conditional = Условный
 ks-exfil-hud-status-closed = Закрыт
 ks-exfil-hud-distance = { $distance } м
+ks-exfil-hud-override-requested = Запрошено принудительное демпфирование
+ks-exfil-hud-override-active = Принудительное демпфирование активно
