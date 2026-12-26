@@ -98,6 +98,7 @@ public sealed partial class PacketSystem
         SetConstants(executor);
         LoadTypes(executor, _callTypes);
         LoadTypes(executor, _widgetTypes);
+        LoadTypes(executor, _globalTypes);
         LoadMethods(executor);
         InitializePorts(executor);
 

@@ -7,6 +7,13 @@ executor-menu-data = Executor active.
     - {$maxMemory} bytes.
 
 executor-menu-title = Packet Executor
+executor-menu-filter = Filter calls
+executor-menu-inputs = IN
+executor-menu-outputs = OUT
+executor-menu-load-calls = Press UPDT to load device calls.
+executor-menu-no-matches = No matching device calls.
+executor-menu-position = Ln {$line}, Col {$column}
+executor-menu-too-long = Script exceeds the limit of {$limit} characters.
 
 signal-port-name-executor-0 = Executor Port 0
 signal-port-name-executor-1 = Executor Port 1

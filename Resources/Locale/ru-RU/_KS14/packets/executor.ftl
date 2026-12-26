@@ -8,7 +8,14 @@ executor-menu-data =
 
     Объём памяти:
     - { $maxMemory } байт.
-executor-menu-title = Пакетный Исполнитель 
+executor-menu-title = Пакетный Исполнитель
+executor-menu-filter = Поиск вызовов
+executor-menu-inputs = ВХОД
+executor-menu-outputs = ВЫХОД
+executor-menu-load-calls = Нажмите UPDT, чтобы загрузить вызовы устройств.
+executor-menu-no-matches = Подходящих вызовов нет.
+executor-menu-position = Стр. {$line}, стлб. {$column}
+executor-menu-too-long = Скрипт превышает лимит в {$limit} символов.
 signal-port-description-executor = Используется для вызова методов исполнителя.
 signal-port-name-executor-0 = Порт Исполнителя 0
 signal-port-name-executor-1 = Порт Исполнителя 1

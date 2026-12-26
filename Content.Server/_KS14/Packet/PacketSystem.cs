@@ -3,6 +3,7 @@ using Content.Server._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Server._KS14.Packet.Components;
 using Content.Server._KS14.Packet.Modules.Base;
 using Content.Server._KS14.Packet.States;
+using Content.Server._KS14.Raycast;
 using Content.Server.Ame.EntitySystems;
 using Content.Server.Atmos.Piping.Binary.EntitySystems;
 using Content.Server.Chat.Systems;
@@ -47,6 +48,8 @@ public sealed partial class PacketSystem : EntitySystem
     [Dependency] internal UserInterfaceSystem UserInterfaceSystem = default!;
     [Dependency] internal ArtifactAnalyzerSystem ArtifactAnalyzerSystem = default!;
     [Dependency] internal ContainerSystem ContainerSystem = default!;
+    [Dependency] internal RaycasterSystem RaycasterSystem = default!;
+
 
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _gameTiming = default!;

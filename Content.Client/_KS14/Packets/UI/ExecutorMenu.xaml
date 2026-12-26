@@ -1,7 +1,7 @@
 <controls:FancyWindow
     xmlns="https://spacestation14.io"
     xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
-    xmlns:gfx="clr-namespace:Robust.Client.Graphics;assembly=Robust.Client"
+    xmlns:packets="clr-namespace:Content.Client._KS14.Packets.UI"
     SetSize="1650, 780"
     Title="{Loc 'executor-menu-title'}">
     <TabContainer Name="ExecutorTabs" Access="Public">
@@ -19,12 +19,8 @@
                                 StyleIdentifier="executor">
                     <Label Name="DataLabel" VerticalAlignment="Top" StyleIdentifier="executor"></Label>
                 </PanelContainer>
-                <PanelContainer Name="Filter"
-                                SetSize="200, 50"
-                                VerticalAlignment="Bottom"
-                                Margin="5 0 0 0"
-                                StyleIdentifier="executor">
-                    <TextEdit Name="FilterText" VerticalAlignment="Top" SetSize="180, 50" StyleIdentifier="executor"></TextEdit>
+                <PanelContainer Name="Filter" SetSize="200, 70" VerticalAlignment="Bottom" Margin="5 0 0 0" StyleIdentifier="executor">
+                    <LineEdit Name="FilterText" PlaceHolder="{Loc 'executor-menu-filter'}" VerticalAlignment="Center" StyleIdentifier="executor"/>
                 </PanelContainer>
             </PanelContainer>
             <PanelContainer Name="CodeInput"
@@ -33,7 +29,16 @@
                             StyleIdentifier="executorBlue"
                             VerticalAlignment="Top"
                             Margin="-355 10 0 0">
-                <TextEdit Name="Input" Access="Public" Margin="10, 10, 10, 10" StyleIdentifier="executorBlue"/>
+                <BoxContainer Orientation="Vertical" Margin="10">
+                    <Control VerticalExpand="True" RectClipContent="True">
+                        <TextEdit Name="Input" Access="Public" StyleIdentifier="executorCode"/>
+                        <packets:ExecutorHighlight Name="Highlight" StyleIdentifier="executorCode"  VerticalAlignment="Stretch" MouseFilter="Ignore"/>
+                    </Control>
+                    <BoxContainer>
+                        <Label Name="Diagnostic" HorizontalExpand="True" ClipText="True"/>
+                        <Label Name="PositionLabel"/>
+                    </BoxContainer>
+                </BoxContainer>
             </PanelContainer>
             <PanelContainer Name="CodeOutput"
                             SetSize="350, 550"
@@ -49,13 +54,12 @@
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
                             StyleIdentifier="executor">
-                <Label StyleIdentifier="executor"
-                       VerticalAlignment="Top"
-                       HorizontalAlignment="Center"/>
-                <TextEdit Name="Definitions"
-                          Access="Public"
-                          StyleIdentifier="executor"
-                          Editable="False"/>
+                <BoxContainer Orientation="Vertical" SeparationOverride="6">
+                    <RichTextLabel Name="EmptyCalls" StyleIdentifier="executorVariable"/>
+                    <ScrollContainer Name="CallScroll" VerticalExpand="True" HScrollEnabled="False">
+                        <BoxContainer Name="Definitions" Orientation="Vertical" SeparationOverride="8" HorizontalExpand="True"/>
+                    </ScrollContainer>
+                </BoxContainer>
             </PanelContainer>
         </PanelContainer>
     </TabContainer>

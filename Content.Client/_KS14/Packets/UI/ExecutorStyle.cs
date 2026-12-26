@@ -19,6 +19,8 @@ public sealed class ExecutorStyle : Sheetlet<NanotrasenStylesheet>
         var regularFont = ResCache.GetFont("/Fonts/_KS14/BaronUI/FontStack-Regular.TTF", 12);
         var smallFont = ResCache.GetFont("/Fonts/_KS14/BaronUI/FontStack-Regular.TTF", 10);
 
+        var codeFont = ResCache.GetFont("/Fonts/RobotoMono/RobotoMono-Regular.ttf", 9);
+
         var panel = MakeBox("panel.png");
         var borderless = MakeBox("panel_borderless.png", patch: 0);
         var blue = MakeBox("panel_blue.png", patch: 0);
@@ -34,6 +36,23 @@ public sealed class ExecutorStyle : Sheetlet<NanotrasenStylesheet>
                 .Identifier("executor")
                 .Box(blue)
                 .Modulate(Color.White),
+
+            E<RichTextLabel>()
+                .Identifier("executorCall")
+                .Font(ResCache.GetFont("/Fonts/RobotoMono/RobotoMono-Bold.ttf", 10)),
+
+            E<RichTextLabel>()
+                .Identifier("executorVariable")
+                .Font(codeFont),
+
+            E<TextEdit>()
+                .Identifier("executorCode")
+                .Font(codeFont)
+                .FontColor(Color.Transparent),
+
+            E<ExecutorHighlight>()
+                .Identifier("executorCode")
+                .Font(codeFont),
 
             E<TextEdit>()
                 .Identifier("executorBlue")
