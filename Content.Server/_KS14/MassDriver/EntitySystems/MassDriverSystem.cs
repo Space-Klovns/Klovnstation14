@@ -51,6 +51,15 @@ public sealed partial class MassDriverSystem : SharedMassDriverSystem
         Dirty(uid, component);
     }
 
+    // One link to a driver per console: its second input would list it again. Refused rather than merged, as unlinking
+    //      one input would then drop a driver the other still links.
+    [SubscribeLocalEvent]
+    private void OnLinkAttempt(Entity<MassDriverConsoleComponent> console, ref LinkAttemptEvent args)
+    {
+        if (args.Source == console.Owner && console.Comp.MassDrivers.Contains(args.Sink))
+            args.Cancel();
+    }
+
     /// <summary>
     /// Handle disconnecting to remove mass driver from mass driver console component
     /// </summary>

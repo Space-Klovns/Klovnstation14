@@ -27,6 +27,7 @@ public sealed partial class PlayAdminMusicCommand : LocalizedEntityCommands
         if (args.Length == 2)
         {
             if (!float.TryParse(args[1].Trim('%'), out var volumePercentage) ||
+                !float.IsFinite(volumePercentage) || // NaN passes both comparisons below
                 volumePercentage < 0f ||
                 volumePercentage > 100f)
             {

@@ -4,7 +4,9 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.HTN.Preconditions;
 using Content.Server.GameTicking;
+using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared.Maps;
@@ -123,6 +125,27 @@ public sealed class KsNavmeshFootprintTest : GameTest
                 Assert.That(steeringSystem.KsIsStraightWalkClear(walkerUid, behindVehicle, 2f), Is.False,
                     "a ridden vehicle is still in the way of what is behind it");
             });
+        });
+    }
+
+    /// <summary>
+    ///     A parked vehicle that is itself walked to is not in its own way.
+    /// </summary>
+    [Test]
+    public async Task TestClearWalkToAParkedVehicle()
+    {
+        var (gridUid, vehicleUid) = await SpawnWreck(ParkedVehicle);
+
+        await Server.WaitAssertion(() =>
+        {
+            var walkerUid = SEntMan.SpawnEntity(Walker, new EntityCoordinates(gridUid, new Vector2(9.3f, 10.5f)));
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, walkerUid);
+            blackboard.SetValue("Target", vehicleUid);
+
+            var precondition = new ClearWalkPrecondition { TargetKey = "Target" };
+            SEntMan.EntitySysManager.DependencyCollection.InjectDependencies(precondition, oneOff: true);
+            Assert.That(precondition.IsMet(blackboard));
         });
     }
 

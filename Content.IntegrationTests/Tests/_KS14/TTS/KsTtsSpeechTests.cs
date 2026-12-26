@@ -185,7 +185,10 @@ public sealed class KsTtsSpeechTests : GameTest
     [TestCase(4f, true, InGameICChatType.Whisper, true)]
     [TestCase(500f, true, InGameICChatType.Whisper, false)] // an observer reads it in chat, but is too far to hear it
     [TestCase(4f, false, InGameICChatType.Speak, true)]
-    public async Task WhispersAreVoicedOnlyForThoseWhoHearTheWords(float distance, bool observer, InGameICChatType chatType, bool heard)
+    // Kept out of chat, a whisper reaches nobody, while speech still shows over the speaker's head.
+    [TestCase(1f, false, InGameICChatType.Whisper, false, true)]
+    [TestCase(1f, false, InGameICChatType.Speak, true, true)]
+    public async Task WhispersAreVoicedOnlyForThoseWhoHearTheWords(float distance, bool observer, InGameICChatType chatType, bool heard, bool hideChat = false)
     {
         await OverrideCVar(Side.Server, CVars.NetPVS, true); // off in tests, which makes everybody near
         await Server.WaitPost(() =>
@@ -198,7 +201,7 @@ public sealed class KsTtsSpeechTests : GameTest
 
         var before = await ClientPlayedClips();
         await Server.WaitPost(() => Server.System<ChatSystem>()
-            .TrySendInGameICMessage(_speakerUid, "a quiet word", chatType, hideChat: false));
+            .TrySendInGameICMessage(_speakerUid, "a quiet word", chatType, hideChat: hideChat));
         await Settle(50);
 
         Assert.That(_endpoint.Requests.Any(request => request.Text.Contains("quiet word")), "the line reached TTS");

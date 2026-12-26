@@ -113,7 +113,7 @@ public sealed class KsRaidAdminCommandsTest : GameTest
         return shell.Lines;
     }
 
-    private sealed class RecordingShell(IConsoleHost host, ICommonSession? player) : IConsoleShell
+    internal sealed class RecordingShell(IConsoleHost host, ICommonSession? player) : IConsoleShell
     {
         public readonly List<(string Text, bool Error)> Lines = new();
 

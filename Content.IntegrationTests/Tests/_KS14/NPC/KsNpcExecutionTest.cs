@@ -5,9 +5,11 @@ using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Execution;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Shared._KS14.Execution;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Execution;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -118,6 +120,36 @@ public sealed class KsNpcExecutionTest : GameTest
 
             Assert.That(handsSystem.GetActiveItem(npcUid), Is.EqualTo(gunUid), "the gun should still be in hand");
             Assert.That(entManager.System<MobStateSystem>().IsDead(victimUid), "and the victim should be dead");
+        });
+    }
+
+    /// <summary>
+    ///     A do-after refused at once, here for want of hands, leaves nobody marked as executing.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestRefusedDoAfterLeavesNoExecution(bool melee)
+    {
+        var (entManager, npcUid, victimUid, gunUid) = await SetUp();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.RemoveComponent<HandsComponent>(npcUid);
+            var executionSystem = entManager.System<SharedExecutionSystem>();
+            Assert.That(executionSystem.CanBeExecuted(victimUid, npcUid), "only the do-after should be refused");
+
+            if (melee)
+            {
+                var knifeUid = entManager.SpawnEntity(Knife, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
+                var executionComponent = entManager.GetComponent<ExecutionComponent>(knifeUid);
+                executionSystem.TryStartExecutionDoAfter(knifeUid, victimUid, npcUid, executionComponent);
+            }
+            else
+            {
+                entManager.System<SharedGunExecutionSystem>().TryStartGunExecutionDoafter(gunUid, victimUid, npcUid, 1f);
+            }
+
+            Assert.That(entManager.HasComponent<KsActiveExecutionComponent>(npcUid), Is.False);
         });
     }
 

@@ -6,7 +6,7 @@
     mode: SnapgridCenter
   components:
   - type: ApcPowerReceiver
-    load: 100
+    powerLoad: 100
   - type: ExtensionCableReceiver
   - type: InteractionOutline
   - type: Clickable

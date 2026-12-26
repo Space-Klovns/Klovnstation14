@@ -28,6 +28,6 @@ public sealed partial class ClearWalkPrecondition : KsInvertiblePrecondition
         if (!ownerCoordinates.TryDistance(_entityManager, _transformSystem, targetTransformComponent.Coordinates, out var distance))
             return false;
 
-        return _npcSteeringSystem.KsIsStraightWalkClear(ownerUid, targetTransformComponent.Coordinates, distance);
+        return _npcSteeringSystem.KsIsStraightWalkClear(ownerUid, targetTransformComponent.Coordinates, distance, targetUid: targetUid);
     }
 }
