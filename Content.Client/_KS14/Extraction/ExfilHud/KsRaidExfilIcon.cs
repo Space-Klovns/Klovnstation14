@@ -31,8 +31,7 @@ public sealed class KsRaidExfilIcon : Control
 
         var scale = UIScale;
         var width = IconSize * scale;
-        var origin = PixelPosition;
-        Vector2 At(float x, float y) => new Vector2(origin.X, origin.Y) + new Vector2(x, y) * (width / DesignSize);
+        Vector2 At(float x, float y) => new Vector2(x, y) * (width / DesignSize);
 
         // The doorway, open on the right.
         handle.DrawLine(At(11f, 1.5f), At(2f, 1.5f), Color);

@@ -1,9 +1,11 @@
 using System.Linq;
+using System.Numerics;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
 using Content.Shared._KS14.Extraction.Purge;
 using Content.Shared.Localizations;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -20,6 +22,8 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 public sealed partial class KsRaidExfilHudSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private IEyeManager _eyeManager = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
     [Dependency] private EntityQuery<KsRaidExfilIntelComponent> _intelQuery = default!;
@@ -28,6 +32,7 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
     private static readonly LocId UnknownNameMessage = "ks-exfil-hud-name-unknown";
     private static readonly LocId UnknownStatusMessage = "ks-exfil-hud-status-unknown";
     private static readonly LocId AvailableMessage = "ks-exfil-hud-status-available";
+    private static readonly LocId ReadyMessage = "ks-exfil-hud-status-ready";
     private static readonly LocId ConditionalMessage = "ks-exfil-hud-status-conditional";
     private static readonly LocId ClosedMessage = "ks-exfil-hud-status-closed";
 
@@ -63,7 +68,14 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
             purging = clockComponent.Purging || pulseRemaining <= TimeSpan.Zero;
         }
 
-        view = new KsRaidExfilHudView(_rows, _revision, mapUid, pulseRemaining, purging);
+        view = new KsRaidExfilHudView(
+            _rows,
+            _revision,
+            mapUid,
+            _transformSystem.GetWorldPosition(localUid),
+            _eyeManager.CurrentEye.Rotation,
+            pulseRemaining,
+            purging);
         return true;
     }
 
@@ -98,18 +110,19 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
     {
         var number = entry.Number.ToString("D2");
         if (entry.Point is not { } pointId || !ProtoMan.TryIndex(pointId, out var prototype))
-            return new KsRaidExfilRow(number, Loc.GetString(UnknownNameMessage), Loc.GetString(UnknownStatusMessage), KsRaidExfilStatus.Unknown);
+            return new KsRaidExfilRow(number, Loc.GetString(UnknownNameMessage), Loc.GetString(UnknownStatusMessage), KsRaidExfilStatus.Unknown, null);
 
         var name = _contentLocalizationManager.GetLocalizedPrototypeName(prototype);
         var status = entry.Status switch
         {
             KsRaidExfilStatus.Available => Loc.GetString(AvailableMessage),
+            KsRaidExfilStatus.Ready => Loc.GetString(ReadyMessage),
             KsRaidExfilStatus.Conditional => GetCondition(prototype) ?? Loc.GetString(ConditionalMessage),
             KsRaidExfilStatus.Closed => Loc.GetString(ClosedMessage),
             _ => Loc.GetString(UnknownStatusMessage),
         };
 
-        return new KsRaidExfilRow(number, name, status, entry.Status);
+        return new KsRaidExfilRow(number, name, status, entry.Status, entry.Position);
     }
 
     /// <summary>
@@ -124,16 +137,19 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
 }
 
 /// <summary>
-///     The panel's state for a frame. <paramref name="Revision"/> changes whenever the server's rows did.
+///     The panel's state for a frame. <paramref name="Revision"/> changes whenever the server's rows did;
+///         where the player is, and how their view is turned, are this frame's.
 /// </summary>
 public readonly record struct KsRaidExfilHudView(
     IReadOnlyList<KsRaidExfilRow> Rows,
     int Revision,
     EntityUid MapUid,
+    Vector2 ViewerPosition,
+    Angle EyeRotation,
     TimeSpan? PulseRemaining,
     bool Purging);
 
 /// <summary>
-///     One row of the panel, as text, in the player's language.
+///     One row of the panel, as text, in the player's language, and where the exit is on the map, if they found it.
 /// </summary>
-public readonly record struct KsRaidExfilRow(string Number, string Name, string Status, KsRaidExfilStatus State);
+public readonly record struct KsRaidExfilRow(string Number, string Name, string Status, KsRaidExfilStatus State, Vector2? Position);

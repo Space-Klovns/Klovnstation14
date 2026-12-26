@@ -1,3 +1,4 @@
+using System.Numerics;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
@@ -54,7 +55,12 @@ public enum KsRaidExfilStatus : byte
     Available,
 
     /// <summary>
-    ///     Open, but asks something of whoever uses it (a toll, power, a crate).
+    ///     Open, and what it asks (a toll, power, a crate) is met: this player could use it now.
+    /// </summary>
+    Ready,
+
+    /// <summary>
+    ///     Open, but asks something that isn't met: it would turn this player away.
     /// </summary>
     Conditional,
 
@@ -74,5 +80,9 @@ public enum KsRaidExfilStatus : byte
 ///     What kind of point it is, null until <see cref="KsRaidExfilStatus.Unknown"/> is no longer true. The panel reads
 ///         its name, and what it asks, off the prototype.
 /// </param>
+/// <param name="Position">
+///     Where it is on the raid map, null for as long as <paramref name="Point"/> is: where the exits not found yet are is
+///         for the player to find out. Points are anchored to a grid that is pinned, so this doesn't change.
+/// </param>
 [Serializable, NetSerializable]
-public readonly record struct KsRaidExfilEntry(int Number, EntProtoId? Point, KsRaidExfilStatus Status);
+public readonly record struct KsRaidExfilEntry(int Number, EntProtoId? Point, KsRaidExfilStatus Status, Vector2? Position);

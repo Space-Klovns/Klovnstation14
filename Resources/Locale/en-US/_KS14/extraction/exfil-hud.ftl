@@ -7,5 +7,7 @@ ks-exfil-hud-exit = EXFIL{ $number }
 ks-exfil-hud-name-unknown = Unexplored
 ks-exfil-hud-status-unknown = ??:??:??
 ks-exfil-hud-status-available = Available
+ks-exfil-hud-status-ready = Ready
 ks-exfil-hud-status-conditional = Conditional
 ks-exfil-hud-status-closed = Closed
+ks-exfil-hud-distance = { $distance } m

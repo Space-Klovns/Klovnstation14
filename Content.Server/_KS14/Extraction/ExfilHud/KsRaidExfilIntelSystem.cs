@@ -1,3 +1,4 @@
+using Content.Server._KS14.Extraction.Deployment;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction.Deployment;
@@ -11,8 +12,8 @@ namespace Content.Server._KS14.Extraction.ExfilHud;
 
 /// <summary>
 ///     Keeps what each player in a raid knows of its extraction points (<see cref="KsRaidExfilIntelComponent"/>), for
-///         their exfil panel: every point on the map gets a numbered row, but a player is told what a point is, and
-///         whether it works, only once they have come within <see cref="KsCCVars.ExtractionExfilDiscoveryRange"/> of
+///         their exfil panel: every point on the map gets a numbered row, but a player is told what a point is, where it
+///         is, and whether it works, only once they have come within <see cref="KsCCVars.ExtractionExfilDiscoveryRange"/> of
 ///         it. Players on the hub have none, and a body its player left keeps what it had, unrefreshed. The work is done a couple of times a second
 ///         rather than as points change, as discovery follows where players walk.
 /// </summary>
@@ -20,6 +21,7 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private KsExtractionPointSystem _extractionPointSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsRaidMapComponent> _raidMapQuery = default!;
     [Dependency] private EntityQuery<KsRaidExfilIntelComponent> _intelQuery = default!;
@@ -103,28 +105,41 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
         for (var index = 0; index < _points.Count; index++)
         {
             var (pointUid, pointComponent, pointTransform) = _points[index];
+            var pointPosition = _transformSystem.GetWorldPosition(pointTransform);
             if (!intelComponent.Discovered.Contains(pointUid)
-                && (_transformSystem.GetWorldPosition(pointTransform) - bodyPosition).LengthSquared() <= _discoveryRangeSquared)
+                && (pointPosition - bodyPosition).LengthSquared() <= _discoveryRangeSquared)
             {
                 intelComponent.Discovered.Add(pointUid);
             }
 
             if (!intelComponent.Discovered.Contains(pointUid))
             {
-                _entries.Add(new KsRaidExfilEntry(index + 1, null, KsRaidExfilStatus.Unknown));
+                _entries.Add(new KsRaidExfilEntry(index + 1, null, KsRaidExfilStatus.Unknown, null));
                 continue;
             }
 
-            var status = !pointComponent.Live
-                ? KsRaidExfilStatus.Closed
-                : pointComponent.Reliable ? KsRaidExfilStatus.Available : KsRaidExfilStatus.Conditional;
+            var status = GetStatus((pointUid, pointComponent), bodyUid);
             EntProtoId? pointPrototype = null;
             if (MetaData(pointUid).EntityPrototype is { } prototype)
                 pointPrototype = new EntProtoId(prototype.ID);
 
-            _entries.Add(new KsRaidExfilEntry(index + 1, pointPrototype, status));
+            _entries.Add(new KsRaidExfilEntry(index + 1, pointPrototype, status, pointPosition));
         }
 
         SetEntries((bodyUid, intelComponent), _entries);
+    }
+
+    /// <summary>
+    ///     Asks the point the same question using it does, so the panel can't disagree with it.
+    /// </summary>
+    private KsRaidExfilStatus GetStatus(Entity<KsExtractionPointComponent> point, EntityUid bodyUid)
+    {
+        if (!point.Comp.Live)
+            return KsRaidExfilStatus.Closed;
+
+        if (!_extractionPointSystem.CanExtract(point, bodyUid, out _))
+            return KsRaidExfilStatus.Conditional;
+
+        return point.Comp.Reliable ? KsRaidExfilStatus.Available : KsRaidExfilStatus.Ready;
     }
 }
