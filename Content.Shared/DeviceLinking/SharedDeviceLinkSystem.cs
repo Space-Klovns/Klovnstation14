@@ -505,14 +505,14 @@ public abstract partial class SharedDeviceLinkSystem : EntitySystem
         RaiseLocalEvent(sourceUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? KsPopupMessage.Create /* KS14: localize popups on the recipient, with the reason if one was given */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 
         RaiseLocalEvent(sinkUid, linkAttemptEvent, true);
         if (linkAttemptEvent.Cancelled && userId.HasValue)
         {
-            _popupSystem.PopupCursor(KsPopupMessage.Create /* KS14: localize popups on the recipient */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
+            _popupSystem.PopupCursor(linkAttemptEvent.KsRefusalReason ?? KsPopupMessage.Create /* KS14: localize popups on the recipient, with the reason if one was given */("signal-linker-component-connection-refused", ("machine", source)), userId.Value);
             return false;
         }
 
