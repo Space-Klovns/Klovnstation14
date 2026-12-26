@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared._KS14.Damage.Events;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
@@ -51,5 +52,20 @@ public sealed partial class PredictedProjectileSystem
             RaiseLocalEvent(target, ref previewedEv);
 
         return true;
+    }
+
+    /// <summary>
+    ///     Plays TGMC's per-surface impact particles and ricochets, client only, and the hit's sound, unless armour that
+    ///         soaked it plays its own. Once for a kept client copy, whose hit can land on a re-predicted tick.
+    /// </summary>
+    private void KsPlayHit(Entity<ProjectileComponent> projectile, EntityUid target, DamageSpecifier damage, DamageSpecifier hitDamage, Vector2 worldDirection)
+    {
+        if (!_ksPredictedSpawnSystem.IsFirstTimePredicted(projectile))
+            return;
+
+        var hitsArmor = TryComp(projectile, out TransformComponent? transformComponent) &&
+                        _ksImpactSurfaceSystem.PlayImpact(target, transformComponent.Coordinates, worldDirection, hitDamage, damage);
+        if (!hitsArmor)
+            _gun.PlayImpactSound(target, damage, projectile.Comp.SoundHit, projectile.Comp.ForceSound, once: true);
     }
 }

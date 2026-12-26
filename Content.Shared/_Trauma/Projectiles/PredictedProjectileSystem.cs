@@ -187,16 +187,8 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
 
         if (!deleted)
         {
-            // KS14 start: once for a kept client copy, whose hit can land on a re-predicted tick. TGMC's per-surface impact
-            //      particles and ricochets, client only; armour that soaked the hit plays its own sound instead of the hit's
-            if (playImpact && _ksPredictedSpawnSystem.IsFirstTimePredicted(uid))
-            {
-                var hitsArmor = TryComp(uid, out TransformComponent? impactTransform) &&
-                                _ksImpactSurfaceSystem.PlayImpact(target, impactTransform.Coordinates, worldDirection, ev.Damage, damage);
-                if (!hitsArmor)
-                    _gun.PlayImpactSound(target, damage, comp.SoundHit, comp.ForceSound, once: true);
-            }
-            // KS14 end
+            if (playImpact) // KS14: added
+                KsPlayHit((uid, comp), target, damage, ev.Damage, worldDirection);
 
             if (!ourBody.LinearVelocity.IsLengthZero() && _ksPredictedSpawnSystem.IsFirstTimePredicted(uid) /* KS14: _timing.IsFirstTimePredicted -> once for a kept client copy, whose hit can land on a re-predicted tick */)
                 _recoil.KickCamera(target, ourBody.LinearVelocity.Normalized());
