@@ -10,19 +10,23 @@ namespace Content.Shared._KS14.Klovnmed.DismembermentByDamage;
 [Access(typeof(DismembermentByDamageSystem))]
 public sealed partial class DismembermentByDamageComponent : Component
 {
-    [DataField]
+    /// <summary>
+    ///     Damage of these types, summed, accumulates towards losing a part.
+    /// </summary>
+    [DataField(required: true)]
     [ViewVariables(VVAccess.ReadWrite)]
-    public ProtoId<DamageTypePrototype> DamageProtoId;
+    public HashSet<ProtoId<DamageTypePrototype>> DamageTypes = new();
 
     /// <summary>
-    ///     Accumulated damage threshold for something to ever happen.
+    ///     A single hit must deal more than this to accumulate at all.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
     public float DeltaDamageThreshold = 20f;
 
     /// <summary>
-    ///     Accumulated damage threshold for something to ever happen.
+    ///     Accumulated damage threshold for something to ever happen, on a body that isn't
+    ///         <see cref="WeakeningStart">weakened</see>.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
@@ -31,6 +35,35 @@ public sealed partial class DismembermentByDamageComponent : Component
     [DataField(required: true)]
     [ViewVariables(VVAccess.ReadWrite)]
     public HashSet<ProtoId<OrganCategoryPrototype>> OrganCategories;
+
+    /// <summary>
+    ///     Types of the damage on the body that weaken it, making its parts easier to take off.
+    /// </summary>
+    /// <seealso cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public HashSet<ProtoId<DamageTypePrototype>> WeakeningDamageTypes = new() { "Blunt", "Slash", "Piercing", "Heat" };
+
+    /// <summary>
+    ///     How much weakening damage the body takes before dismemberment thresholds start to fall.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float WeakeningStart = 200f;
+
+    /// <summary>
+    ///     The weakening damage at which thresholds reach <see cref="MinimumThresholdMultiplier"/>, and fall no further.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float WeakeningEnd = 400f;
+
+    /// <summary>
+    ///     What a fully weakened body's dismemberment thresholds are multiplied by.
+    /// </summary>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public float MinimumThresholdMultiplier = 0.25f;
 
     public float LastAccumulatedDamage = 0f;
 

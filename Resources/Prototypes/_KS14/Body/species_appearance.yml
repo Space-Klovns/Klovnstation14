@@ -264,7 +264,9 @@
   - type: DismembermentByDamage
     accumulatedDamageThreshold: 180
     deltaDamageThreshold: 10.5
-    damageProtoId: Piercing
+    damageTypes:
+    - Piercing
+    - Slash
     organCategories:
     - ArmLeft
     - ArmRight
@@ -274,6 +276,36 @@
     - HandRight
     - FootLeft
     - FootRight
+  - type: KsMeleeDismemberable
+    parts:
+      Head:
+        name: ks-dismember-part-head
+        threshold: 120
+        requiresIncapacitated: true
+      ArmLeft:
+        name: ks-dismember-part-arm-left
+        threshold: 90
+      ArmRight:
+        name: ks-dismember-part-arm-right
+        threshold: 90
+      HandLeft:
+        name: ks-dismember-part-hand-left
+        threshold: 60
+      HandRight:
+        name: ks-dismember-part-hand-right
+        threshold: 60
+      LegLeft:
+        name: ks-dismember-part-leg-left
+        threshold: 90
+      LegRight:
+        name: ks-dismember-part-leg-right
+        threshold: 90
+      FootLeft:
+        name: ks-dismember-part-foot-left
+        threshold: 60
+      FootRight:
+        name: ks-dismember-part-foot-right
+        threshold: 60
   - type: OrganAttachmentOperation
     ksRequireLyingDown: true # surgery, as the graph's every edge
     ksBlockingSlots:
