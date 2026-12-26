@@ -85,23 +85,12 @@ public sealed class KsTguiScaledRaster(KsTguiBackdropUIController controller) : 
             drawing.SetTransform(Matrix3x2.Identity);
             drawing.Modulate = Color.White;
 
-            var total = 0;
-            var transform = Matrix3x2.Identity;
-            var scissor = UIBox2i.FromDimensions(Vector2i.Zero, size);
             for (var i = 0; i < host.ChildCount; i++)
             {
                 var child = host.GetChild(i);
-                var childArguments = new Control.ControlRenderArguments
-                {
-                    Handle = handle,
-                    Total = ref total,
-                    Position = child.PixelPosition,
-                    Modulate = Color.White,
-                    ScissorBox = scissor,
-                    CoordinateTransform = ref transform,
-                };
 
-                controller.UiManager.RenderControl(in childArguments, child);
+                // Not a ControlRenderArguments of our own: a client's sandbox can reject its ref fields.
+                controller.UiManager.RenderControl(handle, child, child.PixelPosition);
             }
 
             handle.SetScissor(null);
