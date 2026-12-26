@@ -73,6 +73,14 @@
       - Window
       - TintedWindow
       replacement: KsFloodWindow
+    - whitelist:
+        components:
+        - Airlock
+      blacklist:
+        components:
+        - KsFloodUnconvertible
+      replacement: KsFloodDoor
+      duration: 20
   - type: KsFloodAutoBuilder
     carpetLaying:
       interval: 20

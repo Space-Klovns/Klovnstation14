@@ -1,19 +1,21 @@
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
+using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Npc.Abilities;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.HTN.PrimitiveTasks.Operators;
 
 /// <summary>
-/// Converts a wall or window after <see cref="KsFloodWallConversion.Duration"/> of uninterrupted in-range work. Timing is per NPC,
+/// Converts a wall, window or door after <see cref="KsFloodWallConversionSystem.GetDuration"/> of uninterrupted in-range work. Timing is per NPC,
 /// never on the shared operator prototype, and replanning cancels unfinished work.
 /// </summary>
 public sealed partial class KsFloodConvertWallOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsFloodReplacementSystem _replacementSystem = default!;
     [Dependency] private KsFloodWallConversionSystem _wallConversionSystem = default!;
 
     private const string FinishKey = "KsFloodWallFinishAt";
@@ -39,7 +41,7 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
             return;
         }
 
-        blackboard.SetValue(FinishKey, _gameTiming.CurTime + conversion.Duration);
+        blackboard.SetValue(FinishKey, _gameTiming.CurTime + _wallConversionSystem.GetDuration(conversion));
         _wallConversionSystem.Claim(builderUid, wallUid);
     }
 
@@ -52,7 +54,8 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
             !blackboard.TryGetValue<TimeSpan>(FinishKey, out var finishTime, _entityManager))
             return HTNOperatorStatus.Failed;
 
-        if (_gameTiming.CurTime < finishTime)
+        // Whoever is standing in a door has to leave it first.
+        if (_gameTiming.CurTime < finishTime || _replacementSystem.IsOccupied(wallUid))
             return HTNOperatorStatus.Continuing;
 
         return _wallConversionSystem.TryConvert(builderUid, wallUid)

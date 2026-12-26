@@ -8,3 +8,4 @@ ks-flood-examine-converting = Юркий мешочек превращает т�
 ks-flood-examine-feeding = Юркий мешочек питается живой жертвой, которая ещё может сбросить его.
 ks-flood-examine-host-dead = Юркий мешочек превращает этот труп.
 ks-flood-examine-host-living = Юркий мешочек вцепился в эту живую жертву.
+ks-flood-examine-door-digested = Живая ткань прорастает в раму. Уберите ковёр рядом, чтобы остановить её.
