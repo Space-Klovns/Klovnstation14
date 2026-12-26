@@ -10,60 +10,6 @@ using Robust.Shared.Network;
 namespace Content.Server._KS14.Voice;
 
 /// <summary>
-///     What a <see cref="KsVoiceUplinkConnection"/> needs from its owner. Called from websocket threads.
-/// </summary>
-public interface IKsVoiceUplinkHost
-{
-    KsVoiceProcessorSettings ProcessorSettings { get; }
-
-    KsVoiceEncoderSettings EncoderSettings { get; }
-
-    float UplinkRateFactor { get; }
-
-    bool TryAuthenticate(string token, out NetUserId userId, out string userName);
-
-    void OnAuthenticationFailed(IPAddress remoteAddress);
-
-    void OnAuthenticated(KsVoiceUplinkConnection connection);
-
-    void OnChunk(KsVoiceUplinkConnection connection, KsVoiceInboundChunk chunk);
-
-    void OnClosed(KsVoiceUplinkConnection connection);
-}
-
-/// <summary>
-///     One moderated chunk of microphone audio waiting on the main thread. <see cref="Payload"/> is empty when the page
-///         wasn't transmitting, so the chunk wasn't encoded: it still counts for everything but relay.
-///         <see cref="StreamStart"/> marks the first packet of a fresh encoder, where listeners start a fresh decoder.
-/// </summary>
-public readonly record struct KsVoiceInboundChunk(
-    NetUserId UserId,
-    KsVoiceCodec Codec,
-    byte[] Payload,
-    bool StreamStart,
-    bool AbuseTriggered);
-
-/// <summary>
-///     Which codec relayed audio is encoded with, from <c>klovn.voice.codec</c> and the <c>klovn.voice.opus_*</c> cvars.
-/// </summary>
-public readonly record struct KsVoiceEncoderSettings(KsVoiceCodec Codec, int OpusBitrate, int OpusComplexity)
-{
-    /// <summary>
-    ///     Whether an existing encoder already produces what these settings ask for.
-    /// </summary>
-    public bool Fits(KsVoiceEncoder encoder)
-    {
-        return encoder.Codec == Codec &&
-               (encoder is not KsVoiceOpusEncoder opusEncoder ||
-                opusEncoder.Bitrate == KsVoiceOpus.ClampBitrate(OpusBitrate) &&
-                opusEncoder.Complexity == KsVoiceOpus.ClampComplexity(OpusComplexity));
-    }
-
-    public KsVoiceEncoder CreateEncoder()
-        => KsVoiceEncoder.Create(Codec, OpusBitrate, OpusComplexity);
-}
-
-/// <summary>
 ///     Server side of one microphone page's websocket.
 ///
 ///     Protocol, page to server:
