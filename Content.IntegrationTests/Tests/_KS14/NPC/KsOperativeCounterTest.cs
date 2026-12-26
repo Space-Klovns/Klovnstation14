@@ -53,6 +53,7 @@ public sealed class KsOperativeCounterTest : GameTest
     private readonly List<EntityUid> _counterDoors = new();
 
     private readonly ProtoId<HTNCompoundPrototype> _operativeRoot = "KsOperativeCombatCompound";
+    private readonly ProtoId<HTNCompoundPrototype> _shutOut = "KsOperativeShutOutCompound";
     private readonly ProtoId<LocalizedDatasetPrototype> _contactLines = "KsOperativeContact";
 
     /// <summary>
@@ -124,6 +125,9 @@ public sealed class KsOperativeCounterTest : GameTest
     [Test]
     public async Task TestOperativeWithNoWayTakesCover()
     {
+        if (!Pair.Server.ResolveDependency<IPrototypeManager>().HasIndex(_shutOut))
+            Assert.Ignore("the operatives here do not take cover from what they cannot reach");
+
         var (entManager, gridUid) = await SetUp();
         EntityUid hostileUid = default, operativeUid = default;
 

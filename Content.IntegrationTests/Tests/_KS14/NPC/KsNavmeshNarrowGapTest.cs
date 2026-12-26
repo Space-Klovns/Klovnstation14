@@ -56,7 +56,9 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
     ///                 (<see cref="PathFlags.Pushing"/>) and it isn't bolted to the floor;</item>
     ///             <item>a thin window along one side: there is;</item>
     ///             <item>a tree trunk, thin enough to fit between the navmesh's points: there is none;</item>
-    ///             <item>a mob, mob pushing on or not: there is, as mobs move and the navmesh doesn't count them.</item>
+    ///             <item>a mob, mob pushing on or not: there is, as mobs move and the navmesh doesn't count them;</item>
+    ///             <item>a fence's gate, climbable as its fence is: there is, climbing or not;</item>
+    ///             <item>a table: there is, for one that climbs, unless there is a window over it too.</item>
     ///         </list>
     /// </summary>
     [TestCase(null, 0f, false, PathFlags.None, true)]
@@ -68,7 +70,10 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
     [TestCase(DirectionalWindow, 0f, true, PathFlags.None, true)]
     [TestCase("KsTestThinTrunk", 0f, true, PathFlags.None, false)]
     [TestCase("MobHuman", 0f, false, PathFlags.None, true)]
-    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath)
+    [TestCase("FenceMetalGate", 0f, true, PathFlags.Interact, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, false, "ReinforcedWindow")]
+    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath, string? onTop = null)
     {
         await OverrideCVar(Side.Server, CCVars.MovementMobPushing, true);
 
@@ -86,6 +91,9 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
                 if (x != Gap.X)
                     SpawnAt(SEntMan, "WallSolid", gridUid, x, Gap.Y);
             }
+
+            if (onTop != null)
+                SpawnAt(SEntMan, onTop, gridUid, Gap.X, Gap.Y);
 
             if (obstacle == null)
                 return;

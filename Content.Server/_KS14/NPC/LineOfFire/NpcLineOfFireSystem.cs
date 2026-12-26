@@ -542,6 +542,15 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     }
 
     /// <summary>
+    ///     As <see cref="IsClear(MapCoordinates, MapCoordinates, CollisionGroup)"/>, to where <paramref name="targetUid"/> is.
+    ///         What is there can be solid itself, a turret say, and does not count as in the way of a shot at it.
+    /// </summary>
+    public bool IsClear(MapCoordinates from, MapCoordinates to, CollisionGroup shotMask, EntityUid targetUid)
+    {
+        return _interactionSystem.InRangeUnobstructed(from, to, -1f, shotMask, uid => uid == targetUid || _isMob(uid));
+    }
+
+    /// <summary>
     ///     How far either side of its line a thrown grenade hits things, in tiles: the radius of a hand grenade's fixture
     ///         (<c>GrenadeBase</c>). Asked before there is a grenade to look at, while choosing what to throw at.
     /// </summary>

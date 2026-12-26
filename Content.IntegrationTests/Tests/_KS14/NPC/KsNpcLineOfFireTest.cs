@@ -36,6 +36,7 @@ public sealed class KsNpcLineOfFireTest : GameTest
     private const string SolidBolter = "KsLineOfFireTestSolidBolter";
     private const string Glass = "KsLineOfFireTestGlass";
     private const string Wall = "KsLineOfFireTestWall";
+    private const string Turret = "KsLineOfFireTestTurret";
 
     /// <summary>
     ///     Longer than ranged combat takes to look again.
@@ -44,6 +45,23 @@ public sealed class KsNpcLineOfFireTest : GameTest
 
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  id: KsLineOfFireTestTurret
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: ""-0.45,-0.45,0.45,0.45""
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+
 # The shooting half of the gun combat compound, with only what these tests are about: pick a hostile in sight, close to
 #   range on a line of fire, and shoot.
 - type: utilityQuery
@@ -376,11 +394,14 @@ public sealed class KsNpcLineOfFireTest : GameTest
 
     /// <summary>
     ///     A way to a shot ends somewhere with a shot. A hostile right behind the glass is as near to its far side as a clear
-    ///         line got from further off, and walking up to the glass used to be planned as getting a shot at it.
+    ///         line got from further off, and walking up to the glass used to be planned as getting a shot at it. A turret, which
+    ///         a path can end next to and not on, is reached all the same, in the open or round the end of the glass.
     /// </summary>
-    [TestCase(Rifle, false)]
-    [TestCase(Laser, true)]
-    public async Task TestMovePlanEndsWithAShot(string gun, bool valid)
+    [TestCase(Rifle, NanoTrasenMob, 0, false)]
+    [TestCase(Laser, NanoTrasenMob, 0, true)]
+    [TestCase(Rifle, Turret, 13, true)]
+    [TestCase(Rifle, Turret, 1, true)]
+    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid)
     {
         const int glassX = 2;
         var server = Pair.Server;
@@ -388,17 +409,19 @@ public sealed class KsNpcLineOfFireTest : GameTest
         var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
         var handsSystem = entManager.System<SharedHandsSystem>();
         var map = await Pair.CreateTestMap();
-        EntityUid gridUid = default;
+        EntityUid gridUid = default, hostileUid = default;
         Task<(bool Valid, Dictionary<string, object>? Effects)> planTask = default!;
 
         await server.WaitPost(() =>
         {
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
 
-            for (var y = -6; y <= 6; y++)
+            for (var y = -6; y <= 6 - gap; y++)
             {
                 SpawnAt(entManager, Glass, gridUid, glassX, y);
             }
+
+            hostileUid = SpawnAt(entManager, hostile, gridUid, glassX + 1, 0);
         });
 
         await WaitForNavmeshSettled(Pair, gridUid);
@@ -406,7 +429,6 @@ public sealed class KsNpcLineOfFireTest : GameTest
         await server.WaitPost(() =>
         {
             var npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, -5, 0);
-            var hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, glassX + 1, 0);
             handsSystem.AddHand(npcUid, "right", HandLocation.Right);
             Assert.That(handsSystem.TryPickup(npcUid, SpawnAt(entManager, gun, gridUid, -5, 0), "right"), "the test needs it holding the gun");
 

@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._KS14.NPC.Pushing;
 using Content.Shared.Doors.Components;
 using Content.Shared.NPC;
+using Content.Shared.Physics;
 using Content.Shared.Vehicle.Components;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
@@ -67,6 +68,7 @@ public sealed partial class PathfindingSystem
         Transform LocalTransform,
         PathfindingBreadcrumbFlag Flags,
         bool BlockedBesidesDoors,
+        bool BlocksClimbers,
         float Damage,
         bool Pushable,
         bool MissesEveryPoint);
@@ -75,9 +77,27 @@ public sealed partial class PathfindingSystem
     /// Whether an entity covering a point tells more about it than the entities already counted there do, however much
     /// they collide with.
     /// </summary>
-    private static bool AddsToPoint(TileEntity tileEntity, PathfindingBreadcrumbFlag flags, bool blockedBesidesDoors)
+    private static bool AddsToPoint(TileEntity tileEntity, PathfindingBreadcrumbFlag flags, bool blockedBesidesDoors, bool blocksClimbers)
     {
-        return (tileEntity.Flags & ~flags) != 0x0 || tileEntity.BlockedBesidesDoors && !blockedBesidesDoors;
+        return (tileEntity.Flags & ~flags) != 0x0 ||
+            tileEntity.BlockedBesidesDoors && !blockedBesidesDoors ||
+            tileEntity.BlocksClimbers && !blocksClimbers;
+    }
+
+    /// <summary>
+    /// What still stops a mob on top of what it climbed: climbing lets it through the rest of <see cref="CollisionGroup.MobMask"/>.
+    /// </summary>
+    private const int ClimberMask = (int) (CollisionGroup.Impassable | CollisionGroup.HighImpassable);
+
+    private static bool StopsClimbers(FixturesComponent fixturesComponent)
+    {
+        foreach (var fixture in fixturesComponent.Fixtures.Values)
+        {
+            if (fixture.Hard && (fixture.CollisionLayer & ClimberMask) != 0x0)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -240,13 +260,15 @@ public sealed partial class PathfindingSystem
             flags |= PathfindingBreadcrumbFlag.Access;
         }
 
-        // Not a crew vehicle's hull, climbable to ride on: climber NPCs go round it, as everyone else does.
-        var isClimbable = _climbableQuery.HasComponent(uid) && !_vehicleQuery.HasComponent(uid);
+        var isDoor = _doorQuery.TryGetComponent(uid, out var doorComponent);
+
+        // Not a crew vehicle's hull, climbable to ride on: climber NPCs go round it, as everyone else does. Nor a fence's
+        //      gate, climbable as the rest of the fence is: it opens, and is no counter left standing under a door.
+        var isClimbable = !isDoor && _climbableQuery.HasComponent(uid) && !_vehicleQuery.HasComponent(uid);
 
         // Something anchored and solid here that is not a door - a window under its shutters, a grille - so opening every
         //      door here still leaves no way through. Not something to climb, a counter under its shutters: with the doors
         //      open that is a way over, so the point is both, Door and Climb. See GetClimbPastDoorCost.
-        var isDoor = _doorQuery.TryGetComponent(uid, out var doorComponent);
         var blockedBesidesDoors = !isDoor && !isClimbable && transformComponent.Anchored;
 
         if (isDoor)
@@ -296,6 +318,7 @@ public sealed partial class PathfindingSystem
             new Transform(transformComponent.LocalPosition, transformComponent.LocalRotation),
             flags,
             blockedBesidesDoors,
+            blockedBesidesDoors && StopsClimbers(fixturesComponent),
             damage,
             pushable,
             ownTile && FitsBetweenPoints(fixturesComponent, tilePos));
