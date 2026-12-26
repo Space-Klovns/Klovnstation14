@@ -298,7 +298,7 @@ public sealed partial class SurveillanceCameraSystem : SharedSurveillanceCameraS
     {
         if (!Resolve(camera, ref component)
             || !component.Active
-            || !Resolve(player, ref actor))
+            || !Resolve(player, ref actor, logMissing: false /* KS14: added, a viewer who left has none */))
         {
             return;
         }
