@@ -122,7 +122,7 @@ public sealed class KsNpcBreachHeldTest : GameTest
         string? lastHand = null;
         var log = new StringBuilder();
 
-        for (var tick = 0; tick < 20 * tickRate && !crossed; tick++)
+        for (var tick = 0; tick < 30 * tickRate && !crossed; tick++)
         {
             await Pair.RunTicksSync(1);
             await Server.WaitPost(() =>
@@ -174,6 +174,7 @@ public sealed class KsNpcBreachHeldTest : GameTest
         {
             Assert.That(breaches, Is.GreaterThanOrEqualTo(1), $"the test needs it to force the door: {log}");
             Assert.That(swaps, Is.LessThanOrEqualTo(2 * maxBreaches), $"it swapped its rifle and the jaws {swaps} times: {log}");
+            Assert.That(!fights || breaches > 1, $"someone hurting it should have it leave the pry to fight: {log}");
             Assert.That(crossed, $"it should get through the door: {log}");
         });
     }

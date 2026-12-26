@@ -194,10 +194,6 @@ public sealed partial class NPCSteeringSystem
                     if (_npcDoorSystem.TryBreachBlockingDoor(uid, obstacleUid))
                         return SteeringObstacleStatus.Continuing;
 
-                    // Part way through forcing it when something cut that short: it goes on in a moment.
-                    if (_npcDoorSystem.IsWaitingToResumeBreach(uid, obstacleUid))
-                        return SteeringObstacleStatus.Continuing;
-
                     shutDoorUid ??= obstacleUid;
                 }
 
