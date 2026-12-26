@@ -3,12 +3,14 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.CrewVehicle.Interior;
 using Content.Server._KS14.NPC.Voices;
 using Content.Server._KS14.TTS;
 using Content.Server.Chat.Systems;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.TTS;
 using Content.Shared.Chat;
 using Content.Shared.GameTicking;
@@ -20,6 +22,7 @@ using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Utility;
 using ClientTtsSystem = Content.Client._KS14.TTS.TtsSystem;
 
@@ -59,6 +62,18 @@ public sealed class KsTtsSpeechTests : GameTest
   - type: NpcVoiceSet
     set: KsTtsTestVoiceSet
     speaker: KsTtsTestRecording
+
+- type: entity
+  id: KsTtsTestHull
+  components:
+  - type: KsCrewVehicleInterior
+    interiorPath: /Maps/Test/_KS14/CrewVehicle/basic.yml
+    interiorAnchor: 2.5,3
+    doorways:
+      left:
+        offset: 1,0
+      right:
+        offset: -1,0
 ";
 
     private KsFakeTtsEndpoint _endpoint = default!;
@@ -206,6 +221,37 @@ public sealed class KsTtsSpeechTests : GameTest
 
         Assert.That(_endpoint.Requests.Any(request => request.Text.Contains("quiet word")), "the line reached TTS");
         Assert.That(await ClientPlayedClips() - before, Is.EqualTo(heard ? 1 : 0));
+    }
+
+    /// <summary>
+    ///     A whisper beside a crew vehicle is read by those inside, who are on another map: a sound at the whisperer
+    ///         reaches only those who look out from the hull.
+    /// </summary>
+    [Test]
+    public async Task WhispersReachVehiclePassengersOnlyThroughTheHullsEye([Values] bool lookingOut)
+    {
+        await Server.WaitPost(() =>
+        {
+            var hullUid = SEntMan.SpawnEntity("KsTtsTestHull", _origin);
+            Assert.That(Server.System<KsCrewVehicleInteriorSystem>().EnsureInterior(SEntity<KsCrewVehicleInteriorComponent>(hullUid), out var interiorMap));
+            var transformSystem = Server.System<SharedTransformSystem>();
+            transformSystem.SetMapCoordinates(_listenerUid, new MapCoordinates(new Vector2(2.5f, 3f), SComp<MapComponent>(interiorMap!.Value).MapId));
+            if (lookingOut)
+                Server.System<SharedEyeSystem>().SetTarget(_listenerUid, hullUid);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() => Assert.That(
+            Server.System<ChatSystem>().KsGetClearWhisperListeners(_speakerUid, ChatTransmitRange.Normal).Select(listener => listener.Session),
+            Does.Contain(ServerSession), "precondition: the passenger reads the whisper"));
+
+        var before = await ClientPlayedClips();
+        await Server.WaitPost(() => Server.System<ChatSystem>()
+            .TrySendInGameICMessage(_speakerUid, "a quiet word", InGameICChatType.Whisper, hideChat: false));
+        await Settle(50);
+
+        Assert.That(_endpoint.Requests.Any(request => request.Text.Contains("quiet word")), "precondition: the line reached TTS");
+        Assert.That(await ClientPlayedClips() - before, Is.EqualTo(lookingOut ? 1 : 0), "clips sent to the passenger");
     }
 
     /// <summary>

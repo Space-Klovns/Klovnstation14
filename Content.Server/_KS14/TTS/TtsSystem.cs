@@ -15,6 +15,7 @@ using Content.Shared.GameTicking;
 using Content.Shared.Preferences;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
+using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -30,6 +31,7 @@ public sealed partial class TtsSystem : SharedTtsSystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private WordFilterSystem _wordFilterSystem = default!;
     [Dependency] private ChatSystem _chatSystem = default!;
+    [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
 
     private readonly HttpClient _httpClient = new();
     private readonly Dictionary<string, TtsClip> _cache = new();
@@ -230,20 +232,37 @@ public sealed partial class TtsSystem : SharedTtsSystem
     }
 
     /// <summary>
-    ///     The players the chat shows a whisper's words to, less the observers too far away to hear anything of it.
+    ///     The players the chat shows a whisper's words to, less those a sound at the speaker doesn't reach: observers too
+    ///         far away, and whoever listens from another map, as a crew vehicle's passengers do.
     /// </summary>
     private Filter GetClearWhisperListeners(EntityUid speakerUid, ChatTransmitRange range)
     {
         var nearbySessions = Filter.Pvs(speakerUid).Recipients.ToHashSet();
         var listeners = Filter.Empty();
+        var speakerMapId = Transform(speakerUid).MapID;
 
         foreach (var (session, observer) in _chatSystem.KsGetClearWhisperListeners(speakerUid, range))
         {
-            if (!observer || nearbySessions.Contains(session))
+            if (ListensFrom(session, speakerMapId) && (!observer || nearbySessions.Contains(session)))
                 listeners.AddPlayer(session);
         }
 
         return listeners;
+    }
+
+    /// <summary>
+    ///     Whether the player hears what sounds on <paramref name="mapId"/>. They listen from where they look: an AI from
+    ///         its eye, a vehicle's gunner from the hull.
+    /// </summary>
+    private bool ListensFrom(ICommonSession session, MapId mapId)
+    {
+        if (session.AttachedEntity is not { } listenerUid)
+            return false;
+
+        if (_eyeQuery.CompOrNull(listenerUid)?.Target is { } targetUid && Exists(targetUid))
+            listenerUid = targetUid;
+
+        return Transform(listenerUid).MapID == mapId;
     }
 
     /// <summary>
