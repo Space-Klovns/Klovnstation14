@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.Client._KS14.Gathering;
 using Content.Client._KS14.PredictedSpawning;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Shared._KS14.PredictedSpawning;
 using Content.Shared.Gatherable;
 using Content.Shared.Gatherable.Components;
 using Content.Shared.Input;
@@ -546,6 +547,8 @@ public sealed class KsPredictedGatheringTest : InteractionTest
             Assert.That(serverBolt, Is.Not.Null, "the server's bolt is gone, so its amount cannot be checked");
             var serverAmount = SEntMan.GetComponent<GatheringProjectileComponent>(serverBolt!.Value).Amount;
             Assert.That(serverAmount, Is.EqualTo(expectedAmount), "the server's bolt did not spend one gathering amount per rock");
+            Assert.That(SEntMan.GetComponent<KsPredictedSpawnComponent>(serverBolt.Value).Released, Is.False,
+                "the server's bolt, which goes on through rock, was released to its shooter at a rock");
         });
 
         await Client.WaitAssertion(() =>
