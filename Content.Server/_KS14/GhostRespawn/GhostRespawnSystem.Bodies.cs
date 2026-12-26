@@ -18,7 +18,8 @@ namespace Content.Server._KS14.GhostRespawn;
         out of it as a ghost that may return.
 
     It starts when they lose their body without going straight into another living one, and belongs to the body lost.
-    It stops when that body is alive and theirs: revived, or given back to them.
+    It stops when that body is alive and theirs: revived, or given back to them. Also in a new character.
+        Not in the lobby: whoever only observes from there needs a timer to ever respawn.
     What becomes of any other body, theirs or not, leaves a running timer alone.
 */
 public sealed partial class GhostRespawnSystem
@@ -67,8 +68,11 @@ public sealed partial class GhostRespawnSystem
     [SubscribeLocalEvent]
     private void OnMindGotAdded(Entity<MindComponent> entity, ref MindGotAddedEvent args)
     {
-        if (entity.Comp.UserId is { } userId)
-            ClearTimerIfRegained(userId, args.Container.Owner);
+        if (entity.Comp.UserId is not { } userId)
+            return;
+
+        ClearTimerIfRegained(userId, args.Container.Owner);
+        ClearTimerIfPassedThrough(userId, args.Container.Owner);
     }
 
     [SubscribeLocalEvent]
@@ -112,8 +116,24 @@ public sealed partial class GhostRespawnSystem
         // A brain or another giblet is what is left of a body that is about to go. Only a ghost can leave a living one
         //     behind, and that counts if the settings say so.
         var isBodyLost = !IsLivingBody(bodyUid) || destinationUid != null && !_ghostQuery.HasComp(destinationUid);
-        if (isBodyLost || Settings.AlwaysStartTimer)
+        if (isBodyLost)
             StartRespawnTimer(userId, bodyUid);
+        else if (Settings.AlwaysStartTimer)
+            StartRespawnTimer(userId, bodyUid, leftAliveAt: _gameTiming.CurTick);
+    }
+
+    /// <summary>
+    ///     Stops the player's timer if it is for a living body they left this very tick and they are in another one already:
+    ///         they were a ghost only on the way, as whoever a mind swap pushes out of their body is.
+    /// </summary>
+    private void ClearTimerIfPassedThrough(NetUserId userId, EntityUid bodyUid)
+    {
+        if (_pendingRespawns.TryGetValue(userId, out var pending) &&
+            pending.LeftAliveAt == _gameTiming.CurTick &&
+            IsLivingBody(bodyUid))
+        {
+            ClearRespawnTimer(userId);
+        }
     }
 
     /// <summary>

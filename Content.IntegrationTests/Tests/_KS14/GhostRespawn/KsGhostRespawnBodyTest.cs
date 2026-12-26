@@ -4,6 +4,10 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.GameTicking;
 using Content.Server.Polymorph.Systems;
 using Content.Shared._KS14.CCVar;
+using Content.Shared.Actions.Components;
+using Content.Shared.CCVar;
+using Content.Shared.Ghost;
+using Content.Shared.Magic.Events;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -309,6 +313,78 @@ public sealed class KsGhostRespawnBodyTest : KsGhostRespawnTestBase
             Assert.That(SEntMan.System<MobStateSystem>().IsAlive(session.AttachedEntity!.Value), "precondition: as a living character");
             Assert.That(IsPending(session), Is.False, "the new character has a respawn timer running");
         });
+    }
+
+    /// <summary>
+    ///     Without a timer they could never respawn again.
+    /// </summary>
+    [Test]
+    public async Task WhoeverRespawnsToTheLobbyAndOnlyObservesHasATimer([Values] bool alwaysStart)
+    {
+        var (bodyUid, session) = await SetUpBodyAsync(alwaysStart);
+        await OverrideCVar(Side.Server, CCVars.GameLobbyEnabled, true);
+
+        await Server.WaitPost(() =>
+        {
+            SetMobState(bodyUid, MobState.Dead);
+            var ticker = SEntMan.System<GameTicker>();
+            ticker.Respawn(session);
+            Assert.That(session.AttachedEntity, Is.Null, "precondition: in the lobby");
+            ticker.JoinAsObserver(session);
+        });
+        await Pair.RunTicksSync(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<GhostComponent>(session.AttachedEntity), "precondition: observes");
+            Assert.That(IsPending(session), "they can never respawn");
+        });
+    }
+
+    /// <summary>
+    ///     The spell pushes the target out as a ghost before it puts them in the caster's body.
+    /// </summary>
+    [Test]
+    public async Task AMindSwapStartsNoTimer([Values] bool alwaysStart, [Values] bool isCaster)
+    {
+        var (bodyUid, session) = await SetUpBodyAsync(alwaysStart);
+
+        await Server.WaitAssertion(() =>
+        {
+            var otherUid = SpawnLivingMob();
+            var mindSystem = SEntMan.System<SharedMindSystem>();
+            mindSystem.TransferTo(mindSystem.CreateMind(null), otherUid);
+
+            var actionUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, new MindSwapSpellEvent
+            {
+                Performer = isCaster ? bodyUid : otherUid,
+                Target = isCaster ? otherUid : bodyUid,
+                Action = (actionUid, SEntMan.EnsureComponent<ActionComponent>(actionUid)),
+            });
+
+            AssertIsIn(otherUid, session, connected: true);
+            Assert.That(IsPending(session), Is.False, "a living player has a respawn timer running");
+        });
+    }
+
+    /// <summary>
+    ///     A wall conjured into a door goes with the door; only an original that gets its player back stays.
+    /// </summary>
+    [Test]
+    public async Task ADeletedFormsOriginalGoesWithItIfNobodyIsBackInIt()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid originalUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            originalUid = SEntMan.SpawnEntity(Mob, testMap.GridCoords);
+            SEntMan.DeleteEntity(PolymorphPlayer(originalUid, Polymorph));
+        });
+        await Server.WaitRunTicks(3);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.Deleted(originalUid), "the original came back with nobody in it"));
     }
 
     /// <summary>

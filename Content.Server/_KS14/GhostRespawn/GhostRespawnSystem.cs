@@ -50,7 +50,8 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
     /// <param name="Time">When the player may respawn.</param>
     /// <param name="BodyUid">The body whose loss started the timer. May be gone.</param>
-    private record struct PendingRespawn(TimeSpan Time, EntityUid BodyUid);
+    /// <param name="LeftAliveAt">When they left that body, if they left it alive.</param>
+    private record struct PendingRespawn(TimeSpan Time, EntityUid BodyUid, GameTick? LeftAliveAt);
 
     /// <summary>
     ///     Penalty to be added to respawn time for each player. Like the rest of what is remembered here, by user and
@@ -247,14 +248,14 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     ///     Starts the player's respawn timer from now, for the loss of <paramref name="bodyUid"/>, and tells them if they
     ///         are connected. One already running stays as it is: only the first loss since the last respawn counts.
     /// </summary>
-    private void StartRespawnTimer(NetUserId userId, EntityUid bodyUid)
+    private void StartRespawnTimer(NetUserId userId, EntityUid bodyUid, GameTick? leftAliveAt = null)
     {
         if (_pendingRespawns.ContainsKey(userId))
             return;
 
         var respawnTime = _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(userId);
 
-        _pendingRespawns[userId] = new PendingRespawn(respawnTime, bodyUid);
+        _pendingRespawns[userId] = new PendingRespawn(respawnTime, bodyUid, leftAliveAt);
         if (TryGetConnectedSession(userId, out var session))
             UpdateGate(session);
 
