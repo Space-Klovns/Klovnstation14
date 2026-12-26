@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Accessories;
+using Content.Server.Clothing.Systems;
 using Content.Server.Station.Systems;
 using Content.Shared.Inventory;
 using Content.Shared.Preferences;
@@ -55,6 +56,35 @@ public sealed class KsAccessoryLoadoutTest : GameTest
   id: KsAccessoryLoadoutTester
   playTimeTracker: PlayTimeKsAccessoryLoadoutTester
   startingGear: KsAccessoryLoadoutTesterGear
+
+- type: playTimeTracker
+  id: PlayTimeKsAccessoryOutfitTester
+
+# The jumpsuit comes from the role loadout, after the armband.
+- type: startingGear
+  id: KsAccessoryOutfitTesterGear
+
+- type: loadout
+  id: KsAccessoryOutfitTesterJumpsuit
+  equipment:
+    jumpsuit: ClothingUniformJumpsuitColorGrey
+
+- type: loadoutGroup
+  id: KsAccessoryOutfitTesterJumpsuitGroup
+  name: generic-unknown
+  loadouts:
+  - KsAccessoryOutfitTesterJumpsuit
+
+- type: roleLoadout
+  id: JobKsAccessoryOutfitTester
+  groups:
+  - KsAccessoryLoadoutTesterGroup
+  - KsAccessoryOutfitTesterJumpsuitGroup
+
+- type: job
+  id: KsAccessoryOutfitTester
+  playTimeTracker: PlayTimeKsAccessoryOutfitTester
+  startingGear: KsAccessoryOutfitTesterGear
 ";
 
     private readonly ProtoId<LoadoutGroupPrototype> _loadoutGroup = "KsAccessoryLoadoutTesterGroup";
@@ -78,6 +108,22 @@ public sealed class KsAccessoryLoadoutTest : GameTest
             Assert.That(attached, Has.Count.EqualTo(1), "armband attached");
             Assert.That(SEntMan.GetComponent<MetaDataComponent>(attached.Single()).EntityPrototype?.ID,
                 Is.EqualTo(Server.ProtoMan.Index(ArmbandLoadout).KsAccessories.Single().Id));
+            SEntMan.DeleteEntity(mob);
+        });
+    }
+
+    [Test]
+    public async Task OutfitAttachesTheLoadoutArmbandToItsJumpsuit()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var mob = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            Assert.That(SEntMan.System<OutfitSystem>().SetOutfit(mob, "KsAccessoryOutfitTesterGear"));
+
+            Assert.That(SEntMan.System<InventorySystem>().TryGetSlotEntity(mob, "jumpsuit", out var uniform), "jumpsuit from the role loadout");
+            Assert.That(SEntMan.System<KsAccessorySystem>().GetAccessories(uniform!.Value), Has.Count.EqualTo(1), "armband attached");
+            Assert.That(SEntMan.HasComponent<KsPendingAccessoriesComponent>(mob), Is.False, "nothing left pending");
             SEntMan.DeleteEntity(mob);
         });
     }
