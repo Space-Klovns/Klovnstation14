@@ -508,6 +508,7 @@ public sealed partial class PathfindingSystem
                         var collisionLayer = 0x0;
                         var damage = 0f;
                         var blockedBesidesDoors = false; // KS14: see below
+                        var blocksClimbers = false; // KS14: see below
                         var blockedUnpushable = false; // KS14: see below
                         // KS14: each point's own, from the tile's. One for the whole tile, every point after the first covered
                         //      by a door kept that door's flags, uncovered or not: a windoor on one edge made its tile's
@@ -526,7 +527,8 @@ public sealed partial class PathfindingSystem
                                 if (!fixture.Hard ||
                                     (collisionMask & fixture.CollisionMask) == fixture.CollisionMask &&
                                     (collisionLayer & fixture.CollisionLayer) == fixture.CollisionLayer &&
-                                    (tileEntity.Pushable || blockedUnpushable) /* KS14: unless it is what makes the point more than pushable */)
+                                    (tileEntity.Pushable || blockedUnpushable) /* KS14: unless it is what makes the point more than pushable */ &&
+                                    !AddsToPoint(tileEntity, flags, blockedBesidesDoors, blocksClimbers) /* KS14: nor if it says more of it: a table under a firelock, which is as solid, was left out or not by which came first */)
                                 {
                                     continue;
                                 }
@@ -563,6 +565,7 @@ public sealed partial class PathfindingSystem
 
                             flags |= tileEntity.Flags;
                             blockedBesidesDoors |= tileEntity.BlockedBesidesDoors;
+                            blocksClimbers |= tileEntity.BlocksClimbers;
                             blockedUnpushable |= !tileEntity.Pushable;
                             damage += tileEntity.Damage;
                         }
@@ -677,6 +680,10 @@ public sealed partial class PathfindingSystem
                                 PathfindingBreadcrumbFlag.PryOnly |
                                 PathfindingBreadcrumbFlag.Sealed);
                         }
+
+                        // Nor is a table with a pane of glass standing on it a way over
+                        if (blocksClimbers)
+                            flags &= ~PathfindingBreadcrumbFlag.Climb;
                         // KS14 end
 
                         // KS14 start: blocked, and only by things that can be pushed out of the way. See NpcPushSystem

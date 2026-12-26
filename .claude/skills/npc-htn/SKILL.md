@@ -681,6 +681,13 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   round it as it would a really locked door (`TryDetourAroundDoor` with `believedLocked`), so access added behind its
   back is found out by trying the door, never known. Nothing in steering may ask the door itself (`IsAllowed`): collision
   avoidance goes by `HasAdvertisedAccess` too.
+- **Doors over a counter:** steering handles a door by tile, so a windoor on the far edge counts from the near side, and
+  from on top. While a door on a `Door` poly is shut nothing climbs what it stands over; standing on it is no way past one
+  either (`IsFreeSpace`).
+- **Never for ever:** each way of forcing a door says whether it is getting anywhere, or steering repeats it for good.
+  `PryingSystem.TryPry` returns true for a refused pry (welded, a blast door), so go by the do-after (`KsTryPryDoor`). A
+  blow that does no damage is the last (`KsTrySmash`); waiting for the next blow is not a failure. When nothing gives, end
+  in `FailAtDoor`, which makes the next path go round the door.
 - **Doors no hand opens:** shutters and blast doors (no `clickOpen`, no `bumpOpen`) open from their buttons. The navmesh
   flags them `PryOnly` and `Sealed`, so paths treat them as walls, not as public doors. Shutters are a way through for
   an NPC that pries for itself (`PathFlags.Prying`), or carries something that pries and forces doors in its way
@@ -713,13 +720,14 @@ to put it away. Note `TrySetActiveHand` returns false for a hand that is already
 **Pathfinding** flags bolted and welded doors (`PathfindingBreadcrumbFlag.Bolted`, `.Welded`) as walls, and rebuilds
 the chunk when bolts, welds or emergency access change (`PathfindingSystem.Klovn.Access.cs`). A crumb where a door
 shares the space with anything else anchored and solid (a window under shutters) loses its door flags, so it isn't a
-doorway to paths or to room detection, which takes doorways from `Door`. The navmesh is shared, so per-NPC knowledge
+doorway to paths or to room detection, which takes doorways from `Door`. Something climbable under the doors, a counter,
+is the exception: `Door | Climb`, the doors and then the climb (`GetClimbPastDoorCost`). The navmesh is shared, so per-NPC knowledge
 goes on the request instead. When steering gives up at a door it could neither open nor force, it reports it
 (`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests carry the door's tile as a wall
 (`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). Path requests run on worker threads, so anything
 `GetTileCost` reads has to be captured on the request when it is made.
 
-**Testing doors.** Test grids have no power, and an unpowered airlock opens for nobody by hand: spawn doors with
+**Testing doors.** Test grids have no power, and an unpowered airlock or firelock opens for nobody by hand: spawn doors with
 `SpawnPoweredDoorAt`. A wall meant to force a path through a door has to run the whole width of the grid.
 
 ## Long paths
@@ -838,7 +846,8 @@ straight-line distance).
     `UtilityOperator`'s `believedCoordinates: true`.
   - **`InventoryQuery` walks worn slots, not hands.** For "the gun in hand, or else something carried", use two compound
     branches: `GetActiveHeldItemOperator`, then `UtilityOperator`.
-- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. A line said once per squad uses
+- **Voicelines:** `SpeakOperator` ignores `cooldown` without a `cooldownID`. `ksSightingKey` (the hostile's key) says
+  a line once per sighting of it, however often the plan is made again. A line said once per squad uses
   `InSquadPrecondition { leaderOnly: true, orAlone: true }`: the leader, or an NPC in no squad. `invert` flips the whole
   answer, `orAlone` included.
 - **Actions:** `DoActionOperator` and `DoWorldActionOperator` only check that their target key exists at plan time.

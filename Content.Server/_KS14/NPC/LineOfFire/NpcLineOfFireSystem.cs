@@ -396,9 +396,18 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     }
 
     /// <inheritdoc cref="HasLineOfFire(EntityUid, EntityUid, float)"/>
-    public bool HasLineOfFire(EntityUid shooterUid, EntityCoordinates coordinates, float range)
+    /// <remarks>
+    ///     What is shot at can be solid and no mob, a turret say, and is not in the way of a shot at itself: what
+    ///         <paramref name="coordinates"/> are on, and <paramref name="targetUid"/> where they are of a spot it is at.
+    /// </remarks>
+    public bool HasLineOfFire(EntityUid shooterUid, EntityCoordinates coordinates, float range, EntityUid? targetUid = null)
     {
-        return _interactionSystem.InRangeUnobstructed(shooterUid, coordinates, range, GetShotMask(shooterUid), _isMob);
+        var onUid = coordinates.EntityId;
+        return _interactionSystem.InRangeUnobstructed(shooterUid,
+            coordinates,
+            range,
+            GetShotMask(shooterUid),
+            uid => uid == onUid || uid == targetUid || _isMob(uid));
     }
 
     /// <summary>
@@ -539,6 +548,15 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
     public bool IsClear(MapCoordinates from, MapCoordinates to, CollisionGroup shotMask)
     {
         return _interactionSystem.InRangeUnobstructed(from, to, -1f, shotMask, _isMob);
+    }
+
+    /// <summary>
+    ///     As <see cref="IsClear(MapCoordinates, MapCoordinates, CollisionGroup)"/>, to where <paramref name="targetUid"/> is.
+    ///         What is there can be solid itself, a turret say, and does not count as in the way of a shot at it.
+    /// </summary>
+    public bool IsClear(MapCoordinates from, MapCoordinates to, CollisionGroup shotMask, EntityUid targetUid)
+    {
+        return _interactionSystem.InRangeUnobstructed(from, to, -1f, shotMask, uid => uid == targetUid || _isMob(uid));
     }
 
     /// <summary>

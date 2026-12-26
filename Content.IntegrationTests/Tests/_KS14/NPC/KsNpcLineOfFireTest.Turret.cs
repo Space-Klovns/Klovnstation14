@@ -1,0 +1,186 @@
+#nullable enable
+using System.Numerics;
+using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Queries.Considerations;
+using Content.Server.NPC;
+using Content.Server.NPC.HTN;
+using Content.Server.NPC.Queries.Curves;
+using Content.Server.NPC.Systems;
+using Content.Shared._KS14.NPC;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
+using Robust.Shared.Timing;
+using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
+
+namespace Content.IntegrationTests.Tests._KS14.NPC;
+
+public sealed partial class KsNpcLineOfFireTest
+{
+    [TestPrototypes]
+    private const string TurretPrototypes = @"
+# The rifle above fires bullets that stay at the shooter's feet, in the way of one that has to walk and shoot.
+- type: entity
+  id: KsLineOfFireTestFlyingCartridge
+  components:
+  - type: CartridgeAmmo
+    proto: KsNpcTestBullet
+
+- type: entity
+  parent: KsLineOfFireTestRifle
+  id: KsLineOfFireTestFlyingRifle
+  components:
+  - type: BallisticAmmoProvider
+    proto: KsLineOfFireTestFlyingCartridge
+    capacity: 100
+
+# Walk to a shot at a target it has been given, and shoot. A turret is no mob, so no query picks it. The move is not left
+#   to run in the background, where the range is only looked at once.
+- type: htnCompound
+  id: KsLineOfFireTestTurretCombat
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: true
+        removeKeyOnFinish: false
+        targetKey: TargetCoordinates
+        pathfindKey: TargetPathfind
+        requireLosForRangeCheck: true
+        lineOfFire: true
+        rangeKey: RangedRange
+    - !type:HTNPrimitiveTask
+      operator: !type:GunOperator
+        targetKey: Target
+
+# The same, arriving as soon as steering has a shot.
+- type: htnCompound
+  id: KsLineOfFireTestTurretStopCombat
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        pathfindInPlanning: true
+        removeKeyOnFinish: false
+        targetKey: TargetCoordinates
+        pathfindKey: TargetPathfind
+        stopOnLineOfSight: true
+        requireLosForRangeCheck: true
+        lineOfFire: true
+        rangeKey: RangedRange
+    - !type:HTNPrimitiveTask
+      operator: !type:GunOperator
+        targetKey: Target
+";
+
+    /// <summary>
+    ///     A turret is solid and no mob, and is not in the way of a shot at itself: it is shot from the range asked for, not
+    ///         walked up to.
+    /// </summary>
+    [TestCase("KsLineOfFireTestTurretCombat")]
+    [TestCase("KsLineOfFireTestTurretStopCombat")]
+    public async Task TestATurretIsShotFromRange(string compound)
+    {
+        const float rangedRange = 6f;
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        var transformSystem = entManager.System<SharedTransformSystem>();
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default, npcUid = default, gunUid = default, turretUid = default;
+
+        await server.WaitPost(() =>
+        {
+            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-7, -3), new Vector2i(5, 3)).Owner;
+            GiveGravity(entManager, gridUid);
+            turretUid = SpawnAt(entManager, Turret, gridUid, 4, 0);
+        });
+
+        await WaitForNavmeshSettled(Pair, gridUid);
+
+        var ammoAtFirst = 0;
+
+        await server.WaitPost(() =>
+        {
+            npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, -6, 0);
+            handsSystem.AddHand(npcUid, "right", HandLocation.Right);
+            gunUid = SpawnAt(entManager, "KsLineOfFireTestFlyingRifle", gridUid, -6, 0);
+            Assert.That(handsSystem.TryPickup(npcUid, gunUid, "right"), "the test needs it holding the gun");
+            ammoAtFirst = GetAmmo(entManager, gunUid);
+
+            var htnComponent = entManager.GetComponent<HTNComponent>(npcUid);
+            htnComponent.Blackboard.SetValue("RangedRange", rangedRange);
+            htnComponent.Blackboard.SetValue("Target", turretUid);
+            htnComponent.Blackboard.SetValue("TargetCoordinates", new EntityCoordinates(turretUid, Vector2.Zero));
+            htnComponent.RootTask = new HTNCompoundTask { Task = compound };
+            entManager.System<HTNSystem>().SetHTNEnabled((npcUid, htnComponent), true);
+            entManager.System<NPCSystem>().WakeNPC(npcUid, htnComponent);
+        });
+
+        // Long enough to walk right up to it, several times over. GunOperator takes its target off the blackboard when
+        //      its plan ends, so it is given again.
+        for (var i = 0; i < 16; i++)
+        {
+            await Pair.RunSeconds(0.5f);
+            await server.WaitPost(() =>
+            {
+                var htnComponent = entManager.GetComponent<HTNComponent>(npcUid);
+                htnComponent.Blackboard.SetValue("Target", turretUid);
+                htnComponent.Blackboard.SetValue("TargetCoordinates", new EntityCoordinates(turretUid, Vector2.Zero));
+            });
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            var distance = (transformSystem.GetWorldPosition(turretUid) - transformSystem.GetWorldPosition(npcUid)).Length();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(distance, Is.GreaterThan(rangedRange - 1f), "it walked up to the turret");
+                Assert.That(GetAmmo(entManager, gunUid), Is.LessThan(ammoAtFirst), "it never shot");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     Nor is a turret in the way of the spot it is believed to be at, which is on the floor and not on it.
+    /// </summary>
+    [Test]
+    public async Task TestABelievedSpotOnATurretIsInTheLineOfFire()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default, ownerUid = default, turretUid = default;
+
+        await server.WaitPost(() =>
+        {
+            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
+            // With a rifle in hand, so that it goes by what stops a bullet.
+            ownerUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, 0, 0);
+            entManager.EnsureComponent<NpcPerceptionComponent>(ownerUid);
+            var handsSystem = entManager.System<SharedHandsSystem>();
+            handsSystem.AddHand(ownerUid, "right", HandLocation.Right);
+            Assert.That(handsSystem.TryPickup(ownerUid, SpawnAt(entManager, Rifle, gridUid, 0, 0), "right"), "the test needs it holding the gun");
+            turretUid = SpawnAt(entManager, Turret, gridUid, 4, 0);
+        });
+
+        await Pair.RunTicksSync(10);
+
+        await server.WaitAssertion(() =>
+        {
+            var lineOfFire = new KsContactInLineOfFireCon { Radius = 8f, Curve = new BoolCurve() };
+            lineOfFire.Initialise(entManager.EntitySysManager.DependencyCollection);
+
+            var now = server.ResolveDependency<IGameTiming>().CurTime;
+            entManager.System<NpcPerceptionSystem>().SetContact(ownerUid, turretUid, new NpcContact(NpcContactState.Lost, now, now, now,
+                new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)), default, null, Reacted: true));
+
+            Assert.That(lineOfFire.GetScore(new NPCBlackboard(), ownerUid, turretUid), Is.EqualTo(1f));
+        });
+    }
+}

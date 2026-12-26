@@ -1,9 +1,12 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.Systems;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -22,7 +25,7 @@ namespace Content.IntegrationTests.Tests._KS14.NPC;
 ///     Whether an NPC could hit something goes by what its gun's next shot collides with, not by what it can see or by what
 ///         would stop a hand. Glass is the case that matters: it stops a bullet, and lets through lasers and some bolts.
 /// </summary>
-public sealed class KsNpcLineOfFireTest : GameTest
+public sealed partial class KsNpcLineOfFireTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
@@ -33,6 +36,7 @@ public sealed class KsNpcLineOfFireTest : GameTest
     private const string SolidBolter = "KsLineOfFireTestSolidBolter";
     private const string Glass = "KsLineOfFireTestGlass";
     private const string Wall = "KsLineOfFireTestWall";
+    private const string Turret = "KsLineOfFireTestTurret";
 
     /// <summary>
     ///     Longer than ranged combat takes to look again.
@@ -41,6 +45,23 @@ public sealed class KsNpcLineOfFireTest : GameTest
 
     [TestPrototypes]
     private const string Prototypes = @"
+- type: entity
+  id: KsLineOfFireTestTurret
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: ""-0.45,-0.45,0.45,0.45""
+        mask:
+        - MachineMask
+        layer:
+        - MachineLayer
+
 # The shooting half of the gun combat compound, with only what these tests are about: pick a hostile in sight, close to
 #   range on a line of fire, and shoot.
 - type: utilityQuery
@@ -369,6 +390,67 @@ public sealed class KsNpcLineOfFireTest : GameTest
             if (!shoots)
                 Assert.That(entManager.HasComponent<NPCRangedCombatComponent>(npcUid), Is.False, "it is waiting on a shot it cannot take");
         });
+    }
+
+    /// <summary>
+    ///     A way to a shot ends somewhere with a shot. A hostile right behind the glass is as near to its far side as a clear
+    ///         line got from further off, and walking up to the glass used to be planned as getting a shot at it. A turret, which
+    ///         a path can end next to and not on, is reached all the same, in the open or round the end of the glass.
+    /// </summary>
+    [TestCase(Rifle, NanoTrasenMob, 0, false)]
+    [TestCase(Laser, NanoTrasenMob, 0, true)]
+    [TestCase(Rifle, Turret, 13, true)]
+    [TestCase(Rifle, Turret, 1, true)]
+    [TestCase(Rifle, Turret, 1, true, 1)] // near the glass, which ends a tile short: every path to within the clear distance fails
+    [TestCase(Rifle, Turret, 0, false, 1)]
+    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid, int npcX = -5)
+    {
+        const int glassX = 2;
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default, hostileUid = default;
+        Task<(bool Valid, Dictionary<string, object>? Effects)> planTask = default!;
+
+        await server.WaitPost(() =>
+        {
+            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
+
+            for (var y = -6; y <= 6 - gap; y++)
+            {
+                SpawnAt(entManager, Glass, gridUid, glassX, y);
+            }
+
+            hostileUid = SpawnAt(entManager, hostile, gridUid, glassX + 1, 0);
+        });
+
+        await WaitForNavmeshSettled(Pair, gridUid);
+
+        await server.WaitPost(() =>
+        {
+            var npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, npcX, 0);
+            handsSystem.AddHand(npcUid, "right", HandLocation.Right);
+            Assert.That(handsSystem.TryPickup(npcUid, SpawnAt(entManager, gun, gridUid, npcX, 0), "right"), "the test needs it holding the gun");
+
+            var moveToOperator = new MoveToOperator { RequireLosForRangeCheck = true, LineOfFire = true };
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(moveToOperator, oneOff: true);
+            moveToOperator.Initialize(entManager.EntitySysManager);
+
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, npcUid);
+            blackboard.SetValue(moveToOperator.TargetKey, new EntityCoordinates(hostileUid, Vector2.Zero));
+            blackboard.SetValue(moveToOperator.RangeKey, 7.5f); // short of the hostile, so that it has to walk
+            planTask = moveToOperator.Plan(blackboard, default);
+        });
+
+        for (var i = 0; i < 120 && !planTask.IsCompleted; i++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That((await planTask).Valid, Is.EqualTo(valid));
     }
 
     private static int GetAmmo(IEntityManager entManager, EntityUid gunUid)

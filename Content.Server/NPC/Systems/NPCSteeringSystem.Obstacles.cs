@@ -153,7 +153,8 @@ public sealed partial class NPCSteeringSystem
                         continue;
                     }
 
-                    if (doorComponent.State != DoorState.Closed)
+                    // A welded one is a shut one like any other: nothing below opens or pries it, and it is shut to it.
+                    if (doorComponent.State is not (DoorState.Closed or DoorState.Welded))
                         continue;
 
                     if (openByHand)
@@ -204,8 +205,11 @@ public sealed partial class NPCSteeringSystem
             }
             // KS14 end
 
-            if ((component.Flags & PathFlags.Prying) != 0x0 && isDoor)
+            if ((component.Flags & PathFlags.Prying) != 0x0 && isDoor &&
+                (obstacleEnts.Count == 0 || KsTryPryDoor(uid, obstacleEnts, out id)) /* KS14: only if one of the doors here gives to it; else on to climbing what they stood over, or smashing */)
             {
+                // KS14: in KsTryPryDoor, which does not take a refused pry for one under way
+                /*
                 // Get the relevant obstacle
                 foreach (var ent in obstacleEnts)
                 {
@@ -220,12 +224,19 @@ public sealed partial class NPCSteeringSystem
                         return SteeringObstacleStatus.Continuing;
                     }
                 }
+                */
 
                 if (obstacleEnts.Count == 0)
                     return SteeringObstacleStatus.Completed;
+
+                // KS14 start: in place of the above
+                component.DoAfterId = id;
+                return SteeringObstacleStatus.Continuing;
+                // KS14 end
             }
             // Try climbing obstacles
-            else if ((component.Flags & PathFlags.Climbing) != 0x0 && isClimbable)
+            else if ((component.Flags & PathFlags.Climbing) != 0x0 && isClimbable &&
+                !(isDoor && KsHasDoor(obstacleEnts)) /* KS14: not towards a door over it that is still shut */)
             {
                 if (TryComp<ClimbingComponent>(uid, out var climbing))
                 {
@@ -257,6 +268,11 @@ public sealed partial class NPCSteeringSystem
             // Try smashing obstacles.
             else if ((component.Flags & PathFlags.Smashing) != 0x0)
             {
+                // KS14 start: between blows, not out of them: giving up here had it hit a door once and then go round it
+                if (_melee.TryGetWeapon(uid, out _, out var ksMeleeWeapon) && ksMeleeWeapon.NextAttack > _timing.CurTime && HasComp<CombatModeComponent>(uid))
+                    return SteeringObstacleStatus.Continuing;
+                // KS14 end
+
                 if (_melee.TryGetWeapon(uid, out _, out var meleeWeapon) && meleeWeapon.NextAttack <= _timing.CurTime && TryComp<CombatModeComponent>(uid, out var combatMode))
                 {
                     _combat.SetInCombatMode(uid, true, combatMode);
@@ -267,9 +283,11 @@ public sealed partial class NPCSteeringSystem
                     foreach (var ent in obstacleEnts)
                     {
                         // TODO: Validate we can damage it
-                        if (_destructibleQuery.HasComponent(ent))
+                        if (_destructibleQuery.HasComponent(ent) &&
+                            (shutDoorUid == null || _doorQuery.HasComponent(ent)) /* KS14: a door that stops it, not the counter under it */ &&
+                            _interaction.InRangeUnobstructed(uid, ent, meleeWeapon.Range) /* KS14: not what something else here takes the blows for, as a firelock does for an airlock */)
                         {
-                            attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
+                            attackResult = KsTrySmash(uid, uid, meleeWeapon, ent); // KS14: _melee.AttemptLightAttack -> KsTrySmash, which fails if it does nothing
                             break;
                         }
                     }
