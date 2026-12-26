@@ -30,6 +30,11 @@ public sealed class KsVoiceUplinkConnection
 {
     public static readonly TimeSpan AuthTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    ///     How long the page has to answer our close frame before the connection is dropped.
+    /// </summary>
+    private static readonly TimeSpan CloseReplyTimeout = TimeSpan.FromSeconds(1);
+
     private const int MaxTextBytes = 512;
     private const float BurstSeconds = 0.5f;
 
@@ -98,7 +103,7 @@ public sealed class KsVoiceUplinkConnection
 
         try
         {
-            if (!await AuthenticateAsync(buffer, token))
+            if (!await AuthenticateAsync(buffer, cancellationToken))
                 return;
 
             while (_socket.State == WebSocketState.Open && !token.IsCancellationRequested)
@@ -207,22 +212,57 @@ public sealed class KsVoiceUplinkConnection
         await CloseAsync(WebSocketCloseStatus.NormalClosure, reason);
     }
 
-    private async Task<bool> AuthenticateAsync(byte[] buffer, CancellationToken token)
+    /// <summary>
+    ///     The page's first message, or null if none came within <see cref="AuthTimeout"/>, in which case the socket has
+    ///         been closed.
+    /// </summary>
+    /// <remarks>
+    ///     Cancelling a receive aborts the socket, and an aborted socket can't say why it closes. So the receive is left
+    ///         waiting while the close goes out, and then has a moment to take the page's reply to it, as
+    ///         <see cref="AwaitCloseReplyAsync"/> does for the other closes.
+    /// </remarks>
+    private async Task<(WebSocketMessageType Type, int Length)?> ReceiveFirstMessageAsync(byte[] buffer, CancellationToken shutdownToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(AuthTimeout);
+        using var receiveSource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
+        using var delaySource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
 
+        var receive = ReceiveMessageAsync(buffer, receiveSource.Token, maxBytes: MaxTextBytes);
+        await Task.WhenAny(receive, Task.Delay(AuthTimeout, delaySource.Token));
+        if (receive.IsCompleted || shutdownToken.IsCancellationRequested)
+        {
+            delaySource.Cancel();
+            return await receive;
+        }
+
+        _host.OnAuthenticationFailed(RemoteAddress);
+        await CloseAsync(WebSocketCloseStatus.PolicyViolation, "auth-timeout");
+
+        receiveSource.CancelAfter(CloseReplyTimeout);
+        try
+        {
+            await receive;
+        }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException or ObjectDisposedException or InvalidOperationException or MessageTooBigException)
+        {
+        }
+
+        return null;
+    }
+
+    /// <param name="buffer">Space for the message.</param>
+    /// <param name="shutdownToken">
+    ///     The server shutting down only, not our own close, which would cancel the receive it has to leave alone.
+    /// </param>
+    private async Task<bool> AuthenticateAsync(byte[] buffer, CancellationToken shutdownToken)
+    {
         WebSocketMessageType type;
         int length;
         try
         {
-            (type, length) = await ReceiveMessageAsync(buffer, timeout.Token, maxBytes: MaxTextBytes);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        {
-            _host.OnAuthenticationFailed(RemoteAddress);
-            await CloseAsync(WebSocketCloseStatus.PolicyViolation, "auth-timeout");
-            return false;
+            if (await ReceiveFirstMessageAsync(buffer, shutdownToken) is not { } message)
+                return false;
+
+            (type, length) = message;
         }
         catch (MessageTooBigException)
         {
@@ -450,7 +490,7 @@ public sealed class KsVoiceUplinkConnection
             return;
 
         var buffer = new byte[1024];
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        using var timeout = new CancellationTokenSource(CloseReplyTimeout);
         try
         {
             while (_socket.State == WebSocketState.CloseSent)

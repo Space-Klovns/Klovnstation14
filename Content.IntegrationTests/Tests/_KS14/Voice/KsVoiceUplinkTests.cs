@@ -165,6 +165,42 @@ public sealed class KsVoiceUplinkTests : GameTest
         await run.WaitAsync(SocketTimeout);
     }
 
+    /// <summary>
+    ///     The page stops retrying when told it was too slow, so it has to be told rather than dropped.
+    /// </summary>
+    [Test]
+    public async Task APageThatNeverAuthenticatesIsToldWhy()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        await using var pair = await CreateSocketPair();
+
+        var connection = new KsVoiceUplinkConnection(pair.Server, IPAddress.Loopback, host);
+        var run = connection.RunAsync(CancellationToken.None);
+
+        // Longer than the server waits for the page to authenticate.
+        var buffer = new byte[64];
+        using var timeout = new CancellationTokenSource(KsVoiceUplinkConnection.AuthTimeout + SocketTimeout);
+        string close = null;
+        try
+        {
+            close = (await pair.Client.ReceiveAsync(buffer, timeout.Token)).CloseStatusDescription;
+        }
+        catch (WebSocketException)
+        {
+            // Dropped without a close frame.
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(close, Is.EqualTo("auth-timeout"), "the page must be told why it was closed");
+            Assert.That(host.AuthFailures, Is.EqualTo(1));
+        });
+
+        // It never answers the close, which must not hold the connection open.
+        await run.WaitAsync(SocketTimeout);
+        Assert.That(connection.Authenticated, Is.False);
+    }
+
     [Test]
     public async Task AMessageThatIsNoTextClosesTheSocket()
     {

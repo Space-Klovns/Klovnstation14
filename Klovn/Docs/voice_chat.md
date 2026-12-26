@@ -61,6 +61,8 @@ under `/klovn/voice/`, and accepts websockets at `/klovn/voice/ws`.
 - **Protocol, page to server.** First a text message `{"type":"auth","token":"..."}` within five seconds. Then binary
   audio: `[u8 version=1][u8 reserved][u16 sequence LE][int16 LE samples]`, carrying one to three whole 20 ms frames of
   16 kHz mono (at most 1924 bytes). Optionally, text keepalives `{"type":"ping"}`. Anything else closes the socket.
+  A page that doesn't authenticate in time is closed with the reason `auth-timeout`, on which it stops instead of
+  reconnecting.
 - **Protocol, server to page.** Text JSON: `hello` (with the player's username), `state` (whether audio is being
   transmitted and, if not, why, plus seconds remaining for timed blocks), and `closing` (reason) before the server
   hangs up.
@@ -459,6 +461,7 @@ All under `Content.IntegrationTests/Tests/_KS14/Voice/`.
 - `KsVoiceUplinkTests`, using real websocket framing over loopback TCP:
   - the token appears only in the fragment
   - wrong tokens, tokens that are no valid text and audio before auth are rejected; a valid token attributes audio to its owner
+  - a page that never authenticates being told so
   - audio encoded with the configured codec, switching codec mid-stream
   - reset and revoked tokens stop working
   - malformed, oversized and faster-than-real-time audio each close the socket
