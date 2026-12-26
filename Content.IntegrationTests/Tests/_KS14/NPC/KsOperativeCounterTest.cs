@@ -67,6 +67,12 @@ public sealed class KsOperativeCounterTest : GameTest
         var (entManager, gridUid) = await SetUp();
         await Pair.Server.WaitPost(() =>
         {
+            // The two shoot at each other across them, and they are to be shut again after.
+            foreach (var doorUid in _counterDoors)
+            {
+                entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>().EnableGodmode(doorUid);
+            }
+
             SpawnAt(entManager, WithAccess, gridUid, -5, 0);
             SpawnAt(entManager, WithoutAccess, gridUid, 5, 0);
         });
