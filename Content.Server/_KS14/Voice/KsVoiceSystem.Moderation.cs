@@ -98,7 +98,7 @@ public sealed partial class KsVoiceSystem
     ///     Auto-mutes the talker, unless auto-muting is disabled or they already are. Returns whether a new mute
     ///         was applied.
     /// </summary>
-    private bool ApplyAutoMute(NetUserId userId, TalkerState state)
+    private bool ApplyAutoMute(NetUserId userId, KsVoiceTalkerState state)
     {
         var now = _gameTiming.CurTime;
         if (_autoMuteSeconds <= 0f || state.AutoMuteUntil > now)

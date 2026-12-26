@@ -83,7 +83,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
     [Dependency] private EntityQuery<MetaDataComponent> _metaQuery = default!;
 
-    private readonly Dictionary<NetUserId, TalkerState> _talkers = [];
+    private readonly Dictionary<NetUserId, KsVoiceTalkerState> _talkers = [];
     private readonly List<INetChannel> _recipientChannels = [];
 
     /// <summary>
@@ -205,7 +205,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         Relay(chunk, session, speakerUid, state, now);
     }
 
-    private void Relay(KsVoiceInboundChunk chunk, ICommonSession speakerSession, EntityUid speakerUid, TalkerState state, TimeSpan now)
+    private void Relay(KsVoiceInboundChunk chunk, ICommonSession speakerSession, EntityUid speakerUid, KsVoiceTalkerState state, TimeSpan now)
     {
         if (state.BurstStart == null || now - state.LastRelay > BurstGap)
         {
@@ -440,7 +440,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
     ///         state just being brought up to date. Only an attempt runs <see cref="ActionBlockerSystem.CanSpeak"/>,
     ///         whose refusal can show a popup.
     /// </param>
-    private KsVoiceBlockReason? GetBlockReason(ICommonSession session, TalkerState state, TimeSpan now, bool voiceActivation, bool attempt, out EntityUid speakerUid)
+    private KsVoiceBlockReason? GetBlockReason(ICommonSession session, KsVoiceTalkerState state, TimeSpan now, bool voiceActivation, bool attempt, out EntityUid speakerUid)
     {
         speakerUid = default;
 
@@ -527,7 +527,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             RefreshPageState(userId);
     }
 
-    private void SetIndicator(TalkerState state, EntityUid speakerUid)
+    private void SetIndicator(KsVoiceTalkerState state, EntityUid speakerUid)
     {
         if (state.IndicatorUid == speakerUid)
             return;
@@ -539,7 +539,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
         state.IndicatorUid = speakerUid;
     }
 
-    private void ClearIndicator(TalkerState state)
+    private void ClearIndicator(KsVoiceTalkerState state)
     {
         if (state.IndicatorUid is not { } indicatorUid)
             return;
@@ -549,7 +549,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             _appearanceSystem.SetData(indicatorUid, KsVoiceVisuals.Talking, false);
     }
 
-    private void EndBurst(NetUserId userId, TalkerState state)
+    private void EndBurst(NetUserId userId, KsVoiceTalkerState state)
     {
         if (state.BurstStart is not { } burstStart)
             return;
@@ -563,7 +563,7 @@ public sealed partial class KsVoiceSystem : EntitySystem
             _adminLogManager.Add(LogType.KsVoice, LogImpact.Low, $"{ToPrettyString(attachedUid):player} talked on voice chat for {seconds:0.#}s");
     }
 
-    private void UpdatePageState(NetUserId userId, TalkerState state, KsVoiceBlockReason? block, bool voiceActivation, TimeSpan now)
+    private void UpdatePageState(NetUserId userId, KsVoiceTalkerState state, KsVoiceBlockReason? block, bool voiceActivation, TimeSpan now)
     {
         _uplinkManager.SetTransmitting(userId, block == null);
 
@@ -641,10 +641,10 @@ public sealed partial class KsVoiceSystem : EntitySystem
         };
     }
 
-    private TalkerState GetTalker(NetUserId userId)
+    private KsVoiceTalkerState GetTalker(NetUserId userId)
     {
         if (!_talkers.TryGetValue(userId, out var state))
-            _talkers[userId] = state = new TalkerState();
+            _talkers[userId] = state = new KsVoiceTalkerState();
 
         return state;
     }
@@ -803,44 +803,4 @@ public sealed partial class KsVoiceSystem : EntitySystem
         foreach (var userId in _scratchUsers)
             _talkers.Remove(userId);
     }
-
-    private sealed class TalkerState
-    {
-        public bool PushToTalkHeld;
-        public ushort Sequence;
-        public EntityUid? IndicatorUid;
-        public TimeSpan TalkingUntil;
-        public TimeSpan? BurstStart;
-        public TimeSpan LastRelay;
-        public TimeSpan CooldownUntil;
-        public TimeSpan AutoMuteUntil;
-        public bool PageStateSent;
-        public TimeSpan NextLinkResetAllowed;
-        public KsVoiceBlockReason? LastPageBlock;
-        public bool LastPageVoiceActivation;
-
-        /// <summary>
-        ///     When the last chunk arrived from the page, relayed or not.
-        /// </summary>
-        public TimeSpan LastChunkReceived;
-
-        /// <summary>
-        ///     The body that failed <see cref="ActionBlockerSystem.CanSpeak"/> during the current key press, if any.
-        /// </summary>
-        public EntityUid? CannotSpeakBodyUid;
-    }
-}
-
-/// <summary>
-///     Why a talker's audio is not being relayed right now.
-/// </summary>
-public enum KsVoiceBlockReason : byte
-{
-    Disabled,
-    AdminMuted,
-    AutoMuted,
-    Cooldown,
-    NoBody,
-    NotHoldingKey,
-    CannotSpeak,
 }
