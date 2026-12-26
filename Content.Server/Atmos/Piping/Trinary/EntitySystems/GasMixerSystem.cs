@@ -78,7 +78,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             var ksInletTwoMoles = inletTwo.Air.KsGasAndVaporMoles;
             // KS14 end
 
-            var generalTransfer = (mixer.TargetPressure - outputStartingPressure) * outlet.Air.Volume / Atmospherics.R;
+            var generalTransfer = (mixer.TargetPressure - outputStartingPressure) * outlet.Air.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / Atmospherics.R;
 
             var transferMolesOne = inletOne.Air.Temperature > 0 ? mixer.InletOneConcentration * generalTransfer / inletOne.Air.Temperature : 0f;
             var transferMolesTwo = inletTwo.Air.Temperature > 0 ? mixer.InletTwoConcentration * generalTransfer / inletTwo.Air.Temperature : 0f;

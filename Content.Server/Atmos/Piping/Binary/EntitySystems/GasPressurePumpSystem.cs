@@ -49,7 +49,7 @@ public sealed partial class GasPressurePumpSystem : SharedGasPressurePumpSystem
         {
             // We calculate the necessary moles to transfer using our good ol' friend PV=nRT.
             var pressureDelta = ent.Comp.TargetPressure - outputStartingPressure;
-            var transferMoles = (pressureDelta * outlet.Air.Volume) / (inlet.Air.Temperature * Atmospherics.R);
+            var transferMoles = (pressureDelta * outlet.Air.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */) / (inlet.Air.Temperature * Atmospherics.R);
 
             var ksInletPressure = inlet.Air.Pressure; // KS14
             var removed = inlet.Air.Remove(transferMoles);
