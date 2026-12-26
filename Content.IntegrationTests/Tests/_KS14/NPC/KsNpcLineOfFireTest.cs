@@ -401,7 +401,9 @@ public sealed class KsNpcLineOfFireTest : GameTest
     [TestCase(Laser, NanoTrasenMob, 0, true)]
     [TestCase(Rifle, Turret, 13, true)]
     [TestCase(Rifle, Turret, 1, true)]
-    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid)
+    [TestCase(Rifle, Turret, 1, true, 1)] // near the glass, which ends a tile short: every path to within the clear distance fails
+    [TestCase(Rifle, Turret, 0, false, 1)]
+    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid, int npcX = -5)
     {
         const int glassX = 2;
         var server = Pair.Server;
@@ -428,9 +430,9 @@ public sealed class KsNpcLineOfFireTest : GameTest
 
         await server.WaitPost(() =>
         {
-            var npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, -5, 0);
+            var npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, npcX, 0);
             handsSystem.AddHand(npcUid, "right", HandLocation.Right);
-            Assert.That(handsSystem.TryPickup(npcUid, SpawnAt(entManager, gun, gridUid, -5, 0), "right"), "the test needs it holding the gun");
+            Assert.That(handsSystem.TryPickup(npcUid, SpawnAt(entManager, gun, gridUid, npcX, 0), "right"), "the test needs it holding the gun");
 
             var moveToOperator = new MoveToOperator { RequireLosForRangeCheck = true, LineOfFire = true };
             entManager.EntitySysManager.DependencyCollection.InjectDependencies(moveToOperator, oneOff: true);

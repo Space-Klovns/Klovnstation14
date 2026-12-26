@@ -167,17 +167,19 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             // KS14 end
         }
 
+        var pathRange = RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range; // KS14: RequireLosForRangeCheck
+
         var path = await _pathfind.GetPath(
             blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
             xform.Coordinates,
                 targetCoordinates,
-            RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range, // KS14: RequireLosForRangeCheck
+            pathRange /* KS14: range -> pathRange, see above */,
             cancelToken,
             _pathfind.GetFlags(blackboard));
 
         // KS14 start: as near as a clear line got from here need not be anywhere with one. See MoveToOperator.Klovn.ClearEnd.cs
-        if (RequireLosForRangeCheck && path.Result == PathResult.Path && !KsEndsClear(owner, path.Path, targetCoordinates, range))
-            path = await KsGetPathUpTo(blackboard, xform.Coordinates, targetCoordinates, range, cancelToken);
+        if (RequireLosForRangeCheck && (path.Result != PathResult.Path || !KsEndsClear(owner, path.Path, targetCoordinates, range)))
+            path = await KsGetPathUpTo(blackboard, path, pathRange, xform.Coordinates, targetCoordinates, range, cancelToken);
         // KS14 end
 
         if (path.Result != PathResult.Path)

@@ -31,9 +31,13 @@ public sealed partial class MoveToOperator
 
     /// <summary>
     ///     A path all the way to <paramref name="targetCoordinates"/>, or, with something solid there, to next to it. For when
-    ///         one that stops short ends with no clear line: with a shut door between them, it is this side of the door.
+    ///         <paramref name="path"/>, asked for to within <paramref name="pathRange"/>, is no good: one that stops short
+    ///         ends with no clear line (with a shut door between them, it is this side of the door), or there is none, as a
+    ///         clear line that runs out just short of something solid leaves nowhere to stand that near it.
     /// </summary>
     private async Task<PathResultEvent> KsGetPathUpTo(NPCBlackboard blackboard,
+        PathResultEvent path,
+        float pathRange,
         EntityCoordinates ownerCoordinates,
         EntityCoordinates targetCoordinates,
         float range,
@@ -42,8 +46,18 @@ public sealed partial class MoveToOperator
         var ownerUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         var flags = _pathfind.GetFlags(blackboard);
 
-        var path = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, 0f, cancelToken, flags);
-        if (path.Result == PathResult.Path || range < KsNextToRange)
+        // With no path to within as far as next to it or further, there is none any nearer either.
+        if (path.Result != PathResult.Path && pathRange >= KsNextToRange)
+            return path;
+
+        if (path.Result == PathResult.Path)
+        {
+            path = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, 0f, cancelToken, flags);
+            if (path.Result == PathResult.Path)
+                return path;
+        }
+
+        if (range < KsNextToRange)
             return path;
 
         var nextToPath = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, KsNextToRange, cancelToken, flags);
