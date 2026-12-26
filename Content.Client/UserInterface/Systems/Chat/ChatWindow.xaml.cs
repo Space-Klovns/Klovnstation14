@@ -20,6 +20,7 @@ public sealed partial class ChatWindow : FancyWindow
         Chatbox.Repopulate();
         var controller = UserInterfaceManager.GetUIController<ChatUIController>();
         controller.UpdateSelectedChannel(Chatbox);
+        OnClose += Chatbox.Dispose; // KS14: every window is used once, and the controller would keep its box, and send it messages, forever
     }
 
     /// <summary>

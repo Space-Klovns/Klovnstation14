@@ -144,9 +144,9 @@ public sealed partial class GasTankSystem : SharedGasTankSystem
         return mixture;
     }
 
-    public GasMixture RemoveAir(Entity<GasTankComponent> gasTank, float amount)
+    public GasMixture RemoveAir(Entity<GasTankComponent> gasTank, float amount, bool ksIncludeLiquid = true /* KS14: added, false leaves liquid in the tank */)
     {
-        return gasTank.Comp.Air.Remove(amount);
+        return gasTank.Comp.Air.Remove(amount, includeLiquid: ksIncludeLiquid /* KS14: added */);
     }
 
     protected override void SafetyMeasures(Entity<GasTankComponent> entity)

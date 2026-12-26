@@ -40,7 +40,8 @@ public sealed partial class GasCondenserSystem : EntitySystem
             return;
 
         var molesToConvert = NumberOfMolesToConvert(receiver, inlet.Air, args.dt);
-        var removed = inlet.Air.Remove(molesToConvert);
+        var removed = inlet.Air.Remove(molesToConvert, includeLiquid: false /* KS14: added, only gas condenses here */);
+        removed.ReturnFluidTo(inlet.Air); // KS14: nor does unlinked vapor
         for (var i = 0; i < Atmospherics.TotalNumberOfGases; i++)
         {
             var moles = removed[i];
@@ -48,12 +49,22 @@ public sealed partial class GasCondenserSystem : EntitySystem
                 continue;
 
             if (_atmosphereSystem.GetGas(i).Reagent is not { } gasReagent)
+            // KS14 start: put back, it was destroyed
+            {
+                inlet.Air.AdjustMoles(i, moles);
                 continue;
+            }
+            // KS14 end
 
             var moleToReagentMultiplier = entity.Comp.MolesToReagentMultiplier;
             var amount = FixedPoint2.Min(FixedPoint2.New(moles * moleToReagentMultiplier), solution.AvailableVolume);
             if (amount <= 0)
+            // KS14 start: put back, it was destroyed
+            {
+                inlet.Air.AdjustMoles(i, moles);
                 continue;
+            }
+            // KS14 end
 
             solution.AddReagent(gasReagent, amount);
 

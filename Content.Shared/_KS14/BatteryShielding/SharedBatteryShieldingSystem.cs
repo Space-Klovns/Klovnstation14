@@ -185,7 +185,7 @@ public abstract partial class SharedBatteryShieldingSystem : EntitySystem
             _adminLogManager.Add(LogType.Explosion, $"{ToPrettyString(entity.Owner)} is exploding after being emagged and having its battery shielding turned on");
 
             if (entity.Comp.EmagMalfunctionPopupLoc is { } malfPopupLoc)
-                _popupSystem.PopupPredicted(KsPopupMessage.Create(malfPopupLoc), entity.Owner, recipient: userUid, type: PopupType.LargeCaution);
+                _popupSystem.PopupEntity(KsPopupMessage.Create(malfPopupLoc), entity.Owner, type: PopupType.LargeCaution);
 
             _audioSystem.PlayPredicted(entity.Comp.EmagMalfunctionSound, entity.Owner, user: userUid);
 

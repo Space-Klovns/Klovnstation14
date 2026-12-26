@@ -20,7 +20,7 @@ namespace Content.Server._KS14.NPC.Pinning;
 ///             <c>support.yml</c> and <c>peek.yml</c> gates), so a balance pass changes YAML, not this.
 ///     </para>
 /// </remarks>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
 public sealed partial class NpcPinnableComponent : Component
 {
     /// <summary>
@@ -64,5 +64,6 @@ public sealed partial class NpcPinnableComponent : Component
     public float ReplanThreshold = 60f;
 
     [ViewVariables]
+    [AutoPausedField]
     public TimeSpan NextCheck;
 }

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading;
 using Content.Server._KS14.Packet.Components;
 using Content.Shared.Containers.ItemSlots;
@@ -30,7 +31,7 @@ public sealed partial class PacketSystem
     /// <param name="actor"></param>
     public bool TryExecute(string command, Entity<PacketExecutorComponent> executor, EntityUid actor)
     {
-        if (executor.Comp.CurrentCooldown > TimeSpan.Zero)
+        if (_gameTiming.CurTime < executor.Comp.NextExecutionTime)
         {
             _audioSystem.PlayEntity(executor.Comp.ExecutionFailSound,actor, executor);
             return false;
@@ -39,18 +40,26 @@ public sealed partial class PacketSystem
         if (command.Length >= executor.Comp.MaxCommandLength)
             return false;
 
+        ResetListeners(executor);
         ExecuteCommand(command, executor);
-        executor.Comp.CurrentCooldown += executor.Comp.ExecutionCooldown;
+        executor.Comp.NextExecutionTime = _gameTiming.CurTime + executor.Comp.ExecutionCooldown;
 
         return true;
     }
 
-    private async void ExecuteCommand(string command, Entity<PacketExecutorComponent> executor)
+    /// <summary>
+    /// Forgets the ports and frequencies the last program set up, for the next one to set up its own.
+    /// Not for code run as part of a program, such as a widget button's method.
+    /// </summary>
+    private void ResetListeners(Entity<PacketExecutorComponent> executor)
     {
-        executor.Comp.ListeningPorts.Clear(); // Dispose ports to init them again.
+        executor.Comp.ListeningPorts.Clear();
         if (TryComp<PacketNetworkComponent>(executor, out var receiver))
             ReloadFrequencies((executor, receiver));
+    }
 
+    private async void ExecuteCommand(string command, Entity<PacketExecutorComponent> executor)
+    {
         var engine = EnsureEngine(executor);
         var cts = EnsureToken(engine);
 
@@ -60,16 +69,42 @@ public sealed partial class PacketSystem
         }
         catch (Exception e)
         {
-            executor.Comp.Log += e.Message + '\n';
+            LogScriptError(executor, e);
         }
     }
 
+    private static void LogScriptError(Entity<PacketExecutorComponent> executor, Exception exception)
+    {
+        executor.Comp.Log += exception.Message + '\n';
+    }
+
+    /// <summary>
+    /// Kills everything the executor is running. The next execution gets a new engine, because the old one would
+    /// resume the killed scripts with it.
+    /// </summary>
     private void Cancel(Entity<PacketExecutorComponent> executor)
     {
-        var engine = EnsureEngine(executor);
-        var cts = EnsureToken(engine);
+        RemoveEngine(executor);
+    }
 
-        cts.Cancel();
+    /// <summary>
+    /// Cancels what the executor's engine is running and forgets the engine, with everything that belongs to it.
+    /// The token's source isn't disposed, because a script that is still stopping holds its token.
+    /// </summary>
+    /// <returns>The removed engine, null if there was none.</returns>
+    private Engine? RemoveEngine(Entity<PacketExecutorComponent> executor)
+    {
+        executor.Comp.ListeningPorts.Clear(); // They hold the engine's functions.
+        _modules.Remove(executor);
+        _methods.Remove(executor);
+
+        if (!_executorEntities.Remove(executor, out var engine))
+            return null;
+
+        if (_engineCts.Remove(engine, out var cts))
+            cts.Cancel();
+
+        return engine;
     }
 
     /// <summary>
@@ -115,16 +150,6 @@ public sealed partial class PacketSystem
         return cts;
     }
 
-    private void LoadVariables(Entity<PacketExecutorComponent> executor, Dictionary<string, string> variables)
-    {
-        var engine = EnsureEngine(executor);
-
-        foreach (var variable in variables)
-        {
-            engine.SetValue("VAR_" + variable.Key, variable.Value);
-        }
-    }
-
     private void SetConstants(Entity<PacketExecutorComponent> executor)
     {
         var engine = EnsureEngine(executor);
@@ -137,21 +162,21 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Re-creates engine, loading basic module + all modules from item slots.
+    /// Re-creates engine, loading its own modules, the basic one and all modules from item slots.
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="slotsComponent"></param>
     private void ReloadEngine(Entity<PacketExecutorComponent> ent, ItemSlotsComponent slotsComponent)
     {
         DisposeEngine(ent);
-        ent.Comp.Modules.Add("BasePacketModule"); // Basic firmware.
+        ent.Comp.SlotModules.Add("BasePacketModule"); // Basic firmware.
 
         foreach (var moduleSlot in slotsComponent.Slots.Values)
         {
             if (!TryComp<ExecutorModuleComponent>(moduleSlot.Item, out var moduleName))
-                return;
+                continue;
 
-            ent.Comp.Modules.Add(moduleName.ModuleName);
+            ent.Comp.SlotModules.Add(moduleName.ModuleName);
         }
 
         EnsureEngine(ent);
@@ -159,16 +184,9 @@ public sealed partial class PacketSystem
 
     private void DisposeEngine(Entity<PacketExecutorComponent> ent)
     {
-        ent.Comp.Modules.Clear();
+        ent.Comp.SlotModules.Clear();
         RemComp<DeviceLinkSinkComponent>(ent);
-        _modules.Remove(ent);
-        _methods.Remove(ent);
-
-        if (!_executorEntities.Remove(ent, out var engine))
-            return;
-
-        _engineCts.Remove(engine);
-        engine.Dispose();
+        RemoveEngine(ent)?.Dispose();
     }
 
     /// <summary>
@@ -179,11 +197,10 @@ public sealed partial class PacketSystem
     {
         var engine = EnsureEngine(ent);
 
-        foreach (var moduleName in ent.Comp.Modules)
+        foreach (var moduleName in ent.Comp.Modules.Union(ent.Comp.SlotModules))
         {
-
             if (!TryGetMethods(ent, moduleName, out var methods))
-                return;
+                continue;
 
             foreach (var method in methods)
             {

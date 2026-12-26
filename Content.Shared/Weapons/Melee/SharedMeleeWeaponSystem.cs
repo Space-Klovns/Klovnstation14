@@ -630,6 +630,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem
         var damage = GetDamage(meleeUid, user, component);
         var resistanceBypass = GetResistanceBypass(meleeUid, user, component);
         var entities = GetEntityList(ev.Entities);
+        entities.RemoveAll(entity => !KsCanWideSwingHit(user, entity)); // KS14: added, before on-hit effects see them
 
         if (entities.Count == 0)
         {

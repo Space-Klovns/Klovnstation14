@@ -44,7 +44,14 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
     /// <summary>
     /// The specific blackboard for this NPC.
     /// </summary>
-    private readonly Dictionary<string, object> _blackboard = new();
+    private Dictionary<string, object> _blackboard /* KS14: not readonly, copied on write */ = new();
+
+    // KS14 start
+    /// <summary>
+    ///     Whether <see cref="_blackboard"/> is also another blackboard's, so it has to be copied before being written.
+    /// </summary>
+    private bool _ksShared;
+    // KS14 end
 
     /// <summary>
     /// Should we allow setting values on the blackboard. This is true when we are planning.
@@ -56,18 +63,28 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
 
     public void Clear()
     {
+        KsEnsureOwned(); // KS14
         _blackboard.Clear();
     }
 
     public NPCBlackboard ShallowClone()
     {
-        var dict = new NPCBlackboard();
-        foreach (var item in _blackboard)
-        {
-            dict.SetValue(item.Key, item.Value);
-        }
-        return dict;
+        // KS14 start: the dictionary is shared until either side writes, as most clones are never written
+        _ksShared = true;
+        return new NPCBlackboard { _blackboard = _blackboard, _ksShared = true };
+        // KS14 end
     }
+
+    // KS14 start
+    private void KsEnsureOwned()
+    {
+        if (!_ksShared)
+            return;
+
+        _blackboard = new Dictionary<string, object>(_blackboard);
+        _ksShared = false;
+    }
+    // KS14 end
 
     [Pure]
     public bool ContainsKey(string key)
@@ -184,6 +201,7 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
             return;
         }
 
+        KsEnsureOwned(); // KS14
         _blackboard[key] = value;
     }
 
@@ -209,7 +227,14 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
         value = default;
         EntityUid owner;
 
-        var handSys = entManager.System<HandsSystem>();
+        // KS14 start: most keys read here are plain defaults, which need no systems looked up
+        if (!IsComputedKey(key))
+            return false;
+
+        var handSys = key is ActiveHand or ActiveHandFree or FreeHands or Inventory
+            ? entManager.System<HandsSystem>()
+            : null!;
+        // KS14 end
 
         switch (key)
         {
@@ -326,6 +351,12 @@ public sealed partial class NPCBlackboard : IEnumerable<KeyValuePair<string, obj
     public bool Remove<T>(string key)
     {
         DebugTools.Assert(!_blackboard.ContainsKey(key) || _blackboard[key] is T);
+        // KS14 start: removing a key that is not there is common, and copies nothing
+        if (!_blackboard.ContainsKey(key))
+            return false;
+
+        KsEnsureOwned();
+        // KS14 end
         return _blackboard.Remove(key);
     }
 

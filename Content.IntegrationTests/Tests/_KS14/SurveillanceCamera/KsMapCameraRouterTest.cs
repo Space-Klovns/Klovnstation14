@@ -21,6 +21,10 @@ namespace Content.IntegrationTests.Tests._KS14.SurveillanceCamera;
 /// <summary>
 ///     Every camera on a shipped map has a powered router for its subnet on its own grid.
 /// </summary>
+/// <remarks>
+///     A pooled server keeps the maps of the tests before, at positions that overlap this one's, so each test looks only
+///         at the map it loaded, and deletes it.
+/// </remarks>
 public sealed class KsMapCameraRouterTest : GameTest
 {
     private readonly ProtoId<GameMapPrototype> _miraMap = "Mira";
@@ -34,10 +38,11 @@ public sealed class KsMapCameraRouterTest : GameTest
         var entMan = server.EntMan;
         var gameTicker = entMan.System<GameTicker>();
 
+        var mapId = MapId.Nullspace;
         await server.WaitPost(() =>
         {
             var opts = DeserializationOptions.Default with { InitializeMaps = true };
-            gameTicker.LoadGameMap(server.ProtoMan.Index(new ProtoId<GameMapPrototype>(mapProto)), out _, opts);
+            gameTicker.LoadGameMap(server.ProtoMan.Index(new ProtoId<GameMapPrototype>(mapProto)), out mapId, opts);
         });
         await Pair.RunTicksSync(600);
 
@@ -47,6 +52,9 @@ public sealed class KsMapCameraRouterTest : GameTest
             var routerQuery = entMan.EntityQueryEnumerator<SurveillanceCameraRouterComponent, TransformComponent>();
             while (routerQuery.MoveNext(out var uid, out var router, out var xform))
             {
+                if (xform.MapID != mapId)
+                    continue;
+
                 entMan.TryGetComponent<ApcPowerReceiverComponent>(uid, out var power);
                 routers.Add((uid, router.SubnetFrequency, xform.GridUid, router.Active, power?.Powered ?? false));
             }
@@ -55,6 +63,9 @@ public sealed class KsMapCameraRouterTest : GameTest
             var cameraQuery = entMan.EntityQueryEnumerator<Content.Shared.SurveillanceCamera.Components.SurveillanceCameraComponent, DeviceNetworkComponent, TransformComponent>();
             while (cameraQuery.MoveNext(out var uid, out _, out var network, out var xform))
             {
+                if (xform.MapID != mapId)
+                    continue;
+
                 // A camera still on the shared default frequency has not been given a subnet; wireless ones reach any grid.
                 if (network.ReceiveFrequency == null || network.ReceiveFrequencyId == "SurveillanceCamera")
                     continue;
@@ -69,6 +80,8 @@ public sealed class KsMapCameraRouterTest : GameTest
 
             Assert.That(cameras, Is.Empty, $"cameras with no powered router on {mapProto}");
         });
+
+        await server.WaitPost(() => entMan.System<SharedMapSystem>().DeleteMap(mapId));
     }
 
     /// <summary>
@@ -82,10 +95,11 @@ public sealed class KsMapCameraRouterTest : GameTest
         var gameTicker = entMan.System<GameTicker>();
         var mapSystem = entMan.System<SharedMapSystem>();
 
+        var mapId = MapId.Nullspace;
         await server.WaitPost(() =>
         {
             var opts = DeserializationOptions.Default with { InitializeMaps = true };
-            gameTicker.LoadGameMap(server.ProtoMan.Index(_miraMap), out _, opts);
+            gameTicker.LoadGameMap(server.ProtoMan.Index(_miraMap), out mapId, opts);
         });
         await Pair.RunTicksSync(5);
 
@@ -95,9 +109,9 @@ public sealed class KsMapCameraRouterTest : GameTest
             // The cargo lathe is the one next to the supply camera router.
             var supplyRouter = entMan.EntityQueryEnumerator<SurveillanceCameraRouterComponent, TransformComponent>();
             Vector2? routerPosition = null;
-            while (supplyRouter.MoveNext(out var uid, out var router, out _))
+            while (supplyRouter.MoveNext(out var uid, out var router, out var xform))
             {
-                if (router.SubnetFrequencyId == "SurveillanceCameraSupply")
+                if (xform.MapID == mapId && router.SubnetFrequencyId == "SurveillanceCameraSupply")
                     routerPosition = transformSystem.GetWorldPosition(uid);
             }
 
@@ -105,9 +119,9 @@ public sealed class KsMapCameraRouterTest : GameTest
 
             var lathes = new List<EntityUid>();
             var lathe = entMan.EntityQueryEnumerator<Content.Shared.Lathe.LatheComponent, OreSiloClientComponent, TransformComponent>();
-            while (lathe.MoveNext(out var uid, out _, out _, out _))
+            while (lathe.MoveNext(out var uid, out _, out _, out var xform))
             {
-                if ((transformSystem.GetWorldPosition(uid) - routerPosition!.Value).Length() < 15f)
+                if (xform.MapID == mapId && (transformSystem.GetWorldPosition(uid) - routerPosition!.Value).Length() < 15f)
                     lathes.Add(uid);
             }
 
@@ -117,7 +131,7 @@ public sealed class KsMapCameraRouterTest : GameTest
             var silo = entMan.EntityQueryEnumerator<OreSiloComponent, TransformComponent>();
             while (silo.MoveNext(out var uid, out _, out var xform))
             {
-                if (!xform.Anchored || xform.GridUid is not { } gridUid || !mapSystem.TryGetTileRef(gridUid, entMan.GetComponent<MapGridComponent>(gridUid), xform.Coordinates, out var tile) || tile.Tile.IsEmpty)
+                if (xform.MapID != mapId || !xform.Anchored || xform.GridUid is not { } gridUid || !mapSystem.TryGetTileRef(gridUid, entMan.GetComponent<MapGridComponent>(gridUid), xform.Coordinates, out var tile) || tile.Tile.IsEmpty)
                     continue;
 
                 silos.Add(uid);
@@ -129,5 +143,7 @@ public sealed class KsMapCameraRouterTest : GameTest
                 Assert.That(near, Is.True, $"{entMan.ToPrettyString(latheUid)} has no ore silo within 6 tiles");
             }
         });
+
+        await server.WaitPost(() => mapSystem.DeleteMap(mapId));
     }
 }

@@ -125,6 +125,30 @@ public sealed class KsClownCarCarryTest : KsClownCarTestBase
         });
     }
 
+    /// <summary>
+    ///     Only the carrier gets in: whoever they carry is put down outside, not left in the container as nobody's
+    ///         occupant.
+    /// </summary>
+    [Test]
+    public async Task CarrierEnteringPutsTheCarriedDownOutside()
+    {
+        var map = await CreateMapAsync();
+        var scene = await SpawnCarAsync(map);
+        var (carrier, victim, _) = await LiftIntoCarryAsync(scene, new Vector2(1.5f, 0.5f), new Vector2(2.5f, 0.5f));
+
+        await EnterByDragAsync(scene, carrier);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(InCarContainer(scene.Car, carrier), "precondition: the carrier got in");
+            Assert.That(InCarContainer(scene.Car, victim), Is.False, "the carried must not be taken into the car");
+            Assert.That(SEntMan.HasComponent<KsBeingCarriedComponent>(victim), Is.False, "the carry ended");
+            Assert.That(SEntMan.GetComponent<TransformComponent>(victim).ParentUid, Is.EqualTo(map.Grid.Owner),
+                "the carried is on the floor");
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(victim).CanCollide, "and collides again");
+        });
+    }
+
     [Test]
     public async Task FiremanCarryClickOnDisposalUnitInsertsImmediately()
     {

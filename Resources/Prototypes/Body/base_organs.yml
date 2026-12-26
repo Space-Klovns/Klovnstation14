@@ -141,7 +141,7 @@
   - type: Sprite
     layers: # KS14: made singular state into layer, gave offset
     - state: l_hand
-      offset: 0.2,0
+      offset: -0.2,0 # the same as the arm's, or a hand still on a severed arm looks cut off from it
   - type: VisualOrgan
     layer: enum.HumanoidVisualLayers.LHand
     data:

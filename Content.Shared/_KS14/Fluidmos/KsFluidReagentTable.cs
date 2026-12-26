@@ -10,7 +10,7 @@ namespace Content.Shared._KS14.Fluidmos;
 ///     <para>
 ///         Stored as parallel arrays rather than a dictionary. A mixture holds a handful of reagents, so a linear scan
 ///             (data sets compare by reference first) beats hashing a prototype id per lookup, and the phases being
-///             contiguous lets splits, scales and totals run through <see cref="NumericsHelpers"/>' SIMD paths.
+///             contiguous lets scales and totals run through <see cref="NumericsHelpers"/>' SIMD paths.
 ///     </para>
 ///     <para>
 ///         Every mutation bumps <see cref="Version"/>, which is how the mixture knows its cached heat capacity is stale
@@ -114,9 +114,13 @@ public sealed class KsFluidReagentTable
     /// <summary>
     ///     Replaces one reagent's amounts, dropping it when they all fall below the minimums.
     /// </summary>
-    public void Set(in KsFluidReagentKey key, KsFluidAmount amount)
+    /// <param name="keepTraces">Keeps amounts below the minimums, for what is left behind by a transfer: dropping that would
+    ///     destroy it.</param>
+    public void Set(in KsFluidReagentKey key, KsFluidAmount amount, bool keepTraces = false)
     {
-        Trim(ref amount);
+        if (!keepTraces)
+            Trim(ref amount);
+
         var index = IndexOf(key);
 
         if (amount.IsEmpty)
@@ -137,7 +141,8 @@ public sealed class KsFluidReagentTable
     }
 
     /// <summary>
-    ///     Adds <paramref name="fraction"/> of every phase of <paramref name="other"/>, which is not modified.
+    ///     Adds <paramref name="fraction"/> of every phase of <paramref name="other"/>, which is not modified. A share below
+    ///         the minimums is kept, or a net dividing into many pipes would lose it from each.
     /// </summary>
     public void AddScaled(KsFluidReagentTable other, float fraction)
     {
@@ -146,7 +151,9 @@ public sealed class KsFluidReagentTable
 
         for (var i = 0; i < other._count; i++)
         {
-            var added = new KsFluidAmount(other._solid[i] * fraction, other._liquid[i] * fraction, other._vapor[i] * fraction);
+            var added = new KsFluidAmount(PositiveOrZero(other._solid[i] * fraction),
+                PositiveOrZero(other._liquid[i] * fraction),
+                PositiveOrZero(other._vapor[i] * fraction));
             var index = IndexOf(other._keys[i]);
 
             if (index >= 0)
@@ -157,7 +164,6 @@ public sealed class KsFluidReagentTable
                 continue;
             }
 
-            Trim(ref added);
             if (!added.IsEmpty)
                 Append(other._keys[i], added);
         }
@@ -168,6 +174,9 @@ public sealed class KsFluidReagentTable
     /// <summary>
     ///     Moves <paramref name="ratio"/> of the liquid and/or vapor into a new table. Solids never move.
     /// </summary>
+    /// <remarks>
+    ///     Destroys nothing: a share too small to exist on its own stays behind, and a remainder too small to goes along.
+    /// </remarks>
     public KsFluidReagentTable Split(float ratio, bool includeLiquid, bool includeVapor)
     {
         var removed = new KsFluidReagentTable(Math.Max(_count, 1));
@@ -179,22 +188,31 @@ public sealed class KsFluidReagentTable
         removed._count = _count;
 
         if (includeLiquid)
-            MoveRatio(_liquid, removed._liquid, ratio);
+            MoveRatio(_liquid, removed._liquid, ratio, KsFluidmos.MinLiquidUnits);
 
         if (includeVapor)
-            MoveRatio(_vapor, removed._vapor, ratio);
+            MoveRatio(_vapor, removed._vapor, ratio, KsFluidmos.MinVaporMoles);
 
-        Compact();
-        removed.Compact();
+        DropEmpty();
+        removed.DropEmpty();
         return removed;
     }
 
-    private void MoveRatio(float[] source, float[] destination, float ratio)
+    private void MoveRatio(float[] source, float[] destination, float ratio, float minimum)
     {
-        var sourceSpan = source.AsSpan(0, _count);
-        var destinationSpan = destination.AsSpan(0, _count);
-        NumericsHelpers.Multiply(sourceSpan, ratio, destinationSpan);
-        NumericsHelpers.Sub(sourceSpan, destinationSpan);
+        for (var i = 0; i < _count; i++)
+        {
+            var amount = source[i];
+            var moved = amount * ratio;
+            if (ratio < 1f && !(moved >= minimum))
+                continue;
+
+            if (ratio >= 1f || amount - moved < minimum)
+                moved = amount;
+
+            destination[i] = moved;
+            source[i] = amount - moved;
+        }
     }
 
     /// <summary>
@@ -266,6 +284,20 @@ public sealed class KsFluidReagentTable
         Recount();
     }
 
+    /// <summary>
+    ///     Drops entries that hold nothing at all, then recounts.
+    /// </summary>
+    private void DropEmpty()
+    {
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            if (GetAmount(i).IsEmpty)
+                RemoveAt(i);
+        }
+
+        Recount();
+    }
+
     private void Recount()
     {
         SolidTotal = NumericsHelpers.HorizontalAdd(_solid.AsSpan(0, _count));
@@ -322,6 +354,14 @@ public sealed class KsFluidReagentTable
         Array.Resize(ref _solid, newCapacity);
         Array.Resize(ref _liquid, newCapacity);
         Array.Resize(ref _vapor, newCapacity);
+    }
+
+    /// <summary>
+    ///     Zero for NaN too.
+    /// </summary>
+    private static float PositiveOrZero(float value)
+    {
+        return value > 0f ? value : 0f;
     }
 
     private static void Trim(ref KsFluidAmount amount)

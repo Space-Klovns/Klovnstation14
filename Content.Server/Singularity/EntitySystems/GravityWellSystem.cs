@@ -31,6 +31,7 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
     [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MovedByPressureComponent> _movedByPressureQuery = default!; // KS14
     #endregion Dependencies
 
     /// <summary>
@@ -74,10 +75,35 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
         {
             var curTime = _timing.CurTime;
 
-            if (gravWell.NextPulseTime <= curTime)
-                Update(uid, curTime - gravWell.LastPulseTime, gravWell, xform);
+            if (gravWell.NextPulseTime > curTime)
+                continue;
+
+            // KS14 start: a pulse is worth a fixed share of the time, not the time since the last one, which includes up to
+            // a tick of lateness: a large share of a short period.
+            // Periods of a tick or less (grenades) keep the elapsed time, which their strength was tuned against.
+            var elapsed = gravWell.TargetPulsePeriod > _timing.TickPeriod
+                ? KsPulseWorth(gravWell.TargetPulsePeriod)
+                : curTime - gravWell.LastPulseTime;
+            // KS14 end
+            Update(uid, elapsed /* KS14: was curTime - gravWell.LastPulseTime */, gravWell, xform);
         }
     }
+
+    // KS14 start
+    private static readonly TimeSpan KsTunedPulsePeriod = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>
+    ///     Wells were tuned while they pulsed every <see cref="KsTunedPulsePeriod"/> and each pulse was worth the whole
+    ///         ticks that took: 16 ticks at 30 per second, so 16/15 of a second's pull every second. That rate is kept at
+    ///         any period.
+    /// </summary>
+    private TimeSpan KsPulseWorth(TimeSpan period)
+    {
+        var tickPeriod = _timing.TickPeriod.Ticks;
+        var tunedTicks = (KsTunedPulsePeriod.Ticks + tickPeriod - 1) / tickPeriod * tickPeriod;
+        return period * ((double) tunedTicks / KsTunedPulsePeriod.Ticks);
+    }
+    // KS14 end
 
     /// <summary>
     /// Makes a gravity well emit a gravitational pulse and puts it on cooldown.
@@ -109,6 +135,9 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
             return;
 
         var scale = (float)frameTime.TotalSeconds;
+        if (gravWell.BaseRadialAcceleration == 0f && gravWell.BaseTangentialAcceleration == 0f) // KS14: nothing to push, skip the area lookup
+            return;
+
         GravPulse(uid, gravWell.MaxRange, gravWell.MinRange, gravWell.BaseRadialAcceleration * scale, gravWell.BaseTangentialAcceleration * scale, xform);
     }
 
@@ -211,7 +240,7 @@ public sealed partial class GravityWellSystem : SharedGravityWellSystem
                 continue;
             }
 
-            if (TryComp<MovedByPressureComponent>(entity, out var movedPressure) && !movedPressure.Enabled) //Ignore magboots users
+            if (_movedByPressureQuery /* KS14: cached query */.TryComp(entity, out var movedPressure) && !movedPressure.Enabled) //Ignore magboots users
                 continue;
 
             if (!CanGravPulseAffect(entity))

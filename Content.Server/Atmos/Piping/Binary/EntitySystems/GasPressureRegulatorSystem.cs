@@ -125,14 +125,14 @@ public sealed partial class GasPressureRegulatorSystem : SharedGasPressureRegula
         // We round here to avoid the valve staying enabled for 0.00001 pressure differences.
         var deltaMolesToEqualizePressure =
             float.Round(_atmosphere.FractionToEqualizePressure(inletPipeNode.Air, outletPipeNode.Air) *
-                        inletPipeNode.Air.TotalMoles,
+                        inletPipeNode.Air.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */,
                 1,
                 MidpointRounding.ToPositiveInfinity);
 
         // Third, make sure we only transfer the minimum of the two.
         // We do this so that we don't accidentally transfer so much gas to the point
         // where the outlet pressure is higher than the inlet.
-        var deltaMolesToTransfer = Math.Min(deltaMolesToPressureThreshold, deltaMolesToEqualizePressure);
+        var deltaMolesToTransfer = Math.Max(0f, /* KS14: added, liquid's hydraulic head can be all that is over the threshold */ Math.Min(deltaMolesToPressureThreshold, deltaMolesToEqualizePressure));
 
         // Fourth, convert to the desired volume to transfer.
         var desiredVolumeToTransfer = deltaMolesToTransfer * ((Atmospherics.R * t1) / p1);

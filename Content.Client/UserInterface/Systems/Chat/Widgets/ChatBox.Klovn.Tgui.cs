@@ -40,6 +40,11 @@ public partial class ChatBox
     /// </summary>
     public int KsEntryCount => Contents.EntryCount;
 
+    /// <summary>
+    ///     The output panel holding the messages.
+    /// </summary>
+    public OutputPanel KsOutput => Contents;
+
     public KsTguiChatPages KsPages => _ksPages;
     public KsTguiChatHeader KsHeader => _ksHeader;
     public KsTguiChatSettings KsSettings => _ksSettings;
@@ -52,14 +57,12 @@ public partial class ChatBox
         _ksPages = _controller.KsPages;
 
         _ksColumn = ChatInput.Parent as BoxContainer;
-        Contents.AddStyleClass(KsTguiChatHeader.StyleClassOutput);
 
         _ksHeader = new KsTguiChatHeader(_ksPages) { Visible = false };
         _ksHeader.OnAddPressed += KsOnAddPage;
         _ksHeader.OnSettingsPressed += () => KsSetSettingsOpen(!_ksSettingsOpen);
 
         _ksSettings = new KsTguiChatSettings(_ksPages, _controller) { Visible = false, VerticalExpand = true };
-        _ksSettings.OnFontSizeChanged += Repopulate;
 
         _ksSay = new KsTguiSayBar { Visible = false, HorizontalExpand = true };
         _ksSay.OnTextEdited += KsOnSayTextEdited;
@@ -90,6 +93,8 @@ public partial class ChatBox
         _ksPages.FilterChanged += KsOnFilterChanged;
         _ksPages.Changed += _ksHeader.Refresh;
 
+        KsWatchFontSize();
+
         _ksScreen = null;
         for (var parent = Parent; parent != null; parent = parent.Parent)
         {
@@ -110,6 +115,7 @@ public partial class ChatBox
 
         _ksPages.FilterChanged -= KsOnFilterChanged;
         _ksPages.Changed -= _ksHeader.Refresh;
+        KsUnwatchFontSize();
 
         // The window lives in the screen, so it goes with it; here it is only hidden.
         _ksSayWindow.Close();
@@ -129,6 +135,7 @@ public partial class ChatBox
         ChatInput.Visible = !enabled;
         KsPlaceSay();
         KsRefreshSayChannel();
+        KsApplyFontSizeClass();
 
         Repopulate();
     }
@@ -200,18 +207,6 @@ public partial class ChatBox
     private bool KsCountsAsRead(ChatChannel channel)
     {
         return KsTguiActive ? _ksPages.AcceptsOnAnyPage(channel) : ChatInput.FilterButton.Popup.IsActive(channel);
-    }
-
-    /// <summary>
-    ///     The message at the configured font size, tgui-panel's 13 by default.
-    /// </summary>
-    private string KsSized(string message)
-    {
-        if (!KsTguiActive)
-            return message;
-
-        var size = _ksConfig.GetCVar(KsCCVars.TguiChatFontSize);
-        return $"[font size={size}]{message}[/font]";
     }
 
     /// <summary>

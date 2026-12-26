@@ -69,18 +69,29 @@ public sealed partial class KsMortarSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCrewMobStateChanged(Entity<KsMortarCrewComponent> entity, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState == MobState.Dead && entity.Comp.MortarUid is { } mortarUid && _mortarQuery.TryComp(mortarUid, out var mortarComponent))
-            Abandon((mortarUid, mortarComponent));
+        if (args.NewMobState == MobState.Dead)
+            LoseMortar(entity);
     }
 
     [SubscribeLocalEvent]
     private void OnCrewShutdown(Entity<KsMortarCrewComponent> entity, ref ComponentShutdown args)
     {
-        if (entity.Comp.MortarUid is { } mortarUid &&
-            !TerminatingOrDeleted(mortarUid) &&
-            _mortarQuery.TryComp(mortarUid, out var mortarComponent) &&
-            mortarComponent.CrewUid == entity.Owner)
-            Abandon((mortarUid, mortarComponent));
+        LoseMortar(entity);
+    }
+
+    /// <summary>
+    ///     Its crewman no longer able to man it: abandoned, unless it is someone else's by now.
+    /// </summary>
+    private void LoseMortar(Entity<KsMortarCrewComponent> crew)
+    {
+        if (crew.Comp.MortarUid is not { } mortarUid ||
+            TerminatingOrDeleted(mortarUid) ||
+            !_mortarQuery.TryComp(mortarUid, out var mortarComponent) ||
+            mortarComponent.CrewUid != crew.Owner)
+            return;
+
+        Abandon((mortarUid, mortarComponent));
+        ReleaseCrew((mortarUid, mortarComponent), crew);
     }
 
     private bool IsCrewAlive(EntityUid crewUid)

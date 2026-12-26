@@ -317,6 +317,47 @@ public sealed class KsCrewVehicleSmashTest : KsCrewVehicleDriveTestBase
         });
     }
 
+    /// <summary>
+    ///     A wall that turns up against the tail of a hull driving off is no crash: only the speed into it counts.
+    ///         Control: the same hull reversing into it at that speed does crash.
+    /// </summary>
+    [Test]
+    public async Task LeavingWhatItTouchesIsNoCrash([Values] bool reversing)
+    {
+        var hull = (await SpawnHullAsync(Vector2.Zero)).Hull;
+        var travel = Vector2.Zero;
+        await Server.WaitPost(() =>
+        {
+            var facing = KsCrewVehicleHullFrame.Forward(HullRotation(hull));
+            var block = SEntMan.SpawnAtPosition(StrongBlockPrototype, OriginCoordinates.Offset(-facing * 3f));
+
+            // The tail a little way into the block.
+            var reach = (HardBox(hull).Height + HardBox(block).Height) / 2f - 0.1f;
+            Transform.SetLocalPosition(hull, HullPosition(block) + facing * reach);
+
+            travel = reversing ? -facing : facing;
+            var physicsSystem = SEntMan.System<Robust.Shared.Physics.Systems.SharedPhysicsSystem>();
+            physicsSystem.WakeBody(hull);
+            physicsSystem.SetLinearVelocity(hull, travel * SComp<KsCrewVehicleSmashComponent>(hull).MinSpeed * 3f);
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+        {
+            var speed = Vector2.Dot(HullVelocity(hull), travel);
+            if (reversing)
+            {
+                Assert.That(Damage(hull), Is.GreaterThan(FixedPoint2.Zero), "control: reversing into the block should be a crash");
+                Assert.That(speed, Is.LessThan(0.01f), "control: and stop the hull");
+                return;
+            }
+
+            Assert.That(Damage(hull), Is.EqualTo(FixedPoint2.Zero), "driving away from the block shouldn't be a crash into it");
+            // A crash stops it dead. Nobody is driving, so it is slowing down all the same.
+            Assert.That(speed, Is.GreaterThan(0.01f), "driving away from the block shouldn't stop the hull");
+        });
+    }
+
     [Test]
     public async Task GentleHullBreaksNothing()
     {

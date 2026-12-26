@@ -1,0 +1,40 @@
+- type: entity
+  parent: KsBaseFloodHidden
+  id: KsFloodRallyMarker
+  categories: [ HideSpawnMenu, DoNotMap ]
+  name: Flood rally point
+  description: A place where the hive has been told to gather.
+  components:
+  - type: TimedDespawn
+    lifetime: 5
+  - type: KsFloodOrderMarker
+    label: ○
+    color: Yellow
+
+- type: entity
+  parent: KsFloodRallyMarker
+  id: KsFloodAttackMarker
+  categories: [ HideSpawnMenu, DoNotMap ] # HideSpawnMenu is not inherited
+  name: Flood attack order
+  description: A victim the hive has been told to hunt.
+  components:
+  - type: KsFloodOrderMarker
+    label: ×
+    color: Red
+
+- type: entity
+  parent: BaseAction
+  id: KsFloodActionOrder
+  name: Direct the hive
+  description: Point the hive toward a gathering place or a victim.
+  components:
+  - type: Action
+    useDelay: 1
+    icon:
+      sprite: _KS14/Flood/actions.rsi
+      state: direct
+  - type: TargetAction
+    range: -1
+    checkCanAccess: false
+  - type: WorldTargetAction
+    event: !type:KsFloodOrderActionEvent

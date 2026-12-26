@@ -29,11 +29,44 @@ public sealed class KsCrewVehicleMultiGunnerTest : KsCrewVehicleGunnerTestBase
 {
     private readonly ProtoId<AlertPrototype> _ammoAlert = "KsCrewVehicleAmmo";
 
+    // A turret whose arc is so wide that the short way between its ends is through the gap behind it.
+    [TestPrototypes]
+    private const string WideArcPrototypes = @"
+- type: entity
+  parent: KsCrewVehicleGunnerTestTurret
+  id: KsCrewVehicleGunnerTestWideArcTurret
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: KsCrewVehicleWeapon
+    muzzleOffset: 0,-0.6
+    maxAimRange: 5
+    fireArc: 270
+
+- type: entity
+  parent: KsCrewVehicleMultiGunnerTestHull
+  id: KsCrewVehicleWideArcTestHull
+  components:
+  - type: KsCrewVehicleMounts
+    mounts:
+      left:
+        prototype: KsCrewVehicleGunnerTestWideArcTurret
+        offset: 0.3,0
+        rotation: 90
+      right:
+        prototype: KsCrewVehicleGunnerTestTurret
+        offset: -0.3,0
+      rear:
+        prototype: KsCrewVehicleGunnerTestArcGun
+        offset: 0,0.7
+        rotation: 180
+";
+    private readonly EntProtoId _wideArcHull = "KsCrewVehicleWideArcTestHull";
+
     private sealed record MultiScene(HullScene Scene, EntityUid Left, EntityUid Right, EntityUid Rear, EntityUid SeatA, EntityUid SeatB);
 
-    private async Task<MultiScene> SpawnMultiAsync()
+    private async Task<MultiScene> SpawnMultiAsync(EntProtoId? hull = null)
     {
-        var scene = await SpawnHullAsync(Vector2.Zero, _multiGunnerHull);
+        var scene = await SpawnHullAsync(Vector2.Zero, hull ?? _multiGunnerHull);
         MultiScene multi = default!;
         await Server.WaitPost(() => multi = new MultiScene(scene,
             Weapon(scene.Hull, LeftMount),
@@ -479,6 +512,115 @@ public sealed class KsCrewVehicleMultiGunnerTest : KsCrewVehicleGunnerTestBase
 
         await RequestShotAsync(multi.Rear, OutsideAt(inside));
         await Server.WaitAssertion(() => Assert.That(Rounds(multi.Rear), Has.Count.EqualTo(1), "inside its arc it fires"));
+    }
+
+    /// <summary>
+    ///     A turret with a gap in its arc turns from one side of the gap to the other the long way, on the server and on
+    ///         its gunner's client: the short way is through where it can't point. Control: one that turns all round goes
+    ///         the short way.
+    /// </summary>
+    [Test]
+    public async Task TurretTurnsRoundTheGapInItsArc([Values] bool hasGap)
+    {
+        var multi = await SpawnMultiAsync(hasGap ? _wideArcHull : _multiGunnerHull);
+        await SeatPlayerAsync(multi, multi.SeatA);
+        var clientLeft = ToClient(multi.Left);
+
+        // Just inside either end of the wide arc.
+        var end = Angle.FromDegrees(130);
+        var rest = Angle.Zero;
+        await Server.WaitPost(() =>
+        {
+            rest = SEntMan.System<KsSharedCrewVehicleMountSystem>().GetRestRotation(SEntity<KsCrewVehicleWeaponComponent>(multi.Left));
+            if (hasGap)
+            {
+                var halfArc = SComp<KsCrewVehicleWeaponComponent>(multi.Left).FireArc!.Value.Theta / 2;
+                Assert.That(end.Theta, Is.LessThan(halfArc).And.GreaterThan(Math.PI / 2), "precondition: the short way is through the gap");
+            }
+        });
+
+        await TurnAsync(multi.Left, clientLeft, rest, end);
+        var furthest = await TurnAsync(multi.Left, clientLeft, rest, -end);
+
+        // A turn overshoots neither end; the client's copy is a little off a server tick at most.
+        var limit = end.Theta + 0.05;
+        Assert.That(furthest, hasGap ? Is.LessThan(limit) : Is.GreaterThan(limit),
+            hasGap ? "the turret turned through the gap in its arc" : "control: with no gap it turns the short way, past its back");
+    }
+
+    /// <summary>
+    ///     The player aims the turret at <paramref name="offset"/> from its rest direction, and it turns there. The
+    ///         furthest from rest it pointed on the way, on either side, in radians.
+    /// </summary>
+    private async Task<double> TurnAsync(EntityUid turret, EntityUid clientTurret, Angle rest, Angle offset)
+    {
+        var target = NetCoordinates.Invalid;
+        await Server.WaitPost(() =>
+        {
+            var restWorld = Transform.GetWorldRotation(SComp<TransformComponent>(turret).ParentUid) + rest;
+            target = OutsideAt(WorldPosition(turret) + (restWorld + offset).ToWorldVec() * 2f);
+        });
+        var weaponNetEntity = SEntMan.GetNetEntity(turret);
+        await Client.WaitPost(() => CEntMan.RaisePredictiveEvent(new KsCrewVehicleAimEvent
+        {
+            Weapon = weaponNetEntity,
+            Target = target,
+        }));
+
+        var furthest = 0.0;
+        var there = false;
+        for (var tick = 0; tick < TickRate * 10 && !there; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() => furthest = Math.Max(furthest,
+                Math.Abs(Angle.ShortestDistance(rest, CEntMan.GetComponent<TransformComponent>(clientTurret).LocalRotation).Theta)));
+            await Server.WaitPost(() =>
+            {
+                var current = Angle.ShortestDistance(rest, SComp<TransformComponent>(turret).LocalRotation).Theta;
+                furthest = Math.Max(furthest, Math.Abs(current));
+                there = Math.Abs(current - offset.Theta) < 0.001;
+            });
+        }
+
+        Assert.That(there, Is.True, $"the turret should turn to {offset.Degrees} degrees off its rest direction");
+        await RunTicks(5);
+        return furthest;
+    }
+
+    /// <summary>
+    ///     A weapon that goes while its gunner sits is gone from their weapons too, which their client is sent: the
+    ///         selected one hands over to the next, and the last leaves none.
+    /// </summary>
+    [Test]
+    public async Task DeletedWeaponLeavesItsGunner([Values] bool selected)
+    {
+        var multi = await SpawnMultiAsync();
+        await SeatPlayerAsync(multi, multi.SeatB);
+        var gone = selected ? multi.Right : multi.Rear;
+        var left = selected ? multi.Rear : multi.Right;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Selected(SPlayer), Is.EqualTo(multi.Right), "precondition: the first weapon is selected");
+            SEntMan.DeleteEntity(gone);
+        });
+        await RunTicks(5);
+
+        var clientLeft = ToClient(left);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsCrewVehicleGunnerComponent>(SPlayer).Weapons, Is.EqualTo(new[] { left }), "the gunner still has the deleted weapon");
+            Assert.That(Selected(SPlayer), Is.EqualTo(left), "the gunner should fire the weapon that is left");
+        });
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.GetComponent<KsCrewVehicleGunnerComponent>(CPlayer).Selected, Is.EqualTo(clientLeft), "the client should hear which weapon is left"));
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(left));
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SComp<KsCrewVehicleGunnerComponent>(SPlayer).Weapons, Is.Empty, "the last weapon is gone too");
+            Assert.That(Selected(SPlayer), Is.Null, "and nothing is selected");
+        });
     }
 
     public enum Hostile

@@ -19,6 +19,7 @@ internal static class KsServerContentIoC
         dependencyCollection.Register<KsAdminMusicManager>();
         dependencyCollection.Register<KsLlmManager>();
         dependencyCollection.Register<KsVoiceLinkManager>();
+        dependencyCollection.Register<KsVoicePageServer>();
         dependencyCollection.Register<KsVoiceUplinkManager>();
         dependencyCollection.Register<KsTtsPreviewManager>();
         dependencyCollection.Register<KsIntegrityServerManager>();

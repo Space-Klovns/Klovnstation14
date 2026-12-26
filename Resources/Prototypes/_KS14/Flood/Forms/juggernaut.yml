@@ -1,0 +1,42 @@
+- type: entity
+  parent: KsBaseFloodForm
+  id: KsFloodJuggernaut
+  name: corpse colossus
+  suffix: Juggernaut
+  description: A mountain of fused corpses that smashes its way forward.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/juggernaut.rsi
+    layers:
+    - state: movement_state
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: movement_state
+      Dead:
+        Base: death_state
+  - type: FireVisuals
+    sprite: _KS14/Flood/onfire_juggernaut.rsi
+    normalState: juggernaut_small
+    alternateState: juggernaut_big
+    ksDeadState: juggernaut_dead_small
+    ksDeadAlternateState: juggernaut_dead_big
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      500: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 35
+  - type: KsFloodAssignment
+    focuses: true
+    guards: true
+  - type: KsFloodForm
+    form: Juggernaut
+    hiveHelp: ks-flood-help-juggernaut

@@ -570,7 +570,10 @@ public sealed class KsClientLocalizationTests : GameTest
                 var path = parser.GetLocalizedDocumentPath(guidePrototype.Text);
                 Assert.That(path, Is.Not.EqualTo(guidePrototype.Text), guidePrototype.ID);
                 using var reader = resourceManager.ContentFileReadText(path);
-                Assert.That(parser.TryAddMarkup(new Document(), reader.ReadToEnd()), Is.True, guidePrototype.ID);
+                var document = new Document();
+                Assert.That(parser.TryAddMarkup(document, reader.ReadToEnd()), Is.True, guidePrototype.ID);
+                // No player has every page open at once: left alive, they all wait for a style update in the same frame.
+                document.Dispose();
             }
             var power = prototypeManager.Index(PowerGuidePrototype);
             using var powerReader = resourceManager.ContentFileReadText(parser.GetLocalizedDocumentPath(power.Text));

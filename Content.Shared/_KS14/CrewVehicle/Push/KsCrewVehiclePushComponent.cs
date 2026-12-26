@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.CrewVehicle.Push;
 ///     A crew vehicle that, driven, shoves what it drives into: loose objects, parked vehicles and other driven ones,
 ///         sharing its momentum with them by mass. Walls and anything anchored stay put, and stop it.
 /// </summary>
-[RegisterComponent, Access(typeof(KsCrewVehiclePushSystem), typeof(KsCrewVehiclePushController))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsCrewVehiclePushSystem), typeof(KsCrewVehiclePushController))]
 public sealed partial class KsCrewVehiclePushComponent : Component
 {
     /// <summary>
@@ -55,6 +55,7 @@ public sealed partial class KsCrewVehiclePushComponent : Component
     ///         own.
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
+    [AutoPausedField]
     public TimeSpan NextShoveSound;
 }
 

@@ -4,7 +4,7 @@ namespace Content.Shared._KS14.NightVision;
 
 /// <summary>
 ///     On someone who sees through night vision worn by them (<see cref="WearablePhosphorNightVisionComponent"/>).
-///         The night vision image is drawn only for a viewer with this.
+///         Holds the flash that blows their image out.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState(raiseAfterAutoHandleState: true), AutoGenerateComponentPause]

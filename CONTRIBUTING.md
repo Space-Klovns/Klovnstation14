@@ -24,7 +24,7 @@ Much of this guide lives in skills under `.claude/skills/`. **Before working on 
 | Adding or changing a component or its fields; networked state, hiding data or entities from some players, `[Access]`, VV, map saves, `UninitializedSaveTest` | `component-state` |
 | Any cvar; `stackalloc`, `unsafe`, `Span` return types, `Unsafe`/`MemoryMarshal`/`CollectionsMarshal`, or any `System.*` API you can't find used elsewhere in `Content.*` | `engine-traps` |
 | Float or `Vector2`/coordinate fields in client-sent messages; randomness in shared code; timers and `TimeSpan` fields | `engine-traps` |
-| Work inside engine callbacks (reparenting, grids, maps); an overlay, `Control` or viewport that holds a system; `[Dependency]` fields outside an `EntitySystem` | `engine-traps` |
+| Work inside engine callbacks (reparenting, grids, maps); a range or line-of-sight check that an open window uses; an overlay, `Control` or viewport that holds a system; `[Dependency]` fields outside an `EntitySystem` | `engine-traps` |
 | Changing an upstream prototype from a fork file (`Partials`) | `partial-prototypes` |
 | Any popup, examine text, item description, verb label, prototype name, `.ftl` file | `localization` (a popup from shared code: also §4 *Popups*) |
 | Spawning from predicted shared code, predicted effects | `prediction` |
@@ -83,6 +83,7 @@ Pitfalls:
 - Submodules update by plain checkout: a build (`BuildChecker`) or `git submodule update` puts each module back on the pinned commit, detached. Commits you made on a module branch stay on that branch, but the working tree moves off them, so **testing a module branch means creating `BuildChecker/DISABLE_SUBMODULE_AUTOUPDATE`** (an empty file, git-ignored) or the next build resets it. An `M` on a module in `git status` means it is not on the pin.
 - Older clones still carry `update = merge` in `.git/config` (copied from the old `.gitmodules`), which makes `git submodule update` leave an ahead module where it is ("Already up to date"). Clear it once: `for p in $(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | cut -d' ' -f2); do git config --unset "submodule.$p.update"; done`.
 - Never commit a pointer to a commit that only exists on your machine or a module branch.
+- With that file present, or where the git hooks don't run, switching branches leaves the submodules where they were, and tests run against the wrong prototypes. Check `git submodule status`: a leading `+` is a module off its pin.
 - Don't bundle an unrelated pointer bump into a feature PR: it pulls in other people's module changes. Bump on its own, as `ksmodule bump` commits do.
 
 ## 2. The `_KS14/` rule
@@ -248,6 +249,8 @@ public bool TryStartAttack(Entity<NpcHolderComponent?> entity, string attackId)
 
 **No `static` mutable state on systems**: integration tests run several pooled servers in one process, and a static is shared by all of them (`PuddleSystem`'s static `_nextTileEffectUpdate` stopped heated puddles igniting in tests, and the tests passed anyway). `static readonly` constants are fine.
 
+**No scratch collection on a system for anything a UI range check reaches** (interaction range, line of sight, access through a camera): the engine checks the range of open windows on several threads at once, and the checks overwrite each other's list. Use a local. Details: skill `engine-traps`.
+
 **Act when a value changes, not every tick in case it did.** Whatever follows a value (a fixture, a cache, a sprite state) is updated by the code that changes it: a setter, an event handler, `AfterAutoHandleState`, a cvar subscription. That holds only while the setter is the only way in, so `[Access]` the field and close off VV (next section).
 
 **Cheapest rejection first** in a filter loop: a field you already have before `HasComp`, `HasComp` before a fixture or layer loop.
@@ -301,7 +304,7 @@ In shared code, call `PopupEntity`, `PopupCoordinates` or `PopupCursor` directly
 
 - **`Resolve` logs an error when the component is missing** and tests fail on error logs: pass `logMissing: false` for optional components. `CompOrNull(uid)` returns null; `Comp(uid)` throws.
 - **`EntityQueryEnumerator` skips paused entities**; `AllEntityQueryEnumerator` doesn't.
-- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) on every absolute end-time `TimeSpan`, or paused timers expire on unpause.
+- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) on every absolute end-time `TimeSpan`, or paused timers expire on unpause. Not on a copy of a time whose original doesn't pause with the entity: the two drift apart.
 - **Enum `Equals` boxes**: use `==`, `!=` or `(flags & Flag) != 0`, above all in `Equals`/`GetHashCode` of dictionary keys.
 - Engine `GameObjects` namespaces are flat: search types by name, not path.
 - More (`TimeSpan` datafield format, `ValueList<T>`, reading prototype components without spawning, sound timing): skill `engine-traps`.
@@ -331,10 +334,21 @@ The system that owns state raises; others subscribe. Call directly when the call
 
 ```sh
 dotnet build Content.Shared/Content.Shared.csproj -c Release                       # warnings-as-errors
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~_KS14"   # assertions
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- RunConfiguration.TreatNoTestsAsError=true NUnit.Where="test =~ '_KS14[.]<Feature>'"   # assertions
 ```
 
-It bites hardest in test prototypes, where a wrong component combination is legal C# and YAML and only a Debug assert objects (examples in skill `integration-testing`).
+Debug-only asserts bite hardest in test prototypes, where a wrong component combination is legal C# and YAML and only the assert objects (examples in skill `integration-testing`).
+
+**Select tests with `NUnit.Where`, not `--filter`**, which spends minutes choosing tests on a suite this size. Escape a dot as `[.]`: `\.` matches nothing, which passes unless `TreatNoTestsAsError` is set.
+
+**Both configurations share `bin/`.** After a Release build, build Debug again before `dotnet test -c Debug --no-build`, and stop if a build fails: otherwise the tests run old code and pass.
+
+**Before a PR**, besides the feature's own tests:
+
+- the YAML linter (`dotnet run --project Content.YAMLLinter/Content.YAMLLinter.csproj -c Release`), after any prototype, locale or static prototype id change;
+- `SandboxTest`, after any change to `Content.Client` or `Content.Shared`: a refused API is easy to use without noticing it is new (§6);
+- `UninitializedSaveTest`, after a component or prototype change (§6), and `_KS14[.]Localization` after a popup or prototype name change;
+- `PrototypeTests`, after changing a prototype, a prototype type or any `[TestPrototypes]`: it validates every fixture's test prototypes, and a feature filter never reaches it.
 
 Integration-test compile errors CI catches:
 
@@ -352,11 +366,11 @@ Each of these produced working, compiling, apparently-tested code that was wrong
 
 ### The sandbox rejects APIs no build warns about
 
-Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"`). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
+Content is checked against a whitelist only when a real client loads it; both builds pass. **Run `SandboxTest` whenever you use an API content hasn't used before** (`dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'SandboxTest'"`). Known refusals: `stackalloc`, `unsafe`/pointers, methods *returning* `Span<T>`, `CollectionsMarshal`/`Unsafe`/`MemoryMarshal`, `System.Buffer`, `System.Tuple`, `System.Diagnostics.Debug`/`ConditionalAttribute`, `"..."u8`, non-empty collection expressions targeting `List<T>`, `new()` constraints. Full list and fixes: skill `engine-traps`. "Pool manager has not been initialized" across many tests is one pool-setup failure: find the single result that failed differently, or, if the run reached the pool's time limit, split it (skill `integration-testing`). When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
 
 ### Client-sent numbers
 
-The server flushes NaN only in plain `float`/`double`/`Half` message fields. Not `±Infinity`, not `Vector2/3/4`, `EntityCoordinates` and other coordinates (check `SharedTransformSystem.IsValid`), not out-of-range integer casts, and not NaN the server makes itself (`0 / 0` from a zero-length direction). A NaN guard on a plain float field is dead code. Clamp, bounds-check, and enforce limits where the server reads the message, never only in the sending UI.
+The server flushes NaN only in plain `float`/`double`/`Half` message fields. Not `±Infinity`, not `Vector2/3/4`, `EntityCoordinates` and other coordinates (check `SharedTransformSystem.IsValid`), not out-of-range integer casts, and not NaN the server makes itself (`0 / 0`, or `Vector2.Normalized()` of a zero-length direction). A NaN guard on a plain float field is dead code. Clamp, bounds-check, and enforce limits where the server reads the message, never only in the sending UI.
 
 ### Only one system may subscribe to a given component and event pair
 
@@ -376,10 +390,11 @@ The `integration-testing` skill has the detail and the mechanics behind these; r
 - **Assert behaviour, not how a prototype is written**: "has this component" fails only on purpose. The YAML linter and `UninitializedSaveTest` already catch malformed prototypes.
 - **PVS is off in pooled pairs**: a visibility test needs `OverrideCVar(Side.Server, CVars.NetPVS, true)`, an entity spawned after the state under test began, and a control that must *not* arrive.
 - **A failed test in a batch can report as `Skipped`/`NotExecuted`** with only `Test was dirty-disposed.`: treat it as a failure and rerun it alone.
+- **Random failures have a cause**: a seed nobody reports, another entity's popup, a wait too short for the thing to happen. Causes and fixes: skill `integration-testing`, *Tests that fail now and then*.
 
 ### Map saves: only `[DataField]`s persist
 
-A save writes `[DataField]`s only; plain and `[ViewVariables]` fields come back at default (fine for caches, a silent bug for an owner, charge or timer). After adding or changing a component or prototype run `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~UninitializedSaveTest"`. Fixes for `modifies component on spawn` and `readOnly`/`serverOnly`: skill `component-state`.
+A save writes `[DataField]`s only; plain and `[ViewVariables]` fields come back at default (fine for caches, a silent bug for an owner, charge or timer). After adding or changing a component or prototype run `dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'UninitializedSaveTest'"`. Fixes for `modifies component on spawn` and `readOnly`/`serverOnly`: skill `component-state`.
 
 ### Removing or deleting while enumerating: use the deferred forms
 
@@ -421,7 +436,7 @@ The server runs in `en-US`; each client picks its own culture. **Text formatted 
 The cost of a session is roughly its context size times its turn count. Spend tokens on information that changes what you do, and skip the rest. **These are defaults, not limits: when you're missing something you need, read it.** Opening a file you haven't read, a skill, or running one more check is cheaper than circling on a guess. Never economise on verification: the §5 Release build and Debug tests, and proving each new test fails (§6), always run.
 
 - **Read what answers the question.** In a large file, grep and then read the relevant range rather than the whole file. Read whole files when you need the whole picture. Don't re-read a file only to confirm an edit you just made.
-- **Keep tool output small.** Build and test output goes to a file. Read the result line (`Passed!`/`Failed!`), the first `error CS` and the first failure block of each kind, and open more of the file when those don't explain it. Filter tests to the feature (`--filter "FullyQualifiedName~<Feature>"`) rather than running the whole suite, then widen the filter once the feature is green.
+- **Keep tool output small.** Build and test output goes to a file. Read the result line (`Passed!`/`Failed!`), the first `error CS` and the first failure block of each kind, and open more of the file when those don't explain it. Filter tests to the feature (`NUnit.Where`, §5) rather than running the whole suite, then widen the filter once the feature is green.
 - **Run long commands in the background** and wait for the notification rather than polling.
 - **Batch independent tool calls** in one message.
 - **Subagents only when they pay off.** Do lookups of a few tool calls yourself; use `Explore` (or a cheaper model) for a sweep across many files or to keep a long log out of your context. Parallel agents are fine for independent, especially read-only, work; agents that edit or build at once need disjoint files and separate output dirs. For a large orchestrated task, suggest the `director` skill and let the user decide.

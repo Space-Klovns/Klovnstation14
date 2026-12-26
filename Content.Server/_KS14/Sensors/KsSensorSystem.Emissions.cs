@@ -532,9 +532,9 @@ public sealed partial class KsSensorSystem
             if (!IsJammerOperational((uid, jammer, xform)))
                 continue;
 
-            if (!_fanCache.TryGetValue(uid, out var fan))
+            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
             {
-                fan = (BuildJammerCone((uid, jammer), xform), true);
+                fan = (_timing.CurTick, BuildJammerCone((uid, jammer), xform), true);
                 _fanCache[uid] = fan;
             }
 

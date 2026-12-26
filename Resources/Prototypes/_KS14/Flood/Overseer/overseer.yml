@@ -1,0 +1,58 @@
+- type: entity
+  parent: [ KsBaseFloodForm, KsBaseFloodPlayable ]
+  id: KsFloodOverseer
+  name: rooted mind
+  suffix: Overseer
+  description: Grown fast to the floor, it sees through the biomass and leads the hive.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/overseer.rsi
+    layers:
+    - state: alive
+      map:
+      - "enum.DamageStateVisualLayers.Base"
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: alive
+      Dead:
+        Base: dead
+  - type: FireVisuals
+    normalState: overseer_small
+    alternateState: overseer_big
+    ksDeadState: overseer_dead_small
+    ksDeadAlternateState: overseer_dead_big
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      150: Dead
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 3
+    baseSprintSpeed: 3
+  - type: MeleeWeapon
+    damage:
+      types:
+        Blunt: 10
+  - type: GhostRole
+    name: ks-flood-ghost-role-overseer-name
+    description: ks-flood-ghost-role-overseer-description
+  - type: ActionGrant
+    actions:
+    - KsFloodActionGrowth
+    - KsFloodActionCarpet
+    - KsFloodActionSpawnConstructor
+    - KsFloodActionSpawnInfectorFast
+    - KsFloodActionView
+    - KsFloodActionOrder
+  - type: KsFloodForm
+    form: Overseer
+    hiveHelp: ks-flood-help-overseer
+  - type: KsFloodOverseer
+  - type: KsFloodAbilityUser
+  - type: KsFloodBuilder
+  - type: KsFloodAutoBuilder
+    carpetLaying:
+      interval: 20
+      tiles: 3
+      limit: 10
+      range: 4

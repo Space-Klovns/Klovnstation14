@@ -152,7 +152,8 @@ public sealed class KsSensorSystemTest : GameTest
                 // Every readout must carry a real evaluated value, not a blank: A has
                 // no thrusters, so its top speed reads the engine-less string rather
                 // than an empty line.
-                Assert.That(aSelfReport.Intel!.Values, Has.All.Not.Empty, "A's self-report has a blank intel value");
+                var localizationManager = server.ResolveDependency<Robust.Shared.Localization.ILocalizationManager>();
+                Assert.That(aSelfReport.Intel!.Values.Select(readout => readout.Format(localizationManager)), Has.All.Not.Empty, "A's self-report has a blank intel value");
 
                 // Frequency discipline: a mistuned receiver hears nothing. D also sits
                 // beyond A's sensor range, so only datalink could populate its pool.

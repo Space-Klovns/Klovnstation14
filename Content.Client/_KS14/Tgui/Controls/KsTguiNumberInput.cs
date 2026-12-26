@@ -17,7 +17,7 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///         commits, Escape reverts, and losing focus commits. A value the server sends is not written over what the player
 ///         is typing.
 /// </summary>
-public sealed class KsTguiNumberInput : Control
+public sealed class KsTguiNumberInput : KsTguiDragControl
 {
     /// <summary>
     ///     <c>--space-m</c>, the content's left margin.
@@ -65,12 +65,9 @@ public sealed class KsTguiNumberInput : Control
     private readonly KsTguiStyleBox _box = new(Background, 2f) { BorderThickness = new Thickness(1f) };
 
     private float _value;
-    private float _minValue;
-    private float _maxValue = float.MaxValue;
     private float _step = 1f;
     private float _stepPixelSize = 1f;
     private float _widthPixels;
-    private bool _tickWhileDragging;
     private float _tickHeld;
     private float _tickedValue;
     private float _lineHeight = 17f;
@@ -84,6 +81,8 @@ public sealed class KsTguiNumberInput : Control
     private bool _pressed;
     private bool _dragging;
     private bool _editing;
+    private string? _openedText;
+    private float _openedValue;
     private float _dragOrigin;
     private float _dragHeld;
     private float _currentValue;
@@ -118,7 +117,14 @@ public sealed class KsTguiNumberInput : Control
         AddChild(_content);
         AddChild(_edit);
 
-        _edit.OnTextEntered += _ => Commit();
+        _edit.OnTextEntered += _ =>
+        {
+            // The value changed from outside meanwhile, so Enter on the old number is a choice to go back to it.
+            if (_editing && MathF.Abs(_value - _openedValue) >= 0.0001f)
+                _openedText = null;
+
+            Commit();
+        };
         _edit.OnFocusExit += _ =>
         {
             if (_editing)
@@ -147,25 +153,14 @@ public sealed class KsTguiNumberInput : Control
 
     public bool IsDragging => _dragging;
 
-    public float MinValue
-    {
-        get => _minValue;
-        set
-        {
-            _minValue = value;
-            InvalidateBar();
-        }
-    }
+    public float MinValue { get; set; }
 
-    public float MaxValue
-    {
-        get => _maxValue;
-        set
-        {
-            _maxValue = value;
-            InvalidateBar();
-        }
-    }
+    /// <summary>
+    ///     The highest value. One under <see cref="MinValue"/> leaves only the minimum.
+    /// </summary>
+    public float MaxValue { get; set; } = float.MaxValue;
+
+    private float EffectiveMaxValue => MathF.Max(MinValue, MaxValue);
 
     /// <summary>
     ///     How much a drag changes the value by, and what it rounds to.
@@ -265,11 +260,7 @@ public sealed class KsTguiNumberInput : Control
     /// <summary>
     ///     tgui's <c>tickWhileDragging</c>: raises <see cref="OnCommitted"/> every 0.4 seconds of a drag when the value moved.
     /// </summary>
-    public bool TickWhileDragging
-    {
-        get => _tickWhileDragging;
-        set => _tickWhileDragging = value;
-    }
+    public bool TickWhileDragging { get; set; }
 
     /// <summary>
     ///     tgui's <c>animated</c>: the number eases to a new value, except its first, and while it is dragged, when it follows
@@ -297,8 +288,13 @@ public sealed class KsTguiNumberInput : Control
         {
             _disabled = value;
             Modulate = value ? XColor.White.WithAlpha(DisabledOpacity) : XColor.White;
-            if (value && _editing)
+            if (!value)
+                return;
+
+            if (_editing)
                 Cancel();
+
+            CancelPress();
         }
     }
 
@@ -309,8 +305,7 @@ public sealed class KsTguiNumberInput : Control
     {
         get
         {
-            var span = _maxValue - _minValue;
-            var fraction = (Value - _minValue) / span;
+            var fraction = (Value - MinValue) / (EffectiveMaxValue - MinValue);
             return float.IsFinite(fraction) ? Math.Clamp(fraction, 0f, 1f) : 0f;
         }
     }
@@ -323,25 +318,27 @@ public sealed class KsTguiNumberInput : Control
         _value = value;
 
         if (!_editing && !_edit.HasKeyboardFocus())
-            _edit.Text = value.ToString(_format, CultureInfo.CurrentCulture);
+            ShowValueInBox();
 
         RefreshContent();
         _hasOutsideValue = true;
     }
 
     /// <summary>
-    ///     Commits what is in the box, as Enter or losing focus does. Text that is not a number is dropped.
+    ///     Commits what is in the box, as Enter or losing focus does. Text that is not a number is dropped, and so is text the
+    ///         player left as it was: it is the value rounded for display, and not a choice of that rounded number.
     /// </summary>
     public void Commit()
     {
+        var untouched = _editing && _edit.Text == _openedText;
         EndEditing();
 
         if (_disabled)
             return;
 
-        if (!UserInputParser.TryFloat(_edit.Text, out var parsed) || !float.IsFinite(parsed))
+        if (untouched || !UserInputParser.TryFloat(_edit.Text, out var parsed) || !float.IsFinite(parsed))
         {
-            _edit.Text = _value.ToString(_format, CultureInfo.CurrentCulture);
+            ShowValueInBox();
             return;
         }
 
@@ -362,7 +359,7 @@ public sealed class KsTguiNumberInput : Control
     public void Cancel()
     {
         EndEditing();
-        _edit.Text = _value.ToString(_format, CultureInfo.CurrentCulture);
+        ShowValueInBox();
     }
 
     /// <summary>
@@ -389,7 +386,7 @@ public sealed class KsTguiNumberInput : Control
     /// </summary>
     public void DragMove(float screenY)
     {
-        if (!_pressed || _disabled)
+        if (!_pressed)
             return;
 
         var distance = _dragOrigin - screenY;
@@ -402,10 +399,10 @@ public sealed class KsTguiNumberInput : Control
             return;
         }
 
-        var target = Math.Clamp(_currentValue + distance * _step / _stepPixelSize, _minValue - _step, _maxValue + _step);
+        var target = Math.Clamp(_currentValue + distance * _step / _stepPixelSize, MinValue - _step, EffectiveMaxValue + _step);
         if (MathF.Abs(target - _currentValue) >= _step)
         {
-            _currentValue = Math.Clamp(MathF.Round(target / _step, MidpointRounding.AwayFromZero) * _step, _minValue, _maxValue);
+            _currentValue = Clamp(MathF.Round(target / _step, MidpointRounding.AwayFromZero) * _step);
             _dragOrigin = screenY;
         }
         else if (MathF.Abs(distance) > _stepPixelSize)
@@ -428,35 +425,40 @@ public sealed class KsTguiNumberInput : Control
         var wasDragging = _dragging;
         _dragging = false;
 
-        if (_disabled)
-            return;
-
-        if (wasDragging)
+        if (!wasDragging)
         {
-            var released = _currentValue;
-            if (MathF.Abs(released - _value) >= 0.0001f)
-            {
-                _value = released;
-                _edit.Text = released.ToString(_format, CultureInfo.CurrentCulture);
-                RefreshContent();
-                OnCommitted?.Invoke(released);
-            }
-            else
-            {
-                RefreshContent();
-            }
-
+            BeginEditing();
             return;
         }
 
-        BeginEditing();
+        // Back on the old value still has to be sent if a tick has sent another one since.
+        var released = _currentValue;
+        var changed = MathF.Abs(released - _value) >= 0.0001f || MathF.Abs(released - _tickedValue) >= 0.0001f;
+        if (changed)
+        {
+            _value = released;
+            ShowValueInBox();
+        }
+
+        RefreshContent();
+        if (changed)
+            OnCommitted?.Invoke(released);
+    }
+
+    protected override void CancelPress()
+    {
+        _pressed = false;
+        _dragging = false;
+        RefreshContent();
     }
 
     private void BeginEditing()
     {
         _editing = true;
         _edit.Visible = true;
-        _edit.Text = _value.ToString(_format, CultureInfo.CurrentCulture);
+        ShowValueInBox();
+        _openedText = _edit.Text;
+        _openedValue = _value;
         _edit.UpdateAlignment();
         _edit.GrabKeyboardFocus();
         _edit.CursorPosition = _edit.Text.Length;
@@ -477,12 +479,12 @@ public sealed class KsTguiNumberInput : Control
 
     private float Clamp(float value)
     {
-        return Math.Clamp(value, _minValue, MathF.Max(_minValue, _maxValue));
+        return Math.Clamp(value, MinValue, EffectiveMaxValue);
     }
 
-    private void InvalidateBar()
+    private void ShowValueInBox()
     {
-        // Drawn from the range each frame; nothing to lay out.
+        _edit.Text = _value.ToString(_format, CultureInfo.CurrentCulture);
     }
 
     private void RefreshContent()
@@ -536,7 +538,7 @@ public sealed class KsTguiNumberInput : Control
     {
         base.FrameUpdate(args);
 
-        if (_pressed && _dragging && _tickWhileDragging)
+        if (_pressed && _dragging && TickWhileDragging)
         {
             _tickHeld += args.DeltaSeconds;
             if (_tickHeld >= TickSeconds)

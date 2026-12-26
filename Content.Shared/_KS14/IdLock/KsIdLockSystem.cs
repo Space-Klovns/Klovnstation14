@@ -48,7 +48,7 @@ public sealed partial class KsIdLockSystem : EntitySystem
     cancel:
         if (!args.Silent &&
             entity.Comp.ToggleLockDeniedPopupLoc is { } toggleLockDeniedPopupLoc)
-            _popupSystem.PopupClient(KsPopupMessage.Create(toggleLockDeniedPopupLoc), entity, args.User);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(toggleLockDeniedPopupLoc), entity, args.User);
 
         args.Cancelled = true;
         return;
@@ -97,7 +97,7 @@ public sealed partial class KsIdLockSystem : EntitySystem
         args.Handled = true;
 
         if (entity.Comp.ClaimPopupLoc is { } claimPopupLoc)
-            _popupSystem.PopupClient(KsPopupMessage.Create(claimPopupLoc), args.Target, args.User);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(claimPopupLoc), args.Target, args.User);
     }
 
     [SubscribeLocalEvent]
@@ -125,6 +125,6 @@ public sealed partial class KsIdLockSystem : EntitySystem
 
         var inheritedCount = otherKeyComponent.AttachedUids.Count - originalAccessCount;
         if (entity.Comp.InheritPopupLoc is { } inheritPopupLoc)
-            _popupSystem.PopupClient(KsPopupMessage.Create(inheritPopupLoc, ("count", inheritedCount)), args.User, args.User);
+            _popupSystem.PopupEntity(KsPopupMessage.Create(inheritPopupLoc, ("count", inheritedCount)), args.User, args.User);
     }
 }

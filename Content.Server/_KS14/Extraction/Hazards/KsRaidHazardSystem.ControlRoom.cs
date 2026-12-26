@@ -190,4 +190,79 @@ public sealed partial class KsRaidHazardSystem
                 _turretSystem.Link(console, (turretUid, turretComponent));
         }
     }
+
+    /// <summary>
+    ///     Whether the nearest belt gate, by foot from the room, opens on a sector with turrets; null if no belt gate can
+    ///         be walked to from it.
+    /// </summary>
+    private bool? LeadsToTurrets(
+        KsRaidMapComponent raidMap,
+        KsRaidThemePrototype theme,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        KsRaidRoom room)
+    {
+        var gateOfDoor = new Dictionary<Vector2i, KsRaidGate>();
+        foreach (var gate in raidMap.Gates)
+        {
+            if (gate.Bulkhead < 0)
+                gateOfDoor[gate.DoorB] = gate;
+        }
+
+        var seen = new HashSet<Vector2i>(room.Tiles);
+        var frontier = new Queue<Vector2i>(room.Tiles);
+        while (frontier.TryDequeue(out var tile))
+        {
+            if (gateOfDoor.TryGetValue(tile, out var found))
+            {
+                var sector = found.Sector;
+                return sector >= 0 && sector < raidMap.Sectors.Count && theme.Zones[raidMap.Sectors[sector].Zone].Turrets != null;
+            }
+
+            foreach (var neighbour in KsRaidTileSystem.Neighbours)
+            {
+                var next = tile + neighbour;
+                if (KsRaidTileSystem.IsWalkable(tiles, next) && seen.Add(next))
+                    frontier.Enqueue(next);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Wall tiles of the room's edge a console can hang on: the wall, the free floor tile in front of it, and the
+    ///         direction from the wall to it.
+    /// </summary>
+    private List<(Vector2i Wall, Vector2i Front, Vector2i Outward)> GetConsoleSpots(
+        Entity<MapGridComponent> grid,
+        Dictionary<Vector2i, KsRaidTileFlags> tiles,
+        HashSet<Vector2i> reserved,
+        KsRaidRoom room)
+    {
+        var spots = new List<(Vector2i Wall, Vector2i Front, Vector2i Outward)>();
+        var roomTiles = new List<Vector2i>(room.Tiles);
+        roomTiles.Sort(KsTileOrder.Compare);
+
+        foreach (var front in roomTiles)
+        {
+            if (!IsTurretTile(tiles, reserved, front))
+            {
+                // Not against a wall, or a door is at hand, or the tile is taken: no place for a console here.
+                continue;
+            }
+
+            foreach (var toWall in KsRaidTileSystem.Neighbours)
+            {
+                var wall = front + toWall;
+                if ((KsRaidTileSystem.GetFlags(tiles, wall) & KsRaidTileFlags.Blocked) != 0
+                    && _wallSignSystem.IsWall(grid, wall)
+                    && !_wallSignSystem.HoldsWallMount(grid, wall))
+                {
+                    spots.Add((wall, front, -toWall));
+                }
+            }
+        }
+
+        return spots;
+    }
 }

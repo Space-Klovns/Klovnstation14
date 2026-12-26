@@ -1,6 +1,6 @@
 ---
 name: engine-traps
-description: Silent engine and runtime traps in this repo - predicted randomness in shared code, engine helper behaviour (Resolve logging, paused enumerators, TimeSpan fields, AutoPausedField, enum Equals), CVar subscription leaks and CLIENTONLY/SERVERONLY flags, sandbox whitelist and ILVerify refusals, client-sent NaN/Infinity, reparenting inside engine callbacks, reconnect leaks. Use when touching cvars, using a new BCL API, handling client-sent numbers, rolling randomness in shared code, or when a client fails at connect with a sandbox violation.
+description: Silent engine and runtime traps in this repo - predicted randomness in shared code, engine helper behaviour (Resolve logging, paused enumerators, TimeSpan fields, AutoPausedField, enum Equals), CVar subscription leaks and CLIENTONLY/SERVERONLY flags, sandbox whitelist and ILVerify refusals, client-sent NaN/Infinity, UI range checks running on several threads, reparenting inside engine callbacks, reconnect leaks. Use when touching cvars, using a new BCL API, handling client-sent numbers, rolling randomness in shared code, or when a client fails at connect with a sandbox violation.
 ---
 
 # engine-traps
@@ -33,7 +33,7 @@ Everything under `Robust.{Shared,Client,Server}/GameObjects/`, subfolders includ
 - **`EntityQueryEnumerator` skips paused entities; `AllEntityQueryEnumerator` doesn't.** Anything on a paused or uninitialised map is invisible to the first.
 - **Read a prototype's component without spawning**: `ProtoMan.Index(id).TryComp<TComp>(out var component, Factory)`. The instance is shared by every reader: read-only.
 - **A `TimeSpan` `[DataField]`** reads a plain number as seconds (`2.5`), or one number with one unit suffix (`s`, `m`, `h`: `1.5m`). No `ms`, no `1h30m` (`TimeSpanExt.TryTimeSpan`).
-- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause.
+- **`[AutoPausedField]`** (with `[AutoGenerateComponentPause]`) shifts a `TimeSpan`, `TimeSpan?` or `Dictionary<TKey, TimeSpan>` forward by however long the entity was paused, and dirties it if it's also `[AutoNetworkedField]`. Use it on every absolute end time, or paused timers expire the moment they unpause. Not on a field that copies a time from something that doesn't pause with the entity (a round clock, another entity's timer): after a pause the copy no longer matches its original.
 - **A sound played from a system starts on a tick**, so a clip queued for when the last one ends starts up to a tick late: queue it a tick early (`TickPeriod`) to loop without a gap (`KsSharedLawnmowerBladesSystem.PickDriveSound`).
 - **`ValueList<T>`** (`Robust.Shared.Collections`) is a `List<T>` in a struct, for method-local scratch lists. A copy shares the array but not the count, so pass it by `ref`; it doesn't throw if changed while enumerated.
 - **An enum's `Equals` boxes both sides** (it's `System.Enum`'s, taking `object`): two allocations where `==` is one integer compare. It matters in bulk: `PathfindingData.Equals` boxed `PathfindingBreadcrumbFlag`s under every `PathPoly` lookup and was most of an NPC tactical search's allocations. Use `==`, `!=` or `(flags & Flag) != 0`, above all in any `IEquatable<T>.Equals` or `GetHashCode` of a dictionary key, which runs on every lookup. `HasFlag` doesn't box on current .NET, but `&` doesn't rely on the JIT. To find allocations, `GC.GetTotalAllocatedBytes(precise: true)` says how much and an `EventListener` on `Microsoft-Windows-DotNETRuntime` (GC keyword `0x1`, `Verbose`) gets `GCAllocationTick` events naming the type; both work in integration tests.
@@ -83,17 +83,17 @@ In tests, `OverrideCVar(Side.Server, ...)` on a `CLIENT` cvar is silently ignore
 Content assemblies are type-checked against a whitelist at load, not at compile time. Both configurations build clean, and a real client fails at connect with `Sandbox violation: Access to method not allowed: ...`. **Only `SandboxTest` checks it** (`Content.IntegrationTests/Tests/Utility/SandboxTest.cs`): it starts its own client and calls `CheckSandboxed` on `Content.Client` and `Content.Shared`, which applies the whitelist *and* ILVerify. Pooled pairs load content through `TestingModLoader`, whose `SetEnableSandboxing` does nothing, so a `stackalloc` planted in `Content.Shared` leaves every other test green. Run it whenever you use an API content hasn't used before:
 
 ```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~SandboxTest"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'SandboxTest'"
 ```
 
 It reports `Sandbox violation: Access to type not allowed: ...` for the whitelist (`RobustToolbox/Robust.Shared/ContentPack/Sandbox.yml`, worth a search first) and `ILVerify: Instruction cannot be verified., method: ...` for IL. When the sandbox forces a worse implementation, leave `// TODO SANDBOX: <what you'd use, and why>`.
 
-- **Refused by the whitelist**: `CollectionsMarshal`, `Unsafe`, `MemoryMarshal`, most of `System.Runtime.InteropServices`, reflection that writes, direct filesystem or process access. Also, from vendoring Concentus (`Content.Klovn.Concentus/README.md`): `System.Buffer` (use `Array.Copy`, which counts elements, not bytes); `System.Diagnostics.Debug` and `ConditionalAttribute` (use `DebugTools.Assert`, as `Solution.cs` notes); `System.Numerics.Vector<T>`; `System.Tuple` (value tuples are fine); `ArgumentNullException` (`ArgumentException` is fine); `string.Create(IFormatProvider, $"...")` (use `value.ToString(format, provider)`); a *field* of type `MethodImplOptions` (the attribute itself is fine, compiling to method flags).
+- **Refused by the whitelist**: `CollectionsMarshal`, `Unsafe`, `MemoryMarshal`, most of `System.Runtime.InteropServices`, reflection that writes, direct filesystem or process access. Also, from vendoring Concentus (`Content.Klovn.Concentus/README.md`): `System.Buffer` (use `Array.Copy`, which counts elements, not bytes); `System.Diagnostics.Debug` and `ConditionalAttribute` (use `DebugTools.Assert`, as `Solution.cs` notes); `System.Numerics.Vector<T>`; `System.Tuple` (value tuples are fine); `ArgumentNullException` (`ArgumentException` is fine); `string.Create(IFormatProvider, $"...")` (use `value.ToString(format, provider)`); `Convert.ToString(object, IFormatProvider)` (use the value's own `ToString(provider)`); a *field* of type `MethodImplOptions` (the attribute itself is fine, compiling to method flags).
 - **ILVerify refuses** `stackalloc` (even into a `Span<T>`), `unsafe` code and pointers (use `new T[n]`, as `AtmosphereSystem.Gases.cs` notes), and a method that *returns* a `Span<T>`/`ReadOnlySpan<T>` (taking or slicing one locally is fine; return a count and hand out the array, as `KsTguiHazardStyleBox.StripeTriangles` does).
 - **The compiler makes these, so the source never names them** (both hit in `KsTtsOpus.cs`): `"..."u8` literals, a pointer into static data (build the bytes once: `static readonly byte[] Magic = Encoding.ASCII.GetBytes("OggS")`); and a non-empty collection expression targeting `List<T>` (`Method([item])` compiles to `CollectionsMarshal.SetCount`; use `new List<T> { item }`; empty ones and array targets are fine). A `new()` generic constraint too, as `new T()` compiles to `Activator.CreateInstance<T>()`: have the subclass make the instance (an abstract `CreateOverlay()`).
 - **Fine**: plain `Dictionary`, `Span`, `MathF`, and `System.Numerics`' `Vector2`/`3`/`4`. A struct copy is almost always cheaper than finding this out.
 
-A run with a hundred-odd failures across unrelated features, all `SetUp : InvalidOperationException : Pool manager has not been initialized`, has **one** cause in pool setup, not in any test named: find the single result that failed with something else (`--logger "trx;LogFileName=..."` and group by message; `-v q` hides it).
+A run with a hundred-odd failures across unrelated features, all `SetUp : InvalidOperationException : Pool manager has not been initialized`, has **one** cause in pool setup, not in any test named: find the single result that failed with something else (`--logger "trx;LogFileName=..."` and group by message; `-v q` hides it). If none did, the run hit the pool's time limit: split it (skill `integration-testing`, *Running*).
 
 ## Client-sent floats: the server flushes NaN, but not everywhere, and never Infinity
 
@@ -105,11 +105,15 @@ A run with a hundred-odd failures across unrelated features, all `SetUp : Invali
 | `Vector2`/`3`/`4`, `Quaternion`, `Matrix3x2`, `Matrix4x4` | `NetMathSerializer.ReadFloatObject` reads them raw | NaN arrives intact |
 | …so `EntityCoordinates`, `MapCoordinates`, `NetCoordinates` | Their position is a `Vector2` | `SharedTransformSystem.IsValid(coordinates)` |
 | `UnsafeFloat`/`UnsafeHalf`/`UnsafeDouble` fields | Opt out by design | Validate them yourself |
-| NaN made on the server | `0 / 0` from a zero-length direction | Guard the arithmetic |
+| NaN made on the server | `0 / 0` from a zero-length direction, which `Vector2.Normalized()` does without a check | Guard the arithmetic: return early on a zero direction |
 | Integer conversions | `(int)1e30` and `(int)double.PositiveInfinity` are out of range | Bounds-check before casting to an index |
 | The client | The flag is server-only | A server-sent NaN reaches the client |
 
 `Vector2d` is two `double` fields, serialised one by one, so it *is* flushed. None of this checks meaning: an index can be past the end of a list, and a list can omit what it should count. Derive those, and enforce amounts, cooldowns and limits, where the server reads the message, never only in the UI that sends it.
+
+## UI range checks run on several threads
+
+Each tick the engine checks the range of every open window in a parallel job (`SharedUserInterfaceSystem`'s `ActorRangeCheckJob`), which calls content through `BoundUserInterfaceCheckRangeEvent` and the interaction range checks. Whatever they reach must keep no scratch list, set or cache on a system: two checks at once overwrite each other's, so a window closes in range or stays open through a wall, and now and then a collection throws. Make the collection local (`SharedInteractionSystem.KsTryGetFirstHit`). `KsInteractionThreadingTest` shows how to test it.
 
 ## Reparenting and map work inside engine callbacks
 

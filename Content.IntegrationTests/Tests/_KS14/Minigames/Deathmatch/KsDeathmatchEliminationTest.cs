@@ -1,7 +1,7 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
-using Content.Client._KS14.Minigames.Notice;
+using Content.Client._KS14.ChatLine;
 using Content.Client.Popups;
 using Content.Server._KS14.Minigames.Deathmatch;
 using Content.Server.Ghost;
@@ -240,14 +240,14 @@ public sealed class KsDeathmatchEliminationTest : KsDeathmatchTestBase
         var fighters = await Fighters(3, map);
         await StartMatch(fighters);
 
-        var notice = CEntMan.System<KsMinigameNoticeSystem>();
-        var before = notice.ChatLinesReceived;
+        var notice = CEntMan.System<KsChatLineSystem>();
+        var before = notice.LinesReceived;
 
         await Kill(CloneOf(fighters[1]));
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(notice.ChatLinesReceived, Is.GreaterThan(before), "the kill became a chat line");
+            Assert.That(notice.LinesReceived, Is.GreaterThan(before), "the kill became a chat line");
             Assert.That(FormattedMessage.TryFromMarkup(notice.LastWrappedMessage, out _), Is.True, "as valid markup");
             Assert.That(notice.LastWrappedMessage, Does.Contain("#D3D3D3"), "in the large popup's colour");
             Assert.That(CEntMan.System<PopupSystem>().CursorLabels.Any(label => label.Type == PopupType.Large), Is.False,

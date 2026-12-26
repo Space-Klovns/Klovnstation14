@@ -161,18 +161,7 @@ public sealed partial class TacticalPositionOperator
             !TryApply(ref score, GetCrossfireFactor(candidateMapCoordinates), considerationCount))
             return 0f;
 
-        if (ExclusiveClaims)
-        {
-            if (_npcTacticalPositionClaimSystem.GetClaimPenalty(candidate.Coordinates, ClaimClearanceRadius, ignoreClaimantUid: owner) < 1f)
-                return 0f;
-        }
-        else
-        {
-            var claimPenalty = _npcTacticalPositionClaimSystem.GetClaimPenalty(candidate.Coordinates, ClaimClearanceRadius);
-            TryApply(ref score, claimPenalty, considerationCount); // the last one: what is left is the score either way
-        }
-
-        return score;
+        return TryApply(ref score, GetClaimFactor(owner, candidate.Coordinates), considerationCount) ? score : 0f;
     }
 
     /// <summary>

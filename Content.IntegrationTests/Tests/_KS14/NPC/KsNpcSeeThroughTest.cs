@@ -6,7 +6,7 @@ using Content.Server._KS14.NPC.HTN.Preconditions;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Robust.Shared.GameObjects;
@@ -97,7 +97,7 @@ public sealed class KsNpcSeeThroughTest : GameTest
         var transformSystem = entManager.System<SharedTransformSystem>();
         var lineOfFireSystem = entManager.System<NpcLineOfFireSystem>();
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
-        var tacticsSystem = entManager.System<NpcSquadTacticsSystem>();
+        var orderSystem = entManager.System<NpcSquadOrderSystem>();
         var godmodeSystem = entManager.System<Content.Shared.Damage.Systems.SharedGodmodeSystem>();
         var map = await Pair.CreateTestMap();
         EntityUid gridUid = default, targetUid = default, hunterUid = default;
@@ -172,7 +172,7 @@ public sealed class KsNpcSeeThroughTest : GameTest
 
                 var htnComponent = entManager.GetComponent<HTNComponent>(hunterUid);
                 var branches = htnComponent.Plan == null ? "no plan" : string.Join(",", htnComponent.Plan.BranchTraversalRecord);
-                var order = tacticsSystem.TryGetOrder(hunterUid, out var npcOrder) ? npcOrder.Kind.ToString() : "none";
+                var order = orderSystem.TryGetOrder(hunterUid, out var npcOrder) ? npcOrder.Kind.ToString() : "none";
                 log.AppendLine($"+{tick}: at {position}, branches {branches}, operator {htnComponent.Plan?.CurrentOperator.GetType().Name}, order {order}");
             });
         }

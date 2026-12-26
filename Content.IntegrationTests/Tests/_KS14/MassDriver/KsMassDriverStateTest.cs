@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.MassDriver.EntitySystems;
+using Content.Server.Power.Components;
 using Content.Server.Wires;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.MassDriver.EntitySystems;
@@ -41,6 +42,21 @@ public sealed class KsMassDriverStateTest : GameTest
     }
 
     /// <summary>
+    ///     Content check: the live driver draws its idle load from the start, not only once it has launched.
+    /// </summary>
+    [Test]
+    public async Task IdleLoadIsDrawnFromSpawn()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid uid = default;
+        await Server.WaitPost(() => uid = SEntMan.SpawnEntity(Driver, map.GridCoords));
+        await RunTicksSync(5);
+
+        await Server.WaitAssertion(() => Assert.That(SEntMan.GetComponent<ApcPowerReceiverComponent>(uid).Load,
+            Is.EqualTo(SEntMan.GetComponent<MassDriverComponent>(uid).MassDriverPowerLoad)));
+    }
+
+    /// <summary>
     ///     Content check: the live driver's security wire reaches <see cref="SharedMassDriverSystem.SetHacked"/>.
     /// </summary>
     [Test]
@@ -53,7 +69,6 @@ public sealed class KsMassDriverStateTest : GameTest
         await Server.WaitPost(() =>
         {
             uid = SEntMan.SpawnEntity(Driver, map.GridCoords);
-            SEntMan.RemoveComponent<ActiveMassDriverComponent>(uid);
             wire = SEntMan.GetComponent<WiresComponent>(uid).WiresList.Single(w => w.Action is MassDriverSecurityWireAction);
             action = (MassDriverSecurityWireAction)wire.Action!;
         });

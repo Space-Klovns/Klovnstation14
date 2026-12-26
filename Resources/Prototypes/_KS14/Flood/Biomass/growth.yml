@@ -1,0 +1,46 @@
+- type: entity
+  parent: KsBaseFloodWalkableTissue
+  id: KsFloodGrowth
+  name: gestating growth
+  description: A heaving mound of flesh, with something curled and stirring under its skin.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/biomass.rsi
+    drawdepth: HighFloorObjects
+    state: growth
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+  - type: KsFloodGrowth
+    spawnPrototype: KsFloodCarrier
+    spawnInterval: 120
+    warningTime: 10
+    warningJitterAmplitude: 2
+    warningJitterFrequency: 5
+    maxOffspring: 3
+    crowdLimit: 3
+    crowdRange: 7
+    carpetLaying:
+      interval: 30
+      tiles: 1
+      limit: 12
+      range: 4
+  - type: KsFloodGasEmitter
+    maxPressure: 150
+    emissions:
+    - gas: Ammonia
+      moles: 3.5
+      interval: 10
+    - gas: NitrousOxide
+      moles: 5.5
+      interval: 30

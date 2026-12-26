@@ -180,6 +180,11 @@ public sealed partial class KsClownCarSystem : EntitySystem
         if (becomesDriver && !HasClownAttire(car, entrant))
             return false;
 
+        // Put down beside the car first: a carry that ends once its carrier is inside puts the carried into the same
+        //      container, as nobody's occupant and with no way out.
+        if (TryComp<KsCarryingComponent>(entrant, out var carrying))
+            _firemanCarrySystem.StopCarrying(carrying.Carried);
+
         var container = _containerSystem.EnsureContainer<Container>(car.Owner, car.Comp.ContainerId);
         if (!_containerSystem.Insert(entrant, container))
             return false;

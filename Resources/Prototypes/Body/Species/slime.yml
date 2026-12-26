@@ -188,6 +188,8 @@
     spawned:
     - id: FoodMeatSlime
       amount: 5
+  - type: KsOrganEmoteBlocker
+    requiredOrganCategory: null # KS14: Klovnmed, slimes emote without a head
   - type: Respirator
     requiredOrganCategory: null # KS14: Klovnmed, slimes dont need a head to breathe unlike default mobs
     damage:

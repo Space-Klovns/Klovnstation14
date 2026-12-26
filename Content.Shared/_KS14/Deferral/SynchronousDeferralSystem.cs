@@ -18,7 +18,6 @@ namespace Content.Shared._KS14.Deferral;
 ///
 ///     All cached actions are cleared when the system is shut-down.
 /// </remarks>
-// maybe TODO: some support for removing actions that are already queued?
 public sealed partial class SynchronousDeferralSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;

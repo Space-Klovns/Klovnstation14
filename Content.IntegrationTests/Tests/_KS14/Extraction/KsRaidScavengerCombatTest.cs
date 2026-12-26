@@ -373,7 +373,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
     ///     A scavenger that has lost its hostile behind a wall, once its hold is over, walks to where the hostile was last seen
     ///         and not to where it is now: the hostile is moved to the far side of the wall, out of the scavenger's reach but
     ///         inside its vision, as it goes. Sampled up to a generous cap, the scavenger must get to the last-seen spot, and
-    ///         never to the wall's other side. (Today's chase does not follow a hidden target: after the hold nothing is
+    ///         not to the wall's other side first. Where it wanders after that is not looked at: now and then that is round the
+    ///         wall's end, by chance. (Today's chase does not follow a hidden target: after the hold nothing is
     ///         chased, and the scavenger had gone back to idling, so this fails without the search.)
     /// </summary>
     [Test]
@@ -402,16 +403,17 @@ public sealed class KsRaidScavengerCombatTest : GameTest
 
         var lastSeen = new Vector2(11.5f, 0.5f);
         var laterSpot = new Vector2(14.5f, -3.5f);
-        var startDistance = 0f;
-        await Server.WaitPost(() =>
+        const float reachedDistance = 1f;
+        await Server.WaitAssertion(() =>
         {
-            startDistance = (transformSystem.GetWorldPosition(scavengerUid) - lastSeen).Length();
+            Assert.That((transformSystem.GetWorldPosition(scavengerUid) - lastSeen).Length(), Is.GreaterThan(reachedDistance + 3f),
+                "setup: the scavenger should have a way to go to the last-seen spot");
             transformSystem.SetCoordinates(hostileUid, new EntityCoordinates(gridUid, laterSpot));
         });
 
         var closestToLastSeen = float.MaxValue;
         var crossed = false;
-        for (var second = 0; second < 30 && !crossed; second++)
+        for (var second = 0; second < 30 && !crossed && closestToLastSeen > reachedDistance; second++)
         {
             await RunSeconds(1);
             await Server.WaitPost(() =>
@@ -425,7 +427,7 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         Assert.Multiple(() =>
         {
             Assert.That(crossed, Is.False, "it should not go round the wall to where the hostile is now");
-            Assert.That(closestToLastSeen, Is.LessThan(startDistance - 3f), "it should go and look where the hostile was last seen");
+            Assert.That(closestToLastSeen, Is.LessThanOrEqualTo(reachedDistance), "it should go and look where the hostile was last seen");
         });
     }
 

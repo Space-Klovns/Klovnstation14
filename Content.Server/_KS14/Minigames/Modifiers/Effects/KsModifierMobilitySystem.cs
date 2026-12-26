@@ -2,6 +2,8 @@ using Content.Shared.Buckle;
 using Content.Shared.Buckle.Components;
 using Content.Shared._KS14.Minigames.Modifiers;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Traits.Assorted;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -27,6 +29,7 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedBuckleSystem _buckle = default!;
     [Dependency] private SharedContainerSystem _container = default!;
+    [Dependency] private PullingSystem _pulling = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private KsModifierArenaTilesSystem _arenaTiles = default!;
 
@@ -67,9 +70,28 @@ public sealed partial class KsModifierMobilitySystem : EntitySystem
         if (!_arenaTiles.TryPickFreeTile(transform.MapUid, out var destination))
             return;
 
+        StopPulls(ent.Owner);
+        if (moved != ent.Owner)
+            StopPulls(moved);
+
         _audio.PlayPvs(TeleportDeparture, transform.Coordinates);
         _transform.SetCoordinates(moved, destination);
         _audio.PlayPvs(TeleportArrival, destination);
+    }
+
+    /// <summary>
+    ///     Lets go of whatever pulls this and whatever it pulls. The joint of a pull has no length limit it breaks at, so
+    ///         a teleport would yank the two back together across the arena.
+    /// </summary>
+    private void StopPulls(EntityUid uid)
+    {
+        if (TryComp<PullableComponent>(uid, out var pullableComponent) && _pulling.IsPulled(uid, pullableComponent))
+            _pulling.TryStopPull(uid, pullableComponent);
+
+        if (TryComp<PullerComponent>(uid, out var pullerComponent) &&
+            pullerComponent.Pulling is { } pulledUid &&
+            TryComp<PullableComponent>(pulledUid, out var pulledComponent))
+            _pulling.TryStopPull(pulledUid, pulledComponent);
     }
 
     private TimeSpan Interval(float value)

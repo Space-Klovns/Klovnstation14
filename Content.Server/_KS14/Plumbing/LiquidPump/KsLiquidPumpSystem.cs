@@ -1,4 +1,5 @@
 using Content.Server._Starlight.Plumbing.Components;
+using Content.Shared._KS14.Plumbing;
 using Content.Shared._KS14.Plumbing.LiquidPump;
 using Content.Shared._Starlight.Plumbing;
 using Content.Shared.Chemistry.Components;
@@ -102,12 +103,7 @@ public sealed partial class KsLiquidPumpSystem : KsSharedLiquidPumpSystem
 
     private static FixedPoint2 UpdateTransfer(Entity<KsLiquidPumpComponent> entity, float deltaTime)
     {
-        var toAdd = (float) entity.Comp.TransferRate * deltaTime + entity.Comp.RemainingToTransfer;
-        var toAddFp2 = FixedPoint2.New(toAdd);
-
-        entity.Comp.RemainingToTransfer = (float) (toAdd - toAddFp2);
-
-        return toAddFp2;
+        return KsTransferCarry.Take((float) entity.Comp.TransferRate * deltaTime, ref entity.Comp.RemainingToTransfer);
     }
 
     private void SetRunning(EntityUid uid, bool running)

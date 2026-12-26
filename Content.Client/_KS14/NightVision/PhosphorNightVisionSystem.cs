@@ -3,10 +3,14 @@ using Content.Shared._KS14.IoC;
 using Content.Shared._KS14.NightVision;
 using Content.Shared.GameTicking;
 using Robust.Client.Audio;
+using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Audio;
 using Robust.Shared.Containers;
+using Robust.Shared.Enums;
+using Robust.Shared.Graphics;
+using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
@@ -37,6 +41,29 @@ public enum PhosphorNightVisionPhase : byte
     ///     Switched off, with the take-off animation playing; the night vision image is swapped out halfway.
     /// </summary>
     TakingOff,
+}
+
+/// <summary>
+///     What night vision draws into one render pass of a view.
+/// </summary>
+public enum PhosphorNightVisionPass : byte
+{
+    None,
+
+    /// <summary>
+    ///     The light added to the scene.
+    /// </summary>
+    Light,
+
+    /// <summary>
+    ///     The phosphor image, with the wipe over it while animating.
+    /// </summary>
+    Image,
+
+    /// <summary>
+    ///     The put-on or take-off wipe over the plain scene, while the image isn't shown.
+    /// </summary>
+    Wipe,
 }
 
 /// <summary>
@@ -91,6 +118,7 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
     [Dependency] private AudioSystem _audioSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SystemCollectionHookManager _systemCollectionHookManager = default!;
+    [Dependency] private EntityQuery<EyeComponent> _eyeQuery = default!;
 
     /// <summary>
     ///     What the local viewer's night vision is doing.
@@ -215,6 +243,40 @@ public sealed partial class PhosphorNightVisionSystem : SharedPhosphorNightVisio
             PhosphorNightVisionPhase.TakingOff => progress,
             _ => 1f,
         };
+    }
+
+    /// <summary>
+    ///     What to draw into a render pass. Only views through the local viewer's eye get anything. The levels of a
+    ///         z-level stack are drawn on top of each other, the viewer's own after those below: that one gets the image, over
+    ///         all of them at once, and the others only the added light. A lift overhead comes after even that one, so it
+    ///         gets the image too: the floor under it is put through it twice, but else the lift would show in its own
+    ///         colours, and outside the view cone.
+    /// </summary>
+    /// <param name="space">The overlay space being drawn.</param>
+    /// <param name="viewEye">The real eye the view is through, not a stand-in for it.</param>
+    /// <param name="mapId">The map the pass draws.</param>
+    /// <param name="overheadGap">Whether that map is a lift's, above the viewer.</param>
+    public PhosphorNightVisionPass GetPass(OverlaySpace space, IEye? viewEye, MapId mapId, TimeSpan curTime, bool overheadGap = false)
+    {
+        if (Phase == PhosphorNightVisionPhase.Off
+            || viewEye == null
+            || !_eyeQuery.TryComp(_playerManager.LocalEntity, out var eyeComponent)
+            || eyeComponent.Eye != viewEye)
+            return PhosphorNightVisionPass.None;
+
+        var animationFraction = GetAnimationFraction(curTime);
+        var showsImage = animationFraction is >= -0.5f and < 0.5f;
+
+        if (space == PhosphorNightVisionOverlay.LightSpace)
+            return showsImage ? PhosphorNightVisionPass.Light : PhosphorNightVisionPass.None;
+
+        if (mapId != viewEye.Position.MapId && !overheadGap)
+            return PhosphorNightVisionPass.None;
+
+        if (showsImage)
+            return PhosphorNightVisionPass.Image;
+
+        return animationFraction is 1f or -1f ? PhosphorNightVisionPass.None : PhosphorNightVisionPass.Wipe;
     }
 
     private void SetPhase(PhosphorNightVisionPhase phase)

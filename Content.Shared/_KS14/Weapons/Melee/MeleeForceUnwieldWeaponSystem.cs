@@ -1,9 +1,10 @@
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Random.Helpers;
 using Content.Shared.Popups;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Wieldable;
-using Robust.Shared.Random;
+using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Weapons.Melee;
 
@@ -15,7 +16,7 @@ public sealed partial class MeleeForceUnwieldWeaponSystem : EntitySystem
 {
     [Dependency] private SharedWieldableSystem _wieldable = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private IGameTiming _gameTiming = default!;
 
     [SubscribeLocalEvent]
     private void OnAttacked(Entity<MeleeForceUnwieldWeaponComponent> ent, ref AttackedEvent args)
@@ -33,7 +34,11 @@ public sealed partial class MeleeForceUnwieldWeaponSystem : EntitySystem
                 prob = Math.Clamp(Math.Max(prob, (long)(damageSpec.DamageDict[key] * ent.Comp.UnwieldDict[key])), 0L, 100L);
         }
 
-        if (_random.NextFloat(100) > prob)
+        // Predicted: client and server must roll alike.
+        var predictedRandom = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(
+            (int)_gameTiming.CurTick.Value,
+            KsSharedRandomExtensions.GetNetId(ent.Owner, EntityManager));
+        if (predictedRandom.NextDouble() * 100 > prob)
             return;
 
         // Evil KS14 hack

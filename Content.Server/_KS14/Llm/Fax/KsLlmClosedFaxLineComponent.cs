@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Llm.Fax;
 ///     A fax machine whose line an LLM persona closed. Nothing it sends is answered any more, and once the
 ///         persona's reply has gone out it is destroyed - which is not how the persona was told it works.
 /// </summary>
-[RegisterComponent, Access(typeof(KsLlmFaxSystem), typeof(KsLlmCloseFaxLineToolEffect))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsLlmFaxSystem), typeof(KsLlmCloseFaxLineToolEffect))]
 public sealed partial class KsLlmClosedFaxLineComponent : Component
 {
     /// <summary>
@@ -19,6 +19,7 @@ public sealed partial class KsLlmClosedFaxLineComponent : Component
     ///     Set when the turn that closed the line ends. Null until then.
     /// </summary>
     [DataField]
+    [AutoPausedField]
     public TimeSpan? DestroyAt;
 
     [DataField]

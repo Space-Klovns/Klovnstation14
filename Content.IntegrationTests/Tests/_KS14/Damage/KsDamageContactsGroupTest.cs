@@ -7,6 +7,7 @@ using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameObjects;
+using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
@@ -36,6 +37,7 @@ public sealed class KsDamageContactsGroupTest : GameTest
     private readonly EntProtoId _bluntUngrouped = "KsDamageContactsGroupTestBluntUngrouped";
     private readonly EntProtoId _smallSlashWire = "KsDamageContactsGroupTestSmallSlashWire";
     private readonly EntProtoId _walker = "KsDamageContactsGroupTestWalker";
+    private readonly EntProtoId _fragileWalker = "KsDamageContactsGroupTestFragileWalker";
 
     // Wide sources, so the walker is in all of them wherever they are put; the small one it can step out of.
     [TestPrototypes]
@@ -135,12 +137,23 @@ public sealed class KsDamageContactsGroupTest : GameTest
         - MidImpassable
   - type: Damageable
   - type: Injurable
+
+- type: entity
+  parent: KsDamageContactsGroupTestWalker
+  id: KsDamageContactsGroupTestFragileWalker
+  components:
+  - type: KsDamageContactsTestEndContacts
 ";
 
     private EntityUid _walkerUid;
     private EntityCoordinates _origin;
 
-    private async Task SpawnWalkerIn(params EntProtoId[] sources)
+    private Task SpawnWalkerIn(params EntProtoId[] sources)
+    {
+        return SpawnIn(_walker, sources);
+    }
+
+    private async Task SpawnIn(EntProtoId walker, params EntProtoId[] sources)
     {
         var testMap = await Pair.CreateTestMap();
         _origin = testMap.GridCoords;
@@ -152,7 +165,7 @@ public sealed class KsDamageContactsGroupTest : GameTest
                 SSpawnAtPosition(source, _origin);
             }
 
-            _walkerUid = SSpawnAtPosition(_walker, _origin);
+            _walkerUid = SSpawnAtPosition(walker, _origin);
 
             // A body at rest falls asleep, and a sleeping body's contacts are never updated.
             var physicsComponent = SComp<PhysicsComponent>(_walkerUid);
@@ -251,5 +264,40 @@ public sealed class KsDamageContactsGroupTest : GameTest
             Assert.That(bluntAfter, Is.GreaterThan(FixedPoint2.Zero), "the piece still touched should take over");
             Assert.That(slashAfter, Is.EqualTo(slashOnLeaving), "the piece that was left should stop hurting");
         });
+    }
+
+    /// <summary>
+    ///     The first source's damage ends every contact at once, which works out the sources again in the middle of the
+    ///         damage tick. The tick still deals what it started with, and it is the last.
+    /// </summary>
+    [Test]
+    public async Task DamageThatEndsTheContactsLeavesTheTickWhole()
+    {
+        await SpawnIn(_fragileWalker, _slashWire, _bluntOther);
+        await RunSeconds(3.5f);
+
+        var (slash, blunt) = await Damage();
+        Assert.Multiple(() =>
+        {
+            Assert.That(slash, Is.EqualTo(FixedPoint2.New(1)), "the source of one group should have hurt once");
+            Assert.That(blunt, Is.EqualTo(FixedPoint2.New(1)), "the source of another group should have hurt once too");
+        });
+    }
+}
+
+/// <summary>
+///     Stops colliding on the first damage it takes, which ends its contacts while that damage is still being dealt.
+/// </summary>
+[RegisterComponent]
+public sealed partial class KsDamageContactsTestEndContactsComponent : Component;
+
+public sealed partial class KsDamageContactsTestEndContactsSystem : EntitySystem
+{
+    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+
+    [SubscribeLocalEvent]
+    private void OnDamageDealt(Entity<KsDamageContactsTestEndContactsComponent> entity, ref DamageDealtEvent args)
+    {
+        _physicsSystem.SetCanCollide(entity.Owner, false);
     }
 }

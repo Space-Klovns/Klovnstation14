@@ -1,9 +1,9 @@
+using Content.Shared._KS14.Prototypes;
 using Content.Shared._Starlight.Atmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.Markdown.Mapping;
-using Robust.Shared.Serialization.Markdown.Sequence;
 using Robust.Shared.Serialization.Markdown.Value;
 
 namespace Content.Shared._KS14.Atmos.Piping;
@@ -76,42 +76,31 @@ public sealed partial class KsPipeNodePrototypeSystem : EntitySystem
 
     private KsPipeNodeData[] ReadNodes(string prototypeId)
     {
-        if (!ProtoMan.TryGetMapping<EntityPrototype>(prototypeId, out var mapping)
-            || !mapping.TryGet<SequenceDataNode>("components", out var components))
+        if (!ProtoMan.KsTryGetRawComponent(prototypeId, "NodeContainer", out var componentMapping)
+            || !componentMapping.TryGet<MappingDataNode>("nodes", out var nodesMapping))
         {
             return [];
         }
 
         var result = new List<KsPipeNodeData>();
-        foreach (var componentNode in components.Sequence)
+        foreach (var (_, node) in nodesMapping.Children)
         {
-            if (componentNode is not MappingDataNode componentMapping
-                || !componentMapping.TryGet<ValueDataNode>("type", out var typeNode)
-                || typeNode.Value != "NodeContainer"
-                || !componentMapping.TryGet<MappingDataNode>("nodes", out var nodesMapping))
+            if (node is not MappingDataNode nodeMapping
+                || !nodeMapping.TryGet<ValueDataNode>("pipeDirection", out var directionNode)
+                || !Enum.TryParse<PipeDirection>(directionNode.Value, out var direction))
             {
                 continue;
             }
 
-            foreach (var (_, node) in nodesMapping.Children)
+            var layer = AtmosPipeLayer.Primary;
+            if (nodeMapping.TryGet<ValueDataNode>("pipeLayer", out var layerNode)
+                && Enum.TryParse<AtmosPipeLayer>(layerNode.Value, out var parsedLayer))
             {
-                if (node is not MappingDataNode nodeMapping
-                    || !nodeMapping.TryGet<ValueDataNode>("pipeDirection", out var directionNode)
-                    || !Enum.TryParse<PipeDirection>(directionNode.Value, out var direction))
-                {
-                    continue;
-                }
-
-                var layer = AtmosPipeLayer.Primary;
-                if (nodeMapping.TryGet<ValueDataNode>("pipeLayer", out var layerNode)
-                    && Enum.TryParse<AtmosPipeLayer>(layerNode.Value, out var parsedLayer))
-                {
-                    layer = parsedLayer;
-                }
-
-                var kind = nodeMapping.Tag == PlumbingNodeTag ? PipeNodeKind.Plumbing : PipeNodeKind.Atmospherics;
-                result.Add(new KsPipeNodeData(direction, layer, kind));
+                layer = parsedLayer;
             }
+
+            var kind = nodeMapping.Tag == PlumbingNodeTag ? PipeNodeKind.Plumbing : PipeNodeKind.Atmospherics;
+            result.Add(new KsPipeNodeData(direction, layer, kind));
         }
 
         return result.ToArray();

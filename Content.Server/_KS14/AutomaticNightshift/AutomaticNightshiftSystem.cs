@@ -1,4 +1,4 @@
-using Content.Server._KS14.StationEvents.Components;
+using Content.Server._KS14.StationEvents.Events;
 using Content.Server.GameTicking;
 using Content.Server.Station.Systems;
 using Content.Shared.Light.Components;
@@ -13,6 +13,7 @@ public sealed partial class AutomaticNightshiftSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private GameTicker _gameTicker = default!;
+    [Dependency] private NightshiftRule _nightshiftRule = default!;
     [Dependency] private StationSystem _stationSystem = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(15d);
@@ -50,11 +51,7 @@ public sealed partial class AutomaticNightshiftSystem : EntitySystem
             var deoffset = localTime - (autoComponent.StartTimeFraction * cycleDuration);
             autoComponent.NextAllowedStart = TimeSpan.FromSeconds(_gameTiming.CurTime.TotalSeconds - deoffset + cycleDuration); // exact time next day
 
-            var ruleUid = _gameTicker.AddGameRule(autoComponent.Proto);
-            var nightshiftComponent = Comp<NightshiftRuleComponent>(ruleUid);
-            nightshiftComponent.StationUid = stationUid;
-
-            _gameTicker.StartGameRule(ruleUid);
+            _nightshiftRule.TryStart(autoComponent.Proto, stationUid);
         }
     }
 }

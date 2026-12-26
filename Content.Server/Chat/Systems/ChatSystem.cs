@@ -616,7 +616,7 @@ public sealed partial class ChatSystem : SharedChatSystem
 
         _replay.RecordServerMessage(new ChatMessage(ChatChannel.Whisper, message, wrappedMessage, GetNetEntity(source), null, MessageRangeHideChatForReplay(range)));
 
-        var ev = new EntitySpokeEvent(source, message, channel, obfuscatedMessage, ksLanguage: ksLanguage /* KS14 */) { KsTranslationText = ksTranslationText }; // KS14: preserve text before accents
+        var ev = new EntitySpokeEvent(source, message, channel, obfuscatedMessage, ksLanguage: ksLanguage /* KS14 */) { KsTranslationText = ksTranslationText, KsRange = range /* KS14: added */ }; // KS14: preserve text before accents
         RaiseLocalEvent(source, ev, true);
         if (!hideLog && !KsHidesChatLogs(source) /* KS14 */)
             if (originalMessage == message)

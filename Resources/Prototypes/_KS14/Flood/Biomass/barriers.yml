@@ -1,0 +1,169 @@
+- type: entity
+  parent: KsBaseFloodBlockingTissue
+  id: KsFloodWall
+  name: knotted flesh wall
+  description: A dense mass of muscle and gristle, grown from floor to ceiling.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/wall.rsi
+    drawdepth: Walls
+  - type: Icon
+    sprite: _KS14/Flood/wall.rsi
+    state: wall
+  # The keys of station walls and windows, so that converted stretches stay joined to what is left of them.
+  - type: IconSmooth
+    key: walls
+    base: wall
+  - type: KsSmoothVariants
+    bases:
+    - wall
+    - wallb
+    - wallc
+    - walld
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 150
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+  - type: Occluder
+
+- type: entity
+  parent: KsFloodWall
+  id: KsFloodReinforcedWall
+  name: ribbed flesh wall
+  description: Swollen spore sacs crowd between veins that branch like those of a leaf, clasped by a rim of toothed bone. Pale dust seeps from their pores.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/reinforced_wall.rsi
+  # The veins run across tiles, so the pulse has to be in step between them.
+  - type: SyncSprite
+  - type: Icon
+    sprite: _KS14/Flood/reinforced_wall.rsi
+  # Joins only its own kind: the bone rim doesn't run on into plain flesh or a station wall.
+  - type: IconSmooth
+    key: ksFloodReinforcedWalls
+    base: wall
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+
+# Only grown out of a station window.
+- type: entity
+  parent: KsBaseFloodBlockingTissue
+  id: KsFloodWindow
+  name: glazed membrane
+  description: Tissue has crept through this pane and left it clouded, slick and webbed with veins.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/window.rsi
+    drawdepth: WallTops # Above the grille that a window leaves behind.
+  - type: Icon
+    sprite: _KS14/Flood/window.rsi
+    state: window
+  - type: IconSmooth
+    key: windows
+    base: window
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 110
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+
+- type: entity
+  parent: KsBaseFloodBlockingTissue
+  id: KsFloodMembrane
+  name: veined membrane
+  description: A thin, wet sheet of tissue stretched taut, faintly pulsing.
+  components:
+  - type: Sprite
+    sprite: _KS14/Flood/membrane.rsi
+    drawdepth: Walls
+    state: membrane
+  - type: Destructible
+    thresholds:
+    - trigger: !type:DamageTrigger
+        damage: 75
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: gib
+          params:
+            variation: 0.125
+      - !type:DoActsBehavior
+        acts:
+        - Destruction
+
+# Not a child of BaseMaterialDoor, which would let an RCD take it down.
+- type: entity
+  parent: KsBaseFloodBlockingTissue
+  id: KsFloodDoor
+  name: fleshy maw
+  description: A curtain of heavy folds that parts and closes like a mouth.
+  components:
+  - type: InteractionOutline
+  - type: Sprite
+    sprite: _KS14/Flood/door.rsi
+    drawdepth: Walls
+    layers:
+    - state: closed
+      map: ["enum.DoorVisualLayers.Base"]
+  - type: AnimationPlayer
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: "-0.49,-0.49,0.49,0.49"
+        density: 100
+        mask:
+        - FullTileMask
+        layer:
+        - AirlockLayer
+  - type: Door
+    bumpOpen: true
+    clickOpen: true
+    canCrush: false
+    closeTimeOne: 0.2
+    closeTimeTwo: 0.6
+    openTimeOne: 0.6
+    openTimeTwo: 0.2
+    openingAnimationTime: 1.2
+    closingAnimationTime: 1.2
+    openSound:
+      collection: KsFloodDoorSlosh
+      params:
+        pitch: 0.45
+        variation: 0.125
+    closeSound:
+      collection: KsFloodDoorSlosh
+      params:
+        pitch: 0.45
+        variation: 0.125
+  - type: Occluder
+  - type: BlockWeather
+  - type: KsFloodDoor

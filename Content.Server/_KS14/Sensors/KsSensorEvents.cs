@@ -39,7 +39,7 @@ public readonly record struct KsSensorDetection(
     Box2 LocalBounds,
     Vector2 LocalCenter,
     string? Name,
-    Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Intel,
+    Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Intel,
     bool Obscured = false,
     KsSensorType? TypeOverride = null,
     KsPositionQuality? QualityOverride = null,

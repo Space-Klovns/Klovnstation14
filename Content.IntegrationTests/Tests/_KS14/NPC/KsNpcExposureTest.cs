@@ -221,15 +221,23 @@ public sealed class KsNpcExposureTest : GameTest
         });
     }
 
+    public enum Claimant
+    {
+        Self,
+        Squadmate,
+        Hostile,
+    }
+
     /// <summary>
     ///     <see cref="TacticalPositionOperator.ExclusiveClaims"/>: every spot within reach lies inside one claim. A
     ///         squadmate's claim rules them all out, so no spot is found; a soft claim only marks them down, and one is.
-    ///         The searcher's own claim never rules out its own spots.
+    ///         The searcher's own claim never rules out its own spots, nor does one by the other side.
     /// </summary>
-    [TestCase(true, false, false)]
-    [TestCase(false, false, true)]
-    [TestCase(true, true, true)]
-    public async Task TestExclusiveClaimRulesOutClaimedSpots(bool exclusive, bool ownClaim, bool expectSpot)
+    [TestCase(true, Claimant.Squadmate, false)]
+    [TestCase(false, Claimant.Squadmate, true)]
+    [TestCase(true, Claimant.Self, true)]
+    [TestCase(true, Claimant.Hostile, true)]
+    public async Task TestExclusiveClaimRulesOutClaimedSpots(bool exclusive, Claimant claimant, bool expectSpot)
     {
         var (entManager, gridUid, walkerUid) = await SetUpWall();
         var tacticalPositionOperator = new TacticalPositionOperator
@@ -249,7 +257,9 @@ public sealed class KsNpcExposureTest : GameTest
             entManager.EntitySysManager.DependencyCollection.InjectDependencies(tacticalPositionOperator, oneOff: true);
 
             var walkerCoordinates = entManager.GetComponent<TransformComponent>(walkerUid).Coordinates;
-            var claimantUid = ownClaim ? walkerUid : SpawnAt(entManager, SyndicateMob, gridUid, 6, 6);
+            var claimantUid = claimant == Claimant.Self
+                ? walkerUid
+                : SpawnAt(entManager, claimant == Claimant.Hostile ? NanoTrasenMob : SyndicateMob, gridUid, 6, 6);
             entManager.System<NpcTacticalPositionClaimSystem>().Claim(claimantUid, walkerCoordinates, System.TimeSpan.FromSeconds(30), clearanceRadius: 3f);
 
             var blackboard = new NPCBlackboard();
@@ -267,7 +277,7 @@ public sealed class KsNpcExposureTest : GameTest
         Assert.That(planTask.IsCompletedSuccessfully, "the position search never finished");
         var (valid, _) = await planTask;
         Assert.That(valid, Is.EqualTo(expectSpot), expectSpot
-            ? "a spot should be found: only marked down, or claimed by the searcher itself"
+            ? "a spot should be found: only marked down, or claimed by the searcher itself or a hostile"
             : "every spot in reach is inside a squadmate's exclusive claim, so none should be found");
     }
 

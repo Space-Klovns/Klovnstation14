@@ -47,7 +47,7 @@ public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
         }
     }
 
-    private void SetMode(Entity<KsPlumbingIvPumpComponent> entity, KsPlumbingIvPumpMode newMode, EntityUid userUid)
+    private void SetMode(Entity<KsPlumbingIvPumpComponent> entity, KsPlumbingIvPumpMode newMode)
     {
         if (entity.Comp.Mode == newMode)
             return;
@@ -55,10 +55,10 @@ public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
         switch (newMode)
         {
             case KsPlumbingIvPumpMode.Injecting:
-                _popupSystem.PopupPredicted(KsPopupMessage.Create("ks-plumbing-ivpump-setto-injecting"), entity.Owner, userUid, type: PopupType.Small);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-plumbing-ivpump-setto-injecting"), entity.Owner, type: PopupType.Small);
                 break;
             case KsPlumbingIvPumpMode.Drawing:
-                _popupSystem.PopupPredicted(KsPopupMessage.Create("ks-plumbing-ivpump-setto-drawing"), entity.Owner, userUid, type: PopupType.Small);
+                _popupSystem.PopupEntity(KsPopupMessage.Create("ks-plumbing-ivpump-setto-drawing"), entity.Owner, type: PopupType.Small);
                 break;
             default:
                 throw new InvalidOperationException("Invalid mode for IV pump: " + newMode.ToString());
@@ -100,10 +100,10 @@ public abstract partial class KsSharedPlumbingIvPumpSystem : EntitySystem
         switch (entity.Comp.Mode)
         {
             case KsPlumbingIvPumpMode.Injecting:
-                SetMode(entity, KsPlumbingIvPumpMode.Drawing, args.User);
+                SetMode(entity, KsPlumbingIvPumpMode.Drawing);
                 break;
             case KsPlumbingIvPumpMode.Drawing:
-                SetMode(entity, KsPlumbingIvPumpMode.Injecting, args.User);
+                SetMode(entity, KsPlumbingIvPumpMode.Injecting);
                 break;
             default:
                 return;

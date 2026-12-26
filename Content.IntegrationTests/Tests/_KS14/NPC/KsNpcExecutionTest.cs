@@ -2,11 +2,14 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Execution;
 using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Execution;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
+using Content.Shared._KS14.Execution;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Execution;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -121,6 +124,36 @@ public sealed class KsNpcExecutionTest : GameTest
     }
 
     /// <summary>
+    ///     A do-after refused at once, here for want of hands, leaves nobody marked as executing.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TestRefusedDoAfterLeavesNoExecution(bool melee)
+    {
+        var (entManager, npcUid, victimUid, gunUid) = await SetUp();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            entManager.RemoveComponent<HandsComponent>(npcUid);
+            var executionSystem = entManager.System<SharedExecutionSystem>();
+            Assert.That(executionSystem.CanBeExecuted(victimUid, npcUid), "only the do-after should be refused");
+
+            if (melee)
+            {
+                var knifeUid = entManager.SpawnEntity(Knife, entManager.GetComponent<TransformComponent>(npcUid).Coordinates);
+                var executionComponent = entManager.GetComponent<ExecutionComponent>(knifeUid);
+                executionSystem.TryStartExecutionDoAfter(knifeUid, victimUid, npcUid, executionComponent);
+            }
+            else
+            {
+                entManager.System<SharedGunExecutionSystem>().TryStartGunExecutionDoafter(gunUid, victimUid, npcUid, 1f);
+            }
+
+            Assert.That(entManager.HasComponent<KsActiveExecutionComponent>(npcUid), Is.False);
+        });
+    }
+
+    /// <summary>
     ///     With something carried: it comes out for the job, and it goes back, with the weapon in hand again.
     /// </summary>
     [Test]
@@ -216,7 +249,7 @@ public sealed class KsNpcExecutionTest : GameTest
             blackboard.SetValue(executeOperator.TargetKey, victimUid);
             blackboard.SetValue(executeOperator.WeaponKey, gunUid);
 
-            Assert.That(executionSystem.AwaitsExecution(victimUid), "it should await its execution to begin with");
+            Assert.That(executionSystem.AwaitsExecution(npcUid, victimUid), "it should await its execution to begin with");
 
             executeOperator.Startup(blackboard);
             Assert.That(executeOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Continuing), "it should be waiting on the execution");
@@ -233,8 +266,8 @@ public sealed class KsNpcExecutionTest : GameTest
             Assert.That(executeOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "the victim is still alive");
             executeOperator.TaskShutdown(blackboard, HTNOperatorStatus.Failed);
 
-            Assert.That(executionSystem.IsRefused(victimUid), "one cancelled execution should be enough");
-            Assert.That(executionSystem.AwaitsExecution(victimUid), Is.False, "and the victim is one to shoot, not walk up to");
+            Assert.That(executionSystem.IsRefused(npcUid, victimUid), "one cancelled execution should be enough");
+            Assert.That(executionSystem.AwaitsExecution(npcUid, victimUid), Is.False, "and the victim is one to shoot, not walk up to");
         });
     }
 
@@ -278,7 +311,7 @@ public sealed class KsNpcExecutionTest : GameTest
             if (!completes)
                 Assert.That(executeOperator.Update(blackboard, 0f), Is.EqualTo(HTNOperatorStatus.Failed), "the victim is still alive");
 
-            Assert.That(executionSystem.IsRefused(victimUid), Is.False);
+            Assert.That(executionSystem.IsRefused(npcUid, victimUid), Is.False);
 
             if (completes)
             {
@@ -289,6 +322,157 @@ public sealed class KsNpcExecutionTest : GameTest
             executeOperator.TaskShutdown(blackboard, HTNOperatorStatus.Finished);
         });
     }
+
+    /// <summary>
+    ///     A cancelled execution is given up on by the squad of the NPC that tried, and by nobody else.
+    /// </summary>
+    [Test]
+    public async Task TestRefusalBelongsToTheSquadThatTried()
+    {
+        var setup = await SetUpSquads();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            setup.ExecutionSystem.NoteRefused(setup.FirstUid, setup.VictimUid);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(setup.ExecutionSystem.IsRefused(setup.FirstSquadmateUid, setup.VictimUid), "its squadmate gives up with it");
+                Assert.That(setup.ExecutionSystem.AwaitsExecution(setup.FirstUid, setup.VictimUid), Is.False);
+                Assert.That(setup.ExecutionSystem.AwaitsExecution(setup.SecondUid, setup.VictimUid), "another squad still tries");
+                Assert.That(setup.ExecutionSystem.AwaitsExecution(setup.LonerUid, setup.VictimUid), "and so does an NPC on its own");
+            });
+        });
+    }
+
+    /// <summary>
+    ///     What an NPC gave up on by itself, it has still given up on in a squad, though the squad has not.
+    /// </summary>
+    [Test]
+    public async Task TestRefusalStaysWithAnNpcThatJoinsASquad()
+    {
+        var setup = await SetUpSquads();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            setup.ExecutionSystem.NoteRefused(setup.LonerUid, setup.VictimUid);
+            SEntMan.EnsureComponent<NpcSquadMemberComponent>(setup.LonerUid);
+        });
+        await Pair.RunSeconds(2);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<NpcSquadSystem>().GetSquadOrSelf(setup.LonerUid), Is.Not.EqualTo(setup.LonerUid), "it should have a squad by now");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(setup.ExecutionSystem.IsRefused(setup.LonerUid, setup.VictimUid));
+                Assert.That(setup.ExecutionSystem.IsRefused(setup.SecondUid, setup.VictimUid), Is.False);
+            });
+        });
+    }
+
+    /// <summary>
+    ///     Nothing is kept once everyone who gave up is gone, squads and lone NPCs alike.
+    /// </summary>
+    [Test]
+    public async Task TestRefusalGoesWithItsLastHolder()
+    {
+        var setup = await SetUpSquads();
+        var squadSystem = SEntMan.System<NpcSquadSystem>();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            SEntMan.EnsureComponent<NpcExecutionerComponent>(setup.LonerUid);
+            setup.ExecutionSystem.NoteRefused(setup.FirstUid, setup.VictimUid);
+            setup.ExecutionSystem.NoteRefused(setup.SecondUid, setup.VictimUid);
+            setup.ExecutionSystem.NoteRefused(setup.LonerUid, setup.VictimUid);
+
+            SEntMan.DeleteEntity(squadSystem.GetSquadOrSelf(setup.FirstUid));
+            SEntMan.DeleteEntity(setup.LonerUid);
+        });
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(setup.ExecutionSystem.IsRefused(setup.SecondUid, setup.VictimUid), "one squad still holds it");
+
+            SEntMan.DeleteEntity(squadSystem.GetSquadOrSelf(setup.SecondUid));
+        });
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<NpcExecutionRefusedComponent>(setup.VictimUid), Is.False, "and then nobody does"));
+    }
+
+    /// <summary>
+    ///     Nor once the victim is past refusing: up again, or dead.
+    /// </summary>
+    [TestCase(MobState.Alive)]
+    [TestCase(MobState.Dead)]
+    public async Task TestRefusalIsForgottenWithTheVictimsState(MobState newState)
+    {
+        var (entManager, npcUid, victimUid, _) = await SetUp();
+
+        await Pair.Server.WaitPost(() =>
+        {
+            entManager.System<NpcExecutionSystem>().NoteRefused(npcUid, victimUid);
+            entManager.System<MobStateSystem>().ChangeMobState(victimUid, newState);
+        });
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(entManager.HasComponent<NpcExecutionRefusedComponent>(victimUid), Is.False));
+    }
+
+    /// <summary>
+    ///     Two squads of two, on opposite sides so that they stay apart, an NPC on its own and a victim that is down.
+    /// </summary>
+    private async Task<SquadSetup> SetUpSquads()
+    {
+        var server = Pair.Server;
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+        SquadSetup setup = default!;
+
+        await server.WaitPost(() =>
+        {
+            var gridUid = MakeGrid(SEntMan, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
+            setup = new SquadSetup(
+                SEntMan.System<NpcExecutionSystem>(),
+                SpawnAt(SEntMan, SyndicateMob, gridUid, -4, 0),
+                SpawnAt(SEntMan, SyndicateMob, gridUid, -3, 0),
+                SpawnAt(SEntMan, NanoTrasenMob, gridUid, 4, 0),
+                SpawnAt(SEntMan, NanoTrasenMob, gridUid, 3, 0),
+                SpawnAt(SEntMan, LonerMob, gridUid, -4, 1),
+                SpawnAt(SEntMan, Victim, gridUid, 0, 4));
+            SEntMan.System<MobStateSystem>().ChangeMobState(setup.VictimUid, MobState.Critical);
+        });
+        await Pair.RunSeconds(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var squadSystem = SEntMan.System<NpcSquadSystem>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(squadSystem.GetSquadOrSelf(setup.FirstSquadmateUid), Is.EqualTo(squadSystem.GetSquadOrSelf(setup.FirstUid)));
+                Assert.That(squadSystem.GetSquadOrSelf(setup.SecondUid), Is.Not.EqualTo(squadSystem.GetSquadOrSelf(setup.FirstUid)));
+                Assert.That(squadSystem.GetSquadOrSelf(setup.FirstUid), Is.Not.EqualTo(setup.FirstUid), "the first should be in a squad");
+                Assert.That(squadSystem.GetSquadOrSelf(setup.SecondUid), Is.Not.EqualTo(setup.SecondUid), "the second should be in a squad");
+            });
+        });
+
+        return setup;
+    }
+
+    private sealed record SquadSetup(
+        NpcExecutionSystem ExecutionSystem,
+        EntityUid FirstUid,
+        EntityUid FirstSquadmateUid,
+        EntityUid SecondUid,
+        EntityUid SecondSquadmateUid,
+        EntityUid LonerUid,
+        EntityUid VictimUid);
 
     private async Task RunUntilDone(NpcExecutionSystem executionSystem, EntityUid npcUid)
     {

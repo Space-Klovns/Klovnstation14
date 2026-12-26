@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Weapons.Ranged;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -78,7 +79,10 @@ public sealed class KsNpcSquadFightTest : GameTest
     maxIntensity: 10
 ";
 
-    private sealed record Scene(IEntityManager EntManager, NpcSquadTacticsSystem TacticsSystem, EntityUid GridUid, List<EntityUid> Members, EntityUid HostileUid);
+    private sealed record Scene(IEntityManager EntManager, NpcSquadTacticsSystem TacticsSystem, EntityUid GridUid, List<EntityUid> Members, EntityUid HostileUid)
+    {
+        public NpcSquadOrderSystem OrderSystem => EntManager.System<NpcSquadOrderSystem>();
+    }
 
     /// <summary>
     ///     A hostile that was shooting and has gone quiet: all but one go in close, each from its own side, and the moment it
@@ -415,7 +419,7 @@ public sealed class KsNpcSquadFightTest : GameTest
         var orders = new List<(EntityUid, NpcOrder)>();
         foreach (var memberUid in scene.Members)
         {
-            if (scene.TacticsSystem.TryGetOrder(memberUid, out var order) && order.Kind == kind)
+            if (scene.OrderSystem.TryGetOrder(memberUid, out var order) && order.Kind == kind)
                 orders.Add((memberUid, order));
         }
 

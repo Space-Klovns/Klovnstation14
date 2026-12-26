@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server.NPC;
 using Content.Shared._KS14.NPC;
@@ -17,7 +18,7 @@ namespace Content.Server._KS14.NPC.HTN.Preconditions.Orders;
 /// </example>
 public sealed partial class HasOrderPrecondition : KsInvertiblePrecondition
 {
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
 
     [DataField] public List<NpcOrderKind> Kinds = new();
 
@@ -39,7 +40,7 @@ public sealed partial class HasOrderPrecondition : KsInvertiblePrecondition
 
     protected override bool IsMetRaw(NPCBlackboard blackboard)
     {
-        if (!_npcSquadTacticsSystem.TryGetOrder(blackboard.GetOwner(), out var order) ||
+        if (!_npcSquadOrderSystem.TryGetOrder(blackboard.GetOwner(), out var order) ||
             Kinds.Count > 0 && !Kinds.Contains(order.Kind) ||
             ExceptKinds.Contains(order.Kind) ||
             OverCombat is { } overCombat && order.OverCombat != overCombat)

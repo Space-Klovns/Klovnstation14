@@ -129,7 +129,9 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
         executionComponent.VictimUid = victim;
         Dirty(attacker, executionComponent);
 
-        _doAfter.TryStartDoAfter(doAfter);
+        // Added first, as an instant do-after ends inside the call. A refused one never ends, so take it back here.
+        if (!_doAfter.TryStartDoAfter(doAfter))
+            RemComp<KsActiveExecutionComponent>(attacker);
     }
 
     [SubscribeLocalEvent]

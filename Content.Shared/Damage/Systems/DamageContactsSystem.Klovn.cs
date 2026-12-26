@@ -19,10 +19,15 @@ public sealed partial class DamageContactsSystem
     [Dependency] private EntityQuery<DamagedByContactComponent> _ksDamagedQuery = default!;
 
     /// <summary>
-    ///     The sources being worked on right now: what a refresh is putting together, or a copy of what a damage tick is
-    ///         going through, as damage can end a contact and so change the list it came from.
+    ///     The sources a refresh is putting together.
     /// </summary>
     private readonly List<EntityUid> _ksSources = new();
+
+    /// <summary>
+    ///     A copy of the sources a damage tick is going through. Damage can end a contact, which refreshes the sources
+    ///         there and then, so this is neither the list the copy came from nor the one a refresh works in.
+    /// </summary>
+    private readonly List<EntityUid> _ksTickSources = new();
 
     private readonly HashSet<string> _ksClaimedGroups = new();
 
@@ -152,10 +157,10 @@ public sealed partial class DamageContactsSystem
     {
         var moving = KsIsMoving(entity.Owner);
         _ksDealt.Clear();
-        _ksSources.Clear();
-        _ksSources.AddRange(entity.Comp.Sources);
+        _ksTickSources.Clear();
+        _ksTickSources.AddRange(entity.Comp.Sources);
 
-        foreach (var sourceUid in _ksSources)
+        foreach (var sourceUid in _ksTickSources)
         {
             // Gone, or on a client not in view: the server's state settles what it did.
             if (!_damageQuery.TryComp(sourceUid, out var sourceComponent) || !KsHurtsNow(sourceComponent, moving))

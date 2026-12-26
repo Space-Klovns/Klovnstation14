@@ -1,0 +1,80 @@
+- type: htnCompound
+  id: KsFloodOrderedTargetAttack
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: OrderedTargets
+    - !type:HTNCompoundTask
+      task: MeleeAttackOrderedTargetCompound
+
+# Unlike MoveToCoordinatesCompound, keeps the destination until it is reached, so that a form that has to leave a blast or
+# ready a weapon on the way still goes there afterwards.
+- type: htnCompound
+  id: KsFloodRally
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: FollowTarget
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+    - !type:HTNPrimitiveTask
+      operator: !type:SetNullOperator
+        key: FollowTarget
+
+# Stays where a rally order gathered. Ranked below fighting, so that a form can leave to fight back and then return.
+- type: htnCompound
+  id: KsFloodHold
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodHoldCoordinates
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: KsFloodHoldCoordinates
+        rangeKey: MeleeRange
+
+# For an ordered target out of sight: go to where it was ordered or last seen. Once there, the form carries on as usual
+# until it shows.
+- type: htnCompound
+  id: KsFloodOrderedApproach
+  branches:
+  - preconditions:
+    - !type:CoordinatesNotInRangePrecondition
+      targetKey: KsFloodOrderedCoordinates
+      rangeKey: MeleeRange
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodOrderedCoordinates
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+
+- type: htnCompound
+  id: KsFloodOrderedAttack
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodRally
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedTargetAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedApproach

@@ -104,7 +104,8 @@ public sealed partial class GasTileFireOverlay : Overlay
             _shader,
             overlayQuery,
             xformQuery,
-            _xformSys);
+            _xformSys,
+            _entManager.System<GasTileOverlaySystem>() /* KS14: added */);
 
         var mapUid = _mapSystem.GetMapOrInvalid(args.MapId);
 
@@ -121,7 +122,7 @@ public sealed partial class GasTileFireOverlay : Overlay
                     ShaderInstance shader,
                     EntityQuery<GasTileOverlayComponent> overlayQuery,
                     EntityQuery<TransformComponent> xformQuery,
-                    SharedTransformSystem xformSys) state) =>
+                    SharedTransformSystem xformSys, GasTileOverlaySystem ksFadeSystem /* KS14: added */) state) =>
             {
                 if (!state.overlayQuery.TryGetComponent(uid, out var comp) ||
                     !state.xformQuery.TryGetComponent(uid, out var gridXform))
@@ -145,6 +146,14 @@ public sealed partial class GasTileFireOverlay : Overlay
                 state.drawHandle.UseShader(state.shader);
                 foreach (var chunk in comp.Chunks.Values)
                 {
+                    // KS14 start: chunks mid-blend are drawn separately
+                    if (state.ksFadeSystem.KsGetFade(chunk) is { } ksFade)
+                    {
+                        KsDrawFadingChunk(state.drawHandle, chunk, ksFade, localBounds, state.frames, state.frameCounter);
+                        continue;
+                    }
+                    // KS14 end
+
                     var enumerator = new GasChunkEnumerator(chunk);
 
                     while (enumerator.MoveNext(out var gas))

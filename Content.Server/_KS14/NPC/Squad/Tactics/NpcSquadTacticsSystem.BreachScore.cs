@@ -41,7 +41,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         recent hole nearby and for a spot to set the charge off from that a known hostile can see. Ties keep the walk's
     ///         order.
     /// </summary>
-    private void OrderByBreachScore(NpcSquadPlan plan, Entity<MapGridComponent> grid, NpcSquadTacticsSettings settings)
+    private void OrderByBreachScore(NpcSquadGroup group, NpcSquadPlan plan, Entity<MapGridComponent> grid, NpcSquadTacticsSettings settings)
     {
         if (_wallCandidates.Count < 2)
             return;
@@ -52,7 +52,7 @@ public sealed partial class NpcSquadTacticsSystem
             : null;
 
         GatherOpenings(hunt, grid);
-        GatherWatchers(plan, grid);
+        GatherWatchers(group, plan, grid);
 
         var now = _gameTiming.CurTime;
         TryComp<NpcBreachMemoryComponent>(grid.Owner, out var memoryComponent);
@@ -133,7 +133,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Where hostiles are believed to be, from everything the members know of, and where the hunt thinks its own one went.
     /// </summary>
-    private void GatherWatchers(NpcSquadPlan plan, Entity<MapGridComponent> grid)
+    private void GatherWatchers(NpcSquadGroup group, NpcSquadPlan plan, Entity<MapGridComponent> grid)
     {
         _breachWatchers.Clear();
 
@@ -142,7 +142,7 @@ public sealed partial class NpcSquadTacticsSystem
             _breachWatchers.Add(_transformSystem.ToMapCoordinates(hunt.PredictedCoordinates));
 
         _breachContacts.Clear();
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
             _npcPerceptionSystem.GetContacts(memberUid, AnyContactState, reactedOnly: false, _breachContacts);
 
         foreach (var contactUid in _breachContacts)
@@ -150,7 +150,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (hunt.TargetUid == contactUid)
                 continue;
 
-            foreach (var memberUid in _members)
+            foreach (var memberUid in group.Members)
             {
                 if (!_npcPerceptionSystem.TryGetContact(memberUid, contactUid, out var contact) ||
                     _transformSystem.GetGrid(contact.LastKnownCoordinates) != grid.Owner)

@@ -1,6 +1,6 @@
-using Content.Shared.Movement.Components;
 using Content.Server.Movement.Components;
 using Content.Server.Movement.Systems;
+using Content.Shared._KS14.Projectiles;
 using Content.Shared._KS14.RayCollision;
 using Content.Shared._Trauma.Projectiles;
 using Content.Shared.Projectiles;
@@ -13,9 +13,9 @@ using Robust.Shared.Physics.Collision.Shapes;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Dynamics;
 using Robust.Shared.Physics.Events;
+using Robust.Server.GameObjects;
 using Robust.Server.Player;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Spawners;
 using Robust.Shared.Timing;
 using System.Numerics;
 
@@ -44,6 +44,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private FixtureSystem _fixtures = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private TriggerSystem _triggerSystem = default!;
+    [Dependency] private VisibilitySystem _visibilitySystem = default!;
     [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
 
     [Dependency] private EntityQuery<LagCompensationComponent> _lagCompensationQuery = default;
@@ -51,20 +52,14 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default;
     [Dependency] private EntityQuery<LagCompensationGhostComponent> _ghostQuery = default;
+    [Dependency] private EntityQuery<EmbeddableProjectileComponent> _embeddableQuery = default;
 
-    private const string GhostFixtureId = "lag-compensation-ghost";
-
-    // Generous upper bound on mob hitbox radii, padding the broadphase lookup so a target whose center sits
-    // just past the max dodge distance isn't missed even though its hitbox still overlaps that point.
-    public const float MaxHitboxRadius = 2.5f;
-
-    // The least the search assumes a mob could have moved per second of the lag window: base sprint speed (see
-    //      MovementSpeedModifierComponent.DefaultBaseSprintSpeed). Not lower even when every mob is slow now, since a mob
-    //      slowed by the hit that's being compensated for was still moving at full speed during the window.
-    private const float MinCompensationSpeed = MovementSpeedModifierComponent.DefaultBaseSprintSpeed;
-
-    // Safety net in case a ghost is somehow never resolved by a collision or projectile cleanup.
-    private const float GhostLifetime = 7f;
+    /// <summary>
+    /// Used in place of the shooter's ping, when set: for integration tests, whose channels report a ping of zero, to
+    /// take a real shot through the whole path.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan? LagDurationOverride;
 
     public override void Initialize()
     {
@@ -86,6 +81,9 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         var projectileUid = args.Projectile;
         var shooterUid = args.User;
 
+        // The lag of whoever shot it before (an arrow is shot again and again) is not this shot's.
+        RemComp<LagCompensatingProjectileComponent>(projectileUid);
+
         // A mech shoots as itself, and is piloted by the player whose shot it is.
         if (_gunSystem.KsGetPredictingUser(shooterUid) is not { } predictingUid ||
             !_lagCompensationQuery.HasComp(predictingUid))
@@ -105,7 +103,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         // out at or below zero for ordinary connections, which silently disabled compensation entirely.
         // Ping is the same (server-trusted, if coarse) estimate LagCompensationSystem's own melee/hitscan
         // rewind already relies on for exactly this reason.
-        var lagDuration = TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
+        var lagDuration = LagDurationOverride ?? TimeSpan.FromMilliseconds(shooterSession.Ping * 1.5); // Use 1.5 due to the trip buffer.
         if (lagDuration > LagCompensationSystem.BufferTime)
             lagDuration = LagCompensationSystem.BufferTime;
 
@@ -138,6 +136,8 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         if (projectileOrigin.MapId == MapId.Nullspace)
             return;
 
+        EnsureComp<LagCompensatingProjectileComponent>(projectileUid).LagDuration = lagDuration;
+
         // How far the target could plausibly have moved during the lag window - not how far the projectile
         // could have flown, since that's what actually determines how far a dodge could have carried them.
         var maxDodgeDistance = Math.Min(projectileSpeed, GetMaxCompensationSpeed(projectileOrigin.MapId, shooterUid)) * lagSeconds;
@@ -157,204 +157,6 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         {
             UpdateGhostPosition((ghostUid, ghostComponent), ghostTransformComponent, currentTime);
         }
-    }
-
-    /// <summary>
-    /// Re-rewinds a live ghost to stay <see cref="LagCompensationGhostComponent.LagDuration"/> behind its
-    /// real target's recorded position, instead of leaving it frozen at its spawn-time snapshot. Keeps the
-    /// ghost accurate across the projectile's whole flight, however long that takes.
-    /// </summary>
-    private void UpdateGhostPosition(Entity<LagCompensationGhostComponent> ghost, TransformComponent ghostTransformComponent, TimeSpan currentTime)
-    {
-        var targetUid = ghost.Comp.Target;
-
-        if (TerminatingOrDeleted(targetUid) ||
-            !_lagCompensationQuery.TryComp(targetUid, out var targetLagCompensationComponent) ||
-            !_xformQuery.TryComp(targetUid, out var targetTransformComponent))
-        {
-            RemoveGhost(ghost.Comp.Projectile, ghost);
-            return;
-        }
-
-        var rewoundTime = currentTime - ghost.Comp.LagDuration;
-        var rewoundCoordinates = GetCompensatedCoordinates((targetUid, targetLagCompensationComponent, targetTransformComponent), rewoundTime);
-        var rewoundMapCoordinates = _transform.ToMapCoordinates(rewoundCoordinates);
-
-        // Target hopped maps since the ghost was spawned - leave the ghost where it last validly was rather
-        // than snapping it across maps into whatever entity happens to occupy those coordinates there.
-        if (rewoundMapCoordinates.MapId != ghostTransformComponent.MapID)
-            return;
-
-        _transform.SetCoordinates(ghost.Owner, ghostTransformComponent, rewoundCoordinates);
-    }
-
-    /// <summary>
-    /// Spawns a rewound ghost for every <see cref="LagCompensationComponent"/> entity near the projectile's
-    /// whole flight path - not just its muzzle point - that could plausibly have been dodging this shot, and
-    /// registers each with the projectile so it's cleaned up once the shot resolves.
-    /// </summary>
-    private void SpawnCompensationGhosts(
-        EntityUid projectileUid,
-        EntityUid shooterUid,
-        MapCoordinates projectileOrigin,
-        Vector2 projectileDirection,
-        float projectileSpeed,
-        float maxDodgeDistance,
-        TimeSpan lagDuration)
-    {
-        // Ghosts never outlive GhostLifetime, so a candidate further down the trajectory than the projectile
-        // could travel in that time isn't worth spawning one for - its ghost would time out before the
-        // projectile could ever reach it.
-        var maxTravelDistance = projectileSpeed * GhostLifetime;
-        var halfWidth = maxDodgeDistance + MaxHitboxRadius;
-
-        // A rectangle hugging the projectile's entire flight path rather than a circle around its muzzle -
-        // a dodging target could plausibly be anywhere near the trajectory line, not only near where the gun
-        // was fired from. Box2Rotated rotates its Box's corners *around* Origin, so the box itself has to be
-        // built in world space starting at the muzzle, not at local (0,0) - otherwise the whole rectangle
-        // rotates into empty space nowhere near the projectile. Straight down the trajectory (+X after
-        // rotation) starts exactly at the muzzle, so nothing behind the shooter is ever included.
-        var muzzlePosition = projectileOrigin.Position;
-        var localBounds = new Box2(
-            muzzlePosition.X,
-            muzzlePosition.Y - halfWidth,
-            muzzlePosition.X + maxTravelDistance,
-            muzzlePosition.Y + halfWidth);
-        var searchBounds = new Box2Rotated(localBounds, projectileDirection.ToAngle(), muzzlePosition);
-
-        // Dynamic/Static cover every mob hitbox; Sundries (non-collidable bodies), Sensors (non-hard
-        // fixtures), and Contained (recursing into container contents) are all irrelevant for a hard mob
-        // hitbox and just add search cost. Approximate skips the tighter per-fixture polygon check in favour
-        // of broadphase AABBs, which is fine here since every downstream check re-validates precisely anyway.
-        const LookupFlags candidateFlags = LookupFlags.Dynamic | LookupFlags.Static | LookupFlags.Approximate;
-
-        var candidates = new HashSet<Entity<LagCompensationComponent>>();
-        _lookup.GetEntitiesIntersecting(projectileOrigin.MapId, searchBounds, candidates, candidateFlags);
-
-        var sentTime = _timing.CurTime - lagDuration;
-
-        foreach (var candidate in candidates)
-        {
-            var targetUid = candidate.Owner;
-
-            if (targetUid == shooterUid || targetUid == projectileUid)
-                continue;
-
-            if (!_xformQuery.TryComp(targetUid, out var targetTransformComponent) || targetTransformComponent.MapID != projectileOrigin.MapId)
-                continue;
-
-            if (!_fixturesQuery.TryComp(targetUid, out var targetFixturesComponent) ||
-                FindHardFixture(targetFixturesComponent) is not { } targetFixture ||
-                targetFixture.Shape is not PhysShapeCircle targetShape)
-            {
-                // Every mob hitbox in this game is a circle; skip anything unexpected rather than guess a shape.
-                continue;
-            }
-
-            var rewoundCoordinates = GetCompensatedCoordinates((targetUid, candidate.Comp, targetTransformComponent), sentTime);
-            var rewoundMapCoordinates = _transform.ToMapCoordinates(rewoundCoordinates);
-
-            if (rewoundMapCoordinates.MapId != projectileOrigin.MapId)
-                continue;
-
-            SpawnGhost(projectileUid, targetUid, targetFixture, targetShape, rewoundCoordinates, lagDuration);
-        }
-    }
-
-    /// <summary>
-    /// The fastest any compensated mob on <paramref name="mapId"/>, other than the shooter, can currently move, and at
-    /// least <see cref="MinCompensationSpeed"/>: the furthest a target can have got from where the shooter saw it, per
-    /// second of lag. Bounds the search for targets, so a mob sped up past base sprint speed is still found.
-    /// </summary>
-    public float GetMaxCompensationSpeed(MapId mapId, EntityUid shooterUid)
-    {
-        RefreshMapSpeeds();
-
-        if (!_mapSpeeds.TryGetValue(mapId, out var mapSpeeds))
-            return MinCompensationSpeed;
-
-        // The shooter is left out, so if it is the fastest, the next fastest counts
-        var maxSpeed = mapSpeeds.FastestUid == shooterUid ? mapSpeeds.SecondSpeed : mapSpeeds.FastestSpeed;
-        return MathF.Max(MinCompensationSpeed, maxSpeed);
-    }
-
-    /// <summary>
-    ///     The two fastest compensated mobs on each map, found once per tick rather than once per projectile: a burst of
-    ///         fire or a room full of shooters would otherwise go over every mob for every shot.
-    /// </summary>
-    private readonly Dictionary<MapId, MapSpeeds> _mapSpeeds = new();
-
-    private GameTick _mapSpeedsTick = GameTick.Zero;
-
-    private record struct MapSpeeds(EntityUid FastestUid, float FastestSpeed, float SecondSpeed);
-
-    private void RefreshMapSpeeds()
-    {
-        if (_mapSpeedsTick == _timing.CurTick)
-            return;
-
-        _mapSpeedsTick = _timing.CurTick;
-        _mapSpeeds.Clear();
-
-        var enumerator = EntityQueryEnumerator<LagCompensationComponent, MovementSpeedModifierComponent, TransformComponent>();
-        while (enumerator.MoveNext(out var uid, out _, out var speedModifierComponent, out var transformComponent))
-        {
-            var speed = MathF.Max(speedModifierComponent.CurrentSprintSpeed, speedModifierComponent.CurrentWalkSpeed);
-            var mapSpeeds = _mapSpeeds.GetValueOrDefault(transformComponent.MapID);
-
-            if (speed > mapSpeeds.FastestSpeed)
-                mapSpeeds = new MapSpeeds(uid, speed, mapSpeeds.FastestSpeed);
-            else if (speed > mapSpeeds.SecondSpeed)
-                mapSpeeds.SecondSpeed = speed;
-
-            _mapSpeeds[transformComponent.MapID] = mapSpeeds;
-        }
-    }
-
-    /// <summary>
-    /// Spawns an invisible physics proxy at <paramref name="coordinates"/> carrying a copy of
-    /// <paramref name="targetShape"/>, and ties it to <paramref name="projectileUid"/>. Kept in sync with
-    /// its real target every tick afterward by <see cref="UpdateGhostPosition"/> - this is just its initial
-    /// position.
-    /// </summary>
-    private void SpawnGhost(EntityUid projectileUid, EntityUid targetUid, Fixture targetFixture, PhysShapeCircle targetShape, EntityCoordinates coordinates, TimeSpan lagDuration)
-    {
-        var ghostUid = Spawn(null, coordinates);
-
-        var ghostTransformComponent = Transform(ghostUid);
-        ghostTransformComponent.GridTraversal = false;
-
-        var ghostPhysicsComponent = AddComp<PhysicsComponent>(ghostUid);
-        var ghostFixturesComponent = EnsureComp<FixturesComponent>(ghostUid);
-
-        // Not hard: a physical push-apart response is meaningless for a body that's deleted the instant it's
-        // touched, and PredictedProjectileSystem's own OnStartCollide only processes hard fixtures - keeping
-        // this soft means that generic handler leaves the ghost alone and OnGhostStartCollide is the only
-        // thing that ever reacts to it.
-        var ghostShape = new PhysShapeCircle(targetShape.Radius, targetShape.Position);
-        _fixtures.TryCreateFixture(
-            ghostUid,
-            ghostShape,
-            GhostFixtureId,
-            hard: false,
-            collisionLayer: targetFixture.CollisionLayer,
-            collisionMask: targetFixture.CollisionMask,
-            manager: ghostFixturesComponent,
-            body: ghostPhysicsComponent);
-
-        _physics.WakeBody(ghostUid, body: ghostPhysicsComponent);
-
-        var ghostComponent = AddComp<LagCompensationGhostComponent>(ghostUid);
-        ghostComponent.Projectile = projectileUid;
-        ghostComponent.Target = targetUid;
-        ghostComponent.LagDuration = lagDuration;
-
-        var despawnComponent = EnsureComp<TimedDespawnComponent>(ghostUid);
-        despawnComponent.Lifetime = GhostLifetime;
-
-        var projectileComponent = EnsureComp<LagCompensatingProjectileComponent>(projectileUid);
-        projectileComponent.Ghosts.Add(ghostUid);
-        projectileComponent.IgnoredRealTargets.Add(targetUid);
     }
 
     /// <summary>
@@ -420,6 +222,23 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     }
 
     /// <summary>
+    ///     A reflected round is no longer its shooter's: nobody saw the world late for it, so it hits what is there now, and
+    ///         not the ghosts left on its way.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnProjectileReflected(Entity<LagCompensatingProjectileComponent> projectile, ref KsProjectileReflectedEvent args)
+    {
+        RemComp(projectile.Owner, projectile.Comp);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnGetShotLag(Entity<LagCompensatingProjectileComponent> projectile, ref KsGetShotLagEvent args)
+    {
+        if (projectile.Comp.LagDuration > args.Lag)
+            args.Lag = projectile.Comp.LagDuration;
+    }
+
+    /// <summary>
     /// The ghost caught the projectile: resolve this candidate (win or lose) and, if it wins, redirect
     /// the hit onto the real target.
     /// </summary>
@@ -449,7 +268,26 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         if (TerminatingOrDeleted(targetUid) || TerminatingOrDeleted(projectileUid) || !CanReallyCollide(projectileUid, targetUid))
             return;
 
+        MoveFromGhostToTarget(projectileUid, ghost.Owner, targetUid);
         HitRealTarget(projectileUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Brings what embeds along to the real target, to where on it it touched the ghost: it stays where it is when it
+    ///         hits, and the ghost trails the target by the lag, so it hung in the air beside whoever was running.
+    /// </summary>
+    private void MoveFromGhostToTarget(EntityUid projectileUid, EntityUid ghostUid, EntityUid targetUid)
+    {
+        if (!_embeddableQuery.HasComp(projectileUid))
+            return;
+
+        var ghostCoordinates = _transform.GetMapCoordinates(ghostUid);
+        var targetCoordinates = _transform.GetMapCoordinates(targetUid);
+        if (ghostCoordinates.MapId != targetCoordinates.MapId)
+            return;
+
+        _transform.SetWorldPosition(projectileUid,
+            _transform.GetWorldPosition(projectileUid) + targetCoordinates.Position - ghostCoordinates.Position);
     }
 
     /// <summary>
@@ -620,27 +458,5 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
         preventCollideEvent = new PreventCollideEvent(targetUid, projectileUid, targetPhysicsComponent, projectilePhysicsComponent, targetFixture, projectileFixture);
         RaiseLocalEvent(targetUid, ref preventCollideEvent);
         return !preventCollideEvent.Cancelled;
-    }
-
-    private void RemoveGhost(EntityUid projectileUid, Entity<LagCompensationGhostComponent> ghost)
-    {
-        if (TryComp<LagCompensatingProjectileComponent>(projectileUid, out var projectileComponent))
-        {
-            projectileComponent.Ghosts.Remove(ghost.Owner);
-            projectileComponent.IgnoredRealTargets.Remove(ghost.Comp.Target);
-        }
-
-        QueueDel(ghost.Owner);
-    }
-
-    private void CleanupGhosts(Entity<LagCompensatingProjectileComponent> projectile)
-    {
-        foreach (var ghostUid in projectile.Comp.Ghosts)
-        {
-            QueueDel(ghostUid);
-        }
-
-        projectile.Comp.Ghosts.Clear();
-        projectile.Comp.IgnoredRealTargets.Clear();
     }
 }

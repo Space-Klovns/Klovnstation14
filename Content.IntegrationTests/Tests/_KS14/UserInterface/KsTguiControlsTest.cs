@@ -1,9 +1,11 @@
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Content.Client._KS14.Tgui.Controls;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
+using Robust.Client.Input;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
@@ -259,5 +261,24 @@ public sealed class KsTguiControlsTest : GameTest
         Assert.That(actual.R, Is.EqualTo(expected.R).Within(1.5f / 255f), hex);
         Assert.That(actual.G, Is.EqualTo(expected.G).Within(1.5f / 255f), hex);
         Assert.That(actual.B, Is.EqualTo(expected.B).Within(1.5f / 255f), hex);
+    }
+
+    /// <summary>
+    ///     A dash flips the number's sign rather than being typed, which a box that can't be edited must refuse as it does any
+    ///         other key.
+    /// </summary>
+    [TestCase(true, -5f)]
+    [TestCase(false, 5f)]
+    public async Task ADashNegatesARestrictedInputOnlyWhileItIsEditable(bool editable, float expected)
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var input = new KsTguiRestrictedInput { MinValue = -10f, MaxValue = 10f, Editable = editable };
+            input.SetValue(5f);
+            var textEntered = typeof(Control).GetMethod("TextEntered", BindingFlags.Instance | BindingFlags.NonPublic);
+            textEntered.Invoke(input, [new GUITextEnteredEventArgs(input, new TextEnteredEventArgs("-"))]);
+
+            Assert.That(input.Value, Is.EqualTo(expected));
+        });
     }
 }

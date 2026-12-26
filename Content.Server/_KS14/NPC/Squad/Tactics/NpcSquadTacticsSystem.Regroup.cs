@@ -1,5 +1,6 @@
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.HTN.Preconditions;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
@@ -26,18 +27,18 @@ public sealed partial class NpcSquadTacticsSystem
         return settings.RegroupDistance + (settings.CautiousRegroupDistance - settings.RegroupDistance) * caution;
     }
 
-    private void UpdateRegroup(EntityUid issuerUid, EntityUid? leaderUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void UpdateRegroup(NpcSquadGroup group)
     {
-        var walkerUid = GetWalker(leaderUid);
-        var walkingHome = UpdateWalkHome(issuerUid, walkerUid, settings, now);
+        var walkerUid = GetWalker(group, group.LeaderUid);
+        var walkingHome = UpdateWalkHome(group, walkerUid);
 
         // On its own, or with somewhere to be: nobody to regroup on, or no time for it.
-        if (leaderUid is not { } leader || _npcSquadCoverSystem.HasThreatObjective(leader))
+        if (group.LeaderUid is not { } leader || _npcSquadCoverSystem.HasThreatObjective(leader))
         {
-            foreach (var memberUid in _members)
+            foreach (var memberUid in group.Members)
             {
                 if (!walkingHome || memberUid != walkerUid)
-                    ClearOrder(memberUid, issuerUid);
+                    _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
             }
 
             return;
@@ -46,23 +47,23 @@ public sealed partial class NpcSquadTacticsSystem
         var leaderMapCoordinates = _transformSystem.GetMapCoordinates(leader);
         var leaderCoordinates = new EntityCoordinates(leader, default);
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
-            var regrouping = HasOrder(memberUid, NpcOrderKind.Regroup);
+            var regrouping = _npcSquadOrderSystem.HasOrder(memberUid, NpcOrderKind.Regroup);
 
             if (memberUid == leader)
             {
                 if (!walkingHome)
-                    ClearOrder(memberUid, issuerUid);
+                    _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
 
                 continue;
             }
 
             if (memberMapCoordinates.MapId != leaderMapCoordinates.MapId ||
-                _npcPerceptionSystem.HasRecentContact(memberUid, settings.RegroupContactHold))
+                _npcPerceptionSystem.HasRecentContact(memberUid, group.Settings.RegroupContactHold))
             {
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
                 continue;
             }
 
@@ -71,27 +72,27 @@ public sealed partial class NpcSquadTacticsSystem
             //      out to the spot, round and round.
             if (_npcSquadCoverSystem.TryGetCurrentAssignment(memberUid, out _))
             {
-                ClearOrder(memberUid, issuerUid);
+                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
                 continue;
             }
 
             // Far enough to start, and once started, all the way back: no stopping and starting at the edge of it.
             var distance = (memberMapCoordinates.Position - leaderMapCoordinates.Position).Length();
-            if (distance > GetRegroupDistance(memberUid, settings) || regrouping && distance > settings.RegroupRange + OrderMoveTolerance)
+            if (distance > GetRegroupDistance(memberUid, group.Settings) || regrouping && distance > group.Settings.RegroupRange + NpcSquadOrderSystem.OrderMoveTolerance)
             {
                 // Relative to the leader itself, so it follows the leader if the leader moves.
-                SetOrder(memberUid,
-                    issuerUid,
+                _npcSquadOrderSystem.SetOrder(memberUid,
+                    group.IssuerUid,
                     NpcOrderKind.Regroup,
                     leaderCoordinates,
                     Angle.Zero, // not used: a leader turning about is not a new order
-                    settings.RegroupRange,
+                    group.Settings.RegroupRange,
                     null,
-                    now);
+                    group.Now);
                 continue;
             }
 
-            ClearOrder(memberUid, issuerUid);
+            _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
         }
     }
 
@@ -100,12 +101,12 @@ public sealed partial class NpcSquadTacticsSystem
     ///         to regroup on that one. The Regroup order sits below combat, so it never interrupts anyone's shooting, and a
     ///         member that finds a hostile on the way fights it. Members on a push or a flank, or waiting for meds, are left.
     /// </summary>
-    private void UpdateCloseUp(EntityUid issuerUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private void UpdateCloseUp(NpcSquadGroup group)
     {
-        if (!settings.CloseUpInFight)
+        if (!group.Settings.CloseUpInFight)
             return;
 
-        foreach (var memberUid in _members)
+        foreach (var memberUid in group.Members)
         {
             if (_npcRecoverySystem.IsRecovering(memberUid) ||
                 _npcPerceptionSystem.InCombatContact(memberUid) ||
@@ -116,7 +117,7 @@ public sealed partial class NpcSquadTacticsSystem
             var nearestUid = EntityUid.Invalid;
             var nearestDistance = float.MaxValue;
 
-            foreach (var otherUid in _members)
+            foreach (var otherUid in group.Members)
             {
                 if (otherUid == memberUid || _npcRecoverySystem.IsRecovering(otherUid) || !_npcPerceptionSystem.InCombatContact(otherUid))
                     continue;
@@ -133,19 +134,19 @@ public sealed partial class NpcSquadTacticsSystem
                 nearestUid = otherUid;
             }
 
-            var regrouping = HasOrder(memberUid, NpcOrderKind.Regroup);
+            var regrouping = _npcSquadOrderSystem.HasOrder(memberUid, NpcOrderKind.Regroup);
             if (nearestUid == EntityUid.Invalid ||
-                !(nearestDistance > GetRegroupDistance(memberUid, settings) || regrouping && nearestDistance > settings.RegroupRange + OrderMoveTolerance) ||
+                !(nearestDistance > GetRegroupDistance(memberUid, group.Settings) || regrouping && nearestDistance > group.Settings.RegroupRange + NpcSquadOrderSystem.OrderMoveTolerance) ||
                 _npcSquadCoverSystem.TryGetCurrentAssignment(memberUid, out _))
             {
                 if (regrouping)
-                    ClearOrder(memberUid, issuerUid);
+                    _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
 
                 continue;
             }
 
             // Relative to the fighter itself, so it follows it if it moves.
-            SetOrder(memberUid, issuerUid, NpcOrderKind.Regroup, new EntityCoordinates(nearestUid, default), Angle.Zero, settings.RegroupRange, null, now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Regroup, new EntityCoordinates(nearestUid, default), Angle.Zero, group.Settings.RegroupRange, null, group.Now);
         }
     }
 
@@ -154,13 +155,13 @@ public sealed partial class NpcSquadTacticsSystem
     ///         (<see cref="NpcHomeComponent"/>) once it has stood down and nothing is going on: a Regroup order to its
     ///         home, which the rest of the squad follow it on, as they follow it anywhere. Returns whether it has that order.
     /// </summary>
-    private bool UpdateWalkHome(EntityUid issuerUid, EntityUid walkerUid, NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool UpdateWalkHome(NpcSquadGroup group, EntityUid walkerUid)
     {
         if (!_homeQuery.TryComp(walkerUid, out var homeComponent) ||
             homeComponent.ReturnDistance <= 0f ||
             homeComponent.Away ||
             !_npcHomeSystem.TryGetHome((walkerUid, homeComponent), out var home) ||
-            !IsQuietForHome(issuerUid, walkerUid, homeComponent, settings))
+            !IsQuietForHome(group, walkerUid, homeComponent))
             return false;
 
         var homeMapCoordinates = _transformSystem.ToMapCoordinates(home);
@@ -171,10 +172,10 @@ public sealed partial class NpcSquadTacticsSystem
         // Far enough to start, and once started, all the way back: no stopping and starting at the edge of it.
         var distance = (walkerMapCoordinates.Position - homeMapCoordinates.Position).Length();
         if (distance <= homeComponent.ReturnDistance &&
-            !(HasOrder(walkerUid, NpcOrderKind.Regroup) && distance > OrderRange + OrderMoveTolerance))
+            !(_npcSquadOrderSystem.HasOrder(walkerUid, NpcOrderKind.Regroup) && distance > NpcSquadOrderSystem.OrderRange + NpcSquadOrderSystem.OrderMoveTolerance))
             return false;
 
-        SetOrder(walkerUid, issuerUid, NpcOrderKind.Regroup, home, Angle.Zero, OrderRange, null, now);
+        _npcSquadOrderSystem.SetOrder(walkerUid, group.IssuerUid, NpcOrderKind.Regroup, home, Angle.Zero, NpcSquadOrderSystem.OrderRange, null, group.Now);
         return true;
     }
 
@@ -182,12 +183,12 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Stood down from the last fight, and nothing since: no hostile seen or called out lately, nothing heard that it
     ///         or its squad has yet to see to, and no threat for the squad to go to.
     /// </summary>
-    private bool IsQuietForHome(EntityUid issuerUid, EntityUid walkerUid, NpcHomeComponent homeComponent, NpcSquadTacticsSettings settings)
+    private bool IsQuietForHome(NpcSquadGroup group, EntityUid walkerUid, NpcHomeComponent homeComponent)
     {
-        if (_pendingDisturbanceQuery.HasComp(issuerUid) ||
+        if (_pendingDisturbanceQuery.HasComp(group.IssuerUid) ||
             _npcSquadCoverSystem.HasThreatObjective(walkerUid) ||
-            _npcSquadSystem.IsEngaged(walkerUid, settings.RegroupQuietTime) ||
-            _npcPerceptionSystem.HasRecentContact(walkerUid, settings.RegroupQuietTime))
+            _npcSquadSystem.IsEngaged(walkerUid, group.Settings.RegroupQuietTime) ||
+            _npcPerceptionSystem.HasRecentContact(walkerUid, group.Settings.RegroupQuietTime))
             return false;
 
         if (_sensorsQuery.TryComp(walkerUid, out var sensorsComponent) && sensorsComponent.AggregatedEffects.Count != 0)

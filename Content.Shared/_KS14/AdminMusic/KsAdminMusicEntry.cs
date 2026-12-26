@@ -1,4 +1,3 @@
-using Robust.Shared.Audio;
 using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.AdminMusic;
@@ -7,7 +6,9 @@ public sealed class KsAdminMusicEntry(ResPath soundPath, float volume, TimeSpan 
 {
     public ResPath SoundPath = soundPath;
 
-    /// <inheritdoc cref="AudioParams.Volume"/>
+    /// <summary>
+    ///     Linear gain from 0 to 1, not decibels.
+    /// </summary>
     public float Volume = volume;
 
     /// <summary>

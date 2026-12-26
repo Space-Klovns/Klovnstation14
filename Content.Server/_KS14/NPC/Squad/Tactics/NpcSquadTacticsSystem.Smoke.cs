@@ -83,9 +83,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether every member, those recovering included, sees through smoke.
     /// </summary>
-    private bool DoesSquadSeeThroughSmoke()
+    private bool DoesSquadSeeThroughSmoke(NpcSquadGroup group)
     {
-        foreach (var memberUid in GetEveryMember())
+        foreach (var memberUid in group.GetEveryMember())
         {
             if (!SeesThroughSmoke(memberUid))
                 return false;
@@ -97,9 +97,9 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Whether every member, those recovering included, would go on internals when told to.
     /// </summary>
-    private bool CanSquadGoOnInternals()
+    private bool CanSquadGoOnInternals(NpcSquadGroup group)
     {
-        foreach (var memberUid in GetEveryMember())
+        foreach (var memberUid in group.GetEveryMember())
         {
             if (!_npcInternalsSystem.CanGoOnInternals(memberUid))
                 return false;
@@ -113,65 +113,17 @@ public sealed partial class NpcSquadTacticsSystem
     ///         go in.
     /// </summary>
     /// <returns>Whether all of them are on now.</returns>
-    private bool PutSquadOnInternals(NpcSquadTacticsSettings settings, TimeSpan now)
+    private bool PutSquadOnInternals(NpcSquadGroup group)
     {
-        var until = now + settings.PlanSmokeInternalsTime;
+        var until = group.Now + group.Settings.PlanSmokeInternalsTime;
         var allOn = true;
 
         // Not short-circuited: every one of them is kept on, whether or not the one before was.
-        foreach (var memberUid in GetEveryMember())
+        foreach (var memberUid in group.GetEveryMember())
         {
             allOn &= _npcInternalsSystem.KeepOn(memberUid, until);
         }
 
         return allOn;
-    }
-
-    /// <summary>
-    ///     Every member, those recovering included: <see cref="_members"/> first, then <see cref="_recovering"/>. Allocates
-    ///         nothing.
-    /// </summary>
-    private EveryMemberEnumerator GetEveryMember()
-    {
-        return new EveryMemberEnumerator(_members, _recovering);
-    }
-
-    private struct EveryMemberEnumerator
-    {
-        private readonly List<EntityUid> _members;
-        private readonly List<EntityUid> _recovering;
-        private int _index;
-
-        public EveryMemberEnumerator(List<EntityUid> members, List<EntityUid> recovering)
-        {
-            _members = members;
-            _recovering = recovering;
-            _index = 0;
-            Current = default;
-        }
-
-        public EntityUid Current { get; private set; }
-
-        public EveryMemberEnumerator GetEnumerator()
-        {
-            return this;
-        }
-
-        public bool MoveNext()
-        {
-            if (_index < _members.Count)
-            {
-                Current = _members[_index++];
-                return true;
-            }
-
-            var recoveringIndex = _index - _members.Count;
-            if (recoveringIndex >= _recovering.Count)
-                return false;
-
-            Current = _recovering[recoveringIndex];
-            _index++;
-            return true;
-        }
     }
 }

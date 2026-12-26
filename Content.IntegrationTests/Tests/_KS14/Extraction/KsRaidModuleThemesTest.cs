@@ -364,7 +364,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
         var factionSystem = Server.System<NpcFactionSystem>();
         var mapSystem = Server.System<SharedMapSystem>();
         var responseSystem = Server.System<KsRaidResponseSystem>();
-        var layoutSystem = Server.System<KsRaidLayoutSystem>();
+        var mapQuerySystem = Server.System<KsRaidMapQuerySystem>();
         var adminSystem = Server.System<KsRaidAdminSystem>();
 
         // One raid per theme and seed, whatever the module's rule lists.
@@ -545,7 +545,7 @@ public sealed class KsRaidModuleThemesTest : GameTest
                     Assert.That(siteRoom?.Role, Is.EqualTo(KsRaidRoomRole.Outer), $"{label}: response site at {site.Anchor}");
                 }
 
-                Assert.That(layoutSystem.TryPickRelocationTile((mapUid, raidMap), out var relocation), Is.True, $"{label}: nowhere to re-localise to");
+                Assert.That(mapQuerySystem.TryPickRelocationTile((mapUid, raidMap), out var relocation), Is.True, $"{label}: nowhere to re-localise to");
                 var relocationTile = mapSystem.TileIndicesFor(gridUid, gridComponent, relocation);
                 var relocationRoom = raidMap.Rooms.Find(candidate => candidate.Tiles.Contains(relocationTile));
                 Assert.That(relocationRoom?.Zone, Is.EqualTo(raidMap.DeepestZone), $"{label}: re-localised to {relocationTile}");

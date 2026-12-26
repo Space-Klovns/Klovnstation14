@@ -118,7 +118,7 @@ public sealed partial class TeslaGateSystem : SharedTeslaGateSystem
     {
         var (uid, teslaGateComponent) = teslaGate;
         teslaGateComponent.LastShockTime = _gameTiming.CurTime;
-        teslaGateComponent.NextPulse = _gameTiming.CurTime + teslaGate.Comp.PulseInterval;
+        teslaGateComponent.NextPulse = _gameTiming.CurTime + GetPulseInterval(teslaGateComponent);
 
         AudioSystem.PlayPvs(teslaGateComponent.ShockSound, uid);
 

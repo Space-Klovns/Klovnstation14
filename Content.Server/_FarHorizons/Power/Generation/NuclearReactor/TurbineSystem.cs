@@ -37,6 +37,7 @@ public sealed partial class TurbineSystem : SharedTurbineSystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private TransformSystem _transformSystem = default!;
     [Dependency] private NodeGroupSystem _nodeGroupSystem = default!;
+    [Dependency] private Content.Server._KS14.Fluidmos.KsFluidmosTileSystem _ksFluidmosTileSystem = default!; // KS14
 
 
     private readonly List<SoundSpecifier> _damageSoundList = [
@@ -129,7 +130,7 @@ public sealed partial class TurbineSystem : SharedTurbineSystem
 
             if (tile != null)
             {
-                _atmosphereSystem.Merge(tile, AirContents!);
+                _ksFluidmosTileSystem.MergeIntoAir(uid, tile, AirContents!); // KS14: Merge -> MergeIntoAir, a tile holds no fluid
             }
 
             if (!comp.Ruined && !_audio.IsPlaying(comp.AlarmAudioOvertemp))
@@ -138,7 +139,8 @@ public sealed partial class TurbineSystem : SharedTurbineSystem
                 _popupSystem.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("turbine-overheat", ("owner", uid)), uid, PopupType.LargeCaution);
             }
 
-            _atmosphereSystem.Merge(outlet.Air, AirContents!);
+            if (tile == null) // KS14: added, what went to the tile went down the pipe as well
+                _atmosphereSystem.Merge(outlet.Air, AirContents!);
 
             // Prevent power from being gereated by residual gasses
             AirContents?.Clear();

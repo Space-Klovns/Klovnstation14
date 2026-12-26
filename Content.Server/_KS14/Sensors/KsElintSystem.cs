@@ -91,9 +91,9 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             // The emitter's own detection range measures the emitting sensor rather than
             // the target grid, so the grid-metric evaluator cannot produce it; it still
             // goes through the prototype's formatting and the sensor's declared intel list.
-            Dictionary<ProtoId<KsSensorIntelPrototype>, string>? intel = null;
-            if (_intel.FormatDeclaredMetric(args.Sensor.Comp.Intel, KsSensorMetric.EmitterRange, radar.MaxRange) is { } readout)
-                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, string> { [readout.Id] = readout.Value };
+            Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel = null;
+            if (_intel.EvaluateDeclaredMetric(args.Sensor.Comp.Intel, KsSensorMetric.EmitterRange, radar.MaxRange) is { } readout)
+                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout> { [readout.Id] = readout.Value };
 
             focusHeard |= radar.Grid == ent.Comp.FocusTarget;
             args.Detections.Add(BuildEmitterDetection(radar.Grid, intel, typeOverride: null,
@@ -148,7 +148,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             _sensors.ForceConsolePush();
         }
 
-        Dictionary<ProtoId<KsSensorIntelPrototype>, string>? stageIntel = null;
+        Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? stageIntel = null;
         if (comp.AnalysisStages.Count > 0
             && PhysicsQuery.TryGetComponent(focus, out var physics)
             && GridQuery.TryGetComponent(focus, out var grid))
@@ -185,7 +185,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             else if (stageIntel != null)
             {
                 // Copy-and-merge: source records treat detection intel as immutable.
-                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, string>(intel!);
+                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>(intel!);
                 foreach (var (key, value) in stageIntel)
                     intel[key] = value;
             }

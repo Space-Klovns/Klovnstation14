@@ -6,11 +6,11 @@ ks-language-KsLangCommon-name = Галактический общий язык
 ks-language-KsLangDwarvish-description = Грохочущий горный диалект, который звучит как ссора даже тогда, когда это колыбельная.
 ks-language-KsLangDwarvish-name = Дварфский
 ks-language-KsLangKlovnish-description = Древний язык гудков народа хонкфолк. Лингвисты утверждают, что в нём шестнадцать различных гудков, означающих «поверь мне». Мимы, как известно, понимают каждое слово, но ни разу не ответили.
-ks-language-KsLangKlovnish-name = Klovnish
+ks-language-KsLangKlovnish-name = Кловниш
 ks-language-KsLangSyndicate-description = Сокращённый оперативный шифр-жаргон, заученный полевыми агентами. Лаконичный, не поддающийся подтверждению и нигде не преподающийся легально.
-ks-language-KsLangSyndicate-name = Syndicate Cant
+ks-language-KsLangSyndicate-name = Жаргон синдиката
 ks-language-KsLangVox-description = Пронзительный, щелкающий голос Vox. В основном он звучит на такой громкости, которую Vox упорно называет шепотом.
-ks-language-KsLangVox-name = Vox-pirin
+ks-language-KsLangVox-name = Вокс-пирин
 # Chat rendering
 ks-language-chat-tag = { "[" }bold{ "]" }({ $language }){ "[" }/bold{ "]" }
 ks-language-menu-choose = Говорить
@@ -26,9 +26,9 @@ ks-language-voice-trigger-understood = Вы понимаете это как: «
 ks-trait-lang-dwarvish-description = Вы говорите и понимаете на гномском — этом гулком горном языке. Бессмысленно, если ваша раса и так на нём говорит.
 ks-trait-lang-dwarvish-name = Дварфский
 ks-trait-lang-klovnish-description = Вы говорите и понимаете кловниш — древний язык искусства «хонкфолков». Клоуны примут вас как одного из своих.
-ks-trait-lang-klovnish-name = Klovnish
+ks-trait-lang-klovnish-name = Кловниш
 ks-trait-lang-vox-description = Вы говорите и понимаете вокс-пирин — пронзительный язык вокс. Бессмысленно, если ваша раса и так на нём говорит.
-ks-trait-lang-vox-name = Vox-pirin
+ks-trait-lang-vox-name = Вокс-пирин
 ks-uplink-cant-implanter-desc = Обучает получателя жаргону синдиката. Координируйте действия открыто; пусть вас никто не поймёт.
 # Uplink
 ks-uplink-cant-implanter-name = Cant Implanter

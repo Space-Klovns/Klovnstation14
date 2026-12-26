@@ -92,7 +92,7 @@ entry's name, and `##` for sections) and `- ` bullets. Blank lines separate para
 ## Checking
 
 ```sh
-dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug --filter "FullyQualifiedName~GuideEntryPrototypeTests|FullyQualifiedName~KsClientLocalizationTests"
+dotnet test Content.IntegrationTests/Content.IntegrationTests.csproj -c Debug -- NUnit.Where="test =~ 'GuideEntryPrototypeTests|KsClientLocalizationTests'"
 ```
 
 The test catches parse errors and missing entries, but not wrong embeds or bad layout. Open the guidebook in game

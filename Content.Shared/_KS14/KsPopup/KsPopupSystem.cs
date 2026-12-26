@@ -8,16 +8,6 @@ public sealed partial class KsPopupSystem : EntitySystem
 {
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
-    public void PopupTargetAndUser(EntityUid uid, EntityUid userUid, string othersText, string userText, PopupType type = PopupType.Small, bool predicted = true)
-    {
-        if (predicted)
-            _popupSystem.PopupClient(userText, uid, userUid, type: type);
-        else
-            _popupSystem.PopupEntity(userText, uid, uid, type: type);
-
-        _popupSystem.PopupEntity(othersText, uid, Filter.PvsExcept(userUid), true, type: type);
-    }
-
     /// <summary>
     ///     Shows each of <paramref name="popups"/> to its own audience, at <paramref name="uid"/>: whoever acts, whoever
     ///         it is done to, and everyone else who can see it. Every message gets the same <paramref name="arguments"/>.

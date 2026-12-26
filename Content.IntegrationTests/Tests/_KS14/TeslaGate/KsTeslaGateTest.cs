@@ -27,7 +27,7 @@ namespace Content.IntegrationTests.Tests._KS14.TeslaGate;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(TeslaGateSystem))]
-public sealed class KsTeslaGateTest : GameTest
+public sealed partial class KsTeslaGateTest : GameTest
 {
     private readonly EntProtoId _gate = "KsTestGate";
     private readonly EntProtoId _garrisonGate = "KsTestGarrisonGate";

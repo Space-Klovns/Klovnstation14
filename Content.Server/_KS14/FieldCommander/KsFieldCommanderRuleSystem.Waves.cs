@@ -249,243 +249,142 @@ public sealed partial class KsFieldCommanderRuleSystem
 
     private void SendWave(Entity<KsFieldCommanderRuleComponent> rule, KsFieldCommanderPhase phase)
     {
-        var battlefield = SurveyBattlefield(rule.Comp);
-        var defenderCount = battlefield.Defenders.Count;
-
-        if (defenderCount == 0)
+        var component = rule.Comp;
+        var battlefield = SurveyBattlefield(component);
+        if (battlefield.Defenders.Count == 0)
             return;
 
-        var defendersLost = Math.Max(0, battlefield.DeadDefenders - rule.Comp.DeadDefendersAtLastWave);
-        if (rule.Comp.WavesSent > 0)
-            rule.Comp.AdaptiveMultiplier = GetNextAdaptiveMultiplier(rule.Comp, rule.Comp.AdaptiveMultiplier, defenderCount, defendersLost);
+        AdaptToLosses(component, battlefield);
 
-        rule.Comp.DeadDefendersAtLastWave = battlefield.DeadDefenders;
-
-        var aliveByAsset = new Dictionary<int, int>();
-        var capacity = GetMaxAlive(rule.Comp, defenderCount) - CountLivingUnits(rule.Owner, aliveByAsset);
-
-        var budgetScale = GetEndlessBudgetScale(rule.Comp);
-        var budget = rule.Comp.CarriedBudget + GetWaveBudget(phase, defenderCount, rule.Comp.AdaptiveMultiplier) * budgetScale;
-        var purchases = new List<int>();
-        KsFieldCommanderDoctrine? doctrine = null;
-        float leftover;
-
-        // A wave written out in advance comes in place of what the budget would buy, and costs nothing.
-        string? queuedAnnouncement = null;
-        if (TryTakeQueuedWave(rule, rule.Comp.HardMaxAlive - CountLivingUnits(rule.Owner, null), purchases, out var queuedWave))
-        {
-            queuedAnnouncement = string.IsNullOrWhiteSpace(queuedWave!.Announcement) ? null : queuedWave.Announcement;
-
-            // Nothing spent, and nothing saved up either: the budget carried in stays as it was.
-            rule.Comp.DoctrineIndex = -1;
-            leftover = rule.Comp.CarriedBudget;
-        }
-        // The ending: the commander has nothing left to buy with, only an admin's queued wave still goes (see .Mobik).
-        else if (IsMobikEnding(rule.Comp))
-        {
+        var waveBudget = GetWaveBudget(phase, battlefield.Defenders.Count, component.AdaptiveMultiplier);
+        var budgetScale = GetEndlessBudgetScale(component);
+        var budget = component.CarriedBudget + waveBudget * budgetScale;
+        if (!TryPlanWave(rule, battlefield, budget, out var plan))
             return;
-        }
-        else
-        {
-            rule.Comp.DoctrineIndex = PickDoctrine(rule.Comp);
-            doctrine = rule.Comp.DoctrineIndex >= 0 ? rule.Comp.Doctrines[rule.Comp.DoctrineIndex] : null;
 
-            // What has to come first, charged to the budget; then whatever the doctrine spends of the rest. What it
-            //      holds back is left over, to carry.
-            var guaranteedCost = BuyGuaranteedAssets(rule.Comp, rule.Comp.WavesSent + 1, ref capacity, aliveByAsset, purchases);
-            var available = budget - guaranteedCost;
-            var spendable = GetSpendableBudget(available, doctrine);
-            leftover = available - (spendable - BuyAssets(rule.Comp, spendable, capacity, aliveByAsset, purchases, doctrine));
-        }
-
-        var arrivalSum = Vector2.Zero;
-        var arrivalCount = 0;
-        var sent = Deliver(rule, purchases, battlefield, ref arrivalSum, ref arrivalCount);
+        var delivery = Deliver(rule, plan.Purchases, battlefield);
 
         // A queued wave that could not go waits for the next.
-        if (sent == 0 && queuedWave != null)
-            rule.Comp.QueuedWaves.Insert(0, queuedWave);
+        if (delivery.Sent == 0 && plan.QueuedWave != null)
+            component.QueuedWaves.Insert(0, plan.QueuedWave);
 
-        // Saving up lets a later wave afford something big, but never more than one wave's worth. A wave that found
-        //      nowhere to go keeps what it would have spent.
-        rule.Comp.CarriedBudget = Math.Clamp(sent > 0 || queuedWave != null ? leftover : budget, 0f, MathF.Max(0f, phase.Budget * budgetScale));
+        // Saving up lets a later wave afford something big, but never more than one wave's worth. What found nowhere
+        //      to go keeps what it would have spent, whether the whole wave or a part of it. A queued wave spent nothing.
+        var unspent = plan.Leftover;
+        if (plan.QueuedWave == null)
+            unspent = delivery.Sent > 0 ? unspent + delivery.StrandedCost : budget;
 
-        var struck = _robustRandom.Prob(Math.Clamp(phase.StrikeChance, 0f, 1f)) && TryStrike(rule.Comp, battlefield);
+        component.CarriedBudget = Math.Clamp(unspent, 0f, MathF.Max(0f, phase.Budget * budgetScale));
 
-        if (sent == 0 && !struck)
+        var struck = _robustRandom.Prob(Math.Clamp(phase.StrikeChance, 0f, 1f)) && TryStrike(component, battlefield);
+
+        if (delivery.Sent == 0 && !struck)
             return;
 
-        rule.Comp.WavesSent++;
+        component.WavesSent++;
 
         // A queued wave buys no guaranteed assets, so it leaves the phase's first ones to come with the next.
-        if (queuedWave == null)
-            rule.Comp.PhaseWavesSent++;
+        if (plan.QueuedWave == null)
+            component.PhaseWavesSent++;
 
-        if (rule.Comp.Endless)
-            rule.Comp.EndlessWavesSent++;
+        if (component.Endless)
+            component.EndlessWavesSent++;
 
-        UpdateWaveStatus(rule.Comp);
+        UpdateWaveStatus(component);
 
-        if (sent == 0)
-            return;
-
-        // Where the wave as a whole is coming from, as the defenders' sensors would see it.
-        var direction = arrivalCount > 0
-            ? GetCompassDirection(arrivalSum / arrivalCount - GetBaseCentre(rule.Comp, battlefield.Anchors))
-            : string.Empty;
-
-        if (queuedAnnouncement != null)
-            AnnounceQueuedWave(rule.Comp, queuedAnnouncement);
-
-        Transmit(rule.Comp, queuedAnnouncement != null ? null : PickRandom(rule.Comp.WaveAnnouncements), major: false, rule.Comp.WaveIntel,
-            ("count", sent), ("direction", direction), ("number", rule.Comp.WavesSent));
-
-        if (doctrine != null)
-            Transmit(rule.Comp, doctrine.Announcement, major: false, doctrine.Intel);
-
-        // Once each for whatever came, however many of it.
-        var reported = new HashSet<KsFieldCommanderAsset>();
-        foreach (var assetIndex in purchases)
-        {
-            var asset = rule.Comp.Assets[assetIndex];
-            if (reported.Add(asset))
-                Transmit(rule.Comp, asset.Announcement, major: false, asset.Intel);
-        }
+        if (delivery.Sent > 0)
+            AnnounceWave(component, battlefield, plan, delivery);
     }
 
     /// <summary>
-    ///     Sends the purchased assets in, in groups: on foot from out of sight, or by pod. Returns how many units went,
-    ///         and adds where each group arrived to <paramref name="arrivalSum"/>.
+    ///     Sets how hard this wave hits from how the defenders fared against the last.
     /// </summary>
-    private int Deliver(Entity<KsFieldCommanderRuleComponent> rule,
-        List<int> purchases,
-        Battlefield battlefield,
-        ref Vector2 arrivalSum,
-        ref int arrivalCount)
+    private void AdaptToLosses(KsFieldCommanderRuleComponent component, Battlefield battlefield)
     {
-        var footGroup = new List<int>();
-        var podGroup = new List<int>();
-        var sent = 0;
+        var defendersLost = Math.Max(0, battlefield.DeadDefenders - component.DeadDefendersAtLastWave);
+        if (component.WavesSent > 0)
+            component.AdaptiveMultiplier = GetNextAdaptiveMultiplier(component, component.AdaptiveMultiplier, battlefield.Defenders.Count, defendersLost);
 
-        foreach (var assetIndex in purchases)
-        {
-            var asset = rule.Comp.Assets[assetIndex];
-            var byPod = asset.Delivery == KsFieldCommanderDelivery.Pod;
-            var group = byPod ? podGroup : footGroup;
-            var limit = byPod ? rule.Comp.MaxPerPod : rule.Comp.MaxPerGroup;
-
-            if (group.Count > 0 && CountGroup(rule.Comp, group) + asset.Count > limit)
-            {
-                sent += DeliverGroup(rule, group, asset.Delivery, battlefield, ref arrivalSum, ref arrivalCount);
-                group.Clear();
-            }
-
-            group.Add(assetIndex);
-        }
-
-        sent += DeliverGroup(rule, footGroup, KsFieldCommanderDelivery.Foot, battlefield, ref arrivalSum, ref arrivalCount);
-        sent += DeliverGroup(rule, podGroup, KsFieldCommanderDelivery.Pod, battlefield, ref arrivalSum, ref arrivalCount);
-        return sent;
+        component.DeadDefendersAtLastWave = battlefield.DeadDefenders;
     }
 
-    private static int CountGroup(KsFieldCommanderRuleComponent component, List<int> group)
+    /// <summary>
+    ///     What a wave is to be made of.
+    /// </summary>
+    /// <param name="Purchases">Indices into <see cref="KsFieldCommanderRuleComponent.Assets"/>, one per purchase.</param>
+    /// <param name="Leftover">What the purchases leave of the budget.</param>
+    /// <param name="QueuedWave">The wave written out in advance that this is, if it is one.</param>
+    private readonly record struct WavePlan(List<int> Purchases, float Leftover, KsFieldCommanderDoctrine? Doctrine, KsFieldCommanderQueuedWave? QueuedWave);
+
+    /// <summary>
+    ///     Decides what the next wave is made of: a queued one if there is one, or else what <paramref name="budget"/>
+    ///         buys. False if the commander sends nothing more of its own.
+    /// </summary>
+    private bool TryPlanWave(Entity<KsFieldCommanderRuleComponent> rule, Battlefield battlefield, float budget, out WavePlan plan)
     {
-        var count = 0;
-        foreach (var assetIndex in group)
-            count += component.Assets[assetIndex].Count;
-
-        return count;
-    }
-
-    private int DeliverGroup(Entity<KsFieldCommanderRuleComponent> rule,
-        List<int> group,
-        KsFieldCommanderDelivery delivery,
-        Battlefield battlefield,
-        ref Vector2 arrivalSum,
-        ref int arrivalCount)
-    {
-        if (group.Count == 0)
-            return 0;
-
         var component = rule.Comp;
-        EntityCoordinates coordinates;
-        EntityUid? podUid = null;
+        var purchases = new List<int>();
+        var aliveByAsset = new Dictionary<int, int>();
+        var alive = CountLivingUnits(rule.Owner, aliveByAsset);
+        plan = default;
 
-        if (delivery == KsFieldCommanderDelivery.Foot &&
-            TryFindPlacement(component, battlefield,
-                component.MinSpawnDistance, component.MaxSpawnDistance,
-                minObjectiveDistance: component.MinSpawnDistance,
-                minDefenderDistance: component.MinDefenderDistance,
-                hidden: true,
-                out var footCoordinates,
-                outsideFog: true))
+        // A wave written out in advance comes in place of what the budget would buy, and costs nothing: the budget
+        //      carried in stays as it was.
+        if (TryTakeQueuedWave(rule, component.HardMaxAlive - alive, purchases, out var queuedWave))
         {
-            coordinates = footCoordinates;
-        }
-        // Nowhere out of sight to walk in from, or meant to come by air anyway.
-        else if (TryLandPod(component, battlefield, out var podCoordinates, out var landedPodUid))
-        {
-            coordinates = podCoordinates;
-            podUid = landedPodUid;
-        }
-        else
-        {
-            return 0;
+            component.DoctrineIndex = -1;
+            plan = new WavePlan(purchases, component.CarriedBudget, Doctrine: null, queuedWave);
+            return true;
         }
 
-        arrivalSum += _transformSystem.ToMapCoordinates(coordinates).Position;
-        arrivalCount++;
-        return SpawnGroup(rule, group, coordinates, podUid);
-    }
-
-    /// <summary>
-    ///     Finds where a pod may land and spawns it there, for its passengers to board. False, with nothing spawned, if
-    ///         there is nowhere.
-    /// </summary>
-    private bool TryLandPod(KsFieldCommanderRuleComponent component, Battlefield battlefield, out EntityCoordinates coordinates, out EntityUid podUid)
-    {
-        podUid = default;
-        if (!TryFindPlacement(component, battlefield,
-                component.MinPodObjectiveDistance, component.MaxSpawnDistance,
-                minObjectiveDistance: component.MinPodObjectiveDistance,
-                minDefenderDistance: component.MinPodDefenderDistance,
-                hidden: false,
-                out coordinates))
+        // The ending: the commander has nothing left to buy with, only an admin's queued wave still goes (see .Mobik).
+        if (IsMobikEnding(component))
             return false;
 
-        podUid = SpawnAtPosition(component.PodPrototype, coordinates);
+        component.DoctrineIndex = PickDoctrine(component);
+        var doctrine = component.DoctrineIndex >= 0 ? component.Doctrines[component.DoctrineIndex] : null;
+
+        // What has to come first, charged to the budget; then whatever the doctrine spends of the rest. What it
+        //      holds back is left over, to carry.
+        var capacity = GetMaxAlive(component, battlefield.Defenders.Count) - alive;
+        var guaranteedCost = BuyGuaranteedAssets(component, component.WavesSent + 1, ref capacity, aliveByAsset, purchases);
+        var available = budget - guaranteedCost;
+        var spendable = GetSpendableBudget(available, doctrine);
+        var leftover = available - (spendable - BuyAssets(component, spendable, capacity, aliveByAsset, purchases, doctrine));
+        plan = new WavePlan(purchases, leftover, doctrine, QueuedWave: null);
         return true;
     }
 
     /// <summary>
-    ///     Puts a unit in a pod, or beside it if it will not go in.
+    ///     Tells both sides of a wave that went, and of what came with it.
     /// </summary>
-    private void BoardPod(EntityUid unitUid, EntityUid podUid)
+    private void AnnounceWave(KsFieldCommanderRuleComponent component, Battlefield battlefield, WavePlan plan, WaveDelivery delivery)
     {
-        if (!_supplyPodPassengerSystem.TryBoard(unitUid, podUid))
-            Log.Warning($"{ToPrettyString(unitUid)} could not board {ToPrettyString(podUid)}, and arrives beside it.");
-    }
+        // Where the wave as a whole is coming from, as the defenders' sensors would see it.
+        var direction = delivery.ArrivalCount > 0
+            ? GetCompassDirection(delivery.ArrivalSum / delivery.ArrivalCount - GetBaseCentre(component, battlefield.Anchors))
+            : string.Empty;
 
-    private int SpawnGroup(Entity<KsFieldCommanderRuleComponent> rule, List<int> group, EntityCoordinates coordinates, EntityUid? podUid)
-    {
-        var spawned = 0;
+        LocId? taunt = null;
+        if (plan.QueuedWave is { } queuedWave && !string.IsNullOrWhiteSpace(queuedWave.Announcement))
+            AnnounceQueuedWave(component, queuedWave.Announcement);
+        else
+            taunt = PickRandom(component.WaveAnnouncements);
 
-        foreach (var assetIndex in group)
+        Transmit(component, taunt, major: false, component.WaveIntel,
+            ("count", delivery.Sent), ("direction", direction), ("number", component.WavesSent));
+
+        if (plan.Doctrine is { } doctrine)
+            Transmit(component, doctrine.Announcement, major: false, doctrine.Intel);
+
+        // Once each for whatever came, however many of it.
+        var reported = new HashSet<KsFieldCommanderAsset>();
+        foreach (var assetIndex in delivery.Arrived)
         {
-            var asset = rule.Comp.Assets[assetIndex];
-            for (var i = 0; i < asset.Count; i++)
-            {
-                if (SpawnUnit(rule, assetIndex, coordinates) is not { } unitUid)
-                    continue;
-
-                spawned++;
-
-                if (podUid is { } pod)
-                    BoardPod(unitUid, pod);
-            }
+            var asset = component.Assets[assetIndex];
+            if (reported.Add(asset))
+                Transmit(component, asset.Announcement, major: false, asset.Intel);
         }
-
-        return spawned;
     }
 
     /// <summary>

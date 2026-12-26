@@ -35,7 +35,7 @@ public sealed partial class ChemicalAmmoSystem : EntitySystem
         if (!projectileSolutionContainers.Any())
             return;
 
-        var solutionPerProjectile = ammoSolution.Volume * (1 / projectileSolutionContainers.Count);
+        var solutionPerProjectile = ammoSolution.Volume / projectileSolutionContainers.Count; // KS14: Volume * (1 / Count) -> Volume / Count, integer division gave several projectiles nothing
 
         foreach (var (_, projectileSolution) in projectileSolutionContainers)
         {

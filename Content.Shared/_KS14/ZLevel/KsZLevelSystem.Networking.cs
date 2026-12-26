@@ -52,9 +52,12 @@ public sealed partial class KsZLevelSystem : EntitySystem
         }
 
         // Anything that left this stack gets its own, so it is never a member of a list it does not point at.
-        foreach (var departingEntity in entity.Comp.AssociatedStack)
+        //      Unless another z-level's state has already moved it to the stack it left for: states come in any order.
+        var oldStack = entity.Comp.AssociatedStack;
+        foreach (var departingEntity in oldStack)
         {
-            if (newStack.Contains(departingEntity))
+            if (newStack.Contains(departingEntity) ||
+                !ReferenceEquals(departingEntity.Comp.AssociatedStack, oldStack))
                 continue;
 
             var departingStack = new LinkedList<Entity<KsZLevelComponent>>();

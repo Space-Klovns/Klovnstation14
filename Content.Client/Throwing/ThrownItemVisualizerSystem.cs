@@ -12,6 +12,7 @@ public sealed partial class ThrownItemVisualizerSystem : EntitySystem
 {
     [Dependency] private AnimationPlayerSystem _anim = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private Content.Client._Trauma.Throwing.PredictedThrowingSystem _ksPredictedThrowingSystem = default!; // KS14
 
     private const string AnimationKey = "thrown-item";
 
@@ -25,6 +26,7 @@ public sealed partial class ThrownItemVisualizerSystem : EntitySystem
 
     private void OnAutoHandleState(EntityUid uid, ThrownItemComponent component, ref AfterAutoHandleStateEvent args)
     {
+        _ksPredictedThrowingSystem.KsOnThrownItemState(uid); // KS14: only one system may subscribe to this
         if (!TryComp<SpriteComponent>(uid, out var sprite) || !component.Animate)
             return;
 

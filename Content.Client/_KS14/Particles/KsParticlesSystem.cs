@@ -338,7 +338,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     /// <summary>
     ///     Whether this is the server's copy of something this client already shows its own copy of, so its
     ///         particles would double the local ones: a spawn this client's player made and keeps a copy of
-    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), or a predicted effect (<see cref="SpawnPredictedEffect"/>).
+    ///         (<see cref="KsSharedPredictedSpawnSystem"/>), until it is released, or a predicted effect (<see cref="SpawnPredictedEffect"/>).
     /// </summary>
     public bool IsHiddenHere(EntityUid uid)
     {
@@ -349,6 +349,7 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
     {
         return emitterComponent.SupersededByPrediction ||
                (_predictedSpawnQuery.TryComp(uid, out var predictedSpawnComponent) &&
+                !predictedSpawnComponent.Released &&
                 predictedSpawnComponent.PredictingUser is { } predictingUser &&
                 predictingUser == _playerManager.LocalEntity &&
                 !IsClientSide(uid));
@@ -415,36 +416,6 @@ public sealed partial class KsParticlesSystem : KsSharedParticlesSystem
         }
 
         TotalAlive = totalAlive;
-    }
-
-    /// <summary>
-    ///     Where the emitter is this frame, for spawning into the world and for drawing.
-    /// </summary>
-    private void UpdateFrame(KsParticlesComponent particlesComponent, KsParticleEmitterComponent emitterComponent, KsParticlesPrototype prototype, TransformComponent transformComponent)
-    {
-        var (worldPosition, worldRotation) = TransformSystem.GetWorldPositionRotation(transformComponent);
-
-        // Not following the entity means square to the grid it stands on, as sprites are drawn and as the eye is
-        //      turned, not square to the map: a station grid is usually turned, and "up" is the grid's up (#453).
-        var rotation = prototype.FollowRotation
-            ? worldRotation
-            : transformComponent.GridUid is { } gridUid ? TransformSystem.GetWorldRotation(gridUid) : Angle.Zero;
-        rotation += particlesComponent.Rotation;
-
-        emitterComponent.MapId = transformComponent.MapID;
-        var origin = worldPosition + rotation.RotateVec(particlesComponent.Offset) +
-            worldRotation.RotateVec(particlesComponent.RotatingOffset);
-        if (emitterComponent.Origin == origin && emitterComponent.Rotation.Theta == rotation.Theta &&
-            emitterComponent.FrameScale == particlesComponent.Scale)
-            return;
-
-        emitterComponent.Rotation = rotation;
-        emitterComponent.Origin = origin;
-        emitterComponent.FrameScale = particlesComponent.Scale;
-        emitterComponent.BoundsDirty = true;
-        emitterComponent.Matrix = prototype.Space == KsParticleSpace.Local
-            ? prototype.Transform * Matrix3Helpers.CreateTransform(emitterComponent.Origin, rotation, new Vector2(particlesComponent.Scale))
-            : Matrix3x2.Identity;
     }
 
     /// <summary>

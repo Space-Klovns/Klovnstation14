@@ -24,7 +24,6 @@
     price: 200
   - type: GunSwitchingTargetGun # if this is a gun then you can't shoot this attachment by itself
 
-# TODO KS14 LOC: russian locale for this
 - type: entity
   parent: KsWeaponAttachmentBase
   id: KsWeaponAttachmentGrenadeLauncher

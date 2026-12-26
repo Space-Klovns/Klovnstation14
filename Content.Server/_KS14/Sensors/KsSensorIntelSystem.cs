@@ -218,7 +218,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     ///         <see cref="KsSensorIntelPrototype.NoneLabel"/> line, or is dropped entirely
     ///         when that is null.
     /// </summary>
-    public Dictionary<ProtoId<KsSensorIntelPrototype>, string>? Evaluate(
+    public Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? Evaluate(
         List<ProtoId<KsSensorIntelPrototype>> intel,
         EntityUid targetGrid,
         PhysicsComponent physics,
@@ -227,7 +227,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (intel.Count == 0)
             return null;
 
-        var result = new Dictionary<ProtoId<KsSensorIntelPrototype>, string>(intel.Count);
+        var result = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>(intel.Count);
 
         foreach (var id in intel)
         {
@@ -245,19 +245,19 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
                 // The metric is not applicable to this grid (e.g. TopSpeed on an
                 // engineless hull).
                 if (proto.NoneLabel is { } none)
-                    result[id] = Loc.GetString(none);
+                    result[id] = new KsIntelReadout(none);
 
                 continue;
             }
 
-            result[id] = Format(proto, value);
+            result[id] = BuildReadout(proto, value);
         }
 
         return result;
     }
 
     /// <summary>
-    ///     Formats one already-measured value through its prototype's presentation rules
+    ///     Puts one already-measured value through its prototype's presentation rules
     ///         (scale, thresholds, value format), for readouts whose quantity does not come
     ///         from the target grid and so cannot go through <see cref="Evaluate"/>.
     ///     <see cref="KsSensorMetric.EmitterRange"/> is the case: ELINT measures the
@@ -267,7 +267,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     ///     Returns null when the sensor does not declare a readout for
     ///         <paramref name="metric"/>, so the YAML intel list still gates it.
     /// </summary>
-    public (ProtoId<KsSensorIntelPrototype> Id, string Value)? FormatDeclaredMetric(
+    public (ProtoId<KsSensorIntelPrototype> Id, KsIntelReadout Value)? EvaluateDeclaredMetric(
         List<ProtoId<KsSensorIntelPrototype>> declared,
         KsSensorMetric metric,
         float value)
@@ -277,7 +277,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (!ProtoMan.TryIndex(id, out var proto) || proto.Metric != metric)
                 continue;
 
-            return (id, Format(proto, value));
+            return (id, BuildReadout(proto, value));
         }
 
         return null;
@@ -286,7 +286,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     /// <summary>
     ///     The raw physical quantity a metric measures, or null when it does not apply to
     ///         this grid. The only place a metric maps to server computation; presentation
-    ///         (banding/formatting/units) is prototype data handled by <see cref="Format"/>.
+    ///         (banding/formatting/units) is prototype data handled by <see cref="BuildReadout"/>.
     /// </summary>
     private float? ComputeMetric(KsSensorMetric metric, EntityUid targetGrid, PhysicsComponent physics, MapGridComponent grid)
     {
@@ -336,14 +336,14 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Turns a raw metric value into its display string per the prototype's
+    ///     Turns a raw metric value into what the client shows, per the prototype's
     ///         presentation data. Thresholds (when present) classify the scaled
     ///         value into the first band it falls strictly under, with the last
     ///         band a catch-all. Otherwise <see cref="KsSensorIntelPrototype.ValueFormat"/>
     ///         formats the scaled+rounded number; a prototype with neither falls
-    ///         back to the rounded integer as a bare string.
+    ///         back to the bare rounded integer.
     /// </summary>
-    private string Format(KsSensorIntelPrototype proto, float value)
+    private static KsIntelReadout BuildReadout(KsSensorIntelPrototype proto, float value)
     {
         value *= proto.Scale;
 
@@ -351,25 +351,18 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         {
             foreach (var band in proto.Thresholds)
                 if (value < band.Below)
-                    return Loc.GetString(band.Label);
+                    return new KsIntelReadout(band.Label);
 
             // All finite bounds exceeded: a well-formed list ends in a catch-all
             // band (Below defaulting to +inf), so this is that catch-all.
-            return Loc.GetString(proto.Thresholds[^1].Label);
-        }
-
-        if (proto.ValueFormat is { } fmt)
-        {
-            // Round 0 renders an integer ("100", not "100.0"); a positive Round
-            // keeps that many decimals.
-            if (proto.Round <= 0)
-                return Loc.GetString(fmt, ("value", (int) MathF.Round(value)));
-
-            return Loc.GetString(fmt, ("value", MathF.Round(value, proto.Round)));
+            return new KsIntelReadout(proto.Thresholds[^1].Label);
         }
 
         // Misconfigured prototype (no thresholds, no value format): still show
         // something meaningful rather than an empty line.
-        return ((int) MathF.Round(value)).ToString();
+        if (proto.ValueFormat is not { } format)
+            return new KsIntelReadout(null, MathF.Round(value));
+
+        return new KsIntelReadout(format, MathF.Round(value, Math.Max(0, proto.Round)));
     }
 }

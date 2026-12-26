@@ -18,4 +18,5 @@ public enum KsTguiWindowTheme : byte
     ///     tgui's <c>theme="admin"</c>: the blue-grey of the windows only admins are shown.
     /// </summary>
     Admin,
+    Flood,
 }

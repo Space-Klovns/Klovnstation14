@@ -1,0 +1,19 @@
+# Midround outbreak. The guaranteed entry is the only spawn, even on large grids.
+- type: entity
+  parent: BaseStationEventShortDelay
+  id: KsFloodOutbreak
+  name: Flood outbreak
+  description: A parasitic infestation takes root aboard the station.
+  components:
+  # The same limits are written out again for dynamic mode, under this id in GameRules/dynamic_rules.yml.
+  - type: StationEvent
+    earliestStart: 45
+    minimumPlayers: 40
+    weight: 1 # rare, comparable to the zombie outbreak
+    maxOccurrences: 1
+    occursDuringRoundEnd: false
+    duration: 50
+  - type: DynamicRuleCost
+    cost: 200 # major station-wide threat
+  - type: KsFloodOutbreakRule
+    spawner: KsFloodScoutSpawner

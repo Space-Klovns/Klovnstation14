@@ -30,89 +30,14 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 ///         back in. Run under Debug.
 /// </summary>
 [TestOf(typeof(KsFluidmosTileSystem))]
-public sealed class KsFluidmosDeviceTests : GameTest
+public sealed class KsFluidmosDeviceTests : KsFluidmosDeviceTestBase
 {
-    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
-    private static readonly ProtoId<ReagentPrototype> EthanolReagent = "Ethanol";
-
     private static readonly EntProtoId OutletInjectorPrototype = "GasOutletInjector";
     private static readonly EntProtoId PassiveVentPrototype = "GasPassiveVent";
     private static readonly EntProtoId PipePrototype = "GasPipeStraight";
     private static readonly EntProtoId OxygenTankPrototype = "OxygenTankFilled";
     private static readonly EntProtoId WaterCanisterPrototype = "KsFluidmosCanisterWater";
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
-
-    private static readonly KsFluidReagentKey WaterKey = new(WaterReagent, null);
-    private static readonly KsFluidReagentKey EthanolKey = new(EthanolReagent, null);
-
-    private const float WaterUnits = 20f;
-    private const float EthanolVaporUnits = 5f;
-
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
-
-    /// <summary>
-    ///     Water liquid and ethanol vapor, at a pressure that pushes them out of the device.
-    /// </summary>
-    private void FillWithFluid(GasMixture air)
-    {
-        Assert.That(Pair.Server.System<KsFluidmosPropertiesSystem>().TryGetProperties(EthanolReagent, out var ethanol));
-
-        air.Temperature = Atmospherics.T20C;
-        air.AdjustMoles(Gas.Nitrogen, 3f * Atmospherics.OneAtmosphere * air.Volume / (Atmospherics.R * air.Temperature));
-        air.Fluid = new KsFluidMixture();
-        air.Fluid.AddLiquid(WaterKey, WaterUnits);
-        air.Fluid.SetAmount(EthanolKey, new KsFluidAmount(0f, 0f, EthanolVaporUnits * ethanol!.MolesPerUnit));
-    }
-
-    /// <summary>
-    ///     The centre of the test map's tile, where something unanchored spills onto it. <see cref="TestMapData.GridCoords"/>
-    ///         is the tile's corner, from which the slightest nudge spills it onto a neighbour instead.
-    /// </summary>
-    private static EntityCoordinates TileCentre(TestMapData testMap)
-    {
-        return new EntityCoordinates(testMap.Grid.Owner, testMap.Tile.GridIndices.X + 0.5f, testMap.Tile.GridIndices.Y + 0.5f);
-    }
-
-    private bool PuddleHas(TestMapData testMap, ProtoId<ReagentPrototype> reagent)
-    {
-        var puddleSystem = Pair.Server.System<PuddleSystem>();
-        return puddleSystem.TryGetCachedPuddle(testMap.Grid.Owner, testMap.Tile.GridIndices, out var puddle) &&
-               puddle.Comp.Solution is { } solution &&
-               solution.Comp.Solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero;
-    }
-
-    private bool AnySmokeHas(ProtoId<ReagentPrototype> reagent)
-    {
-        var entityManager = Pair.Server.EntMan;
-        var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();
-        var query = entityManager.AllEntityQueryEnumerator<SmokeComponent>();
-
-        while (query.MoveNext(out var smokeUid, out _))
-        {
-            if (solutionContainerSystem.TryGetSolution(smokeUid, SmokeComponent.SolutionName, out _, out var solution) &&
-                solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero)
-                return true;
-        }
-
-        return false;
-    }
 
     [Test]
     public async Task OutletInjectorReleasesLiquidAsAPuddleAndVaporAsSmoke()
@@ -390,25 +315,6 @@ public sealed class KsFluidmosDeviceTests : GameTest
                 Assert.That(spilled + kept, Is.EqualTo(WaterUnits).Within(0.1f), "Liquid was made or lost.");
             }
         });
-    }
-
-    private PipeNode PipeNode(EntityUid pipeUid)
-    {
-        return Pair.Server.EntMan.GetComponent<Content.Shared.NodeContainer.NodeContainerComponent>(pipeUid)
-            .Nodes.Values.OfType<PipeNode>().First();
-    }
-
-    private GasMixture PipeAir(EntityUid pipeUid)
-    {
-        return PipeNode(pipeUid).Air;
-    }
-
-    private float PuddleWater(TestMapData testMap)
-    {
-        return Pair.Server.System<PuddleSystem>().TryGetCachedPuddle(testMap.Grid.Owner, testMap.Tile.GridIndices, out var puddle) &&
-               puddle.Comp.Solution is { } solution
-            ? (float)solution.Comp.Solution.GetTotalPrototypeQuantity(WaterReagent)
-            : 0f;
     }
 
     [TestCase(350f)]

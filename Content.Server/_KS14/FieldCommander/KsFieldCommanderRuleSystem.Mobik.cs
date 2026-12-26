@@ -279,6 +279,10 @@ public sealed partial class KsFieldCommanderRuleSystem
         component.MobikArrivalTime = null;
         component.NextAftermathTime = null;
 
+        // Sent early by an admin and dead already: the round is still over the uplink, whose loss leads on from here.
+        if (IsUplinkStanding(component))
+            return;
+
         if (TryStartEndlessVote(rule))
             return;
 

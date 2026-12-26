@@ -24,9 +24,12 @@ public sealed partial class FpvDroneSystem : SharedFpvDroneSystem
         _surveillanceMonitorSystem.UpdateUserInterface(controllerUid, controllerSurveillanceMonitorComponent);
     }
 
-    protected override void OnDroneDisabled(EntityUid uid)
+    protected override void DisconnectFeed(EntityUid controllerUid)
     {
-        base.OnDroneDisabled(uid);
-        _surveillanceMonitorSystem.DisconnectCamera(uid, true);
+        base.DisconnectFeed(controllerUid);
+
+        // A controller needn't have a screen.
+        if (TryComp<SurveillanceCameraMonitorComponent>(controllerUid, out var monitorComponent))
+            _surveillanceMonitorSystem.DisconnectCamera(controllerUid, true, monitorComponent);
     }
 }

@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Debug;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Server.Administration;
 using Content.Server.Administration.Managers;

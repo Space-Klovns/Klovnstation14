@@ -1,0 +1,24 @@
+- type: radioChannel
+  id: KsFlood
+  name: ks-flood-channel
+  keycode: 'g'
+  frequency: 1987
+  longRange: true
+  color: "#B3B545"
+
+- type: ksLanguage
+  id: KsLangFlood
+  color: "#B3B545"
+  sortOrder: 75
+  obfuscation: !type:KsSyllableObfuscation
+    minSyllables: 1
+    maxSyllables: 3
+    syllables:
+    - gra
+    - vrak
+    - krr
+    - shaa
+    - thrum
+    - rukh
+    - hss
+    - vorr

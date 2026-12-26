@@ -30,5 +30,16 @@
         - HighImpassable
         - MidImpassable
         hard: false
+  # Its doorway turns to face whoever uses it, as its sprite promises.
   - type: KsPortalView
+    facesViewer: true
   - type: KsNpcPassage
+
+# A doorway fixed along the portal's local X axis, for mappers who build it into a wall.
+- type: entity
+  parent: KsViewPortal
+  id: KsViewDoorway
+  suffix: Directional
+  components:
+  - type: KsPortalView
+    facesViewer: false

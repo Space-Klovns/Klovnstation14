@@ -7,7 +7,7 @@ namespace Content.Server._KS14.Projectiles;
 /// Re-rewound every tick to stay <see cref="LagDuration"/> behind <see cref="Target"/>'s real position,
 /// rather than staying frozen at its spawn-time snapshot.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, Access(typeof(LagCompProjectileSystem))]
 public sealed partial class LagCompensationGhostComponent : Component
 {
     [ViewVariables]

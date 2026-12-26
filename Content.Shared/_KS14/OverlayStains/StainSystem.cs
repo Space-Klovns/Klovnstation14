@@ -151,7 +151,9 @@ public sealed partial class StainSystem : EntitySystem
             sourceRelativeToEntityPosition = entity.Comp1.LocalPosition - Vector2.Transform(sourceWorldPosition, _transformSystem.GetInvWorldMatrix(entity.Comp1!.ParentUid));
         }
 
-        AddOffsetStain((entity, entity.Comp2), sourceRelativeToEntityPosition.Normalized() * -coefficient, color, rotationScale, texture, direction);
+        // A source right at the entity's centre has no side to stain, and normalizing it would give NaN.
+        var offset = sourceRelativeToEntityPosition.IsLengthZero() ? Vector2.Zero : sourceRelativeToEntityPosition.Normalized() * -coefficient;
+        AddOffsetStain((entity, entity.Comp2), offset, color, rotationScale, texture, direction);
     }
 
     /// <summary>

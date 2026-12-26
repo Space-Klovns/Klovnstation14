@@ -32,8 +32,8 @@ public partial class ActionButtonContainer : GridContainer
     public void SetActionData(ActionsSystem system, params EntityUid?[] actionTypes)
     {
         // KS14: folders and the back entry are client-only, so they are not in the server's action set
-        // and have to be counted separately or the bar comes up short.
-        var virtualActionCount = actionTypes.Count(actionUid => actionUid is { } uid && _entity.HasComponent<KsActionFolderComponent>(uid));
+        // and have to be counted separately or the bar comes up short. So do empty slots between actions.
+        var virtualActionCount = actionTypes.Count(actionUid => actionUid is not { } uid || _entity.HasComponent<KsActionFolderComponent>(uid));
         var uniqueCount = Math.Min(system.GetClientActions().Count() + virtualActionCount/* KS14: added */, actionTypes.Length + 1);
         var keys = ContentKeyFunctions.GetHotbarBoundKeys();
 

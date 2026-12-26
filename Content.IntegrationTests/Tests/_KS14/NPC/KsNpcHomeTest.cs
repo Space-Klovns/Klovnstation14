@@ -7,6 +7,7 @@ using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
@@ -204,7 +205,7 @@ public sealed class KsNpcHomeTest : GameTest
             var away = scene.At(returnDistance + 3f, 0f);
 
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out _), Is.False, "at its post, it has nowhere to go");
+            Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out _), Is.False, "at its post, it has nowhere to go");
 
             scene.TransformSystem.SetCoordinates(leashedUid, away);
             scene.TransformSystem.SetCoordinates(freeUid, scene.At(returnDistance + 3f, 4f));
@@ -214,7 +215,7 @@ public sealed class KsNpcHomeTest : GameTest
             var combatMarker = scene.EntManager.GetComponent<NpcHomeComponent>(leashedUid).CombatMarker;
             htnComponent.Blackboard.SetValue(EnsureVirtualMarkerOperator.MarkerSet, new HashSet<string> { combatMarker });
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out _), Is.False, "one that has not stood down from a fight should stay");
+            Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out _), Is.False, "one that has not stood down from a fight should stay");
             htnComponent.Blackboard.Remove<HashSet<string>>(EnsureVirtualMarkerOperator.MarkerSet);
 
             // A hostile in sight: it fights on from where it is.
@@ -222,7 +223,7 @@ public sealed class KsNpcHomeTest : GameTest
             scene.PerceptionSystem.SetContact(leashedUid, targetUid, new NpcContact(NpcContactState.Visible,
                 now, now, now, scene.At(-6f, 0f), default, null, Reacted: true, ReactAt: now));
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out var fightingOrder) && fightingOrder.Kind == NpcOrderKind.Regroup, Is.False,
+            Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out var fightingOrder) && fightingOrder.Kind == NpcOrderKind.Regroup, Is.False,
                 "one with a hostile in sight should not be sent back");
             scene.PerceptionSystem.ForgetContact(leashedUid, targetUid);
 
@@ -230,22 +231,22 @@ public sealed class KsNpcHomeTest : GameTest
             scene.TacticsSystem.UpdateNow();
             Assert.Multiple(() =>
             {
-                Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out var order) && order.Kind == NpcOrderKind.Regroup,
+                Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out var order) && order.Kind == NpcOrderKind.Regroup,
                     $"stood down, with nothing going on, it should be sent back to its post, but has {order.Kind}");
                 Assert.That(order.Coordinates.TryDistance(scene.EntManager, scene.TransformSystem, post, out var orderDistance) && orderDistance < 0.01f,
                     "to its post");
-                Assert.That(scene.TacticsSystem.TryGetOrder(freeUid, out _), Is.False, "one with no post stays where it ends up");
+                Assert.That(scene.OrderSystem.TryGetOrder(freeUid, out _), Is.False, "one with no post stays where it ends up");
             });
 
             // Within the distance it would set off from, but not there yet: it keeps going.
             scene.TransformSystem.SetCoordinates(leashedUid, scene.At(returnDistance - 1f, 0f));
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out var nearOrder) && nearOrder.Kind == NpcOrderKind.Regroup,
+            Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out var nearOrder) && nearOrder.Kind == NpcOrderKind.Regroup,
                 "once on its way, it should go all the way back");
 
             scene.TransformSystem.SetCoordinates(leashedUid, post);
             scene.TacticsSystem.UpdateNow();
-            Assert.That(scene.TacticsSystem.TryGetOrder(leashedUid, out _), Is.False, "back at its post, the order is done");
+            Assert.That(scene.OrderSystem.TryGetOrder(leashedUid, out _), Is.False, "back at its post, the order is done");
         });
     }
 
@@ -322,6 +323,8 @@ public sealed class KsNpcHomeTest : GameTest
         SharedTransformSystem TransformSystem,
         EntityUid GridUid)
     {
+        public NpcSquadOrderSystem OrderSystem => EntManager.System<NpcSquadOrderSystem>();
+
         public EntityCoordinates At(float x, float y)
         {
             return new EntityCoordinates(GridUid, new Vector2(x + 0.5f, y + 0.5f));

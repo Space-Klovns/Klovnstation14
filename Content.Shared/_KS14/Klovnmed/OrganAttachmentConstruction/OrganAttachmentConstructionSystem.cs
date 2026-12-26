@@ -72,12 +72,7 @@ public sealed partial class OrganAttachmentConstructionSystem : EntitySystem
         if (!Resolve(entity, ref entity.Comp))
             return;
 
-        // TODO LCDC COLLECTIONSMARSHAL: COLLECTIONSMARSHAL PLEASE SAVE US ONE DAY
-
-        var count = entity.Comp.AlwaysAttachable.GetOrNew(category);
-        count += 1;
-
-        entity.Comp.AlwaysAttachable[category] = count;
+        entity.Comp.AlwaysAttachable[category] = (byte)(entity.Comp.AlwaysAttachable.GetValueOrDefault(category) + 1);
         DirtyField(entity, entity.Comp, nameof(entity.Comp.AlwaysAttachable));
     }
 

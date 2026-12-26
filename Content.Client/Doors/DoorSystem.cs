@@ -157,7 +157,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                 {
                     _animationSystem.Stop(entity, null, DoorComponent.OpenKey);
-                    _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.CloseKey);
+                    _animationSystem.Play(entity, (Animation)entity.Comp.ClosingAnimation/* KS14: was OpeningAnimation, showing a closing door as opening */, DoorComponent.CloseKey);
                 }
 
                 foreach (var (layer, layerState) in entity.Comp.ClosedSpriteStates)

@@ -31,7 +31,7 @@ namespace Content.IntegrationTests.Tests._KS14.Extraction;
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsRaidReinforcementSystem))]
-public sealed class KsRaidReinforcementTest : GameTest
+public sealed partial class KsRaidReinforcementTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
@@ -508,29 +508,6 @@ public sealed class KsRaidReinforcementTest : GameTest
         {
             Assert.That(Standing(SComp<KsRaidReinforcementStateComponent>(mapUid)), Is.LessThan(Planned(SComp<KsRaidReinforcementStateComponent>(mapUid))), "precondition: a group is below its plan");
             Assert.That(LiveNpcsOn(mapUid), Has.Count.EqualTo(before), "somebody arrived before the interval had passed");
-        });
-    }
-
-    [Test]
-    public async Task NothingArrivesNearThePurge()
-    {
-        var (ruleUid, mapUid) = await StartRaid();
-        var settings = Settings;
-        var before = 0;
-        await Server.WaitPost(() =>
-        {
-            Assert.That(Server.System<KsExtractionRuleSystem>().TrySetTimeRemaining((ruleUid, SComp<KsExtractionRuleComponent>(ruleUid)), settings.StopBeforeEnd / 2), Is.True);
-            Kill(LiveNpcsOn(mapUid));
-            before = LiveNpcsOn(mapUid).Count;
-        });
-
-        await RunSeconds(settings.Interval.TotalSeconds * 3);
-
-        await Server.WaitAssertion(() =>
-        {
-            var state = SComp<KsRaidReinforcementStateComponent>(mapUid);
-            Assert.That(Standing(state), Is.LessThan(Planned(state)), "precondition: the groups are below their plans");
-            Assert.That(LiveNpcsOn(mapUid), Has.Count.EqualTo(before), "somebody arrived inside the stop time");
         });
     }
 }

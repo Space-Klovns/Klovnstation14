@@ -15,7 +15,7 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///         0.2 seconds (<c>--menu-bar-transition</c>). Clicking does not close the menu.
 /// </summary>
 [Virtual]
-public class KsTguiMenuBarItem : Control
+public class KsTguiMenuBarItem : Control, IKsTguiTakesMouse
 {
     /// <summary>
     ///     <c>padding-left: calc(var(--space-xxl) + 1rem)</c>.

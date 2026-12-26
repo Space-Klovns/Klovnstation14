@@ -47,6 +47,13 @@ public sealed class KsFakeLlmHandler : HttpMessageHandler
     /// </summary>
     public int Attempts => Volatile.Read(ref _attempts);
 
+    private int _cancelledRequests;
+
+    /// <summary>
+    ///     How many chat-completion requests were cancelled before they were answered.
+    /// </summary>
+    public int CancelledRequests => Volatile.Read(ref _cancelledRequests);
+
     /// <summary>
     ///     Snapshot of every chat-completion request body, oldest first.
     /// </summary>
@@ -85,6 +92,24 @@ public sealed class KsFakeLlmHandler : HttpMessageHandler
             return body;
         });
     }
+
+    /// <summary>
+    ///     The next response is this body, sent as it is.
+    /// </summary>
+    public void EnqueueRaw(string body)
+    {
+        _responses.Enqueue(() => Task.FromResult(body));
+    }
+
+    /// <summary>
+    ///     The next response says, as llama-server does, that the request doesn't fit the context window.
+    /// </summary>
+    public void EnqueueContextOverflow()
+    {
+        _responses.Enqueue(() => throw new ContextOverflowException());
+    }
+
+    private sealed class ContextOverflowException : Exception;
 
     private static JsonArray BuildToolCalls(string name, string argumentsJson)
     {
@@ -142,11 +167,23 @@ public sealed class KsFakeLlmHandler : HttpMessageHandler
             _requests.Add(requestBody);
         }
 
-        var responseBody = _responses.TryDequeue(out var response)
-            ? await response()
-            : BuildResponse(DefaultReply, toolCalls: null, promptTokens: 50, completionTokens: 10);
+        // Only while the answer is still due.
+        await using var registration = cancellationToken.Register(() => Interlocked.Increment(ref _cancelledRequests));
+        try
+        {
+            var responseBody = _responses.TryDequeue(out var response)
+                ? await response()
+                : BuildResponse(DefaultReply, toolCalls: null, promptTokens: 50, completionTokens: 10);
 
-        return Json(responseBody);
+            return Json(responseBody);
+        }
+        catch (ContextOverflowException)
+        {
+            return new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("{\"error\":{\"message\":\"the request exceeds the available context size\"}}"),
+            };
+        }
     }
 
     private static HttpResponseMessage Json(string body)

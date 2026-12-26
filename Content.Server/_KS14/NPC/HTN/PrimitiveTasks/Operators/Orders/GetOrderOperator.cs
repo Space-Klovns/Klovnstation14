@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Squad.Tactics;
@@ -18,7 +19,7 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Orders;
 /// </remarks>
 public sealed partial class GetOrderOperator : HTNOperator
 {
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
 
     [DataField] public string CoordinatesKey = "OrderCoordinates";
 
@@ -32,7 +33,7 @@ public sealed partial class GetOrderOperator : HTNOperator
 
     public override async Task<(bool Valid, Dictionary<string, object>? Effects)> Plan(NPCBlackboard blackboard, CancellationToken cancelToken)
     {
-        if (!_npcSquadTacticsSystem.TryGetOrder(blackboard.GetOwner(), out var order))
+        if (!_npcSquadOrderSystem.TryGetOrder(blackboard.GetOwner(), out var order))
             return (false, null);
 
         var effects = new Dictionary<string, object>

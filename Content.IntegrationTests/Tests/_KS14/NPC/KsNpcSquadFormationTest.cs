@@ -251,6 +251,47 @@ public sealed class KsNpcSquadFormationTest : GameTest
     }
 
     /// <summary>
+    ///     A team put in one squad is one at once, too far apart to find each other and with a follower named first, up
+    ///         to the leader's cap; and it stays one.
+    /// </summary>
+    [Test]
+    public async Task TestATeamFormsOneSquadWhereverItStands()
+    {
+        const int apart = 20;
+        var (entManager, gridUid) = await SetUpGrid(new Vector2i(-5, -5), new Vector2i(apart + 5, 5));
+        var squadSystem = entManager.System<NpcSquadSystem>();
+        var teamUids = new List<EntityUid>();
+        EntityUid leaderUid = default;
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            teamUids.Add(SpawnAt(entManager, FollowerMob, gridUid, apart, 0));
+            leaderUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
+            teamUids.Add(leaderUid);
+
+            var leaderComponent = entManager.GetComponent<NpcSquadMemberComponent>(leaderUid);
+            Assert.That(leaderComponent.JoinRange, Is.LessThan(apart), "setup: they should be too far apart to find each other");
+            while (teamUids.Count <= leaderComponent.MaxSquadSize)
+            {
+                teamUids.Add(SpawnAt(entManager, FollowerMob, gridUid, 1, 0));
+            }
+
+            squadSystem.FormSquad(teamUids);
+        });
+
+        void AssertOneSquad(string when)
+        {
+            var squad = GetSquads(entManager, gridUid).Single();
+            Assert.That(squad.Comp.Leader, Is.EqualTo(leaderUid), $"{when}: the one that can lead should lead");
+            Assert.That(squad.Comp.Members, Is.EquivalentTo(teamUids.SkipLast(1)), $"{when}: all but the one past the cap should be in it");
+        }
+
+        await Pair.Server.WaitAssertion(() => AssertOneSquad("at once"));
+        await Pair.RunTicksSync(SquadUpdateTicks);
+        await Pair.Server.WaitAssertion(() => AssertOneSquad("later"));
+    }
+
+    /// <summary>
     ///     A leader gathers followers into its squad; when it dies with no one left able to lead, the squad
     ///         breaks up rather than a follower taking over.
     /// </summary>

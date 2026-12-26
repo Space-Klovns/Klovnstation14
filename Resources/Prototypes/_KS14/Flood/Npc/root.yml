@@ -1,0 +1,169 @@
+- type: htnCompound
+  id: KsFloodAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodInfectorAssault
+  branches:
+  - preconditions:
+    - !type:KsFloodLatchedPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: KsFloodLatchWait
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodLatchedPrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  # A living enemy within reach comes before a corpse.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: NearbyMeleeTargets
+    - !type:HTNPrimitiveTask
+      preconditions:
+      - !type:TargetInRangePrecondition
+        targetKey: Target
+        rangeKey: KsFloodEnemyReach
+      operator: !type:CopyKeyOperator
+        originKey: TargetCoordinates
+        targetKey: LastKnownThreatCoordinates
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodNearbyCorpses
+        key: KsFloodCorpse
+        keyCoordinates: KsFloodCorpseCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodCorpseCoordinates
+        rangeKey: KsFloodLatchRange
+        requireLosForRangeCheck: true
+      recheckPreconditions: true
+      preconditions:
+      - !type:KsFloodLatchedPrecondition
+        invert: true
+      - !type:KsFloodCorpsePrecondition
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodArmedAssault
+  branches:
+  # Getting out of a blast, its own grenade's included, takes priority over rallying or fighting.
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodLeaveDanger
+  - preconditions:
+    - !type:KsFloodWeaponUnreadyPrecondition
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodReadyWeaponOperator
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodRally
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodFindWeapon
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+    tasks:
+    - !type:HTNCompoundTask
+      task: RangedCombatCompound
+  - preconditions:
+    - !type:KsFloodWeaponPrecondition
+      minimum: Grenade
+    - !type:KsFloodWeaponPrecondition
+      minimum: Gun
+      invert: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodGrenadeAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedTargetAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedApproach
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodIdleWindow
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound
+
+- type: htnCompound
+  id: KsFloodConstructorAssault
+  branches:
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodOrderedAttack
+  - tasks:
+    - !type:HTNCompoundTask
+      task: MeleeCombatCompound
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodHold
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodConvertibleWalls
+        key: KsFloodWallTarget
+        keyCoordinates: KsFloodWallCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodWallCoordinates
+        rangeKey: InteractRange
+        requireLosForRangeCheck: false
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodConvertWallOperator
+        targetKey: KsFloodWallTarget
+  # There is no way to the best one: ignore it for a while, so the next search finds another.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:UtilityOperator
+        proto: KsFloodConvertibleWalls
+        key: KsFloodWallTarget
+        keyCoordinates: KsFloodWallCoordinates
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodIgnoreWallOperator
+        targetKey: KsFloodWallTarget
+  - tasks:
+    - !type:HTNCompoundTask
+      task: IdleCompound

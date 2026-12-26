@@ -5,6 +5,7 @@ using Content.Server._Starlight.Plumbing.Nodes;
 using Content.Server.Audio;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Shared._KS14.Chain;
+using Content.Shared._KS14.Plumbing;
 using Content.Shared._KS14.Plumbing.IvPump;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.DragDrop;
@@ -112,14 +113,7 @@ public sealed partial class KsPlumbingIvPumpSystem : KsSharedPlumbingIvPumpSyste
     /// <returns>Amount of reagent transferred.</returns>
     private static FixedPoint2 UpdateTransfer(Entity<KsPlumbingIvPumpComponent> entity, float deltaTime)
     {
-        var toAdd = (float)entity.Comp.TransferRate * deltaTime + entity.Comp.RemainingToTransfer;
-        var toAddFp2 = FixedPoint2.New(toAdd);
-
-        var remainder = (float)(toAdd - toAddFp2);
-        if (remainder > 0)
-            entity.Comp.RemainingToTransfer = remainder;
-
-        return toAddFp2;
+        return KsTransferCarry.Take((float)entity.Comp.TransferRate * deltaTime, ref entity.Comp.RemainingToTransfer);
     }
 
     [SubscribeLocalEvent]

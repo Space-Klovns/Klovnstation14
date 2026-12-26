@@ -603,7 +603,7 @@ public sealed partial class ArrivalsSystem : EntitySystem
         if (_cfgManager.GetCVar(CCVars.ArrivalsPlanet))
         {
             var planet = _random.Pick(_arrivalsPlanetOptions); // KS14: _random.Pick(_arrivalsBiomeOptions)
-            _ksPlanet.MakePlanet(mapUid, planet); // KS14: _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template))
+            _ksPlanet.MakePlanet(mapUid, planet, pauseWhenEmpty: false); // KS14: _biomes.EnsurePlanet(mapUid, ProtoMan.Index(template)); never paused, as shuttles come and go, and latejoiners spawn, with nobody there
             var restricted = new RestrictedRangeComponent
             {
                 Range = 32f

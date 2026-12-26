@@ -18,7 +18,7 @@ namespace Content.IntegrationTests.Tests._KS14.CrewVehicle;
 
 /// <summary>
 ///     The humvee's battered frame and wrecked wheels come up past its damage threshold whatever kind of damage put it
-///         there; and a mob's wounds, drawn by the same visualiser by damage group, still come up as before.
+///         there, as does the tank's battered frame; and a mob's wounds, drawn by the same visualiser by damage group, still come up as before.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(DamageVisualsSystem))]
@@ -28,6 +28,7 @@ public sealed class KsCrewVehicleDamageVisualsTest : GameTest
 
     private static readonly EntProtoId Humvee = "KsCrewVehicleHumvee";
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Tank = "VehicleTankBody";
     private static readonly ProtoId<DamageTypePrototype> Heat = "Heat";
     private static readonly ProtoId<DamageTypePrototype> Shock = "Shock";
     private static readonly ProtoId<DamageTypePrototype> Structural = "Structural";
@@ -91,6 +92,40 @@ public sealed class KsCrewVehicleDamageVisualsTest : GameTest
                 Assert.That(state, Is.EqualTo($"{layer}_{CComp<DamageVisualsComponent>(clientHullUid).Thresholds[^1]}"));
             }
         });
+    }
+
+    [Test]
+    public async Task TankShowsItsBatteredFrame()
+    {
+        var map = await Pair.CreateTestMap();
+        EntityUid tankUid = default;
+        await Server.WaitPost(() => tankUid = SSpawnAtPosition(Tank, map.GridCoords));
+        await Pair.RunTicksSync(10);
+        var clientTankUid = ToClientUid(tankUid);
+
+        var half = FixedPoint2.Zero;
+        await Client.WaitAssertion(() =>
+        {
+            var visuals = CComp<DamageVisualsComponent>(clientTankUid);
+            Assert.That(visuals.Valid, Is.True, "the tank's damage visuals are set up");
+            half = visuals.Thresholds[^1] * visuals.Divisor / 2;
+        });
+
+        for (var hit = 1; hit <= 2; hit++)
+        {
+            await Server.WaitPost(() => SEntMan.System<DamageableSystem>().TryChangeDamage(tankUid,
+                new DamageSpecifier(SProtoMan.Index(Blunt), half), ignoreResistances: true));
+            await Pair.RunTicksSync(10);
+
+            await Client.WaitAssertion(() =>
+            {
+                var spriteSystem = Client.System<SpriteSystem>();
+                var sprite = CComp<SpriteComponent>(clientTankUid);
+                Assert.That(spriteSystem.LayerMapTryGet((clientTankUid, sprite), "DamageOverlay", out var index, false), Is.True,
+                    "the tank has a damage overlay");
+                Assert.That(sprite[index].Visible, Is.EqualTo(hit == 2), $"damaged frame after {half * hit} damage");
+            });
+        }
     }
 
     /// <summary>

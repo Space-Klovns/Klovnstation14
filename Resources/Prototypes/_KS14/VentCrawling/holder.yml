@@ -1,0 +1,15 @@
+- type: entity
+  id: KsVentHolder
+  categories: [ HideSpawnMenu ]
+  name: pipe crawler
+  description: Something is moving in there.
+  save: false
+  components:
+  - type: ContainerContainer
+    containers:
+      ks-vent-holder: !type:Container
+        showEnts: False
+        occludes: True
+  - type: Visibility
+    layer: 32 # VisibilityFlags.KsVents
+  - type: KsVentHolder

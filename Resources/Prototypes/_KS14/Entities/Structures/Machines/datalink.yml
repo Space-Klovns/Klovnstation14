@@ -13,12 +13,21 @@
   - type: Machine
     board: KsMachineDatalinkTransmitterCircuitboard
   - type: Sprite
-    # TODO KS14: real art
-    sprite: Structures/Machines/telecomms.rsi
+    noRot: true
+    sprite: _KS14/Structures/Machines/datalink.rsi
     drawdepth: Overdoors
     layers:
-    - state: telecom-on
+    - state: transmitter_off
+    - state: transmitter_unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { visible: true }
+          False: { visible: false }
   - type: ApcPowerReceiver
     powerLoad: 200
   - type: KsDatalinkTransmitter
@@ -75,12 +84,21 @@
   - type: Machine
     board: KsMachineDatalinkTransmitterCircuitboard
   - type: Sprite
-    # TODO KS14: real art
-    sprite: Structures/Machines/telecomms.rsi
+    noRot: true
+    sprite: _KS14/Structures/Machines/datalink.rsi
     drawdepth: Overdoors
     layers:
-    - state: telecom-on
+    - state: beacon_off
+    - state: beacon_unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { visible: true }
+          False: { visible: false }
   - type: ApcPowerReceiver
     powerLoad: 200
   - type: KsDatalinkTransmitter
@@ -113,11 +131,13 @@
   - type: Transform
     noRot: false
   - type: Sprite
-    # TODO KS14: real art
-    sprite: Structures/Machines/telecomms.rsi
+    noRot: true
+    sprite: _KS14/Structures/Machines/datalink.rsi
     drawdepth: Overdoors
     layers:
-    - state: telecom-on
+    - state: beacon_off
+    - state: beacon_unlit
+      shader: unshaded
   - type: Appearance
   - type: Godmode
   - type: KsDatalinkTransmitter
@@ -140,12 +160,21 @@
   - type: Machine
     board: KsMachineDatalinkReceiverCircuitboard
   - type: Sprite
-    # TODO KS14: real art
-    sprite: Structures/Machines/telecomms.rsi
+    noRot: true
+    sprite: _KS14/Structures/Machines/datalink.rsi
     drawdepth: Overdoors
     layers:
-    - state: telecom-on
+    - state: receiver_off
+    - state: receiver_unlit
+      shader: unshaded
+      map: ["enum.PowerDeviceVisualLayers.Powered"]
   - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.PowerDeviceVisuals.Powered:
+        enum.PowerDeviceVisualLayers.Powered:
+          True: { visible: true }
+          False: { visible: false }
   - type: ApcPowerReceiver
     powerLoad: 500
   - type: KsDatalinkReceiver
