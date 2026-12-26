@@ -62,7 +62,10 @@ public sealed partial class KsFloodCoordinationSystem
             if (entity.Comp.ForagePosition != null || entity.Comp.Corpse != null || !TryGetSpot(entity, out var spot))
                 continue;
 
-            if (CountForagers(spot, entity.Comp.Foraging!.CrowdRadius) + spot.Members > entity.Comp.Foraging.CrowdLimit)
+            // A guard, or one with an enemy, stays, but leaves no room for others to idle there.
+            if (entity.Comp.Nest != null || entity.Comp.Focus != null)
+                _foragerSpots.Add(spot);
+            else if (CountForagers(spot, entity.Comp.Foraging!.CrowdRadius) + spot.Members > entity.Comp.Foraging.CrowdLimit)
                 _surplus.Add(forager);
             else
                 _foragerSpots.Add(spot);

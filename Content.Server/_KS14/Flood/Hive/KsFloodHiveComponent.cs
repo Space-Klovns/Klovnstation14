@@ -22,6 +22,12 @@ public sealed partial class KsFloodHiveComponent : Component
     public TimeSpan CoordinationInterval = TimeSpan.FromSeconds(0.5);
 
     /// <summary>
+    /// The largest share of its autonomous fighters that guard nests, rounded up. The others look for hosts.
+    /// </summary>
+    [DataField]
+    public float MaxGuardShare = 0.5f;
+
+    /// <summary>
     /// Whether a player has joined the Flood this round.
     /// </summary>
     [DataField]

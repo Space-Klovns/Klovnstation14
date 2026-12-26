@@ -18,7 +18,7 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [DataField]
     public bool Focuses;
 
-    /// <summary>Whether it stands guard over overseers and growths while it has no enemy.</summary>
+    /// <summary>Whether the hive may have it guard a <see cref="KsFloodNestComponent"/>.</summary>
     [DataField]
     public bool Guards;
 
@@ -39,13 +39,37 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [ViewVariables]
     public EntityUid? Corpse;
 
-    /// <summary>Where this fighter waits while there is no enemy.</summary>
+    /// <summary>The post where this guard waits while there is no enemy.</summary>
     [ViewVariables]
     public EntityCoordinates? GuardPosition;
 
-    /// <summary>The overseer or growth that <see cref="GuardPosition"/> guards.</summary>
+    /// <summary>The nest it guards, kept through a fight.</summary>
     [ViewVariables]
-    public EntityUid? GuardAnchor;
+    public EntityUid? Nest;
+
+    /// <summary>Where it goes to find whoever attacked its nest.</summary>
+    [ViewVariables]
+    public EntityCoordinates? AlertPosition;
+
+    /// <summary>Where it goes back to, having been led too far from its nest.</summary>
+    [ViewVariables]
+    public EntityCoordinates? ReturnPosition;
+
+    /// <summary>Whether it has been near its nest since it was called there.</summary>
+    [ViewVariables]
+    public bool Stationed;
+
+    /// <summary>Whether it is on its way back to its nest.</summary>
+    [ViewVariables]
+    public bool Returning;
+
+    /// <summary>The last attack on its nest that it looked into, or gave up on.</summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan AnsweredAlert;
+
+    /// <summary>When it may next be made a guard.</summary>
+    [ViewVariables, AutoPausedField]
+    public TimeSpan NextGuard;
 
     /// <summary>Where this form is going to forage.</summary>
     [ViewVariables]
@@ -59,7 +83,7 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextForage;
 
-    /// <summary>How far away threats, corpses and things worth guarding are considered.</summary>
+    /// <summary>How far away threats, and corpses are considered.</summary>
     [DataField]
     public float Radius = 8f;
 
@@ -75,21 +99,9 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [DataField]
     public float CurrentCorpseBonus = 4f;
 
-    /// <summary>Added to the squared distance of a growth, so an overseer is guarded first.</summary>
+    /// <summary>How long it leaves guarding to others after finding no way to its post.</summary>
     [DataField]
-    public float GrowthGuardPenalty = 65f;
-
-    /// <summary>How many forms may guard one overseer or growth.</summary>
-    [DataField]
-    public int MaxGuardsPerAnchor = 4;
-
-    /// <summary>How many tiles away from what it guards a form stands.</summary>
-    [DataField]
-    public int GuardRingTiles = 2;
-
-    /// <summary>How far a guard post may be from what it guards, along a clear line.</summary>
-    [DataField]
-    public float GuardSightRange = 3f;
+    public TimeSpan GuardRest = TimeSpan.FromSeconds(20);
 }
 
 /// <summary>

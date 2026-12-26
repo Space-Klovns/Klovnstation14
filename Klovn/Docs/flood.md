@@ -71,9 +71,19 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 
 ### AI
 
-Forms with no player run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and a guard post per idle fighter. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, but make no more sacs while enough are near (`nearbyInfectorLimit` on `KsFloodAbilityUser`), and AI carriers rupture beside prey.
+Forms with no player run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and guards for nests. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, but make no more sacs while enough are near (`nearbyInfectorLimit` on `KsFloodAbilityUser`), and AI carriers rupture beside prey.
 
-Where more idle sacs or pods share an area than `foraging.crowdLimit` on their `KsFloodAssignment`, the coordination pass sends the surplus off in small groups to open floor some way away, preferring places without carpet and far from other forms. Orders, enemies and bodies come first. The pass picks from a few random places and makes one search at a time, and a form that finds no way there drops the place.
+Guarding is decided from the nest's side (`KsFloodCoordinationSystem.Guard.cs`), as fighters that settled by whatever they idled beside left some nests bare and stood in crowds at others:
+
+- Overseers and growths carry `KsFloodNest`, with how many guards they want and their `importance`. At most `maxGuardShare` of the AI fighters guard at all (`KsFloodHive`), handed out one at a time to where the next guard is worth most. Guards move when a more important nest goes short.
+- A nest calls the fighters with the shortest walk to it, from up to `recruitRange` steps away. One that finds no way there drops the post.
+- Posts are spread over the ways in: the ways are followed inwards from `approachRange` steps out to where a guard could stand in sight of the nest. Doorways and one-tile passages are kept free.
+- Harm to a nest, or to a guard at it, alarms it: it wants `alarmedGuards` for a while, and all its guards but one go to where the attacker was. Seeing an enemy alarms nobody, or one runner could draw off every guard.
+- A guard keeps its nest through a fight. Led further than `chaseRange` away, it breaks off and goes back, fighting only what is within reach.
+
+The pass lays out one nest and makes one search for fighters at a time, so its cost does not grow with the hive.
+
+Where more idle sacs, pods or fighters share an area than `foraging.crowdLimit` on their `KsFloodAssignment`, the coordination pass sends the surplus off in small groups to open floor some way away, preferring places without carpet and far from other forms. Orders, enemies and bodies come first. The pass picks from a few random places and makes one search at a time, and a form that finds no way there drops the place.
 
 ### What crew can do
 
@@ -110,7 +120,8 @@ These generic features came with the Flood and do not depend on it:
 | --- | --- | --- |
 | Round-wide hive | `KsFloodHiveComponent`, a nullspace entity, `[Access]` to `KsFloodHiveSystem` | server only |
 | How the outbreak is going | `KsFloodOutcomeComponent` on the same entity, `[Access]` to `KsFloodOutcomeSystem` | server only |
-| Where a form forages | `KsFloodAssignmentComponent`, `[Access]` to `KsFloodCoordinationSystem` | server only |
+| Where a form forages, which nest it guards and from where | `KsFloodAssignmentComponent`, `[Access]` to `KsFloodCoordinationSystem` | server only |
+| A nest's posts, quota and alarm | `KsFloodNestComponent`, `[Access]` to `KsFloodCoordinationSystem` | server only |
 | A member's copy of the numbers and directive | `KsFloodHiveStatusComponent`, filled by `KsFloodHiveStatusSystem` | the member's own player |
 | Membership | `KsFloodFormComponent` | the owner |
 | Infector and overseer | `KsFloodInfectorComponent`, `KsFloodOverseerComponent` | the owner |

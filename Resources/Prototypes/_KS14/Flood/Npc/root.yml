@@ -6,6 +6,9 @@
       task: KsFloodOrderedAttack
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodReturn
+  - tasks:
+    - !type:HTNCompoundTask
       task: MeleeCombatCompound
   - tasks:
     - !type:HTNCompoundTask
@@ -96,6 +99,9 @@
       task: KsFloodRally
   - tasks:
     - !type:HTNCompoundTask
+      task: KsFloodReturn
+  - tasks:
+    - !type:HTNCompoundTask
       task: KsFloodFindWeapon
   - preconditions:
     - !type:KsFloodWeaponPrecondition
@@ -127,6 +133,9 @@
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodDefend
+  - tasks:
+    - !type:HTNCompoundTask
+      task: KsFloodForage
   - tasks:
     - !type:HTNCompoundTask
       task: KsFloodIdleWindow

@@ -28,7 +28,7 @@ public sealed partial class KsFloodPickupOperator : HTNOperator
         if (_weaponSystem.TryPickupUpgrade(ownerUid, weaponUid))
             return HTNOperatorStatus.Finished;
 
-        _weaponSystem.IgnoreWeapon(ownerUid, weaponUid);
+        _weaponSystem.IgnoreWeapon(ownerUid, weaponUid, refused: true);
         return HTNOperatorStatus.Failed;
     }
 }
