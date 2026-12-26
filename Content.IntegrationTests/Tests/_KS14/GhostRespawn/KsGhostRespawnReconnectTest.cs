@@ -4,10 +4,12 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server.GameTicking;
+using Content.Server.Polymorph.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Polymorph;
 using NUnit.Framework;
 using Robust.Shared.Enums;
 using Robust.Shared.GameObjects;
@@ -40,6 +42,7 @@ public sealed class KsGhostRespawnReconnectTest : GameTest
 
     private readonly EntProtoId _mob = "KsGhostRespawnReconnectTestMob";
     private readonly EntProtoId _brain = "KsGhostRespawnReconnectTestBrain";
+    private readonly ProtoId<PolymorphPrototype> _polymorph = "KsGhostRespawnReconnectTestPolymorph";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -54,6 +57,14 @@ public sealed class KsGhostRespawnReconnectTest : GameTest
   components:
   - type: MindContainer
   - type: Brain
+
+- type: polymorph
+  id: KsGhostRespawnReconnectTestPolymorph
+  configuration:
+    entity: KsGhostRespawnReconnectTestMob
+    forced: true
+    revertOnDeath: true
+    revertOnDelete: true
 ";
 
     public enum Loss
@@ -267,6 +278,79 @@ public sealed class KsGhostRespawnReconnectTest : GameTest
             "losing the body didn't start the timer then"));
         await Client.WaitAssertion(() => Assert.That(CEntMan.System<ClientGhostRespawnSystem>().LocalRespawnTime, Is.EqualTo(respawnTime),
             "the returning player wasn't told their respawn time"));
+    }
+
+    /// <summary>
+    ///     A form whose death gives its player their own body back is no death of theirs, unless that body is dead.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task ARevertedFormsDeathIsOnlyTheirsIfTheirBodyIsDead([Values] bool connected, [Values] bool originalAlive)
+    {
+        var testMap = await Pair.CreateTestMap();
+        var bodyUid = await SpawnPlayerBodyAsync();
+        EntityUid formUid = default;
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(bodyUid, testMap.GridCoords);
+            var polymorphedUid = SEntMan.System<PolymorphSystem>().PolymorphEntity(bodyUid, _polymorph);
+            Assert.That(polymorphedUid, Is.Not.Null, "precondition: polymorphed");
+            formUid = polymorphedUid!.Value;
+        });
+
+        var session = ServerSession!;
+        if (!connected)
+            await DisconnectAsync();
+
+        await Server.WaitPost(() =>
+        {
+            if (!originalAlive)
+                SEntMan.System<MobStateSystem>().ChangeMobState(bodyUid, MobState.Dead);
+
+            Assert.That(ServerRespawn.GetRespawnTime(session), Is.Null, "precondition: no timer yet");
+            LoseBody(formUid, session.UserId, Loss.Death);
+        });
+        await Server.WaitRunTicks(3);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<SharedMindSystem>().TryGetMind(session.UserId, out _, out var mindComponent), "precondition: has a mind");
+            Assert.That(mindComponent!.OwnedEntity, Is.EqualTo(bodyUid), "precondition: they have their own body back");
+            Assert.That(ServerRespawn.GetRespawnTime(session), originalAlive ? Is.Null : Is.Not.Null);
+
+            // The body they are back in is followed again.
+            SEntMan.System<MobStateSystem>().ChangeMobState(bodyUid, originalAlive ? MobState.Dead : MobState.Alive);
+            Assert.That(ServerRespawn.GetRespawnTime(session), originalAlive ? Is.Not.Null : Is.Null, "their own body's state doesn't count");
+        });
+
+        if (!connected)
+            await ConnectAsync(session);
+    }
+
+    /// <summary>
+    ///     Only the last body counts: one they had before it, recovering from critical, doesn't undo the death that
+    ///         started the timer.
+    /// </summary>
+    [Test]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
+    [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
+    public async Task AnEarlierBodysRecoveryKeepsTheTimer()
+    {
+        var oldBodyUid = await SpawnPlayerBodyAsync();
+        await SetMobStateAsync(oldBodyUid, MobState.Critical);
+        var newBodyUid = await SpawnPlayerBodyAsync();
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsEntityTrackingThisSessionsDeath(oldBodyUid, ServerSession!),
+            "precondition: the body they left is followed"));
+
+        await SetMobStateAsync(newBodyUid, MobState.Dead);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.Not.Null, "precondition: dying started the timer"));
+
+        await SetMobStateAsync(oldBodyUid, MobState.Alive);
+        await Server.WaitAssertion(() => Assert.That(ServerRespawn.GetRespawnTime(ServerSession!), Is.Not.Null,
+            "a body they had before stopped the timer of their death"));
     }
 
     private void LoseBody(EntityUid bodyUid, NetUserId userId, Loss loss)

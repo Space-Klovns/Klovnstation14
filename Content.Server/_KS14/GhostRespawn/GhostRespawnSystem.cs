@@ -14,6 +14,7 @@ using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Polymorph;
 using Content.Shared.Popups;
 using Robust.Server.Player;
 using Robust.Shared.Configuration;
@@ -173,8 +174,19 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         return userId != null;
     }
 
+    /// <summary>
+    ///     Makes <paramref name="uid"/> the one body that tracks the player: what becomes of one they had before is no
+    ///         longer their life or death.
+    /// </summary>
     private void TrackBody(EntityUid uid, NetUserId userId)
     {
+        var bodyEnumerator = AllEntityQuery<KsGhostRespawnBodyComponent>();
+        while (bodyEnumerator.MoveNext(out var otherUid, out var otherComponent))
+        {
+            if (otherUid != uid && otherComponent.UserId == userId)
+                RemCompDeferred(otherUid, otherComponent);
+        }
+
         // One deferred for removal this tick is shut down, and would stay so.
         if (_bodyQuery.TryComp(uid, out var oldComponent) && oldComponent.LifeStage > ComponentLifeStage.Running)
             RemComp(uid, oldComponent);
@@ -408,6 +420,28 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         }
 
         TrackBody(bodyUid, userId);
+    }
+
+    /// <summary>
+    ///     A form's death that gives its player their own body back is not theirs, unless that body came back dead.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnTrackedBodyPolymorphed(Entity<KsGhostRespawnBodyComponent> entity, ref PolymorphedEvent args)
+    {
+        if (!args.IsRevert ||
+            !TryGetTrackedUser(entity.Owner, out var userId) ||
+            !_respawnTimes.ContainsKey(userId.Value) ||
+            !_mindSystem.TryGetMind(userId.Value, out _, out var mindComponent) ||
+            mindComponent.OwnedEntity != args.NewEntity ||
+            !TryComp<MobStateComponent>(args.NewEntity, out var mobStateComponent))
+        {
+            return;
+        }
+
+        if (!IsEligibleForRespawn(args.NewEntity, mobStateComponent.CurrentState))
+            ClearRespawnTimer(userId.Value);
+
+        TrackBody(args.NewEntity, userId.Value);
     }
 
     // Before the mind leaves it for a ghost, which is what tells whose it is.
