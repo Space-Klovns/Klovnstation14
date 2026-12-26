@@ -201,6 +201,29 @@ public sealed class KsVoiceUplinkTests : GameTest
         Assert.That(connection.Authenticated, Is.False);
     }
 
+    /// <summary>
+    ///     A socket that always has something to read never gives the thread back.
+    /// </summary>
+    [Test]
+    public async Task AFloodThatNeverMakesAMessageStillTimesOut()
+    {
+        var host = new RecordingHost(Server.ResolveDependency<KsVoiceLinkManager>());
+        using var socket = new KsFloodingWebSocket();
+        using var shutdown = new CancellationTokenSource(); // stops the flood if nothing else does
+
+        var connection = new KsVoiceUplinkConnection(socket, IPAddress.Loopback, host);
+        var run = Task.Run(() => connection.RunAsync(shutdown.Token));
+        var ended = await Task.WhenAny(run, Task.Delay(KsVoiceUplinkConnection.AuthTimeout + SocketTimeout)) == run;
+        shutdown.Cancel();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ended, "the connection must not outlive the time to authenticate");
+            Assert.That(socket.CloseStatusDescription, Is.EqualTo("auth-timeout"));
+            Assert.That(host.AuthFailures, Is.EqualTo(1));
+        });
+    }
+
     [Test]
     public async Task AMessageThatIsNoTextClosesTheSocket()
     {

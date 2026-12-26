@@ -220,14 +220,19 @@ public sealed class KsVoiceUplinkConnection
     ///     Cancelling a receive aborts the socket, and an aborted socket can't say why it closes. So the receive is left
     ///         waiting while the close goes out, and then has a moment to take the page's reply to it, as
     ///         <see cref="AwaitCloseReplyAsync"/> does for the other closes.
+    ///
+    ///     The receive runs on its own, beside a clock that is already ticking: against a client that floods the socket with
+    ///         what never makes a message, it can go on for ever without once giving its caller the thread back.
     /// </remarks>
     private async Task<(WebSocketMessageType Type, int Length)?> ReceiveFirstMessageAsync(byte[] buffer, CancellationToken shutdownToken)
     {
         using var receiveSource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
         using var delaySource = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken);
 
-        var receive = ReceiveMessageAsync(buffer, receiveSource.Token, maxBytes: MaxTextBytes);
-        await Task.WhenAny(receive, Task.Delay(AuthTimeout, delaySource.Token));
+        var delay = Task.Delay(AuthTimeout, delaySource.Token);
+        var receiveToken = receiveSource.Token;
+        var receive = Task.Run(() => ReceiveMessageAsync(buffer, receiveToken, maxBytes: MaxTextBytes), CancellationToken.None);
+        await Task.WhenAny(receive, delay);
         if (receive.IsCompleted || shutdownToken.IsCancellationRequested)
         {
             delaySource.Cancel();

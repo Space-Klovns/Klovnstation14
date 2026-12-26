@@ -70,6 +70,31 @@ public sealed class KsVoiceCommandAccessTests : GameTest
         }));
     }
 
+    /// <summary>
+    ///     A name goes to whoever had it last, so one muted player's can lead to somebody else.
+    /// </summary>
+    [Test]
+    public async Task AMutedPlayerWhoseNameWasTakenIsListedWithTheirUserId()
+    {
+        const string name = "KsVoiceReusedName";
+        var voiceSystem = Server.System<KsVoiceSystem>();
+
+        var muted = await Server.AddDummySession(name);
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.That(voiceSystem.GetPlayerName(muted.UserId), Is.EqualTo(name), "the control: theirs alone"));
+        await Server.RemoveDummySession(muted, removeUser: true); // or the same user would come back
+
+        var other = await Server.AddDummySession(name);
+        Assert.That(other.UserId, Is.Not.EqualTo(muted.UserId));
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
+        {
+            Assert.That(voiceSystem.GetPlayerName(muted.UserId), Does.Contain(name).And.Contain(muted.UserId.ToString()));
+            Assert.That(voiceSystem.GetPlayerName(other.UserId), Is.EqualTo(name));
+        }));
+        await Server.RemoveDummySession(other);
+    }
+
     [Test]
     public async Task PlayerCommandsAreOpenToEveryone()
     {

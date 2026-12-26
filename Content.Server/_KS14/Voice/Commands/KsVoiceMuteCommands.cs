@@ -125,7 +125,9 @@ public sealed partial class KsVoiceUnmuteCommand : LocalizedEntityCommands
 
         var mutedNames = _playerManager.GetAllPlayerData()
             .Where(data => _voiceSystem.IsMuted(data.UserId))
-            .Select(data => new CompletionOption(data.UserName));
+            .Select(data => _playerManager.TryGetUserId(data.UserName, out var namedUserId) && namedUserId == data.UserId
+                ? new CompletionOption(data.UserName)
+                : new CompletionOption(data.UserId.ToString(), data.UserName));
         return CompletionResult.FromHintOptions(mutedNames, Loc.GetString("cmd-vcunmute-player-completion"));
     }
 }

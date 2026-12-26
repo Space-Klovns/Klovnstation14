@@ -36,10 +36,19 @@ public sealed partial class KsVoiceSystem
 
     /// <summary>
     ///     The name of a player who has been on the server since it started, gone or not, or their user id if they
-    ///         haven't.
+    ///         haven't. With the user id as well if that name now belongs to somebody else.
     /// </summary>
     public string GetPlayerName(NetUserId userId)
-        => _playerManager.TryGetPlayerData(userId, out var data) ? data.UserName : userId.ToString();
+    {
+        if (!_playerManager.TryGetPlayerData(userId, out var data))
+            return userId.ToString();
+
+        // Player data keeps the first name they had.
+        var name = _playerManager.TryGetSessionById(userId, out var session) ? session.Name : data.UserName;
+        return _playerManager.TryGetUserId(name, out var namedUserId) && namedUserId == userId
+            ? name
+            : $"{name} ({userId})";
+    }
 
     /// <summary>
     ///     Fills <paramref name="autoMutes"/> with every active automatic mute and the time it has left. Kept apart from

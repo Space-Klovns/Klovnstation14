@@ -175,8 +175,7 @@ public sealed class KsVoiceReplayFrameEvent(
     /// <summary>
     ///     Where the player who recorded this heard the talker from, when it was through a crew vehicle's hull
     ///         (<see cref="KsVoiceFrameMessage.Position"/>), with the map they were on: whoever watches the replay may be
-    ///         on another. Null otherwise, in server recordings, which are nobody's hearing, and in recordings older
-    ///         than this field.
+    ///         on another. Null otherwise, and in server recordings, which are nobody's hearing.
     /// </summary>
     public readonly MapCoordinates? HullCoordinates = hullCoordinates;
 
