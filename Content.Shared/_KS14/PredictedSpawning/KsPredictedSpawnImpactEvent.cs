@@ -47,7 +47,7 @@ public sealed class KsPredictedSpawnImpactEvent : EntityEventArgs
 
     /// <summary>
     ///     Whether the projectile had been released to its user already (<see cref="KsPredictedSpawnComponent.Released"/>):
-    ///         this is no hit of the kept copy's then, however near it is to one.
+    ///         this is no hit of the kept copy's then, however near it is to one, and is played beside them.
     /// </summary>
     public bool Released;
 

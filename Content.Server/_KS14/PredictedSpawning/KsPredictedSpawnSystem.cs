@@ -90,10 +90,12 @@ public sealed partial class KsPredictedSpawnSystem : KsSharedPredictedSpawnSyste
             Released = released,
         };
 
-        // The one client that predicted this shot, if any: it played the hit itself, or reconciles it with its own.
+        // The one client that predicted this shot, if any: it played the hit itself, or reconciles it with its own copy.
         EntityUid? predictingUser = null;
-        if (!released && predictedSpawnComponent?.PredictingUser is { } keptByUser)
+        if (predictedSpawnComponent?.PredictingUser is { } keptByUser)
         {
+            // Released or not: one released and spent on the tick it was spawned is never sent, and this is all that tells
+            //      the user's client that its own copy is done with.
             predictingUser = keptByUser;
 
             // Not recorded for replays: a replay shows the server's copy hitting, as everyone else sees it.

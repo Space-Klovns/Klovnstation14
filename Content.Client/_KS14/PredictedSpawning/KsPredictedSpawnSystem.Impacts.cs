@@ -45,7 +45,7 @@ public sealed partial class KsPredictedSpawnSystem
     ///     For this player's own, the shot is found by its server copy, or by its spawn tick when that copy never
     ///         arrived. If its kept copy already played this hit (the same target, or close by), nothing plays. If the
     ///         kept copy has not hit anything yet, this plays and the kept copy plays none. A hit the kept copy never
-    ///         made (the wall behind one only this client has) plays as well.
+    ///         made (the wall behind one only this client has, or any once the shot was released) plays as well.
     /// </summary>
     [SubscribeNetworkEvent]
     private void OnImpact(KsPredictedSpawnImpactEvent args)
@@ -109,6 +109,10 @@ public sealed partial class KsPredictedSpawnSystem
         }
 
         shotId = keptComponent?.ShotId ?? gone?.ShotId;
+
+        // The server's copy went its own way before this hit, which the kept one had no part in.
+        if (args.Released)
+            return true;
 
         var playedImpacts = keptComponent?.PlayedImpacts ?? gone?.PlayedImpacts;
         if (playedImpacts == null)

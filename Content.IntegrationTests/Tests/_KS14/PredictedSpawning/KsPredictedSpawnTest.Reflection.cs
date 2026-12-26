@@ -19,6 +19,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.PredictedSpawning;
 
@@ -110,12 +111,7 @@ public sealed partial class KsPredictedSpawnTest
             {
                 visibleBullets.Add(CountVisibleBullets());
 
-                var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
-                while (enumerator.MoveNext(out var uid, out var metaDataComponent))
-                {
-                    if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
-                        impacts.Add(uid);
-                }
+                CollectImpacts(impacts);
 
                 if (!wallUid.Valid || !CEntMan.TryGetEntity(SEntMan.GetNetEntity(wallUid), out var clientWallUid))
                     return;
@@ -261,5 +257,81 @@ public sealed partial class KsPredictedSpawnTest
                 Assert.That(CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).PlayedImpacts, Is.Empty, "it played an impact of its own");
             });
         });
+    }
+
+    /// <summary>
+    ///     A shot reflected and spent on the tick it was spawned, point blank, is never sent. Its hit still ends the shooter's
+    ///         own bullet, which hits nothing since it was reflected and would fly on through everything, and is played once.
+    /// </summary>
+    [Test]
+    public async Task ShotReflectedAndSpentInOneTickEndsTheKeptOne()
+    {
+        var clientConfigurationManager = Client.ResolveDependency<IConfigurationManager>();
+        await Client.WaitPost(() => clientConfigurationManager.SetCVar(CVars.NetPredictTickBias, ReflectionTickBias));
+
+        EntityUid reflectorUid = default, wallUid = default;
+        await Server.WaitPost(() =>
+        {
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, SpaceCoordinates(5f));
+            wallUid = SEntMan.SpawnEntity(_testInjurableWall, SpaceCoordinates(10f));
+        });
+        await RunTicks(ReflectionTickBias);
+
+        var keptUid = EntityUid.Invalid;
+        var spawnTick = GameTick.Zero;
+        await Client.WaitPost(() =>
+        {
+            keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(0f), user: CPlayer);
+            spawnTick = CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).SpawnTick;
+            CEntMan.System<PredictedProjectileSystem>().DoHit(keptUid, ToClient(reflectorUid));
+        });
+
+        // The server's, on the tick of the same input.
+        var serverTiming = Server.ResolveDependency<IGameTiming>();
+        var shotNetEntity = NetEntity.Invalid;
+        for (var tick = 0; tick < 2 * ReflectionTickBias && !shotNetEntity.Valid; tick++)
+        {
+            await Server.WaitPost(() =>
+            {
+                if (serverTiming.CurTick != spawnTick)
+                    return;
+
+                var projectileSystem = SEntMan.System<PredictedProjectileSystem>();
+                var shotUid = SEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(0f), user: SPlayer);
+                projectileSystem.DoHit(shotUid, reflectorUid);
+                projectileSystem.DoHit(shotUid, wallUid);
+                shotNetEntity = SEntMan.GetNetEntity(shotUid);
+                Assert.That(SEntMan.IsQueuedForDeletion(shotUid), "precondition: the server's shot is spent at once");
+            });
+            if (!shotNetEntity.Valid)
+                await RunTicks(1);
+        }
+
+        Assert.That(shotNetEntity.Valid, "precondition: the server got to the tick of the shot");
+        await Client.WaitAssertion(() => Assert.That(CEntMan.EntityExists(keptUid), "precondition: the shooter's own bullet is still about"));
+
+        var impacts = new HashSet<EntityUid>();
+        for (var tick = 0; tick < 5; tick++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() => CollectImpacts(impacts));
+        }
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.TryGetEntity(shotNetEntity, out _), Is.False, "precondition: the server's shot was never sent");
+            Assert.That(CEntMan.EntityExists(keptUid), Is.False, "the shooter's own bullet outlived the server's");
+            Assert.That(impacts, Has.Count.EqualTo(1), "the one hit did not play exactly one impact");
+        });
+    }
+
+    private void CollectImpacts(HashSet<EntityUid> impacts)
+    {
+        var enumerator = CEntMan.AllEntityQueryEnumerator<MetaDataComponent>();
+        while (enumerator.MoveNext(out var uid, out var metaDataComponent))
+        {
+            if (metaDataComponent.EntityPrototype?.ID == BulletImpactEffect)
+                impacts.Add(uid);
+        }
     }
 }
