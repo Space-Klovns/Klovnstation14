@@ -3993,3 +3993,15 @@ Entries:
         it couldn't give them.
   id: 330
   time: '2026-12-26T04:15:14.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Voice through a vehicle's hull is kept in replays you record.
+    - type: Fix
+      message: The voice page says when signing in took too long instead of retrying.
+    - type: Tweak
+      message: >-
+        Admins: vcunmute works on players who have left, by name or user id, and
+        vcmutes lists names.
+  id: 331
+  time: '2026-12-26T05:16:18.0000000+00:00'
