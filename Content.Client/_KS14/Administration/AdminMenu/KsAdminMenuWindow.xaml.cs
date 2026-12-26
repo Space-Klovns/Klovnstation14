@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Tgui;
 using Content.Client._KS14.Tgui.Controls;
 using Content.Client.Administration.Managers;
 using Content.Client.UserInterface.Controls;
@@ -137,14 +138,7 @@ public sealed partial class KsAdminMenuWindow : FancyWindow
         var topLeft = Vector2.Clamp(wanted, Vector2.Zero, Vector2.Max(room - size, Vector2.Zero));
         _placed = true;
 
-        // From the top-left corner, with an empty margin box as every other window has, so SetSize alone sizes it. In a
-        //     margin box the size of the window, one made smaller than the box is centred in it: the window would slide
-        //     away from the edge being dragged.
-        LayoutContainer.SetAnchorPreset(this, LayoutContainer.LayoutPreset.TopLeft);
-        LayoutContainer.SetMarginLeft(this, topLeft.X);
-        LayoutContainer.SetMarginTop(this, topLeft.Y);
-        LayoutContainer.SetMarginRight(this, topLeft.X);
-        LayoutContainer.SetMarginBottom(this, topLeft.Y);
+        KsWindowPlacement.PlaceAt(this, topLeft);
     }
 
     protected override void Dispose(bool disposing)
