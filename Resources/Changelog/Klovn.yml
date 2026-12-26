@@ -3949,3 +3949,17 @@ Entries:
         rest of the map.
   id: 327
   time: '2026-12-25T23:39:16.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Whispers hidden from chat are no longer read aloud by text-to-speech.
+    - type: Fix
+      message: >-
+        Mass driver consoles no longer list the same driver twice, and idle mass
+        drivers draw their full idle power from the start.
+    - type: Fix
+      message: >-
+        A refused execution no longer stops you from executing anyone
+        afterwards.
+  id: 328
+  time: '2026-12-26T01:09:01.0000000+00:00'
