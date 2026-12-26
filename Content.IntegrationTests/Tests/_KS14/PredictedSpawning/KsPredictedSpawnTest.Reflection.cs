@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.PredictedSpawning;
+using Content.Shared._KS14.PredictedSpawning;
+using Content.Shared._Trauma.Projectiles;
 using Content.Shared._KS14.Damage.Pending;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
@@ -225,5 +227,39 @@ public sealed partial class KsPredictedSpawnTest
         Assert.That(clientFlight, Is.LessThan(serverFlight ?? 0), "precondition: the two get to the reflector after flights of different lengths");
         Assert.That((clientDirection!.Value - serverDirection!.Value).Length(), Is.LessThan(0.01f),
             $"the shooter's own bullet was turned to {clientDirection}, and the server's to {serverDirection}");
+    }
+
+    /// <summary>
+    ///     The shooter's own bullet, reflected, hits nothing more, whatever it was touching already: contacts it has are not
+    ///         filtered again, and hits found by the state reset are dealt an update later.
+    /// </summary>
+    [Test]
+    public async Task ReflectedKeptBulletDealsNoHitItAlreadyHad()
+    {
+        EntityUid reflectorUid = default, wallUid = default;
+        await Server.WaitPost(() =>
+        {
+            reflectorUid = SEntMan.SpawnEntity(_testReflector, SpaceCoordinates(5f));
+            wallUid = SEntMan.SpawnEntity(_testInjurableWall, SpaceCoordinates(10f));
+        });
+        await RunTicks(5);
+
+        await Client.WaitAssertion(() =>
+        {
+            var projectileSystem = CEntMan.System<PredictedProjectileSystem>();
+            var keptUid = CEntMan.System<KsSharedPredictedSpawnSystem>().PredictedSpawn(BulletPistol, SpaceCoordinates(0f), user: CPlayer);
+            var projectileComponent = CEntMan.GetComponent<ProjectileComponent>(keptUid);
+
+            projectileSystem.DoHit(keptUid, ToClient(reflectorUid));
+            Assert.That(projectileComponent.Shooter, Is.EqualTo(ToClient(reflectorUid)), "precondition: the kept bullet was reflected");
+
+            projectileSystem.DoHit(keptUid, ToClient(wallUid));
+            Assert.Multiple(() =>
+            {
+                Assert.That(projectileComponent.ProjectileSpent, Is.False, "the reflected kept bullet was spent on what it touched next");
+                Assert.That(CEntMan.System<KsPendingDamageSystem>().GetPendingDamage(ToClient(wallUid)), Is.EqualTo(FixedPoint2.Zero), "it showed damage of its own");
+                Assert.That(CEntMan.GetComponent<KsKeptPredictedSpawnComponent>(keptUid).PlayedImpacts, Is.Empty, "it played an impact of its own");
+            });
+        });
     }
 }

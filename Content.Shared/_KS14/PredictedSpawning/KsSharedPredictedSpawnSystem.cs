@@ -234,11 +234,22 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     ///         else's does, and deletes its own. For when what becomes of it is the server's to say (it stays where it
     ///         hit, or was turned on somebody), which a kept copy never hears. Does nothing to anything else.
     ///
-    ///     On that client, where it can be predicted first, the kept copy hits nothing more, and is only there to be seen until the server's takes its place.
+    ///     On that client, where it can be predicted first, the kept copy hits nothing more (<see cref="IsHandedOver"/>),
+    ///         and is only there to be seen until the server's takes its place.
     /// </summary>
     public virtual void ReleaseToServer(EntityUid uid)
     {
     }
+
+    /// <summary>
+    ///     Whether <paramref name="uid"/> is this client's kept copy of a shot it has left to the server's
+    ///         (<see cref="ReleaseToServer"/>), and so hits nothing. Never true on the server.
+    /// </summary>
+    /// <remarks>
+    ///     Asked where a hit is dealt, and not only of new contacts: those it already has, and hits put off to the next
+    ///         update, are not filtered again.
+    /// </remarks>
+    public virtual bool IsHandedOver(EntityUid uid) => false;
 
     /// <summary>
     ///     A reflected shot can be on its way back to its shooter, whose own copy may have hit the reflector instead.

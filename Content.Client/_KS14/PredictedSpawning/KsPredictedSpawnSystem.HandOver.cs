@@ -19,7 +19,7 @@ public sealed partial class KsPredictedSpawnSystem
             keptComponent.HandedOver = true;
     }
 
-    private bool IsHandedOver(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) && keptComponent.HandedOver;
+    public override bool IsHandedOver(EntityUid uid) => _keptQuery.TryComp(uid, out var keptComponent) && keptComponent.HandedOver;
 
     private void DeleteKeptCopyOf(EntityUid serverUid)
     {

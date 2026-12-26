@@ -176,6 +176,10 @@ public sealed partial class PredictedProjectileSystem : EntitySystem
         if (comp.ProjectileSpent || comp is { Weapon: null, OnlyCollideWhenShot: true })
             return;
 
+        // KS14: a client's kept copy that was reflected leaves what it hits after to the server's
+        if (_ksPredictedSpawnSystem.IsHandedOver(uid))
+            return;
+
         // KS14: one meant to cross what cannot be damaged (PA particles, the containment field) does not count it as a hit
         if (comp.KsPassesUndamageable && !HasComp<DamageableComponent>(target))
             return;
