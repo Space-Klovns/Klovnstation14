@@ -1,7 +1,7 @@
 - type: entity
   parent: [ KsBaseFloodSporous, KsBaseFloodPlayable ]
   id: KsFloodCarrier
-  name: bloated bladder
+  name: shambling pod
   suffix: Carrier
   description: Stretched, lumbering flesh teeming with parasites.
   components:

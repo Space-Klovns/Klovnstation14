@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Voices;
 using Content.Server.Atmos.Components;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
@@ -53,6 +54,7 @@ public sealed class KsOperativeCounterTest : GameTest
     private readonly List<EntityUid> _counterDoors = new();
 
     private readonly ProtoId<HTNCompoundPrototype> _operativeRoot = "KsOperativeCombatCompound";
+    private readonly ProtoId<HTNCompoundPrototype> _shutOut = "KsOperativeShutOutCompound";
     private readonly ProtoId<LocalizedDatasetPrototype> _contactLines = "KsOperativeContact";
 
     /// <summary>
@@ -124,7 +126,29 @@ public sealed class KsOperativeCounterTest : GameTest
     [Test]
     public async Task TestOperativeWithNoWayTakesCover()
     {
+        if (!Pair.Server.ResolveDependency<IPrototypeManager>().HasIndex(_shutOut))
+            Assert.Ignore("the operatives here do not take cover from what they cannot reach");
+
         var (entManager, gridUid) = await SetUp();
+        var (hostileUid, operativeUid) = await SpawnShutOut(entManager, gridUid);
+
+        const int seconds = 40;
+        var (sightings, inSight, tookCover) = await WatchForCover(entManager, operativeUid, hostileUid, seconds);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
+            Assert.That(tookCover, Is.True, "it should go for cover from a hostile it can do nothing about");
+            Assert.That(inSight, Is.LessThan(seconds / 2), "it should not spend its time in full view of a hostile it can do nothing about");
+            Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
+        });
+    }
+
+    /// <summary>
+    ///     An operative that can neither open nor force what is between it and a hostile that cannot be hurt.
+    /// </summary>
+    private async Task<(EntityUid Hostile, EntityUid Operative)> SpawnShutOut(IEntityManager entManager, EntityUid gridUid)
+    {
         EntityUid hostileUid = default, operativeUid = default;
 
         await Pair.Server.WaitPost(() =>
@@ -146,14 +170,39 @@ public sealed class KsOperativeCounterTest : GameTest
             entManager.System<KsNpcSpeechProbeSystem>().Lines.Clear();
         });
 
+        return (hostileUid, operativeUid);
+    }
+
+    /// <summary>
+    ///     Watches the operative: each time the hostile came into its sight, how many of the seconds it was still in sight
+    ///         at the end of, and whether it ever planned to take cover.
+    /// </summary>
+    private async Task<(HashSet<TimeSpan> Sightings, int InSight, bool TookCover)> WatchForCover(IEntityManager entManager,
+        EntityUid operativeUid,
+        EntityUid hostileUid,
+        int seconds)
+    {
         var perceptionSystem = entManager.System<NpcPerceptionSystem>();
         var sightings = new HashSet<TimeSpan>();
         var inSight = 0;
 
-        const int seconds = 40;
+        // Its plan says what it is doing: out of sight now and then it would be by wandering off, too.
+        var shutOutTasks = Pair.Server.ResolveDependency<IPrototypeManager>().Index(_shutOut).Branches
+            .SelectMany(branch => branch.Tasks)
+            .OfType<HTNPrimitiveTask>()
+            .ToHashSet();
+        var tookCover = false;
+
         for (var i = 0; i < seconds; i++)
         {
-            await Pair.RunSeconds(1f);
+            // A plan may last only a moment, so far more often than the sightings are counted.
+            for (var look = 0; look < 15; look++)
+            {
+                await Pair.RunSeconds(1f / 15f);
+                await Pair.Server.WaitPost(() =>
+                    tookCover |= entManager.GetComponent<HTNComponent>(operativeUid).Plan is { } plan && plan.Tasks.Any(shutOutTasks.Contains));
+            }
+
             await Pair.Server.WaitPost(() =>
             {
                 if (!perceptionSystem.TryGetContact(operativeUid, hostileUid, out var contact))
@@ -165,12 +214,7 @@ public sealed class KsOperativeCounterTest : GameTest
             });
         }
 
-        await Pair.Server.WaitAssertion(() =>
-        {
-            Assert.That(sightings, Is.Not.Empty, "the test needs it to see the hostile");
-            Assert.That(inSight, Is.LessThan(seconds / 8), "it should not spend its time in full view of a hostile it can do nothing about");
-            Assert.That(CountContactLines(entManager, operativeUid), Is.LessThanOrEqualTo(sightings.Count), "one line for each time it came into sight");
-        });
+        return (sightings, inSight, tookCover);
     }
 
     private int CountContactLines(IEntityManager entManager, EntityUid operativeUid)

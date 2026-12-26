@@ -32,8 +32,8 @@
 - type: entity
   parent: KsBaseFloodBuildAction
   id: KsFloodActionGrowth
-  name: Grow a bladder nest
-  description: Raise a fleshy growth that breeds bloated bladders.
+  name: Grow a pod nest
+  description: Raise a fleshy growth that breeds shambling pods.
   components:
   - type: Action
     useDelay: 90

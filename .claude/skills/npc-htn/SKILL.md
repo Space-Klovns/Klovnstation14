@@ -181,7 +181,7 @@ Nothing in HTN remembers anything between calls:
 - every consideration runs again for each candidate;
 - a plan can span several ticks.
 
-Perception (every 0.2s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
+Perception (every 0.1s), planning (every 0.45s) and combat (every tick) each run on their own schedule, so a cache
 that holds for one tick, like `NpcLightLevelCacheComponent`, rarely helps the second caller. So when a sense-layer
 system has worked something out on the way to a decision, it keeps it on its component, and everything after reads it
 from there:
@@ -681,6 +681,13 @@ Server-only prototype types (`npcMeter`, `npcVoiceSet`, `htnCompound`, ...) must
   round it as it would a really locked door (`TryDetourAroundDoor` with `believedLocked`), so access added behind its
   back is found out by trying the door, never known. Nothing in steering may ask the door itself (`IsAllowed`): collision
   avoidance goes by `HasAdvertisedAccess` too.
+- **Doors over a counter:** steering handles a door by tile, so a windoor on the far edge counts from the near side, and
+  from on top. While a door on a `Door` poly is shut nothing climbs what it stands over; standing on it is no way past one
+  either (`IsFreeSpace`).
+- **Never for ever:** each way of forcing a door says whether it is getting anywhere, or steering repeats it for good.
+  `PryingSystem.TryPry` returns true for a refused pry (welded, a blast door), so go by the do-after (`KsTryPryDoor`). A
+  blow that does no damage is the last (`KsTrySmash`); waiting for the next blow is not a failure. When nothing gives, end
+  in `FailAtDoor`, which makes the next path go round the door.
 - **Doors no hand opens:** shutters and blast doors (no `clickOpen`, no `bumpOpen`) open from their buttons. The navmesh
   flags them `PryOnly` and `Sealed`, so paths treat them as walls, not as public doors. Shutters are a way through for
   an NPC that pries for itself (`PathFlags.Prying`), or carries something that pries and forces doors in its way

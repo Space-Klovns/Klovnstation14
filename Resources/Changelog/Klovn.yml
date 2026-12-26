@@ -4045,3 +4045,31 @@ Entries:
       message: A mass driver now says why it refuses a second link.
   id: 335
   time: '2026-12-26T09:47:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Fixed the client refusing to load because of "Field is not visible"
+        errors.
+  id: 336
+  time: '2026-12-26T11:03:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Your respawn timer now starts whenever you lose your body, even if you
+        were disconnected, and no longer runs on into a new character.
+    - type: Fix
+      message: >-
+        Being polymorphed or mind swapped into another living body no longer
+        starts your respawn timer.
+    - type: Fix
+      message: >-
+        Respawning to the lobby and then observing no longer leaves you unable
+        to respawn.
+    - type: Fix
+      message: >-
+        Getting your body back from a destroyed polymorph form no longer deletes
+        it.
+  id: 337
+  time: '2026-12-26T16:13:37.0000000+00:00'

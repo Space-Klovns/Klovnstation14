@@ -144,7 +144,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
         }
         // KS14 end
 
-        if (RequireLosForRangeCheck ? IsClear(owner, ownerMapCoords, targetMapCoords, distance, range) : distance <= range)
+        if (RequireLosForRangeCheck ? IsClear(owner, targetCoordinates.EntityId, ownerMapCoords, targetMapCoords, distance, range) : distance <= range)
         // KS14: ANK: end
         {
             // In range
@@ -167,18 +167,19 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             // KS14 end
         }
 
+        var pathRange = RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range; // KS14: RequireLosForRangeCheck
+
         var path = await _pathfind.GetPath(
             blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
             xform.Coordinates,
                 targetCoordinates,
-            RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range, // KS14: RequireLosForRangeCheck
+            pathRange /* KS14: range -> pathRange, see above */,
             cancelToken,
             _pathfind.GetFlags(blackboard));
 
-        // KS14 start: as near as a clear line got from here need not be anywhere with one: with a shut door between them, it is
-        //      this side of the door. Then all the way, or not at all. See MoveToOperator.Klovn.ClearEnd.cs
-        if (RequireLosForRangeCheck && path.Result == PathResult.Path && !KsEndsClear(owner, path.Path, targetMapCoords, range))
-            path = await _pathfind.GetPath(owner, xform.Coordinates, targetCoordinates, 0f, cancelToken, _pathfind.GetFlags(blackboard));
+        // KS14 start: as near as a clear line got from here need not be anywhere with one. See MoveToOperator.Klovn.ClearEnd.cs
+        if (RequireLosForRangeCheck && (path.Result != PathResult.Path || !KsEndsClear(owner, path.Path, targetCoordinates, range)))
+            path = await KsGetPathUpTo(blackboard, path, pathRange, xform.Coordinates, targetCoordinates, range, cancelToken);
         // KS14 end
 
         if (path.Result != PathResult.Path)
@@ -199,12 +200,13 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     }
 
     // KS14 start
-    private bool IsClear(EntityUid owner, MapCoordinates from, MapCoordinates to, float distance, float range)
+    /// <param name="targetUid">What <paramref name="to"/> is on: not in the way of itself, a turret say, however solid.</param>
+    private bool IsClear(EntityUid owner, EntityUid targetUid, MapCoordinates from, MapCoordinates to, float distance, float range)
     {
         if (!LineOfFire)
-            return _interactionSystem.InRangeUnobstructed(from, to, range: range);
+            return _interactionSystem.InRangeUnobstructed(from, to, range: range, predicate: uid => uid == targetUid);
 
-        return distance <= range && _npcLineOfFireSystem.IsClear(from, to, _npcLineOfFireSystem.GetShotMask(owner));
+        return distance <= range && _npcLineOfFireSystem.IsClear(from, to, _npcLineOfFireSystem.GetShotMask(owner), targetUid);
     }
 
     private float GetClearDistance(EntityUid owner, MapCoordinates from, MapCoordinates to)

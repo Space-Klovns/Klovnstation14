@@ -61,6 +61,7 @@ public sealed partial class NPCSteeringSystem
         }
         // Handle the case where the node is a climb, we can climb, and we are climbing.
         else if ((node.Data.Flags & PathfindingBreadcrumbFlag.Climb) != 0x0 &&
+            (node.Data.Flags & PathfindingBreadcrumbFlag.Door) == 0x0 && /* KS14: added, a door over it may still be shut: looked up below */
             (steering.Flags & PathFlags.Climbing) != 0x0 &&
             TryComp<ClimbingComponent>(uid, out var climbing) &&
             climbing.IsClimbing)

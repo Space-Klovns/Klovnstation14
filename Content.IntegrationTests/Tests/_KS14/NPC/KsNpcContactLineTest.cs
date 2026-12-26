@@ -1,4 +1,6 @@
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.NPC.Perception;
+using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.Systems;
@@ -53,6 +55,37 @@ public sealed class KsNpcContactLineTest : GameTest
     rootTask:
       task: KsContactLineTestRoot
 ";
+
+    /// <summary>
+    ///     Perception forgets a deleted hostile on its next update. Until then a query must not be handed it.
+    /// </summary>
+    [Test]
+    public async Task TestADeletedContactIsNoTarget()
+    {
+        var entManager = Pair.Server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = Pair.Server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+
+        // All in one go, so that perception has no update of its own in which to forget it.
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
+            var npcUid = SpawnAt(entManager, SyndicateMob, gridUid, 0, 0);
+            var hostileUid = SpawnAt(entManager, NanoTrasenMob, gridUid, 3, 0);
+            var perceptionSystem = entManager.System<NpcPerceptionSystem>();
+            var utilitySystem = entManager.System<NPCUtilitySystem>();
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, npcUid);
+
+            perceptionSystem.UpdateNow(npcUid);
+            Assert.That(utilitySystem.GetEntities(blackboard, "KsContactLineTestTargets").Entities.Keys, Does.Contain(hostileUid),
+                "the test needs it to be a target while it is there");
+
+            entManager.DeleteEntity(hostileUid);
+            Assert.That(perceptionSystem.TryGetContact(npcUid, hostileUid, out _), "the test needs it still remembered");
+            Assert.That(utilitySystem.GetEntities(blackboard, "KsContactLineTestTargets").Entities, Is.Empty);
+        });
+    }
 
     [Test]
     public async Task TestSaidOncePerSighting()

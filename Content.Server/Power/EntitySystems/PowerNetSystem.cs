@@ -49,6 +49,7 @@ namespace Content.Server.Power.EntitySystems
             SubscribeLocalEvent<ApcPowerReceiverComponent, ComponentRemove>(ApcPowerReceiverRemove);
             SubscribeLocalEvent<ApcPowerReceiverComponent, EntityPausedEvent>(ApcPowerReceiverPaused);
             SubscribeLocalEvent<ApcPowerReceiverComponent, EntityUnpausedEvent>(ApcPowerReceiverUnpaused);
+            SubscribeLocalEvent<ApcPowerReceiverBatteryComponent, ComponentInit>(KsApcPowerReceiverBatteryInit); // KS14
 
             SubscribeLocalEvent<PowerNetworkBatteryComponent, ComponentInit>(BatteryInit);
             SubscribeLocalEvent<PowerNetworkBatteryComponent, ComponentShutdown>(BatteryShutdown);
@@ -81,7 +82,16 @@ namespace Content.Server.Power.EntitySystems
         private void ApcPowerReceiverInit(EntityUid uid, ApcPowerReceiverComponent component, ComponentInit args)
         {
             AllocLoad(component.NetworkLoad);
+            component.KsMayHaveInternalBattery |= HasComp<ApcPowerReceiverBatteryComponent>(uid); // KS14
         }
+
+        // KS14 start: a battery added after the receiver was initialised
+        private void KsApcPowerReceiverBatteryInit(Entity<ApcPowerReceiverBatteryComponent> entity, ref ComponentInit args)
+        {
+            if (TryComp<ApcPowerReceiverComponent>(entity, out var receiverComponent))
+                receiverComponent.KsMayHaveInternalBattery = true;
+        }
+        // KS14 end
 
         private void ApcPowerReceiverShutdown(EntityUid uid, ApcPowerReceiverComponent component,
             ref ComponentShutdown args)
@@ -343,7 +353,7 @@ namespace Content.Server.Power.EntitySystems
 
                 // TODO: If we get archetypes would be better to split this out.
                 // Check if the entity has an internal battery
-                if (_apcBatteryQuery.TryComp(uid, out var apcBattery) && _batteryQuery.TryComp(uid, out var battery))
+                if (apcReceiver.KsMayHaveInternalBattery /* KS14: added, skips two lookups */ && _apcBatteryQuery.TryComp(uid, out var apcBattery) && _batteryQuery.TryComp(uid, out var battery))
                 {
                     metadata = MetaData(uid);
                     if (Paused(uid, metadata))

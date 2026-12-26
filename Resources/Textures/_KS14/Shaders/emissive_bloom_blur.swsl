@@ -1,0 +1,21 @@
+light_mode unshaded;
+
+// One direction of the emissive bloom's blur. The nine taps sit between texels, so linear filtering reads up to seventeen,
+//      with the offsets (in texels) and weights KsBloomBlurKernel works out. The source must be filtered.
+
+uniform highp vec2 direction;
+uniform highp float centreWeight;
+uniform highp vec4 tapOffsets;
+uniform highp vec4 tapWeights;
+
+void fragment()
+{
+    highp vec2 stepUv = direction * TEXTURE_PIXEL_SIZE;
+    highp vec3 sum = zTexture(UV).rgb * centreWeight;
+    sum += (zTexture(UV + stepUv * tapOffsets.x).rgb + zTexture(UV - stepUv * tapOffsets.x).rgb) * tapWeights.x;
+    sum += (zTexture(UV + stepUv * tapOffsets.y).rgb + zTexture(UV - stepUv * tapOffsets.y).rgb) * tapWeights.y;
+    sum += (zTexture(UV + stepUv * tapOffsets.z).rgb + zTexture(UV - stepUv * tapOffsets.z).rgb) * tapWeights.z;
+    sum += (zTexture(UV + stepUv * tapOffsets.w).rgb + zTexture(UV - stepUv * tapOffsets.w).rgb) * tapWeights.w;
+
+    COLOR = vec4(sum, 1.0);
+}

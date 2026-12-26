@@ -103,23 +103,7 @@ public sealed class KsNpcDoorFirelockTest : GameTest
                     SpawnAt(entManager, TestWall, scene.GridUid, 2, y);
             }
 
-            if (table != null && tableFirst)
-                SpawnAt(entManager, table, scene.GridUid, 2, 0);
-
-            if (airlockFirst)
-                scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
-
-            scene.FirelockUid = firelockPowered
-                ? SpawnPoweredDoorAt(entManager, Firelock, scene.GridUid, 2, 0)
-                : SpawnAt(entManager, Firelock, scene.GridUid, 2, 0);
-
-            if (!airlockFirst)
-                scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
-
-            entManager.System<SharedTransformSystem>().SetLocalRotation(scene.AirlockUid, airlockRotation);
-
-            if (table != null && !tableFirst)
-                SpawnAt(entManager, table, scene.GridUid, 2, 0);
+            SpawnDoors(scene, airlockFirst, airlock, airlockRotation, table, tableFirst, firelockPowered);
 
             // Firelocks start open: shut it, as one that has come down on an alarm is.
             var doorSystem = entManager.System<SharedDoorSystem>();
@@ -131,25 +115,67 @@ public sealed class KsNpcDoorFirelockTest : GameTest
             //      would put the staged value right: without its airtight body, it leaves the firelock alone.
             entManager.RemoveComponent<Content.Server.Atmos.Components.AirtightComponent>(scene.FirelockUid);
 
-            scene.WalkerUid = SpawnAt(entManager, Walker, scene.GridUid, 0, 0);
-
-            var handsSystem = entManager.System<SharedHandsSystem>();
-            handsSystem.AddHand(scene.WalkerUid, "right", HandLocation.Right);
-            handsSystem.AddHand(scene.WalkerUid, "left", HandLocation.Left);
-            var coordinates = entManager.GetComponent<TransformComponent>(scene.WalkerUid).Coordinates;
-            scene.GunUid = entManager.SpawnEntity(TestPistol, coordinates);
-            Assert.That(handsSystem.TryPickup(scene.WalkerUid, scene.GunUid, "right"));
-            scene.BeltUid = entManager.SpawnEntity(TestBelt, coordinates);
-            Assert.That(entManager.System<Content.Shared.Inventory.InventorySystem>().TryEquip(scene.WalkerUid, scene.BeltUid, "belt", silent: true, force: true), "the belt should be worn");
-            scene.JawsUid = entManager.SpawnEntity(TestJawsOfLife, coordinates);
-            Assert.That(entManager.System<SharedStorageSystem>().Insert(scene.BeltUid, scene.JawsUid, out _, playSound: false));
-            handsSystem.TrySetActiveHand(scene.WalkerUid, "right");
+            SpawnWalker(scene);
         });
 
         await Pair.RunTicksSync(120);
         await WaitForNavmeshSettled(Pair, scene.GridUid);
         Assert.That(entManager.GetComponent<DoorComponent>(scene.FirelockUid).State, Is.EqualTo(DoorState.Closed), "the firelock should be shut");
         return scene;
+    }
+
+    /// <summary>
+    ///     The airlock and the firelock on the gap, in the order asked for, with the table on the tile if any.
+    /// </summary>
+    private static void SpawnDoors(Scene scene,
+        bool airlockFirst,
+        string airlock,
+        Angle airlockRotation,
+        string? table,
+        bool tableFirst,
+        bool firelockPowered)
+    {
+        var entManager = scene.EntManager;
+
+        if (table != null && tableFirst)
+            SpawnAt(entManager, table, scene.GridUid, 2, 0);
+
+        if (airlockFirst)
+            scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
+
+        scene.FirelockUid = firelockPowered
+            ? SpawnPoweredDoorAt(entManager, Firelock, scene.GridUid, 2, 0)
+            : SpawnAt(entManager, Firelock, scene.GridUid, 2, 0);
+
+        if (!airlockFirst)
+            scene.AirlockUid = SpawnPoweredDoorAt(entManager, airlock, scene.GridUid, 2, 0);
+
+        entManager.System<SharedTransformSystem>().SetLocalRotation(scene.AirlockUid, airlockRotation);
+
+        if (table != null && !tableFirst)
+            SpawnAt(entManager, table, scene.GridUid, 2, 0);
+    }
+
+    /// <summary>
+    ///     The walker, holding a pistol, with jaws of life on its belt.
+    /// </summary>
+    private static void SpawnWalker(Scene scene)
+    {
+        var entManager = scene.EntManager;
+
+        scene.WalkerUid = SpawnAt(entManager, Walker, scene.GridUid, 0, 0);
+
+        var handsSystem = entManager.System<SharedHandsSystem>();
+        handsSystem.AddHand(scene.WalkerUid, "right", HandLocation.Right);
+        handsSystem.AddHand(scene.WalkerUid, "left", HandLocation.Left);
+        var coordinates = entManager.GetComponent<TransformComponent>(scene.WalkerUid).Coordinates;
+        scene.GunUid = entManager.SpawnEntity(TestPistol, coordinates);
+        Assert.That(handsSystem.TryPickup(scene.WalkerUid, scene.GunUid, "right"));
+        scene.BeltUid = entManager.SpawnEntity(TestBelt, coordinates);
+        Assert.That(entManager.System<Content.Shared.Inventory.InventorySystem>().TryEquip(scene.WalkerUid, scene.BeltUid, "belt", silent: true, force: true), "the belt should be worn");
+        scene.JawsUid = entManager.SpawnEntity(TestJawsOfLife, coordinates);
+        Assert.That(entManager.System<SharedStorageSystem>().Insert(scene.BeltUid, scene.JawsUid, out _, playSound: false));
+        handsSystem.TrySetActiveHand(scene.WalkerUid, "right");
     }
 
     private async Task SendWalker(Scene scene, bool climbs = false, bool pries = false)

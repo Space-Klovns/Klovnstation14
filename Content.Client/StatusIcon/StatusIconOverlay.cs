@@ -21,6 +21,7 @@ public sealed partial class StatusIconOverlay : Overlay
     private readonly TransformSystem _transform;
     private readonly StatusIconSystem _statusIcon;
     private readonly ShaderInstance _unshadedShader;
+    private readonly List<StatusIconData> _ksIcons = new(); // KS14: reused for every entity
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
 
@@ -57,7 +58,8 @@ public sealed partial class StatusIconOverlay : Overlay
             if (!bounds.Translated(worldPos).Intersects(args.WorldAABB))
                 continue;
 
-            var icons = _statusIcon.GetStatusIcons(uid, meta);
+            var icons = _ksIcons; // KS14: _statusIcon.GetStatusIcons(uid, meta) -> reused list
+            _statusIcon.KsGetStatusIcons(uid, icons, meta); // KS14
             if (icons.Count == 0)
                 continue;
 
