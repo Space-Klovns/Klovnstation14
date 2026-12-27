@@ -38,6 +38,7 @@ public sealed class KsBonusDamageExamineTest : GameTest
 
     private const float DamageModifier = 2f;
 
+    // The texts are borrowed from the damage groups: every prototype's locale ids must exist, test ones included.
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
@@ -57,13 +58,13 @@ public sealed class KsBonusDamageExamineTest : GameTest
       damage:
         types:
           Heat: 3
-      targetName: ks-test-bonus-damage-second-target
+      targetName: damage-group-burn
   - type: KsExamineText
     texts:
     - text: ks-examine-text-bane-mining-fauna
-    - text: ks-test-examine-text-z-first
-    - text: ks-test-examine-text-a-second
-    - text: ks-test-examine-text-from-afar
+    - text: damage-group-toxin
+    - text: damage-group-airloss
+    - text: damage-group-genetic
       priority: 10
       requiresDetailsRange: false
 
@@ -79,12 +80,12 @@ public sealed class KsBonusDamageExamineTest : GameTest
     - damage:
         types:
           Heat: 3
-      targetName: ks-test-bonus-damage-second-target
+      targetName: damage-group-burn
     - hits: Melee
       damage:
         types:
           Cold: 4
-      targetName: ks-test-bonus-damage-melee-target
+      targetName: damage-group-metaphysical
 
 - type: entity
   id: KsTestBonusDamageExamineCartridge
@@ -186,13 +187,15 @@ public sealed class KsBonusDamageExamineTest : GameTest
             var text = examined.GetTotalMessage().ToMarkup();
             var order = new[]
             {
-                Line("ks-test-examine-text-from-afar"),
+                Line("damage-group-genetic"),
                 Line("ks-examine-text-bane-mining-fauna"),
-                Line("ks-test-examine-text-z-first"),
-                Line("ks-test-examine-text-a-second"),
+                Line("damage-group-toxin"),
+                Line("damage-group-airloss"),
                 "hint reference",
                 "upstream default reference",
             };
+
+            Assert.That(string.CompareOrdinal(order[2], order[3]), Is.Positive, "The two must be listed against their spelling, or sorting by it would pass.");
 
             foreach (var line in order)
                 Assert.That(text.Split('\n').Count(other => other.Contains(line)), Is.EqualTo(1), $"Not exactly one line with '{line}':\n{text}");
@@ -215,7 +218,7 @@ public sealed class KsBonusDamageExamineTest : GameTest
             var nearText = examine.GetExamineText(weaponUid, SEntMan.SpawnEntity(null, near)).ToMarkup();
             var farText = examine.GetExamineText(weaponUid, SEntMan.SpawnEntity(null, far)).ToMarkup();
             var closeUp = Line("ks-examine-text-bane-mining-fauna");
-            var fromAfar = Line("ks-test-examine-text-from-afar");
+            var fromAfar = Line("damage-group-genetic");
 
             Assert.That(nearText, Does.Contain("A test weapon."), "The description is part of the examine text.");
             Assert.That(nearText, Does.Contain(closeUp).And.Contain(fromAfar), "Both kinds of line show in details range.");
