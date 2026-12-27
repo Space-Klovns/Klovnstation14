@@ -311,6 +311,29 @@ public sealed class KsBonusDamageTest : InteractionTest
         });
     }
 
+    /// <summary>
+    ///     What the bullet remembers is sent to clients, and sending a deleted gun logs an error.
+    /// </summary>
+    [Test]
+    public async Task AReflectedBulletForgetsAGunThatIsGone()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var gunUid = SEntMan.SpawnEntity(_weapon, Coordinates(0f, 0f));
+            var bulletUid = SEntMan.SpawnEntity(_bullet, Coordinates(0f, 0f));
+            var projectileComponent = SEntMan.GetComponent<ProjectileComponent>(bulletUid);
+            projectileComponent.Weapon = gunUid;
+            SEntMan.DeleteEntity(gunUid);
+
+            var ev = new ProjectileReflectAttemptEvent(bulletUid, projectileComponent, false);
+            SEntMan.EventBus.RaiseLocalEvent(SEntMan.SpawnEntity(Mirror, Coordinates(1f, 0f)), ref ev);
+            Assert.That(ev.Cancelled, "precondition: reflected");
+            Assert.That(projectileComponent.KsGun, Is.Null);
+        });
+
+        await Pair.RunTicksSync(5); // An error log fails the test.
+    }
+
     private async Task<float> ShootAt(string gun, EntProtoId target, float row, bool reflected = false)
     {
         EntityUid targetUid = default;
