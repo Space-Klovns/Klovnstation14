@@ -591,7 +591,7 @@ public abstract partial class InventorySystem
         {
             // Give me liberty, give me death
             // TODO: Give me an API that can tell the difference between a virtual item and an electropak being removed.
-            if (!HasComp<AttachedClothingComponent>(item))
+            if (!HasComp<AttachedClothingComponent>(item) && !HasComp<Content.Shared.Inventory.VirtualItem.VirtualItemComponent>(item) /* KS14: added, a wielded item's second hand holds nothing that can fly off */)
                 args.Giblets.Add(item);
         }
     }

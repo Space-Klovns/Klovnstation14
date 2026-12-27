@@ -132,14 +132,39 @@ public sealed partial class RemoteDroneSystem : EntitySystem
         if (droneComponent.LinkedControllerUid is { } oldControllerUid && oldControllerUid != entity.Owner)
             _sharedDeviceLinkSystem.RemoveSinkFromSource(oldControllerUid, args.Sink);
 
-        entity.Comp.LinkedDroneUid = args.Sink;
-        Dirty(entity);
-        droneComponent.LinkedControllerUid = entity.Owner;
-        Dirty(args.Sink, droneComponent);
+        Link(entity, (args.Sink, droneComponent));
+    }
 
-        var linkEvent = new RemoteDroneLinkedEvent(entity, args.Sink);
-        RaiseLocalEvent(entity, ref linkEvent);
-        RaiseLocalEvent(args.Sink, ref linkEvent);
+    /// <summary>
+    ///     Writes both ends of a link that the device link between the two stands for.
+    /// </summary>
+    private void Link(Entity<RemoteDroneControllerComponent> controllerEntity, Entity<RemoteDroneComponent> droneEntity)
+    {
+        controllerEntity.Comp.LinkedDroneUid = droneEntity.Owner;
+        Dirty(controllerEntity);
+        droneEntity.Comp.LinkedControllerUid = controllerEntity.Owner;
+        Dirty(droneEntity);
+
+        var linkEvent = new RemoteDroneLinkedEvent(controllerEntity, droneEntity);
+        RaiseLocalEvent(controllerEntity, ref linkEvent);
+        RaiseLocalEvent(droneEntity, ref linkEvent);
+    }
+
+    /// <summary>
+    ///     Links a pair whose device link is there already, as on a loaded map: a save keeps only the device link. Called
+    ///         as each of the two starts, and links them once both have.
+    /// </summary>
+    private void RestoreLink(Entity<RemoteDroneControllerComponent> controllerEntity, EntityUid droneUid)
+    {
+        if (controllerEntity.Comp.LinkedDroneUid != null ||
+            controllerEntity.Comp.LifeStage < ComponentLifeStage.Starting ||
+            !_droneQuery.TryGetComponent(droneUid, out var droneComponent) ||
+            droneComponent.LinkedControllerUid != null ||
+            droneComponent.LifeStage < ComponentLifeStage.Starting ||
+            !_sharedDeviceLinkSystem.GetLinks(controllerEntity.Owner, droneUid).Contains((controllerEntity.Comp.SourcePort, droneComponent.SinkPort)))
+            return;
+
+        Link(controllerEntity, (droneUid, droneComponent));
     }
 
     [SubscribeLocalEvent]
@@ -181,12 +206,29 @@ public sealed partial class RemoteDroneSystem : EntitySystem
     private void OnControllerStartup(Entity<RemoteDroneControllerComponent> entity, ref ComponentStartup args)
     {
         _sharedDeviceLinkSystem.EnsureSourcePorts(entity, entity.Comp.SourcePort);
+
+        if (!TryComp<DeviceLinkSourceComponent>(entity, out var sourceComponent))
+            return;
+
+        foreach (var sinkUid in sourceComponent.LinkedPorts.Keys)
+        {
+            RestoreLink(entity, sinkUid);
+        }
     }
 
     [SubscribeLocalEvent]
     private void OnDroneStartup(Entity<RemoteDroneComponent> entity, ref ComponentStartup args)
     {
         _sharedDeviceLinkSystem.EnsureSinkPorts(entity, entity.Comp.SinkPort);
+
+        if (!TryComp<DeviceLinkSinkComponent>(entity, out var sinkComponent))
+            return;
+
+        foreach (var sourceUid in sinkComponent.LinkedSources)
+        {
+            if (TryComp<RemoteDroneControllerComponent>(sourceUid, out var controllerComponent))
+                RestoreLink((sourceUid, controllerComponent), entity);
+        }
     }
 
     [SubscribeLocalEvent]
