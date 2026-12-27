@@ -1,6 +1,6 @@
 using Content.Shared._KS14.NPC;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     What an action needs to be so, and what it makes so.
@@ -9,7 +9,7 @@ public readonly record struct NpcSquadActionDefinition(NpcSquadAction Action, Np
 
 /// <summary>
 ///     Works out the cheapest order of actions that gets a squad from what is so to what it wants. Knows nothing of the game:
-///         what is so and what things cost come in from <see cref="NpcSquadTacticsSystem"/>, which carries the answer out.
+///         what is so and what things cost come in from <see cref="NpcSquadPlanSystem"/>, which carries the answer out.
 /// </summary>
 /// <remarks>
 ///     A plain depth-first search that gives up on anything dearer than the best so far. A handful of actions and steps,

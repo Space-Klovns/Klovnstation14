@@ -6,6 +6,7 @@ using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.Atmos.EntitySystems;

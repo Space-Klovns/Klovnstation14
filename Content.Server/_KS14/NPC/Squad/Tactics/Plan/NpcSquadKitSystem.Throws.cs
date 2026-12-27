@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;

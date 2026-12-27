@@ -31,7 +31,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 /// <summary>
 ///     Who carries what, and what it is good for: charges, meds, ammunition and magazines, rounds that would break what
 ///         stops a shot, and, for what is thrown into a room, see NpcSquadKitSystem.Throws.cs.
-///         <see cref="NpcSquadTacticsSystem"/> says when to look.
+///         The plan (<see cref="NpcSquadPlanSystem"/>), the hunt and the fight say when to look.
 /// </summary>
 public sealed partial class NpcSquadKitSystem : EntitySystem
 {

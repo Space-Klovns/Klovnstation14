@@ -1,6 +1,5 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Squad.Tactics.Fight;
-using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Explosion.Components;
 using Content.Shared.Trigger.Components;
@@ -218,10 +217,5 @@ public sealed partial class NpcSquadTacticsSystem
                 order.Coordinates.IsValid(EntityManager))
                 _orderSpotPositions.Add(_transformSystem.ToMapCoordinates(order.Coordinates).Position);
         }
-    }
-
-    private static bool IsFightOrder(NpcOrderComponent orderComponent)
-    {
-        return orderComponent.Order is { Kind: NpcOrderKind.Push or NpcOrderKind.Flank };
     }
 }

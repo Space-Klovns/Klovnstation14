@@ -1,3 +1,5 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
+
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
 /// <summary>

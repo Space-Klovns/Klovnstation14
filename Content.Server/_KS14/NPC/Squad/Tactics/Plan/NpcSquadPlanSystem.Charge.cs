@@ -1,20 +1,23 @@
 using Content.Server._KS14.NPC.Charges;
+using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     Making a way in with a charge. Sites come from <see cref="NpcChargeSiteSystem"/>, and from
 ///         there on <see cref="RunCharge"/> does not care which: someone sticks a charge on, everyone gets clear, and either the
 ///         timer runs out or the planter presses the activator.
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcSquadPlanSystem
 {
-    [Dependency] private NpcChargeSiteSystem _npcChargeSiteSystem = default!;
     [Dependency] private NpcChargeSystem _npcChargeSystem = default!;
+    [Dependency] private NpcGridSystem _npcGridSystem = default!;
+    [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
 
     /// <summary>
     ///     How close to its spot a planter has to get, which is a step from what it sticks the charge on and within arm's reach
@@ -28,164 +31,10 @@ public sealed partial class NpcSquadTacticsSystem
     private const float StandOffRange = 0.8f;
 
     /// <summary>
-    ///     A hunt that cannot get in makes a way in, if it is one to (<see cref="NpcSquadTacticsSettings.HuntCharges"/>) and has
-    ///         what it takes. A door before a wall. It tries this the once.
-    /// </summary>
-    private bool TryStartBlast(NpcSquadGroup group, NpcHunt hunt)
-    {
-        // A plan's hunt never blasts on its own: the plan has its own charge steps, and nothing runs a blast on its hunt.
-        if (hunt.AllowCharges || hunt.BlastTried || !(group.Settings.HuntCharges ? _npcSquadKitSystem.AnyoneHasACharge(group) : AnyCarrierHuntsWithCharges(group)))
-            return false;
-
-        hunt.BlastTried = true;
-
-        var plan = new NpcSquadPlan
-        {
-            TargetUid = hunt.TargetUid ?? EntityUid.Invalid,
-            StartedAt = group.Now,
-            StepStartedAt = group.Now,
-            State = NpcSquadPlanState.Running,
-            Hunt = hunt,
-            MemberCount = group.Members.Count,
-        };
-
-        // Shut out, a charge is all there is left: a wall the long way round is worth walking to, as far as the way to a charge
-        //      is worked out at all (see ChargeRoute).
-        _npcChargeSiteSystem.FindCharges(group, plan, group.Settings, maxWalk: ChargeRouteSteps);
-
-        if (plan.DoorCharge == null && plan.WallCharge == null)
-            return false;
-
-        hunt.Blast = plan;
-        hunt.BlastAction = plan.DoorCharge != null ? NpcSquadAction.BlowDoor : NpcSquadAction.BlowWall;
-        SetPhase(hunt, NpcHuntPhase.Blast, group.Now);
-        return true;
-    }
-
-    /// <summary>
-    ///     The charge goes on, everyone gets clear, and it goes off. Then they go through the hole, and look for what they heard.
-    ///         Should it not work, they are shut out after all. Returns whether the way is open.
-    /// </summary>
-    private bool UpdateBlast(NpcSquadGroup group, NpcHunt hunt)
-    {
-        var plan = hunt.Blast!;
-
-        // Hostile or no hostile, this is not to be cut short by anything less than one turning up: see OverCombat.
-        bool blown;
-        using (_npcSquadOrderSystem.GivePlanOrders())
-        {
-            blown = RunCharge(group, plan, hunt.BlastAction);
-        }
-
-        // On a locker: whether or not it went, on with the search, the same update (see NpcSquadTacticsSystem.Lockers.cs).
-        if (hunt.BlastLockerUid != null)
-        {
-            if (!blown && plan.Charge != null)
-                return false;
-
-            EndLockerBlast(hunt, group.Now);
-            return true;
-        }
-
-        if (!blown)
-        {
-            if (plan.Charge != null)
-                return false;
-
-            hunt.Blast = null;
-            ExhaustShutOut(group, group.LeaderUid, hunt);
-            return false;
-        }
-
-        hunt.Blast = null;
-        hunt.StartedAt = group.Now; // a whole hunt's time for what is through the hole: see UpdateHunt
-
-        // Out of where they were shut in, and no nearer knowing the room it is in or the ways into that: those are worked out
-        //      now, from where they stand, the same as for any hunt.
-        if (hunt.SealedIn)
-        {
-            ClearRoom(hunt);
-            PrepareSearch(group, hunt);
-            return true;
-        }
-
-        if (_npcGridSystem.TryGetGrid(hunt.GridUid, out var huntGrid))
-            BuildSearchPoints(group, GetWalker(group, group.LeaderUid), hunt, huntGrid);
-
-        hunt.UnseenTiles.UnionWith(hunt.RoomTiles);
-        AssignEntrances(group, hunt);
-        SetPhase(hunt, hunt.StagedMembers.Count > 0 ? NpcHuntPhase.Entry : NpcHuntPhase.Search, group.Now);
-        return true;
-    }
-
-    /// <summary>
-    ///     Whether a member carries a charge and is one to blow its way in (<see cref="NpcSquadTacticsSettings.HuntCharges"/>)
-    ///         by its own settings. Squad tactics go by the leader's, and breachers sent with others join a squad an ordinary
-    ///         elite leads: going by the leader alone, they never blew anything for a hunt, and chose the nearest wall for a plan.
-    /// </summary>
-    private bool AnyCarrierHuntsWithCharges(NpcSquadGroup group)
-    {
-        foreach (var memberUid in group.Members)
-        {
-            if (_squadMemberQuery.TryComp(memberUid, out var squadMemberComponent) &&
-                squadMemberComponent.Tactics.HuntCharges &&
-                _npcSquadKitSystem.CarriesCharge(memberUid))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     A room with no way in at all is no room to anything that goes by its ways in, and it is what a wall charge is for.
-    ///         So is one with no way out, with the squad in it.
-    /// </summary>
-    private void PrepareSealedRoom(NpcSquadGroup group, NpcSquadPlan plan, EntityUid walkerUid, bool foundRoom)
-    {
-        if (!_npcSquadKitSystem.AnyoneHasACharge(group))
-            return;
-
-        var hunt = plan.Hunt!;
-
-        if (!foundRoom && _npcChargeSiteSystem.TryPrepareSealedRoom(group, hunt, plan.TargetUid, Transform(plan.TargetUid).Coordinates))
-            return;
-
-        if (_npcChargeSiteSystem.IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(group, hunt)))
-            SealIn(hunt, walkerUid);
-    }
-
-    /// <summary>
-    ///     Has <paramref name="hunt"/> go by the squad being shut in. The ways into the hostile's room are no use to anyone who
-    ///         cannot walk to them. The grid is theirs, which is the hostile's too, even with no room found round it.
-    /// </summary>
-    private void SealIn(NpcHunt hunt, EntityUid walkerUid)
-    {
-        hunt.SealedIn = true;
-        hunt.GridUid = Transform(walkerUid).GridUid;
-        hunt.Entrances.Clear();
-    }
-
-    /// <summary>
-    ///     Forgets the room and everything worked out about it, for it to be worked out again.
-    /// </summary>
-    private static void ClearRoom(NpcHunt hunt)
-    {
-        hunt.SealedIn = false;
-        hunt.RoomTiles.Clear();
-        hunt.ThresholdTiles.Clear();
-        hunt.UnseenTiles.Clear();
-        hunt.Entrances.Clear();
-        hunt.SearchPoints.Clear();
-        hunt.StagedMembers.Clear();
-        hunt.Followers.Clear();
-        hunt.Sweeps.Clear();
-    }
-
-    /// <summary>
     ///     One member sticks a charge on, the rest get clear of it, and it goes off. Returns whether it has done its job.
     ///         A phase that finishes falls through to the next in this same call.
     /// </summary>
-    private bool RunCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadAction action)
+    public bool RunCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadAction action)
     {
         if (plan.Charge == null)
         {
@@ -324,7 +173,7 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             // Not for a locker, which is in the room with them: nobody goes back out to stand at the door.
-            if (hunt.BlastLockerUid == null && TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false))
+            if (hunt.BlastLockerUid == null && _npcHuntEntranceSystem.TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false))
                 continue;
 
             if (memberUid == plan.WatcherUid)
@@ -340,7 +189,7 @@ public sealed partial class NpcSquadTacticsSystem
         var site = pick.Site;
         var hunt = plan.Hunt!;
         var settings = charge.Settings;
-        var chargeCoordinates = GetTileCoordinates(hunt.GridUid!.Value, site.Tile);
+        var chargeCoordinates = _npcGridSystem.GetTileCenter(hunt.GridUid!.Value, site.Tile);
         var everyoneClear = true;
         RefreshChargeRoute(charge, hunt, group.Now);
 
@@ -414,12 +263,12 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private void HoldStill(NpcSquadGroup group, EntityUid memberUid, Vector2i tile, NpcHunt hunt)
     {
-        _npcSquadOrderSystem.OrderWatchToward(memberUid, group.IssuerUid, _transformSystem.ToMapCoordinates(GetTileCoordinates(hunt.GridUid!.Value, tile)), group.Now);
+        _npcSquadOrderSystem.OrderWatchToward(memberUid, group.IssuerUid, _transformSystem.ToMapCoordinates(_npcGridSystem.GetTileCenter(hunt.GridUid!.Value, tile)), group.Now);
     }
 
     /// <summary>
     ///     A charge that did not work. A squad plan tries something else; a hunt's blast is tried once, and its hunt takes it
-    ///         from there (<see cref="UpdateBlast"/>).
+    ///         from there (<c>NpcHuntSystem.UpdateBlast</c>).
     /// </summary>
     private void FailCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadAction action)
     {
@@ -433,7 +282,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Done with a charge, however that came about: the planter lets go of the wire, and the charge stays where it is.
     ///         A plan or hunt that ends with one on still has to, or the planter walks off tied to a wall.
     /// </summary>
-    private void ReleaseCharge(NpcSquadPlan plan)
+    public void ReleaseCharge(NpcSquadPlan plan)
     {
         if (plan.Charge?.Pick.Charge.ActivatorUid is { } activatorUid)
             _npcChargeSystem.LetGoOfWire(activatorUid);
@@ -451,7 +300,7 @@ public sealed partial class NpcSquadTacticsSystem
         var site = charge.Pick.Site;
 
         if (!TerminatingOrDeleted(plan.TargetUid) &&
-            NpcCoordinates.IsWithin(_transformSystem.GetMoverCoordinates(plan.TargetUid), GetTileCoordinates(hunt.GridUid!.Value, site.Tile), group.Settings.PlanChargeBlastRange, EntityManager, _transformSystem))
+            NpcCoordinates.IsWithin(_transformSystem.GetMoverCoordinates(plan.TargetUid), _npcGridSystem.GetTileCenter(hunt.GridUid!.Value, site.Tile), group.Settings.PlanChargeBlastRange, EntityManager, _transformSystem))
             plan.Softened = true;
 
         // Whatever was in the way is gone, and nothing should go asking it whether it opens.

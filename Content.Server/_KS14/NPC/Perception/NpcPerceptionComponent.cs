@@ -147,7 +147,7 @@ public sealed partial class NpcPerceptionComponent : Component
 
     /// <summary>
     ///     How far ahead of where a lost hostile was last seen, in seconds of its last velocity, the NPC guesses it
-    ///         has got to. A squad's hunt keeps asking through its watch (<c>NpcSquadTacticsSystem.UpdatePrediction</c>),
+    ///         has got to. A squad's hunt keeps asking through its watch (<c>NpcHuntSystem.UpdatePrediction</c>),
     ///         so the guess moves on up to this long after the loss.
     /// </summary>
     [DataField]

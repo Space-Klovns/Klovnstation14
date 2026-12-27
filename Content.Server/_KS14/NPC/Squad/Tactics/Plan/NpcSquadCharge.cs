@@ -2,7 +2,7 @@ using Content.Server._KS14.NPC.Charges;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     Somewhere a charge would make a way in. The rest of a charge's business is the same wherever it goes, so a new kind of
