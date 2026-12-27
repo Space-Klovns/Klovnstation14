@@ -47,7 +47,7 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
     }
 
     [SubscribeNetworkEvent]
-    private void OnSpriteTransition(KsSpriteTransitionEvent ev)
+    private void OnKsSpriteTransition(KsSpriteTransitionEvent ev)
     {
         if (!TryGetEntity(ev.NetEntity, out var uid) || TryTakePrediction(uid.Value))
             return;
@@ -158,7 +158,7 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
     }
 
     [SubscribeLocalEvent]
-    private void OnSpriteTransitionZLevelTransitStarted(Entity<KsSpriteTransitionComponent> entity, ref KsZLevelTransitStartedEvent args)
+    private void OnSpriteTransitionKsZLevelTransitStarted(Entity<KsSpriteTransitionComponent> entity, ref KsZLevelTransitStartedEvent args)
     {
         RemCompDeferred(entity.Owner, entity.Comp);
     }
