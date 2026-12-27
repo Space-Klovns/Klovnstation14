@@ -177,7 +177,11 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             cancelToken,
             _pathfind.GetFlags(blackboard));
 
-        // KS14 start: as near as a clear line got from here need not be anywhere with one. See MoveToOperator.Klovn.ClearEnd.cs
+        // KS14 start: whatever the path says, there is nobody left to plan for, or nothing to walk to
+        if (KsIsGone(owner, targetCoordinates))
+            return (false, null);
+
+        // As near as a clear line got from here need not be anywhere with one. See MoveToOperator.Klovn.ClearEnd.cs
         if (RequireLosForRangeCheck && (path.Result != PathResult.Path || !KsEndsClear(owner, path.Path, targetCoordinates, range)))
             path = await KsGetPathUpTo(blackboard, path, pathRange, xform.Coordinates, targetCoordinates, range, cancelToken);
         // KS14 end

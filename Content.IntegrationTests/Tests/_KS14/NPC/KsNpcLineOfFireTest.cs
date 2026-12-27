@@ -403,7 +403,8 @@ public sealed partial class KsNpcLineOfFireTest : GameTest
     [TestCase(Rifle, Turret, 1, true)]
     [TestCase(Rifle, Turret, 1, true, 1)] // near the glass, which ends a tile short: every path to within the clear distance fails
     [TestCase(Rifle, Turret, 0, false, 1)]
-    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid, int npcX = -5)
+    [TestCase(Rifle, NanoTrasenMob, 0, false, -5, true)] // gone while the first path is being worked out: no second is asked for
+    public async Task TestMovePlanEndsWithAShot(string gun, string hostile, int gap, bool valid, int npcX = -5, bool deleted = false)
     {
         const int glassX = 2;
         var server = Pair.Server;
@@ -443,6 +444,9 @@ public sealed partial class KsNpcLineOfFireTest : GameTest
             blackboard.SetValue(moveToOperator.TargetKey, new EntityCoordinates(hostileUid, Vector2.Zero));
             blackboard.SetValue(moveToOperator.RangeKey, 7.5f); // short of the hostile, so that it has to walk
             planTask = moveToOperator.Plan(blackboard, default);
+
+            if (deleted)
+                entManager.DeleteEntity(npcUid);
         });
 
         for (var i = 0; i < 120 && !planTask.IsCompleted; i++)
