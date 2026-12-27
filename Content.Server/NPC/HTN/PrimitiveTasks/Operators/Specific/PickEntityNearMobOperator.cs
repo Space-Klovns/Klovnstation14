@@ -109,11 +109,16 @@ public sealed partial class PickEntityNearMobOperator : HTNOperator
                 if (path.Result == PathResult.NoPath)
                     return (false, null);
 
+                // KS14 start: either may have been deleted while the path was being found
+                if (!_entManager.TryGetComponent<TransformComponent>(mob, out var mobTransformComponent) || _entManager.Deleted(entity))
+                    continue;
+                // KS14 end
+
                 return (true, new Dictionary<string, object>()
                 {
                     {TargetKey, mob},
                     {NearbyEntityTargetKey, entity},
-                    {TargetMoveKey, _entManager.GetComponent<TransformComponent>(mob).Coordinates},
+                    {TargetMoveKey, mobTransformComponent.Coordinates /* KS14: looked up above */},
                     {NPCBlackboard.PathfindKey, path},
                 });
             }
