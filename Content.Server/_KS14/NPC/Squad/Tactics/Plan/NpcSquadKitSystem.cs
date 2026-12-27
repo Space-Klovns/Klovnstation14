@@ -15,7 +15,6 @@ using Content.Shared.Destructible;
 using Content.Shared.Doors.Components;
 using Content.Shared.Explosion.Components;
 using Content.Shared.FixedPoint;
-using Content.Shared.Flash;
 using Content.Shared.NPC.Components;
 using Content.Shared.Physics;
 using Content.Shared.Sticky.Components;

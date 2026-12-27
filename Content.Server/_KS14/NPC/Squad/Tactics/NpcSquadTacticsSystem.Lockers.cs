@@ -1,7 +1,6 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Shared._KS14.NPC;
-using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 

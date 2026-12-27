@@ -3,8 +3,6 @@ using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
-using Robust.Shared.Map;
-using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 

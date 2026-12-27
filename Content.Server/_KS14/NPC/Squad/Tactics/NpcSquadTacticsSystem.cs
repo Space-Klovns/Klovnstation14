@@ -1,5 +1,4 @@
 using Content.Server._KS14.NPC.Components;
-using Content.Server._KS14.NPC.Hands;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;

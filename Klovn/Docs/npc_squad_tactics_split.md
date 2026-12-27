@@ -210,7 +210,7 @@ Folder `Content.Server/_KS14/NPC/Squad/Tactics/` keeps the data types; new subfo
 - `Fight/NpcSquadFlankSystem.cs` - flank probes, route choice, following, ending.
 - `Fight/NpcFlankRoutingSystem.cs` - the tiles a way round keeps off, and what each way found costs.
 - `Fight/NpcStandSpotSystem.cs` - stand-spot geometry shared by push and flank.
-- `Fight/NpcSquadFightComponent.cs` - unchanged data, `[Access]` to the three fight systems.
+- `Fight/NpcSquadFightComponent.cs` - unchanged data, `[Access]` to the tactics, push and flank systems.
 - `Plan/NpcSquadPlanSystem.cs` - plan lifecycle and GOAP; `Plan/NpcSquadPlanSystem.Steps.cs` and
   `.Charge.cs`/`.ChargeRoute.cs` - step runners (a partial here splits one responsibility, "carry out the plan", for
   reading only). `NpcSquadPlan.cs`, `NpcSquadPlanComponent.cs`, `NpcSquadGoap.cs`, `NpcSquadCharge.cs` move here.

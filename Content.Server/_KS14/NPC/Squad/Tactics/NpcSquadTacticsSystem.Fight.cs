@@ -1,5 +1,4 @@
 using System.Numerics;
-using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad.Tactics.Fight;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
@@ -121,6 +120,8 @@ public sealed partial class NpcSquadTacticsSystem
     private bool GatherFight(NpcSquadGroup group)
     {
         var fight = group.Fight;
+        fight.Clear();
+
         var inCombat = false;
         var best = 0;
         foreach (var memberUid in group.Members)

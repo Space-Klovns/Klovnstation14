@@ -18,7 +18,7 @@ using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
-///     The corners of what a squad does together in a fight (<c>NpcSquadTacticsSystem.Fight.cs</c>) that
+///     The corners of what a squad does together in a fight (<c>NpcSquadPushSystem</c>, <c>NpcSquadFlankSystem</c>) that
 ///         <see cref="KsNpcSquadFightTest"/> does not reach: a squad all to one side of the hostile, where angles wrap round, and a
 ///         flanker that is gone while nobody has the hostile in sight. Tactics are driven by hand, and what each member sees is
 ///         staged.
