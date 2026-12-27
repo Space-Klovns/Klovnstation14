@@ -4,6 +4,7 @@ using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
@@ -35,7 +36,7 @@ public sealed partial class NpcSquadTacticsSystem
     private bool TryStartBlast(NpcSquadGroup group, NpcHunt hunt)
     {
         // A plan's hunt never blasts on its own: the plan has its own charge steps, and nothing runs a blast on its hunt.
-        if (hunt.AllowCharges || hunt.BlastTried || !(group.Settings.HuntCharges ? AnyoneHasACharge(group) : AnyCarrierHuntsWithCharges(group)))
+        if (hunt.AllowCharges || hunt.BlastTried || !(group.Settings.HuntCharges ? _npcSquadKitSystem.AnyoneHasACharge(group) : AnyCarrierHuntsWithCharges(group)))
             return false;
 
         hunt.BlastTried = true;
@@ -52,7 +53,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Shut out, a charge is all there is left: a wall the long way round is worth walking to, as far as the way to a charge
         //      is worked out at all (see ChargeRoute).
-        FindCharges(group, plan, group.Settings, maxWalk: ChargeRouteSteps);
+        _npcChargeSiteSystem.FindCharges(group, plan, group.Settings, maxWalk: ChargeRouteSteps);
 
         if (plan.DoorCharge == null && plan.WallCharge == null)
             return false;
@@ -120,43 +121,6 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     Works out what a charge could do from here. A door is looked at every time, as cheap and liable to change. A wall
-    ///         only once a plan: that is a search, and walls stay where they are.
-    /// </summary>
-    /// <param name="maxWalk">The furthest a wall may be, in steps' walk from whoever carries a charge.</param>
-    private void FindCharges(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadTacticsSettings settings, int maxWalk)
-    {
-        plan.DoorCharge = _npcChargeSiteSystem.FindDoorCharge(group, plan);
-
-        // Searched before, and nothing since has spoilt what it found: the planter is still here, still has the charge, and
-        //      has not been kept back to watch. Otherwise it is searched again, for somebody else to plant one.
-        if (plan.WallSearched && (plan.WallCharge is not { } pick || IsStillGood(group, plan, pick)))
-            return;
-
-        plan.WallSearched = true;
-        plan.WallCharge = _npcChargeSiteSystem.FindWallCharge(group, plan, settings, maxWalk);
-    }
-
-    private bool IsStillGood(NpcSquadGroup group, NpcSquadPlan plan, NpcChargePick pick)
-    {
-        return pick.PlanterUid != plan.WatcherUid &&
-            group.Members.Contains(pick.PlanterUid) &&
-            !TerminatingOrDeleted(pick.Site.TargetUid) &&
-            _npcChargeSystem.TryGetCharge(pick.PlanterUid, pick.Site.TargetUid, out _);
-    }
-
-    private bool AnyoneHasACharge(NpcSquadGroup group)
-    {
-        foreach (var memberUid in group.Members)
-        {
-            if (CarriesCharge(memberUid))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
     ///     Whether a member carries a charge and is one to blow its way in (<see cref="NpcSquadTacticsSettings.HuntCharges"/>)
     ///         by its own settings. Squad tactics go by the leader's, and breachers sent with others join a squad an ordinary
     ///         elite leads: going by the leader alone, they never blew anything for a hunt, and chose the nearest wall for a plan.
@@ -167,19 +131,11 @@ public sealed partial class NpcSquadTacticsSystem
         {
             if (_squadMemberQuery.TryComp(memberUid, out var squadMemberComponent) &&
                 squadMemberComponent.Tactics.HuntCharges &&
-                CarriesCharge(memberUid))
+                _npcSquadKitSystem.CarriesCharge(memberUid))
                 return true;
         }
 
         return false;
-    }
-
-    /// <summary>
-    ///     Whether <paramref name="memberUid"/> carries a charge, for anything.
-    /// </summary>
-    internal bool CarriesCharge(EntityUid memberUid)
-    {
-        return _npcChargeSystem.TryGetCharge(memberUid, null, out _);
     }
 
     /// <summary>
@@ -188,7 +144,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private void PrepareSealedRoom(NpcSquadGroup group, NpcSquadPlan plan, EntityUid walkerUid, bool foundRoom)
     {
-        if (!AnyoneHasACharge(group))
+        if (!_npcSquadKitSystem.AnyoneHasACharge(group))
             return;
 
         var hunt = plan.Hunt!;

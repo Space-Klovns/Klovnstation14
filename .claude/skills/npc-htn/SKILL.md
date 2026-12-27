@@ -72,8 +72,8 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
     move dark aim after that call.
 - **Losing a hostile.** `LoseSight` (`NpcPerceptionSystem.Containers.cs`) keeps `GetTraits` on the contact: armed,
   flashable, breathes, sees through smoke.
-  - `NpcSquadTacticsSystem` reads the traits when choosing what to soften a room with (`Plan.cs` `FindThrowers`,
-    `Smoke.cs`).
+  - `NpcSquadKitSystem` reads the traits when choosing what to soften a room with (`FindThrowers`, in
+    `NpcSquadKitSystem.Throws.cs`).
   - A new trait needs both ends: work it out in `GetTraits`, read it in the softener choice.
 - **Squad plans over combat.** Push and flank (`NpcSquadPushSystem`, `NpcSquadFlankSystem`), and the squad plan's steps (`Plan.cs`), give orders inside
   `using (GivePlanOrders())`, which marks them `OverCombat`. Only the `squad_plan.yml` root branch, above Ranged and

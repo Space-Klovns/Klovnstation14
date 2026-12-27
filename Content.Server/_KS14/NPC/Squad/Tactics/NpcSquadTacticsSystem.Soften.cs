@@ -1,6 +1,7 @@
 using Content.Server._KS14.NPC.Perception;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
@@ -129,7 +130,7 @@ public sealed partial class NpcSquadTacticsSystem
         };
 
         hunt.Soften = plan;
-        FindThrowers(group, plan, group.Settings, new NpcSofteningTarget(believedCoordinates, traits));
+        _npcSquadKitSystem.FindThrowers(group, plan, group.Settings, new NpcSofteningTarget(believedCoordinates, traits));
 
         if (PickSoftener(plan, group.Settings) is not { } action)
         {

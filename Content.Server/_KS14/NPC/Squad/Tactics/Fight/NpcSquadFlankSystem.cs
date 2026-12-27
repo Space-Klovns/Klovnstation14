@@ -425,8 +425,9 @@ public sealed partial class NpcSquadFlankSystem : EntitySystem
     /// <summary>
     ///     Whether a flanker is gone: deleted, dead, out of the squad, or waiting for its meds. Not out of sight of the hostile:
     ///         a flank route is chosen to be, and a flanker dropping out of the fighters the moment it set off was every
-    ///         flank's end. Goes by <see cref="NpcSquadFightSnapshot.Members"/>, so only after <c>NpcSquadTacticsSystem.GatherFight</c> has run for the group,
-    ///         which it has whenever a flank is on (see <c>NpcSquadTacticsSystem.UpdateGroup</c>).
+    ///         flank's end. Goes by <see cref="NpcSquadFightSnapshot.Members"/>, so only after
+    ///         <c>NpcSquadTacticsSystem.GatherFight</c> has run for the group, which it has whenever a flank is on (see
+    ///         <c>NpcSquadTacticsSystem.UpdateGroup</c>).
     /// </summary>
     private bool IsFlankerGone(NpcSquadGroup group, EntityUid flankerUid)
     {

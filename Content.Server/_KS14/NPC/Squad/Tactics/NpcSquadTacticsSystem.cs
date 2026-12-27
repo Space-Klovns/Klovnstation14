@@ -56,7 +56,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
-    [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;

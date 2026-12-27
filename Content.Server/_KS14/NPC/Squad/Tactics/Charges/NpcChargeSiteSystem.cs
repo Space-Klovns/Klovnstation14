@@ -3,6 +3,7 @@ using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.NPC;
@@ -31,7 +32,7 @@ public sealed partial class NpcChargeSiteSystem : EntitySystem
     [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSquadCoverSystem _npcSquadCoverSystem = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcSquadKitSystem _npcSquadKitSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private TagSystem _tagSystem = default!;
@@ -63,9 +64,35 @@ public sealed partial class NpcChargeSiteSystem : EntitySystem
     private readonly Dictionary<Vector2i, int> _floodSteps = new();
 
     /// <summary>
+    ///     Works out what a charge could do from here. A door is looked at every time, as cheap and liable to change. A wall
+    ///         only once a plan: that is a search, and walls stay where they are.
+    /// </summary>
+    /// <param name="maxWalk">The furthest a wall may be, in steps' walk from whoever carries a charge.</param>
+    public void FindCharges(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadTacticsSettings settings, int maxWalk)
+    {
+        plan.DoorCharge = FindDoorCharge(group, plan);
+
+        // Searched before, and nothing since has spoilt what it found: the planter is still here, still has the charge, and
+        //      has not been kept back to watch. Otherwise it is searched again, for somebody else to plant one.
+        if (plan.WallSearched && (plan.WallCharge is not { } pick || IsStillGood(group, plan, pick)))
+            return;
+
+        plan.WallSearched = true;
+        plan.WallCharge = FindWallCharge(group, plan, settings, maxWalk);
+    }
+
+    private bool IsStillGood(NpcSquadGroup group, NpcSquadPlan plan, NpcChargePick pick)
+    {
+        return pick.PlanterUid != plan.WatcherUid &&
+            group.Members.Contains(pick.PlanterUid) &&
+            !TerminatingOrDeleted(pick.Site.TargetUid) &&
+            _npcChargeSystem.TryGetCharge(pick.PlanterUid, pick.Site.TargetUid, out _);
+    }
+
+    /// <summary>
     ///     The door of a way in that nobody gets through any other way, if a charge can be put on one.
     /// </summary>
-    public NpcChargePick? FindDoorCharge(NpcSquadGroup group, NpcSquadPlan plan)
+    private NpcChargePick? FindDoorCharge(NpcSquadGroup group, NpcSquadPlan plan)
     {
         var hunt = plan.Hunt!;
 

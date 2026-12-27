@@ -49,7 +49,7 @@ public sealed partial class NpcChargeSiteSystem
     ///         Shut in, a wall of their own, with floor the other side leading to it. With no room to go by, or none of its
     ///         walls any good, what stands between them and a hostile they can see (<see cref="FindBarrierCandidates"/>).
     /// </summary>
-    public NpcChargePick? FindWallCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadTacticsSettings settings, int maxWalk)
+    private NpcChargePick? FindWallCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadTacticsSettings settings, int maxWalk)
     {
         var hunt = plan.Hunt!;
         var carrierUid = EntityUid.Invalid;
@@ -57,7 +57,7 @@ public sealed partial class NpcChargeSiteSystem
         // One there to breach, if any carries a charge: the wall is chosen its way (GetBreachSettings).
         foreach (var memberUid in group.Members)
         {
-            if (memberUid == plan.WatcherUid || !_npcSquadTacticsSystem.CarriesCharge(memberUid))
+            if (memberUid == plan.WatcherUid || !_npcSquadKitSystem.CarriesCharge(memberUid))
                 continue;
 
             if (!carrierUid.IsValid())
@@ -227,7 +227,7 @@ public sealed partial class NpcChargeSiteSystem
                     continue;
 
                 // On the barrier itself, what the shot hit, should a charge go on it. Anywhere else, a wall or nothing.
-                if (offset == 0 && !_doorQuery.HasComp(hit.HitEntity) && _npcSquadTacticsSystem.TryGetBreakThreshold(hit.HitEntity, out _))
+                if (offset == 0 && !_doorQuery.HasComp(hit.HitEntity) && _npcSquadKitSystem.TryGetBreakThreshold(hit.HitEntity, out _))
                     _barrierTargets[wallTile] = hit.HitEntity;
 
                 _wallCandidates.Add((steps, farTile, wallTile, nearTile));
@@ -342,7 +342,7 @@ public sealed partial class NpcChargeSiteSystem
             if (!_tagSystem.HasTag(anchoredUid.Value, WallTag))
                 continue;
 
-            if (!_npcSquadTacticsSystem.TryGetBreakThreshold(anchoredUid.Value, out _))
+            if (!_npcSquadKitSystem.TryGetBreakThreshold(anchoredUid.Value, out _))
                 return null;
 
             wallUid ??= anchoredUid.Value;

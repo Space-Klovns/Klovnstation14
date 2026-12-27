@@ -1,6 +1,7 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Shared._KS14.NPC;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
@@ -36,7 +37,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (!group.Settings.SearchBreakLockers ||
             !_gunSystem.TryGetGun(memberUid, out var gunEntity) ||
-            GetAmmo(gunEntity.Owner).Count <= 0 ||
+            _npcSquadKitSystem.GetAmmo(gunEntity.Owner).Count <= 0 ||
             !IsWorthShootingOpen(lockerUid, group.Settings))
             return false;
 
@@ -81,7 +82,7 @@ public sealed partial class NpcSquadTacticsSystem
     private bool IsWorthShootingOpen(EntityUid lockerUid, NpcSquadTacticsSettings settings)
     {
         return _npcSuppressiveFireSystem.GetRoundsTaken(lockerUid) < settings.SearchBreakLockerRounds &&
-            TryGetBreakThreshold(lockerUid, out var threshold) &&
+            _npcSquadKitSystem.TryGetBreakThreshold(lockerUid, out var threshold) &&
             (float) threshold <= settings.SearchBreakLockerDamage;
     }
 
@@ -96,7 +97,7 @@ public sealed partial class NpcSquadTacticsSystem
             hunt.Blast != null ||
             hunt.ChargedLockers.Contains(lockerUid) ||
             group.Now < hunt.NextLockerChargeTry ||
-            !AnyoneHasACharge(group))
+            !_npcSquadKitSystem.AnyoneHasACharge(group))
             return false;
 
         // Looked for again in a moment, not every update: whoever has one may be too far off yet, or round a corner.

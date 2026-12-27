@@ -23,7 +23,11 @@ have to repeat the review.
     `.BreachScore.cs`) holds where a charge can go, and `NpcBreachMemoryComponent` moved to `Charges/`.
     `HoldsBackDanger` is on `NpcDoorSystem`. The tactics system keeps putting a charge to use, and calls the site
     system to find one.
-- **Not done, described here:** M6, M7 and M9, so steps 7 to 10 of the step order. Tracked in
+  - M6a: `Plan/NpcSquadKitSystem` (charges, meds, ammo, breaking rounds; `.Throws.cs` for what goes into a room).
+    `FindCharges` and `IsStillGood` went to `NpcChargeSiteSystem` instead: they ask where a charge can go, and in the
+    kit system they would have made the two depend on each other. `FindDoorCharge` and `FindWallCharge` are private
+    there.
+- **Not done, described here:** M6b, M7 and M9, so steps 8 to 10 of the step order. Tracked in
   [#550](https://github.com/Space-Klovns/Klovnstation14/issues/550).
 
 What M2 left on purpose, for whoever does the next moves:
@@ -46,9 +50,16 @@ What M4 left on purpose:
 
 What M5 left on purpose:
 
-- `NpcChargeSiteSystem` calls back into the tactics system for `CarriesCharge` and `TryGetBreakThreshold`, which M6a
-  moves to the kit system, and for the static `GetAvoidTiles`, which is the hunt's.
+- `NpcChargeSiteSystem` calls the static `GetAvoidTiles` on the tactics system, which is the hunt's.
 - `PrepareSealedRoom`, `SealIn` and `ClearRoom` stay on the tactics system: they change the hunt, not find a site.
+
+What M6a left on purpose:
+
+- The plan still picks a throw's target (`GetSofteningTarget`, which asks the hunt's beliefs), so its own
+  `FindThrowers(group, plan, settings)` stays on the tactics system and hands the target to the kit system.
+- `GetSofteningCosts` and `PutSquadOnInternals` stay in `NpcSquadTacticsSystem.Smoke.cs` for M6b: a plan's cost and
+  step, not what anyone carries.
+- `AnyCarrierHuntsWithCharges` and `CountChargeCarriers` stay with the blast and the plan that ask them.
 
 Line numbers below are those of the review, taken before the first part was done. Find things by method name.
 
@@ -79,7 +90,7 @@ set) are the channel between the partials. No partial can be read or moved alone
 | Plan state machine (grace, probe, run, cooldown) | Plan.cs 132-576, 1619-1721 | `NpcSquadPlanComponent.Plan` (`NpcSquadPlan`) |
 | Plan step runners | Plan.cs 581-1064, Charges.cs 1038-1323, ChargeRoute.cs | `NpcSquadPlan`, `NpcSquadCharge`, orders |
 | GOAP facts + costs | Plan.cs 1066-1265, Smoke.cs 74; table in `NpcSquadGoap` | `NpcSquadPlan.Facts/Steps` |
-| Candidate finders (throwers, breakers, patients, reloaders) | Plan.cs 883-966, 1273-1617 | `NpcSquadPlan` fields; `_carried`, `_entranceAimClear` |
+| Candidate finders (throwers, breakers, patients, reloaders) | `Plan/NpcSquadKitSystem` | `NpcSquadPlan` fields; its own scratch |
 | Charge site geometry | `Charges/NpcChargeSiteSystem` | its own scratch; `NpcBreachMemoryComponent` |
 | Fight snapshot | `NpcSquadFightSnapshot`, filled by Fight.cs `GatherFight` | `NpcSquadGroup.Fight` |
 | Push | `Fight/NpcSquadPushSystem` | `NpcSquadFightComponent` Push* |
@@ -123,12 +134,7 @@ All moves keep every method synchronous and called from `NpcSquadTacticsSystem.U
 - **M3 Fight snapshot** and **M4 Push and flank systems**: done, see Status.
 - **M5 Charge site geometry**: done, see Status.
 - **M6 Plan split** (L, two steps).
-  - M6a `NpcSquadKitSystem` ("who carries what"): `FindThrowers` x2, `FindPatients`, `FindReloaders`, `FindBreakers`,
-    `TryGetBreakDamage`, `TryGetBreakThreshold`, `StopsShot`, `CarriesAny` x2, `IsGrenade`, `IsHealingItem`,
-    `GetAmmo`, `AnyoneHasACharge`, `CarriesCharge`, `FindCharges`, `IsStillGood`, Smoke.cs `TryGetSmokeUse`,
-    `SeesThroughSmoke`, `DoesSquadSeeThroughSmoke`, `CanSquadGoOnInternals`; throw-aim geometry
-    (`GetThrowCoordinates`, `GetFragLanding`, `IsAimClearFromEntrance`, `IsClearOfEveryone`). Takes ~10 of Plan's 21
-    dependencies with it.
+  - M6a: done, see Status.
   - M6b `NpcSquadPlanSystem`: `UpdateSquadPlan` -> `Update(group)`, lifecycle (grace, probe, steps, replan, cooldown,
     end/drop/remove), `TryMakePlan` + facts (`GetFacts`, `RefreshPlanCandidates`, `ReadFacts`, `GetWayInFacts`,
     `AreExitsCovered`) + cost helpers, `RunStep` dispatch and the step runners (Plan.cs 581-1064, Charges.cs
@@ -208,7 +214,7 @@ Folder `Content.Server/_KS14/NPC/Squad/Tactics/` keeps the data types; new subfo
 - `Plan/NpcSquadPlanSystem.cs` - plan lifecycle and GOAP; `Plan/NpcSquadPlanSystem.Steps.cs` and
   `.Charge.cs`/`.ChargeRoute.cs` - step runners (a partial here splits one responsibility, "carry out the plan", for
   reading only). `NpcSquadPlan.cs`, `NpcSquadPlanComponent.cs`, `NpcSquadGoap.cs`, `NpcSquadCharge.cs` move here.
-- `Plan/NpcSquadKitSystem.cs` - who carries throwables, charges, meds, ammo, and where a throw lands.
+- `Plan/NpcSquadKitSystem.cs` (+ `.Throws.cs`) - who carries throwables, charges, meds, ammo, and where a throw lands.
 - `Charges/NpcChargeSiteSystem.cs` (+ `.Rooms.cs`, `.Walls.cs`, `.BreachScore.cs`) - where a charge can go: sealed rooms, walls, barriers,
   doors, lockers, stand-offs; breach memory. `NpcBreachMemoryComponent.cs` moves here.
 - `Hunt/NpcHuntSystem.cs` - hunt start/end, phases, stage/breach/entry, shut-out; `.Blast.cs`, `.Soften.cs`.

@@ -1,9 +1,5 @@
-using Content.Server._KS14.NPC.Grenades;
 using Content.Server._KS14.NPC.Internals;
-using Content.Server._KS14.NPC.Perception;
 using Content.Shared._KS14.NPC;
-using Content.Shared.Trigger.Components.Effects;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
@@ -19,45 +15,12 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///             it would blind itself.</item>
 ///     </list>
 ///     Gas is preferred: it blinds wherever the hostile looks, and slows it.
+///     <see cref="NpcSquadKitSystem"/> says which smoke is worth it; what it costs a plan, and the internals, are here.
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
-    [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private NpcInternalsSystem _npcInternalsSystem = default!;
-
-    [Dependency] private EntityQuery<NpcRoomSmokeComponent> _roomSmokeQuery = default!;
-    [Dependency] private EntityQuery<SmokeOnTriggerComponent> _smokeOnTriggerQuery = default!;
-
-    /// <summary>
-    ///     Whether <paramref name="itemUid"/> is smoke worth putting in on a hostile like <paramref name="traits"/> says, and if
-    ///         so whether it gasses. Nothing known of the hostile, nothing is worth it.
-    /// </summary>
-    /// <param name="squadOnInternals">Whether every member would go on internals: gas is only offered if so.</param>
-    /// <param name="squadSeesThroughSmoke">Whether every member sees through smoke: a screen is only offered if so.</param>
-    private bool TryGetSmokeUse(EntityUid itemUid, NpcContactTraits traits, bool squadOnInternals, bool squadSeesThroughSmoke, out bool gasses)
-    {
-        gasses = false;
-
-        if (!_roomSmokeQuery.HasComp(itemUid) ||
-            !_timerTriggerQuery.HasComp(itemUid) ||
-            !_smokeOnTriggerQuery.TryComp(itemUid, out var smokeOnTriggerComponent) ||
-            (traits & NpcContactTraits.Seen) == 0x0)
-            return false;
-
-        if (squadOnInternals &&
-            smokeOnTriggerComponent.Solution.Contents.Count > 0 &&
-            (traits & NpcContactTraits.Breathes) != 0x0)
-        {
-            gasses = true;
-            return true;
-        }
-
-        return squadSeesThroughSmoke &&
-            (traits & NpcContactTraits.SeesThroughSmoke) == 0x0 &&
-            _prototypeManager.TryIndex(smokeOnTriggerComponent.SmokePrototype, out var smokePrototype) &&
-            smokePrototype.TryGetComponent<OccluderComponent>(out _, EntityManager.ComponentFactory);
-    }
 
     /// <summary>
     ///     What a grenade and smoke cost <paramref name="plan"/>. Which of the two goes first, where it could do either, is down
@@ -73,39 +36,6 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (plan.SmokeOverFrag.Value)
             (fragCost, smokeCost) = (smokeCost, fragCost);
-    }
-
-    private bool SeesThroughSmoke(EntityUid uid)
-    {
-        return _perceptionQuery.TryComp(uid, out var perceptionComponent) && perceptionComponent.SeesThroughSmoke;
-    }
-
-    /// <summary>
-    ///     Whether every member, those recovering included, sees through smoke.
-    /// </summary>
-    private bool DoesSquadSeeThroughSmoke(NpcSquadGroup group)
-    {
-        foreach (var memberUid in group.GetEveryMember())
-        {
-            if (!SeesThroughSmoke(memberUid))
-                return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    ///     Whether every member, those recovering included, would go on internals when told to.
-    /// </summary>
-    private bool CanSquadGoOnInternals(NpcSquadGroup group)
-    {
-        foreach (var memberUid in group.GetEveryMember())
-        {
-            if (!_npcInternalsSystem.CanGoOnInternals(memberUid))
-                return false;
-        }
-
-        return true;
     }
 
     /// <summary>
