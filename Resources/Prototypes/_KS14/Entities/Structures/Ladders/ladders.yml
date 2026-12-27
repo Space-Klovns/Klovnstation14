@@ -28,6 +28,14 @@
   - type: Sprite
     state: wall
     drawdepth: WallMountedItems
+  - type: KsLadder
+    departure: # rising up the wall
+      offset: 0, 0.5
+      scale: 0.6, 0.6
+      alpha: 0
+    arrival: # and up out of the hatch above
+      offset: 0, -0.5
+      scale: 0.6, 0.6
 
 - type: entity
   parent: KsBaseLadder
@@ -38,3 +46,11 @@
   components:
   - type: Sprite
     state: floor
+  - type: KsLadder
+    departure: # shrinking into the hatch
+      offset: 0, -0.25
+      scale: 0.4, 0.4
+      alpha: 0
+    arrival: # and down the wall below
+      offset: 0, 0.5
+      scale: 0.6, 0.6

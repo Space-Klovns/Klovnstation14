@@ -1,4 +1,5 @@
 using Content.Shared._KS14.PopupLocalization;
+using Content.Shared._KS14.Sprite;
 using Content.Shared.Buckle;
 using Content.Shared.DoAfter;
 using Content.Shared.Interaction;
@@ -13,14 +14,12 @@ namespace Content.Shared._KS14.Ladders;
 /// <summary>
 ///     Links ladders and moves whoever climbs one to the other end.
 /// </summary>
-/// <remarks>
-///     TODO: climb up/down animations like goonstation's (the user shrinking into the hatch, or rising up the wall).
-/// </remarks>
 public sealed partial class KsLadderSystem : EntitySystem
 {
     [Dependency] private SharedBuckleSystem _buckleSystem = default!;
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
+    [Dependency] private KsSharedSpriteTransitionSystem _spriteTransitionSystem = default!;
     [Dependency] private PullingSystem _pullingSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -201,11 +200,18 @@ public sealed partial class KsLadderSystem : EntitySystem
             pulledUid = pulling;
         }
 
-        _transformSystem.SetCoordinates(user, destination);
+        MoveThrough(ladder, user, destination);
         if (pulledUid is not { } pulled)
             return;
 
-        _transformSystem.SetCoordinates(pulled, destination);
+        MoveThrough(ladder, pulled, destination);
         _pullingSystem.TryStartPull(user, pulled);
+    }
+
+    private void MoveThrough(Entity<KsLadderComponent> ladder, EntityUid uid, EntityCoordinates destination)
+    {
+        var from = _spriteTransitionSystem.GetOrigin(uid);
+        _transformSystem.SetCoordinates(uid, destination);
+        _spriteTransitionSystem.PlayMove(uid, from, ladder.Comp.Departure, ladder.Comp.Arrival);
     }
 }

@@ -8,6 +8,9 @@
   abstract: true
   categories: [ HideSpawnMenu ]
   components:
+  # tgstation's ash smoke over the vent: the spawner lasts exactly as long as the wave defence
+  - type: KsParticles
+    prototype: KsSmokeAsh
   - type: TimedSpawner
     chance: 1
     intervalSeconds: 10
