@@ -1,7 +1,6 @@
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.HTN.Preconditions;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
-using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
