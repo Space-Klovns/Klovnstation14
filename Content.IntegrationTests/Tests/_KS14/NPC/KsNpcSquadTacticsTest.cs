@@ -798,6 +798,32 @@ public sealed class KsNpcSquadTacticsTest : GameTest
     }
 
     /// <summary>
+    ///     A member too far from every way in to be given one comes up to one that has, and waits by it until the squad
+    ///         searches, when it is given something to do like the rest.
+    /// </summary>
+    [Test]
+    public async Task TestMemberTooFarToStackUpRegroupsOnOneThatHas()
+    {
+        var scene = await SetUpSquadOutsideRoom(squadMob: NearStagingMob);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            scene.TransformSystem.SetCoordinates(scene.MemberUid, new EntityCoordinates(scene.GridUid, new Vector2(3.5f, -11.5f)));
+            StageLost(scene, scene.LeaderUid, moving: false);
+            scene.TacticsSystem.UpdateNow();
+
+            var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
+            Assert.That(hunt.StagedMembers.Keys, Is.EquivalentTo(new[] { scene.LeaderUid }), "the test needs only one of them near enough to stack up");
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Regroup, "the other should be told to come up");
+            Assert.That(order.Coordinates.EntityId, Is.EqualTo(scene.LeaderUid), "to the one that is stacking up");
+
+            hunt.Phase = NpcHuntPhase.Search;
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out order) && order.Kind != NpcOrderKind.Regroup, "it should search with the rest, not trail after one of them");
+        });
+    }
+
+    /// <summary>
     ///     An order's facing is kept relative to its grid, not to the world, so it still points into the room after the
     ///         grid has turned: facing it, put into the world with the grid's rotation, points from the waiting spot to
     ///         the point inside the door, however the grid is turned.

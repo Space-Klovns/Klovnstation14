@@ -733,7 +733,7 @@ public sealed partial class NpcSquadTacticsSystem
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging) || hunt.GridUid is not { } gridUid)
             {
                 // Joined since, or no way round to any way in: it searches once the rest go in.
-                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
+                OrderToStagedMember(group, memberUid, hunt);
                 continue;
             }
 
