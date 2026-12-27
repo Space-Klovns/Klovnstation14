@@ -4113,3 +4113,11 @@ Entries:
         picking a spot behind a door that won't open for them.
   id: 341
   time: '2026-12-27T07:19:04.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives far from the room their squad is about to storm now come up
+        behind the others instead of being left where they were.
+  id: 342
+  time: '2026-12-27T08:32:45.0000000+00:00'
