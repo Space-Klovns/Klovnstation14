@@ -24,6 +24,9 @@ public sealed class KsFloodCarpetOpeningTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false, Dirty = true };
 
     private static readonly EntProtoId Firelock = "Firelock";
+    private static readonly EntProtoId Constructor = "KsFloodConstructor";
+    private static readonly EntProtoId Growth = "KsFloodGrowth";
+    private static readonly EntProtoId Pane = "WindowReinforcedDirectional";
     private static readonly EntProtoId Structure = "KsFloodWall";
     private static readonly Vector2i Middle = new(1, 0);
     private static readonly Vector2i Far = new(2, 0);
@@ -112,6 +115,37 @@ public sealed class KsFloodCarpetOpeningTest : GameTest
         await Pair.RunSeconds(SpreadSeconds);
         await Server.WaitAssertion(() =>
             Assert.That(HasCarpet(Middle), $"The tile beside {obstacle} is not open from its other side."));
+    }
+
+    // Neither what a form lays around itself nor what comes with a nest gets through one.
+    [TestCase(-90, false)]
+    [TestCase(90, true)]
+    public async Task CarpetIsNotLaidThroughAPane(int degrees, bool reaches)
+    {
+        _map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            MapSystem.SetTile(_map.Grid, Middle, _map.Tile.Tile);
+            SEntMan.SpawnAttachedTo(Pane, At(Middle), rotation: Angle.FromDegrees(degrees));
+            var constructorUid = SSpawnAtPosition(Constructor, At(Vector2i.Zero));
+
+            SEntMan.System<KsFloodCarpetSystem>().TryLayCarpet(constructorUid, new KsFloodCarpetLaying { Tiles = 4, Limit = 10 });
+            Assert.That(HasCarpet(Middle), Is.EqualTo(reaches), "Laid by a form.");
+
+            foreach (var carpetUid in SEntMan.AllEntities<KsFloodCarpetComponent>().ToList())
+                SEntMan.DeleteEntity(carpetUid);
+
+            var ev = new KsFloodBuildActionEvent
+            {
+                Performer = constructorUid,
+                Prototype = Growth.Id,
+                CarpetAround = true,
+                Target = At(Vector2i.Zero),
+            };
+            SEntMan.EventBus.RaiseLocalEvent(constructorUid, ev);
+            Assert.That(ev.Handled, "The nest was refused.");
+            Assert.That(HasCarpet(Middle), Is.EqualTo(reaches), "Laid around a nest.");
+        });
     }
 
     [TestCase("AirlockShuttle")]

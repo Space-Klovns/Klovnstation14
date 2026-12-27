@@ -105,6 +105,13 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     public TimeSpan GetDuration(KsFloodWallConversion conversion)
         => conversion.Duration / _hiveSystem.GetConversionSpeed();
 
+    /// <summary>
+    /// Whether a constructor should go on waiting for somebody to leave a door that it finished with at a given time.
+    /// </summary>
+    public bool WaitsForOccupant(Entity<KsFloodWallConverterComponent?> builder, TimeSpan finishTime)
+        => _converterQuery.Resolve(builder.Owner, ref builder.Comp, logMissing: false) &&
+           _gameTiming.CurTime < finishTime + builder.Comp.OccupiedPatience;
+
     private bool IsStageReached(KsFloodWallConversion conversion)
         => conversion.BuildAction is not { } buildAction ||
            ProtoMan.Index(buildAction).TryComp<WorldTargetActionComponent>(out var actionComponent, Factory) &&

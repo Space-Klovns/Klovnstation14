@@ -30,7 +30,7 @@ public sealed partial class KsFloodCoordinationSystem
     // Places tried per search. Only one search is made in a pass, so this bounds the cost whatever the hive's size.
     private const int ForageCandidates = 32;
 
-    // Tiles of distance from the rest of the hive that a place without carpet is worth.
+    // Tiles of distance from other idle forms that a place without carpet is worth.
     private const float BareFloorBonus = 10f;
 
     private readonly List<(Entity<KsFloodAssignmentComponent> Entity, NPCBlackboard Board)> _foragers = new();
@@ -141,7 +141,7 @@ public sealed partial class KsFloodCoordinationSystem
     }
 
     /// <summary>
-    /// Picks the open floor furthest from the rest of the hive out of a few random places, bare floor first. Whether
+    /// Picks the open floor furthest from other idle forms out of a few random places, bare floor first. Whether
     /// there is a way to it is only found out by the form's own plan.
     /// </summary>
     private EntityCoordinates? FindForagePosition(ForagerSpot origin, KsFloodForaging foraging)

@@ -41,9 +41,7 @@ public sealed partial class KsFloodDoorDigestionSystem : EntitySystem
         var digestion = _hiveSystem.GetState().DoorDigestion;
         _nextPass = _gameTiming.CurTime + digestion.Interval;
 
-        // Tissue without a hive to feed it only lingers.
-        if (_hiveSystem.HasLivingForms())
-            DigestDoors(digestion);
+        DigestDoors(digestion);
     }
 
     /// <summary>
@@ -54,13 +52,24 @@ public sealed partial class KsFloodDoorDigestionSystem : EntitySystem
 
     private void DigestDoors(KsFloodDoorDigestion digestion)
     {
+        // Whatever became of the hive or the grid's carpet, a door that was being digested can recover.
         _doors.Clear();
-        var query = EntityQueryEnumerator<DoorComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var transformComponent))
+        var digestedQuery = EntityQueryEnumerator<KsFloodDigestedDoorComponent>();
+        while (digestedQuery.MoveNext(out var uid, out _))
         {
-            // Being digested first, so that a door on a grid that lost all its carpet recovers too.
-            if (_digestedQuery.HasComp(uid) || transformComponent.Anchored && _carpetGridQuery.HasComp(transformComponent.GridUid))
-                _doors.Add(uid);
+            _doors.Add(uid);
+        }
+
+        // Tissue without a hive to feed it only lingers.
+        var alive = _hiveSystem.HasLivingForms();
+        if (alive)
+        {
+            var query = EntityQueryEnumerator<DoorComponent, TransformComponent>();
+            while (query.MoveNext(out var uid, out _, out var transformComponent))
+            {
+                if (!_digestedQuery.HasComp(uid) && transformComponent.Anchored && _carpetGridQuery.HasComp(transformComponent.GridUid))
+                    _doors.Add(uid);
+            }
         }
 
         var progress = digestion.Interval * _hiveSystem.GetConversionSpeed();
@@ -71,6 +80,9 @@ public sealed partial class KsFloodDoorDigestionSystem : EntitySystem
                 RemComp<KsFloodDigestedDoorComponent>(doorUid);
                 continue;
             }
+
+            if (!alive)
+                continue;
 
             var digestedComponent = EnsureComp<KsFloodDigestedDoorComponent>(doorUid);
             digestedComponent.Progress += progress;

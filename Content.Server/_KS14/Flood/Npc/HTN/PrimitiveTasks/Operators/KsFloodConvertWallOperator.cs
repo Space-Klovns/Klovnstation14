@@ -54,9 +54,18 @@ public sealed partial class KsFloodConvertWallOperator : HTNOperator
             !blackboard.TryGetValue<TimeSpan>(FinishKey, out var finishTime, _entityManager))
             return HTNOperatorStatus.Failed;
 
-        // Whoever is standing in a door has to leave it first.
-        if (_gameTiming.CurTime < finishTime || _replacementSystem.IsOccupied(wallUid))
+        if (_gameTiming.CurTime < finishTime)
             return HTNOperatorStatus.Continuing;
+
+        // Whoever is standing in a door has to leave it first, but a body may never do so.
+        if (_replacementSystem.IsOccupied(wallUid))
+        {
+            if (_wallConversionSystem.WaitsForOccupant(builderUid, finishTime))
+                return HTNOperatorStatus.Continuing;
+
+            _wallConversionSystem.IgnoreWall(builderUid, wallUid);
+            return HTNOperatorStatus.Failed;
+        }
 
         return _wallConversionSystem.TryConvert(builderUid, wallUid)
             ? HTNOperatorStatus.Finished

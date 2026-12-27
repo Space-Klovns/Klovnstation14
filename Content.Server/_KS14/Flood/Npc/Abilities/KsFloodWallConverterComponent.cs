@@ -23,6 +23,12 @@ public sealed partial class KsFloodWallConverterComponent : Component
     public TimeSpan IgnoreDuration = TimeSpan.FromSeconds(10);
 
     /// <summary>
+    /// How long it waits for somebody to leave a door it is otherwise done with. A body never does.
+    /// </summary>
+    [DataField]
+    public TimeSpan OccupiedPatience = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Walls it could not get to or work on, and when it may try each again.
     /// </summary>
     [ViewVariables]
