@@ -284,10 +284,12 @@ public sealed class KsNpcCoverDetourTest : GameTest
     /// <summary>
     ///     A walk that goes up one side of the wall and back down the other, as planned, is no longer for asking for the path
     ///         again on the way, however often. Half way up, where it is going is just across the wall, far nearer than either
-    ///         corner of its path. And it asks past the middle of each tile, which the new path goes back to first.
+    ///         corner of its path. And it asks past the middle of each tile, which the new path goes back to first. That
+    ///         neither uses up the limit nor is over one with nothing left of it.
     /// </summary>
-    [Test]
-    public async Task TestAskingAgainForTheSameWayKeepsTheWalk()
+    [TestCase(4f)]
+    [TestCase(0f)]
+    public async Task TestAskingAgainForTheSameWayKeepsTheWalk(float maxExtraWalk)
     {
         var scene = await SetUp(DoorTrouble.Bolted, GridTop, startX: 0);
 
@@ -297,7 +299,7 @@ public sealed class KsNpcCoverDetourTest : GameTest
             scene.EntManager.System<NpcDoorSystem>().ReportBlocked(scene.WalkerUid, scene.DoorUid);
         });
 
-        await StartWalk(scene, maxExtraWalk: 4f, goal: new Vector2(3.5f, 6.5f));
+        await StartWalk(scene, maxExtraWalk, goal: new Vector2(3.5f, 6.5f));
 
         for (var y = 1; y < GridTop; y++)
         {

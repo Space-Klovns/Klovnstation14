@@ -3,6 +3,7 @@ using System;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
 using Content.Shared.NPC;
 using Robust.Shared.GameObjects;
@@ -33,19 +34,21 @@ public sealed class KsNpcSteeringPathRequestTest : GameTest
     }
 
     /// <summary>
-    ///     Sent elsewhere: it does not set out on the path to where it was going before.
+    ///     Sent elsewhere: it does not set out on the path to where it was going before, as it does when it is not.
     /// </summary>
-    [Test]
-    public async Task TestSentElsewhereWhileItsPathIsWorkedOut()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TestSentElsewhereWhileItsPathIsWorkedOut(bool sentElsewhere)
     {
         await RunWhileItsPathIsWorkedOut((entManager, walkerUid, gridUid) =>
         {
-            var steeringSystem = entManager.System<NPCSteeringSystem>();
-            var steeringComponent = steeringSystem.Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(-7.5f, 8.7f)));
+            var steeringComponent = entManager.GetComponent<NPCSteeringComponent>(walkerUid);
+            if (sentElsewhere)
+                entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(-7.5f, 8.7f)));
 
             // The answer to the first request, before steering has asked again.
             entManager.System<PathfindingSystem>().Update(0f);
-            Assert.That(steeringComponent.CurrentPath, Is.Empty, "it took the path to where it was going before");
+            Assert.That(steeringComponent.CurrentPath.Count == 0, Is.EqualTo(sentElsewhere), "it should take the path to where it was going only if it still is");
         });
     }
 

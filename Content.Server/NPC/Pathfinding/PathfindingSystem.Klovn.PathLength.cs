@@ -28,8 +28,8 @@ public sealed partial class PathfindingSystem
 
     /// <summary>
     ///     How far it still is to <paramref name="to"/> for one that is walking <paramref name="path"/> and has got to
-    ///         <paramref name="from"/>: from the part of the path nearest it on. A path has every tile on it, not
-    ///         only the corners, as nothing uses what <see cref="Simplify"/> makes of it.
+    ///         <paramref name="from"/>: on from the tile nearest it, without going back to the middle of that one.
+    ///         A path has every tile on it, not only the corners, as nothing uses what <see cref="Simplify"/> makes of it.
     /// </summary>
     public float KsGetPathLengthLeft(MapCoordinates from, List<PathPoly> path, MapCoordinates to)
     {
@@ -46,6 +46,6 @@ public sealed partial class PathfindingSystem
             nearestIndex = i;
         }
 
-        return KsGetPathLength(from, path.Skip(nearestIndex), to);
+        return KsGetPathLength(from, path.Skip(nearestIndex + 1), to);
     }
 }
