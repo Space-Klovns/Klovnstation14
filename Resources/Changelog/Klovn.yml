@@ -4131,3 +4131,12 @@ Entries:
       message: Blood from your own shots shows on walls at once.
   id: 343
   time: '2026-12-27T10:05:08.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives no longer call out the same enemy over and over when they
+        can't get to it, and take cover from one they can neither shoot nor
+        reach.
+  id: 344
+  time: '2026-12-27T12:52:52.0000000+00:00'
