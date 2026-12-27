@@ -119,6 +119,27 @@ public sealed class KsLadderClimbVisualsTest : GameTest
     }
 
     [Test]
+    public async Task ClimbIsShownToSomeoneWatchingFromElsewhere()
+    {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+        await SetUpAsync(playerClimbs: false);
+
+        // The watcher's body is on another map, and they see the ladders through a view point beside them.
+        var awayMap = await Pair.CreateTestMap();
+        await Server.WaitPost(() =>
+        {
+            var viewerUid = ServerSession!.AttachedEntity!.Value;
+            var viewPointUid = SSpawnAtPosition(null, SEntMan.GetComponent<TransformComponent>(viewerUid).Coordinates);
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(viewerUid, awayMap.GridCoords);
+            SEntMan.System<Robust.Server.GameObjects.ViewSubscriberSystem>().AddViewSubscriber(viewPointUid, ServerSession);
+        });
+        await RunUntilSynced();
+
+        await ClimbOnServerAsync(_near);
+        await Client.WaitAssertion(() => DepartingCopy());
+    }
+
+    [Test]
     public async Task CopyKeepsTheRotationWhenTheClimberLeavesPvs()
     {
         await OverrideCVar(Side.Server, CVars.NetPVS, true);
