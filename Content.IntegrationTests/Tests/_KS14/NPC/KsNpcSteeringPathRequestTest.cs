@@ -1,6 +1,8 @@
 #nullable enable
+using System;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Content.Shared.NPC;
 using Robust.Shared.GameObjects;
@@ -12,14 +14,43 @@ using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
-///     An NPC deleted while steering's path is being worked out is nothing to throw over.
+///     What may happen to an NPC while steering's path for it is being worked out. Cancelling the request does not stop it.
 /// </summary>
-public sealed class KsNpcDeletedMidPathTest : GameTest
+public sealed class KsNpcSteeringPathRequestTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
+    /// <summary>
+    ///     Deleted: nothing to throw over.
+    /// </summary>
     [Test]
     public async Task TestDeletedWhileItsPathIsWorkedOut()
+    {
+        await RunWhileItsPathIsWorkedOut((entManager, walkerUid, _) => entManager.DeleteEntity(walkerUid));
+
+        // An error logged or thrown by then fails the test.
+        await Pair.RunTicksSync(30);
+    }
+
+    /// <summary>
+    ///     Sent elsewhere: it does not set out on the path to where it was going before.
+    /// </summary>
+    [Test]
+    public async Task TestSentElsewhereWhileItsPathIsWorkedOut()
+    {
+        await RunWhileItsPathIsWorkedOut((entManager, walkerUid, gridUid) =>
+        {
+            var steeringSystem = entManager.System<NPCSteeringSystem>();
+            var steeringComponent = steeringSystem.Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(-7.5f, 8.7f)));
+
+            // The answer to the first request, before steering has asked again.
+            entManager.System<PathfindingSystem>().Update(0f);
+            Assert.That(steeringComponent.CurrentPath, Is.Empty, "it took the path to where it was going before");
+        });
+    }
+
+    /// <param name="action">Given the entity manager, the walker and its grid.</param>
+    private async Task RunWhileItsPathIsWorkedOut(Action<IEntityManager, EntityUid, EntityUid> action)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -32,7 +63,7 @@ public sealed class KsNpcDeletedMidPathTest : GameTest
         await server.WaitPost(() => gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, min, max).Owner);
         await WaitForNavmesh(Pair, gridUid, min, max);
 
-        await server.WaitPost(() =>
+        await server.WaitAssertion(() =>
         {
             // Off the middle of the goal, so that it asks for a path rather than walk straight there.
             var goalUid = SpawnAt(entManager, "Crowbar", gridUid, 8, 0);
@@ -46,10 +77,7 @@ public sealed class KsNpcDeletedMidPathTest : GameTest
             steeringSystem.Update(0f);
             Assert.That(steeringComponent.Pathfind, "the test needs it waiting for a path");
 
-            entManager.DeleteEntity(walkerUid);
+            action(entManager, walkerUid, gridUid);
         });
-
-        // An error logged or thrown by then fails the test.
-        await Pair.RunTicksSync(30);
     }
 }

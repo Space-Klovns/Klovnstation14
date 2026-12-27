@@ -512,7 +512,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             return;
         }
 
-        steering.PathfindToken = new CancellationTokenSource();
+        var ksToken = steering.PathfindToken = new CancellationTokenSource(); // KS14: ksToken
         var ksDestination = steering.Coordinates; // KS14: what this path is to, which is not its destination for good when it is going by ladder or portal; see KsSteerByPassage
 
         var flags = _pathfindingSystem.GetFlags(uid);
@@ -526,9 +526,15 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             steering.PathfindToken.Token,
             flags);
 
+        // KS14 start: cancelling a request does not stop it. It may have been sent elsewhere while the path was worked out,
+        //      and this one is not to there; it may even be waiting for another by now
+        if (steering.PathfindToken != ksToken)
+            return;
+        // KS14 end
+
         steering.PathfindToken = null;
 
-        // KS14 start: it may be deleted while the path is worked out, and cancelling a request does not stop one
+        // KS14 start: or be deleted
         if (TerminatingOrDeleted(uid))
             return;
         // KS14 end

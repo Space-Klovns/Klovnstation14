@@ -208,9 +208,9 @@ public sealed class KsNpcCoverDetourTest : GameTest
     }
 
     /// <summary>
-    ///     Plans and starts one walk to <see cref="Goal"/>, as its HTN would, and nothing after it.
+    ///     Plans and starts one walk to <see cref="Goal"/>, or <paramref name="goal"/>, as its HTN would, and nothing after it.
     /// </summary>
-    private async Task StartWalk(Scene scene, float? maxExtraWalk)
+    private async Task StartWalk(Scene scene, float? maxExtraWalk, Vector2? goal = null)
     {
         var moveOperator = new MoveToOperator { KsMaxExtraWalk = maxExtraWalk };
         var blackboard = scene.EntManager.GetComponent<HTNComponent>(scene.WalkerUid).Blackboard;
@@ -220,7 +220,7 @@ public sealed class KsNpcCoverDetourTest : GameTest
         {
             scene.EntManager.EntitySysManager.DependencyCollection.InjectDependencies(moveOperator, oneOff: true);
             moveOperator.Initialize(scene.EntManager.EntitySysManager);
-            blackboard.SetValue(moveOperator.TargetKey, new EntityCoordinates(scene.GridUid, Goal));
+            blackboard.SetValue(moveOperator.TargetKey, new EntityCoordinates(scene.GridUid, goal ?? Goal));
             planTask = moveOperator.Plan(blackboard, default);
         });
 
@@ -279,6 +279,35 @@ public sealed class KsNpcCoverDetourTest : GameTest
             Assert.That(farthest, Is.LessThan(4f), "it should not have gone off round the far end of the wall");
             Assert.That(status, Is.EqualTo(SteeringStatus.NoPath), "it should have given up the walk");
         });
+    }
+
+    /// <summary>
+    ///     A walk that goes up one side of the wall and back down the other, as planned, is no longer for asking for the path
+    ///         again on the way, however often. Half way up, where it is going is just across the wall, far nearer than either
+    ///         corner of its path. And it asks past the middle of each tile, which the new path goes back to first.
+    /// </summary>
+    [Test]
+    public async Task TestAskingAgainForTheSameWayKeepsTheWalk()
+    {
+        var scene = await SetUp(DoorTrouble.Bolted, GridTop, startX: 0);
+
+        await Pair.Server.WaitPost(() =>
+        {
+            scene.EntManager.System<SharedDoorSystem>().SetBoltsDown((scene.DoorUid, scene.EntManager.GetComponent<DoorBoltComponent>(scene.DoorUid)), true);
+            scene.EntManager.System<NpcDoorSystem>().ReportBlocked(scene.WalkerUid, scene.DoorUid);
+        });
+
+        await StartWalk(scene, maxExtraWalk: 4f, goal: new Vector2(3.5f, 6.5f));
+
+        for (var y = 1; y < GridTop; y++)
+        {
+            Assert.That(await RunUntil(() => scene.WalkerPosition.Y > y + 0.8f), $"it should be going up the wall; it is at {scene.WalkerPosition}");
+            await Pair.Server.WaitPost(() => scene.EntManager.GetComponent<NPCSteeringComponent>(scene.WalkerUid).CurrentPath.Clear());
+        }
+
+        var status = SteeringStatus.Moving;
+        await RunUntil(() => (status = scene.EntManager.GetComponent<NPCSteeringComponent>(scene.WalkerUid).Status) != SteeringStatus.Moving);
+        Assert.That(status, Is.EqualTo(SteeringStatus.InRange), $"it should have got there; it is at {scene.WalkerPosition}");
     }
 
     /// <summary>

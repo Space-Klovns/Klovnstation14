@@ -8,6 +8,12 @@ namespace Content.Server.NPC.Systems;
 public sealed partial class NPCSteeringSystem
 {
     /// <summary>
+    ///     How much longer or shorter a new path may be and still count as the same way, in tiles. A path goes by the middle
+    ///         of the tile it starts on, wherever on it the NPC is, and one asked for often would use up the limit with that.
+    /// </summary>
+    private const float KsSameWalkTolerance = 1.5f;
+
+    /// <summary>
     ///     How near the middle of its last tile a planned path is walked, in tiles. <see cref="KsPlannedRangeMargin"/> has
     ///         to be more.
     /// </summary>
@@ -54,14 +60,14 @@ public sealed partial class NPCSteeringSystem
         if (steering.KsWalkLimit is not { } limit)
             return true;
 
-        var extraWalkLeft = limit.ExtraWalk +
-            _pathfindingSystem.KsGetPathLengthLeft(from, limit.Path, to) -
-            _pathfindingSystem.KsGetPathLength(from, path, to);
+        var extraWalk = _pathfindingSystem.KsGetPathLength(from, path, to) -
+            _pathfindingSystem.KsGetPathLengthLeft(from, limit.Path, to);
 
-        if (extraWalkLeft < 0f)
+        if (extraWalk > limit.ExtraWalk)
             return false;
 
-        steering.KsWalkLimit = new KsWalkLimit(path, extraWalkLeft);
+        steering.KsWalkLimit = new KsWalkLimit(path,
+            MathF.Abs(extraWalk) < KsSameWalkTolerance ? limit.ExtraWalk : limit.ExtraWalk - extraWalk);
         return true;
     }
 

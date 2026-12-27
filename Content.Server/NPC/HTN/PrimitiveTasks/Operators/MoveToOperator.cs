@@ -88,7 +88,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     [DataField]
     public bool WeAreAtTargetCoordsAfterSuccessfullyPlanning = true;
 
-    // KS14
+    // KS14 start
     /// <summary>
     ///     How many tiles further than the path it was planned with it may walk, when that turns out not to be the way: a
     ///         door on it does not open, say. With only longer ways left the move fails. For a spot that is only good for
@@ -97,6 +97,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     /// </summary>
     [DataField]
     public float? KsMaxExtraWalk;
+    // KS14 end
 
     private const string MovementCancelToken = "MovementCancelToken";
 
