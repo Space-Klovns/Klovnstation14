@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._KS14.Particles;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Spawner;
 using Content.Shared._KS14.Particles;
@@ -27,6 +28,7 @@ public sealed class KsOreVentTelegraphTest : GameTest
     private static readonly EntProtoId Telegraph = "KsOreVentTelegraphGoliath";
     private static readonly EntProtoId Observer = "MobObserver";
     private static readonly EntProtoId Spawner = "KsOreVentMobSpawnerLava";
+    private static readonly ProtoId<KsParticlesPrototype> Smoke = "KsSmokeAsh";
 
     [Test]
     public async Task TelegraphPopsUpWhenItsCreatureEmerges()
@@ -110,7 +112,11 @@ public sealed class KsOreVentTelegraphTest : GameTest
 
         var clientSpawner = Pair.ToClientUid(spawner);
         await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.HasComponent<KsParticlesComponent>(clientSpawner), "the client gets the smoke with the spawner"));
+        {
+            Assert.That(CEntMan.TryGetComponent<KsParticleEmitterComponent>(clientSpawner, out var emitterComponent),
+                "the client emits from the spawner");
+            Assert.That(emitterComponent!.Prototype?.ID, Is.EqualTo(Smoke.Id), "the smoke");
+        });
 
         await Server.WaitPost(() => SEntMan.DeleteEntity(spawner));
         await RunUntilSynced();
