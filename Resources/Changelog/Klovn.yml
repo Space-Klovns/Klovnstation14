@@ -4085,3 +4085,15 @@ Entries:
         goes back to its post when there is nothing left to repair.
   id: 338
   time: '2026-12-26T21:08:32.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer switch rapidly between their gun and their prying tool at
+        a door; they finish the pry.
+    - type: Fix
+      message: >-
+        Planks across a door can be hit and pried directly, by players and by
+        NPCs that smash their way through.
+  id: 339
+  time: '2026-12-27T01:40:40.0000000+00:00'
