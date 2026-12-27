@@ -184,7 +184,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
 
         // Nobody in sight of it, but a flank is on and the front only ducked a moment ago: the flankers keep going, and the
         //      hunt waits. It goes by when the hostile was lost, so waiting costs it nothing.
-        if (KeepFlankWhileUnseen(group))
+        if (_npcSquadFlankSystem.KeepFlankWhileUnseen(group))
             return;
 
         EndFight(group);

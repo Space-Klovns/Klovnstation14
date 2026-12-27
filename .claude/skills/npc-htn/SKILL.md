@@ -33,7 +33,7 @@ Each NPC feature is split four ways, and each part has one job:
   every member's perception, decides what each should do about a hostile the squad has lost (watch, stack up,
   go in, search, hold) or about nothing happening (regroup), and gives the answer to `NpcSquadOrderSystem`,
   which keeps it in `NpcOrderComponent`. While anyone is fighting, it decides only what the squad does together in the
-  fight (`NpcSquadTacticsSystem.Fight.cs`: a push, a flank), as orders over combat; everything else waits for the fight
+  fight (`NpcSquadPushSystem` and `NpcSquadFlankSystem`, called from `NpcSquadTacticsSystem.Fight.cs`), as orders over combat; everything else waits for the fight
   to end. HTN enters an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
   `OrderCurrentPrecondition`. A changed order gets a new id and a `RequestReplan`, so it is taken up on the next tick.
 - **`NpcSquadCoverSystem`** works out which member covers which way into a room. **`NpcLineOfSightSystem`** is the
@@ -75,17 +75,17 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
   - `NpcSquadTacticsSystem` reads the traits when choosing what to soften a room with (`Plan.cs` `FindThrowers`,
     `Smoke.cs`).
   - A new trait needs both ends: work it out in `GetTraits`, read it in the softener choice.
-- **Squad plans over combat.** Push and flank (`Fight.cs`), and the squad plan's steps (`Plan.cs`), give orders inside
+- **Squad plans over combat.** Push and flank (`NpcSquadPushSystem`, `NpcSquadFlankSystem`), and the squad plan's steps (`Plan.cs`), give orders inside
   `using (GivePlanOrders())`, which marks them `OverCombat`. Only the `squad_plan.yml` root branch, above Ranged and
   Melee, carries those out. Ordinary orders sit below combat, so the same order given outside that block never beats a
   fight.
-- **Flank routes.** `Fight.cs` `StartFlankProbes` → `PathfindingSystem.GetPathAvoiding`. That runs on worker threads,
+- **Flank routes.** `NpcSquadFlankSystem.StartFlankProbes` → `PathfindingSystem.GetPathAvoiding`. That runs on worker threads,
   with the tiles by the hostile and the squad's own front, between each fighter and the hostile, as walls (not as a
   cost: a route through them is no route). Each probe needs its own tile set, because the path request adds the
   flanker's own avoided tiles to it and then reads it on a worker thread.
 - **Pushing on a blast and on a pause in fire.**
   - `NpcGrenadeSystem` → `NpcSquadTacticsSystem.NoteBlast`, for the thrower's squad.
-  - `NpcGunfireSystem` keeps `NpcRecentShooterComponent.LastShotAt` for every shooter. `Fight.cs` reads it to tell a
+  - `NpcGunfireSystem` keeps `NpcRecentShooterComponent.LastShotAt` for every shooter. `NpcSquadPushSystem` reads it to tell a
     hostile that has stopped firing (reloading) from one still shooting.
 - **Lines of fire.** `NpcGunfireSystem` keeps every shooter's last shot, from anyone, on `NpcRecentShooterComponent`:
   - when it was fired;

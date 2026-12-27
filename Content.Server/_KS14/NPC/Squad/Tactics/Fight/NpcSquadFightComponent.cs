@@ -7,11 +7,11 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Fight;
 
 /// <summary>
 ///     On whoever issues a squad's orders: what the squad is doing together in a fight right now - a push or a flank - and
-///         when it may next. See <c>NpcSquadTacticsSystem.Fight.cs</c> and
-///         <see cref="NpcSquadPushSystem"/>.
+///         when it may next. See <c>NpcSquadTacticsSystem.Fight.cs</c>,
+///         <see cref="NpcSquadPushSystem"/> and <see cref="NpcSquadFlankSystem"/>.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(NpcSquadTacticsSystem), typeof(NpcSquadPushSystem))]
+[Access(typeof(NpcSquadTacticsSystem), typeof(NpcSquadPushSystem), typeof(NpcSquadFlankSystem))]
 public sealed partial class NpcSquadFightComponent : Component
 {
     /// <summary>
@@ -85,7 +85,7 @@ public sealed partial class NpcSquadFightComponent : Component
     ///     <para>
     ///         Made by <c>StartFlankProbes</c> when the first probe is, and its token handed to every probe's path job (which
     ///             runs on a worker thread). Cancelled and disposed, only ever together and only by
-    ///             <c>NpcSquadTacticsSystem.CancelFlankProbes</c>, when the probes end any way: they time out, the hostile
+    ///             <c>NpcSquadFlankSystem.CancelFlankProbes</c>, when the probes end any way: they time out, the hostile
     ///             changes, the fight ends or a grenade is about (<c>EndFlank</c>, which does so even with no flank yet), the
     ///             answers are used, new probes start, or this component shuts down. Null when no probes are out.
     ///     </para>

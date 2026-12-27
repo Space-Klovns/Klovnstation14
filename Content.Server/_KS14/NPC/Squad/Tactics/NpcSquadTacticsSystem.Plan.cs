@@ -123,7 +123,7 @@ public sealed partial class NpcSquadTacticsSystem
         }
         // Not while a flank is going round to get one: the flankers are out of sight on purpose, and the plan would end it.
         //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
-        else if (!IsFlanking(group.IssuerUid) &&
+        else if (!_npcSquadFlankSystem.IsFlanking(group.IssuerUid) &&
                  LookForShotOnce(group, out var targetUid) == NpcSquadSight.Stuck &&
                  !KeepsHuntThroughSighting(group, out _, out _))
         {

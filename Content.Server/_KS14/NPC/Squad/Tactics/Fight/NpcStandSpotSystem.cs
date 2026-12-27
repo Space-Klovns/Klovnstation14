@@ -6,7 +6,8 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Fight;
 
 /// <summary>
 ///     Where a squad member sent somewhere in a fight can stand, and how far it is from there: shared by the push
-///         (<see cref="NpcSquadPushSystem"/>) and the flank.
+///         (<see cref="NpcSquadPushSystem"/>) and the flank
+///         (<see cref="NpcSquadFlankSystem"/>).
 /// </summary>
 public sealed partial class NpcStandSpotSystem : EntitySystem
 {
