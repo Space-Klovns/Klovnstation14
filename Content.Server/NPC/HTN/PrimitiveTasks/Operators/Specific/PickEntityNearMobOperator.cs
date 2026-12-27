@@ -106,13 +106,16 @@ public sealed partial class PickEntityNearMobOperator : HTNOperator
                 var pathRange = SharedInteractionSystem.InteractionRange;
                 var path = await _pathfinding.GetPath(owner, mob, pathRange, cancelToken);
 
-                if (path.Result == PathResult.NoPath)
-                    return (false, null);
-
                 // KS14 start: either may have been deleted while the path was being found
-                if (!_entManager.TryGetComponent<TransformComponent>(mob, out var mobTransformComponent) || _entManager.Deleted(entity))
+                if (!_entManager.TryGetComponent<TransformComponent>(mob, out var mobTransformComponent))
+                    break;
+
+                if (_entManager.Deleted(entity))
                     continue;
                 // KS14 end
+
+                if (path.Result == PathResult.NoPath)
+                    return (false, null);
 
                 return (true, new Dictionary<string, object>()
                 {

@@ -7,6 +7,8 @@ using Content.Server.NPC;
 using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.HTN.PrimitiveTasks.Operators.Specific;
+using Content.Server._Goobstation.NPC.HTN.PrimitiveTasks.Operators.Specific;
+using Content.Shared.DeviceLinking;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -33,6 +35,12 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
     private readonly EntProtoId _bot = "KsTestPlanTargetBot";
     private readonly EntProtoId _patient = "KsTestPlanTargetPatient";
     private readonly EntProtoId _marker = "KsTestPlanTargetMarker";
+    private readonly EntProtoId _workBot = "KsTestPlanTargetWorkBot";
+    private readonly EntProtoId _machine = "KsTestPlanTargetMachine";
+    private readonly EntProtoId _item = "KsTestPlanTargetItem";
+
+    private const string SourcePort = "Pressed";
+    private const string SinkPort = "Toggle";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -72,6 +80,39 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
   id: KsTestPlanTargetMarker
   components:
   - type: PointLight
+
+- type: entity
+  id: KsTestPlanTargetWorkBot
+  components:
+  - type: Hands
+    hands:
+      hand:
+        location: Middle
+    sortedHands:
+    - hand
+  - type: ComplexInteraction
+  - type: Fillbot
+  - type: Plantbot
+  - type: Weldbot
+  - type: Emagged
+  - type: DeviceLinkSource
+    ports:
+    - Pressed
+
+- type: entity
+  id: KsTestPlanTargetMachine
+  components:
+  - type: Damageable
+  - type: Repairable
+  - type: PlantHolder
+    waterLevel: 0
+  - type: DeviceLinkSink
+    ports:
+    - Toggle
+
+- type: entity
+  parent: BaseItem
+  id: KsTestPlanTargetItem
 ";
 
     [Test]
@@ -101,6 +142,52 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
         await PlanAsync(CreateNearMobOperator(), deleted: true, deleteNearby: true);
     }
 
+    /// <summary>
+    ///     Whichever of two mobs is looked at first, it being gone leaves the other.
+    /// </summary>
+    [Test]
+    public async Task PickEntityNearMobPicksTheMobThatIsLeft([Values] bool deleteFirst)
+    {
+        var (gridUid, botUid) = await SpawnBotAsync(_bot);
+        EntityUid firstUid = default, secondUid = default;
+        await Server.WaitPost(() =>
+        {
+            firstUid = SpawnAt(SEntMan, _patient, gridUid, 7, 2);
+            secondUid = SpawnAt(SEntMan, _patient, gridUid, 9, 2);
+            SpawnAt(SEntMan, _marker, gridUid, 8, 1);
+            SpawnAt(SEntMan, _marker, gridUid, 8, 3);
+        });
+
+        var (deletedUid, leftUid) = deleteFirst ? (firstUid, secondUid) : (secondUid, firstUid);
+        var (valid, effects) = await PlanAsync(CreateNearMobOperator(), botUid, deletedUid, deletedUid);
+        Assert.That(valid, "the other mob was not tried");
+        Assert.That(effects![TargetKey], Is.EqualTo(leftUid));
+    }
+
+    [Test]
+    public async Task FindLinkedMachineSurvivesIt([Values] bool deleted)
+    {
+        await PlanAsync(new FindLinkedMachineOperator { RangeKey = RangeKey, TargetKey = TargetKey, TargetMoveKey = MoveKey }, deleted, bot: _workBot, target: _machine);
+    }
+
+    [Test]
+    public async Task PickNearbyFillableItemSurvivesIt([Values] bool deleted)
+    {
+        await PlanAsync(new PickNearbyFillableItemOperator { RangeKey = RangeKey, TargetKey = TargetKey, TargetMoveKey = MoveKey }, deleted, bot: _workBot, target: _item);
+    }
+
+    [Test]
+    public async Task PickNearbyServicableHydroponicsTraySurvivesIt([Values] bool deleted)
+    {
+        await PlanAsync(new PickNearbyServicableHydroponicsTrayOperator { RangeKey = RangeKey, TargetKey = TargetKey, TargetMoveKey = MoveKey }, deleted, bot: _workBot, target: _machine);
+    }
+
+    [Test]
+    public async Task PickNearbyWeldableSurvivesIt([Values] bool deleted)
+    {
+        await PlanAsync(new PickNearbyWeldableOperator { RangeKey = RangeKey, TargetKey = TargetKey, TargetMoveKey = MoveKey }, deleted, bot: _workBot, target: _machine);
+    }
+
     private static PickEntityNearMobOperator CreateNearMobOperator()
     {
         return new PickEntityNearMobOperator
@@ -115,21 +202,46 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
     }
 
     /// <summary>
-    ///     Plans for a bot with one patient, a few tiles away. With nothing deleted the plan must find the patient, or the
-    ///         other cases would prove nothing.
+    ///     Plans for a bot with one target, a few tiles away, that is linked to it if it can be, or to another machine.
+    ///         With nothing deleted the plan must find the target, or the other cases would prove nothing.
     /// </summary>
-    private async Task PlanAsync(HTNOperator taskOperator, bool deleted, bool deleteNearby = false)
+    private async Task PlanAsync(HTNOperator taskOperator, bool deleted, bool deleteNearby = false, EntProtoId? bot = null, EntProtoId? target = null)
+    {
+        var (gridUid, botUid) = await SpawnBotAsync(bot ?? _bot);
+        EntityUid targetUid = default, markerUid = default;
+        await Server.WaitPost(() =>
+        {
+            targetUid = SpawnAt(SEntMan, target ?? _patient, gridUid, 8, 2);
+            markerUid = SpawnAt(SEntMan, _marker, gridUid, 9, 2);
+            if (!SEntMan.HasComponent<DeviceLinkSourceComponent>(botUid))
+                return;
+
+            var sinkUid = SEntMan.HasComponent<DeviceLinkSinkComponent>(targetUid) ? targetUid : SpawnAt(SEntMan, _machine, gridUid, 3, 0);
+            SEntMan.System<SharedDeviceLinkSystem>().SaveLinks(null, botUid, sinkUid, [(SourcePort, SinkPort)]);
+        });
+
+        var (valid, effects) = await PlanAsync(taskOperator, botUid, targetUid, deleted ? deleteNearby ? markerUid : targetUid : null);
+        Assert.That(valid, Is.EqualTo(!deleted));
+        if (!deleted)
+            Assert.That(effects![TargetKey], Is.EqualTo(targetUid));
+    }
+
+    private async Task<(EntityUid Grid, EntityUid Bot)> SpawnBotAsync(EntProtoId bot)
     {
         var testMap = await Pair.CreateTestMap();
-        EntityUid gridUid = default, botUid = default, patientUid = default, markerUid = default;
+        EntityUid gridUid = default, botUid = default;
         await Server.WaitPost(() =>
         {
             gridUid = MakeGrid(SEntMan, Server.ResolveDependency<ITileDefinitionManager>(), testMap.MapId, testMap.Grid,
                 new Vector2i(0, 0), new Vector2i(12, 4)).Owner;
-            botUid = SpawnAt(SEntMan, _bot, gridUid, 1, 2);
-            patientUid = SpawnAt(SEntMan, _patient, gridUid, 8, 2);
-            markerUid = SpawnAt(SEntMan, _marker, gridUid, 9, 2);
+            botUid = SpawnAt(SEntMan, bot, gridUid, 1, 2);
         });
+        return (gridUid, botUid);
+    }
+
+    /// <param name="deletedUid">What is deleted while the first path is being looked for.</param>
+    private async Task<(bool Valid, Dictionary<string, object>? Effects)> PlanAsync(HTNOperator taskOperator, EntityUid botUid, EntityUid listedUid, EntityUid? deletedUid)
+    {
         await Pair.RunTicksSync(90); // navmesh
 
         Task<(bool Valid, Dictionary<string, object>? Effects)> planTask = default!;
@@ -141,12 +253,11 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
             var blackboard = new NPCBlackboard();
             blackboard.SetValue(NPCBlackboard.Owner, botUid);
             blackboard.SetValue(RangeKey, 10f);
-            blackboard.SetValue("TargetList", (IEnumerable<KeyValuePair<EntityUid, float>>)new Dictionary<EntityUid, float> { [patientUid] = 1f });
+            blackboard.SetValue("TargetList", (IEnumerable<KeyValuePair<EntityUid, float>>)new Dictionary<EntityUid, float> { [listedUid] = 1f });
             planTask = taskOperator.Plan(blackboard, CancellationToken.None);
 
             Assert.That(planTask.IsCompleted, Is.False, "precondition: a path is being looked for");
-            if (deleted)
-                SEntMan.DeleteEntity(deleteNearby ? markerUid : patientUid);
+            SEntMan.DeleteEntity(deletedUid);
         });
 
         for (var i = 0; i < 300 && !planTask.IsCompleted; i++)
@@ -156,9 +267,6 @@ public sealed class KsNpcPlanTargetDeletedTest : GameTest
 
         Assert.That(planTask.Exception, Is.Null, "the plan threw");
         Assert.That(planTask.IsCompletedSuccessfully, "the plan never finished");
-        var (valid, effects) = await planTask;
-        Assert.That(valid, Is.EqualTo(!deleted));
-        if (!deleted)
-            Assert.That(effects![TargetKey], Is.EqualTo(patientUid));
+        return await planTask;
     }
 }
