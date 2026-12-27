@@ -1,14 +1,13 @@
 using Content.Server._KS14.NPC.Components;
-using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.HTN;
-using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
@@ -23,6 +22,11 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///         check everywhere it could be hiding - and, when nothing is going on, get back together.
 /// </summary>
 /// <remarks>
+///     <para>
+///         Here is only what comes first for a group each update (<see cref="UpdateGroup"/>), and what it does when nothing is
+///             going on. Each thing it can be at has a system of its own: <see cref="NpcSquadPlanSystem"/>,
+///             <see cref="Fight.NpcSquadPushSystem"/>, <see cref="Fight.NpcSquadFlankSystem"/> and <see cref="NpcHuntSystem"/>.
+///     </para>
 ///     <para>
 ///         Only squads with a leader get orders, and only NPCs that can lead found squads, so a squad of followers
 ///             with nobody to lead it does not exist: each of them hunts on its own instead, as a squad of one, and
@@ -40,20 +44,14 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcMeterSystem _npcMeterSystem = default!;
-    [Dependency] private NpcHuntDebugSystem _npcHuntDebugSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
-    [Dependency] private NpcGridSystem _npcGridSystem = default!;
     [Dependency] private NpcSquadCoverSystem _npcSquadCoverSystem = default!;
     [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private NpcSquadPlanSystem _npcSquadPlanSystem = default!;
-    [Dependency] private NpcSquadSightSystem _npcSquadSightSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
-    [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
-    [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private NpcHuntEntranceSystem _npcHuntEntranceSystem = default!;
-    [Dependency] private NpcHuntSearchSystem _npcHuntSearchSystem = default!;
+    [Dependency] private NpcHuntSystem _npcHuntSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHuntComponent> _huntQuery = default!;
@@ -188,7 +186,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (group.Members.Count == 0)
             return;
 
-        if (TryRunHunt(group))
+        if (_npcHuntSystem.TryRunHunt(group))
             return;
 
         UpdateRegroup(group);
@@ -202,14 +200,14 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         // A hostile seen in the room the squad is getting into, and nobody can hit it: the way in is still the way to it.
         //      Its orders come over combat, as a plan's do, or each member would drop them to stare at it. Not while a push
         //      or a flank is on, which have the fight in hand.
-        if (IsFightLive(group.IssuerUid) || !AnyoneInCombat(group) || !KeepsHuntThroughSighting(group, out var keptHunt, out var seenUid))
+        if (IsFightLive(group.IssuerUid) || !AnyoneInCombat(group) || !_npcHuntSystem.KeepsHuntThroughSighting(group, out var keptHunt, out var seenUid))
             return false;
 
         // Seen: better than the guess.
         keptHunt.PredictedCoordinates = _transformSystem.GetMoverCoordinates(seenUid);
 
         using (_npcSquadOrderSystem.GivePlanOrders())
-            UpdateHunt(group, keptHunt);
+            _npcHuntSystem.UpdateHunt(group, keptHunt);
 
         return true;
     }
@@ -229,42 +227,12 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         if (!(gathering ? GatherFight(group) : AnyoneInCombat(group)))
             return false;
 
-        EndHunt(group, keepFightOrders: true);
+        _npcHuntSystem.EndHunt(group, keepFightOrders: true);
 
         if (gathering)
             UpdateFight(group);
 
         UpdateCloseUp(group);
-
-        return true;
-    }
-
-    /// <summary>
-    ///     Whether there is a hunt to run, the one it was on or a new one, and it was updated.
-    /// </summary>
-    private bool TryRunHunt(NpcSquadGroup group)
-    {
-        _huntQuery.TryComp(group.IssuerUid, out var huntComponent);
-        var hunt = huntComponent?.Hunt;
-
-        // Over once one of them knows it is dead - not the moment it dies, out of sight, where none of them could know.
-        if (hunt?.TargetUid is { } huntedUid && _npcSquadSightSystem.IsHuntedGone(group, huntedUid))
-        {
-            EndHunt(group);
-            hunt = null;
-        }
-
-        if (hunt == null && !TryStartHunt(group, out hunt))
-            TryStartDisturbanceHunt(group, out hunt);
-
-        if (hunt == null)
-            return false;
-
-        UpdateHunt(group, hunt);
-
-        // What the update just worked out, for anyone watching - and nothing built if nobody is.
-        if (GetHunt(group.IssuerUid) == hunt && _npcHuntDebugSystem.IsTracking(group.IssuerUid, group.Members))
-            _npcHuntDebugSystem.SendFrame(group.IssuerUid, hunt, group.Members);
 
         return true;
     }
@@ -343,11 +311,9 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
         return settings != null || !requireLeader;
     }
 
-    /// <summary>
-    ///     The hunt <paramref name="issuerUid"/> - a squad, or an NPC on its own - is on, if any.
-    /// </summary>
+    /// <inheritdoc cref="NpcHuntSystem.GetHunt"/>
     public NpcHunt? GetHunt(EntityUid issuerUid)
     {
-        return _huntQuery.TryComp(issuerUid, out var huntComponent) ? huntComponent.Hunt : null;
+        return _npcHuntSystem.GetHunt(issuerUid);
     }
 }

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Recovery;
+using Content.Server._KS14.NPC.Squad.Tactics.Debug;
 using Content.Server._KS14.NPC.Squad.Tactics.Fight;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.Pathfinding;
@@ -24,13 +25,13 @@ public sealed partial class NpcSquadPlanSystem : EntitySystem
 {
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
     [Dependency] private NpcHuntEntranceSystem _npcHuntEntranceSystem = default!;
+    [Dependency] private NpcHuntSystem _npcHuntSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcSquadFlankSystem _npcSquadFlankSystem = default!;
     [Dependency] private NpcSquadKitSystem _npcSquadKitSystem = default!;
     [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private NpcSquadPlanDebugSystem _npcSquadPlanDebugSystem = default!;
     [Dependency] private NpcSquadSightSystem _npcSquadSightSystem = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -86,7 +87,7 @@ public sealed partial class NpcSquadPlanSystem : EntitySystem
         //      Nor while a hunt is getting into the room the hostile is seen in: that is already the way to it.
         else if (!_npcSquadFlankSystem.IsFlanking(group.IssuerUid) &&
                  _npcSquadSightSystem.LookForShotOnce(group, out var targetUid) == NpcSquadSight.Stuck &&
-                 !_npcSquadTacticsSystem.KeepsHuntThroughSighting(group, out _, out _))
+                 !_npcHuntSystem.KeepsHuntThroughSighting(group, out _, out _))
         {
             planComponent = EnsureComp<NpcSquadPlanComponent>(group.IssuerUid);
             planComponent.Plan = new NpcSquadPlan { TargetUid = targetUid, StartedAt = group.Now, Reason = "nobody has a shot" };
@@ -208,7 +209,7 @@ public sealed partial class NpcSquadPlanSystem : EntitySystem
             return false;
         }
 
-        plan.Hunt = _npcSquadTacticsSystem.StartPlanHunt(group, plan.TargetUid);
+        plan.Hunt = _npcHuntSystem.StartPlanHunt(group, plan.TargetUid);
         AssignEntrancesAndWatcher(group, plan, plan.Hunt);
         plan.MemberCount = group.Members.Count;
 
@@ -309,7 +310,7 @@ public sealed partial class NpcSquadPlanSystem : EntitySystem
             plan.MemberCount = group.Members.Count + recovering;
             AssignEntrancesAndWatcher(group, plan, plan.Hunt);
             plan.Stacked = false;
-            NpcSquadTacticsSystem.SetPhase(plan.Hunt, NpcHuntPhase.Stage, group.Now);
+            NpcHuntSystem.SetPhase(plan.Hunt, NpcHuntPhase.Stage, group.Now);
             replan = true;
         }
 

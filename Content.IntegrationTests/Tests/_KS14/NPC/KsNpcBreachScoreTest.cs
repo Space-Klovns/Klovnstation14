@@ -5,6 +5,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;

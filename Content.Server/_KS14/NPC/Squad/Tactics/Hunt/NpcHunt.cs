@@ -2,7 +2,7 @@ using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     A squad's hunt for one hostile it has lost: where it went, the room it went into, the ways into that room,

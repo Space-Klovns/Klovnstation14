@@ -3,7 +3,7 @@ using Content.Server._KS14.NPC.Debug;
 using Content.Shared.Administration;
 using Robust.Shared.Player;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Debug;
 
 /// <summary>
 ///     Toggles the hunt debug overlay for the invoking player - rooms, the ways into them, routes round them, what has

@@ -3,7 +3,7 @@ using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     Softening up a room on a hunt (<see cref="NpcHuntPhase.Soften"/>): stacked up on the room a lost hostile is believed to
@@ -14,7 +14,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///             throw is a squad plan's own (<see cref="NpcSquadPlanSystem.RunThrow"/>), on a plan nobody else sees, as a blast is.
 ///     </para>
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcHuntSystem
 {
     /// <summary>
     ///     The longest softening can take before they go in anyway: the throw, and the longest wait after it.
@@ -88,7 +88,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     What a hunt's softening goes by: the squad's belief, or nothing for a hostile nobody knows anything of.
     /// </summary>
-    internal NpcSofteningTarget GetBelievedSofteningTarget(NpcSquadGroup group, NpcHunt hunt)
+    public NpcSofteningTarget GetBelievedSofteningTarget(NpcSquadGroup group, NpcHunt hunt)
     {
         return hunt.TargetUid is { } targetUid && TryGetSquadBelief(group, targetUid, out var traits, out var believedCoordinates)
             ? new NpcSofteningTarget(believedCoordinates, traits)

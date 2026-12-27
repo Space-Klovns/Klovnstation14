@@ -13,14 +13,14 @@ using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Debug;
 
 /// <summary>
 ///     Tracks which players have <see cref="SquadPlanDebugCommand"/> on - for every squad, or one - and passes them what
 ///         <see cref="NpcSquadPlanSystem"/> makes of a plan as it goes.
 /// </summary>
 /// <remarks>
-///     Lazy, like the hunt debug: nothing here runs on its own. The tactics system asks <see cref="IsTracking"/> after
+///     Lazy, like the hunt debug: nothing here runs on its own. The plan system asks <see cref="IsTracking"/> after
 ///         updating a plan, and a frame is only built if someone is watching that squad.
 /// </remarks>
 public sealed partial class NpcSquadPlanDebugSystem : EntitySystem

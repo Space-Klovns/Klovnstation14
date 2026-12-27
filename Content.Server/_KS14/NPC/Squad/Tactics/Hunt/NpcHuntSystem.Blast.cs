@@ -2,17 +2,69 @@ using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     A hunt shut out of a room making its own way in with a charge (<see cref="NpcHuntPhase.Blast"/>). Sites come from
 ///         <see cref="NpcChargeSiteSystem"/>, and the charge is a squad plan's own (<see cref="NpcSquadPlanSystem.RunCharge"/>),
 ///         on a plan nobody else sees.
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcHuntSystem
 {
-    [Dependency] private NpcChargeSiteSystem _npcChargeSiteSystem = default!;
-    [Dependency] private NpcSquadKitSystem _npcSquadKitSystem = default!;
+    /// <summary>
+    ///     How much further the way there is than it looks.
+    /// </summary>
+    private const float ShutOutWalkDetour = 1.5f;
+
+    /// <summary>
+    ///     Gives up on a hostile there is no getting at, and says where to wait for it instead: as near as they can get, which
+    ///         is the nearest way in, or the outside of a wall if none of those is any use.
+    /// </summary>
+    private void ExhaustShutOut(NpcSquadGroup group, EntityUid? leaderUid, NpcHunt hunt)
+    {
+        if (TryStartBlast(group, hunt))
+            return;
+
+        Exhaust(group, leaderUid, hunt);
+        hunt.ShutOut = true;
+
+        var walkerUid = group.GetWalker(leaderUid);
+        var walkerCoordinates = Transform(walkerUid).Coordinates;
+        var nearest = float.MaxValue;
+
+        foreach (var entrance in hunt.Entrances)
+        {
+            if (!walkerCoordinates.TryDistance(EntityManager, _transformSystem, entrance.StageCoordinates, out var distance) || distance >= nearest)
+                continue;
+
+            nearest = distance;
+            hunt.ShutOutCoordinates = entrance.StageCoordinates;
+        }
+
+        if (hunt.ShutOutCoordinates == null && _npcChargeSiteSystem.TryFindNearestOutside(hunt, walkerUid, group.Settings, out var coordinates, out _))
+            hunt.ShutOutCoordinates = coordinates;
+
+        // Further off than that, the floor just outside the room's wall, worked out from the room's side. Without it they held where
+        //      they stood: a squad that landed a long way from a walled-in hostile, as the Field Commander's do, stood there, with
+        //      nothing else it could plan (the hold round a spot inside the room has no way there), until something sent it
+        //      elsewhere. Held there, it is near enough to blow its way in the next time it hears of it.
+        if (hunt.ShutOutCoordinates == null && _npcChargeSiteSystem.TryFindOutsideFromRoom(group, hunt, walkerUid, out var outsideCoordinates))
+            hunt.ShutOutCoordinates = outsideCoordinates;
+
+        if (hunt.ShutOutCoordinates is not { } spot)
+            return;
+
+        // Everyone gets there before the hold starts to count, so it goes by whoever has furthest to go.
+        var furthest = 0f;
+
+        foreach (var memberUid in group.Members)
+        {
+            if (Transform(memberUid).Coordinates.TryDistance(EntityManager, _transformSystem, spot, out var distance))
+                furthest = Math.Max(furthest, distance);
+        }
+
+        hunt.ShutOutWalk = TimeSpan.FromSeconds(furthest * ShutOutWalkDetour / group.Settings.ShutOutWalkSpeed);
+    }
 
     /// <summary>
     ///     A hunt that cannot get in makes a way in, if it is one to (<see cref="NpcSquadTacticsSettings.HuntCharges"/>) and has

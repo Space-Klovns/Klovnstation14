@@ -3,6 +3,7 @@ using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.Atmos.EntitySystems;

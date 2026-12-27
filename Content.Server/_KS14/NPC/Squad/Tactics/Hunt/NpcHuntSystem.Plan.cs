@@ -1,20 +1,20 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     The hunt inside a squad plan (<see cref="NpcSquadPlanSystem"/>): stacking up, forcing doors and going in are a hunt's
 ///         own, and a plan runs them for a hostile it can see.
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcHuntSystem
 {
     /// <summary>
     ///     The hunt a squad plan drives a step at a time, for a hostile in sight: its room and the ways into it, or what a charge
     ///         has to go by where there are none. Nobody is on their way in yet. It is the plan's to keep, and never on
     ///         <see cref="NpcHuntComponent"/>.
     /// </summary>
-    internal NpcHunt StartPlanHunt(NpcSquadGroup group, EntityUid targetUid)
+    public NpcHunt StartPlanHunt(NpcSquadGroup group, EntityUid targetUid)
     {
         var targetCoordinates = _transformSystem.GetMoverCoordinates(targetUid);
         var hunt = CreateHunt(group, targetUid: null,
@@ -33,7 +33,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Keeps a plan's <paramref name="hunt"/> in <paramref name="phase"/>, one of getting into the room, and updates it. The
     ///         first member stands for the leader. Returns whether the phase has done its job.
     /// </summary>
-    internal bool RunPlanPhase(NpcSquadGroup group, NpcHunt hunt, NpcHuntPhase phase)
+    public bool RunPlanPhase(NpcSquadGroup group, NpcHunt hunt, NpcHuntPhase phase)
     {
         EnsurePhase(hunt, phase, group.Now);
 

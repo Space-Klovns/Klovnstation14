@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 
@@ -286,7 +287,7 @@ public sealed partial class NpcSquadPlanSystem
     {
         var hunt = plan.Hunt!;
 
-        if (!_npcSquadTacticsSystem.RunPlanPhase(group, hunt, NpcHuntPhase.Stage))
+        if (!_npcHuntSystem.RunPlanPhase(group, hunt, NpcHuntPhase.Stage))
         {
             // The ways in were handed out again, and there are none.
             if (hunt.Phase is NpcHuntPhase.Search or NpcHuntPhase.Exhausted)
@@ -303,7 +304,7 @@ public sealed partial class NpcSquadPlanSystem
     {
         var hunt = plan.Hunt!;
 
-        if (!_npcSquadTacticsSystem.RunPlanPhase(group, hunt, NpcHuntPhase.Breach))
+        if (!_npcHuntSystem.RunPlanPhase(group, hunt, NpcHuntPhase.Breach))
             return false;
 
         if (!_npcHuntEntranceSystem.AnyDoorToForce(hunt))
@@ -315,7 +316,7 @@ public sealed partial class NpcSquadPlanSystem
 
     private bool RunEnter(NpcSquadGroup group, NpcSquadPlan plan)
     {
-        return _npcSquadTacticsSystem.RunPlanPhase(group, plan.Hunt!, NpcHuntPhase.Entry);
+        return _npcHuntSystem.RunPlanPhase(group, plan.Hunt!, NpcHuntPhase.Entry);
     }
 
     /// <summary>

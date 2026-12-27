@@ -8,6 +8,7 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server.Body.Systems;
@@ -1061,7 +1062,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             // Somewhere else in the room by now, unseen.
             transformSystem.SetCoordinates(scene.TargetUid, new EntityCoordinates(scene.GridUid, 5.5f, 0.5f));
 
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.MemberUid), Is.False, "no hunt, nothing to hold throws for");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.MemberUid), Is.False, "no hunt, nothing to hold throws for");
             scene.TacticsSystem.UpdateNow();
             var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid);
             Assert.That(hunt, Is.Not.Null, "the test needs them hunting");
@@ -1082,7 +1083,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             }
 
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Soften), "a hostile last seen armed gets something in ahead of them");
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.LeaderUid), "nobody throws of their own accord while the squad does");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.LeaderUid), "nobody throws of their own accord while the squad does");
             Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order), "the one with the flashbang should be told to throw it");
             Assert.Multiple(() =>
             {
@@ -1102,7 +1103,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
             Assert.That(hunt.Phase, Is.Not.EqualTo(NpcHuntPhase.Soften), "once it has gone off, they go in");
             Assert.That(hunt.Soften, Is.Null);
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.LeaderUid), "with something already gone in, nothing more is thrown on the way in");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.LeaderUid), "with something already gone in, nothing more is thrown on the way in");
         });
     }
 

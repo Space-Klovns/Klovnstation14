@@ -160,7 +160,7 @@ public sealed partial class NpcSquadPlanSystem
     private EntityCoordinates? GetSofteningAim(NpcSquadGroup group, NpcSquadPlan plan)
     {
         if (plan.Hunt is { } hunt && hunt.Soften == plan)
-            return _npcSquadTacticsSystem.GetBelievedSofteningTarget(group, hunt).Aim;
+            return _npcHuntSystem.GetBelievedSofteningTarget(group, hunt).Aim;
 
         return TerminatingOrDeleted(plan.TargetUid) ? null : _transformSystem.GetMoverCoordinates(plan.TargetUid);
     }
@@ -172,7 +172,7 @@ public sealed partial class NpcSquadPlanSystem
     private NpcSofteningTarget GetSofteningTarget(NpcSquadGroup group, NpcSquadPlan plan)
     {
         if (plan.Hunt is { } hunt && hunt.Soften == plan)
-            return _npcSquadTacticsSystem.GetBelievedSofteningTarget(group, hunt);
+            return _npcHuntSystem.GetBelievedSofteningTarget(group, hunt);
 
         if (TerminatingOrDeleted(plan.TargetUid))
             return default;

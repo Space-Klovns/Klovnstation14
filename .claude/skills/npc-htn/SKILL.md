@@ -32,7 +32,8 @@ Each NPC feature is split four ways, and each part has one job:
 - **`NpcSquadTacticsSystem`** (`Content.Server/_KS14/NPC/Squad/Tactics/`) is the same shape one level up. It reads
   every member's perception, decides what each should do about a hostile the squad has lost (watch, stack up,
   go in, search, hold) or about nothing happening (regroup), and gives the answer to `NpcSquadOrderSystem`,
-  which keeps it in `NpcOrderComponent`. While anyone is fighting, it decides only what the squad does together in the
+  which keeps it in `NpcOrderComponent`. It only picks what comes first (`UpdateGroup`); the hunt itself is
+  `NpcHuntSystem`'s (`Tactics/Hunt/`), with `NpcHuntEntranceSystem` for the ways in and `NpcHuntSearchSystem` for the search. While anyone is fighting, it decides only what the squad does together in the
   fight (`NpcSquadPushSystem` and `NpcSquadFlankSystem`, called from `NpcSquadTacticsSystem.Fight.cs`), as orders over combat; everything else waits for the fight
   to end. HTN enters an order through `HasOrderPrecondition`, reads it with `GetOrderOperator`, and every task carrying it out rechecks
   `OrderCurrentPrecondition`. A changed order gets a new id and a `RequestReplan`, so it is taken up on the next tick.
@@ -507,8 +508,8 @@ raid's NPCs so far; the Field Commander's operatives have neither. Fields are in
   expiry) that later hearers count within `claimRadius`; claims are gathered once per disturbance. One in contact or engaged
   answers without taking a place, and a squad answering one fight does not answer another beyond `claimRadius`.
 - **`NpcHome`** (`Content.Server/_KS14/NPC/Home/`, `NpcHomeSystem`): the home is set at `MapInit`. `hearingLeash` is
-  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by the tactics system before a disturbance hunt;
-  `chaseLeash` by the tactics system for lost-contact hunts and, for a hunt in progress, against its predicted position,
+  checked by `DoDisturbance` (for NPCs without `NpcHearing` too) and by `NpcHuntSystem` before a disturbance hunt;
+  `chaseLeash` by `NpcHuntSystem` for lost-contact hunts and, for a hunt in progress, against its predicted position,
   and by steering: `NpcHomeSystem` subscribes to `NPCSteeringEvent` and, at or past the leash with the destination further
   out, sets `CanSeek = false` and clears `Interest`, so it stands (and `GunOperator` keeps shooting). Walking home is no HTN
   branch: `NpcSquadTacticsSystem.Regroup.cs` (`UpdateWalkHome`) gives the squad's walker an ordinary Regroup order to the
@@ -560,7 +561,7 @@ hunt is getting into: see Line of fire), and no member can do anything about it 
 - **`NpcSquadGoap` only picks an order of steps.** It is pure: facts in, costs in, steps out. To add an action, add a row to
   `Actions` with what it needs and adds, a cost, and a case in `RunStep`. Facts live in `NpcSquadFact`.
 - **Carrying it out is the hunt's code.** A plan keeps an `NpcHunt` of its own, never on `NpcHuntComponent`, and drives
-  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time (`NpcSquadTacticsSystem.PlanHunt.cs`), with no leader and no target so that `Exhaust` touches
+  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time (`NpcHuntSystem.Plan.cs`), with no leader and no target so that `Exhaust` touches
   nothing.
 - **Plan orders come before combat.** `NpcOrder.OverCombat` is set on every order given during a step, and one root branch
   above combat picks those up. Orders below combat would never beat a running gun plan. So a plan has to end the moment
@@ -798,7 +799,7 @@ or notice a handler's answer changing without the tile being rebuilt.
 The pathfinder only knows the shortest way. It can be told to treat a set of tiles as walls
 (`PathfindingSystem.GetPathAvoiding`, which flank routes use), but not to prefer one way over another. When the way
 matters, as for a member stacking up on the door on the far side of a room, which
-the shortest path reaches straight through the room, the tactics system routes it itself.
+the shortest path reaches straight through the room, `NpcHuntEntranceSystem` routes it itself.
 `NpcSquadCoverSystem.TryFindRouteAround` floods the same tile classification as room detection, keeping off the
 avoided tiles. It then cuts the corners off the route, leaving only the turns. The member is ordered to each turn in
 turn, and moved on to the next shortly before arriving so it rounds corners rather than stopping at them. Between two
@@ -947,7 +948,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/NPC/`, with shared grids and
 - sweep targets and orders;
 - a label with the phase, its timers and how much of the room has been seen.
 
-Like `ks_tacticalposdebug`, it builds nothing on its own. `NpcSquadTacticsSystem` asks `NpcHuntDebugSystem.IsTracking`
+Like `ks_tacticalposdebug`, it builds nothing on its own. `NpcHuntSystem` asks `NpcHuntDebugSystem.IsTracking`
 after updating a hunt, and hands over a frame of what it just computed only if someone is watching. A new debug view
 of NPC reasoning should work the same way, intercepting the real computation rather than recomputing it on a timer.
 Sessions (who is watching what) are kept by `NpcDebugSessions` in `Content.Server/_KS14/NPC/Debug/`, and a command

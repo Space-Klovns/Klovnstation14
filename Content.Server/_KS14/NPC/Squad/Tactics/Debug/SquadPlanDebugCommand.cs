@@ -3,7 +3,7 @@ using Content.Server._KS14.NPC.Debug;
 using Content.Shared.Administration;
 using Robust.Shared.Player;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Debug;
 
 /// <summary>
 ///     Toggles the squad plan debug overlay for the invoking player - what a squad knows, what it means to do about a hostile

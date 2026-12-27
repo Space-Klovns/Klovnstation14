@@ -180,7 +180,7 @@ public sealed partial class NpcHuntSearchSystem
         hunt.Blast = plan;
         hunt.BlastAction = NpcSquadAction.BlowDoor;
         hunt.BlastLockerUid = lockerUid;
-        NpcSquadTacticsSystem.SetPhase(hunt, NpcHuntPhase.Blast, group.Now);
+        NpcHuntSystem.SetPhase(hunt, NpcHuntPhase.Blast, group.Now);
         return true;
     }
 }
