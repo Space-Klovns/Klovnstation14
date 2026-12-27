@@ -4140,3 +4140,15 @@ Entries:
         reach.
   id: 344
   time: '2026-12-27T12:52:52.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives fight an enemy they can hit rather than stare at one behind
+        glass.
+    - type: Tweak
+      message: Operatives give up on cover that turns out to be a long way round.
+    - type: Fix
+      message: Operatives no longer walk to a melee weapon in a locker they can't open.
+  id: 345
+  time: '2026-12-27T20:35:32.0000000+00:00'
