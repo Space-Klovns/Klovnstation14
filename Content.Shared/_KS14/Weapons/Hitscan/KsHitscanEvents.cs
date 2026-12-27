@@ -8,8 +8,8 @@ namespace Content.Shared._KS14.Weapons.Hitscan;
 
 /// <summary>
 ///     Raised on a hitscan shot that hit something, for what is added to its damage, and then on its shooter, for what
-///         scales the whole of it, just before that damage is applied: what the damage becomes. The hitscan counterpart of the mutable <c>ProjectileHitEvent</c>, which bullets have and hitscan
-///         had nothing like. Pure: handlers only add to, scale or replace <see cref="Damage"/>.
+///         scales the whole of it, just before that damage is applied: what the damage becomes. The hitscan counterpart
+///         of the mutable <c>ProjectileHitEvent</c>, which bullets have and hitscan had nothing like. Pure: handlers only add to, scale or replace <see cref="Damage"/>.
 /// </summary>
 [ByRefEvent]
 public record struct KsHitscanDamageModifyEvent(HitscanRaycastFiredData Data, DamageSpecifier Damage);

@@ -58,6 +58,7 @@ public abstract partial class SharedGunSystem
             return;
 
         _damageExamine.AddDamageExamine(args.Message, Damageable.ApplyUniversalAllModifiers(damageSpec), damageType);
+        _ksBonusDamageSystem.AddRoundDamageExamine(args.Message, ent.Comp.Prototype); // KS14: added
     }
 
     private void OnBatteryTakeAmmo(Entity<BatteryAmmoProviderComponent> ent, ref TakeAmmoEvent args)

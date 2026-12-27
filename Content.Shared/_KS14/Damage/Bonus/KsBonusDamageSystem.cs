@@ -10,6 +10,8 @@ using Content.Shared.Throwing;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Whitelist;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Damage.Bonus;
 
@@ -64,7 +66,8 @@ public sealed partial class KsBonusDamageSystem : EntitySystem
             _damageableSystem.TryChangeDamage(args.Target, damage, origin: args.Component.Thrower);
     }
 
-    // Before the perks, which scale the whole hit.
+    // Before the perks that scale the whole hit by its distance. Those that scale a bullet as it is fired, and its own
+    //      falloff, have been worked into its damage by now and leave the bonus as it is.
     [SubscribeLocalEvent(before: [typeof(KsPerkGunSystem)])]
     private void OnProjectileHit(Entity<ProjectileComponent> entity, ref ProjectileHitEvent args)
     {
@@ -91,29 +94,66 @@ public sealed partial class KsBonusDamageSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDamageExamine(Entity<KsBonusDamageComponent> entity, ref DamageExamineEvent args)
     {
-        foreach (var bonus in entity.Comp.Bonuses)
+        AddDamageExamine(args.Message, entity.Comp, KsBonusDamageHits.All);
+    }
+
+    /// <summary>
+    ///     Adds what a round does on top of its damage to the Damage verb of what fires it, or of its cartridge.
+    /// </summary>
+    public void AddRoundDamageExamine(FormattedMessage message, EntProtoId roundId)
+    {
+        if (ProtoMan.TryIndex(roundId, out var roundPrototype) &&
+            roundPrototype.TryGetComponent<KsBonusDamageComponent>(out var bonusDamageComponent, Factory))
+            AddDamageExamine(message, bonusDamageComponent, KsBonusDamageHits.Shot);
+    }
+
+    /// <summary>
+    ///     Lists the bonuses that go for any of <paramref name="hits"/>, saying which of those each goes for.
+    /// </summary>
+    private void AddDamageExamine(FormattedMessage message, KsBonusDamageComponent bonusDamageComponent, KsBonusDamageHits hits)
+    {
+        foreach (var bonus in bonusDamageComponent.Bonuses)
         {
+            var bonusHits = bonus.Hits & hits;
+
             // What a hit actually adds, so with the same universal modifiers as TryChangeDamage applies. A copy, as
             //      ApplyUniversalAllModifiers scales what it is given.
             var damage = _damageableSystem.ApplyUniversalAllModifiers(new DamageSpecifier(bonus.Damage));
-            if (damage.Empty)
+            if (bonusHits == 0 || damage.Empty)
                 continue;
 
-            if (!args.Message.IsEmpty)
-                args.Message.PushNewline();
+            if (!message.IsEmpty)
+                message.PushNewline();
 
-            args.Message.AddMarkupOrThrow(Loc.GetString("ks-bonus-damage-examine", ("target", Loc.GetString(bonus.TargetName))));
+            message.AddMarkupOrThrow(Loc.GetString("ks-bonus-damage-examine",
+                ("hits", GetHitsVariant(bonusHits)),
+                ("target", Loc.GetString(bonus.TargetName))));
 
             foreach (var (damageTypeId, amount) in damage.DamageDict)
             {
                 if (amount == FixedPoint2.Zero)
                     continue;
 
-                args.Message.PushNewline();
-                args.Message.AddMarkupOrThrow(Loc.GetString("damage-value",
+                message.PushNewline();
+                message.AddMarkupOrThrow(Loc.GetString("damage-value",
                     ("type", ProtoMan.Index<DamageTypePrototype>(damageTypeId).LocalizedName),
                     ("amount", amount)));
             }
         }
+    }
+
+    /// <summary>
+    ///     The variant of the examine line for a kind of hit; anything with no words of its own is just a hit.
+    /// </summary>
+    private static string GetHitsVariant(KsBonusDamageHits hits)
+    {
+        return hits switch
+        {
+            KsBonusDamageHits.Melee => "melee",
+            KsBonusDamageHits.Thrown => "thrown",
+            KsBonusDamageHits.Shot => "shot",
+            KsBonusDamageHits.Melee | KsBonusDamageHits.Thrown => "by-hand",
+            _ => "any",
+        };
     }
 }

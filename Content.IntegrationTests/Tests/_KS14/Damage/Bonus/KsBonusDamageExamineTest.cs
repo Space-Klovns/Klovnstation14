@@ -31,6 +31,7 @@ public sealed class KsBonusDamageExamineTest : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
 
+    private readonly EntProtoId _bullet = "KsTestBonusDamageExamineBullet";
     private readonly EntProtoId _weapon = "KsTestBonusDamageExamineWeapon";
     private static readonly ProtoId<DamageTypePrototype> FirstDamageType = "Piercing";
     private static readonly ProtoId<DamageTypePrototype> SecondDamageType = "Heat";
@@ -52,7 +53,8 @@ public sealed class KsBonusDamageExamineTest : GameTest
         types:
           Piercing: 7
       targetName: ks-bonus-damage-target-mining-fauna
-    - damage:
+    - hits: Shot
+      damage:
         types:
           Heat: 3
       targetName: ks-test-bonus-damage-second-target
@@ -64,6 +66,38 @@ public sealed class KsBonusDamageExamineTest : GameTest
     - text: ks-test-examine-text-from-afar
       priority: 10
       requiresDetailsRange: false
+
+- type: entity
+  id: KsTestBonusDamageExamineBullet
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 2
+  - type: KsBonusDamage
+    bonuses:
+    - damage:
+        types:
+          Heat: 3
+      targetName: ks-test-bonus-damage-second-target
+    - hits: Melee
+      damage:
+        types:
+          Cold: 4
+      targetName: ks-test-bonus-damage-melee-target
+
+- type: entity
+  id: KsTestBonusDamageExamineCartridge
+  components:
+  - type: CartridgeAmmo
+    proto: KsTestBonusDamageExamineBullet
+
+- type: entity
+  id: KsTestBonusDamageExamineBatteryGun
+  components:
+  - type: BatteryAmmoProvider
+    proto: KsTestBonusDamageExamineBullet
+    fireCost: 1
 ";
 
     [Test]
@@ -92,12 +126,43 @@ public sealed class KsBonusDamageExamineTest : GameTest
                 Assert.That(verbText, Does.Contain(expectedLine), "The Damage verb must list the modified bonus damage, exactly.");
             }
 
-            foreach (var bonus in bonuses)
-                Assert.That(verbText, Does.Contain(Loc.GetString(bonus.TargetName)), "The Damage verb must say what the bonus is against.");
+            Assert.That(verbText, Does.Contain(BonusLine("any", bonuses[0])).And.Contain(BonusLine("shot", bonuses[1])),
+                "The Damage verb must say what each bonus is against, and which hits it goes for.");
+            Assert.That(BonusLine("any", bonuses[0]), Is.Not.EqualTo(BonusLine("shot", bonuses[0])), "The two lines read the same, so this proves nothing.");
 
             for (var i = 0; i < original.Length; i++)
                 Assert.That(bonuses[i].Damage.Equals(original[i]), "Examining the damage must not change the component's.");
         });
+    }
+
+    /// <summary>
+    ///     What a round adds is listed where its damage is: with its cartridge, or the battery weapon that fires it. Only for
+    ///         shots, which is all it is ever used for there.
+    /// </summary>
+    [TestCase("KsTestBonusDamageExamineCartridge")]
+    [TestCase("KsTestBonusDamageExamineBatteryGun")]
+    public async Task DamageVerbListsTheBonusOfTheRound(string prototype)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var uid = SEntMan.SpawnEntity(prototype, MapCoordinates.Nullspace);
+            var userUid = SEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            Assert.That(Server.ProtoMan.Index(_bullet).TryGetComponent<KsBonusDamageComponent>(out var bonusDamageComponent, SEntMan.ComponentFactory));
+
+            var damageEvent = new DamageExamineEvent(new FormattedMessage(), userUid);
+            SEntMan.EventBus.RaiseLocalEvent(uid, ref damageEvent);
+            var verbText = damageEvent.Message.ToMarkup();
+
+            Assert.That(verbText, Does.Contain(BonusLine("shot", bonusDamageComponent!.Bonuses[0])));
+            Assert.That(verbText, Does.Not.Contain(Loc.GetString(bonusDamageComponent.Bonuses[1].TargetName)));
+        });
+    }
+
+    private string BonusLine(string hits, KsBonusDamage bonus)
+    {
+        return FormattedMessage.FromMarkupOrThrow(Loc.GetString("ks-bonus-damage-examine",
+            ("hits", hits),
+            ("target", Loc.GetString(bonus.TargetName)))).ToMarkup();
     }
 
     /// <summary>

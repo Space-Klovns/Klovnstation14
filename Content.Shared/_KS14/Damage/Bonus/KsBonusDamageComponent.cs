@@ -6,10 +6,12 @@ namespace Content.Shared._KS14.Damage.Bonus;
 
 /// <summary>
 ///     Deals extra damage to some targets: with a melee weapon's swing, a thrown item's hit, or a shot. For shots it goes on
-///         the gun, for everything fired from it, or on the bullet or hitscan itself, or on both, which adds up.
+///         the gun, for every bullet and hitscan fired from it, or on the bullet or hitscan itself, or on both, which adds
+///         up. Each pellet of a shotgun's shot is a hit of its own, and gets all of it.
 /// </summary>
 /// <remarks>
-///     What the Damage verb says of it comes from here. For a line in the examine text, give the weapon a
+///     What the Damage verb says of it comes from here, a round's own bonus being listed with its cartridge or the battery
+///         weapon that fires it. For a line in the examine text, give the weapon a
 ///         <see cref="Examine.KsExamineTextComponent"/> too.
 /// </remarks>
 [RegisterComponent, NetworkedComponent]
