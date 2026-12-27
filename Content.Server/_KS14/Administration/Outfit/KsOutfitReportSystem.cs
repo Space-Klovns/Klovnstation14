@@ -34,7 +34,10 @@ public sealed partial class KsOutfitReportSystem : EntitySystem
 
         // By prototype, since the admin may be too far away to know the entities.
         if (placement.Unplaced.Count > 0)
-            parts.Add(CreatePart("ks-outfit-unplaced", placement.Unplaced.Select(itemUid => Prototype(itemUid)?.ID).OfType<string>()));
+            parts.Add(CreatePart("ks-outfit-unplaced", GetPrototypeIds(placement.Unplaced)));
+
+        if (placement.Unattached.Count > 0)
+            parts.Add(CreatePart("ks-outfit-unattached", GetPrototypeIds(placement.Unattached)));
 
         if (placement.Missing.Count > 0)
             parts.Add(CreatePart("ks-outfit-missing", placement.Missing.Select(prototypeId => prototypeId.Id)));
@@ -45,6 +48,11 @@ public sealed partial class KsOutfitReportSystem : EntitySystem
             1 => parts[0],
             _ => KsPopupMessage.Create("ks-outfit-report", ("parts", new KsPopupMessageList(" ", parts.ToArray()))),
         };
+    }
+
+    private IEnumerable<string> GetPrototypeIds(List<EntityUid> itemUids)
+    {
+        return itemUids.Select(itemUid => Prototype(itemUid)?.ID).OfType<string>();
     }
 
     /// <summary>

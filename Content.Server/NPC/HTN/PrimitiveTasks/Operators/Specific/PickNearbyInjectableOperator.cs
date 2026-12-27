@@ -93,10 +93,15 @@ public sealed partial class PickNearbyInjectableOperator : HTNOperator
                 if (path.Result == PathResult.NoPath)
                     continue;
 
+                // KS14 start: it may have been deleted while the path was being found
+                if (!_entManager.TryGetComponent<TransformComponent>(entity, out var patientTransformComponent))
+                    continue;
+                // KS14 end
+
                 return (true, new Dictionary<string, object>()
                 {
                     {TargetKey, entity},
-                    {TargetMoveKey, _entManager.GetComponent<TransformComponent>(entity).Coordinates},
+                    {TargetMoveKey, patientTransformComponent.Coordinates /* KS14: looked up above */},
                     {NPCBlackboard.PathfindKey, path},
                 });
             }

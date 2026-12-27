@@ -240,7 +240,7 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
     /// <summary>
     ///     A round as it was after a tick, with what it was stamped with: it may be gone by the time anything is asserted.
     /// </summary>
-    private sealed record Sighting(EntityUid Uid, MapId MapId, Vector2 Position, Vector2 Velocity, NetUserId? Owner, MapCoordinates? FalloffOrigin);
+    private sealed record Sighting(EntityUid Uid, MapId MapId, Vector2 Position, Vector2 Velocity, NetUserId? Owner, MapCoordinates? FalloffOrigin, EntityUid? Gun);
 
     private float Damage(EntityUid uid) =>
         SEntMan.System<DamageableSystem>().GetTotalDamage(SEntity<DamageableComponent>(uid).AsNullable()).Float();
@@ -304,7 +304,7 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
     ///         <see cref="HitOffset"/>) along it, flying west in the hull's frame, by a shooter far away. Every round of it
     ///         seen after each tick is recorded until none is left.
     /// </summary>
-    private async Task<(EntityUid Round, List<Sighting> Sightings)> FireAsync(Scene scene, EntProtoId prototype, NetUserId? owner = null, float? hitOffset = null)
+    private async Task<(EntityUid Round, List<Sighting> Sightings)> FireAsync(Scene scene, EntProtoId prototype, NetUserId? owner = null, float? hitOffset = null, EntityUid? reflectedGun = null)
     {
         var offset = hitOffset ?? HitOffset;
         var round = EntityUid.Invalid;
@@ -320,6 +320,14 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
                 gunUid: null,
                 user: shooter,
                 speed: Speed);
+
+            if (reflectedGun != null)
+            {
+                var projectileComponent = SComp<ProjectileComponent>(round);
+                projectileComponent.Weapon = shooter;
+                projectileComponent.KsReflector = shooter;
+                projectileComponent.KsReflectedGun = reflectedGun;
+            }
         });
 
         var sightings = new List<Sighting>();
@@ -331,7 +339,7 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
             await Server.WaitPost(() =>
             {
                 var query = SEntMan.EntityQueryEnumerator<ProjectileComponent, PhysicsComponent, MetaDataComponent>();
-                while (query.MoveNext(out var uid, out _, out var physicsComponent, out var metaDataComponent))
+                while (query.MoveNext(out var uid, out var projectileComponent, out var physicsComponent, out var metaDataComponent))
                 {
                     if (metaDataComponent.EntityPrototype?.ID != prototype.Id || SEntMan.IsQueuedForDeletion(uid))
                         continue;
@@ -345,7 +353,8 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
                         SEntMan.TryGetComponent<KsCreditOwnerComponent>(uid, out var ownerComponent) ? ownerComponent.OwnerUserId : null,
                         SEntMan.TryGetComponent<KsProjectileFalloffComponent>(uid, out var falloffComponent)
                             ? new MapCoordinates(falloffComponent.OriginPosition, falloffComponent.OriginMap)
-                            : null));
+                            : null,
+                        projectileComponent.KsGun));
                 }
             });
 
@@ -458,7 +467,9 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
         await Pair.RunTicksSync(2);
 
         var owner = new NetUserId(Guid.NewGuid());
-        var (round, sightings) = await FireAsync(scene, _throughRound, owner);
+        EntityUid gun = default;
+        await Server.WaitPost(() => gun = SEntMan.Spawn(null, new MapCoordinates(HullPosition + new Vector2(40f, 40f), scene.MapId)));
+        var (round, sightings) = await FireAsync(scene, _throughRound, owner, reflectedGun: gun);
 
         await Server.WaitAssertion(() =>
         {
@@ -479,6 +490,8 @@ public sealed class KsCrewVehiclePassThroughTest : GameTest
 
             Assert.That(inside.Owner, Is.EqualTo(owner), "inside, it answers to the player the round fired did");
             Assert.That(outside.Owner, Is.EqualTo(owner), "and out again");
+            Assert.That(inside.Gun, Is.EqualTo(gun), "a reflected round is still its gun's inside");
+            Assert.That(outside.Gun, Is.EqualTo(gun), "and out again");
             Assert.That(outside.FalloffOrigin, Is.Not.Null, "it keeps its falloff");
             Assert.That(outside.FalloffOrigin!.Value.MapId, Is.EqualTo(scene.MapId), "counted from the muzzle's map");
             Assert.That(Vector2.Distance(outside.FalloffOrigin.Value.Position, HullToWorld(scene, new Vector2(6f, HitOffset))), Is.LessThan(0.01f),
