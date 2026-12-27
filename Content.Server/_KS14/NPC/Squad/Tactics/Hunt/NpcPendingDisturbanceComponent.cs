@@ -1,6 +1,6 @@
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     The latest disturbance a squad (or an NPC on its own) has heard of and not yet dealt with: somewhere something
@@ -8,7 +8,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///         <see cref="NpcSquadTacticsSystem.NoteDisturbance"/>.
 /// </summary>
 [RegisterComponent]
-[Access(typeof(NpcSquadTacticsSystem))]
+[Access(typeof(NpcHuntSystem), typeof(NpcSquadTacticsSystem))]
 public sealed partial class NpcPendingDisturbanceComponent : Component
 {
     /// <summary>

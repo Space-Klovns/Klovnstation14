@@ -40,7 +40,7 @@ public sealed class NpcSquadGroup
     public readonly List<EntityUid> Recovering = new();
 
     /// <summary>
-    ///     What <c>LookForShotOnce</c> found for this group, or null if it has not been asked yet in this update.
+    ///     What <see cref="NpcSquadSightSystem.LookForShotOnce"/> found for this group, or null if it has not been asked yet in this update.
     /// </summary>
     public NpcSquadSight? Sight;
 
@@ -75,6 +75,14 @@ public sealed class NpcSquadGroup
         LeaderUid = leaderUid;
         Settings = settings;
         Now = now;
+    }
+
+    /// <summary>
+    ///     Who walks for the group where it matters: the leader, or the first member for one on its own.
+    /// </summary>
+    public EntityUid GetWalker(EntityUid? leaderUid)
+    {
+        return leaderUid ?? Members[0];
     }
 
     /// <summary>

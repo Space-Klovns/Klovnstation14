@@ -1,8 +1,8 @@
 using Content.Server._KS14.NPC.Debug;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
-using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
 using Content.Server.Administration;
@@ -30,7 +30,7 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
     [Dependency] private KillZones.NpcKillZoneSystem _npcKillZoneSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcHuntSystem _npcHuntSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcPerceptionComponent> _perceptionQuery = default!;
@@ -247,7 +247,7 @@ public sealed partial class NpcSquadDebugSystem : EntitySystem
 
     private void AddHunt(SquadDebugSquad squad, EntityUid issuerUid)
     {
-        if (_npcSquadTacticsSystem.GetHunt(issuerUid) is not { } hunt)
+        if (_npcHuntSystem.GetHunt(issuerUid) is not { } hunt)
             return;
 
         squad.HuntPhase = hunt.Phase;

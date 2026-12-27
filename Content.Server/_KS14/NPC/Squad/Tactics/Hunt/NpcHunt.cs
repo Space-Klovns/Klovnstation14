@@ -1,7 +1,8 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     A squad's hunt for one hostile it has lost: where it went, the room it went into, the ways into that room,
@@ -123,7 +124,7 @@ public sealed class NpcHunt
     public bool SealedIn;
 
     /// <summary>
-    ///     While making a way in with a charge: the plan that holds it, which is one nobody else sees. <see cref="RunCharge"/>'s
+    ///     While making a way in with a charge: the plan that holds it, which is one nobody else sees. <see cref="NpcSquadPlanSystem.RunCharge"/>'s
     ///         business is the same either way, so it gets one to work with.
     /// </summary>
     public NpcSquadPlan? Blast;
@@ -302,7 +303,7 @@ public sealed class NpcHuntSearchPoint
     public EntityUid? StorageUid;
 
     /// <summary>
-    ///     For <see cref="NpcSearchPointKind.Disposal"/>: a member has emptied it (<c>NpcSquadTacticsSystem.NoteEmptied</c>).
+    ///     For <see cref="NpcSearchPointKind.Disposal"/>: a member has emptied it (<c>NpcHuntSearchSystem.NoteEmptied</c>).
     ///         There is no seeing into one, so that is what searched means.
     /// </summary>
     public bool Emptied;

@@ -19,7 +19,7 @@ using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
-///     A hunt softening a room (<c>NpcSquadTacticsSystem.Soften.cs</c>) minds the members waiting for their meds to work, as a
+///     A hunt softening a room (<c>NpcHuntSystem.Soften.cs</c>) minds the members waiting for their meds to work, as a
 ///         squad plan does: they are left out of the hunt, and still stand where a grenade may land. Tactics are driven by
 ///         hand, and what each member believes is staged.
 /// </summary>

@@ -1,8 +1,9 @@
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 
 /// <summary>
 ///     Softening up a room on a hunt (<see cref="NpcHuntPhase.Soften"/>): stacked up on the room a lost hostile is believed to
@@ -10,10 +11,10 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///     <para>
 ///         Everything here goes by what the squad last saw of the hostile (<see cref="NpcContactTraits"/>, recorded as each
 ///             member lost sight of it) and where it believes it is now, never by the hostile itself: it is out of sight. The
-///             throw is a squad plan's own (<see cref="RunThrow"/>), on a plan nobody else sees, as a blast is.
+///             throw is a squad plan's own (<see cref="NpcSquadPlanSystem.RunThrow"/>), on a plan nobody else sees, as a blast is.
 ///     </para>
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcHuntSystem
 {
     /// <summary>
     ///     The longest softening can take before they go in anyway: the throw, and the longest wait after it.
@@ -87,7 +88,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     What a hunt's softening goes by: the squad's belief, or nothing for a hostile nobody knows anything of.
     /// </summary>
-    private NpcSofteningTarget GetBelievedSofteningTarget(NpcSquadGroup group, NpcHunt hunt)
+    public NpcSofteningTarget GetBelievedSofteningTarget(NpcSquadGroup group, NpcHunt hunt)
     {
         return hunt.TargetUid is { } targetUid && TryGetSquadBelief(group, targetUid, out var traits, out var believedCoordinates)
             ? new NpcSofteningTarget(believedCoordinates, traits)
@@ -114,7 +115,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (!TryGetSquadBelief(group, targetUid, out var traits, out var believedCoordinates) ||
             (traits & NpcContactTraits.Armed) == 0x0 ||
             !IsBelievedInRoom(hunt, believedCoordinates) ||
-            (GetWayInFacts(hunt) & NpcSquadFact.ThrowLine) == 0x0)
+            (_npcSquadPlanSystem.GetWayInFacts(hunt) & NpcSquadFact.ThrowLine) == 0x0)
             return false;
 
         var plan = new NpcSquadPlan
@@ -149,7 +150,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private NpcSquadAction? PickSoftener(NpcSquadPlan plan, NpcSquadTacticsSettings settings)
     {
-        GetSofteningCosts(plan, settings, out var fragCost, out var smokeCost);
+        _npcSquadPlanSystem.GetSofteningCosts(plan, settings, out var fragCost, out var smokeCost);
 
         NpcSquadAction? best = null;
         var bestCost = settings.PlanRushRisk;
@@ -188,7 +189,7 @@ public sealed partial class NpcSquadTacticsSystem
         bool done;
         using (_npcSquadOrderSystem.GivePlanOrders())
         {
-            done = RunThrow(group, plan, hunt.SoftenAction);
+            done = _npcSquadPlanSystem.RunThrow(group, plan, hunt.SoftenAction);
         }
 
         if (!done && !hunt.SoftenGaveUp && group.Now - hunt.PhaseStartedAt < GetSoftenTimeLimit(group.Settings))

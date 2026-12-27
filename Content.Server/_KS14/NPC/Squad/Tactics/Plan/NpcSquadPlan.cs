@@ -1,10 +1,11 @@
 using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server.NPC.Pathfinding;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     Who would throw what, and where to.
@@ -34,9 +35,9 @@ public sealed class NpcSquadPlan
     public required TimeSpan StartedAt;
 
     /// <summary>
-    ///     What the squad made of the target when <see cref="NpcSquadTacticsSystem"/> last looked for throwers
+    ///     What the squad made of the target when <see cref="NpcSquadPlanSystem"/> last looked for throwers
     ///         (<c>FindThrowers</c>): the traits <see cref="NpcPerceptionSystem.GetTraits"/> gave for the target itself, or, for a
-    ///         hunt softening, the squad belief (<see cref="NpcSquadTacticsSystem.TryGetSquadBelief"/>). Kept so that
+    ///         hunt softening, the squad belief (<see cref="NpcHuntSystem.TryGetSquadBelief"/>). Kept so that
     ///         whether the target is armed (<see cref="NpcContactTraits.Armed"/>) is read from here, not asked of the gun system
     ///         again. Only as fresh as the last <c>RefreshPlanCandidates</c>, which every fact and cost is worked out after.
     /// </summary>

@@ -52,14 +52,21 @@ public sealed class KsModifierMobilityTest : KsDeathmatchModifierTestBase
 
         var before = default(System.Numerics.Vector2);
         await Server.WaitPost(() => before = SEntMan.GetComponent<TransformComponent>(clone).Coordinates.Position);
-        await RunSeconds(2.5);
+
+        // The tile is picked at random, and can be the one the clone is on already: as many teleports as it takes.
+        var moved = false;
+        for (var second = 0; second < 20 && !moved; second++)
+        {
+            await RunSeconds(1f);
+            await Server.WaitPost(() => moved = SEntMan.GetComponent<TransformComponent>(clone).Coordinates.Position != before);
+        }
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(LobbyOf(match).Phase, Is.Not.EqualTo(KsMinigamePhase.Ending), "the match is still running");
             var transform = SEntMan.GetComponent<TransformComponent>(clone);
             Assert.That(transform.MapUid, Is.EqualTo(match.Comp.Arena), "the clone is still in the arena");
-            Assert.That(transform.Coordinates.Position, Is.Not.EqualTo(before), "the clone has been teleported");
+            Assert.That(moved, "the clone has been teleported");
             Assert.That(IsOnTileCentre(clone), Is.True, "the clone lands on a tile's centre, not on the corner of four");
         });
     }

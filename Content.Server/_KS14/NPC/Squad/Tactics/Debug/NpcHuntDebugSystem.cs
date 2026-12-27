@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Debug;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Server.Administration;
@@ -13,14 +14,14 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Debug;
 
 /// <summary>
 ///     Tracks which players have <see cref="HuntDebugCommand"/> on - for every hunt, or one squad's - and passes them
-///         what <see cref="NpcSquadTacticsSystem"/> works out for a hunt, as it works it out.
+///         what <see cref="NpcHuntSystem"/> works out for a hunt, as it works it out.
 /// </summary>
 /// <remarks>
-///     Lazy, like the tactical position debug: nothing here runs on its own. The tactics system asks
+///     Lazy, like the tactical position debug: nothing here runs on its own. The hunt system asks
 ///         <see cref="IsTracking"/> after updating a hunt, and builds a frame only if someone is watching that hunt, so
 ///         a hunt nobody is watching costs nothing extra.
 /// </remarks>
@@ -121,7 +122,7 @@ public sealed partial class NpcHuntDebugSystem : EntitySystem
                 NpcHuntPhase.Stage => settings.StageTimeout,
                 NpcHuntPhase.Blast => settings.PlanChargeTimeout,
                 NpcHuntPhase.Breach => settings.BreachTimeout,
-                NpcHuntPhase.Soften => NpcSquadTacticsSystem.GetSoftenTimeLimit(settings),
+                NpcHuntPhase.Soften => NpcHuntSystem.GetSoftenTimeLimit(settings),
                 NpcHuntPhase.Entry => settings.EntryTimeout,
                 NpcHuntPhase.Exhausted => settings.HoldAreaTime,
                 _ => TimeSpan.Zero,
@@ -129,7 +130,7 @@ public sealed partial class NpcHuntDebugSystem : EntitySystem
             HuntElapsed = (float) (now - hunt.StartedAt).TotalSeconds,
             LostElapsed = (float) (now - hunt.LostAt).TotalSeconds,
             HuntTimeout = (float) settings.HuntTimeout.TotalSeconds,
-            Coverage = NpcSquadTacticsSystem.GetCoverage(hunt),
+            Coverage = NpcHuntSearchSystem.GetCoverage(hunt),
             RequiredCoverage = settings.SearchCoverage,
             LastKnown = GetNetCoordinates(Snapshot(hunt.LastKnownCoordinates)),
             Predicted = GetNetCoordinates(Snapshot(hunt.PredictedCoordinates)),

@@ -78,19 +78,22 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
 
     /// <summary>
     ///     The spot behind the windows nearest <paramref name="hunterPosition"/>, on the grid, that
-    ///         it sees through the glass alone. Fighting in the open, a regular backs off to its preferred range and may end
-    ///         up a dozen tiles from <see cref="GlassSpot"/>, past what it notices: the premise below, seen and not
-    ///         shootable, would then fail on where the fight left it rather than on anything under test.
+    ///         it sees through the glass alone, if there is one within <paramref name="sight"/>. Fighting in the open, a
+    ///         regular backs off to its preferred range and may end up too far from all of them to notice anything there:
+    ///         the premise below, seen and not shootable, would then fail on where the fight left it rather than on
+    ///         anything under test.
     /// </summary>
-    private static Vector2i GetGlassSpotFacing(Vector2 hunterPosition)
+    private static bool TryGetGlassSpotFacing(Vector2 hunterPosition, float sight, out Vector2i best)
     {
         const float windowBottom = -2f;
         const float windowTop = 5f - 0.4f; // the top window's upper edge, less a body's width: the line passes no closer
 
-        var best = GlassSpot;
-        var bestDistance = float.MaxValue;
+        best = default;
+        var bestDistance = sight;
         if (hunterPosition.X >= WindowColumn)
-            return best;
+            return false;
+
+        var found = false;
 
         for (var x = WindowColumn + 1; x <= WindowColumn + 4; x++)
         {
@@ -111,10 +114,11 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
 
                 best = new Vector2i(x, y);
                 bestDistance = distance;
+                found = true;
             }
         }
 
-        return best;
+        return found;
     }
 
     [Test]
@@ -128,6 +132,7 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
             Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
 
         const int maxActTicks = 1800;
+        const int maxOpenTicks = 1800; // well past any draw: it may have to come back within sight of the glass first
 
         var entManager = Server.EntMan;
         var timing = Server.ResolveDependency<IGameTiming>();
@@ -220,7 +225,7 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
             TimeSpan? readyAt = null;
             var moved = false;
 
-            for (var tick = 0; tick < 900 && !moved; tick++)
+            for (var tick = 0; tick < maxOpenTicks && !moved; tick++)
             {
                 await Pair.RunTicksSync(1);
                 await Server.WaitPost(() =>
@@ -248,18 +253,20 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
                     if (tick % 60 == 0)
                         Log($"open +{tick}");
 
-                    if (!step)
+                    // How far it notices what it is not already fighting, the shorter of its two ranges.
+                    var sight = entManager.GetComponent<HTNComponent>(hunterUid).Blackboard.GetValueOrDefault<float>("VisionRadius", entManager);
+                    var hunterPosition = transformSystem.ToCoordinates(gridUid, transformSystem.GetMapCoordinates(hunterUid)).Position;
+                    if (!step || !TryGetGlassSpotFacing(hunterPosition, sight, out var glassSpot))
                         return;
 
                     Log($"step +{tick}");
-                    var glassSpot = GetGlassSpotFacing(transformSystem.ToCoordinates(gridUid, transformSystem.GetMapCoordinates(hunterUid)).Position);
                     transformSystem.SetCoordinates(targetUid,
                         new EntityCoordinates(gridUid, new Vector2(glassSpot.X + 0.5f, glassSpot.Y + 0.5f)));
                     moved = true;
                 });
             }
 
-            Assert.That(moved, $"the regular should have drawn on the hostile in the open:\n{log}");
+            Assert.That(moved, $"the regular should have drawn on the hostile in the open, within sight of a spot behind the glass:\n{log}");
         }
 
         // The premise: seen through the glass, with no shot.

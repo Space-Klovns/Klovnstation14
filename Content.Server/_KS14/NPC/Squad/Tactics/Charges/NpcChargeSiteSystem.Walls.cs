@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Tag;
 using Robust.Shared.Map.Components;
@@ -124,7 +126,7 @@ public sealed partial class NpcChargeSiteSystem
         pick = default;
 
         var hunt = plan.Hunt!;
-        var avoidTiles = NpcSquadTacticsSystem.GetAvoidTiles(hunt);
+        var avoidTiles = NpcHuntEntranceSystem.GetAvoidTiles(hunt);
 
         var waypoints = new List<Vector2i>();
         var tried = 0;

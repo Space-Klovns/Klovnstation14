@@ -3,6 +3,7 @@ using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.Atmos.EntitySystems;
@@ -19,7 +20,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Charges;
 /// <summary>
 ///     Where a charge can go: the doors, walls, barriers and lockers that would make a way in, who can put one on and set it
 ///         off from where, whether a room is sealed, and where charges have gone off lately.
-///         <see cref="NpcSquadTacticsSystem"/> says when to look, and puts what is found to use.
+///         The hunt and the squad plan say when to look, and put what is found to use.
 /// </summary>
 public sealed partial class NpcChargeSiteSystem : EntitySystem
 {
