@@ -6,6 +6,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Pair;
 using Content.Shared._KS14.Ladders;
 using Content.Shared.Interaction;
+using Content.Shared.Stealth.Components;
 using Robust.Client.GameObjects;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
@@ -171,6 +172,28 @@ public sealed class KsLadderClimbVisualsTest : GameTest
         });
     }
 
+    private float Progress(EntityUid uid)
+    {
+        var transitionComponent = CEntMan.GetComponent<KsSpriteTransitionComponent>(uid);
+        return (float)(transitionComponent.Elapsed / transitionComponent.Transition.Duration);
+    }
+
+    [Test]
+    public async Task HiddenClimberLeavesNoCopy()
+    {
+        await SetUpAsync(playerClimbs: false);
+        await Server.WaitPost(() => SEntMan.AddComponent<StealthComponent>(_climberUid));
+        await RunUntilSynced();
+
+        await ClimbOnServerAsync(_near);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.HasComponent<KsSpriteTransitionComponent>(ToClientUid(_climberUid)),
+                "precondition: the climb is shown");
+            Assert.That(DepartingCopies(), Is.Zero, "a copy would give the hidden climber away");
+        });
+    }
+
     [Test]
     public async Task ClimbingAgainMidAnimationLeavesTheSpriteAsItWas()
     {
@@ -186,12 +209,25 @@ public sealed class KsLadderClimbVisualsTest : GameTest
         await ClimbOnServerAsync(_near);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(CEntMan.TryGetComponent<KsSpriteTransitionComponent>(clientClimber, out var transitionComponent)
-                && transitionComponent.Arriving, "the climber is shown arriving");
-            var frameComponent = CEntMan.GetComponent<KsSpriteFrameOffsetComponent>(clientClimber);
-            Assert.That(frameComponent.ScaleContributions, Does.ContainKey(KsSpriteFrameOffset.Transition), "shrunk");
-            Assert.That(frameComponent.Contributions, Does.ContainKey(KsSpriteFrameOffset.Transition), "and displaced");
-            Assert.That(DepartingCopies(), Is.EqualTo(1), "a copy is shown leaving");
+            var spriteComponent = CEntMan.GetComponent<SpriteComponent>(clientClimber);
+            var copyUid = DepartingCopy();
+            var copyAlpha = CEntMan.GetComponent<SpriteComponent>(copyUid).Color.A;
+            Assert.That(CProtoMan.Index(_ladder).TryComp<KsLadderComponent>(out var ladderComponent, CEntMan.ComponentFactory));
+            var (departure, arrival) = (ladderComponent!.Departure!, ladderComponent.Arrival!);
+
+            // How far along each animation is, and so how much of the far look it has.
+            var arrived = Progress(clientClimber);
+            var departed = Progress(copyUid);
+            Assert.Multiple(() =>
+            {
+                Assert.That(arrived, Is.InRange(0.01f, 0.99f), "precondition: mid-animation");
+                Assert.That((spriteComponent.Scale - scale * Vector2.Lerp(arrival.Scale, Vector2.One, arrived)).Length(),
+                    Is.LessThan(0.001f), "the climber is drawn shrunk");
+                Assert.That((spriteComponent.Offset - offset - arrival.Offset * (1f - arrived)).Length(),
+                    Is.LessThan(0.001f), "and displaced");
+                Assert.That(copyAlpha, Is.EqualTo(float.Lerp(1f, departure.Alpha, departed)).Within(0.001f),
+                    "the copy fades");
+            });
         });
 
         await ClimbOnServerAsync(_far);
