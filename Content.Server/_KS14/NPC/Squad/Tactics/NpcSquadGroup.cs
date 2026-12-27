@@ -50,6 +50,11 @@ public sealed class NpcSquadGroup
     public EntityUid SightTargetUid;
 
     /// <summary>
+    ///     Who is fighting what. Empty unless this group's fight was gathered.
+    /// </summary>
+    public readonly NpcSquadFightSnapshot Fight = new();
+
+    /// <summary>
     ///     Empties it of the last group, ready for the next one's <see cref="Members"/>.
     /// </summary>
     public void Clear()
@@ -58,6 +63,7 @@ public sealed class NpcSquadGroup
         Recovering.Clear();
         Sight = null;
         SightTargetUid = default;
+        Fight.Clear();
     }
 
     /// <summary>
