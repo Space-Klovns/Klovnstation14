@@ -97,10 +97,10 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         if (_npcGridSystem.TryGetGrid(hunt.GridUid, out var huntGrid))
-            BuildSearchPoints(group, GetWalker(group, group.LeaderUid), hunt, huntGrid);
+            BuildSearchPoints(group, group.GetWalker(group.LeaderUid), hunt, huntGrid);
 
         hunt.UnseenTiles.UnionWith(hunt.RoomTiles);
-        AssignEntrances(group, hunt);
+        _npcHuntEntranceSystem.AssignEntrances(group, hunt);
         SetPhase(hunt, hunt.StagedMembers.Count > 0 ? NpcHuntPhase.Entry : NpcHuntPhase.Search, group.Now);
         return true;
     }

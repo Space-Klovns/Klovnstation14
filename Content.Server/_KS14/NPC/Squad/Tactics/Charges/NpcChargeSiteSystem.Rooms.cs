@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
@@ -115,7 +116,7 @@ public sealed partial class NpcChargeSiteSystem
 
         FindWallCandidates(hunt, walkerUid, grid, walkerTile, settings.MaxStageDistance);
 
-        var avoidTiles = NpcSquadTacticsSystem.GetAvoidTiles(hunt);
+        var avoidTiles = NpcHuntEntranceSystem.GetAvoidTiles(hunt);
 
         var waypoints = new List<Vector2i>();
         var tried = 0;

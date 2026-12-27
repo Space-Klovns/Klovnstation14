@@ -3,6 +3,7 @@ using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server.Weapons.Ranged.Systems;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
 
@@ -222,7 +223,7 @@ public sealed partial class NpcSquadPlanSystem
 
             // Blowing it is a step of its own, with its own fact.
             if (staging.Method != NpcBreachMethod.Charge || !standingDoor)
-                facts |= _npcSquadTacticsSystem.GetDoorToForce(staging, entrance) == null ? NpcSquadFact.WayOpen : NpcSquadFact.DoorForceable;
+                facts |= _npcHuntEntranceSystem.GetDoorToForce(staging, entrance) == null ? NpcSquadFact.WayOpen : NpcSquadFact.DoorForceable;
 
             // A door opened by hand is shut until somebody does, and nothing goes through a shut door.
             if (!standingDoor)
@@ -244,7 +245,7 @@ public sealed partial class NpcSquadPlanSystem
             if (hunt.Entrances[e].DoorUid is { } doorUid && _npcDoorSystem.HoldsBackDanger(doorUid))
                 continue;
 
-            if (!NpcSquadTacticsSystem.IsEntranceUsed(hunt, e))
+            if (!NpcHuntEntranceSystem.IsEntranceUsed(hunt, e))
                 return false;
 
             exits++;

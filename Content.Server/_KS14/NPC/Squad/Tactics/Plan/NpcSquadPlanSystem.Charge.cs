@@ -1,5 +1,6 @@
 using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
@@ -171,7 +172,7 @@ public sealed partial class NpcSquadPlanSystem
             }
 
             // Not for a locker, which is in the room with them: nobody goes back out to stand at the door.
-            if (hunt.BlastLockerUid == null && _npcSquadTacticsSystem.TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false))
+            if (hunt.BlastLockerUid == null && _npcHuntEntranceSystem.TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false))
                 continue;
 
             if (memberUid == plan.WatcherUid)

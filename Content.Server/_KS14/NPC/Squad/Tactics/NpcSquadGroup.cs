@@ -78,6 +78,14 @@ public sealed class NpcSquadGroup
     }
 
     /// <summary>
+    ///     Who walks for the group where it matters: the leader, or the first member for one on its own.
+    /// </summary>
+    public EntityUid GetWalker(EntityUid? leaderUid)
+    {
+        return leaderUid ?? Members[0];
+    }
+
+    /// <summary>
     ///     Every member, those recovering included: <see cref="Members"/> first, then <see cref="Recovering"/>. Allocates
     ///         nothing.
     /// </summary>

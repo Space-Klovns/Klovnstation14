@@ -6,18 +6,15 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
-using Content.Server._KS14.NPC.Systems;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.HTN;
-using Content.Shared._KS14.NPC;
-using Content.Shared.Doors.Components;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
 using Content.Shared.Storage.Components;
 using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
@@ -61,6 +58,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private NpcHuntEntranceSystem _npcHuntEntranceSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHuntComponent> _huntQuery = default!;
@@ -72,8 +70,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private EntityQuery<NpcSquadMemberComponent> _squadMemberQuery = default!;
     [Dependency] private EntityQuery<NpcPerceptionComponent> _perceptionQuery = default!;
     [Dependency] private EntityQuery<EntityStorageComponent> _entityStorageQuery = default!;
-    [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
-    [Dependency] private EntityQuery<AirlockComponent> _airlockQuery = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 
@@ -305,14 +301,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Who walks for the group where it matters: the leader, or the first member for one on its own.
-    /// </summary>
-    private EntityUid GetWalker(NpcSquadGroup group, EntityUid? leaderUid)
-    {
-        return leaderUid ?? group.Members[0];
-    }
-
-    /// <summary>
     ///     Tells the tactics that <paramref name="uid"/> has just learned of a disturbance at
     ///         <paramref name="coordinates"/>: something happened there, with nobody seen. Kept for its squad, or for it
     ///         if it is on its own, until the next update decides what to do about it. A cautious squad hunts it (see
@@ -367,28 +355,5 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     public NpcHunt? GetHunt(EntityUid issuerUid)
     {
         return _huntQuery.TryComp(issuerUid, out var huntComponent) ? huntComponent.Hunt : null;
-    }
-
-    /// <summary>
-    ///     Sends <paramref name="memberUid"/> to the spot in front of its way in <paramref name="entrance"/> (or inside it with
-    ///         <paramref name="useEntry"/>), facing into the room, with an order of <paramref name="kind"/>.
-    /// </summary>
-    private void OrderAtEntrance(NpcSquadGroup group, EntityUid memberUid, NpcHuntEntrance entrance, NpcOrderKind kind, bool useEntry)
-    {
-        var coordinates = useEntry ? entrance.EntryCoordinates : entrance.StageCoordinates;
-        _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, kind, coordinates, entrance.LocalFacing, NpcSquadOrderSystem.OrderRange, null, group.Now);
-    }
-
-    /// <summary>
-    ///     <see cref="OrderAtEntrance"/> for a member that has a way in in <paramref name="hunt"/>. Returns false, and orders
-    ///         nothing, for one that has not.
-    /// </summary>
-    internal bool TryOrderAtEntrance(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt, NpcOrderKind kind, bool useEntry)
-    {
-        if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
-            return false;
-
-        OrderAtEntrance(group, memberUid, hunt.Entrances[staging.EntranceIndex], kind, useEntry);
-        return true;
     }
 }

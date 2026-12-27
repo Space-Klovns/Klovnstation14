@@ -1,6 +1,4 @@
-using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
@@ -12,57 +10,8 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 public sealed partial class NpcSquadTacticsSystem
 {
     /// <summary>
-    ///     Gives every member without a way in the nearest waiting spot anyone was sent to that it can walk to round the room,
-    ///         within <see cref="NpcSquadTacticsSettings.MaxFollowDistance"/>. One that would have to go through the room
-    ///         gets none: it would walk in on the hostile alone.
-    /// </summary>
-    private void PickFollowers(NpcSquadGroup group, NpcHunt hunt, Entity<MapGridComponent> grid)
-    {
-        if (hunt.StagedMembers.Count == 0 || _freeMembers.Count == 0)
-            return;
-
-        var avoidTiles = GetAvoidTiles(hunt);
-
-        foreach (var memberUid in _freeMembers)
-        {
-            var transformComponent = Transform(memberUid);
-            if (transformComponent.GridUid != grid.Owner)
-                continue;
-
-            if (TryFindFollowRoute(memberUid, hunt, grid, _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates), avoidTiles, group.Settings.MaxFollowDistance) is { } staging)
-                hunt.Followers[memberUid] = staging;
-        }
-    }
-
-    private NpcHuntStaging? TryFindFollowRoute(EntityUid memberUid,
-        NpcHunt hunt,
-        Entity<MapGridComponent> grid,
-        Vector2i memberTile,
-        HashSet<Vector2i> avoidTiles,
-        int maxLength)
-    {
-        NpcHuntStaging? nearest = null;
-
-        for (var e = 0; e < hunt.Entrances.Count; e++)
-        {
-            if (!IsEntranceUsed(hunt, e))
-                continue;
-
-            var waypoints = new List<Vector2i>();
-            if (!_npcSquadCoverSystem.TryFindRouteAround(memberUid, grid, memberTile, hunt.Entrances[e].StageTile, avoidTiles, maxLength, waypoints, out var length) ||
-                nearest != null && length >= nearest.RouteLength)
-                continue;
-
-            nearest = new NpcHuntStaging { EntranceIndex = e, RouteLength = length };
-            nearest.Waypoints.AddRange(waypoints);
-        }
-
-        return nearest;
-    }
-
-    /// <summary>
-    ///     Sends a member on along its way to the waiting spot it was given by <see cref="PickFollowers"/>, turn by turn. False
-    ///         if it has none.
+    ///     Sends a member on along its way to the waiting spot it was given by <c>NpcHuntEntranceSystem.PickFollowers</c>,
+    ///         turn by turn. False if it has none.
     /// </summary>
     private bool TryOrderFollower(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt)
     {

@@ -1,13 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Numerics;
-using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
-using Content.Shared.Doors.Components;
 using Robust.Shared.Map;
-using Robust.Shared.Map.Components;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
@@ -17,8 +13,6 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
-    [Dependency] private NpcChargeSystem _npcChargeSystem = default!;
-
     /// <summary>
     ///     How close to a turn on its way round the room a member has to get before it is sent on to the next. A
     ///         little short of arriving, so it rounds the corner instead of stopping at it.
@@ -44,8 +38,6 @@ public sealed partial class NpcSquadTacticsSystem
     [
         new(1, 0), new(-1, 0), new(0, 1), new(0, -1),
     ];
-
-    private readonly List<EntityUid> _freeMembers = new();
 
     /// <summary>
     ///     Starts hunting whichever hostile a member lost most recently, if any was lost recently enough to go after.
@@ -73,7 +65,7 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         // Lost beyond the chase leash of whoever walks for the group: let go of, not gone after.
-        if (!_npcHomeSystem.IsWithinChaseLeash(GetWalker(group, group.LeaderUid), latest.LastKnownCoordinates))
+        if (!_npcHomeSystem.IsWithinChaseLeash(group.GetWalker(group.LeaderUid), latest.LastKnownCoordinates))
             return false;
 
         if (!_npcPerceptionSystem.TryGetPredictedCoordinates(spotter, targetUid, out var predictedCoordinates))
@@ -101,7 +93,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Heard beyond the hearing leash of whoever walks for the group (a squadmate posted further out heard it): not
         //      looked into. Dropped now, rather than asked about again every update until it is stale.
-        if (!_npcHomeSystem.IsWithinHearingLeash(GetWalker(group, group.LeaderUid), disturbanceComponent.Coordinates))
+        if (!_npcHomeSystem.IsWithinHearingLeash(group.GetWalker(group.LeaderUid), disturbanceComponent.Coordinates))
         {
             RemComp<NpcPendingDisturbanceComponent>(group.IssuerUid);
             return false;
@@ -114,7 +106,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Going to it as it always has is no good if there is no way there: that fails to plan, and it stands there. So however
         //      bold the squad is, that needs seeing to. Only looked at once per thing it hears: it waits here until it is stale.
-        if (!cautious && (disturbanceComponent.CheckedReachable || !CheckCutOff(group, disturbanceComponent, newHunt, GetWalker(group, group.LeaderUid))))
+        if (!cautious && (disturbanceComponent.CheckedReachable || !CheckCutOff(group, disturbanceComponent, newHunt, group.GetWalker(group.LeaderUid))))
             return false;
 
         hunt = newHunt;
@@ -150,27 +142,11 @@ public sealed partial class NpcSquadTacticsSystem
             current.Phase is not (NpcHuntPhase.Stage or NpcHuntPhase.Breach or NpcHuntPhase.Blast or NpcHuntPhase.Soften or NpcHuntPhase.Entry) ||
             current.RoomTiles.Count == 0 ||
             _npcSquadSightSystem.LookForShotOnce(group, out seenUid) != NpcSquadSight.Stuck ||
-            !IsInHuntRoom(current, seenUid))
+            !_npcHuntEntranceSystem.IsInHuntRoom(current, seenUid))
             return false;
 
         hunt = current;
         return true;
-    }
-
-    /// <summary>
-    ///     Whether <paramref name="uid"/> stands in <paramref name="hunt"/>'s room or in one of its doorways.
-    /// </summary>
-    private bool IsInHuntRoom(NpcHunt hunt, EntityUid uid)
-    {
-        if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
-            return false;
-
-        var transformComponent = Transform(uid);
-        if (transformComponent.GridUid != grid.Owner)
-            return false;
-
-        var tile = _mapSystem.TileIndicesFor(grid, transformComponent.Coordinates);
-        return hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile);
     }
 
     /// <param name="keepFightOrders">Whether to leave a push or a flank going: the fight goes on.</param>
@@ -260,7 +236,7 @@ public sealed partial class NpcSquadTacticsSystem
         //      a blast or softening the room, as for the timeout.
         if (hunt.TargetUid != null &&
             hunt.Phase is NpcHuntPhase.Watch or NpcHuntPhase.Stage or NpcHuntPhase.Search &&
-            !_npcHomeSystem.IsWithinChaseLeash(GetWalker(group, group.LeaderUid), hunt.PredictedCoordinates))
+            !_npcHomeSystem.IsWithinChaseLeash(group.GetWalker(group.LeaderUid), hunt.PredictedCoordinates))
             Exhaust(group, group.LeaderUid, hunt);
     }
 
@@ -370,16 +346,6 @@ public sealed partial class NpcSquadTacticsSystem
         return true;
     }
 
-    /// <summary>
-    ///     The tiles a route round the room must keep off: its floor and its doorways. A new set, for the caller to keep.
-    /// </summary>
-    internal static HashSet<Vector2i> GetAvoidTiles(NpcHunt hunt)
-    {
-        var avoidTiles = new HashSet<Vector2i>(hunt.RoomTiles);
-        avoidTiles.UnionWith(hunt.ThresholdTiles);
-        return avoidTiles;
-    }
-
     #region Watch
 
     /// <summary>
@@ -426,297 +392,6 @@ public sealed partial class NpcSquadTacticsSystem
     #endregion
 
     #region Stage and entry
-
-    /// <summary>
-    ///     Spreads members across the ways in, so that with several they come at it from more than one side at once,
-    ///         each the cheapest pairing first. The cost is the walk round the room - a way in a member cannot reach
-    ///         without crossing the room is not one it is given: stacking up on the far door by walking past the hostile
-    ///         to get there gives the game away - plus how far the way in is from where the hostile should be, weighted
-    ///         by <see cref="NpcSquadTacticsSettings.EntranceTargetPreference"/>, so the ways in nearest it are taken
-    ///         first.
-    ///     <para>
-    ///         Doors decide who can lead where. Each way in first gets a lead: a member that can get its door open, by
-    ///             hand (it believes it has the access, see <see cref="NpcDoorSystem"/>) or by forcing it with something
-    ///             it carries. A door nobody can get through is nobody's to stack up on. Everyone left over - including
-    ///             members who can open nothing themselves - stacks up behind whichever lead costs least.
-    ///     </para>
-    ///     <para>
-    ///         Nor is a way in that is a long way round next to another (<see cref="NpcSquadTacticsSettings.MaxDetour"/>).
-    ///     </para>
-    /// </summary>
-    internal void AssignEntrances(NpcSquadGroup group, NpcHunt hunt)
-    {
-        hunt.StagedMembers.Clear();
-        hunt.Followers.Clear();
-
-        if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
-            return;
-
-        var costs = BuildEntranceCosts(group, hunt, grid);
-        var tooFar = FindDetours(hunt, costs.Routes, costs.Methods, costs.EntranceToTarget, group.Settings);
-
-        PickEntrances(group, hunt, costs, tooFar);
-        PickFollowers(group, hunt, grid);
-    }
-
-    /// <summary>
-    ///     What every member's way round to every way in costs, and how each would get through: worked out once, for
-    ///         <see cref="PickEntrances"/> to choose from.
-    /// </summary>
-    private sealed class EntranceCosts
-    {
-        /// <summary>
-        ///     By member, then way in: the turns of the walk round the room and how long it is. Null if there is no walk.
-        /// </summary>
-        public required (List<Vector2i> Waypoints, int Length)?[,] Routes;
-
-        public required NpcEntryMethod[,] Methods;
-
-        /// <summary>
-        ///     How far in from each way in the hostile should be.
-        /// </summary>
-        public required float[] EntranceToTarget;
-
-        /// <summary>
-        ///     <see cref="EntranceToTarget"/>, counted as extra walking.
-        /// </summary>
-        public required float[] Costs;
-
-        public required float[] MemberToTarget;
-    }
-
-    private EntranceCosts BuildEntranceCosts(NpcSquadGroup group, NpcHunt hunt, Entity<MapGridComponent> grid)
-    {
-        var gridUid = grid.Owner;
-
-        // Rooms and doorways are what a route round the room must keep off.
-        var avoidTiles = GetAvoidTiles(hunt);
-
-        // Every member's way round to every entrance, once: a handful of each, and only when a hunt sets up.
-        var routes = new (List<Vector2i> Waypoints, int Length)?[group.Members.Count, hunt.Entrances.Count];
-
-        // How far in from each way in the hostile should be, counted as extra walking.
-        var entranceToTarget = new float[hunt.Entrances.Count];
-        var entranceCosts = new float[hunt.Entrances.Count];
-        for (var e = 0; e < hunt.Entrances.Count; e++)
-        {
-            if (hunt.Entrances[e].EntryCoordinates.TryDistance(EntityManager, _transformSystem, hunt.PredictedCoordinates, out var toTarget))
-            {
-                entranceToTarget[e] = toTarget;
-                entranceCosts[e] = toTarget * group.Settings.EntranceTargetPreference;
-            }
-        }
-
-        var memberToTarget = new float[group.Members.Count];
-
-        for (var m = 0; m < group.Members.Count; m++)
-        {
-            var memberTransform = Transform(group.Members[m]);
-            if (memberTransform.GridUid != gridUid)
-                continue;
-
-            var memberTile = _mapSystem.TileIndicesFor(grid, memberTransform.Coordinates);
-            memberTransform.Coordinates.TryDistance(EntityManager, _transformSystem, hunt.PredictedCoordinates, out memberToTarget[m]);
-
-            for (var e = 0; e < hunt.Entrances.Count; e++)
-            {
-                var waypoints = new List<Vector2i>();
-                if (_npcSquadCoverSystem.TryFindRouteAround(group.Members[m],
-                        grid,
-                        memberTile,
-                        hunt.Entrances[e].StageTile,
-                        avoidTiles,
-                        group.Settings.MaxStageDistance,
-                        waypoints,
-                        out var length))
-                    routes[m, e] = (waypoints, length);
-            }
-        }
-
-        // How each member would get through each way in, if at all.
-        var methods = new NpcEntryMethod[group.Members.Count, hunt.Entrances.Count];
-        for (var m = 0; m < group.Members.Count; m++)
-        {
-            for (var e = 0; e < hunt.Entrances.Count; e++)
-            {
-                methods[m, e] = GetEntryMethod(hunt, group.Members[m], hunt.Entrances[e]);
-            }
-        }
-
-        return new EntranceCosts
-        {
-            Routes = routes,
-            Methods = methods,
-            EntranceToTarget = entranceToTarget,
-            Costs = entranceCosts,
-            MemberToTarget = memberToTarget,
-        };
-    }
-
-    /// <summary>
-    ///     Places the members one at a time, the cheapest pairing first: a lead for each way in that has anyone who can get
-    ///         through it, then everyone left stacks up behind the cheapest lead.
-    /// </summary>
-    private void PickEntrances(NpcSquadGroup group, NpcHunt hunt, EntranceCosts costs, bool[] tooFar)
-    {
-        _freeMembers.Clear();
-        for (var m = 0; m < group.Members.Count; m++)
-        {
-            if (group.Members[m] != hunt.HeldBackUid)
-                _freeMembers.Add(group.Members[m]);
-        }
-
-        while (_freeMembers.Count > 0)
-        {
-            var isLead = TryPickEntrance(group, hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: true, out var memberIndex, out var entranceIndex);
-            if (!isLead && !TryPickEntrance(group, hunt, costs.Routes, costs.Costs, costs.Methods, tooFar, leadsOnly: false, out memberIndex, out entranceIndex))
-                break;
-
-            var m = group.Members.IndexOf(_freeMembers[memberIndex]);
-            var staging = new NpcHuntStaging
-            {
-                EntranceIndex = entranceIndex,
-                IsLead = isLead,
-                Method = isLead ? costs.Methods[m, entranceIndex].Method : NpcBreachMethod.None,
-                ToolUid = isLead ? costs.Methods[m, entranceIndex].ToolUid : null,
-                RouteLength = costs.Routes[m, entranceIndex]!.Value.Length,
-                Detour = Math.Max(costs.Routes[m, entranceIndex]!.Value.Length + costs.EntranceToTarget[entranceIndex] - costs.MemberToTarget[m], 0f),
-            };
-            staging.Waypoints.AddRange(costs.Routes[m, entranceIndex]!.Value.Waypoints);
-
-            hunt.StagedMembers[_freeMembers[memberIndex]] = staging;
-            _freeMembers.RemoveAt(memberIndex);
-        }
-    }
-
-    /// <summary>
-    ///     Which ways in are too far round to use (<see cref="NpcSquadTacticsSettings.MaxDetour"/>): with the nearest one to be
-    ///         forced or blown, those more than that much further are a long way round instead of it, and out. Each is as far
-    ///         as the shortest walk to the hostile through it, by anybody that can get it open: one nobody can is no nearest,
-    ///         and a door only a charge opens counts only when charges are allowed. With the nearest one opened by hand, the
-    ///         rest are a flank, however far, and all stay in.
-    /// </summary>
-    private static bool[] FindDetours(NpcHunt hunt,
-        (List<Vector2i> Waypoints, int Length)?[,] routes,
-        NpcEntryMethod[,] methods,
-        float[] entranceToTarget,
-        NpcSquadTacticsSettings settings)
-    {
-        var entranceCount = hunt.Entrances.Count;
-        var walks = new float[entranceCount];
-        var nearest = float.MaxValue;
-        var nearestBroken = false;
-        var tooFar = new bool[entranceCount];
-
-        for (var e = 0; e < entranceCount; e++)
-        {
-            walks[e] = float.MaxValue;
-            var broken = true;
-
-            for (var m = 0; m < routes.GetLength(0); m++)
-            {
-                if (routes[m, e] is not { } route || !methods[m, e].Usable)
-                    continue;
-
-                walks[e] = Math.Min(walks[e], route.Length + entranceToTarget[e]);
-                broken &= methods[m, e].Method != NpcBreachMethod.None;
-            }
-
-            if (walks[e] >= nearest)
-                continue;
-
-            nearest = walks[e];
-            nearestBroken = broken;
-        }
-
-        if (!nearestBroken)
-            return tooFar;
-
-        for (var e = 0; e < entranceCount; e++)
-        {
-            tooFar[e] = walks[e] < float.MaxValue && walks[e] > nearest + settings.MaxDetour;
-        }
-
-        return tooFar;
-    }
-
-    /// <summary>
-    ///     How <paramref name="memberUid"/> would get through <paramref name="entrance"/>: walk through (no door, or one
-    ///         open), open it by hand, or force it with something it carries - or not at all.
-    /// </summary>
-    private NpcEntryMethod GetEntryMethod(NpcHunt hunt, EntityUid memberUid, NpcHuntEntrance entrance)
-    {
-        if (entrance.DoorUid is not { } doorUid || _npcDoorSystem.GetDoorAccess(memberUid, doorUid) != NpcDoorAccess.Locked)
-            return new NpcEntryMethod(Usable: true, NpcBreachMethod.None, ToolUid: null);
-
-        if (_npcDoorSystem.TryGetBreachTool(memberUid, doorUid, out var toolUid, out var method))
-            return new NpcEntryMethod(Usable: true, method, toolUid);
-
-        return hunt.AllowCharges && _npcChargeSystem.TryGetCharge(memberUid, doorUid, out var charge)
-            ? new NpcEntryMethod(Usable: true, NpcBreachMethod.Charge, charge.ChargeUid)
-            : default;
-    }
-
-    /// <summary>
-    ///     How one member would get through one way in. See <see cref="GetEntryMethod"/>.
-    /// </summary>
-    private readonly record struct NpcEntryMethod(bool Usable, NpcBreachMethod Method, EntityUid? ToolUid);
-
-    /// <summary>
-    ///     The cheapest pairing, among members still to be placed, with a way in they can reach round the room: the
-    ///         walk, plus <paramref name="entranceCosts"/> for the way in. With <paramref name="leadsOnly"/>, a way in
-    ///         nobody leads yet, for a member that can get through it; otherwise, a way in somebody already leads,
-    ///         for anyone, to stack up behind them.
-    /// </summary>
-    private bool TryPickEntrance(NpcSquadGroup group,
-        NpcHunt hunt,
-        (List<Vector2i> Waypoints, int Length)?[,] routes,
-        float[] entranceCosts,
-        NpcEntryMethod[,] methods,
-        bool[] tooFar,
-        bool leadsOnly,
-        out int memberIndex,
-        out int entranceIndex)
-    {
-        memberIndex = -1;
-        entranceIndex = -1;
-        var bestCost = float.MaxValue;
-
-        for (var e = 0; e < hunt.Entrances.Count; e++)
-        {
-            // Everyone placed so far leads, so a way in in use is one with a lead.
-            if (tooFar[e] || IsEntranceUsed(hunt, e) == leadsOnly)
-                continue;
-
-            for (var f = 0; f < _freeMembers.Count; f++)
-            {
-                var m = group.Members.IndexOf(_freeMembers[f]);
-                if (routes[m, e] is not { } route || leadsOnly && !methods[m, e].Usable)
-                    continue;
-
-                var cost = route.Length + entranceCosts[e];
-                if (cost >= bestCost)
-                    continue;
-
-                bestCost = cost;
-                memberIndex = f;
-                entranceIndex = e;
-            }
-        }
-
-        return memberIndex >= 0;
-    }
-
-    internal static bool IsEntranceUsed(NpcHunt hunt, int entranceIndex)
-    {
-        foreach (var staging in hunt.StagedMembers.Values)
-        {
-            if (staging.EntranceIndex == entranceIndex)
-                return true;
-        }
-
-        return false;
-    }
 
     /// <summary>
     ///     Members make their way round to their spots outside the room, turn by turn, and wait there. Once everyone is
@@ -772,7 +447,7 @@ public sealed partial class NpcSquadTacticsSystem
                 continue;
             }
 
-            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
+            _npcHuntEntranceSystem.OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
 
             everyoneInPlace &= NpcCoordinates.IsWithin(memberCoordinates, entrance.StageCoordinates, group.Settings.StageArriveRange, EntityManager, _transformSystem);
         }
@@ -781,7 +456,7 @@ public sealed partial class NpcSquadTacticsSystem
             done: everyoneInPlace,
             busy: false,
             group.Settings.StageTimeout,
-            AnyDoorToForce(hunt) ? NpcHuntPhase.Breach : NpcHuntPhase.Entry,
+            _npcHuntEntranceSystem.AnyDoorToForce(hunt) ? NpcHuntPhase.Breach : NpcHuntPhase.Entry,
             group.Now);
     }
 
@@ -804,7 +479,7 @@ public sealed partial class NpcSquadTacticsSystem
             // A lead already inside is through, whatever its door does now.
             if (staging.IsLead &&
                 staging.Method == NpcBreachMethod.None &&
-                !IsInRoom(hunt, memberUid) &&
+                !_npcHuntEntranceSystem.IsInRoom(hunt, memberUid) &&
                 hunt.Entrances[staging.EntranceIndex].DoorUid is { } doorUid &&
                 _npcDoorSystem.GetDoorAccess(memberUid, doorUid) == NpcDoorAccess.Locked)
             {
@@ -817,11 +492,11 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         hunt.ReassignedForDoors = true;
-        AssignEntrances(group, hunt);
+        _npcHuntEntranceSystem.AssignEntrances(group, hunt);
 
         if (hunt.StagedMembers.Count > 0)
             SetPhase(hunt, NpcHuntPhase.Stage, group.Now);
-        else if (CanAnyoneGetIn(group, hunt))
+        else if (_npcHuntEntranceSystem.CanAnyoneGetIn(group, hunt))
             SetPhase(hunt, NpcHuntPhase.Search, group.Now);
         else
             ExhaustShutOut(group, leaderUid, hunt);
@@ -849,7 +524,7 @@ public sealed partial class NpcSquadTacticsSystem
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
 
-            if (GetDoorToForce(staging, entrance) is { } doorUid)
+            if (_npcHuntEntranceSystem.GetDoorToForce(staging, entrance) is { } doorUid)
             {
                 breaching |= _npcDoorSystem.IsBreaching(memberUid, doorUid);
 
@@ -867,37 +542,10 @@ public sealed partial class NpcSquadTacticsSystem
                 continue;
             }
 
-            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
+            _npcHuntEntranceSystem.OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Stage, useEntry: false);
         }
 
         return TryAdvancePhase(hunt, done: allForced, busy: breaching, group.Settings.BreachTimeout, NpcHuntPhase.Entry, group.Now);
-    }
-
-    internal bool AnyDoorToForce(NpcHunt hunt)
-    {
-        foreach (var staging in hunt.StagedMembers.Values)
-        {
-            if (GetDoorToForce(staging, hunt.Entrances[staging.EntranceIndex]) != null)
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     The door <paramref name="staging"/>'s member has to force, if it leads its way in with a tool and the door is
-    ///         still shut.
-    /// </summary>
-    internal EntityUid? GetDoorToForce(NpcHuntStaging staging, NpcHuntEntrance entrance)
-    {
-        if (!staging.IsLead ||
-            staging.Method is NpcBreachMethod.None or NpcBreachMethod.Charge ||
-            entrance.DoorUid is not { } doorUid ||
-            !_doorQuery.TryComp(doorUid, out var doorComponent) ||
-            doorComponent.State is DoorState.Open or DoorState.Opening)
-            return null;
-
-        return doorUid;
     }
 
     /// <summary>
@@ -951,9 +599,9 @@ public sealed partial class NpcSquadTacticsSystem
             }
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
-            OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Enter, useEntry: true);
+            _npcHuntEntranceSystem.OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Enter, useEntry: true);
 
-            everyoneInside &= IsInRoom(hunt, memberUid);
+            everyoneInside &= _npcHuntEntranceSystem.IsInRoom(hunt, memberUid);
 
             // Forcing its way in, as steering does on a door nobody was sent to force. A new order would stop it part way.
             breaching |= _npcDoorSystem.IsBreaching(memberUid);
@@ -976,7 +624,7 @@ public sealed partial class NpcSquadTacticsSystem
         Exhaust(group, leaderUid, hunt);
         hunt.ShutOut = true;
 
-        var walkerUid = GetWalker(group, leaderUid);
+        var walkerUid = group.GetWalker(leaderUid);
         var walkerCoordinates = Transform(walkerUid).Coordinates;
         var nearest = float.MaxValue;
 
@@ -1040,15 +688,5 @@ public sealed partial class NpcSquadTacticsSystem
     private EntityCoordinates GetTileCoordinates(EntityUid gridUid, Vector2i tile)
     {
         return _npcGridSystem.GetTileCenter(gridUid, tile);
-    }
-
-    private bool IsInRoom(NpcHunt hunt, EntityUid uid)
-    {
-        if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
-            return false;
-
-        var transformComponent = Transform(uid);
-        return transformComponent.GridUid == grid.Owner &&
-            hunt.RoomTiles.Contains(_mapSystem.TileIndicesFor(grid, transformComponent.Coordinates));
     }
 }

@@ -4,7 +4,6 @@ using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Disposal.Components;
-using Content.Shared.Doors.Components;
 using Content.Shared.Storage.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -43,6 +42,7 @@ public sealed partial class NpcSquadTacticsSystem
     private readonly HashSet<Entity<EntityStorageComponent>> _nearbyStorages = new();
     private readonly HashSet<Entity<DisposalUnitComponent>> _nearbyDisposals = new();
     private readonly List<(EntityUid StorageUid, NpcSearchPointKind Kind, float DistanceSquared)> _lockers = new();
+    private readonly List<EntityUid> _freeMembers = new();
     private readonly List<Vector2i> _newlySeenTiles = new();
 
     /// <summary>
@@ -64,8 +64,8 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private void PrepareSearch(NpcSquadGroup group, NpcHunt hunt)
     {
-        var walkerUid = GetWalker(group, group.LeaderUid);
-        var grid = PrepareRoom(group, hunt);
+        var walkerUid = group.GetWalker(group.LeaderUid);
+        var grid = _npcHuntEntranceSystem.PrepareRoom(group, hunt);
 
         // Nothing leads from there to here, through any door. Searching would send someone towards it to get nowhere, then
         //      have it stand there unable to plan a way, with nobody else doing anything at all.
@@ -86,13 +86,13 @@ public sealed partial class NpcSquadTacticsSystem
 
         BuildSearchPoints(group, walkerUid, hunt, grid);
 
-        var anyoneInside = AnyoneInRoom(group, hunt);
+        var anyoneInside = _npcHuntEntranceSystem.AnyoneInRoom(group, hunt);
 
         // Stacking up is for a team going into a room they are not in yet. Anyone already inside, or anyone on their
         //      own, just starts looking.
         // A room every way into is shut to all of them - no access, nothing to force it with - is not getting
         //      searched: they hold outside it and give up.
-        if (!anyoneInside && hunt.Entrances.Count > 0 && !CanAnyoneGetIn(group, hunt))
+        if (!anyoneInside && hunt.Entrances.Count > 0 && !_npcHuntEntranceSystem.CanAnyoneGetIn(group, hunt))
         {
             ExhaustShutOut(group, group.LeaderUid, hunt);
             return;
@@ -101,112 +101,13 @@ public sealed partial class NpcSquadTacticsSystem
         if (group.Settings.CanStackUp && group.Members.Count >= group.Settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
         {
             SetPhase(hunt, NpcHuntPhase.Stage, group.Now);
-            AssignEntrances(group, hunt);
+            _npcHuntEntranceSystem.AssignEntrances(group, hunt);
 
             if (hunt.StagedMembers.Count > 0)
                 return;
         }
 
         SetPhase(hunt, NpcHuntPhase.Search, group.Now);
-    }
-
-    private bool AnyoneInRoom(NpcSquadGroup group, NpcHunt hunt)
-    {
-        foreach (var memberUid in group.Members)
-        {
-            if (IsInRoom(hunt, memberUid))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Works out which room the hostile is in and the ways into it. Returns the grid it is on, if there is a room.
-    /// </summary>
-    private Entity<MapGridComponent>? PrepareRoom(NpcSquadGroup group, NpcHunt hunt)
-    {
-        var walkerUid = GetWalker(group, group.LeaderUid);
-        var walkerCoordinates = Transform(walkerUid).Coordinates;
-        var coverSettings = _squadMemberQuery.TryComp(walkerUid, out var squadMemberComponent) ? squadMemberComponent.Cover : new NpcSquadCoverSettings();
-
-        var room = new NpcSquadCoverPlan();
-        var foundRoom = _npcSquadCoverSystem.TryFindRoom(walkerUid, hunt.PredictedCoordinates, walkerCoordinates, coverSettings, room) ||
-            _npcSquadCoverSystem.TryFindRoom(walkerUid, hunt.LastKnownCoordinates, walkerCoordinates, coverSettings, room);
-
-        Entity<MapGridComponent>? grid = null;
-
-        if (foundRoom && _npcGridSystem.TryGetGrid(room.GridUid, out var roomGrid))
-        {
-            grid = roomGrid;
-            hunt.GridUid = room.GridUid;
-            hunt.RoomTiles.UnionWith(room.RoomTiles);
-            hunt.UnseenTiles.UnionWith(room.RoomTiles);
-
-            foreach (var threshold in room.Thresholds)
-            {
-                hunt.ThresholdTiles.UnionWith(threshold.Tiles);
-
-                var stagePosition = threshold.Center - threshold.InwardNormal * group.Settings.StageDistance;
-                hunt.Entrances.Add(new NpcHuntEntrance(
-                    new EntityCoordinates(room.GridUid, stagePosition),
-                    new EntityCoordinates(room.GridUid, threshold.Center + threshold.InwardNormal * group.Settings.EntryDepth),
-                    _mapSystem.TileIndicesFor(grid.Value, new EntityCoordinates(room.GridUid, stagePosition)),
-                    threshold.InwardNormal.ToWorldAngle(),
-                    FindDoor(grid.Value, threshold.Tiles)));
-            }
-        }
-
-        return grid;
-    }
-
-    /// <summary>
-    ///     The door anchored in a doorway that stands in the way, if it has one: an archway or a gap in the wall has
-    ///         none. A doorway often holds more than one - an airlock over a firelock, shutters - so a shut one is
-    ///         taken over an open one, and an airlock over anything else: a firelock is usually open, and an airlock
-    ///         that is open now shuts itself again.
-    /// </summary>
-    private EntityUid? FindDoor(Entity<MapGridComponent> grid, List<Vector2i> tiles)
-    {
-        EntityUid? bestUid = null;
-        var bestRank = -1;
-
-        foreach (var tile in tiles)
-        {
-            var anchoredEnumerator = _mapSystem.GetAnchoredEntities(grid, grid.Comp, tile);
-            while (anchoredEnumerator.MoveNext(out var anchoredUid))
-            {
-                if (!_doorQuery.TryComp(anchoredUid.Value, out var doorComponent))
-                    continue;
-
-                var rank = (doorComponent.State is DoorState.Open or DoorState.Opening ? 0 : 2) +
-                    (_airlockQuery.HasComp(anchoredUid.Value) ? 1 : 0);
-                if (rank <= bestRank)
-                    continue;
-
-                bestUid = anchoredUid.Value;
-                bestRank = rank;
-            }
-        }
-
-        return bestUid;
-    }
-
-    /// <summary>
-    ///     Whether any member can get through any way in - by hand, or forcing it with what it carries.
-    /// </summary>
-    private bool CanAnyoneGetIn(NpcSquadGroup group, NpcHunt hunt)
-    {
-        foreach (var memberUid in group.Members)
-        {
-            foreach (var entrance in hunt.Entrances)
-            {
-                if (GetEntryMethod(hunt, memberUid, entrance).Usable)
-                    return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -591,7 +492,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private bool CanWatchSearch(NpcHunt hunt, EntityUid memberUid, NpcSquadTacticsSettings settings)
     {
-        if (memberUid == hunt.HeldBackUid || IsInRoom(hunt, memberUid))
+        if (memberUid == hunt.HeldBackUid || _npcHuntEntranceSystem.IsInRoom(hunt, memberUid))
             return true;
 
         var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);

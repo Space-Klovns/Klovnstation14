@@ -23,8 +23,8 @@ public sealed partial class NpcSquadTacticsSystem
             allowCharges: true,
             phase: NpcHuntPhase.Stage);
 
-        var foundRoom = PrepareRoom(group, hunt) != null;
-        PrepareSealedRoom(group, hunt, targetUid, GetWalker(group, group.LeaderUid), foundRoom);
+        var foundRoom = _npcHuntEntranceSystem.PrepareRoom(group, hunt) != null;
+        PrepareSealedRoom(group, hunt, targetUid, group.GetWalker(group.LeaderUid), foundRoom);
 
         return hunt;
     }

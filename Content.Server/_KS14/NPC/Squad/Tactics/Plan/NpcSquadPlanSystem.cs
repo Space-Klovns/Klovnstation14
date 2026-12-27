@@ -5,6 +5,7 @@ using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Squad.Tactics.Fight;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.NPC.Pathfinding;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Shared._KS14.NPC;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
@@ -22,6 +23,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 public sealed partial class NpcSquadPlanSystem : EntitySystem
 {
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
+    [Dependency] private NpcHuntEntranceSystem _npcHuntEntranceSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcSquadFlankSystem _npcSquadFlankSystem = default!;
     [Dependency] private NpcSquadKitSystem _npcSquadKitSystem = default!;

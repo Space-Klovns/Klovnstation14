@@ -89,7 +89,7 @@ public sealed partial class NpcSquadPlanSystem
         if (plan.Charge is { Phase: not NpcSquadChargePhase.Planting })
             return true;
 
-        if (plan.Hunt is not { } hunt || plan.Softened || _npcSquadTacticsSystem.AnyDoorToForce(hunt))
+        if (plan.Hunt is not { } hunt || plan.Softened || _npcHuntEntranceSystem.AnyDoorToForce(hunt))
             return false;
 
         for (var i = plan.CurrentStep; i < plan.StepCount; i++)
@@ -107,7 +107,7 @@ public sealed partial class NpcSquadPlanSystem
     private void AssignEntrancesAndWatcher(NpcSquadGroup group, NpcSquadPlan plan, NpcHunt hunt)
     {
         hunt.HeldBackUid = null;
-        _npcSquadTacticsSystem.AssignEntrances(group, hunt);
+        _npcHuntEntranceSystem.AssignEntrances(group, hunt);
         LeaveAWatcher(group, plan);
     }
 
@@ -186,7 +186,7 @@ public sealed partial class NpcSquadPlanSystem
     /// </summary>
     private void HoldStagedMember(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt)
     {
-        _npcSquadTacticsSystem.TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false);
+        _npcHuntEntranceSystem.TryOrderAtEntrance(group, memberUid, hunt, NpcOrderKind.Stage, useEntry: false);
     }
 
     /// <summary>
@@ -306,7 +306,7 @@ public sealed partial class NpcSquadPlanSystem
         if (!_npcSquadTacticsSystem.RunPlanPhase(group, hunt, NpcHuntPhase.Breach))
             return false;
 
-        if (!_npcSquadTacticsSystem.AnyDoorToForce(hunt))
+        if (!_npcHuntEntranceSystem.AnyDoorToForce(hunt))
             return true;
 
         FailPlanStep(group, plan, NpcSquadAction.ForceDoor);
