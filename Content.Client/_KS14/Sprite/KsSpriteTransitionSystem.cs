@@ -30,6 +30,11 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
     /// </summary>
     private static readonly TimeSpan EchoTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    ///     How far apart, in tiles, the client's and the server's start of a move may be for them to be the same one.
+    /// </summary>
+    private const float EchoDistance = 0.5f;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -42,30 +47,39 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
         if ((departure == null && arrival == null) || !_gameTiming.IsFirstTimePredicted)
             return;
 
-        EnsureComp<KsPredictedSpriteTransitionComponent>(uid).EchoDeadlines.Add(_gameTiming.RealTime + EchoTimeout);
+        var move = new KsPredictedSpriteMove(from.Coordinates, _gameTiming.RealTime + EchoTimeout);
+        EnsureComp<KsPredictedSpriteTransitionComponent>(uid).Moves.Add(move);
         Play(uid, from, departure, arrival);
     }
 
     [SubscribeNetworkEvent]
     private void OnKsSpriteTransition(KsSpriteTransitionEvent ev)
     {
-        if (!TryGetEntity(ev.NetEntity, out var uid) || TryTakePrediction(uid.Value))
+        if (!TryGetEntity(ev.NetEntity, out var uid))
             return;
 
-        Play(uid.Value, new KsSpriteOrigin(GetCoordinates(ev.From), ev.FromRotation), ev.Departure, ev.Arrival);
+        var from = new KsSpriteOrigin(GetCoordinates(ev.From), ev.FromRotation);
+        if (!TryTakePrediction(uid.Value, from.Coordinates))
+            Play(uid.Value, from, ev.Departure, ev.Arrival);
     }
 
-    private bool TryTakePrediction(EntityUid uid)
+    /// <summary>
+    ///     Whether a move from <paramref name="from"/> is one this client predicted, which is then no longer expected.
+    ///         A prediction the server refused is left to run out, and hides no move from elsewhere.
+    /// </summary>
+    private bool TryTakePrediction(EntityUid uid, EntityCoordinates from)
     {
         if (!_predictedQuery.TryComp(uid, out var predictedComponent))
             return false;
 
-        var deadlines = predictedComponent.EchoDeadlines;
-        deadlines.RemoveAll(deadline => deadline < _gameTiming.RealTime);
-        if (deadlines.Count == 0)
+        var moves = predictedComponent.Moves;
+        moves.RemoveAll(move => move.Deadline < _gameTiming.RealTime);
+        var index = moves.FindIndex(move => move.From.EntityId == from.EntityId
+            && Vector2.DistanceSquared(move.From.Position, from.Position) <= EchoDistance * EchoDistance);
+        if (index < 0)
             return false;
 
-        deadlines.RemoveAt(0);
+        moves.RemoveAt(index);
         return true;
     }
 

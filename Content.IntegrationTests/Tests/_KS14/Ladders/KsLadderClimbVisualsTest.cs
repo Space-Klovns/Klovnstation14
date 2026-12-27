@@ -207,13 +207,32 @@ public sealed class KsLadderClimbVisualsTest : GameTest
         });
     }
 
+    private async Task PredictClimbAsync()
+    {
+        await Client.WaitPost(() => CEntMan.System<SharedInteractionSystem>().InteractionActivate(ToClientUid(_climberUid), ToClientUid(_near),
+            checkCanInteract: false, checkUseDelay: false, checkAccess: false, complexInteractions: true));
+    }
+
+    [Test]
+    public async Task ARefusedPredictionHidesNoOtherMove()
+    {
+        await SetUpAsync(playerClimbs: true);
+
+        // The server never hears of this one, and then moves the climber from somewhere else.
+        await PredictClimbAsync();
+        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetCoordinates(_climberUid,
+            SEntMan.GetComponent<TransformComponent>(_near).Coordinates.Offset(new Vector2(1.5f, 0))));
+        await ClimbOnServerAsync(_near);
+
+        await Client.WaitAssertion(() => Assert.That(DepartingCopies(), Is.EqualTo(2), "the server's move is shown too"));
+    }
+
     [Test]
     public async Task PredictedClimbIsShownOnce()
     {
         await SetUpAsync(playerClimbs: true);
 
-        await Client.WaitPost(() => CEntMan.System<SharedInteractionSystem>().InteractionActivate(ToClientUid(_climberUid), ToClientUid(_near),
-            checkCanInteract: false, checkUseDelay: false, checkAccess: false, complexInteractions: true));
+        await PredictClimbAsync();
         await Client.WaitAssertion(() => Assert.That(DepartingCopies(), Is.EqualTo(1), "shown without waiting for the server"));
 
         await ClimbOnServerAsync(_near);

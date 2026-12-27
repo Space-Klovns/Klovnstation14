@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Sprite;
+using Robust.Shared.Map;
 
 namespace Content.Client._KS14.Sprite;
 
@@ -29,15 +30,18 @@ public sealed partial class KsSpriteTransitionComponent : Component
 }
 
 /// <summary>
-///     On a sprite whose moves this client predicted and showed: how long it still expects the server to tell it of
-///         each, so as not to show it again.
+///     On a sprite whose moves this client predicted and showed: the ones it still expects the server to tell it of,
+///         so as not to show them again.
 /// </summary>
 [RegisterComponent, Access(typeof(KsSpriteTransitionSystem))]
 public sealed partial class KsPredictedSpriteTransitionComponent : Component
 {
-    /// <summary>
-    ///     When each gives up, in <see cref="Robust.Shared.Timing.IGameTiming.RealTime"/>.
-    /// </summary>
     [ViewVariables]
-    public List<TimeSpan> EchoDeadlines = new();
+    public List<KsPredictedSpriteMove> Moves = new();
 }
+
+/// <summary>
+///     A move this client predicted: where it started, and when it stops expecting word of it, in
+///         <see cref="Robust.Shared.Timing.IGameTiming.RealTime"/>.
+/// </summary>
+public readonly record struct KsPredictedSpriteMove(EntityCoordinates From, TimeSpan Deadline);
