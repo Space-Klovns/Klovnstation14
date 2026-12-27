@@ -185,7 +185,7 @@ public abstract partial class SharedStationSpawningSystem : EntitySystem
 
         if (raiseEvent)
         {
-            var ev = new StartingGearEquippedEvent(entity);
+            var ev = new StartingGearEquippedEvent(entity, KsPlacement: placement /* KS14: added arg */);
             RaiseLocalEvent(entity, ref ev);
         }
     }

@@ -41,6 +41,7 @@ public sealed partial class KsAccessorySystem
                 continue;
 
             _handsSystem.PickupOrDrop(entity, accessory);
+            args.KsPlacement?.Unattached.Add(accessory);
         }
     }
 }
