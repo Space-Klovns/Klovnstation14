@@ -27,6 +27,7 @@ public sealed partial class KsFloodCoordinationSystem
     // for a corner that leads nowhere.
     private readonly Dictionary<Vector2i, int> _waysIn = new();
     private readonly List<Vector2i> _postCandidates = new();
+    private readonly HashSet<Vector2i> _candidateTiles = new();
 
     // One a pass, whoever has waited longest.
     private void LayOutOneNest()
@@ -37,8 +38,14 @@ public sealed partial class KsFloodCoordinationSystem
             if (!TryGetNestTile(nest, out var grid, out var tile))
                 continue;
 
-            if (nest.Comp.LaidOutAt is { } laidOutAt && laidOutAt == (grid.Owner, tile) && _gameTiming.CurTime < nest.Comp.NextLayout)
-                continue;
+            if (_gameTiming.CurTime < nest.Comp.NextLayout)
+            {
+                if (nest.Comp.LaidOutAt is { } laidOutAt && laidOutAt == (grid.Owner, tile))
+                    continue;
+
+                // It moved, so its posts are wrong now.
+                nest.Comp.NextLayout = _gameTiming.CurTime;
+            }
 
             if (due is not { } other || nest.Comp.NextLayout < other.Comp.NextLayout)
                 due = nest;
@@ -57,7 +64,8 @@ public sealed partial class KsFloodCoordinationSystem
         _nestSteps.Clear();
         _squadCoverSystem.FloodTiles(nest, grid, nestTile, nest.Comp.ApproachRange, _nestSteps, stopAtDoors: false);
 
-        // Nothing at all around it is a navmesh that is still being built: look again at the next pass.
+        // Nothing at all around it is a navmesh that is still being built, or a nest that is walled in: look again when
+        // nothing else is due.
         if (_nestSteps.Count <= 1)
         {
             nest.Comp.NextLayout = _gameTiming.CurTime;
@@ -113,17 +121,18 @@ public sealed partial class KsFloodCoordinationSystem
     private void FindWaysIn(Vector2i nestTile, int approachRange)
     {
         _waysIn.Clear();
-        var candidates = new HashSet<Vector2i>(_postCandidates);
+        _candidateTiles.Clear();
+        _candidateTiles.UnionWith(_postCandidates);
         foreach (var (tile, steps) in _nestSteps)
         {
             if (!IsEndOfWay(tile, steps))
                 continue;
 
             var current = tile;
-            while (!candidates.Contains(current) && TryStepInwards(current, tile, nestTile, out var next))
+            while (!_candidateTiles.Contains(current) && TryStepInwards(current, tile, nestTile, out var next))
                 current = next;
 
-            if (candidates.Contains(current))
+            if (_candidateTiles.Contains(current))
                 _waysIn[current] = _waysIn.GetValueOrDefault(current) + (steps >= approachRange ? 1 : 0);
         }
     }

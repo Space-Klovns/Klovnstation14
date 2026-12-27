@@ -1,4 +1,4 @@
-# Hold distinct, server-selected guard posts only when not fighting or
+# Go where an attacker of the nest was last seen, or hold a post that the server selected, only when not fighting or
 # following an overseer's command. Combat and leaving danger retain priority.
 - type: htnCompound
   id: KsFloodDefend
@@ -49,7 +49,8 @@
         key: KsFloodGuardPosition
 
 # Go back to the nest after a chase that led too far. Ranked above fighting, as the fight is what led it away. The hive
-# takes the key away while an enemy is within reach, and for good once the form is near enough to its nest.
+# takes the key away while an enemy is within reach or near the nest, and for good once the form is back and has waited
+# for a while, or whoever led it away could do so again.
 - type: htnCompound
   id: KsFloodReturn
   branches:
@@ -63,6 +64,18 @@
       preconditions:
       - !type:KeyExistsPrecondition
         key: KsFloodReturnPosition
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: KsFloodReturnPosition
+        rangeKey: MeleeRange
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: KsFloodReturnPosition
+        rangeKey: MeleeRange
 
 # Leave a crowd for somewhere the hive picked. Reaching it, or giving up, is for the hive to see: it takes the key away.
 - type: htnCompound

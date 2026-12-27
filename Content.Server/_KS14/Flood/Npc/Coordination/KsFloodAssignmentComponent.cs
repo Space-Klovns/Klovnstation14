@@ -63,13 +63,21 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [ViewVariables]
     public bool Returning;
 
-    /// <summary>The last attack on its nest that it looked into, or gave up on.</summary>
+    /// <summary>When it may leave its nest again after breaking off a chase.</summary>
     [ViewVariables, AutoPausedField]
+    public TimeSpan ChaseRestEnds;
+
+    /// <summary>The last attack on its nest that it looked into, or gave up on. A copy of the nest's own time.</summary>
+    [ViewVariables]
     public TimeSpan AnsweredAlert;
 
     /// <summary>When it may next be made a guard.</summary>
     [ViewVariables, AutoPausedField]
     public TimeSpan NextGuard;
+
+    /// <summary>Nests it found no way to, and when each may call it again.</summary>
+    [ViewVariables, AutoPausedField]
+    public Dictionary<EntityUid, TimeSpan> UnreachableNests = new();
 
     /// <summary>Where this form is going to forage.</summary>
     [ViewVariables]
@@ -83,7 +91,7 @@ public sealed partial class KsFloodAssignmentComponent : Component
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextForage;
 
-    /// <summary>How far away threats, and corpses are considered.</summary>
+    /// <summary>How far away threats and corpses are considered.</summary>
     [DataField]
     public float Radius = 8f;
 
@@ -102,6 +110,13 @@ public sealed partial class KsFloodAssignmentComponent : Component
     /// <summary>How long it leaves guarding to others after finding no way to its post.</summary>
     [DataField]
     public TimeSpan GuardRest = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// How long a nest it found no way to leaves it alone. Longer than the rest, or the same fighter behind a bolted door
+    /// would be called over and over for being the nearest.
+    /// </summary>
+    [DataField]
+    public TimeSpan UnreachableNestDuration = TimeSpan.FromSeconds(90);
 }
 
 /// <summary>

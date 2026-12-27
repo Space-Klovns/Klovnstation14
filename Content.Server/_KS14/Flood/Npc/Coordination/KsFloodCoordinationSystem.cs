@@ -11,6 +11,8 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared._KS14.Flood.Tiles;
+using Content.Shared.Interaction;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -37,7 +39,11 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     /// <summary>
     /// Blackboard key for the target the form's group focuses on.

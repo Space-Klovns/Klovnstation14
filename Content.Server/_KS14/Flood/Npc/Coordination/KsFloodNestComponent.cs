@@ -22,6 +22,10 @@ public sealed partial class KsFloodNestComponent : Component
     [DataField]
     public int AlarmedGuards = 3;
 
+    /// <summary>How many times more its guards matter while it is alarmed.</summary>
+    [DataField]
+    public float AlarmedImportance = 2f;
+
     /// <summary>How long it stays alarmed after the last time.</summary>
     [DataField]
     public TimeSpan AlarmDuration = TimeSpan.FromSeconds(60);
@@ -49,6 +53,13 @@ public sealed partial class KsFloodNestComponent : Component
     /// <summary>The same while alarmed, which is also how near an attacker must be for guards to go after it.</summary>
     [DataField]
     public float AlarmedChaseRange = 18f;
+
+    /// <summary>
+    /// How long a guard that broke off a chase stays by its nest rather than set off again, unless an enemy comes within
+    /// the chase range. Starts over while it still sees one.
+    /// </summary>
+    [DataField]
+    public TimeSpan ChaseRest = TimeSpan.FromSeconds(10);
 
     /// <summary>How often the posts are worked out again, as walls and doors change.</summary>
     [DataField]
@@ -82,6 +93,14 @@ public sealed partial class KsFloodNestComponent : Component
     /// <summary>Where the last attacker was, on the nest's own grid.</summary>
     [ViewVariables]
     public EntityCoordinates? AlertPosition;
+
+    /// <summary>The guard that stays while the others go after an attacker. Null while there is none to go after.</summary>
+    [ViewVariables]
+    public EntityUid? Keeper;
+
+    /// <summary>How many guards it could use, whether or not there are any to spare.</summary>
+    [ViewVariables]
+    public int Wanted;
 
     /// <summary>How many guards it gets out of those there are, decided anew each pass.</summary>
     [ViewVariables]

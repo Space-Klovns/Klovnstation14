@@ -19,8 +19,6 @@ public sealed partial class KsFloodCoordinationSystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private KsSharedFloodCarpetSystem _carpetSystem = default!;
-    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     /// <summary>
     /// Blackboard key for where a form goes to forage.
@@ -53,19 +51,21 @@ public sealed partial class KsFloodCoordinationSystem
         {
             KeepForaging(entity);
             SetKey(entity, board, ForagePositionKey, entity.Comp.ForagePosition);
+
+            // A guard, or one with an enemy, stays, but leaves no room for others to idle there. All of them count before
+            // anybody is judged by them.
+            if (entity.Comp.ForagePosition == null && entity.Comp.Corpse == null && IsNeeded(entity) && TryGetSpot(entity, out var spot))
+                _foragerSpots.Add(spot);
         }
 
         foreach (var forager in _foragers)
         {
             var (entity, _) = forager;
             // One with a body to infect is no idler, and leaves by itself.
-            if (entity.Comp.ForagePosition != null || entity.Comp.Corpse != null || !TryGetSpot(entity, out var spot))
+            if (entity.Comp.ForagePosition != null || entity.Comp.Corpse != null || IsNeeded(entity) || !TryGetSpot(entity, out var spot))
                 continue;
 
-            // A guard, or one with an enemy, stays, but leaves no room for others to idle there.
-            if (entity.Comp.Nest != null || entity.Comp.Focus != null)
-                _foragerSpots.Add(spot);
-            else if (CountForagers(spot, entity.Comp.Foraging!.CrowdRadius) + spot.Members > entity.Comp.Foraging.CrowdLimit)
+            if (CountForagers(spot, entity.Comp.Foraging!.CrowdRadius) + spot.Members > entity.Comp.Foraging.CrowdLimit)
                 _surplus.Add(forager);
             else
                 _foragerSpots.Add(spot);
@@ -80,6 +80,9 @@ public sealed partial class KsFloodCoordinationSystem
             return;
         }
     }
+
+    private static bool IsNeeded(Entity<KsFloodAssignmentComponent> entity)
+        => entity.Comp.Nest != null || entity.Comp.Focus != null;
 
     /// <summary>
     /// Has a form give up on the place it was sent to forage, as there is no way there.

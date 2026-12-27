@@ -68,6 +68,15 @@ public sealed class KsFloodGuardTest : GameTest
     alarmedChaseRange: {AlarmedChaseRange}
     alarmDuration: 60
     alertDuration: 15
+    recruitInterval: 1
+
+- type: entity
+  parent: KsTestFloodNest
+  id: KsTestFloodCalmNest
+  components:
+  - type: KsFloodNest
+    alarmDuration: 2
+    alertDuration: 1
 
 - type: entity
   parent: KsTestFloodNest
@@ -91,6 +100,7 @@ public sealed class KsFloodGuardTest : GameTest
 
     private readonly EntProtoId _nest = "KsTestFloodNest";
     private readonly EntProtoId _greatNest = "KsTestFloodGreatNest";
+    private readonly EntProtoId _calmNest = "KsTestFloodCalmNest";
     private readonly EntProtoId _fighter = KsFloodAiTest.CombatId;
     private readonly EntProtoId _leavingFighter = "KsTestFloodLeavingFighter";
     private readonly EntProtoId _human = KsFloodAiTest.HumanId;
@@ -207,6 +217,7 @@ public sealed class KsFloodGuardTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var nest = SSpawnAtPosition(_nest, At(map, 15, middle));
+            SetGuardShare(0.5f);
             // All on one side, which used to decide where they stood.
             var fighters = SpawnFighters(map, _fighter, 4, 2, middle);
             Coordinate(5);
@@ -216,7 +227,10 @@ public sealed class KsFloodGuardTest : GameTest
             Assert.That(posts, Is.All.Matches<Vector2i>(tile => (openLeft || tile.X > left) && tile.X < right && tile.Y > bottom && tile.Y < top),
                 "Guards should stand inside the room.");
             Assert.That(posts.Min(tile => (tile - new Vector2i(right, middle)).Length), Is.LessThanOrEqualTo(2f), "Nobody covers the way in at the right.");
-            Assert.That(posts.Min(tile => tile.X), Is.LessThan(15), "Nobody covers the left.");
+            if (openLeft)
+                Assert.That(posts.Min(tile => tile.X), Is.LessThan(15), "Nobody covers the left.");
+            else
+                Assert.That(posts.Min(tile => (tile - new Vector2i(left, middle)).Length), Is.LessThanOrEqualTo(2f), "Nobody covers the way in at the left.");
         });
     }
 
@@ -280,7 +294,7 @@ public sealed class KsFloodGuardTest : GameTest
     }
 
     [Test]
-    public async Task SeeingAnEnemyCallsNobodyElseAndKeepsThePost()
+    public async Task SeeingAnEnemyDrawsOffNobodyAndKeepsThePost()
     {
         var map = await CreateRoom(31, 15);
         await Server.WaitPost(() =>
@@ -293,10 +307,11 @@ public sealed class KsFloodGuardTest : GameTest
         {
             SetGuardShare(1f);
             var nest = SSpawnAtPosition(_nest, At(map, 10, 3));
-            var guards = SpawnFighters(map, _fighter, Guards, 9, 3);
-            foreach (var uid in guards)
-                SEntMan.System<NPCSystem>().SleepNPC(uid);
+            // One more than it wants, who should stay out of it.
+            var fighters = SpawnFighters(map, _fighter, Guards + 1, 9, 3);
             Coordinate(3);
+            var guards = fighters.Where(uid => Nest(uid) == nest).ToList();
+            var spare = fighters.Single(uid => Nest(uid) == null);
             var posts = guards.Select(uid => Assignment(uid).GuardPosition).ToList();
             Assert.That(posts, Has.None.Null);
 
@@ -308,6 +323,7 @@ public sealed class KsFloodGuardTest : GameTest
             Assert.That(Nest(guards[0]), Is.EqualTo(nest), "A guard should keep its nest through a fight.");
             Assert.That(guards.Select(uid => Assignment(uid).GuardPosition), Is.EqualTo(posts), "And its post.");
             Assert.That(Assignment(guards[1]).AlertPosition, Is.Null, "A mere sighting should not draw off the others.");
+            Assert.That(Nest(spare), Is.Null, "Nor call more.");
         });
     }
 
@@ -354,7 +370,7 @@ public sealed class KsFloodGuardTest : GameTest
     }
 
     [Test]
-    public async Task AGuardCalledFromAfarFightsOnTheWay()
+    public async Task AGuardOnItsWayToItsNestIsNotSentBack()
     {
         var map = await CreateRoom(41, 9);
         await Server.WaitAssertion(() =>
@@ -392,18 +408,209 @@ public sealed class KsFloodGuardTest : GameTest
         {
             Assert.That(Nest(guard), Is.Null, "It should give up a post it can't reach.");
             Assert.That(Assignment(guard).NextGuard, Is.GreaterThan(Server.Timing.CurTime), "It should not be called again at once.");
+
+            // Rested, and with the wall gone, so that only having failed before keeps it away.
+            Assignment(guard).NextGuard = TimeSpan.Zero;
+            foreach (var uid in SEntMan.System<EntityLookupSystem>().GetEntitiesInRange(At(map, 20, 5), 6f).ToList())
+            {
+                if (SComp<MetaDataComponent>(uid).EntityPrototype?.ID == Wall.Id)
+                    SEntMan.DeleteEntity(uid);
+            }
+        });
+        await RunUntil(4, () => Nest(guard) != null);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Nest(guard), Is.Null, "The nest it found no way to called it straight back.");
+            Assignment(guard).UnreachableNests.Clear();
+        });
+        await RunUntil(4, () => Nest(guard) != null);
+        await Server.WaitAssertion(() => Assert.That(Nest(guard), Is.Not.Null, "Nothing else should have kept it away."));
+    }
+
+    [Test]
+    public async Task EachGridSharesOutItsOwnGuards()
+    {
+        var map = await CreateRoom(15, 15);
+        await Server.WaitPost(() =>
+        {
+            // Great enough to be given every guard there is, though nobody can come.
+            var mapSystem = SEntMan.System<SharedMapSystem>();
+            var otherGrid = mapSystem.CreateGridEntity(map.MapId);
+            SEntMan.System<SharedTransformSystem>().SetWorldPosition(otherGrid, new Vector2(100f, 0f));
+            for (var x = 0; x < 9; x++)
+            for (var y = 0; y < 9; y++)
+                mapSystem.SetTile(otherGrid, new Vector2i(x, y), map.Tile.Tile);
+
+            SSpawnAtPosition(_greatNest, mapSystem.GridTileToLocal(otherGrid, otherGrid.Comp, new Vector2i(4, 4)));
+
+            // They can't get here either, so they must not raise the number of guards here.
+            for (var i = 0; i < 6; i++)
+                SSpawnAtPosition(_fighter, mapSystem.GridTileToLocal(otherGrid, otherGrid.Comp, new Vector2i(1 + i, 1)));
+        });
+        await Settle();
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(0.5f);
+            var nest = SSpawnAtPosition(_nest, At(map, 7, 7));
+            var fighters = SpawnFighters(map, _fighter, 2, 7, 10);
+            Coordinate(5);
+            Assert.That(fighters.Count(uid => Nest(uid) == nest), Is.EqualTo(1), "Half of the two on its grid should guard it.");
         });
     }
 
     [Test]
-    public async Task FightersNotNeededAtANestLeaveIt()
+    public async Task ANestNobodyCanReachLeavesOthersTheirGuards()
+    {
+        var map = await CreateRoom(31, 15);
+        await Server.WaitPost(() =>
+        {
+            // Room for a guard inside, but no way in.
+            for (var x = 0; x <= 8; x++)
+            for (var y = 0; y <= 8; y++)
+            {
+                if (x == 8 || y == 8)
+                    SSpawnAtPosition(Wall, At(map, x, y));
+            }
+        });
+        await Settle();
+        EntityUid guard = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(0.5f);
+            var nest = SSpawnAtPosition(_nest, At(map, 20, 7));
+            var fighters = SpawnFighters(map, _fighter, 2, 20, 10);
+            Coordinate(5);
+            guard = fighters.Single(uid => Nest(uid) == nest);
+            SSpawnAtPosition(_greatNest, At(map, 3, 3));
+        });
+
+        // Long enough for it to look for somebody several times.
+        var left = false;
+        await RunUntil(5, () => left |= Nest(guard) == null);
+        await Server.WaitAssertion(() => Assert.That(left, Is.False, "The guard was sent away for a nest it can't get to."));
+    }
+
+    [Test]
+    public async Task TheSameGuardStaysThroughoutAnAlert()
+    {
+        var map = await CreateRoom(31, 15);
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(1f);
+            var nest = SSpawnAtPosition(_nest, At(map, 7, 7));
+            var guards = SpawnFighters(map, _fighter, Guards, 6, 9);
+            Coordinate(3);
+            var attacker = SSpawnAtPosition(_human, At(map, 19, 7));
+            Hurt(nest, attacker);
+            Coordinate(1);
+            var responder = guards.Single(uid => Assignment(uid).AlertPosition != null);
+
+            // The way there may lead away from it at first, until the other one is nearer.
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(responder, At(map, 2, 7));
+            Hurt(nest, attacker);
+            Coordinate(2);
+            Assert.That(guards.Where(uid => Assignment(uid).AlertPosition != null), Is.EqualTo(new[] { responder }),
+                "The guards changed places halfway.");
+        });
+    }
+
+    [Test]
+    public async Task HarmToAGuardAlarmsItsNestForAWhile()
+    {
+        var map = await CreateRoom(21, 21);
+        var fighters = new List<EntityUid>();
+        EntityUid nest = default;
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(1f);
+            nest = SSpawnAtPosition(_calmNest, At(map, 10, 10));
+            fighters = SpawnFighters(map, _fighter, AlarmedGuards + 1, 10, 13);
+            Coordinate(5);
+            // Not in sight, or they would be busy with it.
+            var attacker = SSpawnAtPosition(_human, At(map, 1, 1));
+            Hurt(fighters.First(uid => Nest(uid) == nest), attacker);
+            Coordinate(2);
+            Assert.That(fighters.Count(uid => Nest(uid) == nest), Is.EqualTo(AlarmedGuards));
+            Assert.That(fighters.Count(uid => Assignment(uid).AlertPosition != null), Is.EqualTo(Guards - 1), "Only those who were there should go and look.");
+            SEntMan.DeleteEntity(attacker);
+        });
+        await RunUntil(3, () => false);
+        await Server.WaitAssertion(() =>
+        {
+            Coordinate(1);
+            Assert.That(fighters.Select(uid => Assignment(uid).AlertPosition), Is.All.Null, "They should have stopped looking.");
+            Assert.That(fighters.Count(uid => Nest(uid) == nest), Is.EqualTo(Guards), "The rest should be free again.");
+        });
+    }
+
+    [TestCase("KsFloodGrowth")]
+    [TestCase("KsFloodOverseer")]
+    public async Task TheHivesOwnNestsAreGuarded(string prototype)
+    {
+        var map = await CreateRoom(21, 21);
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(1f);
+            var nest = SSpawnAtPosition(prototype, At(map, 10, 10));
+            var fighters = SpawnFighters(map, _fighter, 6, 10, 13);
+            Coordinate(5);
+            var guards = fighters.Where(uid => Nest(uid) == nest).ToList();
+            Assert.That(guards, Has.Count.EqualTo(SComp<KsFloodNestComponent>(nest).Guards).And.Not.Empty);
+            Assert.That(guards.Select(uid => Assignment(uid).GuardPosition), Has.None.Null);
+
+            // What is dead needs no guard.
+            SEntMan.DeleteEntity(nest);
+            Coordinate(1);
+            Assert.That(fighters.Select(Nest), Is.All.Null);
+        });
+    }
+
+    [Test]
+    public async Task AGuardIsNotLedAwayAgainAtOnce()
+    {
+        var map = await CreateRoom(31, 9);
+        await Server.WaitAssertion(() =>
+        {
+            SetGuardShare(1f);
+            var transformSystem = SEntMan.System<SharedTransformSystem>();
+            const int nestX = 3;
+            SSpawnAtPosition(_nest, At(map, nestX, 4));
+            var guard = SSpawnAtPosition(_fighter, At(map, nestX + 2, 4));
+            Coordinate(3);
+            Assert.That(Nest(guard), Is.Not.Null);
+
+            var bait = SSpawnAtPosition(_human, At(map, nestX + (int)ChaseRange + 5, 4));
+            transformSystem.SetCoordinates(guard, At(map, nestX + (int)ChaseRange + 1, 4));
+            Coordinate(1);
+            Assert.That(Assignment(guard).ReturnPosition, Is.Not.Null, "It was led too far.");
+
+            // Back, with the bait still in sight just outside of its reach.
+            transformSystem.SetCoordinates(guard, At(map, nestX + 4, 4));
+            transformSystem.SetCoordinates(bait, At(map, nestX + (int)ChaseRange + 1, 4));
+            Coordinate(1);
+            Assert.That(Assignment(guard).Focus, Is.EqualTo(bait), "It should see the bait, or this test shows nothing.");
+            Assert.That(Assignment(guard).ReturnPosition, Is.Not.Null, "It fell for the same bait again.");
+
+            transformSystem.SetCoordinates(bait, At(map, nestX + (int)ChaseRange - 1, 4));
+            Coordinate(1);
+            Assert.That(Assignment(guard).ReturnPosition, Is.Null, "It should fight what comes near its nest.");
+        });
+    }
+
+    // Whichever of them is judged first, which goes by age.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task FightersNotNeededAtANestLeaveIt(bool nearestLast)
     {
         var map = await CreateRoom(41, 41);
         await Server.WaitAssertion(() =>
         {
             SetGuardShare(0.5f);
             SSpawnAtPosition(_nest, At(map, 20, 20));
-            var fighters = SpawnFighters(map, _leavingFighter, 4, 20, 17);
+            var fighters = new List<EntityUid>();
+            for (var i = 0; i < 4; i++)
+                fighters.Add(SSpawnAtPosition(_leavingFighter, At(map, 20, 20 - 2 - (nearestLast ? 3 - i : i))));
+
             Coordinate(8);
             Assert.That(fighters.Count(uid => Nest(uid) != null), Is.EqualTo(2));
             foreach (var uid in fighters)

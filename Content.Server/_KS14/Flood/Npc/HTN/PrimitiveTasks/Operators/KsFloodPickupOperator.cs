@@ -25,10 +25,10 @@ public sealed partial class KsFloodPickupOperator : HTNOperator
             return HTNOperatorStatus.Failed;
 
         var ownerUid = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        if (_weaponSystem.TryPickupUpgrade(ownerUid, weaponUid))
+        if (_weaponSystem.TryPickupUpgrade(ownerUid, weaponUid, out var refused))
             return HTNOperatorStatus.Finished;
 
-        _weaponSystem.IgnoreWeapon(ownerUid, weaponUid, refused: true);
+        _weaponSystem.IgnoreWeapon(ownerUid, weaponUid, refused);
         return HTNOperatorStatus.Failed;
     }
 }

@@ -638,6 +638,9 @@ public sealed class KsFloodAiTest : GameTest
             upgrades.Clear();
             weaponSystem.GetUpgrades(form, 8f, upgrades);
             Assert.That(upgrades, Does.Not.Contain(axe), "It went straight back for a weapon it could not take.");
+            var weaponUser = SComp<KsFloodWeaponUserComponent>(form);
+            Assert.That(weaponUser.IgnoredWeapons[axe], Is.LessThanOrEqualTo(Server.Timing.CurTime + weaponUser.IgnoreDuration),
+                "Its hands could take it, so it should try again soon.");
         });
     }
 
