@@ -561,6 +561,30 @@ public sealed class KsNpcSquadPlanTest : GameTest
     }
 
     /// <summary>
+    ///     A turret is solid, unlike a mob, but a shot that ends at it is not stopped by it: a squad with one has nothing
+    ///         to plan.
+    /// </summary>
+    [Test]
+    public async Task TestNoPlanWithAShotAtATurret()
+    {
+        var scene = await SetUp(mob: PatientMob, hostile: "KsLineOfFireTestTurret");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            // Armed: what stops a bullet, the turret among it, is not what stops an empty hand.
+            GiveInHand(scene, scene.LeaderUid, TestPistol);
+            GiveInHand(scene, scene.MemberUid, TestPistol);
+            StageVisible(scene);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(GetPlan(scene)?.State, Is.EqualTo(NpcSquadPlanState.Grace), "precondition: with the glass there, no shot");
+
+            scene.EntManager.DeleteEntity(scene.GlassUid);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(GetPlan(scene), Is.Null, "the leader has a shot at the turret");
+        });
+    }
+
+    /// <summary>
     ///     A way that is free they walk by themselves, as they always have. In by a gap well round the side of the room, as
     ///         one level with them would be a shot, not a way.
     /// </summary>
