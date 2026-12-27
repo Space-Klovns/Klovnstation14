@@ -367,6 +367,7 @@ public sealed partial class NpcSquadTacticsSystem
         hunt.Entrances.Clear();
         hunt.SearchPoints.Clear();
         hunt.StagedMembers.Clear();
+        hunt.Followers.Clear();
         hunt.Sweeps.Clear();
     }
 
@@ -1289,8 +1290,7 @@ public sealed partial class NpcSquadTacticsSystem
         {
             hunt.ThresholdTiles.Add(site.Tile);
             hunt.Entrances.Add(new NpcHuntEntrance(site.StandCoordinates, site.InsideCoordinates, site.StandTile, site.LocalFacing, null));
-            AssignEntrances(group, hunt);
-            LeaveAWatcher(group, plan);
+            AssignEntrancesAndWatcher(group, plan, hunt);
         }
 
         plan.Stacked = true;

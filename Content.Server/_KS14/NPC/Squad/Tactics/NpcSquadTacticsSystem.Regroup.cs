@@ -152,37 +152,6 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     While the squad stacks up: a member with no way in of its own is ordered to regroup on the nearest of those that have
-    ///         one, and waits by it until everyone searches. Left to itself it would hold for the squad's threat, which is the
-    ///         room they have not gone into yet, or with no spot there, the nearest wall to where it stands.
-    /// </summary>
-    private void OrderToStagedMember(NpcSquadGroup group, EntityUid memberUid, NpcHunt hunt)
-    {
-        var memberMapCoordinates = _transformSystem.GetMapCoordinates(memberUid);
-        var nearest = NpcBestOf<EntityUid>.Lowest();
-
-        foreach (var otherUid in group.Members)
-        {
-            if (otherUid == memberUid || !hunt.StagedMembers.ContainsKey(otherUid))
-                continue;
-
-            var otherMapCoordinates = _transformSystem.GetMapCoordinates(otherUid);
-            if (otherMapCoordinates.MapId == memberMapCoordinates.MapId)
-                nearest.Offer(otherUid, (otherMapCoordinates.Position - memberMapCoordinates.Position).Length());
-        }
-
-        if (!nearest.Found)
-        {
-            _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
-            return;
-        }
-
-        // Below its own combat, as any regroup, even while a plan runs the stacking up.
-        using (_npcSquadOrderSystem.GivePlanOrders(overCombat: false))
-            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Regroup, new EntityCoordinates(nearest.Value, default), Angle.Zero, group.Settings.RegroupRange, null, group.Now);
-    }
-
-    /// <summary>
     ///     Sends <paramref name="walkerUid"/>, the leader or one on its own, back to where it was posted
     ///         (<see cref="NpcHomeComponent"/>) once it has stood down and nothing is going on: a Regroup order to its
     ///         home, which the rest of the squad follow it on, as they follow it anywhere. Returns whether it has that order.

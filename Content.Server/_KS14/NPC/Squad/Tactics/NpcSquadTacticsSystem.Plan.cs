@@ -380,8 +380,7 @@ public sealed partial class NpcSquadTacticsSystem
         var foundRoom = PrepareRoom(group, plan.Hunt) != null;
         PrepareSealedRoom(group, plan, GetWalker(group, group.LeaderUid), foundRoom);
 
-        AssignEntrances(group, plan.Hunt);
-        LeaveAWatcher(group, plan);
+        AssignEntrancesAndWatcher(group, plan, plan.Hunt);
         plan.MemberCount = group.Members.Count;
 
         if (!TryMakePlan(group, plan))
@@ -479,8 +478,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (plan.Hunt != null && plan.Charge == null && group.Members.Count + recovering != plan.MemberCount)
         {
             plan.MemberCount = group.Members.Count + recovering;
-            AssignEntrances(group, plan.Hunt);
-            LeaveAWatcher(group, plan);
+            AssignEntrancesAndWatcher(group, plan, plan.Hunt);
             plan.Stacked = false;
             SetPhase(plan.Hunt, NpcHuntPhase.Stage, group.Now);
             replan = true;
@@ -575,6 +573,16 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Hands out the ways in among everyone, one kept back so far included, and picks who is kept back afresh.
+    /// </summary>
+    private void AssignEntrancesAndWatcher(NpcSquadGroup group, NpcSquadPlan plan, NpcHunt hunt)
+    {
+        hunt.HeldBackUid = null;
+        AssignEntrances(group, hunt);
+        LeaveAWatcher(group, plan);
     }
 
     /// <summary>
