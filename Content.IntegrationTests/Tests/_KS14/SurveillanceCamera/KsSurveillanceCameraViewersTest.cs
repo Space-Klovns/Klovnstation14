@@ -56,6 +56,27 @@ public sealed class KsSurveillanceCameraViewersTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A camera can go off between answering a monitor and being switched to.
+    /// </summary>
+    [Test]
+    public async Task MonitorSwitchedToACameraThatIsOffKeepsNoPicture()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var (cameraUid, playerUid) = SpawnWatched(testMap);
+            var switchedUid = Open(testMap, cameraUid, playerUid);
+            var otherUid = Open(testMap, cameraUid, playerUid);
+            var offCameraUid = SEntMan.SpawnEntity(_camera, testMap.GridCoords);
+            SEntMan.System<SurveillanceCameraSystem>().SetActive(offCameraUid, false);
+            Monitors.TrySwitchCameraByUid(switchedUid, offCameraUid);
+
+            Close(otherUid, playerUid);
+            Assert.That(ServerSession!.ViewSubscriptions, Does.Not.Contain(cameraUid), "the picture is sent with no monitor showing it");
+        });
+    }
+
     [Test]
     public async Task OnePlayerLeavingKeepsTheOthersPicture([Values] bool sameMonitor)
     {

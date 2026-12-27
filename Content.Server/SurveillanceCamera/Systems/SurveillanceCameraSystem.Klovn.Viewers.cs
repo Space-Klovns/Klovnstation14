@@ -19,7 +19,10 @@ public sealed partial class SurveillanceCameraSystem
 
         foreach (var monitorUid in camera.Comp.ActiveMonitors)
         {
-            if (_monitorQuery.TryComp(monitorUid, out var monitorComponent) && monitorComponent.Viewers.Contains(playerUid))
+            // One that was switched to a camera that had just gone off is still listed here.
+            if (_monitorQuery.TryComp(monitorUid, out var monitorComponent) &&
+                monitorComponent.ActiveCamera == camera.Owner &&
+                monitorComponent.Viewers.Contains(playerUid))
                 return true;
         }
 
