@@ -245,12 +245,14 @@ checks the first).
   line's place depends on how it is spelled. Push them through a `KsExaminePriority` band (`Content.Shared/_KS14/Examine/`)
   with `args.PushKsGroup(nameof(TheComponent), KsExaminePriority.State)` in a `using` block: `State` (on or off, loaded,
   linked), then `Property` (a fixed special property), then `Hint` (how to use it). Upstream's lines mostly sit at 0 or
-  below (read a system's `PushGroup` call for its band). Colour only the key word. Examples: `KsBaneSystem.OnExamined`,
-  `KsItemBurningSystem.OnTransformExamined`.
-- **Verbs**: subscribe your component to `DamageExamineEvent` and add exact numbers, as `KsBaneSystem.OnDamageExamine`
+  below (read a system's `PushGroup` call for its band). Colour only the key word. Examples: `KsExamineTextSystem.OnExamined`,
+  `KsItemBurningSystem.OnTransformExamined`. **A line that never changes needs no code**: give the prototype a
+  `KsExamineText` with any number of lines, each with a `text` and, if not `Property`, a `priority`. Never push a line
+  outside a group or without a priority.
+- **Verbs**: subscribe your component to `DamageExamineEvent` and add exact numbers, as `KsBonusDamageSystem.OnDamageExamine`
   does, read from the component and not typed again. Messages are `ks-<feature>-examine-<what>` and
   `ks-<feature>-damage-examine-<what>`, in the feature's own `.ftl`, never in `Localization/Prototypes`.
-- A noun that goes into a sentence (the bane's target) is its own message passed as an argument, never concatenated,
+- A noun that goes into a sentence (a damage bonus's target) is its own message passed as an argument, never concatenated,
   because Russian needs case agreement: phrase the line so the noun stands alone in the nominative.
 - When `KsDescriptionStyleTest` flags a description, rewrite it. Its `Allowlist` is for a number that really is part of
   the flavour, each entry with a reason; the entries marked as pending are descriptions waiting to be fixed, not examples.
