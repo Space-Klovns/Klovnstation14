@@ -46,7 +46,7 @@ public sealed partial class FpvDroneComponent : Component
 ///     Added to a drone controller that is linked to an FPV drone.
 ///         This is used to store battery state of the FPV drone, without
 ///         having to override PVS just for the drone to be networked to everyone.
-///         Not saved with a map, as the link it stands for isn't.
+///         Not saved with a map: it is added again as the pair is linked on loading.
 /// </summary>
 [RegisterComponent, NetworkedComponent, UnsavedComponent]
 [Access(typeof(SharedFpvDroneSystem))]
