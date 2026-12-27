@@ -1,10 +1,13 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Numerics;
+using System.Threading.Tasks;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Queries.Considerations;
 using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators;
 using Content.Server.NPC.Queries.Curves;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
@@ -189,5 +192,65 @@ public sealed partial class KsNpcLineOfFireTest
 
             Assert.That(lineOfFire.GetScore(new NPCBlackboard(), ownerUid, turretUid), Is.EqualTo(1f));
         });
+    }
+
+    /// <summary>
+    ///     A search for a firing spot on a turret, whose coordinates are the turret's own, finds one: the turret is solid,
+    ///         and not in the way of a shot at itself.
+    /// </summary>
+    [Test]
+    public async Task TestASpotIsFoundToShootATurretFrom()
+    {
+        var server = Pair.Server;
+        var entManager = server.ResolveDependency<IEntityManager>();
+        var tileDefinitionManager = server.ResolveDependency<ITileDefinitionManager>();
+        var map = await Pair.CreateTestMap();
+        EntityUid gridUid = default, ownerUid = default, turretUid = default;
+
+        await server.WaitPost(() =>
+        {
+            gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-6, -6), new Vector2i(6, 6)).Owner;
+            ownerUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, 0, 0);
+            var handsSystem = entManager.System<SharedHandsSystem>();
+            handsSystem.AddHand(ownerUid, "right", HandLocation.Right);
+            Assert.That(handsSystem.TryPickup(ownerUid, SpawnAt(entManager, Rifle, gridUid, 0, 0), "right"), "the test needs it holding the gun");
+            turretUid = SpawnAt(entManager, Turret, gridUid, 4, 0);
+        });
+
+        await WaitForNavmeshSettled(Pair, gridUid);
+
+        var tacticalPositionOperator = new TacticalPositionOperator
+        {
+            ReferenceCoordinatesKey = "KsTestReference",
+            MaxRange = 5f,
+            AvoidFireLanes = false,
+            LineOfFire = true,
+            LosReferenceCoordinatesKey = "KsTestThreat",
+            LosRadius = 10f,
+            LosCurve = new BoolCurve(),
+        };
+
+        Task<(bool Valid, Dictionary<string, object>? Effects)> planTask = default!;
+
+        await server.WaitPost(() =>
+        {
+            entManager.EntitySysManager.DependencyCollection.InjectDependencies(tacticalPositionOperator, oneOff: true);
+
+            var blackboard = new NPCBlackboard();
+            blackboard.SetValue(NPCBlackboard.Owner, ownerUid);
+            blackboard.SetValue("VisionRadius", 10f);
+            blackboard.SetValue("KsTestReference", new EntityCoordinates(gridUid, new Vector2(0.5f, 0.5f)));
+            blackboard.SetValue("KsTestThreat", new EntityCoordinates(turretUid, Vector2.Zero));
+            planTask = tacticalPositionOperator.Plan(blackboard, default);
+        });
+
+        for (var i = 0; i < 120 && !planTask.IsCompleted; i++)
+        {
+            await Pair.RunTicksSync(1);
+        }
+
+        Assert.That(planTask.IsCompletedSuccessfully, "the position search never finished");
+        var (valid, _) = await planTask;
+        Assert.That(valid, "no spot was found with a shot at the turret");
     }
 }
