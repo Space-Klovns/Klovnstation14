@@ -274,7 +274,8 @@ public sealed partial class PathfindingSystem
         if ((avoided & ~ImpassableDangers) != NpcTileDangerKind.None)
             RefreshTileDangers();
 
-        if (Transform(uid).GridUid is not { } gridUid)
+        // Gone altogether is possible too: a plan that waited for one path may ask for the next for an NPC deleted meanwhile.
+        if (!EntityManager.TransformQuery.TryComp(uid, out var transformComponent) || transformComponent.GridUid is not { } gridUid)
             return NpcTileDangerKind.None;
 
         var gridDangers = GetGridDangers(gridUid);

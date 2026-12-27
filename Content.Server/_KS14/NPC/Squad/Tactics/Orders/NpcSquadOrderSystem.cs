@@ -149,6 +149,10 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
         if (orderComponent.Order != null && kind != NpcOrderKind.TakeCover && _npcDoorSystem.IsBreachingOnTheWay(memberUid))
             return;
 
+        // Not even for the plan it is on, which waits for the breach too (NpcDoorSystem.HoldsPlan).
+        if (kind == NpcOrderKind.TakeCover)
+            _npcDoorSystem.StopSteeringBreach(memberUid);
+
         orderComponent.Order = new NpcOrder(++_lastOrderId, kind, issuerUid, coordinates, facing, range, targetUid, now, toolUid, GivingPlanOrders);
         _npcSensorSystem.RequestReplan(memberUid);
     }

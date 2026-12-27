@@ -39,14 +39,7 @@ public sealed partial class NpcBreachingComponent : Component
     public DoAfterId? DoAfterId;
 
     /// <summary>
-    ///     When it started: orders wait for a breach on the way only so long (<see cref="NpcDoorSystem.IsBreachingOnTheWay"/>).
-    /// </summary>
-    [ViewVariables]
-    [AutoPausedField]
-    public TimeSpan StartedAt;
-
-    /// <summary>
-    ///     When it was last hurt while at it, if it was: a fight may then cut the breach short
+    ///     When someone last hurt it while at it, if they did: a fight may then cut the breach short
     ///         (<see cref="NpcDoorSystem.IsBreachUnderThreat"/>).
     /// </summary>
     [ViewVariables]

@@ -42,6 +42,7 @@ public sealed class KsNpcCounterDoorTest : GameTest
     private const string LockedWindoor = "WindoorHydroponicsLocked";
     private const string FullTileDoor = "Firelock";
     private const string LockedAirlock = "AirlockCommandLocked";
+    private const string Barricade = "BarricadeBlock";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -326,6 +327,22 @@ public sealed class KsNpcCounterDoorTest : GameTest
         await Pair.Server.WaitPost(() => Send(scene, smashes: true));
 
         Assert.That(await WaitUntil(() => scene.IsAcross, 25f), $"it should smash both doors and get across; {scene.Describe()}");
+    }
+
+    /// <summary>
+    ///     A barricade across a shut door is no door, and nothing gets at the door past it: it goes first.
+    /// </summary>
+    [Test]
+    public async Task TestBarricadedDoorIsSmashed()
+    {
+        var scene = await SetUp(Smasher, (LockedAirlock, 0f));
+        await Pair.Server.WaitPost(() => SpawnAt(scene.EntManager, Barricade, scene.GridUid, 2, 0));
+        await Pair.RunSeconds(1f);
+        await WaitForNavmeshSettled(Pair, scene.GridUid);
+
+        await Pair.Server.WaitPost(() => Send(scene, smashes: true));
+
+        Assert.That(await WaitUntil(() => scene.IsAcross, 25f), $"it should smash the barricade and the door and get across; {scene.Describe()}");
     }
 
     /// <summary>

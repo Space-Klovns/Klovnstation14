@@ -280,17 +280,23 @@ public sealed partial class NPCSteeringSystem
                     _random.Shuffle(obstacleEnts);
                     var attackResult = false;
 
+                    // KS14 start: a door first, and only what a blow can reach. See NPCSteeringSystem.Klovn.Doors.cs
+                    if (KsGetSmashTarget(uid, meleeWeapon, obstacleEnts) is { } smashTargetUid)
+                        attackResult = KsTrySmash(uid, uid, meleeWeapon, smashTargetUid);
+                    // KS14 end
+
+                    // KS14: in the above
+                    /*
                     foreach (var ent in obstacleEnts)
                     {
                         // TODO: Validate we can damage it
-                        if (_destructibleQuery.HasComponent(ent) &&
-                            (shutDoorUid == null || _doorQuery.HasComponent(ent)) /* KS14: a door that stops it, not the counter under it */ &&
-                            _interaction.InRangeUnobstructed(uid, ent, meleeWeapon.Range) /* KS14: not what something else here takes the blows for, as a firelock does for an airlock */)
+                        if (_destructibleQuery.HasComponent(ent))
                         {
-                            attackResult = KsTrySmash(uid, uid, meleeWeapon, ent); // KS14: _melee.AttemptLightAttack -> KsTrySmash, which fails if it does nothing
+                            attackResult = _melee.AttemptLightAttack(uid, uid, meleeWeapon, ent);
                             break;
                         }
                     }
+                    */
 
                     _combat.SetInCombatMode(uid, false, combatMode);
 

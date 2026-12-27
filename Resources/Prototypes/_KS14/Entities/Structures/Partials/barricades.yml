@@ -1,0 +1,5 @@
+# Planks across a door: each took every click and blow meant for the other, so neither could be hit. The planks come first.
+- type: !PartialOnly entity
+  id: BarricadeBlock
+  components:
+  - type: ESInteractionIgnoreAnchoredInTile

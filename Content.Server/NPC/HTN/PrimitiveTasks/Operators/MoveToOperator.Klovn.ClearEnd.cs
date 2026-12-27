@@ -13,6 +13,14 @@ public sealed partial class MoveToOperator
     private const float KsNextToRange = 1.5f;
 
     /// <summary>
+    ///     Whether there is nobody left to plan for, or nothing to walk to: either may be deleted while a path is worked out.
+    /// </summary>
+    private bool KsIsGone(EntityUid ownerUid, EntityCoordinates targetCoordinates)
+    {
+        return _entManager.Deleted(ownerUid) || _entManager.Deleted(targetCoordinates.EntityId);
+    }
+
+    /// <summary>
     ///     Whether <paramref name="path"/> ends where <see cref="RequireLosForRangeCheck"/> is met: a clear line, or shot, to
     ///         <paramref name="targetCoordinates"/> within <paramref name="range"/>. One that does not, planned as if it
     ///         did, left an NPC at a shut door with a plan to stand there, over and over, and nothing else got a turn.
@@ -53,7 +61,7 @@ public sealed partial class MoveToOperator
         if (path.Result == PathResult.Path)
         {
             path = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, 0f, cancelToken, flags);
-            if (path.Result == PathResult.Path)
+            if (path.Result == PathResult.Path || KsIsGone(ownerUid, targetCoordinates))
                 return path;
         }
 
@@ -61,7 +69,7 @@ public sealed partial class MoveToOperator
             return path;
 
         var nextToPath = await _pathfind.GetPath(ownerUid, ownerCoordinates, targetCoordinates, KsNextToRange, cancelToken, flags);
-        return nextToPath.Result == PathResult.Path && KsEndsClear(ownerUid, nextToPath.Path, targetCoordinates, range)
+        return nextToPath.Result == PathResult.Path && !KsIsGone(ownerUid, targetCoordinates) && KsEndsClear(ownerUid, nextToPath.Path, targetCoordinates, range)
             ? nextToPath
             : path;
     }

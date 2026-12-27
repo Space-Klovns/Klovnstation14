@@ -525,6 +525,11 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
 
         steering.PathfindToken = null;
 
+        // KS14 start: it may be deleted while the path is worked out, and cancelling a request does not stop one
+        if (TerminatingOrDeleted(uid))
+            return;
+        // KS14 end
+
         if (result.Result == PathResult.NoPath)
         {
             steering.CurrentPath.Clear();
