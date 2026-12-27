@@ -210,7 +210,7 @@ public sealed partial class KsLadderSystem : EntitySystem
 
     private void MoveThrough(Entity<KsLadderComponent> ladder, EntityUid uid, EntityCoordinates destination)
     {
-        var from = Transform(uid).Coordinates;
+        var from = _spriteTransitionSystem.GetOrigin(uid);
         _transformSystem.SetCoordinates(uid, destination);
         _spriteTransitionSystem.PlayMove(uid, from, ladder.Comp.Departure, ladder.Comp.Arrival);
     }

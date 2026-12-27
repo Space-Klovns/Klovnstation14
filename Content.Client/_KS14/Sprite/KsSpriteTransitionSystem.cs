@@ -37,7 +37,7 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
         UpdatesBefore.Add(typeof(KsSpriteFrameOffsetApplySystem));
     }
 
-    public override void PlayMove(EntityUid uid, EntityCoordinates from, KsSpriteTransition? departure, KsSpriteTransition? arrival)
+    public override void PlayMove(EntityUid uid, KsSpriteOrigin from, KsSpriteTransition? departure, KsSpriteTransition? arrival)
     {
         if ((departure == null && arrival == null) || !_gameTiming.IsFirstTimePredicted)
             return;
@@ -52,7 +52,7 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
         if (!TryGetEntity(ev.NetEntity, out var uid) || TryTakePrediction(uid.Value))
             return;
 
-        Play(uid.Value, GetCoordinates(ev.From), ev.Departure, ev.Arrival);
+        Play(uid.Value, new KsSpriteOrigin(GetCoordinates(ev.From), ev.FromRotation), ev.Departure, ev.Arrival);
     }
 
     private bool TryTakePrediction(EntityUid uid)
@@ -69,7 +69,7 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
         return true;
     }
 
-    private void Play(EntityUid uid, EntityCoordinates from, KsSpriteTransition? departure, KsSpriteTransition? arrival)
+    private void Play(EntityUid uid, KsSpriteOrigin from, KsSpriteTransition? departure, KsSpriteTransition? arrival)
     {
         if (departure != null)
             Depart(uid, from, departure);
@@ -79,22 +79,23 @@ public sealed partial class KsSpriteTransitionSystem : KsSharedSpriteTransitionS
             Start(uid, arrival, arriving: true);
     }
 
-    private void Depart(EntityUid uid, EntityCoordinates from, KsSpriteTransition departure)
+    private void Depart(EntityUid uid, KsSpriteOrigin from, KsSpriteTransition departure)
     {
         // A copy wouldn't have the stealth shader, so it would give away whoever is hidden.
         if (!_spriteQuery.TryComp(uid, out var spriteComponent)
             || !spriteComponent.Visible
             || _stealthQuery.TryComp(uid, out var stealthComponent) && stealthComponent.Enabled
-            || !_transformSystem.IsValid(from))
+            || !_transformSystem.IsValid(from.Coordinates))
             return;
 
         // Copy the sprite's own look, not what it is displaced by this frame.
         _frameOffsetSystem.TakeOffAll();
 
-        var copyUid = Spawn(null, from);
+        var copyUid = Spawn(null, from.Coordinates);
         var copySpriteComponent = EnsureComp<SpriteComponent>(copyUid);
         _spriteSystem.CopySprite((uid, spriteComponent), (copyUid, copySpriteComponent));
-        _transformSystem.SetLocalRotation(copyUid, Transform(uid).LocalRotation);
+        // Not lerped: the client would turn the copy there from facing south, and could leave it partway.
+        _transformSystem.SetLocalRotationNoLerp(copyUid, from.Rotation);
         Start(copyUid, departure, arriving: false);
     }
 

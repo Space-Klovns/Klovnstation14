@@ -1,11 +1,15 @@
+using System.Collections.Generic;
 using System.Numerics;
 using Content.Client._KS14.Sprite;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Pair;
 using Content.Shared._KS14.Ladders;
 using Content.Shared.Interaction;
 using Robust.Client.GameObjects;
+using Robust.Shared;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Ladders;
@@ -96,6 +100,55 @@ public sealed class KsLadderClimbVisualsTest : GameTest
     }
 
     private Task RunPastAnimationsAsync() => Pair.RunTicksSync(Server.Timing.TickRate * 3);
+
+    /// <summary>
+    ///     The one departing copy shown on the client.
+    /// </summary>
+    private EntityUid DepartingCopy()
+    {
+        var copies = new List<EntityUid>();
+        var query = CEntMan.AllEntityQueryEnumerator<KsSpriteTransitionComponent>();
+        while (query.MoveNext(out var uid, out var transitionComponent))
+        {
+            if (!transitionComponent.Arriving)
+                copies.Add(uid);
+        }
+
+        Assert.That(copies, Has.Count.EqualTo(1), "one copy is shown leaving");
+        return copies[0];
+    }
+
+    [Test]
+    public async Task CopyKeepsTheRotationWhenTheClimberLeavesPvs()
+    {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+        await SetUpAsync(playerClimbs: false);
+
+        // The far end on another map, so the watcher isn't sent it; both grids turned, and the climber on theirs.
+        var farMap = await Pair.CreateTestMap();
+        var facing = Angle.FromDegrees(90);
+        await Server.WaitPost(() =>
+        {
+            var transformSystem = SEntMan.System<SharedTransformSystem>();
+            transformSystem.SetWorldRotation(SEntMan.GetComponent<TransformComponent>(_near).ParentUid, Angle.FromDegrees(30));
+            transformSystem.SetWorldRotation(farMap.Grid.Owner, Angle.FromDegrees(-60));
+            _far = SSpawnAtPosition(_ladder, farMap.GridCoords);
+            SEntMan.System<KsLadderSystem>().Link(_near, _far);
+            transformSystem.SetLocalRotation(_climberUid, facing);
+        });
+        await RunUntilSynced();
+
+        await ClimbOnServerAsync(_near);
+        await Client.WaitAssertion(() =>
+        {
+            var clientClimber = ToClientUid(_climberUid);
+            Assert.That(CEntMan.GetComponent<MetaDataComponent>(clientClimber).Flags.HasFlag(MetaDataFlags.Detached),
+                "precondition: the climber left PVS");
+            var copyRotation = CEntMan.GetComponent<TransformComponent>(DepartingCopy()).LocalRotation;
+            Assert.That(Angle.ShortestDistance(copyRotation, facing).Theta, Is.EqualTo(0).Within(0.001),
+                "the copy faces as the climber did");
+        });
+    }
 
     [Test]
     public async Task ClimbingAgainMidAnimationLeavesTheSpriteAsItWas()
