@@ -1,0 +1,51 @@
+using Content.Server.NPC.Components;
+using Content.Server.NPC.Pathfinding;
+using Robust.Shared.Map;
+
+namespace Content.Server.NPC.Systems;
+
+public sealed partial class NPCSteeringSystem
+{
+    /// <summary>
+    ///     How near the middle of its last tile a planned path is walked, in tiles. <see cref="KsPlannedRangeMargin"/> has
+    ///         to be more.
+    /// </summary>
+    private const float KsPlannedEndTolerance = 0.2f;
+
+    /// <summary>
+    ///     How far inside the range it needs a path is planned to end, for it to be in range once it is as near that end as
+    ///         it goes.
+    /// </summary>
+    public const float KsPlannedRangeMargin = 0.25f;
+
+    /// <summary>
+    ///     Has it walk <paramref name="path"/>, which was planned to get near enough to where it is going, wherever that
+    ///         path ends. Steering only drops it once the target has moved. It used to drop any path that ended further from
+    ///         the target than <see cref="NPCSteeringComponent.RepathRange"/>, for one all the way there. There is none
+    ///         onto something solid, a turret say: an NPC planned to within range of one gave up a few steps on, raised its
+    ///         gun again with the next plan, and so on, twice a second.
+    /// </summary>
+    public void KsSetPlannedPath(NPCSteeringComponent steering, List<PathPoly> path)
+    {
+        steering.CurrentPath = new Queue<PathPoly>(path);
+        steering.KsPlannedGoal = null;
+
+        // One that ends as near as steering wants it to is kept as it is.
+        if (path.Count == 0 ||
+            !_ksPlanetWrap.TryDistance(path[^1].Coordinates, steering.Coordinates, out var distance) ||
+            distance <= steering.RepathRange)
+            return;
+
+        // On the path's grid, not on the target, which it would move with.
+        steering.KsPlannedGoal = _transform.WithEntityId(steering.Coordinates, path[^1].GraphUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="distance"/> from the middle of the next tile is too far to be done with that tile, as it
+    ///         is where a planned path ends. That was found good from the middle: at its edge it may still be out of range.
+    /// </summary>
+    private static bool KsIsShortOfPlannedEnd(NPCSteeringComponent steering, float distance)
+    {
+        return steering.KsPlannedGoal != null && steering.CurrentPath.Count == 1 && distance > KsPlannedEndTolerance;
+    }
+}

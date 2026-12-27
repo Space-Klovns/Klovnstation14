@@ -115,11 +115,14 @@ public sealed partial class KsNpcLineOfFireTest
 
     /// <summary>
     ///     A turret is solid and no mob, and is not in the way of a shot at itself: it is shot from the range asked for, not
-    ///         walked up to. Nor does it give up on the way and start over: steering asked for a path onto the turret.
+    ///         walked up to. Nor does it give up on the way and start over: steering asked for a
+    ///         path onto the turret instead of keeping the one it had planned.
     /// </summary>
-    [TestCase("KsLineOfFireTestTurretCombat")]
-    [TestCase("KsLineOfFireTestTurretStopCombat")]
-    public async Task TestATurretIsShotFromRange(string compound)
+    /// <param name="walledOff">Whether there is no way anywhere near the turret.</param>
+    [Test]
+    public async Task TestATurretIsShotFromRange(
+        [Values("KsLineOfFireTestTurretCombat", "KsLineOfFireTestTurretStopCombat")] string compound,
+        [Values] bool walledOff)
     {
         const float rangedRange = 6f;
         var server = Pair.Server;
@@ -135,7 +138,12 @@ public sealed partial class KsNpcLineOfFireTest
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-7, -3), new Vector2i(5, 3)).Owner;
             GiveGravity(entManager, gridUid);
             turretUid = SpawnAt(entManager, Turret, gridUid, 4, 0);
-            SpawnAt(entManager, "KsLineOfFireTestTurretTable", gridUid, 1, 0);
+
+            var tableReach = walledOff ? 3 : 0;
+            for (var y = -tableReach; y <= tableReach; y++)
+            {
+                SpawnAt(entManager, "KsLineOfFireTestTurretTable", gridUid, 1, y);
+            }
         });
 
         await WaitForNavmeshSettled(Pair, gridUid);
