@@ -26,6 +26,11 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
     public const float OrderRange = 1f;
 
     /// <summary>
+    ///     How close to its spot a pusher or flanker has to be for that to count as there.
+    /// </summary>
+    public const float FightOrderRange = 1f;
+
+    /// <summary>
     ///     How far an order's spot has to move, in tiles, to be a new order rather than the same one restated.
     /// </summary>
     public const float OrderMoveTolerance = 0.5f;
@@ -187,6 +192,18 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
 
         entity.Comp.Order = null;
         _npcSensorSystem.RequestReplan(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Clears <paramref name="memberUid"/>'s push or flank order from <paramref name="issuerUid"/>, and nothing else: an order
+    ///         a plan has given it since stays.
+    /// </summary>
+    public void ClearFightOrder(EntityUid memberUid, EntityUid issuerUid)
+    {
+        if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
+            orderComponent.Order is { Kind: NpcOrderKind.Push or NpcOrderKind.Flank } order &&
+            order.IssuerUid == issuerUid)
+            ClearOrder((memberUid, orderComponent));
     }
 
     /// <summary>

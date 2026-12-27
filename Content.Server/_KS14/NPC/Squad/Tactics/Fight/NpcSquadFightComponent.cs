@@ -3,14 +3,15 @@ using System.Threading.Tasks;
 using Content.Server.NPC.Pathfinding;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Fight;
 
 /// <summary>
 ///     On whoever issues a squad's orders: what the squad is doing together in a fight right now - a push or a flank - and
-///         when it may next. See <c>NpcSquadTacticsSystem.Fight.cs</c>.
+///         when it may next. See <c>NpcSquadTacticsSystem.Fight.cs</c> and
+///         <see cref="NpcSquadPushSystem"/>.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(NpcSquadTacticsSystem))]
+[Access(typeof(NpcSquadTacticsSystem), typeof(NpcSquadPushSystem))]
 public sealed partial class NpcSquadFightComponent : Component
 {
     /// <summary>

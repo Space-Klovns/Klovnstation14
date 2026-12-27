@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Threading;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Fight;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Voices;
 using Content.Server.NPC.Pathfinding;
@@ -22,25 +23,19 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///         front (<see cref="NpcOrderKind.Flank"/>). Both are orders over combat, carried out firing; the rest fight on.
 ///     <para>
 ///         The moment to push is one anyone fighting could see or hear: the hostile has gone quiet after shooting
-///             (<see cref="NpcGunfireSystem"/>), or one of the squad's own grenades has just gone off on it.
+///             (<see cref="NpcGunfireSystem"/>, see <see cref="NpcSquadPushSystem"/>), or one of the squad's own grenades has just gone off on it.
 ///     </para>
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
-    [Dependency] private NpcGunfireSystem _npcGunfireSystem = default!;
+    [Dependency] private NpcSquadPushSystem _npcSquadPushSystem = default!;
+    [Dependency] private NpcStandSpotSystem _npcStandSpotSystem = default!;
     [Dependency] private NpcVoiceSystem _npcVoiceSystem = default!;
 
     [Dependency] private SharedContainerSystem _containerSystem = default!;
 
     [Dependency] private EntityQuery<NpcSquadFightComponent> _fightQuery = default!;
 
-    /// <summary>
-    ///     How close to its spot a pusher or flanker has to be for that to count as there.
-    /// </summary>
-    private const float FightOrderRange = 1f;
-
-    private static readonly Angle[] StandSpotTurns =
-        [Angle.Zero, Angle.FromDegrees(15), Angle.FromDegrees(-15), Angle.FromDegrees(30), Angle.FromDegrees(-30)];
     /// <summary>
     ///     Where round the hostile a flanker may go, from the squad: its sides, and on round behind it, which is
     ///         where a way through maintenance or round a block usually comes out.
@@ -73,18 +68,13 @@ public sealed partial class NpcSquadTacticsSystem
     private const int FlankWaypointStep = 4;
 
     /// <summary>
-    ///     Further than the order's own range (<see cref="FightOrderRange"/>): tactics update only every half second, so at
+    ///     Further than the order's own range (<see cref="NpcSquadOrderSystem.FightOrderRange"/>): tactics update only every half second, so at
     ///         1.5 a flanker usually got to a waypoint and stood there until the next update sent it on. The last waypoint is
     ///         walked all the way to.
     /// </summary>
     private const float FlankWaypointReach = 2.5f;
 
     private readonly List<EntityUid> _fightContacts = new();
-    /// <summary>
-    ///     Within one <see cref="StartPush"/>: each pusher's index in <see cref="NpcSquadFightSnapshot.Fighters"/>, and which way from the hostile
-    ///         it goes in from, relative to the way the pushers are from it on the whole.
-    /// </summary>
-    private readonly List<(int Index, Angle Bearing)> _pushBearings = new();
     private readonly List<Vector2> _orderSpotPositions = new();
     private readonly List<MapCoordinates> _routePoints = new();
 
@@ -167,7 +157,7 @@ public sealed partial class NpcSquadTacticsSystem
         // Only those waiting for their meds have it in sight: nobody to fight it.
         if (!group.Fight.HasFighters)
         {
-            EndPush(group, fightComponent);
+            _npcSquadPushSystem.EndPush(group, fightComponent);
             EndFlank(group, fightComponent);
             return;
         }
@@ -182,14 +172,14 @@ public sealed partial class NpcSquadTacticsSystem
         //      is only looked for where one would start.
         if (IsFightLive(fightComponent) && IsGrenadeAbout(group, fightComponent, hostileCoordinates))
         {
-            EndPush(group, fightComponent);
+            _npcSquadPushSystem.EndPush(group, fightComponent);
             EndFlank(group, fightComponent);
             return;
         }
 
         using (_npcSquadOrderSystem.GivePlanOrders())
         {
-            UpdatePush(group, fightComponent, hostileUid, hostileCoordinates);
+            _npcSquadPushSystem.UpdatePush(group, fightComponent, hostileUid, hostileCoordinates);
             UpdateFlank(group, fightComponent, hostileUid, hostileCoordinates);
         }
     }
@@ -203,7 +193,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (!_fightQuery.TryComp(group.IssuerUid, out var fightComponent))
             return;
 
-        EndPush(group, fightComponent);
+        _npcSquadPushSystem.EndPush(group, fightComponent);
         EndFlank(group, fightComponent);
     }
 
@@ -264,7 +254,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     Whether a live grenade - anyone's, the squad's own included - is near enough to a fighter, or to where a pusher or
     ///         flanker is going, to be walked into.
     /// </summary>
-    private bool IsGrenadeAbout(NpcSquadGroup group, NpcSquadFightComponent fightComponent, MapCoordinates hostileCoordinates)
+    internal bool IsGrenadeAbout(NpcSquadGroup group, NpcSquadFightComponent fightComponent, MapCoordinates hostileCoordinates)
     {
         var settings = group.Settings;
         var orderSpotsKnown = false;
@@ -319,177 +309,6 @@ public sealed partial class NpcSquadTacticsSystem
     {
         CancelFlankProbes(entity.Comp);
     }
-
-    #region Push
-
-    private void UpdatePush(NpcSquadGroup group, NpcSquadFightComponent fightComponent, EntityUid hostileUid, MapCoordinates hostileCoordinates)
-    {
-        if (fightComponent.PushTargetUid is { } pushedUid)
-        {
-            // Over once they are all there, or it has gone on long enough; or the moment it shoots again, as it has reloaded.
-            //      Not on a blast: one that fires back half dazed is what the push is for.
-            if (pushedUid != hostileUid ||
-                group.Now - fightComponent.PushStartedAt >= group.Settings.PushTime ||
-                !fightComponent.PushOnBlast && _npcGunfireSystem.TryGetLastShot(pushedUid, out var lastShotAt) && lastShotAt >= fightComponent.PushStartedAt ||
-                HaveAllArrived(fightComponent.Pushers))
-                EndPush(group, fightComponent);
-
-            return;
-        }
-
-        if (!group.Settings.Pushing || fightComponent.FlankTargetUid != null)
-            return;
-
-        // A squad grenade going off by it is a moment worth the push whatever the cooldown says (the grenades have their own),
-        //      and wants nobody hanging back to keep firing: one member in sight of it is enough, as the rest are going in on
-        //      the blast already (NpcGrenadePusher, grenade_throw.yml). A reload is two at least, and one stays.
-        var blast = IsBlastWindow(group, fightComponent, hostileCoordinates);
-
-        if (!blast && (group.Now < fightComponent.NextPushAt || group.Fight.Fighters.Count < group.Settings.PushMinFighters || !IsReloadWindow(group, hostileUid)) ||
-            group.Fight.GetNearestFighterDistance(hostileCoordinates) > group.Settings.PushMaxRange ||
-            IsGrenadeAbout(group, fightComponent, hostileCoordinates))
-            return;
-
-        // A reload is only worth rushing if somebody could shoot it meanwhile: seen through glass, the push would end at
-        //      the glass. No cooldown, so the moment one gets a shot it is looked at again. A blast goes in on the grenade.
-        if (!blast && !group.Fight.AnyFighterHasShot(_gunSystem, _npcLineOfFireSystem, hostileUid, hostileCoordinates))
-            return;
-
-        StartPush(group, fightComponent, hostileUid, hostileCoordinates, blast);
-    }
-
-    /// <summary>
-    ///     Whether <paramref name="hostileUid"/> was shooting a moment ago and has gone quiet: reloading, or out.
-    /// </summary>
-    private bool IsReloadWindow(NpcSquadGroup group, EntityUid hostileUid)
-    {
-        if (!_npcGunfireSystem.TryGetLastShot(hostileUid, out var lastShotAt))
-            return false;
-
-        var quiet = group.Now - lastShotAt;
-        return quiet >= group.Settings.PushSilence && quiet <= group.Settings.PushShotMemory;
-    }
-
-    /// <summary>
-    ///     Whether one of the squad's grenades has just gone off by the hostile.
-    /// </summary>
-    private bool IsBlastWindow(NpcSquadGroup group, NpcSquadFightComponent fightComponent, MapCoordinates hostileCoordinates)
-    {
-        if (group.Now - fightComponent.LastBlastAt > group.Settings.PushBlastWindow || !fightComponent.LastBlastCoordinates.IsValid(EntityManager))
-            return false;
-
-        var blastCoordinates = _transformSystem.ToMapCoordinates(fightComponent.LastBlastCoordinates);
-        return blastCoordinates.MapId == hostileCoordinates.MapId &&
-            (blastCoordinates.Position - hostileCoordinates.Position).Length() <= group.Settings.PushBlastRange;
-    }
-
-    /// <summary>
-    ///     Every fighter but the one furthest back goes in close, each from its own side; that one keeps firing.
-    /// </summary>
-    private void StartPush(NpcSquadGroup group,
-        NpcSquadFightComponent fightComponent,
-        EntityUid hostileUid,
-        MapCoordinates hostileCoordinates,
-        bool onBlast)
-    {
-        group.Fight.EnsureFighterTraits(_gunSystem, _npcLineOfFireSystem);
-        var anchorIndex = onBlast ? -1 : group.Fight.GetFurthestFighterIndex(hostileCoordinates);
-
-        var pusherBearing = GetPusherBearing(group.Fight, hostileCoordinates, anchorIndex);
-        SpreadPushBearings(group, hostileCoordinates, anchorIndex, pusherBearing);
-
-        fightComponent.Pushers.Clear();
-        foreach (var (pusherIndex, bearing) in _pushBearings)
-        {
-            var pusherUid = group.Fight.Fighters[pusherIndex];
-            if (!TryFindStandSpot(group.Fight.FighterShotMasks[pusherIndex], hostileCoordinates, pusherBearing + bearing, group.Settings.PushStandoff, StandSpotTurns, out var spot))
-                continue;
-
-            _npcSquadOrderSystem.SetOrder(pusherUid, group.IssuerUid, NpcOrderKind.Push, spot, Angle.Zero, FightOrderRange, hostileUid, group.Now);
-            fightComponent.Pushers.Add(pusherUid);
-        }
-
-        if (fightComponent.Pushers.Count == 0)
-        {
-            fightComponent.NextPushAt = group.Now + group.Settings.PushCooldown;
-            return;
-        }
-
-        fightComponent.PushTargetUid = hostileUid;
-        fightComponent.PushStartedAt = group.Now;
-        fightComponent.PushOnBlast = onBlast;
-
-        // One push to a blast: one that is over quickly, everyone there, does not start another on the same one.
-        if (onBlast)
-            fightComponent.LastBlastAt = TimeSpan.Zero;
-
-        var speakerUid = group.LeaderUid is { } leader && group.Fight.Fighters.Contains(leader) ? leader : fightComponent.Pushers[0];
-        _npcVoiceSystem.TrySpeakCallout(speakerUid, NpcCallout.Push, group.Settings.PushCalloutCooldown);
-    }
-
-    /// <summary>
-    ///     The way the pushers are from the hostile on the whole, which the bearings they go in by are kept relative to.
-    /// </summary>
-    private Angle GetPusherBearing(NpcSquadFightSnapshot fight, MapCoordinates hostileCoordinates, int anchorIndex)
-    {
-        // Bearings are kept relative to the way the pushers are from the hostile on the whole, and put in order by that: so
-        //      the place where angles wrap round is behind the hostile from them, where nobody is. In order by the plain
-        //      angle, two either side of due west (179 and -179 degrees) were a turn apart, and went to the same tile.
-        var pusherSum = Vector2.Zero;
-        for (var i = 0; i < fight.Fighters.Count; i++)
-        {
-            if (i == anchorIndex || !fight.FighterArmed[i])
-                continue;
-
-            var offset = fight.FighterCoordinates[i].Position - hostileCoordinates.Position;
-            if (offset.LengthSquared() > 0.0001f)
-                pusherSum += Vector2.Normalize(offset);
-        }
-
-        return pusherSum.LengthSquared() > 0.0001f ? pusherSum.ToAngle() : Angle.Zero;
-    }
-
-    /// <summary>
-    ///     Fills <see cref="_pushBearings"/> with each pusher's bearing from the hostile, relative to
-    ///         <paramref name="pusherBearing"/>, in order, and spread so that no two are closer than <see cref="NpcSquadTacticsSettings.PushSpread"/>.
-    /// </summary>
-    private void SpreadPushBearings(NpcSquadGroup group, MapCoordinates hostileCoordinates, int anchorIndex, Angle pusherBearing)
-    {
-        _pushBearings.Clear();
-        for (var i = 0; i < group.Fight.Fighters.Count; i++)
-        {
-            if (i == anchorIndex || !group.Fight.FighterArmed[i])
-                continue;
-
-            var offset = group.Fight.FighterCoordinates[i].Position - hostileCoordinates.Position;
-            _pushBearings.Add((i, Angle.ShortestDistance(pusherBearing, offset.ToAngle())));
-        }
-
-        // Spread round it: no two closer than PushSpread, seen from the hostile.
-        _pushBearings.Sort(static (a, b) => a.Bearing.Theta.CompareTo(b.Bearing.Theta));
-        for (var i = 1; i < _pushBearings.Count; i++)
-        {
-            if (_pushBearings[i].Bearing.Theta - _pushBearings[i - 1].Bearing.Theta < group.Settings.PushSpread.Theta)
-                _pushBearings[i] = (_pushBearings[i].Index, _pushBearings[i - 1].Bearing + group.Settings.PushSpread);
-        }
-    }
-
-    private void EndPush(NpcSquadGroup group, NpcSquadFightComponent fightComponent)
-    {
-        if (fightComponent.PushTargetUid == null)
-            return;
-
-        foreach (var pusherUid in fightComponent.Pushers)
-        {
-            ClearFightOrder(pusherUid, group.IssuerUid);
-        }
-
-        fightComponent.Pushers.Clear();
-        fightComponent.PushTargetUid = null;
-        fightComponent.NextPushAt = group.Now + group.Settings.PushCooldown;
-    }
-
-    #endregion
 
     #region Flank
 
@@ -605,7 +424,7 @@ public sealed partial class NpcSquadTacticsSystem
 
                 if (group.Fight.GetNearestArmedFighterIndex(point.Position) is not { } flankerIndex ||
                     group.Fight.IsInSquadLineOfFire(flankerIndex, hostileCoordinates, point.Position) ||
-                    !IsStandSpot(group.Fight.FighterShotMasks[flankerIndex], hostileCoordinates, point, out var spot))
+                    !_npcStandSpotSystem.IsStandSpot(group.Fight.FighterShotMasks[flankerIndex], hostileCoordinates, point, out var spot))
                     continue;
 
                 var flankerUid = group.Fight.Fighters[flankerIndex];
@@ -622,7 +441,7 @@ public sealed partial class NpcSquadTacticsSystem
                     Path = _pathfindingSystem.GetPathAvoiding(flankerUid,
                         Transform(flankerUid).Coordinates,
                         spot,
-                        FightOrderRange,
+                        NpcSquadOrderSystem.FightOrderRange,
                         GetFlankAvoidedTiles(baseAvoided, gridUid, inverse, tileSize, group.Fight.FighterCoordinates[flankerIndex].Position),
                         fightComponent.FlankProbeCancel.Token,
                         _pathfindingSystem.GetFlags(flankerUid)),
@@ -1000,7 +819,7 @@ public sealed partial class NpcSquadTacticsSystem
     {
         foreach (var route in fightComponent.FlankRoutes)
         {
-            while (route.Next < route.Waypoints.Count - 1 && GetDistance(route.FlankerUid, route.Waypoints[route.Next]) <= FlankWaypointReach)
+            while (route.Next < route.Waypoints.Count - 1 && _npcStandSpotSystem.GetDistance(route.FlankerUid, route.Waypoints[route.Next]) <= FlankWaypointReach)
             {
                 route.Next++;
             }
@@ -1010,7 +829,7 @@ public sealed partial class NpcSquadTacticsSystem
                 NpcOrderKind.Flank,
                 route.Waypoints[route.Next],
                 Angle.Zero,
-                FightOrderRange,
+                NpcSquadOrderSystem.FightOrderRange,
                 fightComponent.FlankTargetUid,
                 group.Now);
         }
@@ -1021,7 +840,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// </summary>
     private float GetRemaining(NpcFlankRoute route)
     {
-        return GetDistance(route.FlankerUid, route.Waypoints[route.Next]) + route.TailLengths[route.Next];
+        return _npcStandSpotSystem.GetDistance(route.FlankerUid, route.Waypoints[route.Next]) + route.TailLengths[route.Next];
     }
 
     /// <summary>
@@ -1039,7 +858,7 @@ public sealed partial class NpcSquadTacticsSystem
                 return true;
 
             var remaining = GetRemaining(route);
-            if (route.Next < route.Waypoints.Count - 1 || remaining > FightOrderRange + 0.5f)
+            if (route.Next < route.Waypoints.Count - 1 || remaining > NpcSquadOrderSystem.FightOrderRange + 0.5f)
                 allThere = false;
 
             if (checkProgress && remaining > route.StartRemaining - 1f)
@@ -1076,7 +895,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         foreach (var flankerUid in fightComponent.Flankers)
         {
-            ClearFightOrder(flankerUid, group.IssuerUid);
+            _npcSquadOrderSystem.ClearFightOrder(flankerUid, group.IssuerUid);
         }
 
         fightComponent.Flankers.Clear();
@@ -1097,89 +916,6 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     #endregion
-
-    /// <summary>
-    ///     Somewhere to stand <paramref name="distance"/> tiles from the hostile, about <paramref name="bearing"/> round it,
-    ///         with a shot at it for a gun that stops at <paramref name="shotMask"/>: turned a little, or further out, if that
-    ///         is a wall.
-    /// </summary>
-    private bool TryFindStandSpot(CollisionGroup shotMask,
-        MapCoordinates hostileCoordinates,
-        Angle bearing,
-        float distance,
-        Angle[] turns,
-        out EntityCoordinates spot)
-    {
-        spot = default;
-
-        for (var further = 0; further < 3; further++)
-        {
-            foreach (var turn in turns)
-            {
-                var direction = (bearing + turn).ToVec();
-                var point = new MapCoordinates(hostileCoordinates.Position + direction * (distance + further), hostileCoordinates.MapId);
-
-                if (IsStandSpot(shotMask, hostileCoordinates, point, out spot))
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Whether <paramref name="point"/> is floor, with a clear shot from there at the hostile for a gun that stops at
-    ///         <paramref name="shotMask"/>, and where that is on its grid. The shot is looked at from the hostile's end: a ray
-    ///         from inside a wall does not see the wall it starts in, so a spot in one would pass.
-    /// </summary>
-    private bool IsStandSpot(CollisionGroup shotMask, MapCoordinates hostileCoordinates, MapCoordinates point, out EntityCoordinates spot)
-    {
-        spot = default;
-
-        if (!_mapSystem.TryFindGridAt(point, out var gridUid, out var gridComponent))
-            return false;
-
-        var tile = _mapSystem.TileIndicesFor(gridUid, gridComponent, point);
-        if (!_mapSystem.TryGetTileRef(gridUid, gridComponent, tile, out var tileRef) || tileRef.Tile.IsEmpty ||
-            !_npcLineOfFireSystem.IsClear(hostileCoordinates, point, shotMask))
-            return false;
-
-        spot = _mapSystem.GridTileToLocal(gridUid, gridComponent, tile);
-        return true;
-    }
-
-    private bool HaveAllArrived(List<EntityUid> memberUids)
-    {
-        foreach (var memberUid in memberUids)
-        {
-            if (!_orderQuery.TryComp(memberUid, out var orderComponent) || orderComponent.Order is not { } order)
-                continue;
-
-            if (GetDistance(memberUid, order.Coordinates) > FightOrderRange + 0.5f)
-                return false;
-        }
-
-        return true;
-    }
-
-    private float GetDistance(EntityUid uid, EntityCoordinates coordinates)
-    {
-        return Transform(uid).Coordinates.TryDistance(EntityManager, _transformSystem, coordinates, out var distance)
-            ? distance
-            : float.MaxValue;
-    }
-
-    /// <summary>
-    ///     Clears <paramref name="memberUid"/>'s push or flank order from <paramref name="issuerUid"/>, and nothing else: an order
-    ///         a plan has given it since stays.
-    /// </summary>
-    private void ClearFightOrder(EntityUid memberUid, EntityUid issuerUid)
-    {
-        if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
-            orderComponent.Order is { Kind: NpcOrderKind.Push or NpcOrderKind.Flank } order &&
-            order.IssuerUid == issuerUid)
-            _npcSquadOrderSystem.ClearOrder((memberUid, orderComponent));
-    }
 
     private static bool IsFightOrder(NpcOrderComponent orderComponent)
     {
