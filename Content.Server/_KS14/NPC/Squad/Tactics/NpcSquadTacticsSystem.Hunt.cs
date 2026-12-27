@@ -444,6 +444,7 @@ public sealed partial class NpcSquadTacticsSystem
     private void AssignEntrances(NpcSquadGroup group, NpcHunt hunt)
     {
         hunt.StagedMembers.Clear();
+        hunt.Followers.Clear();
 
         if (!_npcGridSystem.TryGetGrid(hunt.GridUid, out var grid))
             return;
@@ -452,6 +453,7 @@ public sealed partial class NpcSquadTacticsSystem
         var tooFar = FindDetours(hunt, costs.Routes, costs.Methods, costs.EntranceToTarget, group.Settings);
 
         PickEntrances(group, hunt, costs, tooFar);
+        PickFollowers(group, hunt, grid);
     }
 
     /// <summary>
@@ -557,7 +559,8 @@ public sealed partial class NpcSquadTacticsSystem
         _freeMembers.Clear();
         for (var m = 0; m < group.Members.Count; m++)
         {
-            _freeMembers.Add(group.Members[m]);
+            if (group.Members[m] != hunt.HeldBackUid)
+                _freeMembers.Add(group.Members[m]);
         }
 
         while (_freeMembers.Count > 0)
@@ -733,7 +736,9 @@ public sealed partial class NpcSquadTacticsSystem
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging) || hunt.GridUid is not { } gridUid)
             {
                 // Joined since, or no way round to any way in: it searches once the rest go in.
-                _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
+                if (!TryOrderFollower(group, memberUid, hunt))
+                    _npcSquadOrderSystem.ClearOrder(memberUid, group.IssuerUid);
+
                 continue;
             }
 
@@ -834,7 +839,10 @@ public sealed partial class NpcSquadTacticsSystem
         foreach (var memberUid in group.Members)
         {
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
+            {
+                TryOrderFollower(group, memberUid, hunt);
                 continue;
+            }
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
 
@@ -934,7 +942,10 @@ public sealed partial class NpcSquadTacticsSystem
         foreach (var memberUid in group.Members)
         {
             if (!hunt.StagedMembers.TryGetValue(memberUid, out var staging))
+            {
+                TryOrderFollower(group, memberUid, hunt);
                 continue;
+            }
 
             var entrance = hunt.Entrances[staging.EntranceIndex];
             OrderAtEntrance(group, memberUid, entrance, NpcOrderKind.Enter, useEntry: true);

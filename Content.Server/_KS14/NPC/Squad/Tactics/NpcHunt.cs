@@ -83,6 +83,11 @@ public sealed class NpcHunt
     public readonly Dictionary<EntityUid, NpcHuntStaging> StagedMembers = new();
 
     /// <summary>
+    ///     Members with no way in of their own, and their way to the waiting spot of one that is somebody's.
+    /// </summary>
+    public readonly Dictionary<EntityUid, NpcHuntStaging> Followers = new();
+
+    /// <summary>
     ///     The unseen tile each searching member is heading for, once the lockers and spots are all taken.
     /// </summary>
     public readonly Dictionary<EntityUid, NpcHuntSweep> Sweeps = new();

@@ -191,7 +191,7 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
 
     /// <summary>
     ///     Marks the orders given until it is disposed as ones for a plan (<see cref="NpcOrder.OverCombat"/>), or as ordinary ones
-    ///         with <paramref name="overCombat"/> false. Used with <c>using</c>, so the mark always comes off again.
+    ///         with <paramref name="overCombat"/> false. Used with <c>using</c>, so what was marked before is again after.
     /// </summary>
     public PlanOrderScope GivePlanOrders(bool overCombat = true)
     {
@@ -250,16 +250,18 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
     public readonly ref struct PlanOrderScope
     {
         private readonly NpcSquadOrderSystem _system;
+        private readonly bool _wasOverCombat;
 
         internal PlanOrderScope(NpcSquadOrderSystem system, bool overCombat)
         {
             _system = system;
+            _wasOverCombat = system.GivingPlanOrders;
             system.GivingPlanOrders = overCombat;
         }
 
         public void Dispose()
         {
-            _system.GivingPlanOrders = false;
+            _system.GivingPlanOrders = _wasOverCombat;
         }
     }
 }
