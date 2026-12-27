@@ -71,7 +71,7 @@ public sealed partial class KsBonusDamageSystem : EntitySystem
     [SubscribeLocalEvent(before: [typeof(KsPerkGunSystem)])]
     private void OnProjectileHit(Entity<ProjectileComponent> entity, ref ProjectileHitEvent args)
     {
-        if (GetShotBonusDamage(entity.Owner, entity.Comp.Weapon, args.Target) is { } damage)
+        if (GetShotBonusDamage(entity.Owner, entity.Comp.KsGun, args.Target) is { } damage)
             args.Damage += damage * _damageableSystem.UniversalProjectileDamageModifier;
     }
 

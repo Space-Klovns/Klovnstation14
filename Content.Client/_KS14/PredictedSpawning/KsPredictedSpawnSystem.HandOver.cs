@@ -65,6 +65,8 @@ public sealed partial class KsPredictedSpawnSystem
         {
             keptProjectileComponent.Shooter = serverProjectileComponent.Shooter;
             keptProjectileComponent.Weapon = serverProjectileComponent.Weapon;
+            keptProjectileComponent.KsReflector = serverProjectileComponent.KsReflector;
+            keptProjectileComponent.KsReflectedGun = serverProjectileComponent.KsReflectedGun;
         }
 
         return true;

@@ -5,6 +5,7 @@ using Content.Shared._KS14.Damage.Bonus;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Projectiles;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Weapons.Ranged.Components;
@@ -27,10 +28,14 @@ public sealed class KsBonusDamageTest : InteractionTest
     private readonly EntProtoId _bystander = "KsTestBonusDamageBystander";
     private readonly EntProtoId _weapon = "KsTestBonusDamageWeapon";
 
+    private readonly EntProtoId _bullet = "KsTestBonusDamageBullet";
+
     private const string BulletGun = "KsTestBonusDamageBulletGun";
     private const string BonusBulletGun = "KsTestBonusDamageBonusBulletGun";
     private const string RayGun = "KsTestBonusDamageRayGun";
     private const string BonusRayGun = "KsTestBonusDamageBonusRayGun";
+
+    private const string Mirror = "KsTestBonusDamageMirror";
 
     private const float MeleeBonus = 3f;
     private const float ShotBonus = 5f;
@@ -63,6 +68,14 @@ public sealed class KsBonusDamageTest : InteractionTest
   id: KsTestBonusDamageFauna
   components:
   - type: KsMiningFauna
+
+- type: entity
+  parent: KsTestBonusDamageBystander
+  id: {Mirror}
+  components:
+  - type: Reflect
+    reflectProb: 1
+    spread: 0.01 # Straight back, but the engine asserts that a random angle has a range.
 
 - type: entity
   id: KsTestBonusDamageWeapon
@@ -134,6 +147,7 @@ public sealed class KsBonusDamageTest : InteractionTest
   components:
   - type: HitscanAmmo
   - type: HitscanBasicRaycast
+  - type: HitscanReflect
   - type: HitscanBasicDamage
     damage:
       types:
@@ -256,13 +270,58 @@ public sealed class KsBonusDamageTest : InteractionTest
         Assert.That(faunaDamage - bystanderDamage, Is.EqualTo(expectedBonus).Within(0.01f));
     }
 
-    private async Task<float> ShootAt(string gun, EntProtoId target, float row)
+    /// <summary>
+    ///     A shot that comes back off a mirror is still its gun's.
+    /// </summary>
+    [TestCase(BulletGun)]
+    [TestCase(RayGun)]
+    public async Task AReflectedShotKeepsTheBonusOfItsGun(string gun)
+    {
+        var faunaDamage = await ShootAt(gun, _fauna, row: 0f, reflected: true);
+        var bystanderDamage = await ShootAt(gun, _bystander, row: 20f, reflected: true);
+
+        Assert.That(bystanderDamage, Is.GreaterThan(0f), "The shot at the bystander did nothing, so this proves nothing.");
+        Assert.That(faunaDamage - bystanderDamage, Is.EqualTo(ShotBonus).Within(0.01f));
+    }
+
+    /// <summary>
+    ///     However many times it is reflected, until something else fires it.
+    /// </summary>
+    [Test]
+    public async Task ABulletsGunOutlastsReflectionsButNotBeingFiredAgain()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var gunUid = SEntMan.SpawnEntity(_weapon, Coordinates(0f, 0f));
+            var otherGunUid = SEntMan.SpawnEntity(_weapon, Coordinates(0f, 0f));
+            var bulletUid = SEntMan.SpawnEntity(_bullet, Coordinates(0f, 0f));
+            var projectileComponent = SEntMan.GetComponent<ProjectileComponent>(bulletUid);
+            projectileComponent.Weapon = gunUid;
+
+            for (var i = 0; i < 2; i++)
+            {
+                var ev = new ProjectileReflectAttemptEvent(bulletUid, projectileComponent, false);
+                SEntMan.EventBus.RaiseLocalEvent(SEntMan.SpawnEntity(Mirror, Coordinates(1f, 0f)), ref ev);
+                Assert.That(ev.Cancelled, "precondition: reflected");
+                Assert.That(projectileComponent.KsGun, Is.EqualTo(gunUid));
+            }
+
+            projectileComponent.Weapon = otherGunUid;
+            Assert.That(projectileComponent.KsGun, Is.EqualTo(otherGunUid));
+        });
+    }
+
+    private async Task<float> ShootAt(string gun, EntProtoId target, float row, bool reflected = false)
     {
         EntityUid targetUid = default;
         await Server.WaitAssertion(() =>
         {
             var gunUid = SEntMan.SpawnEntity(gun, Coordinates(0f, row));
-            targetUid = SEntMan.SpawnEntity(target, Coordinates(4f, row));
+            // Reflected, it comes back past the gun.
+            targetUid = SEntMan.SpawnEntity(target, Coordinates(reflected ? -4f : 4f, row));
+            if (reflected)
+                SEntMan.SpawnEntity(Mirror, Coordinates(4f, row));
+
             var gunComponent = SEntMan.GetComponent<GunComponent>(gunUid);
             var aim = SEntMan.System<SharedTransformSystem>().ToCoordinates(Coordinates(10f, row));
             Assert.That(SEntMan.System<SharedGunSystem>().AttemptShoot(gunUid, (gunUid, gunComponent), aim), "The gun did not fire.");
