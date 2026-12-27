@@ -225,7 +225,10 @@ public sealed partial class NPCSteeringSystem
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
 
-        if (targetCoordinates.Equals(steering.Coordinates))
+        // KS14: added the second half. With something shut or solid on that tile, a door say, it is dealt with below, as on
+        //      any other: waiting to be in range of a spot in a shut doorway, it pressed against the door for good
+        if (targetCoordinates.Equals(steering.Coordinates) &&
+            (!steering.CurrentPath.TryPeek(out var lastNode) || IsFreeSpace(uid, steering, lastNode)))
         {
             // What's our tolerance for arrival.
             // If it's a pathfinding node it might be different to the destination.
