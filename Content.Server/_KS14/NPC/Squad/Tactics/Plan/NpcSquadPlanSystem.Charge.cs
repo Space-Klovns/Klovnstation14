@@ -268,7 +268,7 @@ public sealed partial class NpcSquadPlanSystem
 
     /// <summary>
     ///     A charge that did not work. A squad plan tries something else; a hunt's blast is tried once, and its hunt takes it
-    ///         from there (<c>UpdateBlast</c>).
+    ///         from there (<c>NpcHuntSystem.UpdateBlast</c>).
     /// </summary>
     private void FailCharge(NpcSquadGroup group, NpcSquadPlan plan, NpcSquadAction action)
     {

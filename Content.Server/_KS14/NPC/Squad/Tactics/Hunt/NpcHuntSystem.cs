@@ -17,8 +17,8 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 ///         gone after, and searched for everywhere it could be, without being found.
 /// </summary>
 /// <remarks>
-///     Here is how a hunt goes from one phase to the next, and ends. Each phase has a file of its own, but for the search, which is
-///         <see cref="NpcHuntSearchSystem"/>'s. A squad plan runs a hunt too, one nobody else sees (<c>NpcHuntSystem.Plan.cs</c>).
+///     Here is how a hunt goes from one phase to the next, and ends. What each phase does is in the files beside this one,
+///         but for the search, which is <see cref="NpcHuntSearchSystem"/>'s. A squad plan runs a hunt too, one nobody else sees (<c>NpcHuntSystem.Plan.cs</c>).
 ///         Called from <see cref="NpcSquadTacticsSystem"/>'s update.
 /// </remarks>
 public sealed partial class NpcHuntSystem : EntitySystem

@@ -21,7 +21,8 @@ The split is done: M1 to M8 of the review's moves, each named below where its re
 - **M9 (optional, step 10)**: `NpcHunt`'s `Blast*` and `Soften*` fields into `NpcHuntBlast` and `NpcHuntSoften` classes held
   by the hunt.
 - **Methods still over 60 lines**, moved whole: `StartFlankProbes`, `GetFlankAvoidedBase`, `UpdatePlanProbe`, `RunThrow`,
-  `GiveOrdersWhileClearing`, and by a few lines `BuildEntranceCosts`, `AssignSweeps` and `UpdateRegroup`.
+  `GiveOrdersWhileClearing`, and by a few lines `BuildEntranceCosts`, `AssignSweeps`, `UpdateRegroup`,
+  `OrderByBreachScore` and `FindBarrierCandidates`.
 
 ## Why
 
