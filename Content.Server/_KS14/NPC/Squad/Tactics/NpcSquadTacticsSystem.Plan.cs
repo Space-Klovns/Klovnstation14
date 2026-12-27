@@ -166,7 +166,8 @@ public sealed partial class NpcSquadTacticsSystem
                 if (hostileMapCoordinates.MapId != memberMapCoordinates.MapId)
                     continue;
 
-                if (_npcLineOfFireSystem.IsClear(memberMapCoordinates, hostileMapCoordinates, shotMask))
+                // A turret is solid, and not in the way of a shot at itself.
+                if (_npcLineOfFireSystem.IsClear(memberMapCoordinates, hostileMapCoordinates, shotMask, hostileUid))
                     return NpcSquadSight.HasShot;
 
                 var distance = (hostileMapCoordinates.Position - memberMapCoordinates.Position).LengthSquared();

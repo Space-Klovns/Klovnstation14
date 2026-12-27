@@ -1,6 +1,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC.Pathfinding;
+using Content.Server.NPC.Systems;
 using Robust.Shared.Map;
 
 namespace Content.Server.NPC.HTN.PrimitiveTasks.Operators;
@@ -18,6 +19,15 @@ public sealed partial class MoveToOperator
     private bool KsIsGone(EntityUid ownerUid, EntityCoordinates targetCoordinates)
     {
         return _entManager.Deleted(ownerUid) || _entManager.Deleted(targetCoordinates.EntityId);
+    }
+
+    /// <summary>
+    ///     How near to ask for a path, to be within <paramref name="range"/> at the end of it. Not nearer than
+    ///         <see cref="KsNextToRange"/>, which there may be no way to be.
+    /// </summary>
+    private static float KsGetPathRange(float range)
+    {
+        return range <= KsNextToRange ? range : MathF.Max(KsNextToRange, range - NPCSteeringSystem.KsPlannedRangeMargin);
     }
 
     /// <summary>

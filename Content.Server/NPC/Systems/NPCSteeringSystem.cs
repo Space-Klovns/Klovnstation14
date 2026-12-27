@@ -506,6 +506,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         {
             steering.CurrentPath.Clear();
             steering.CurrentPath.Enqueue(targetPoly);
+            steering.KsPlannedGoal = null; // KS14
             return;
         }
 
@@ -565,6 +566,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
 
         PrunePath(uid, ourPos, _ksPlanetWrap.Delta(ourPos, targetPos) /* KS14: targetPos.Position - ourPos.Position */, result.Path);
         steering.CurrentPath = new Queue<PathPoly>(result.Path);
+        steering.KsPlannedGoal = null; // KS14
         steering.KsNode = EntityCoordinates.Invalid; // KS14: a new path, so no progress towards a node yet - see IsCirclingNode
         NoteDangerOnPath(uid, steering, result.KsIgnoredDangers ? null : dangerVersion); // KS14
     }

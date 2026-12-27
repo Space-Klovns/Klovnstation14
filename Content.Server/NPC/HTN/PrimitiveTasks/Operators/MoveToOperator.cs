@@ -167,7 +167,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
             // KS14 end
         }
 
-        var pathRange = RequireLosForRangeCheck ? MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range) : range; // KS14: RequireLosForRangeCheck
+        var pathRange = RequireLosForRangeCheck ? KsGetPathRange(MathF.Min(GetClearDistance(owner, ownerMapCoords, targetMapCoords), range)) : range; // KS14: RequireLosForRangeCheck
 
         var path = await _pathfind.GetPath(
             blackboard.GetValue<EntityUid>(NPCBlackboard.Owner),
@@ -253,7 +253,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
                 _steering.PrunePath(uid, mapCoords, _ksPlanetWrap.Delta(mapCoords, _transform.ToMapCoordinates(targetCoordinates)) /* KS14: _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position */, result.Path);
             }
 
-            comp.CurrentPath = new Queue<PathPoly>(result.Path);
+            _steering.KsSetPlannedPath(comp, result.Path); // KS14: comp.CurrentPath = new Queue<PathPoly>(result.Path)
         }
 
         // KS14: ANK: Never means ConditionalShutdown will never run via the HTN task/plan lifecycle (that's

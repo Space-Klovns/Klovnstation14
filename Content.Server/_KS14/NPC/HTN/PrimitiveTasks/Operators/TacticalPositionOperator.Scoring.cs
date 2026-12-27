@@ -172,7 +172,7 @@ public sealed partial class TacticalPositionOperator
     {
         var inLineOfSight = _npcLineOfSightSystem.InLineOfSight(candidate, losReference, _plan.LosRadius + 0.5f);
         if (inLineOfSight && LineOfFire)
-            inLineOfSight = _npcLineOfFireSystem.IsClear(candidate, losReference, _plan.ShotMask);
+            inLineOfSight = _npcLineOfFireSystem.IsClear(candidate, losReference, _plan.ShotMask, _plan.LosReferenceUid);
 
         return inLineOfSight ? 1f : 0f;
     }

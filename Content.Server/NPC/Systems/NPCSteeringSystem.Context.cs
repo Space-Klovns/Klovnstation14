@@ -235,7 +235,7 @@ public sealed partial class NPCSteeringSystem
         // This is to avoid popping it too early
         else if (steering.CurrentPath.TryPeek(out var node) && IsFreeSpace(uid, steering, node))
         {
-            arrived = node.Box.Contains(ourCoordinates.Position);
+            arrived = node.Box.Contains(ourCoordinates.Position) && !KsIsShortOfPlannedEnd(steering, direction.Length()) /* KS14: added */;
         }
         // Try getting into blocked range I guess?
         // TODO: Consider melee range or the likes.
@@ -432,7 +432,7 @@ public sealed partial class NPCSteeringSystem
             needsPath = steering.CurrentPath.Count > 0 && (steering.CurrentPath.Peek().Data.Flags & PathfindingBreadcrumbFlag.Invalid) != 0x0;
 
             // If the target has sufficiently moved.
-            var lastNode = GetCoordinates(steering.CurrentPath.Last());
+            var lastNode = steering.KsPlannedGoal ?? /* KS14: a planned path may end short of it on purpose; see KsSetPlannedPath */ GetCoordinates(steering.CurrentPath.Last());
 
             if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)
