@@ -1,5 +1,6 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.Components;

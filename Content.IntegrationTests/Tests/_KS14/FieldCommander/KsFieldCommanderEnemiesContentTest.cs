@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.WeldedParts;

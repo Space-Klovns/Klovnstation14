@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;

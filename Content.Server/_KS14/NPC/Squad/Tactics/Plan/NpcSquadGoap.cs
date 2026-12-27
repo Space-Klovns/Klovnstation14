@@ -1,6 +1,6 @@
 using Content.Shared._KS14.NPC;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     What an action needs to be so, and what it makes so.
