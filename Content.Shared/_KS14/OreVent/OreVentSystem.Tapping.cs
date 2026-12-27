@@ -108,8 +108,6 @@ public sealed partial class OreVentSystem : EntitySystem
         if (!_netManager.IsServer)
             return;
 
-        // TODO KS14: tgstation also puts ash smoke particles (/particles/smoke/ash) over the vent for the whole wave
-        //      defence, removed when it ends. There is no particle system to port them to yet.
         var processEntityUid = SpawnAtPosition(entity.Comp.TappingProcessEntityProto, new EntityCoordinates(entity, Vector2.Zero));
         entity.Comp.TappingProcessEntityUid = processEntityUid;
     }

@@ -1,8 +1,10 @@
 #nullable enable
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client._KS14.Particles;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Spawner;
+using Content.Shared._KS14.Particles;
 using Robust.Shared.Audio.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -26,6 +28,7 @@ public sealed class KsOreVentTelegraphTest : GameTest
     private static readonly EntProtoId Telegraph = "KsOreVentTelegraphGoliath";
     private static readonly EntProtoId Observer = "MobObserver";
     private static readonly EntProtoId Spawner = "KsOreVentMobSpawnerLava";
+    private static readonly ProtoId<KsParticlesPrototype> Smoke = "KsSmokeAsh";
 
     [Test]
     public async Task TelegraphPopsUpWhenItsCreatureEmerges()
@@ -90,5 +93,35 @@ public sealed class KsOreVentTelegraphTest : GameTest
         await Server.WaitPost(() => SEntMan.SpawnEntity(Spawner, map.GridCoords));
         await Pair.RunTicksSync(5);
         await Server.WaitAssertion(() => Assert.That(AudioCount(), Is.EqualTo(baseline + 1), "one drilling sound per wave"));
+    }
+
+    [Test]
+    public async Task SpawnerSmokesForAsLongAsItLasts()
+    {
+        var map = await Pair.CreateTestMap();
+
+        await Server.WaitPost(() =>
+        {
+            var observerUid = SEntMan.SpawnEntity(Observer, map.GridCoords);
+            Server.PlayerMan.SetAttachedEntity(ServerSession!, observerUid);
+        });
+
+        EntityUid spawner = default;
+        await Server.WaitPost(() => spawner = SEntMan.SpawnEntity(Spawner, map.GridCoords));
+        await RunUntilSynced();
+
+        var clientSpawner = Pair.ToClientUid(spawner);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(CEntMan.TryGetComponent<KsParticleEmitterComponent>(clientSpawner, out var emitterComponent),
+                "the client emits from the spawner");
+            Assert.That(emitterComponent!.Prototype?.ID, Is.EqualTo(Smoke.Id), "the smoke");
+        });
+
+        await Server.WaitPost(() => SEntMan.DeleteEntity(spawner));
+        await RunUntilSynced();
+
+        await Client.WaitAssertion(() =>
+            Assert.That(CEntMan.EntityExists(clientSpawner), Is.False, "and loses it when the wave ends"));
     }
 }
