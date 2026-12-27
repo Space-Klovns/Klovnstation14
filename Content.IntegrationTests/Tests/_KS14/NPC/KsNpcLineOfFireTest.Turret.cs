@@ -266,6 +266,8 @@ public sealed partial class KsNpcLineOfFireTest
         {
             ReferenceCoordinatesKey = "KsTestReference",
             MaxRange = 5f,
+            // The default is a preset of the private module's.
+            DistanceCurve = new BoolCurve(),
             AvoidFireLanes = false,
             LineOfFire = true,
             LosReferenceCoordinatesKey = "KsTestThreat",
@@ -292,7 +294,7 @@ public sealed partial class KsNpcLineOfFireTest
             await Pair.RunTicksSync(1);
         }
 
-        Assert.That(planTask.IsCompletedSuccessfully, "the position search never finished");
+        Assert.That(planTask.IsCompleted, "the position search never finished");
         var (valid, _) = await planTask;
         Assert.That(valid, "no spot was found with a shot at the turret");
     }
