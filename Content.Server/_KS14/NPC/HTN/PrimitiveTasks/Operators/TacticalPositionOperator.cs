@@ -359,6 +359,12 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         public MapCoordinates? LosReference;
 
         /// <summary>
+        ///     What <see cref="LosReferenceCoordinatesKey"/> is on: the hostile, for its own coordinates, which can be solid
+        ///         itself, a turret say, and is not in the way of a shot at itself.
+        /// </summary>
+        public EntityUid LosReferenceUid;
+
+        /// <summary>
         ///     The owner's vision radius, which distance is scored against.
         /// </summary>
         public float VisionRadius;

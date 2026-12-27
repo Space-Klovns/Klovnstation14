@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Queries.Considerations;
 using Content.Server.NPC;
+using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Queries.Curves;
 using Content.Server.NPC.Systems;
@@ -77,7 +78,7 @@ public sealed partial class KsNpcLineOfFireTest
 
     /// <summary>
     ///     A turret is solid and no mob, and is not in the way of a shot at itself: it is shot from the range asked for, not
-    ///         walked up to.
+    ///         walked up to. Nor does it give up on the way and start over: steering asked for a path onto the turret.
     /// </summary>
     [TestCase("KsLineOfFireTestTurretCombat")]
     [TestCase("KsLineOfFireTestTurretStopCombat")]
@@ -120,13 +121,18 @@ public sealed partial class KsNpcLineOfFireTest
             entManager.System<NPCSystem>().WakeNPC(npcUid, htnComponent);
         });
 
+        var gaveUp = 0;
+
         // Long enough to walk right up to it, several times over. GunOperator takes its target off the blackboard when
         //      its plan ends, so it is given again.
-        for (var i = 0; i < 16; i++)
+        for (var i = 0; i < 240; i++)
         {
-            await Pair.RunSeconds(0.5f);
+            await Pair.RunTicksSync(1);
             await server.WaitPost(() =>
             {
+                if (entManager.TryGetComponent<NPCSteeringComponent>(npcUid, out var steeringComponent) && steeringComponent.Status == SteeringStatus.NoPath)
+                    gaveUp++;
+
                 var htnComponent = entManager.GetComponent<HTNComponent>(npcUid);
                 htnComponent.Blackboard.SetValue("Target", turretUid);
                 htnComponent.Blackboard.SetValue("TargetCoordinates", new EntityCoordinates(turretUid, Vector2.Zero));
@@ -141,6 +147,7 @@ public sealed partial class KsNpcLineOfFireTest
             {
                 Assert.That(distance, Is.GreaterThan(rangedRange - 1f), "it walked up to the turret");
                 Assert.That(GetAmmo(entManager, gunUid), Is.LessThan(ammoAtFirst), "it never shot");
+                Assert.That(gaveUp, Is.Zero, "steering gave up on the way it had planned");
             });
         });
     }

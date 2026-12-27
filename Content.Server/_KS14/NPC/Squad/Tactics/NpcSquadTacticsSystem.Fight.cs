@@ -318,16 +318,16 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     Whether an armed fighter has a line of fire to <paramref name="hostileCoordinates"/> from where it stands. One ray
-    ///         per armed fighter at most, and only asked at the moment something would start.
+    ///     Whether an armed fighter has a line of fire to <paramref name="hostileUid"/>, at
+    ///         <paramref name="hostileCoordinates"/>, from where it stands. One ray per armed fighter at most, and only asked at the moment something would start.
     /// </summary>
-    private bool AnyFighterHasShot(MapCoordinates hostileCoordinates)
+    private bool AnyFighterHasShot(EntityUid hostileUid, MapCoordinates hostileCoordinates)
     {
         EnsureFighterTraits();
 
         for (var i = 0; i < _fighters.Count; i++)
         {
-            if (_fighterArmed[i] && _npcLineOfFireSystem.IsClear(_fighterCoordinates[i], hostileCoordinates, _fighterShotMasks[i]))
+            if (_fighterArmed[i] && _npcLineOfFireSystem.IsClear(_fighterCoordinates[i], hostileCoordinates, _fighterShotMasks[i], hostileUid))
                 return true;
         }
 
@@ -425,7 +425,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // A reload is only worth rushing if somebody could shoot it meanwhile: seen through glass, the push would end at
         //      the glass. No cooldown, so the moment one gets a shot it is looked at again. A blast goes in on the grenade.
-        if (!blast && !AnyFighterHasShot(hostileCoordinates))
+        if (!blast && !AnyFighterHasShot(hostileUid, hostileCoordinates))
             return;
 
         StartPush(group, fightComponent, hostileUid, hostileCoordinates, blast);

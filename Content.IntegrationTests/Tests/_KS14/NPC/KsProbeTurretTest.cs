@@ -54,7 +54,7 @@ public sealed class KsProbeTurretTest : GameTest
 
     // turret, stuck (no access, no tools), seconds until the attacker, squad size
     [Test, Combinatorial]
-    public async Task Probe([Values(false, true)] bool turret, [Values("access", "pry", "stuck", "open")] string mode, [Values(-1, 2, 6, 15)] int attackAt, [Values(1, 4)] int size)
+    public async Task Probe([Values(true)] bool turret, [Values("access", "open")] string mode, [Values(-1, 2, 15)] int attackAt, [Values(4)] int size, [Values(0, 1, 2)] int rep)
     {
         if (attackAt < 0 && !turret)
             Assert.Ignore();
@@ -147,7 +147,7 @@ public sealed class KsProbeTurretTest : GameTest
                 if (attackerHurt < 0 && attacker != default && em.System<DamageableSystem>().GetAllDamage(attacker).DamageDict.Any(d => d.Key.ToString() is "Piercing" && d.Value > 0))
                     attackerHurt = t - attackAt;
                 var sq = em.AllEntityQueryEnumerator<NpcSquadPlanComponent>();
-                var now = "";
+                var now = attacker == default ? "" : $"ATTACKER {em.GetComponentOrNull<Content.Shared.Mobs.Components.MobStateComponent>(attacker)?.CurrentState} ";
                 while (sq.MoveNext(out _, out var spc))
                     now += $"{spc.Plan.State}/{spc.Plan.Goal}/{string.Join('>', spc.Plan.Steps.Take(spc.Plan.StepCount))}@{spc.Plan.CurrentStep} '{spc.Plan.Reason}' banned {spc.Plan.BannedActions} T={spc.Plan.TargetUid == turretUid};";
                 if (now != lastSp)
@@ -188,7 +188,7 @@ public sealed class KsProbeTurretTest : GameTest
                 }
             });
         }
-        var name = $"turret={turret} mode={mode} at={attackAt} size={size}";
+        var name = $"turret={turret} mode={mode} at={attackAt} size={size} rep={rep}";
         string F(float[] a) => string.Join(" ", a.Select(v => v.ToString("0.00")));
         var sum = $"{name}: door {doorOpen:0.00} turretHurt {turretHurt:0.00} | attackerHurt {attackerHurt:0.00} target [{F(firstTarget)}] face [{F(firstFace)}] switches [{string.Join(" ", switches)}] plans [{string.Join(" ", plans)}]";
         var dir = Environment.GetEnvironmentVariable("KSPROBE")!;
