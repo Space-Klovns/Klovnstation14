@@ -4105,3 +4105,11 @@ Entries:
         a turret.
   id: 340
   time: '2026-12-27T03:49:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer press against a shut door they meant to stand in, or keep
+        picking a spot behind a door that won't open for them.
+  id: 341
+  time: '2026-12-27T07:19:04.0000000+00:00'
