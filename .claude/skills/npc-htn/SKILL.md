@@ -581,7 +581,7 @@ hunt is getting into: see Line of fire), and no member can do anything about it 
 - **First found wins a tie**, so the order of `Actions` is the order of steps that could go either way round. `PatchUp` and
   `TopUp` come before anything that opens a door for that reason.
 - **Charges have one runner and many sites.** `RunCharge` does not care what it is blowing: a site is an `NpcChargeSite`, and
-  a new kind only needs something that finds one, as `FindDoorCharge` and `FindWallCharge` do. How one goes off comes from
+  a new kind only needs something that finds one, as `FindDoorCharge` and `FindWallCharge` (`NpcChargeSiteSystem`) do. How one goes off comes from
   the item (`NpcChargeSystem.TryGetCharge`), so nothing is configured per NPC. An ordinary hunt stays out of it. With
   `tactics.huntCharges`, a hunt shut out of a room goes through `NpcHuntPhase.Blast` instead, which drives `RunCharge` with a
   plan nobody else sees, then goes in and searches.

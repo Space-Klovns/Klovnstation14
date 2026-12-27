@@ -54,7 +54,6 @@ public sealed partial class NpcSquadTacticsSystem
 
     [Dependency] private EntityQuery<BallisticAmmoProviderComponent> _ballisticAmmoQuery = default!;
     [Dependency] private EntityQuery<ExplosiveComponent> _explosiveQuery = default!;
-    [Dependency] private EntityQuery<FirelockComponent> _firelockQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<FlashOnTriggerComponent> _flashOnTriggerQuery = default!;
     [Dependency] private EntityQuery<ItemSlotsComponent> _itemSlotsQuery = default!;
@@ -1190,7 +1189,7 @@ public sealed partial class NpcSquadTacticsSystem
             var entrance = hunt.Entrances[staging.EntranceIndex];
 
             // Not a way in at all, however it would be opened.
-            if (entrance.DoorUid is { } doorUid && HoldsBackDanger(doorUid))
+            if (entrance.DoorUid is { } doorUid && _npcDoorSystem.HoldsBackDanger(doorUid))
                 continue;
 
             var standingDoor = false;
@@ -1219,7 +1218,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         for (var e = 0; e < hunt.Entrances.Count; e++)
         {
-            if (hunt.Entrances[e].DoorUid is { } doorUid && HoldsBackDanger(doorUid))
+            if (hunt.Entrances[e].DoorUid is { } doorUid && _npcDoorSystem.HoldsBackDanger(doorUid))
                 continue;
 
             if (!IsEntranceUsed(hunt, e))
@@ -1501,15 +1500,6 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="doorUid"/> is a firelock shut against vacuum or fire: going through that is not the way to
-    ///         get at anyone.
-    /// </summary>
-    private bool HoldsBackDanger(EntityUid doorUid)
-    {
-        return _firelockQuery.TryComp(doorUid, out var firelockComponent) && firelockComponent.IsLocked;
-    }
-
-    /// <summary>
     ///     What going the long way round costs on top of the walk: as much as blowing a wall for a detour of
     ///         <see cref="NpcSquadTacticsSettings.MaxDetour"/>, so a longer one loses to a charge. The walk alone is time,
     ///         and time is cheap next to a charge's: it takes a long way round for that to tell.
@@ -1612,7 +1602,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     How much damage destroys <paramref name="uid"/>. False for something that cannot be.
     /// </summary>
-    private bool TryGetBreakThreshold(EntityUid uid, out FixedPoint2 threshold)
+    internal bool TryGetBreakThreshold(EntityUid uid, out FixedPoint2 threshold)
     {
         if (_destructibleSystem.TryGetDestroyedAt(uid, out var destroyedAt) &&
             destroyedAt is { } destroyedAtValue &&

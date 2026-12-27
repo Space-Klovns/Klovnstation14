@@ -1,3 +1,4 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.NPC.Utility;
@@ -215,7 +216,7 @@ public sealed partial class NpcSquadTacticsSystem
             return true;
         }
 
-        foreach (var offset in ChargeSiteOffsets)
+        foreach (var offset in NpcChargeSiteSystem.ChargeSiteOffsets)
         {
             if (!charge.RouteSteps.TryGetValue(tile + offset, out var offsetSteps) || offsetSteps != steps - 1)
                 continue;
@@ -334,14 +335,14 @@ public sealed partial class NpcSquadTacticsSystem
             return false;
 
         var aside = NpcBestOf<Vector2i>.Lowest();
-        foreach (var offset in ChargeSiteOffsets)
+        foreach (var offset in NpcChargeSiteSystem.ChargeSiteOffsets)
         {
             var tile = memberTile + offset;
 
             if (_planterRoute.Contains(tile) ||
                 !charge.RouteSteps.TryGetValue(tile, out var steps) ||
                 steps < memberSteps ||
-                IsAnyMemberOn(group, grid, tile))
+                _npcChargeSiteSystem.IsAnyMemberOn(group, grid, tile))
                 continue;
 
             aside.Offer(tile, steps - memberSteps);

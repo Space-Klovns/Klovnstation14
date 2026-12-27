@@ -1,5 +1,4 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
-using System.Numerics;
 using Content.Server._KS14.NPC.Suppression;
 using Content.Shared._KS14.NPC;
 
@@ -14,11 +13,6 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 public sealed partial class NpcSquadTacticsSystem
 {
     [Dependency] private NpcSuppressiveFireSystem _npcSuppressiveFireSystem = default!;
-
-    /// <summary>
-    ///     How far, in steps' walk, a member with a charge may be from a locker to be the one to put it on.
-    /// </summary>
-    private const int LockerChargeWalk = 16;
 
     /// <summary>
     ///     Gives <paramref name="memberUid"/>, sent to <paramref name="point"/>, the orders to break it open if it is a locker to
@@ -123,7 +117,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (lentGrid)
             hunt.GridUid = Transform(lockerUid).GridUid;
 
-        plan.DoorCharge = FindLockerCharge(group, plan, lockerUid);
+        plan.DoorCharge = _npcChargeSiteSystem.FindLockerCharge(group, plan, lockerUid);
 
         if (plan.DoorCharge == null)
         {
@@ -141,78 +135,6 @@ public sealed partial class NpcSquadTacticsSystem
         hunt.BlastLockerUid = lockerUid;
         SetPhase(hunt, NpcHuntPhase.Blast, group.Now);
         return true;
-    }
-
-    /// <summary>
-    ///     Who puts a charge on <paramref name="lockerUid"/>, and from where: the floor beside it nearest the walk of the first
-    ///         member that has one that sticks to it. Not a locker where the blast would let the air out.
-    /// </summary>
-    private NpcChargePick? FindLockerCharge(NpcSquadGroup group, NpcSquadPlan plan, EntityUid lockerUid)
-    {
-        var hunt = plan.Hunt!;
-        var lockerTransform = Transform(lockerUid);
-
-        if (!_npcGridSystem.TryGetGrid(lockerTransform.GridUid, out var grid) || hunt.GridUid != grid.Owner)
-            return null;
-
-        var lockerTile = _mapSystem.TileIndicesFor(grid, lockerTransform.Coordinates);
-
-        foreach (var memberUid in group.Members)
-        {
-            if (!_npcChargeSystem.TryGetCharge(memberUid, lockerUid, out _))
-                continue;
-
-            var memberTransform = Transform(memberUid);
-            if (memberTransform.GridUid != grid.Owner)
-                continue;
-
-            _floodSteps.Clear();
-            _npcSquadCoverSystem.FloodTiles(memberUid, grid, _mapSystem.TileIndicesFor(grid, memberTransform.Coordinates), LockerChargeWalk, _floodSteps, stopAtDoors: false);
-
-            if (!TryGetLockerStandTile(lockerTile, out var standTile, out var steps))
-                continue;
-
-            // Not by the hull, nor with thin air where it stands. Not the far side, as for a wall: a locker is no barrier
-            //      between two rooms, and behind it is mostly a wall, which has no air of its own to measure.
-            if (IsUnsafeToBlow(hunt, grid, lockerTile, standTile, standTile))
-                continue;
-
-            var site = new NpcChargeSite(lockerUid,
-                lockerTile,
-                GetTileCoordinates(grid.Owner, standTile),
-                standTile,
-                lockerTransform.Coordinates,
-                ((Vector2) (lockerTile - standTile)).ToWorldAngle(),
-                IsDoor: true);
-
-            // In the room with it, more than likely: anywhere out of the blast is as good to set it off from.
-            if (TryPickPlanter(group, plan, grid, site, routeLength: steps, out var pick, outsideRoom: false))
-                return pick;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    ///     Of the floor either side of <paramref name="lockerTile"/>, what <see cref="_floodSteps"/> gets to soonest.
-    /// </summary>
-    private bool TryGetLockerStandTile(Vector2i lockerTile, out Vector2i standTile, out int steps)
-    {
-        standTile = default;
-        steps = int.MaxValue;
-
-        foreach (var offset in ChargeSiteOffsets)
-        {
-            var tile = lockerTile + offset;
-
-            if (_floodSteps.TryGetValue(tile, out var tileSteps) && tileSteps < steps)
-            {
-                standTile = tile;
-                steps = tileSteps;
-            }
-        }
-
-        return steps != int.MaxValue;
     }
 
     /// <summary>

@@ -124,8 +124,8 @@ public sealed partial class NpcSquadTacticsSystem
     private bool CheckCutOff(NpcSquadGroup group, NpcPendingDisturbanceComponent disturbanceComponent, NpcHunt hunt, EntityUid walkerUid)
     {
         disturbanceComponent.CheckedReachable = true;
-        return TryPrepareSealedRoom(group, hunt, walkerUid, disturbanceComponent.Coordinates) ||
-            IsSealedIn(group, walkerUid, disturbanceComponent.Coordinates);
+        return _npcChargeSiteSystem.TryPrepareSealedRoom(group, hunt, walkerUid, disturbanceComponent.Coordinates) ||
+            _npcChargeSiteSystem.IsSealedIn(group, walkerUid, disturbanceComponent.Coordinates);
     }
 
     /// <summary>
@@ -370,7 +370,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     The tiles a route round the room must keep off: its floor and its doorways. A new set, for the caller to keep.
     /// </summary>
-    private static HashSet<Vector2i> GetAvoidTiles(NpcHunt hunt)
+    internal static HashSet<Vector2i> GetAvoidTiles(NpcHunt hunt)
     {
         var avoidTiles = new HashSet<Vector2i>(hunt.RoomTiles);
         avoidTiles.UnionWith(hunt.ThresholdTiles);
@@ -986,14 +986,14 @@ public sealed partial class NpcSquadTacticsSystem
             hunt.ShutOutCoordinates = entrance.StageCoordinates;
         }
 
-        if (hunt.ShutOutCoordinates == null && TryFindNearestOutside(hunt, walkerUid, group.Settings, out var coordinates, out _))
+        if (hunt.ShutOutCoordinates == null && _npcChargeSiteSystem.TryFindNearestOutside(hunt, walkerUid, group.Settings, out var coordinates, out _))
             hunt.ShutOutCoordinates = coordinates;
 
         // Further off than that, the floor just outside the room's wall, worked out from the room's side. Without it they held where
         //      they stood: a squad that landed a long way from a walled-in hostile, as the Field Commander's do, stood there, with
         //      nothing else it could plan (the hold round a spot inside the room has no way there), until something sent it
         //      elsewhere. Held there, it is near enough to blow its way in the next time it hears of it.
-        if (hunt.ShutOutCoordinates == null && TryFindOutsideFromRoom(group, hunt, walkerUid, out var outsideCoordinates))
+        if (hunt.ShutOutCoordinates == null && _npcChargeSiteSystem.TryFindOutsideFromRoom(group, hunt, walkerUid, out var outsideCoordinates))
             hunt.ShutOutCoordinates = outsideCoordinates;
 
         if (hunt.ShutOutCoordinates is not { } spot)

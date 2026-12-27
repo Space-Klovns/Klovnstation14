@@ -4,6 +4,7 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Hands.Components;
@@ -480,7 +481,7 @@ public sealed class KsNpcBreachScoreTest : GameTest
             }
 
             if (rememberBreachAtBestWall)
-                tacticsSystem.RecordBreach(gridUid, BestWall, server.ResolveDependency<IGameTiming>().CurTime);
+                entManager.System<NpcChargeSiteSystem>().RecordBreach(gridUid, BestWall, server.ResolveDependency<IGameTiming>().CurTime);
 
             tacticsSystem.NoteDisturbance(firstUid, new EntityCoordinates(gridUid, new Vector2(noiseTile.X + 0.5f, noiseTile.Y + 0.5f)));
 
