@@ -94,6 +94,13 @@ public sealed partial class NPCSteeringComponent : Component
     /// </summary>
     [ViewVariables]
     public EntityCoordinates? KsPlannedGoal;
+
+    /// <summary>
+    /// How much further than planned this move may take it, if there is a limit. Any other way that is longer is no way,
+    /// and the move fails. See NPCSteeringSystem.KsSetPlannedPath.
+    /// </summary>
+    [ViewVariables]
+    public Content.Server._KS14.NPC.Pathfinding.KsWalkLimit? KsWalkLimit;
     // KS14 end
 
     /// <summary>

@@ -57,6 +57,7 @@ public sealed partial class NpcDoorSystem : EntitySystem
     [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
+    [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private PryingSystem _pryingSystem = default!;
     [Dependency] private SharedChargesSystem _sharedChargesSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;

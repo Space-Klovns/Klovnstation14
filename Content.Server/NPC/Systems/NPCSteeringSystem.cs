@@ -175,6 +175,8 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     {
         if (Resolve(uid, ref component, false))
         {
+            component.KsWalkLimit = null; // KS14: the last move's, even if this one is to the same spot
+
             if (component.Coordinates.Equals(coordinates))
                 return component;
 
@@ -510,7 +512,7 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             return;
         }
 
-        steering.PathfindToken = new CancellationTokenSource();
+        var ksToken = steering.PathfindToken = new CancellationTokenSource(); // KS14: ksToken
         var ksDestination = steering.Coordinates; // KS14: what this path is to, which is not its destination for good when it is going by ladder or portal; see KsSteerByPassage
 
         var flags = _pathfindingSystem.GetFlags(uid);
@@ -524,9 +526,15 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
             steering.PathfindToken.Token,
             flags);
 
+        // KS14 start: cancelling a request does not stop it. It may have been sent elsewhere while the path was worked out,
+        //      and this one is not to there; it may even be waiting for another by now
+        if (steering.PathfindToken != ksToken)
+            return;
+        // KS14 end
+
         steering.PathfindToken = null;
 
-        // KS14 start: it may be deleted while the path is worked out, and cancelling a request does not stop one
+        // KS14 start: or be deleted
         if (TerminatingOrDeleted(uid))
             return;
         // KS14 end
@@ -555,11 +563,14 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var ourPos = _transform.GetMapCoordinates(uid, xform: xform);
 
         // KS14 start: going round doors it could force, a way round that needs another door forced, or is far longer,
-        //      is no way round: it forces the door instead, asking again for a path through it
-        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos))
+        //      is no way round: it forces the door instead, asking again for a path through it. With no door to go back to,
+        //      one longer than this move is worth is no way at all, and it is up to its plan to pick somewhere else
+        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos) ||
+            !KsTryTakeWithinLimit(steering, ourPos, result.Path, targetPos))
         {
             steering.CurrentPath.Clear();
-            _npcDoorSystem.GiveUpDetours(uid);
+            if (!_npcDoorSystem.GiveUpDetours(uid))
+                steering.Status = SteeringStatus.NoPath;
             return;
         }
         // KS14 end

@@ -726,9 +726,15 @@ shares the space with anything else anchored and solid (a window under shutters)
 doorway to paths or to room detection, which takes doorways from `Door`. Something climbable under the doors, a counter,
 is the exception: `Door | Climb`, the doors and then the climb (`GetClimbPastDoorCost`). The navmesh is shared, so per-NPC knowledge
 goes on the request instead. When steering gives up at a door it could neither open nor force, it reports it
-(`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests carry the door's tile as a wall
-(`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). Path requests run on worker threads, so anything
+(`NpcDoorSystem.ReportBlocked`), and that NPC's later path requests, and its floods for a tactical position
+(`GetTacticalCandidates`), carry the door's tile as a wall
+(`PathRequest.AvoidedTiles`, `PathfindingSystem.Klovn.Avoid.cs`). A new kind of search has to set it too, or it offers a
+spot past the door that no path goes to, over and over. Path requests run on worker threads, so anything
 `GetTileCost` reads has to be captured on the request when it is made.
+
+A spot that is only good for being near (cover) sets `MoveToOperator.KsMaxExtraWalk`: once every way left is that many
+tiles longer than what is left of the planned one, the move fails and the plan picks another spot. Several detours add up.
+A move may end in a doorway: a shut door on the last tile is tried like any on the way, not waited at.
 
 **Testing doors.** Test grids have no power, and an unpowered airlock or firelock opens for nobody by hand: spawn doors with
 `SpawnPoweredDoorAt`. A wall meant to force a path through a door has to run the whole width of the grid.
