@@ -12,8 +12,6 @@ using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC;
-using Content.Shared.Storage.Components;
-using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -40,12 +38,9 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 public sealed partial class NpcSquadTacticsSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private Content.Shared.Power.EntitySystems.SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private NpcMeterSystem _npcMeterSystem = default!;
     [Dependency] private NpcHuntDebugSystem _npcHuntDebugSystem = default!;
-    [Dependency] private NpcLineOfSightSystem _npcLineOfSightSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcGridSystem _npcGridSystem = default!;
@@ -56,9 +51,9 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
-    [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private NpcHuntEntranceSystem _npcHuntEntranceSystem = default!;
+    [Dependency] private NpcHuntSearchSystem _npcHuntSearchSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<NpcHuntComponent> _huntQuery = default!;
@@ -69,7 +64,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private EntityQuery<NpcOrderComponent> _orderQuery = default!;
     [Dependency] private EntityQuery<NpcSquadMemberComponent> _squadMemberQuery = default!;
     [Dependency] private EntityQuery<NpcPerceptionComponent> _perceptionQuery = default!;
-    [Dependency] private EntityQuery<EntityStorageComponent> _entityStorageQuery = default!;
 
     private static readonly TimeSpan UpdateInterval = TimeSpan.FromSeconds(0.5);
 

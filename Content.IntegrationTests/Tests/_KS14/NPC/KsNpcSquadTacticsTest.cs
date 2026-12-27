@@ -7,6 +7,7 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
@@ -1166,7 +1167,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == disposalUid,
                 $"the member nearest it should be sent to empty it, but has {order.Kind}");
 
-            scene.TacticsSystem.NoteEmptied(scene.MemberUid, disposalUid);
+            scene.EntManager.System<NpcHuntSearchSystem>().NoteEmptied(scene.MemberUid, disposalUid);
             scene.TacticsSystem.UpdateNow();
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "emptied, it is searched, and with everything searched the squad gives up");
         });

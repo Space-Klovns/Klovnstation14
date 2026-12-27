@@ -64,7 +64,7 @@ public sealed partial class NpcSquadTacticsSystem
             blown = _npcSquadPlanSystem.RunCharge(group, plan, hunt.BlastAction);
         }
 
-        // On a locker: whether or not it went, on with the search, the same update (see NpcSquadTacticsSystem.Lockers.cs).
+        // On a locker: whether or not it went, on with the search, the same update (see NpcHuntSearchSystem.Lockers.cs).
         if (hunt.BlastLockerUid != null)
         {
             if (!blown && plan.Charge != null)
@@ -97,12 +97,48 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         if (_npcGridSystem.TryGetGrid(hunt.GridUid, out var huntGrid))
-            BuildSearchPoints(group, group.GetWalker(group.LeaderUid), hunt, huntGrid);
+            _npcHuntSearchSystem.BuildSearchPoints(group, group.GetWalker(group.LeaderUid), hunt, huntGrid);
 
         hunt.UnseenTiles.UnionWith(hunt.RoomTiles);
         _npcHuntEntranceSystem.AssignEntrances(group, hunt);
         SetPhase(hunt, hunt.StagedMembers.Count > 0 ? NpcHuntPhase.Entry : NpcHuntPhase.Search, group.Now);
         return true;
+    }
+
+    /// <summary>
+    ///     A locker blast is over, however it went: the search picks up where it was. Shot open from here, if it still stands and
+    ///         is worth it; the charge is not tried on it again.
+    /// </summary>
+    private void EndLockerBlast(NpcHunt hunt, TimeSpan now)
+    {
+        if (hunt.Blast is { } blast)
+        {
+            _npcSquadPlanSystem.ReleaseCharge(blast);
+
+            // The time it took is not the search's: neither the hunt's, nor that of anyone given a spot to check or a tile to
+            //      sweep before it, who would otherwise have run out of it and had that taken for searched.
+            var took = now - blast.StartedAt;
+            hunt.StartedAt += took;
+
+            foreach (var point in hunt.SearchPoints)
+            {
+                if (point.AssigneeUid != null)
+                    point.AssignedAt += took;
+            }
+
+            foreach (var (memberUid, sweep) in hunt.Sweeps)
+            {
+                hunt.Sweeps[memberUid] = sweep with { AssignedAt = sweep.AssignedAt + took };
+            }
+        }
+
+        if (hunt.BlastLockerLentGrid)
+            hunt.GridUid = null;
+
+        hunt.Blast = null;
+        hunt.BlastLockerUid = null;
+        hunt.BlastLockerLentGrid = false;
+        SetPhase(hunt, NpcHuntPhase.Search, now);
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
 using Content.Shared._KS14.NPC;
@@ -33,11 +34,6 @@ public sealed partial class NpcSquadTacticsSystem
     ///     How much further the way there is than it looks.
     /// </summary>
     private const float ShutOutWalkDetour = 1.5f;
-
-    private static readonly Vector2i[] CardinalOffsets =
-    [
-        new(1, 0), new(-1, 0), new(0, 1), new(0, -1),
-    ];
 
     /// <summary>
     ///     Starts hunting whichever hostile a member lost most recently, if any was lost recently enough to go after.
@@ -185,7 +181,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Whatever phase it is in from here on, what members can see of the room is seen.
         if (hunt.Phase != NpcHuntPhase.Exhausted)
-            UpdateCoverage(group, hunt);
+            _npcHuntSearchSystem.UpdateCoverage(group, hunt);
 
         if (hunt.Phase == NpcHuntPhase.Blast && !UpdateBlast(group, hunt))
             return;
@@ -390,6 +386,78 @@ public sealed partial class NpcSquadTacticsSystem
     }
 
     #endregion
+
+    /// <summary>
+    ///     The watch is over and the hostile has not shown itself: work out where it went - which room, and the ways
+    ///         into it - and what in there needs checking, then either stack up outside or go straight in.
+    /// </summary>
+    private void PrepareSearch(NpcSquadGroup group, NpcHunt hunt)
+    {
+        var walkerUid = group.GetWalker(group.LeaderUid);
+        var grid = _npcHuntEntranceSystem.PrepareRoom(group, hunt);
+
+        // Nothing leads from there to here, through any door. Searching would send someone towards it to get nowhere, then
+        //      have it stand there unable to plan a way, with nobody else doing anything at all.
+        if (_npcChargeSiteSystem.TryPrepareSealedRoom(group, hunt, walkerUid, hunt.PredictedCoordinates))
+        {
+            hunt.Entrances.Clear();
+            ExhaustShutOut(group, group.LeaderUid, hunt);
+            return;
+        }
+
+        // Or it is they who are walled in, and every spot to search is somewhere they would only walk into a wall trying to get to.
+        if (_npcChargeSiteSystem.IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: _npcHuntSearchSystem.IsBelievedInAnyLocker(group, hunt)))
+        {
+            SealIn(hunt, walkerUid);
+            ExhaustShutOut(group, group.LeaderUid, hunt);
+            return;
+        }
+
+        _npcHuntSearchSystem.BuildSearchPoints(group, walkerUid, hunt, grid);
+
+        var anyoneInside = _npcHuntEntranceSystem.AnyoneInRoom(group, hunt);
+
+        // Stacking up is for a team going into a room they are not in yet. Anyone already inside, or anyone on their
+        //      own, just starts looking.
+        // A room every way into is shut to all of them - no access, nothing to force it with - is not getting
+        //      searched: they hold outside it and give up.
+        if (!anyoneInside && hunt.Entrances.Count > 0 && !_npcHuntEntranceSystem.CanAnyoneGetIn(group, hunt))
+        {
+            ExhaustShutOut(group, group.LeaderUid, hunt);
+            return;
+        }
+
+        if (group.Settings.CanStackUp && group.Members.Count >= group.Settings.StackUpMinMembers && hunt.Entrances.Count > 0 && !anyoneInside)
+        {
+            SetPhase(hunt, NpcHuntPhase.Stage, group.Now);
+            _npcHuntEntranceSystem.AssignEntrances(group, hunt);
+
+            if (hunt.StagedMembers.Count > 0)
+                return;
+        }
+
+        SetPhase(hunt, NpcHuntPhase.Search, group.Now);
+    }
+
+    /// <summary>
+    ///     Searches the room (<see cref="NpcHuntSearchSystem.UpdateSearch"/>), and gives the hostile up once there is nowhere left
+    ///         to look. Returns whether the search is over.
+    /// </summary>
+    private bool UpdateSearch(NpcSquadGroup group, NpcHunt hunt)
+    {
+        if (_npcHuntSearchSystem.UpdateSearch(group, hunt))
+        {
+            Exhaust(group, group.LeaderUid, hunt);
+            return true;
+        }
+
+        // A charge going on a locker (NpcHuntSearchSystem.Lockers.cs): the search is on hold, and the blast gives everyone
+        //      their orders from now, those already told to search included.
+        if (hunt.Phase == NpcHuntPhase.Blast)
+            UpdateBlast(group, hunt);
+
+        return false;
+    }
 
     #region Stage and entry
 

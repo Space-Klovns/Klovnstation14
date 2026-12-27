@@ -303,7 +303,7 @@ public sealed class NpcHuntSearchPoint
     public EntityUid? StorageUid;
 
     /// <summary>
-    ///     For <see cref="NpcSearchPointKind.Disposal"/>: a member has emptied it (<c>NpcSquadTacticsSystem.NoteEmptied</c>).
+    ///     For <see cref="NpcSearchPointKind.Disposal"/>: a member has emptied it (<c>NpcHuntSearchSystem.NoteEmptied</c>).
     ///         There is no seeing into one, so that is what searched means.
     /// </summary>
     public bool Emptied;

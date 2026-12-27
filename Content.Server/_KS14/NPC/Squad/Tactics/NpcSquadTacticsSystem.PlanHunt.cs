@@ -58,7 +58,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (!foundRoom && _npcChargeSiteSystem.TryPrepareSealedRoom(group, hunt, targetUid, Transform(targetUid).Coordinates))
             return;
 
-        if (_npcChargeSiteSystem.IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(group, hunt)))
+        if (_npcChargeSiteSystem.IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: _npcHuntSearchSystem.IsBelievedInAnyLocker(group, hunt)))
             SealIn(hunt, walkerUid);
     }
 }

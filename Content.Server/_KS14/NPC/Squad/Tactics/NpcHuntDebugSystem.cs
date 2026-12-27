@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Debug;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Shared._KS14.NPC;
 using Content.Server.Administration;
@@ -129,7 +130,7 @@ public sealed partial class NpcHuntDebugSystem : EntitySystem
             HuntElapsed = (float) (now - hunt.StartedAt).TotalSeconds,
             LostElapsed = (float) (now - hunt.LostAt).TotalSeconds,
             HuntTimeout = (float) settings.HuntTimeout.TotalSeconds,
-            Coverage = NpcSquadTacticsSystem.GetCoverage(hunt),
+            Coverage = NpcHuntSearchSystem.GetCoverage(hunt),
             RequiredCoverage = settings.SearchCoverage,
             LastKnown = GetNetCoordinates(Snapshot(hunt.LastKnownCoordinates)),
             Predicted = GetNetCoordinates(Snapshot(hunt.PredictedCoordinates)),
