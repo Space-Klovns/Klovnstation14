@@ -69,7 +69,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         // Nothing leads from there to here, through any door. Searching would send someone towards it to get nowhere, then
         //      have it stand there unable to plan a way, with nobody else doing anything at all.
-        if (TryPrepareSealedRoom(group, hunt, walkerUid, hunt.PredictedCoordinates))
+        if (_npcChargeSiteSystem.TryPrepareSealedRoom(group, hunt, walkerUid, hunt.PredictedCoordinates))
         {
             hunt.Entrances.Clear();
             ExhaustShutOut(group, group.LeaderUid, hunt);
@@ -77,7 +77,7 @@ public sealed partial class NpcSquadTacticsSystem
         }
 
         // Or it is they who are walled in, and every spot to search is somewhere they would only walk into a wall trying to get to.
-        if (IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(group, hunt)))
+        if (_npcChargeSiteSystem.IsSealedIn(group, walkerUid, hunt.PredictedCoordinates, besideCounts: IsBelievedInAnyLocker(group, hunt)))
         {
             SealIn(hunt, walkerUid);
             ExhaustShutOut(group, group.LeaderUid, hunt);

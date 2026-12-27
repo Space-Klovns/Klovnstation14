@@ -83,6 +83,15 @@ public sealed partial class NpcDoorSystem : EntitySystem
     private static readonly ProtoId<ToolQualityPrototype> PryingQuality = "Prying";
 
     /// <summary>
+    ///     Whether <paramref name="doorUid"/> is a firelock shut against vacuum or fire: going through that is not the way to
+    ///         get at anyone.
+    /// </summary>
+    public bool HoldsBackDanger(EntityUid doorUid)
+    {
+        return _firelockQuery.TryComp(doorUid, out var firelockComponent) && firelockComponent.IsLocked;
+    }
+
+    /// <summary>
     ///     How long a breach steering starts (<see cref="TryBreachBlockingDoor"/>) is given before it is given up on.
     /// </summary>
     public static readonly TimeSpan DefaultBreachTimeout = TimeSpan.FromSeconds(10);

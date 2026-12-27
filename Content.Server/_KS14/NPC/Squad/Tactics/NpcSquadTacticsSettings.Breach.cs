@@ -33,7 +33,7 @@ public sealed partial class NpcSquadTacticsSettings
     public bool PlanChargeBarrier = true;
 
     /// <summary>
-    ///     Whether a wall to blow is chosen by how good a way in it makes (<c>NpcSquadTacticsSystem.BreachScore.cs</c>) rather
+    ///     Whether a wall to blow is chosen by how good a way in it makes (<c>NpcChargeSiteSystem.BreachScore.cs</c>) rather
     ///         than by which is the shortest walk: the hole nearest where the hostile is believed to be, not beside a way in
     ///         there already is or a hole blown lately, with the spot the charge is set off from out of the hostiles' sight.
     ///         For squads that are there to breach; everyone else walks to the nearest wall.

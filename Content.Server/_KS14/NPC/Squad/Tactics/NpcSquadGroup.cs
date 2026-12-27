@@ -5,7 +5,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///         what is true of them for the length of that update.
 /// </summary>
 /// <remarks>
-///     One instance is filled in again for every group on every update, so nothing may keep it, or either of its lists, past
+///     One instance is filled in again for every group on every update, so nothing may keep it, or anything it holds, past
 ///         the call it was handed to.
 /// </remarks>
 public sealed class NpcSquadGroup
@@ -50,6 +50,11 @@ public sealed class NpcSquadGroup
     public EntityUid SightTargetUid;
 
     /// <summary>
+    ///     Who is fighting what. Empty unless this group's fight was gathered.
+    /// </summary>
+    public readonly NpcSquadFightSnapshot Fight = new();
+
+    /// <summary>
     ///     Empties it of the last group, ready for the next one's <see cref="Members"/>.
     /// </summary>
     public void Clear()
@@ -58,6 +63,7 @@ public sealed class NpcSquadGroup
         Recovering.Clear();
         Sight = null;
         SightTargetUid = default;
+        Fight.Clear();
     }
 
     /// <summary>

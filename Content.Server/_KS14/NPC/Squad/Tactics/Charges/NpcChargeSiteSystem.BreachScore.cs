@@ -3,13 +3,13 @@ using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Charges;
 
 /// <summary>
 ///     Which wall makes the best way in, for squads that are there to breach (<see cref="NpcSquadTacticsSettings.BreachScoring"/>).
 ///         Everyone else takes the nearest walk, as <see cref="FindWallCandidates"/> sorts them.
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcChargeSiteSystem
 {
     /// <summary>
     ///     How far past the spot in front of a wall the charge is set off from, straight back, for the sight check: within
@@ -87,7 +87,7 @@ public sealed partial class NpcSquadTacticsSystem
                 var (_, _, wallTile, outsideTile) = _wallCandidates[index];
                 var back = outsideTile - wallTile;
                 var standOffTile = outsideTile + back * BreachStandOffSteps;
-                var standOff = _transformSystem.ToMapCoordinates(GetTileCoordinates(grid.Owner, standOffTile));
+                var standOff = _transformSystem.ToMapCoordinates(_npcGridSystem.GetTileCenter(grid.Owner, standOffTile));
 
                 foreach (var watcher in _breachWatchers)
                 {
@@ -189,7 +189,7 @@ public sealed partial class NpcSquadTacticsSystem
     /// <summary>
     ///     Keeps where a charge just went off on its grid's <see cref="NpcBreachMemoryComponent"/>, for every squad after.
     /// </summary>
-    private void RememberBreach(NpcChargeSite site, TimeSpan now)
+    public void RememberBreach(NpcChargeSite site, TimeSpan now)
     {
         var gridUid = _transformSystem.GetGrid(site.StandCoordinates);
         if (gridUid is not { } validGridUid || TerminatingOrDeleted(validGridUid))

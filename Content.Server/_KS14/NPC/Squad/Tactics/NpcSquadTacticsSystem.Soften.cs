@@ -129,7 +129,7 @@ public sealed partial class NpcSquadTacticsSystem
         };
 
         hunt.Soften = plan;
-        FindThrowers(group, plan, group.Settings, new NpcSofteningTarget(believedCoordinates, traits));
+        _npcSquadKitSystem.FindThrowers(group, plan, group.Settings, new NpcSofteningTarget(believedCoordinates, traits));
 
         if (PickSoftener(plan, group.Settings) is not { } action)
         {

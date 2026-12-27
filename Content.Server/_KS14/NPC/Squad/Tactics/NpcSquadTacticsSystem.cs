@@ -1,5 +1,4 @@
 using Content.Server._KS14.NPC.Components;
-using Content.Server._KS14.NPC.Hands;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Home;
 using Content.Server._KS14.NPC.Meters;
@@ -56,7 +55,6 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
     [Dependency] private NpcSquadOrderSystem _npcSquadOrderSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
-    [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
     [Dependency] private NpcHomeSystem _npcHomeSystem = default!;
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -184,7 +182,7 @@ public sealed partial class NpcSquadTacticsSystem : EntitySystem
 
         // Nobody in sight of it, but a flank is on and the front only ducked a moment ago: the flankers keep going, and the
         //      hunt waits. It goes by when the hostile was lost, so waiting costs it nothing.
-        if (KeepFlankWhileUnseen(group))
+        if (_npcSquadFlankSystem.KeepFlankWhileUnseen(group))
             return;
 
         EndFight(group);

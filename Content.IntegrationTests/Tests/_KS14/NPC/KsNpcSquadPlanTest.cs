@@ -7,6 +7,7 @@ using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server.Body.Systems;
 using Content.Shared._KS14.NPC;
@@ -1817,7 +1818,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             var jointComponent = entManager.GetComponent<Robust.Shared.Physics.JointComponent>(startUid);
             var joint = (Robust.Shared.Physics.Dynamics.Joints.DistanceJoint) jointComponent.GetJoints[linkComponent.StretchJointId!];
 
-            Assert.That(joint.MaxLength, Is.GreaterThan(NpcSquadTacticsSystem.MaxStandOff));
+            Assert.That(joint.MaxLength, Is.GreaterThan(NpcChargeSiteSystem.MaxStandOff));
 
             // What a planter's spot is held to, round corners as well, is how far it really reaches.
             Assert.That(entManager.System<Content.Server._KS14.NPC.Charges.NpcChargeSystem>().GetWireReach(startUid),
