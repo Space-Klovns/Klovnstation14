@@ -7,6 +7,7 @@ using Content.Server._KS14.Flood.Hive;
 using Content.Server.GameTicking;
 using Content.Server.RoundEnd;
 using Content.Server.Station.Systems;
+using Content.Shared.Chat;
 using Content.Shared.GameTicking;
 using Content.Shared.Maps;
 using Content.Shared.Mind;
@@ -17,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._KS14.Flood;
 
@@ -237,6 +239,9 @@ public sealed class KsFloodOutcomeTest : GameTest
     [TestCase(false)]
     public async Task OnlyAWarnedStationHearsTheAllClear(bool warned)
     {
+        // A reused client still has the chat of the tests before this one.
+        var earlier = 0;
+        await Client.WaitPost(() => earlier = ChatHistory().Count);
         await CreateStation(crew: 1);
         await Server.WaitPost(() =>
         {
@@ -251,10 +256,11 @@ public sealed class KsFloodOutcomeTest : GameTest
             announcement = Server.ResolveDependency<ILocalizationManager>().GetString(Outcome().AllClearAnnouncement);
         });
         await Client.WaitAssertion(() =>
-        {
-            var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
-            Assert.That(history.Count(row => row.Msg.Message.Contains(announcement)), Is.EqualTo(warned ? 1 : 0));
-        });
+            Assert.That(ChatHistory().Skip(earlier).Count(row => row.Msg.Message.Contains(announcement)), Is.EqualTo(warned ? 1 : 0)));
+        return;
+
+        List<(GameTick Tick, ChatMessage Msg)> ChatHistory()
+            => Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
     }
 
     [Test]
