@@ -4121,3 +4121,13 @@ Entries:
         behind the others instead of being left where they were.
   id: 342
   time: '2026-12-27T08:32:45.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: Climbing a ladder is animated.
+    - type: Add
+      message: Ore vents smoke while a wave is attacking.
+    - type: Tweak
+      message: Blood from your own shots shows on walls at once.
+  id: 343
+  time: '2026-12-27T10:05:08.0000000+00:00'
