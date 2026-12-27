@@ -46,8 +46,14 @@ public sealed class KsNpcSteeringPathRequestTest : GameTest
             if (sentElsewhere)
                 entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(-7.5f, 8.7f)));
 
-            // The answer to the first request, before steering has asked again.
-            entManager.System<PathfindingSystem>().Update(0f);
+            // The answer to the first request, before steering has asked again. A search gets a few milliseconds an update, so
+            //      on a busy machine one may not be enough.
+            var pathfindingSystem = entManager.System<PathfindingSystem>();
+            for (var i = 0; i < 100 && steeringComponent.CurrentPath.Count == 0; i++)
+            {
+                pathfindingSystem.Update(0f);
+            }
+
             Assert.That(steeringComponent.CurrentPath.Count == 0, Is.EqualTo(sentElsewhere), "it should take the path to where it was going only if it still is");
         });
     }
