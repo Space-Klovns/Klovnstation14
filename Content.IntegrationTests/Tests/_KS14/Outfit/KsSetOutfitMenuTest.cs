@@ -51,6 +51,14 @@ public sealed class KsSetOutfitMenuTest : GameTest
   - KsOutfitMenuTestTie
 
 - type: startingGear
+  id: KsOutfitMenuTestFullHandsGear
+  inhand:
+  - KsOutfitMenuTestTrinket
+  - KsOutfitMenuTestTrinket
+  ksAccessories:
+  - KsOutfitMenuTestTie
+
+- type: startingGear
   id: KsOutfitMenuTestGear
   storage:
     back:
@@ -61,6 +69,7 @@ public sealed class KsSetOutfitMenuTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
     private const string Gear = "KsOutfitMenuTestGear";
     private const string TieGear = "KsOutfitMenuTestTieGear";
+    private const string FullHandsGear = "KsOutfitMenuTestFullHandsGear";
     private const string TrinketName = "outfit menu trinket";
     private const string TieName = "outfit menu tie";
 
@@ -130,6 +139,7 @@ public sealed class KsSetOutfitMenuTest : GameTest
     [TestCase("ru-RU", Gear, "ks-outfit-unplaced", TrinketName, 2)]
     [TestCase("en-US", TieGear, "ks-outfit-unattached", TieName, 1)]
     [TestCase("ru-RU", TieGear, "ks-outfit-unattached", TieName, 1)]
+    [TestCase("en-US", FullHandsGear, "ks-outfit-unplaced", TieName, 1)]
     public async Task AdminIsToldInTheirLanguageWhatDidNotGoOn(string culture, string gear, string message, string itemName, int count)
     {
         var testMap = await Pair.CreateTestMap();

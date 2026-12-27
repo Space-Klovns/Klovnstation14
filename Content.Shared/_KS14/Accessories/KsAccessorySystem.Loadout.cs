@@ -41,7 +41,8 @@ public sealed partial class KsAccessorySystem
                 continue;
 
             _handsSystem.PickupOrDrop(entity, accessory);
-            args.KsPlacement?.Unattached.Add(accessory);
+            if (args.KsPlacement is { } placement)
+                (_handsSystem.IsHolding(entity.Owner, accessory) ? placement.Unattached : placement.Unplaced).Add(accessory);
         }
     }
 }

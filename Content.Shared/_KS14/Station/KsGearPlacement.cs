@@ -18,8 +18,7 @@ public sealed class KsGearPlacement
     public readonly List<EntityUid> Unplaced = new();
 
     /// <summary>
-    ///     Accessories with no jumpsuit to go on, or none that takes them. They are in the mob's hands, or at its feet if
-    ///         those are full.
+    ///     Accessories with no jumpsuit to go on, or none that takes them, that went into the mob's hands instead.
     /// </summary>
     public readonly List<EntityUid> Unattached = new();
 
