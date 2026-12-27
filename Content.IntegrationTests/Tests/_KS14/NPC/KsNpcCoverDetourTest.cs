@@ -72,7 +72,8 @@ public sealed class KsNpcCoverDetourTest : GameTest
     maxDetourExtraDistance: 60 # further than any way round here: what stops it is the limit on the move
     blockedForgetAfter: 300s
 
-# To the nearest spot, by the walk to it, out of the threat's sight, and to wait there.
+# To the nearest spot, by the walk to it, out of the threat's sight, and to wait there. Not beside anything, so not in the
+# doorway itself: bolted, that is no spot at all, however long a way round it may go.
 - type: htnCompound
   id: KsCoverDetourTestRoot
   branches:
@@ -93,6 +94,7 @@ public sealed class KsNpcCoverDetourTest : GameTest
         losReferenceCoordinatesKey: KsCoverDetourTestThreat
         losRadius: 40
         losCurve: !type:InverseBoolCurve
+        wallCurve: !type:InverseBoolCurve
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
         targetKey: KsCoverDetourTestSpotCoordinates
@@ -289,7 +291,7 @@ public sealed class KsNpcCoverDetourTest : GameTest
     public async Task TestPicksCoverItCanGetToOnceTheDoorIsShut(DoorTrouble trouble, int? gapY)
     {
         // Out of the threat's sight: all of the far side of the wall but what it sees through a gap, and below the pillars.
-        var scene = await SetUp(trouble, gapY, startX: -1, pillars: [new Vector2i(-10, 4), new Vector2i(-9, 4), new Vector2i(-8, 4)]);
+        var scene = await SetUp(trouble, gapY, startX: -2, pillars: [new Vector2i(-10, 4), new Vector2i(-9, 4), new Vector2i(-8, 4)]);
 
         await Pair.Server.WaitPost(() =>
         {
