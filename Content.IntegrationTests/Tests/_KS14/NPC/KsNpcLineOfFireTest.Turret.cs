@@ -40,6 +40,40 @@ public sealed partial class KsNpcLineOfFireTest
     proto: KsLineOfFireTestFlyingCartridge
     capacity: 100
 
+# Solid to the pathfinder, as a mob is: one with no body is pathed onto a turret.
+- type: entity
+  parent: KsLineOfFireTestWalker
+  id: KsLineOfFireTestSolidWalker
+  components:
+  - type: Physics
+    bodyType: KinematicController
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeCircle
+          radius: 0.35
+        density: 185
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+
+# Shot over and walked round. With the straight walk at a target clear, steering asks for no path.
+- type: entity
+  id: KsLineOfFireTestTurretTable
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape: !type:PhysShapeAabb
+          bounds: -0.45,-0.45,0.45,0.45
+        layer:
+        - TableLayer
+
 # Walk to a shot at a target it has been given, and shoot. A turret is no mob, so no query picks it. The move is not left
 #   to run in the background, where the range is only looked at once.
 - type: htnCompound
@@ -101,6 +135,7 @@ public sealed partial class KsNpcLineOfFireTest
             gridUid = MakeGrid(entManager, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(-7, -3), new Vector2i(5, 3)).Owner;
             GiveGravity(entManager, gridUid);
             turretUid = SpawnAt(entManager, Turret, gridUid, 4, 0);
+            SpawnAt(entManager, "KsLineOfFireTestTurretTable", gridUid, 1, 0);
         });
 
         await WaitForNavmeshSettled(Pair, gridUid);
@@ -109,7 +144,7 @@ public sealed partial class KsNpcLineOfFireTest
 
         await server.WaitPost(() =>
         {
-            npcUid = SpawnAt(entManager, "KsLineOfFireTestWalker", gridUid, -6, 0);
+            npcUid = SpawnAt(entManager, "KsLineOfFireTestSolidWalker", gridUid, -6, 0);
             handsSystem.AddHand(npcUid, "right", HandLocation.Right);
             gunUid = SpawnAt(entManager, "KsLineOfFireTestFlyingRifle", gridUid, -6, 0);
             Assert.That(handsSystem.TryPickup(npcUid, gunUid, "right"), "the test needs it holding the gun");
