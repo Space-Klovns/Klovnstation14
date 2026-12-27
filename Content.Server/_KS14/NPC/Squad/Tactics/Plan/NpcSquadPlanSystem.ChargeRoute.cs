@@ -1,15 +1,13 @@
 using Content.Server._KS14.NPC.Squad.Tactics.Charges;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
-using Content.Server._KS14.NPC.Squad.Tactics.Plan;
-using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.NPC.Utility;
 using Content.Server.NPC.Components;
 using Content.Shared._KS14.NPC;
 using Content.Shared.DoAfter;
-using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map;
 
-namespace Content.Server._KS14.NPC.Squad.Tactics;
+namespace Content.Server._KS14.NPC.Squad.Tactics.Plan;
 
 /// <summary>
 ///     The way to a charge, and who is where along it. One walk out from the spot in front of the charge
@@ -21,15 +19,19 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///             for it to get past where there is no room to. Once it is past the edge of the blast, the rest stop there.</item>
 ///     </list>
 /// </summary>
-public sealed partial class NpcSquadTacticsSystem
+public sealed partial class NpcSquadPlanSystem
 {
+    [Dependency] private NpcSquadCoverSystem _npcSquadCoverSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+
     [Dependency] private EntityQuery<ActiveDoAfterComponent> _activeDoAfterQuery = default!;
     [Dependency] private EntityQuery<NPCSteeringComponent> _steeringQuery = default!;
+    [Dependency] private EntityQuery<NpcOrderComponent> _orderQuery = default!;
 
     /// <summary>
     ///     How far out, in steps, the way to a charge is worked out. Past that, nobody is ahead of or behind anyone.
     /// </summary>
-    private const int ChargeRouteSteps = 64;
+    public const int ChargeRouteSteps = 64;
 
     /// <summary>
     ///     How often the way to a charge is worked out again, for doors and walls that have come or gone.
@@ -66,6 +68,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         after it again. Not every step: each is a new order, and a new path.
     /// </summary>
     private const float TrailRange = 2f;
+
     private const float TrailSlack = 2f;
 
     /// <summary>
@@ -310,7 +313,7 @@ public sealed partial class NpcSquadTacticsSystem
 
         if (_planterRoute.Contains(memberTile) && TryGetAsideTile(group, charge, memberTile, memberSteps, out var asideTile))
         {
-            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, GetTileCoordinates(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, group.Now);
+            _npcSquadOrderSystem.SetOrder(memberUid, group.IssuerUid, NpcOrderKind.Stage, _npcGridSystem.GetTileCenter(charge.RouteGridUid, asideTile), site.LocalFacing, AsideOrderRange, null, group.Now);
             return;
         }
 
@@ -405,7 +408,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (!onTheWay.Found)
             return false;
 
-        coordinates = GetTileCoordinates(grid.Owner, onTheWay.Value);
+        coordinates = _npcGridSystem.GetTileCenter(grid.Owner, onTheWay.Value);
         steps = charge.RouteSteps[onTheWay.Value];
         return true;
     }

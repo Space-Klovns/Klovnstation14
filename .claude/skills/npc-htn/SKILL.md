@@ -75,7 +75,7 @@ one end of a chain, check the other end. An arrow means "is read by" or "calls".
   - `NpcSquadKitSystem` reads the traits when choosing what to soften a room with (`FindThrowers`, in
     `NpcSquadKitSystem.Throws.cs`).
   - A new trait needs both ends: work it out in `GetTraits`, read it in the softener choice.
-- **Squad plans over combat.** Push and flank (`NpcSquadPushSystem`, `NpcSquadFlankSystem`), and the squad plan's steps (`Plan.cs`), give orders inside
+- **Squad plans over combat.** Push and flank (`NpcSquadPushSystem`, `NpcSquadFlankSystem`), and the squad plan's steps (`NpcSquadPlanSystem`), give orders inside
   `using (GivePlanOrders())`, which marks them `OverCombat`. Only the `squad_plan.yml` root branch, above Ranged and
   Melee, carries those out. Ordinary orders sit below combat, so the same order given outside that block never beats a
   fight.
@@ -555,16 +555,16 @@ Nor does visible mean reachable. Glass, a railing or a field hides nothing and s
 
 A hostile the squad can see and nobody can hit is a fight, so hunts stay out of it (unless it is seen in the very room the
 hunt is getting into: see Line of fire), and no member can do anything about it alone: each walks up to the door and stops. `tactics.planning` has a squad make a plan for that. It lives in
-`NpcSquadTacticsSystem.Plan.cs` and runs before the fight check in `UpdateGroup`.
+`NpcSquadPlanSystem` (`Tactics/Plan/`), which `NpcSquadTacticsSystem.UpdateGroup` calls before its fight check.
 
 - **`NpcSquadGoap` only picks an order of steps.** It is pure: facts in, costs in, steps out. To add an action, add a row to
-  `Actions` with what it needs and adds, a cost, and a case in `RunPlanSteps`. Facts live in `NpcSquadFact`.
+  `Actions` with what it needs and adds, a cost, and a case in `RunStep`. Facts live in `NpcSquadFact`.
 - **Carrying it out is the hunt's code.** A plan keeps an `NpcHunt` of its own, never on `NpcHuntComponent`, and drives
-  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time, with no leader and no target so that `Exhaust` touches
+  `UpdateStage`, `UpdateBreach` and `UpdateEntry` a step at a time (`NpcSquadTacticsSystem.PlanHunt.cs`), with no leader and no target so that `Exhaust` touches
   nothing.
 - **Plan orders come before combat.** `NpcOrder.OverCombat` is set on every order given during a step, and one root branch
   above combat picks those up. Orders below combat would never beat a running gun plan. So a plan has to end the moment
-  anyone has a shot: `LookForShot` runs first on every update, and combat replans once the order goes.
+  anyone has a shot: `NpcSquadSightSystem.LookForShot` runs first on every update, and combat replans once the order goes.
 - **No plan while a way is free.** It asks for a path first, and a member walks a free one by itself.
 - **Make the choice depend on the situation, or it needs no planner.** A new action earns its place if its cost comes from
   what the squad can see: `Enter` costs more on an armed hostile (`planRushRisk`), which is the only reason a flashbang

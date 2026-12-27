@@ -1,6 +1,8 @@
+using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server._KS14.NPC.Suppression;
+using Content.Server.Weapons.Ranged.Systems;
 using Content.Shared._KS14.NPC;
 
 namespace Content.Server._KS14.NPC.Squad.Tactics;
@@ -13,6 +15,8 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
+    [Dependency] private GunSystem _gunSystem = default!;
+    [Dependency] private NpcLineOfFireSystem _npcLineOfFireSystem = default!;
     [Dependency] private NpcSuppressiveFireSystem _npcSuppressiveFireSystem = default!;
 
     /// <summary>
@@ -88,8 +92,8 @@ public sealed partial class NpcSquadTacticsSystem
 
     /// <summary>
     ///     Has a member that carries a charge that sticks to <paramref name="lockerUid"/> put it on, the rest get clear, and set it
-    ///         off, as for a door (<see cref="RunCharge"/>), with the search on hold until then. Once per locker, and never on a
-    ///         plan's own hunt, which has charge steps of its own and nothing that runs a blast on it.
+    ///         off, as for a door (<see cref="NpcSquadPlanSystem.RunCharge"/>), with the search on hold until then. Once
+    ///         per locker, and never on a plan's own hunt, which has charge steps of its own and nothing that runs a blast on it.
     /// </summary>
     private bool TryStartLockerBlast(NpcSquadGroup group, NpcHunt hunt, EntityUid lockerUid)
     {
@@ -146,7 +150,7 @@ public sealed partial class NpcSquadTacticsSystem
     {
         if (hunt.Blast is { } blast)
         {
-            ReleaseCharge(blast);
+            _npcSquadPlanSystem.ReleaseCharge(blast);
 
             // The time it took is not the search's: neither the hunt's, nor that of anyone given a spot to check or a tile to
             //      sweep before it, who would otherwise have run out of it and had that taken for searched.

@@ -40,7 +40,7 @@ public sealed class NpcSquadGroup
     public readonly List<EntityUid> Recovering = new();
 
     /// <summary>
-    ///     What <c>LookForShotOnce</c> found for this group, or null if it has not been asked yet in this update.
+    ///     What <see cref="NpcSquadSightSystem.LookForShotOnce"/> found for this group, or null if it has not been asked yet in this update.
     /// </summary>
     public NpcSquadSight? Sight;
 

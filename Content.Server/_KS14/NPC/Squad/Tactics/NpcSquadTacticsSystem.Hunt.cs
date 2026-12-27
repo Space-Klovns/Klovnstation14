@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Content.Server._KS14.NPC.Charges;
 using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
 using Content.Server._KS14.NPC.Utility;
@@ -16,6 +17,8 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 /// </summary>
 public sealed partial class NpcSquadTacticsSystem
 {
+    [Dependency] private NpcChargeSystem _npcChargeSystem = default!;
+
     /// <summary>
     ///     How close to a turn on its way round the room a member has to get before it is sent on to the next. A
     ///         little short of arriving, so it rounds the corner instead of stopping at it.
@@ -137,7 +140,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     A hunt in its watch has nothing to lose and ends on a sighting as ever, and so does one searching, or one whose
     ///         hostile is seen anywhere but in the room it is getting into: those are other fights.
     /// </remarks>
-    private bool KeepsHuntThroughSighting(NpcSquadGroup group, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
+    internal bool KeepsHuntThroughSighting(NpcSquadGroup group, [NotNullWhen(true)] out NpcHunt? hunt, out EntityUid seenUid)
     {
         hunt = null;
         seenUid = default;
@@ -146,7 +149,7 @@ public sealed partial class NpcSquadTacticsSystem
             huntComponent.Hunt is not { } current ||
             current.Phase is not (NpcHuntPhase.Stage or NpcHuntPhase.Breach or NpcHuntPhase.Blast or NpcHuntPhase.Soften or NpcHuntPhase.Entry) ||
             current.RoomTiles.Count == 0 ||
-            LookForShotOnce(group, out seenUid) != NpcSquadSight.Stuck ||
+            _npcSquadSightSystem.LookForShotOnce(group, out seenUid) != NpcSquadSight.Stuck ||
             !IsInHuntRoom(current, seenUid))
             return false;
 
@@ -176,7 +179,7 @@ public sealed partial class NpcSquadTacticsSystem
         if (_huntQuery.TryComp(group.IssuerUid, out var huntComponent))
         {
             if (huntComponent.Hunt?.Blast is { } blast)
-                ReleaseCharge(blast);
+                _npcSquadPlanSystem.ReleaseCharge(blast);
 
             RemComp<NpcHuntComponent>(group.IssuerUid);
 
@@ -338,7 +341,7 @@ public sealed partial class NpcSquadTacticsSystem
         };
     }
 
-    private void SetPhase(NpcHunt hunt, NpcHuntPhase phase, TimeSpan now)
+    internal static void SetPhase(NpcHunt hunt, NpcHuntPhase phase, TimeSpan now)
     {
         hunt.Phase = phase;
         hunt.PhaseStartedAt = now;
@@ -441,7 +444,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///         Nor is a way in that is a long way round next to another (<see cref="NpcSquadTacticsSettings.MaxDetour"/>).
     ///     </para>
     /// </summary>
-    private void AssignEntrances(NpcSquadGroup group, NpcHunt hunt)
+    internal void AssignEntrances(NpcSquadGroup group, NpcHunt hunt)
     {
         hunt.StagedMembers.Clear();
         hunt.Followers.Clear();
@@ -704,7 +707,7 @@ public sealed partial class NpcSquadTacticsSystem
         return memberIndex >= 0;
     }
 
-    private static bool IsEntranceUsed(NpcHunt hunt, int entranceIndex)
+    internal static bool IsEntranceUsed(NpcHunt hunt, int entranceIndex)
     {
         foreach (var staging in hunt.StagedMembers.Values)
         {
@@ -870,7 +873,7 @@ public sealed partial class NpcSquadTacticsSystem
         return TryAdvancePhase(hunt, done: allForced, busy: breaching, group.Settings.BreachTimeout, NpcHuntPhase.Entry, group.Now);
     }
 
-    private bool AnyDoorToForce(NpcHunt hunt)
+    internal bool AnyDoorToForce(NpcHunt hunt)
     {
         foreach (var staging in hunt.StagedMembers.Values)
         {
@@ -885,7 +888,7 @@ public sealed partial class NpcSquadTacticsSystem
     ///     The door <paramref name="staging"/>'s member has to force, if it leads its way in with a tool and the door is
     ///         still shut.
     /// </summary>
-    private EntityUid? GetDoorToForce(NpcHuntStaging staging, NpcHuntEntrance entrance)
+    internal EntityUid? GetDoorToForce(NpcHuntStaging staging, NpcHuntEntrance entrance)
     {
         if (!staging.IsLead ||
             staging.Method is NpcBreachMethod.None or NpcBreachMethod.Charge ||

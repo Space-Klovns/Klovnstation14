@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
@@ -8,13 +9,14 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Orders;
 
 /// <summary>
 ///     The orders NPCs are under (<see cref="NpcOrderComponent"/>): giving one, taking it back, and asking what it is.
-///         <see cref="NpcSquadTacticsSystem"/> decides who gets which; HTN reads them through <c>GetOrderOperator</c>
+///         <see cref="NpcSquadTacticsSystem"/> and the systems it calls decide who gets which; HTN reads them through <c>GetOrderOperator</c>
 ///         and friends.
 /// </summary>
 public sealed partial class NpcSquadOrderSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
+    [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -280,5 +282,28 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
         {
             _system.GivingPlanOrders = _wasOverCombat;
         }
+    }
+
+    /// <summary>
+    ///     Takes the members who are waiting for their meds to work out of <see cref="NpcSquadGroup.Members"/> and into
+    ///         <see cref="NpcSquadGroup.Recovering"/>, clearing the orders the group gave them. Returns how many.
+    /// </summary>
+    public int RemoveRecovering(NpcSquadGroup group)
+    {
+        var removed = 0;
+
+        for (var i = group.Members.Count - 1; i >= 0; i--)
+        {
+            var memberUid = group.Members[i];
+            if (!_npcRecoverySystem.IsRecovering(memberUid))
+                continue;
+
+            ClearOrder(memberUid, group.IssuerUid);
+            group.Recovering.Add(memberUid);
+            group.Members.RemoveAt(i);
+            removed++;
+        }
+
+        return removed;
     }
 }

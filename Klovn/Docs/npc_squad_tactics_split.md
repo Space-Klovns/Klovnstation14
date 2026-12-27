@@ -27,7 +27,11 @@ have to repeat the review.
     `FindCharges` and `IsStillGood` went to `NpcChargeSiteSystem` instead: they ask where a charge can go, and in the
     kit system they would have made the two depend on each other. `FindDoorCharge` and `FindWallCharge` are private
     there.
-- **Not done, described here:** M6b, M7 and M9, so steps 8 to 10 of the step order. Tracked in
+  - M6b: `Plan/NpcSquadPlanSystem` (lifecycle; `.Facts.cs`; `.Steps.cs`; `.Throws.cs`; `.Charge.cs`; `.ChargeRoute.cs`),
+    with `NpcSquadPlan`, `NpcSquadPlanComponent`, `NpcSquadGoap` and `NpcSquadCharge` moved to `Plan/`. Group sight went
+    to `NpcSquadSightSystem` rather than staying on the tactics system, as the plan and the hunt both ask it and it asks
+    neither. `RemoveRecovering` is on `NpcSquadOrderSystem`.
+- **Not done, described here:** M7 and M9, so steps 9 and 10 of the step order. Tracked in
   [#550](https://github.com/Space-Klovns/Klovnstation14/issues/550).
 
 What M2 left on purpose, for whoever does the next moves:
@@ -56,10 +60,24 @@ What M5 left on purpose:
 What M6a left on purpose:
 
 - The plan still picks a throw's target (`GetSofteningTarget`, which asks the hunt's beliefs), so its own
-  `FindThrowers(group, plan, settings)` stays on the tactics system and hands the target to the kit system.
-- `GetSofteningCosts` and `PutSquadOnInternals` stay in `NpcSquadTacticsSystem.Smoke.cs` for M6b: a plan's cost and
-  step, not what anyone carries.
+  `FindThrowers(group, plan, settings)` is on the plan system and hands the target to the kit system.
+- `GetSofteningCosts` and `PutSquadOnInternals` are the plan system's: a plan's cost and step, not what anyone carries.
 - `AnyCarrierHuntsWithCharges` and `CountChargeCarriers` stay with the blast and the plan that ask them.
+
+What M6b left on purpose:
+
+- The hunt and the plan call each other. The plan asks the hunt for:
+  - its own hunt and the phases of it (`StartPlanHunt`, `RunPlanPhase`, `SetPhase`);
+  - the ways in (`AssignEntrances`, `IsEntranceUsed`, `AnyDoorToForce`, `GetDoorToForce`, `TryOrderAtEntrance`);
+  - what a hunt believes (`GetBelievedSofteningTarget`, `KeepsHuntThroughSighting`).
+- The hunt asks the plan to carry out a blast or a throw (`RunCharge`, `RunThrow`, `ReleaseCharge`), and for what a throw
+  goes by (`GetWayInFacts`, `GetSofteningCosts`). `UpdatePlan` and `DropPlan` are the tick's.
+- The way out of the cycle, once M7 has moved the ways in to a system of their own: the charge and throw runners in
+  systems that both sides call. They only call back into the plan's lifecycle to fail a step, always just before
+  returning, so they could return that instead; `FinishCharge` also hands out the ways in again.
+- `NpcSquadTacticsSystem.PlanHunt.cs` (what a plan runs of a hunt) and `.Blast.cs` (a hunt's own charge) are the hunt's,
+  and go with it in M7.
+- `UpdatePlanProbe`, `RunThrow` and `GiveOrdersWhileClearing` are still over 60 lines; they were moved whole.
 
 Line numbers below are those of the review, taken before the first part was done. Find things by method name.
 
@@ -86,10 +104,10 @@ set) are the channel between the partials. No partial can be read or moved alone
 | --- | --- | --- |
 | Tick, squad/loner enumeration, priority ladder | `.cs` `Update`, `UpdateNow`, `UpdateGroup` (110-271) | system fields `_members`, `_recovering`, `_groupSight` |
 | Order book (public API for HTN and tests) | `.cs` 355-605 | `NpcOrderComponent.Order`; system `_lastOrderId`, `_givingPlanOrders` (declared Plan.cs 108) |
-| Group sight / withdraw check | Plan.cs 132-302 | `_groupSight`, `_groupSightTargetUid`, `_combatContacts` |
-| Plan state machine (grace, probe, run, cooldown) | Plan.cs 132-576, 1619-1721 | `NpcSquadPlanComponent.Plan` (`NpcSquadPlan`) |
-| Plan step runners | Plan.cs 581-1064, Charges.cs 1038-1323, ChargeRoute.cs | `NpcSquadPlan`, `NpcSquadCharge`, orders |
-| GOAP facts + costs | Plan.cs 1066-1265, Smoke.cs 74; table in `NpcSquadGoap` | `NpcSquadPlan.Facts/Steps` |
+| Group sight / withdraw check | `NpcSquadSightSystem` | `NpcSquadGroup.Sight`, `SightTargetUid`; its own scratch |
+| Plan state machine (grace, probe, run, cooldown) | `Plan/NpcSquadPlanSystem` | `NpcSquadPlanComponent.Plan` (`NpcSquadPlan`) |
+| Plan step runners | `Plan/NpcSquadPlanSystem` `.Steps.cs`, `.Throws.cs`, `.Charge.cs`, `.ChargeRoute.cs` | `NpcSquadPlan`, `NpcSquadCharge`, orders |
+| GOAP facts + costs | `Plan/NpcSquadPlanSystem.Facts.cs`; table in `Plan/NpcSquadGoap` | `NpcSquadPlan.Facts/Steps` |
 | Candidate finders (throwers, breakers, patients, reloaders) | `Plan/NpcSquadKitSystem` | `NpcSquadPlan` fields; its own scratch |
 | Charge site geometry | `Charges/NpcChargeSiteSystem` | its own scratch; `NpcBreachMemoryComponent` |
 | Fight snapshot | `NpcSquadFightSnapshot`, filled by Fight.cs `GatherFight` | `NpcSquadGroup.Fight` |
@@ -97,7 +115,7 @@ set) are the channel between the partials. No partial can be read or moved alone
 | Flank | `Fight/NpcSquadFlankSystem`, `Fight/NpcFlankRoutingSystem` | `NpcSquadFightComponent` Flank*, path tasks |
 | Hunt start/phases/staging/breach/entry | Hunt.cs | `NpcHuntComponent.Hunt` (`NpcHunt`), `NpcPendingDisturbanceComponent` |
 | Entrance assignment | Hunt.cs 448-722 | `NpcHunt.StagedMembers` |
-| Hunt blast / soften / lockers | Charges.cs 120-211, Soften.cs, Lockers.cs | `NpcHunt.Blast*`, `Soften*` (a nested `NpcSquadPlan`) |
+| Hunt blast / soften / lockers | Blast.cs, Soften.cs, Lockers.cs | `NpcHunt.Blast*`, `Soften*` (a nested `NpcSquadPlan`) |
 | Search, coverage, sweeps | Search.cs | `NpcHunt.SearchPoints/Sweeps`; scratch sets |
 | Regroup / walk home | Regroup.cs | orders only |
 | Debug frames | `NpcHuntDebugSystem`, `NpcSquadPlanDebugSystem` | own |
@@ -135,22 +153,12 @@ All moves keep every method synchronous and called from `NpcSquadTacticsSystem.U
 - **M5 Charge site geometry**: done, see Status.
 - **M6 Plan split** (L, two steps).
   - M6a: done, see Status.
-  - M6b `NpcSquadPlanSystem`: `UpdateSquadPlan` -> `Update(group)`, lifecycle (grace, probe, steps, replan, cooldown,
-    end/drop/remove), `TryMakePlan` + facts (`GetFacts`, `RefreshPlanCandidates`, `ReadFacts`, `GetWayInFacts`,
-    `AreExitsCovered`) + cost helpers, `RunStep` dispatch and the step runners (Plan.cs 581-1064, Charges.cs
-    1038-1323, ChargeRoute.cs). Group sight (`LookForShot*`, `ShouldWithdraw`) goes with it or stays on the tactics
-    system (used by `UpdateGroup` too) - prefer staying, exposed as `LookForShotOnce(group)`.
-  Breaks: hunts own plans (`NpcHunt.Blast`, `NpcHunt.Soften` are `NpcSquadPlan`s run by `RunCharge`/`RunThrow` from
-  Charges.cs `UpdateBlast` and Soften.cs `UpdateSoften`), and the plan calls hunt code (`AssignEntrances`,
-  `SetPhase`, `AnyDoorToForce`, `GetDoorToForce`). That is a cycle: hunt <-> plan. Mutual `[Dependency]` between
-  entity systems works, but a reader sees the cycle; acceptable for one step, flagged for a follow-up (not part of
-  this plan) that lifts the step runners into their own `NpcSquadStepSystem` used by both. `FailPlanStep` (Plan.cs
-  1058) not reviewed: check what it calls before choosing. Tests: Plan tests, KsNpcSquadBreachTest.
+  - M6b: done, see Status.
 - **M7 Hunt split** (M). `NpcHuntEntranceSystem`: Hunt.cs 448-722 (`AssignEntrances`, `EntranceCosts`,
   `BuildEntranceCosts`, `PickEntrances`, `FindDetours`, `GetEntryMethod`, `NpcEntryMethod`, `TryPickEntrance`,
   `IsEntranceUsed`). `NpcHuntSearchSystem`: Search.cs whole (and Lockers.cs `TryOrderLockerBreak`,
   `IsWorthShootingOpen`, `IsBelievedIn*`, `CanAnyoneOpen`). What remains as `NpcHuntSystem`: start/end, phases,
-  stage/breach/entry, blast phase (Charges.cs 120-211), soften (Soften.cs), shut-out. Breaks: `NoteEmptied` public
+  stage/breach/entry, blast phase (Blast.cs), soften (Soften.cs), shut-out. Breaks: `NoteEmptied` public
   (Search.cs 316) moves; `GetCoverage` internal static read by debug. `_freeMembers` (Hunt.cs 64) scratch: find its
   readers first. Tests: Hunt tests.
 - **M8 Settings file split** (S). `NpcSquadTacticsSettings` into partial files by region (`.Hunt.cs`, `.Search.cs`,
@@ -163,8 +171,8 @@ Checked after writing the moves:
 - `_freeMembers` (Hunt.cs 64) is scratch shared by `PickEntrances`/`TryPickEntrance` (Hunt.cs 561-690) and
   `AssignSearchPoints`/`UpdateSweeps` (Search.cs 641-701); each clears it before use, so under M7 each new system
   gets its own list. Safe.
-- `FailPlanStep` (Plan.cs 1058-1064) bans the action and calls `TryMakePlan`/`FailPlan`: step runners depend on the
-  plan lifecycle, which is why M6b keeps runners in `NpcSquadPlanSystem` rather than a separate step system.
+- `FailPlanStep` bans the action and calls `TryMakePlan`/`FailPlan`: step runners depend on the plan lifecycle, which is
+  why M6b keeps runners in `NpcSquadPlanSystem` rather than a separate step system.
 
 ### Stays in code, and why
 
@@ -198,11 +206,12 @@ existing bools: they gate more than the plan (hunt blasts, softening).
 
 Folder `Content.Server/_KS14/NPC/Squad/Tactics/` keeps the data types; new subfolders by feature:
 
-- `NpcSquadTacticsSystem.cs` - tick, squad/loner enumeration, `UpdateGroup` ladder, group sight, regroup
+- `NpcSquadTacticsSystem.cs` - tick, squad/loner enumeration, `UpdateGroup` ladder, regroup
   (Regroup.cs merged or kept), facade for tests (`UpdatesPaused`, `UpdateNow`, `GetHunt`, `NoteDisturbance`,
   `NoteBlast`), `UpdateFight`/`EndFight`/`IsGrenadeAbout`. Target < 500 lines.
 - `NpcSquadGroup.cs` - per-update context: issuer, leader, settings, now, members, recovering, sight cache, fight
   snapshot.
+- `NpcSquadSightSystem.cs` - whether anyone has a shot, or is too hurt to fight on; which hostiles are out of it.
 - `NpcSquadFightSnapshot.cs` - who is fighting what this update, with armed/shot-mask lookups.
 - `NpcSquadTacticsSettings*.cs` - tuning, split by region (+ D1-D3 fields).
 - `Orders/NpcSquadOrderSystem.cs` - order book; `NpcOrder.cs`, `NpcOrderComponent.cs` move here.
@@ -211,8 +220,8 @@ Folder `Content.Server/_KS14/NPC/Squad/Tactics/` keeps the data types; new subfo
 - `Fight/NpcFlankRoutingSystem.cs` - the tiles a way round keeps off, and what each way found costs.
 - `Fight/NpcStandSpotSystem.cs` - stand-spot geometry shared by push and flank.
 - `Fight/NpcSquadFightComponent.cs` - unchanged data, `[Access]` to the tactics, push and flank systems.
-- `Plan/NpcSquadPlanSystem.cs` - plan lifecycle and GOAP; `Plan/NpcSquadPlanSystem.Steps.cs` and
-  `.Charge.cs`/`.ChargeRoute.cs` - step runners (a partial here splits one responsibility, "carry out the plan", for
+- `Plan/NpcSquadPlanSystem.cs` - plan lifecycle; `.Facts.cs` - facts and costs for the GOAP; `.Steps.cs`, `.Throws.cs`,
+  `.Charge.cs` and `.ChargeRoute.cs` - step runners (a partial here splits one responsibility, "carry out the plan", for
   reading only). `NpcSquadPlan.cs`, `NpcSquadPlanComponent.cs`, `NpcSquadGoap.cs`, `NpcSquadCharge.cs` move here.
 - `Plan/NpcSquadKitSystem.cs` (+ `.Throws.cs`) - who carries throwables, charges, meds, ammo, and where a throw lands.
 - `Charges/NpcChargeSiteSystem.cs` (+ `.Rooms.cs`, `.Walls.cs`, `.BreachScore.cs`) - where a charge can go: sealed rooms, walls, barriers,
