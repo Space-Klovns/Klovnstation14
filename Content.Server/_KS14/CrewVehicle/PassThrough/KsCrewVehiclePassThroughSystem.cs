@@ -361,7 +361,7 @@ public sealed partial class KsCrewVehiclePassThroughSystem : KsSharedCrewVehicle
         _gunSystem.ShootProjectile(copyUid, direction, Vector2.Zero, originalComponent.Weapon, user: null, speed: speed);
         copyComponent.Shooter = originalComponent.Shooter;
         copyComponent.KsReflector = originalComponent.KsReflector;
-        copyComponent.KsReflectedGun = originalComponent.KsReflectedGun;
+        copyComponent.KsReflectedGun = TerminatingOrDeleted(originalComponent.KsReflectedGun) ? null : originalComponent.KsReflectedGun;
         Dirty(copyUid, copyComponent);
 
         var ev = new KsProjectileCarriedEvent(originalUid, copyUid);
