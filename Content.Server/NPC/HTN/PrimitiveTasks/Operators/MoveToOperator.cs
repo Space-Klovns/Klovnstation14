@@ -88,6 +88,16 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
     [DataField]
     public bool WeAreAtTargetCoordsAfterSuccessfullyPlanning = true;
 
+    // KS14
+    /// <summary>
+    ///     How many tiles further than the path it was planned with it may walk, when that turns out not to be the way: a
+    ///         door on it does not open, say. With only longer ways left the move fails. For a spot that is only good for
+    ///         being near, cover say: there may be a better one than a run across the station gets it to. No limit without
+    ///         it, or with no path planned.
+    /// </summary>
+    [DataField]
+    public float? KsMaxExtraWalk;
+
     private const string MovementCancelToken = "MovementCancelToken";
 
     public override void Initialize(IEntitySystemManager sysManager)
@@ -253,7 +263,7 @@ public sealed partial class MoveToOperator : HTNOperator, IHtnConditionalShutdow
                 _steering.PrunePath(uid, mapCoords, _ksPlanetWrap.Delta(mapCoords, _transform.ToMapCoordinates(targetCoordinates)) /* KS14: _transform.ToMapCoordinates(targetCoordinates).Position - mapCoords.Position */, result.Path);
             }
 
-            _steering.KsSetPlannedPath(comp, result.Path); // KS14: comp.CurrentPath = new Queue<PathPoly>(result.Path)
+            _steering.KsSetPlannedPath(comp, result.Path, KsMaxExtraWalk); // KS14: comp.CurrentPath = new Queue<PathPoly>(result.Path)
         }
 
         // KS14: ANK: Never means ConditionalShutdown will never run via the HTN task/plan lifecycle (that's

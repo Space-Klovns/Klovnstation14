@@ -175,6 +175,8 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
     {
         if (Resolve(uid, ref component, false))
         {
+            component.KsWalkLimit = null; // KS14: the last move's, even if this one is to the same spot
+
             if (component.Coordinates.Equals(coordinates))
                 return component;
 
@@ -555,11 +557,14 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
         var ourPos = _transform.GetMapCoordinates(uid, xform: xform);
 
         // KS14 start: going round doors it could force, a way round that needs another door forced, or is far longer,
-        //      is no way round: it forces the door instead, asking again for a path through it
-        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos))
+        //      is no way round: it forces the door instead, asking again for a path through it. With no door to go back to,
+        //      one longer than this move is worth is no way at all, and it is up to its plan to pick somewhere else
+        if (!_npcDoorSystem.IsDetourWorthTaking(uid, ourPos, result.Path, targetPos) ||
+            !KsTryTakeWithinLimit(steering, ourPos, result.Path, targetPos))
         {
             steering.CurrentPath.Clear();
-            _npcDoorSystem.GiveUpDetours(uid);
+            if (!_npcDoorSystem.GiveUpDetours(uid))
+                steering.Status = SteeringStatus.NoPath;
             return;
         }
         // KS14 end
