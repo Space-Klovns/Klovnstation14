@@ -92,7 +92,10 @@ public sealed partial class PickAccessibleComponentOperator : HTNOperator
                 return (false, null);
             }
 
-            var xform = _entManager.GetComponent<TransformComponent>(target);
+            // KS14 start: it may have been deleted while the path was being found
+            if (!_entManager.TryGetComponent<TransformComponent>(target, out var xform))
+                continue;
+            // KS14 end
 
             return (true, new Dictionary<string, object>()
             {

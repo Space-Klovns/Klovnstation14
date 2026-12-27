@@ -11,8 +11,8 @@ using Robust.Shared.Containers;
 namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 
 /// <summary>
-///     Opens the storage the entity at <see cref="TargetKey"/> - a gun it is walking to - lies in, unlocking it first if
-///         it is locked: a target not in a storage, or in one standing open, is left alone and the operator finishes. A
+///     Opens the storage the entity at <see cref="TargetKey"/> - any item it is walking to - lies in, unlocking it first
+///         if it is locked: a target not in a storage, or in one standing open, is left alone and the operator finishes. A
 ///         storage that will not open for it, though it set out believing it would (its access has changed since the
 ///         locker was built, say), is remembered as a no-go (<see cref="NpcStorageSystem"/>) and the operator fails, so
 ///         the plan is dropped and the next one picks something else. Out of reach, it fails without blaming the storage.

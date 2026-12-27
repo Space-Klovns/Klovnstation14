@@ -155,6 +155,17 @@ public sealed partial class PathfindingSystem
             {
                 return 0f;
             }
+
+            // KS14 start: a counter under its shutters: the doors, then the climb. See PathfindingSystem.Klovn.ClimbPastDoor.cs
+            if (isDoor && isClimb)
+            {
+                var climbCost = GetClimbPastDoorCost(flags, end.Data);
+                if (climbCost.Equals(0f))
+                    return 0f;
+
+                modifier += climbCost;
+            }
+            // KS14 end
         }
 
         return modifier; // KS14: modifier * OctileDistance(end, start) -> modifier, see GetTileCost

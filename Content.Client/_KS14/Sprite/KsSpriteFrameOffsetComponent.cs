@@ -7,7 +7,7 @@ namespace Content.Client._KS14.Sprite;
 ///         sprite's offset, and what <see cref="KsSpriteFrameOffsetApplySystem"/> added for this frame.
 /// </summary>
 /// <remarks>
-///     Removed once nothing contributes and nothing is applied.
+///     Removed once nothing contributes and nothing is applied. Scale contributions work the same way as offset ones.
 /// </remarks>
 [RegisterComponent, Access(typeof(KsSpriteFrameOffsetSystem), typeof(KsSpriteFrameOffsetApplySystem))]
 public sealed partial class KsSpriteFrameOffsetComponent : Component
@@ -31,6 +31,25 @@ public sealed partial class KsSpriteFrameOffsetComponent : Component
     /// </summary>
     [ViewVariables(VVAccess.ReadOnly)]
     public Vector2 AppliedSpriteOffset;
+
+    /// <summary>
+    ///     What each source multiplies the scale by.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Dictionary<KsSpriteFrameOffset, Vector2> ScaleContributions = new();
+
+    /// <summary>
+    ///     The sprite's scale from before <see cref="ScaleContributions"/> were multiplied in for this frame, put back
+    ///         as <see cref="Applied"/> is taken off. Null when none are.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Vector2? UnscaledScale;
+
+    /// <summary>
+    ///     The scale as multiplying them in left it; as <see cref="AppliedSpriteOffset"/>.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public Vector2 AppliedSpriteScale;
 }
 
 /// <summary>
@@ -53,4 +72,9 @@ public enum KsSpriteFrameOffset : byte
     ///     Someone carried across their carrier's shoulders, drawn raised (<c>KsFiremanCarryVisualsSystem</c>).
     /// </summary>
     Carried,
+
+    /// <summary>
+    ///     Something leaving or arriving somewhere (<c>KsSpriteTransitionSystem</c>).
+    /// </summary>
+    Transition,
 }

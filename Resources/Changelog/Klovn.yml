@@ -4073,3 +4073,70 @@ Entries:
         it.
   id: 337
   time: '2026-12-26T16:13:37.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Technicians in raids switch the generator back on before the relays it
+        feeds, instead of closing relays with no power behind them.
+    - type: Fix
+      message: >-
+        A technician that is done with one dark sector goes on to the next, and
+        goes back to its post when there is nothing left to repair.
+  id: 338
+  time: '2026-12-26T21:08:32.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer switch rapidly between their gun and their prying tool at
+        a door; they finish the pry.
+    - type: Fix
+      message: >-
+        Planks across a door can be hit and pried directly, by players and by
+        NPCs that smash their way through.
+  id: 339
+  time: '2026-12-27T01:40:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer keep stopping and starting over on their way to shoot at
+        a turret.
+  id: 340
+  time: '2026-12-27T03:49:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs no longer press against a shut door they meant to stand in, or keep
+        picking a spot behind a door that won't open for them.
+  id: 341
+  time: '2026-12-27T07:19:04.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives far from the room their squad is about to storm now come up
+        behind the others instead of being left where they were.
+  id: 342
+  time: '2026-12-27T08:32:45.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: Climbing a ladder is animated.
+    - type: Add
+      message: Ore vents smoke while a wave is attacking.
+    - type: Tweak
+      message: Blood from your own shots shows on walls at once.
+  id: 343
+  time: '2026-12-27T10:05:08.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Operatives no longer call out the same enemy over and over when they
+        can't get to it, and take cover from one they can neither shoot nor
+        reach.
+  id: 344
+  time: '2026-12-27T12:52:52.0000000+00:00'

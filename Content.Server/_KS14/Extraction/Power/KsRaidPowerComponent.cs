@@ -13,6 +13,13 @@ public sealed partial class KsRaidPowerComponent : Component
     public EntityUid? Generator;
 
     /// <summary>
+    ///     <see cref="KsRaidPowerSystem.TrySwitchPower"/> switched the plant off, and the generator's switch has not moved
+    ///         since: nothing on the map is to undo that (the repair crew is not sent).
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public bool CutRemotely;
+
+    /// <summary>
     ///     The bus source: the map's bus is live while this is powered.
     /// </summary>
     [ViewVariables]

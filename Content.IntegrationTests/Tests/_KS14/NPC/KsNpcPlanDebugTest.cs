@@ -3,6 +3,7 @@ using System.Linq;
 using Content.Client._KS14.NPC;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.LineOfFire;
+using Content.Server._KS14.NPC.Squad.Tactics.Debug;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server.NPC.Components;
 using Content.Shared.Hands.Components;

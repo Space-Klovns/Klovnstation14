@@ -19,11 +19,13 @@ public sealed partial class NPCJukeSystem
     /// </summary>
     /// <param name="localTargetDirection">Unit direction to the target, in the steering's (grid-relative) frame.</param>
     /// <param name="shotMask">What its gun's next shot would collide with.</param>
+    /// <param name="targetUid">What it shoots at: not in the way of itself, however solid.</param>
     private bool KsTryStrafe(NPCJukeComponent component,
         ref NPCSteeringEvent args,
         Vector2 localTargetDirection,
         MapCoordinates targetMapCoordinates,
-        CollisionGroup shotMask)
+        CollisionGroup shotMask,
+        EntityUid targetUid)
     {
         if (component.KsStrafeDuration is not { } duration || duration <= 0f)
             return false;
@@ -59,7 +61,7 @@ public sealed partial class NPCJukeSystem
                 continue;
 
             var stepWorldPosition = args.WorldPosition + toWorld.RotateVec(NPCSteeringSystem.Directions[i]);
-            if (!_npcLineOfFireSystem.IsClear(new MapCoordinates(stepWorldPosition, targetMapCoordinates.MapId), targetMapCoordinates, shotMask))
+            if (!_npcLineOfFireSystem.IsClear(new MapCoordinates(stepWorldPosition, targetMapCoordinates.MapId), targetMapCoordinates, shotMask, targetUid))
                 continue;
 
             args.Steering.Interest[i] = MathF.Max(args.Steering.Interest[i], result);

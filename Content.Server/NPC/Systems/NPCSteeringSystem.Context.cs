@@ -61,6 +61,7 @@ public sealed partial class NPCSteeringSystem
         }
         // Handle the case where the node is a climb, we can climb, and we are climbing.
         else if ((node.Data.Flags & PathfindingBreadcrumbFlag.Climb) != 0x0 &&
+            (node.Data.Flags & PathfindingBreadcrumbFlag.Door) == 0x0 && /* KS14: added, a door over it may still be shut: looked up below */
             (steering.Flags & PathFlags.Climbing) != 0x0 &&
             TryComp<ClimbingComponent>(uid, out var climbing) &&
             climbing.IsClimbing)
@@ -224,7 +225,10 @@ public sealed partial class NPCSteeringSystem
         // Need to be pretty close if it's just a node to make sure LOS for door bashes or the likes.
         bool arrived;
 
-        if (targetCoordinates.Equals(steering.Coordinates))
+        // KS14: added the second half. With something shut or solid on that tile, a door say, it is dealt with below, as on
+        //      any other: waiting to be in range of a spot in a shut doorway, it pressed against the door for good
+        if (targetCoordinates.Equals(steering.Coordinates) &&
+            (!steering.CurrentPath.TryPeek(out var lastNode) || IsFreeSpace(uid, steering, lastNode)))
         {
             // What's our tolerance for arrival.
             // If it's a pathfinding node it might be different to the destination.
@@ -234,7 +238,7 @@ public sealed partial class NPCSteeringSystem
         // This is to avoid popping it too early
         else if (steering.CurrentPath.TryPeek(out var node) && IsFreeSpace(uid, steering, node))
         {
-            arrived = node.Box.Contains(ourCoordinates.Position);
+            arrived = node.Box.Contains(ourCoordinates.Position) && !KsIsShortOfPlannedEnd(steering, direction.Length()) /* KS14: added */;
         }
         // Try getting into blocked range I guess?
         // TODO: Consider melee range or the likes.
@@ -431,7 +435,7 @@ public sealed partial class NPCSteeringSystem
             needsPath = steering.CurrentPath.Count > 0 && (steering.CurrentPath.Peek().Data.Flags & PathfindingBreadcrumbFlag.Invalid) != 0x0;
 
             // If the target has sufficiently moved.
-            var lastNode = GetCoordinates(steering.CurrentPath.Last());
+            var lastNode = steering.KsPlannedGoal ?? /* KS14: a planned path may end short of it on purpose; see KsSetPlannedPath */ GetCoordinates(steering.CurrentPath.Last());
 
             if (_ksPlanetWrap.TryDistance(lastNode, steering.Coordinates, out var lastDistance) /* KS14: lastNode.TryDistance(EntityManager, steering.Coordinates, out var lastDistance); a path that arrives within range across a wrapping planet's seam ends on the other side of it */ &&
                 lastDistance > steering.RepathRange)

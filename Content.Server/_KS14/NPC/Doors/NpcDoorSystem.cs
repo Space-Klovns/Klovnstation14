@@ -57,6 +57,7 @@ public sealed partial class NpcDoorSystem : EntitySystem
     [Dependency] private NpcHandsSystem _npcHandsSystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
+    [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private PryingSystem _pryingSystem = default!;
     [Dependency] private SharedChargesSystem _sharedChargesSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
@@ -80,6 +81,15 @@ public sealed partial class NpcDoorSystem : EntitySystem
     [Dependency] private EntityQuery<PryingComponent> _pryingQuery = default!;
 
     private static readonly ProtoId<ToolQualityPrototype> PryingQuality = "Prying";
+
+    /// <summary>
+    ///     Whether <paramref name="doorUid"/> is a firelock shut against vacuum or fire: going through that is not the way to
+    ///         get at anyone.
+    /// </summary>
+    public bool HoldsBackDanger(EntityUid doorUid)
+    {
+        return _firelockQuery.TryComp(doorUid, out var firelockComponent) && firelockComponent.IsLocked;
+    }
 
     /// <summary>
     ///     How long a breach steering starts (<see cref="TryBreachBlockingDoor"/>) is given before it is given up on.

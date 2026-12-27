@@ -47,7 +47,7 @@ public sealed partial class SpeakOperator : HTNOperator
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
     {
-        if (KsIsSilenced(blackboard)) // KS14: a voice set can leave some lines unsaid
+        if (KsIsSilenced(blackboard) || KsWasSaidThisSighting(blackboard)) // KS14: a voice set can leave some lines unsaid, and some are said once per sighting
             return base.Update(blackboard, frameTime);
 
         if (Cooldown != TimeSpan.Zero && CooldownID != string.Empty)
@@ -92,6 +92,7 @@ public sealed partial class SpeakOperator : HTNOperator
             hideLog: Hidden
         );
         KsPlayRecording(speaker, speechLocId); // KS14: the speaker's recorded clip of this line
+        KsNoteSaid(blackboard); // KS14
 
         return base.Update(blackboard, frameTime);
     }

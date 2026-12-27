@@ -100,14 +100,18 @@
     damage:
       types:
         Piercing: 8
-  - type: KsBane
-    whitelist:
-      components:
-      - KsMiningFauna
-    damage:
-      types:
-        Piercing: 50
-    targetName: ks-bane-target-mining-fauna
+  - type: KsBonusDamage # tgstation's /datum/component/bane
+    bonuses:
+    - whitelist:
+        components:
+        - KsMiningFauna
+      damage:
+        types:
+          Piercing: 50
+      targetName: ks-bonus-damage-target-mining-fauna
+  - type: KsExamineText
+    texts:
+    - text: ks-examine-text-bane-mining-fauna
   - type: KsLavaProof
   - type: StaticPrice
     price: 1500

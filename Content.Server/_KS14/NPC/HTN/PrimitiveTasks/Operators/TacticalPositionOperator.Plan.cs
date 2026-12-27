@@ -118,10 +118,13 @@ public sealed partial class TacticalPositionOperator
             _plan.LosRadius = MathF.Min(_plan.LosRadius, _npcPerceptionSystem.GetNoticeRange(owner, noticeTargetUid) - NoticeMargin);
         _plan.CoverOnly = CoverOnlyKey is not null && blackboard.TryGetValue<bool>(CoverOnlyKey, out var coverOnly, _entityManager) && coverOnly;
 
+        EntityCoordinates losReference = default;
         _plan.LosReference = LosReferenceCoordinatesKey is not null &&
-            blackboard.TryGetValue<EntityCoordinates>(LosReferenceCoordinatesKey, out var losReference, _entityManager)
+            blackboard.TryGetValue(LosReferenceCoordinatesKey, out losReference, _entityManager)
                 ? _transformSystem.ToMapCoordinates(losReference)
                 : null;
+
+        _plan.LosReferenceUid = losReference.EntityId;
 
         _plan.VisionRadius = blackboard.GetValueOrDefault<float>(blackboard.GetVisionRadiusKey(_entityManager), _entityManager);
         _plan.AvoidFireLanes = AvoidFireLanes && _npcSquadFireLaneSystem.Enabled;
