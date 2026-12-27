@@ -6,11 +6,12 @@ using Robust.Shared.Collections;
 namespace Content.Client._KS14.Sprite;
 
 /// <summary>
-///     Displaces or scales sprites for the frame only (<see cref="KsSpriteFrameOffsetComponent"/>): a mob raised on a
-///         table, a faller drawn where the z-level above would draw it, a climber shrinking into a hatch. The first half takes every displacement off the sprite's
-///         offset before each tick (<see cref="TakeOffAll"/>, from <c>KsEntryPoint</c>) and before the animation player
-///         writes the offset, so everything else only ever sees the offset without it.
-///         <see cref="KsSpriteFrameOffsetApplySystem"/> adds it again just before the frame is drawn.
+///     Displaces or scales sprites for the frame only (<see cref="KsSpriteFrameOffsetComponent"/>): a mob raised on
+///         a table, a faller drawn where the z-level above would draw it, a climber shrinking into a hatch. The first
+///         half takes every displacement off the sprite's offset before each tick (<see cref="TakeOffAll"/>, from
+///         <c>KsEntryPoint</c>) and before the animation player writes the offset, so everything else only ever sees
+///         the offset without it. <see cref="KsSpriteFrameOffsetApplySystem"/> adds it again just before the frame is
+///         drawn.
 /// </summary>
 /// <remarks>
 ///     <para>
