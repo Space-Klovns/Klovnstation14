@@ -1,6 +1,7 @@
 using Content.Server._KS14.Flood.Forms;
 using Content.Server.Chat.Systems;
 using Content.Server.GameTicking;
+using Content.Server.Mind;
 using Content.Server.RoundEnd;
 using Content.Server.Station.Systems;
 using Content.Shared._KS14.Flood.Biomass;
@@ -25,11 +26,14 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
     [Dependency] private ChatSystem _chatSystem = default!;
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private ISharedPlayerManager _playerManager = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private RoundEndSystem _roundEndSystem = default!;
     [Dependency] private StationSystem _stationSystem = default!;
+    [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
     [Dependency] private EntityQuery<KsFloodOutcomeComponent> _outcomeQuery = default!;
 
@@ -82,6 +86,7 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
     {
         if (!IsFloodLeft())
         {
+            entity.Comp.CrewGoneSince = null;
             CheckAllClear(entity);
             return;
         }
@@ -96,10 +101,16 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
         if (crew == 0 && entity.Comp.PeakCrew > 0 &&
             (entity.Comp.FromRule || !entity.Comp.TakeoverNeedsRule) && _hiveSystem.HasLivingForms())
         {
+            entity.Comp.CrewGoneSince ??= _gameTiming.CurTime;
+            if (_gameTiming.CurTime < entity.Comp.CrewGoneSince + entity.Comp.TakeoverDelay)
+                return;
+
             entity.Comp.TookOver = true;
             _roundEndSystem.EndRound();
             return;
         }
+
+        entity.Comp.CrewGoneSince = null;
 
         if (entity.Comp.PeakCrew < entity.Comp.MinimumCrew || entity.Comp.EvacuationCalled || _roundEndSystem.IsRoundEndRequested() || CountFightersAboard() <= crewAboard)
             return;
@@ -173,15 +184,15 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
         return false;
     }
 
-    // Everyone alive with a player in them, those in critical condition too, and how many of them are on a station.
+    // Everyone alive who is some player's, those in critical condition too, and how many of them are on a station.
     private (int Total, int Aboard) CountCrew()
     {
         var total = 0;
         var aboard = 0;
-        var query = AllEntityQuery<ActorComponent, HumanoidProfileComponent, MobStateComponent>();
-        while (query.MoveNext(out var uid, out _, out _, out var mobStateComponent))
+        var query = AllEntityQuery<HumanoidProfileComponent, MobStateComponent>();
+        while (query.MoveNext(out var uid, out _, out var mobStateComponent))
         {
-            if (_formQuery.HasComp(uid) || _mobStateSystem.IsDead(uid, mobStateComponent))
+            if (!IsPlayers(uid) || _formQuery.HasComp(uid) || _mobStateSystem.IsDead(uid, mobStateComponent))
                 continue;
 
             total++;
@@ -190,6 +201,18 @@ public sealed partial class KsFloodOutcomeSystem : EntitySystem
         }
 
         return (total, aboard);
+    }
+
+    // One whose player lost connection still counts, or a dropped connection could lose the round. One that went into
+    // cryosleep, which is a paused map, has left it, and one whose player is in something else is nobody.
+    private bool IsPlayers(EntityUid uid)
+    {
+        if (_actorQuery.HasComp(uid))
+            return true;
+
+        return !Paused(uid) && _mindSystem.TryGetMind(uid, out _, out var mindComponent) &&
+               mindComponent.UserId is { } userId &&
+               (!_playerManager.TryGetSessionById(userId, out var session) || session.AttachedEntity == null);
     }
 
     // Sacs and pods come by the dozen, and would call the shuttle by themselves.

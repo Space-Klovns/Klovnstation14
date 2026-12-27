@@ -66,7 +66,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
                 mapSurvived |= !TerminatingOrDeleted(mapUid);
 
             _pendingLostOverseerMaps.Clear();
-            if (mapSurvived && (_hiveSystem.TryGetHive(out _) || HasLivingForms()))
+            if (mapSurvived && (_hiveSystem.TryGetHive(out _) || _hiveSystem.HasLivingForms()))
                 LoseOverseer();
         }
 
@@ -236,18 +236,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             transmitterComponent.Channels.Add(ChorusChannel);
 
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-recovered"), entity, entity);
-    }
-
-    private bool HasLivingForms()
-    {
-        var query = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (query.MoveNext(out var uid, out _))
-        {
-            if (!TerminatingOrDeleted(uid) && _formSystem.IsLiving(uid))
-                return true;
-        }
-
-        return false;
     }
 
     private bool IsRecovering()

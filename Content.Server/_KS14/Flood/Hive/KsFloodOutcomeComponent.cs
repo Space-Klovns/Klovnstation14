@@ -53,6 +53,18 @@ public sealed partial class KsFloodOutcomeComponent : Component
     public bool EvacuationCalled;
 
     /// <summary>
+    /// How long there must be no crew alive before the round ends in a takeover.
+    /// </summary>
+    [DataField]
+    public TimeSpan TakeoverDelay = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// When the last of the crew was found gone. Null while there is any, or nothing to take the station over.
+    /// </summary>
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
+    public TimeSpan? CrewGoneSince;
+
+    /// <summary>
     /// Whether the round was ended because the Flood left no crew alive.
     /// </summary>
     [DataField]

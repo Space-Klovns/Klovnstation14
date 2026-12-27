@@ -132,7 +132,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         var query = EntityQueryEnumerator<KsFloodFormComponent>();
         while (query.MoveNext(out var uid, out _))
         {
-            if (_formSystem.IsLiving(uid))
+            if (!TerminatingOrDeleted(uid) && _formSystem.IsLiving(uid))
                 return true;
         }
 

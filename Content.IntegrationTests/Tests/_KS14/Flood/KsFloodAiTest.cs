@@ -22,6 +22,8 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Damage;
@@ -58,6 +60,7 @@ public sealed class KsFloodAiTest : GameTest
     internal const float OrderHoldSeconds = 10f;
 
     private const float OrdinaryConversionSeconds = 8f;
+    private const float DoorConversionSeconds = 6f;
     private const float ReinforcedConversionSeconds = 20f;
     private const int ReinforcedStage = 2;
 
@@ -222,6 +225,11 @@ public sealed class KsFloodAiTest : GameTest
       - Window
       replacement: KsFloodWindow
       duration: {OrdinaryConversionSeconds}
+    - whitelist:
+        components:
+        - Airlock
+      replacement: KsFloodDoor
+      duration: {DoorConversionSeconds}
   - type: HTN
     blackboard:
       NavPry: !type:Bool
@@ -320,6 +328,7 @@ public sealed class KsFloodAiTest : GameTest
     private static readonly EntProtoId LiveConstructor = "KsFloodConstructor";
     private static readonly EntProtoId Window = "Window";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private static readonly EntProtoId Airlock = "Airlock";
     private static readonly EntProtoId OrdinaryWall = "WallSolid";
     private static readonly EntProtoId ReinforcedWall = "WallReinforced";
     private static readonly EntProtoId FloodWall = "KsFloodWall";
@@ -776,6 +785,35 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
                 .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
         });
+    }
+
+    // A body never leaves a door by itself, so waiting for it would be the last thing the constructor does.
+    [Test]
+    public async Task ConstructorDoesNotWaitForABodyInADoor()
+    {
+        var map = await CreateRoom(9, 5);
+        EntityUid door = default;
+        EntityUid wall = default;
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition(_constructor, At(map, 3, 2));
+            door = SSpawnAtPosition(Airlock, At(map, 4, 2));
+            // A shut one would push the body out.
+            SEntMan.System<SharedDoorSystem>().StartOpening(door);
+            wall = SSpawnAtPosition(OrdinaryWall, At(map, 0, 2));
+        });
+
+        // Once the work has begun, so that only its patience can run out.
+        await RunUntil(Server.Timing.TickRate * 5, () => SEntMan.HasComponent<KsFloodWallClaimComponent>(door) &&
+                                                         SComp<DoorComponent>(door).State == DoorState.Open);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodWallClaimComponent>(door), "It never started on the door.");
+            var corpse = SSpawnAtPosition(_human, At(map, 4, 2));
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+        });
+        await AssertConverts(wall);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(door), "The body was shut into the door."));
     }
 
     [Test]

@@ -4,6 +4,7 @@ using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Npc.Abilities;
 using Content.Shared._KS14.Flood.Biomass;
+using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Doors.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -23,6 +24,7 @@ public sealed class KsFloodDoorConversionTest : GameTest
     private static readonly EntProtoId Airlock = "Airlock";
     private static readonly EntProtoId Constructor = "KsFloodConstructor";
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId Pane = "WindowReinforcedDirectional";
     private static readonly EntProtoId Window = "Window";
     private static readonly Vector2i Beside = new(1, 0);
 
@@ -119,6 +121,48 @@ public sealed class KsFloodDoorConversionTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.HasComponent<KsFloodDigestedDoorComponent>(_doorUid), Is.False, "The door kept its progress.");
+        });
+    }
+
+    [Test]
+    public async Task ADoorRecoversOnceTheHiveIsDeadAndTheCarpetGone()
+    {
+        var carpetUid = await CreateDoor(Airlock);
+        await Pair.RunSeconds(DigestSeconds / 2f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodDigestedDoorComponent>(_doorUid), "The carpet never started.");
+            foreach (var form in SEntMan.AllEntities<KsFloodFormComponent>().ToList())
+                SEntMan.DeleteEntity(form);
+
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().HasLivingForms(), Is.False);
+            SEntMan.DeleteEntity(carpetUid);
+        });
+        await Pair.RunSeconds(PassSeconds * 3f);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.HasComponent<KsFloodDigestedDoorComponent>(_doorUid), Is.False, "The door stayed half digested."));
+    }
+
+    // From the carpet's tile, the door is to the west.
+    [TestCase(-90, false)]
+    [TestCase(90, true)]
+    public async Task CarpetBehindAPaneLeavesTheDoorAlone(int degrees, bool converts)
+    {
+        await CreateDoor(Airlock);
+        await Server.WaitPost(() => SEntMan.SpawnAttachedTo(Pane, At(Beside), rotation: Angle.FromDegrees(degrees)));
+        await Pair.RunSeconds(DigestSeconds + PassSeconds * 3f);
+        await Server.WaitAssertion(() => Assert.That(IsConverted(), Is.EqualTo(converts)));
+    }
+
+    [Test]
+    public async Task ConstructorsConvertAirlocks()
+    {
+        await CreateDoor(Airlock);
+        await Server.WaitAssertion(() =>
+        {
+            var constructor = SSpawnAtPosition(Constructor, At(Beside));
+            Assert.That(SEntMan.System<KsFloodWallConversionSystem>().TryGetConversion(constructor, _doorUid, out var conversion));
+            Assert.That(SProtoMan.Index(conversion!.Replacement).HasComp<KsFloodDoorComponent>(SEntMan.ComponentFactory));
         });
     }
 

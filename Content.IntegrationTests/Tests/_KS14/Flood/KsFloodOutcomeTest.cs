@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Pair;
 using Content.Server._KS14.Flood.Hive;
@@ -8,8 +9,10 @@ using Content.Server.RoundEnd;
 using Content.Server.Station.Systems;
 using Content.Shared.GameTicking;
 using Content.Shared.Maps;
+using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
+using Robust.Client.UserInterface;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
 using Robust.Shared.Player;
@@ -89,6 +92,7 @@ public sealed class KsFloodOutcomeTest : GameTest
             outcomeComponent.TakeoverNeedsRule = true;
             outcomeComponent.CheckInterval = TimeSpan.Zero;
             outcomeComponent.AllClearDelay = TimeSpan.FromSeconds(1);
+            outcomeComponent.TakeoverDelay = TimeSpan.Zero;
 #pragma warning restore RA0002
             SEntMan.System<KsFloodHiveSystem>().StartOutbreak();
             if (fromRule)
@@ -166,6 +170,90 @@ public sealed class KsFloodOutcomeTest : GameTest
         {
             Assert.That(RunLevel, Is.EqualTo(GameRunLevel.PostRound), "The Flood took over.");
             AssertRoundEndText("ks-flood-round-end-victory");
+        });
+    }
+
+    [Test]
+    public async Task ACrewMemberWhoLostConnectionIsStillCrew()
+    {
+        await CreateStation(crew: 1);
+        var session = Server.PlayerMan.Sessions.Single();
+        await Server.WaitAssertion(() =>
+        {
+            var minds = SEntMan.System<SharedMindSystem>();
+            minds.TransferTo(minds.CreateMind(session.UserId), _crew[0]);
+            SpawnForms(_combat, 1);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            // As when a session ends.
+            Server.PlayerMan.SetAttachedEntity(session, null, out _, force: true);
+            Assert.That(SEntMan.HasComponent<ActorComponent>(_crew[0]), Is.False);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "A dropped connection lost the round.");
+
+            // As cryosleep does, which someone can come back from, but which takes them out of the round until then.
+            SEntMan.System<MetaDataSystem>().SetEntityPaused(_crew[0], true);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitAssertion(() =>
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.PostRound), "Someone asleep off the station held up the end."));
+    }
+
+    [Test]
+    public async Task ATakeoverHasToLast()
+    {
+        const int Delay = 2;
+        await CreateStation(crew: 1);
+        await Server.WaitPost(() =>
+        {
+#pragma warning disable RA0002 // The hive has a fixed prototype.
+            Outcome().TakeoverDelay = TimeSpan.FromSeconds(Delay);
+#pragma warning restore RA0002
+            SpawnForms(_combat, 1);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitPost(KillCrew);
+        await Pair.RunSeconds(Delay * 0.75f);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "One moment without crew ended the round.");
+            SEntMan.System<MobStateSystem>().ChangeMobState(_crew[0], MobState.Alive);
+        });
+        await Pair.RunTicksSync(5);
+        await Server.WaitPost(KillCrew);
+        await Pair.RunSeconds(Delay * 0.75f);
+        await Server.WaitAssertion(() =>
+            Assert.That(RunLevel, Is.EqualTo(GameRunLevel.InRound), "The wait should start over once someone was back."));
+        await Pair.RunSeconds(Delay * 0.75f);
+        await Server.WaitAssertion(() => Assert.That(RunLevel, Is.EqualTo(GameRunLevel.PostRound)));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task OnlyAWarnedStationHearsTheAllClear(bool warned)
+    {
+        await CreateStation(crew: 1);
+        await Server.WaitPost(() =>
+        {
+            if (warned)
+                SEntMan.EnsureComponent<KsFloodStationAlertComponent>(_stationUid);
+        });
+        await Pair.RunSeconds(3);
+        string announcement = null;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Outcome().AllClearGiven);
+            announcement = Server.ResolveDependency<ILocalizationManager>().GetString(Outcome().AllClearAnnouncement);
+        });
+        await Client.WaitAssertion(() =>
+        {
+            var history = Client.ResolveDependency<IUserInterfaceManager>().GetUIController<ChatUIController>().History;
+            Assert.That(history.Count(row => row.Msg.Message.Contains(announcement)), Is.EqualTo(warned ? 1 : 0));
         });
     }
 
