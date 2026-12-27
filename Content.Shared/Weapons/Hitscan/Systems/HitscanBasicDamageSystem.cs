@@ -23,13 +23,13 @@ public sealed partial class HitscanBasicDamageSystem : EntitySystem
 
         var dmg = ent.Comp.Damage * _damage.UniversalHitscanDamageModifier;
 
-        // KS14 start: the shooter's side may change the damage, as ProjectileHitEvent lets it for bullets
+        // KS14 start: the shot itself and the shooter's side may change the damage, as ProjectileHitEvent lets them for bullets
+        var ksModifyEv = new _KS14.Weapons.Hitscan.KsHitscanDamageModifyEvent(args.Data, dmg);
+        RaiseLocalEvent(ent, ref ksModifyEv);
         if (args.Data.Shooter is { } ksShooterUid)
-        {
-            var ksModifyEv = new _KS14.Weapons.Hitscan.KsHitscanDamageModifyEvent(args.Data, dmg);
             RaiseLocalEvent(ksShooterUid, ref ksModifyEv);
-            dmg = ksModifyEv.Damage;
-        }
+
+        dmg = ksModifyEv.Damage;
         // KS14 end
 
         var damaged = _damage.TryChangeDamage(args.Data.HitEntity.Value, dmg, out var damageDealt, origin: args.Data.Gun); // KS14: kept, for the impact below
