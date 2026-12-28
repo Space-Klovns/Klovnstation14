@@ -24,15 +24,14 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsZLevelGravitySystem _zLevelGravitySystem = default!;
     [Dependency] private KsZLevelLandingSystem _landingSystem = default!;
     [Dependency] private KsZLevelSystem _zLevelSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private SharedGravitySystem _gravitySystem = default!;
-    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    [Dependency] private EntityQuery<GravityComponent> _gravityQuery = default!;
     [Dependency] private EntityQuery<KsPendingZLevelTransitComponent> _pendingTransitQuery = default!;
     [Dependency] private EntityQuery<KsZLevelTransitComponent> _transitQuery = default!;
     [Dependency] private EntityQuery<MapComponent> _mapQuery = default!;
@@ -44,19 +43,6 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
     ///         sane cvar values, so this loop normally runs exactly once.
     /// </summary>
     private const int MaxCrossingsPerTick = 8;
-
-    /// <summary>
-    ///     How wide a box <see cref="HasGravityAt"/> looks in when nothing is directly underfoot.
-    /// </summary>
-    /// <remarks>
-    ///     A shaft is a hole, so what is wanted is the station the hole is cut through rather than anything at
-    ///         the position itself. One tile is enough to find it and small enough that a station's gravity
-    ///         does not reach a shaft floating well clear of it.
-    /// </remarks>
-    private const float GravitySearchSize = 1f;
-
-    // Not readonly: FindGridsIntersecting takes it by ref so that it can grow or replace the list itself.
-    private List<Entity<MapGridComponent>> _gravityGrids = [];
 
     /// <summary>
     ///     Entities whose eligibility to start transiting is checked on the next update.
@@ -302,7 +288,7 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
         }
 
         var velocity = transitComponent.VerticalVelocity;
-        var hasGravity = HasGravityAt(zLevelEntity.Value, transformComponent.MapID, _transformSystem.GetWorldPosition(transformComponent));
+        var hasGravity = _zLevelGravitySystem.HasGravityAt(zLevelEntity.Value, transformComponent.MapID, _transformSystem.GetWorldPosition(transformComponent));
 
         // Without gravity where it is, the entity does not accelerate - but it keeps whatever momentum it
         //      already had, and can still cross z-levels on it.
@@ -545,54 +531,6 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
     }
 
     #endregion
-
-    /// <summary>
-    ///     Whether gravity applies where the entity actually is, rather than merely on the z-level it is on:
-    ///         the grid under this world position if it has gravity, otherwise the z-level's own map.
-    /// </summary>
-    /// <remarks>
-    ///     Deliberately spatial, and deliberately not
-    ///         <see cref="SharedGravitySystem.EntityGridOrMapHaveGravity"/>, which reads the grid the entity is
-    ///         parented to. A falling entity is by definition over a hole, so it is usually parented to the map
-    ///         rather than to the grid it is falling through - and a shaft inside a station with gravity should
-    ///         still pull it down.
-    /// </remarks>
-    private bool HasGravityAt(Entity<KsZLevelComponent> zLevelEntity, MapId mapId, Vector2 worldPosition)
-    {
-        if (_mapSystem.TryFindGridAt(mapId, worldPosition, out var gridUid, out _) &&
-            _gravityQuery.TryGetComponent(gridUid, out var gridGravityComponent) &&
-            gridGravityComponent.Enabled)
-            return true;
-
-        if (_gravityQuery.TryGetComponent(zLevelEntity.Owner, out var mapGravityComponent) &&
-            mapGravityComponent.Enabled)
-            return true;
-
-        // TryFindGridAt wants a tile, and a shaft is a hole - so the station the shaft is cut through is
-        //      never the grid "at" a falling entity, and neither is anything else. Without this, a station
-        //      whose gravity comes from a generator on its grid rather than from its map has no gravity
-        //      anywhere in any of its shafts, and everything dropped down one drifts at whatever speed it
-        //      happened to set off with instead of falling.
-        // Checked by bounds rather than by tile for exactly that reason, and only once the two cheap
-        //      answers above have failed.
-        _gravityGrids.Clear();
-        _mapSystem.FindGridsIntersecting(
-            mapId,
-            Box2.CenteredAround(worldPosition, new Vector2(GravitySearchSize, GravitySearchSize)),
-            ref _gravityGrids,
-            approx: true,
-            includeMap: false
-        );
-
-        foreach (var gridEntity in _gravityGrids)
-        {
-            if (_gravityQuery.TryGetComponent(gridEntity.Owner, out var nearbyGravityComponent) &&
-                nearbyGravityComponent.Enabled)
-                return true;
-        }
-
-        return false;
-    }
 
     /// <summary>
     ///     How far this z-level's floor plane sits below the floor plane above it. Never zero, so it is always
