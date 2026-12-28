@@ -65,8 +65,13 @@ public sealed partial class KsRaidExfilHudUIController : UIController
             _clearOf = topBar;
         }
 
-        // Votes open below whatever has the left of the screen.
-        _votes = screen.FindControl<Control>("VoteMenu");
+        // Votes open below whatever has the left of the screen. The mapping editor's has none.
+        _votes = screen switch
+        {
+            DefaultGameScreen game => game.VoteMenu,
+            SeparatedChatGameScreen separated => separated.VoteMenu,
+            _ => null,
+        };
 
         _driver = new FrameDriver(this);
         container.AddChild(_driver);
