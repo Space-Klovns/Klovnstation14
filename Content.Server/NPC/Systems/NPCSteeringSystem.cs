@@ -403,9 +403,13 @@ public sealed partial class NPCSteeringSystem : SharedNPCSteeringSystem
 
         Separation(uid, offsetRot, worldPos, agentRadius, layer, mask, body, xform, danger);
 
-        // KS14: a juke takes no path
+        // KS14 start: a juke takes no path
         if (!steering.CanSeek)
-            AvoidDangerousSteps(uid, steering, xform, danger);
+        {
+            AvoidDangerousSteps(uid, steering, xform, offsetRot, danger);
+            KsAvoidSteppingOffFloor(uid, steering, xform, offsetRot, danger);
+        }
+        // KS14 end
 
         // Blend last and current tick
         Blend(steering, frameTime, interest, danger);

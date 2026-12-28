@@ -487,7 +487,8 @@ cost a little more (`marginCost`), so a path leaves a gap where that is a short 
   `GetRandomPath` does not take dangers into account, though steering still stops short of one at the end of it.
 - **Never stopped on one:** crossing is allowed, stopping is not. Steering calls a move done when all that is left of the
   way is dangerous, so a goal in a fire is walked up to and no further. A juke takes no path, so steering rules out the
-  directions that would step onto a danger. A danger can still start under an NPC, so `StandingInDangerPrecondition` gates
+  directions that would step onto a danger, and off the floor (`NPCSteeringSystem.KsAvoidSteppingOffFloor`), bar for one
+  that moves without a floor, such as a carp. A danger can still start under an NPC, so `StandingInDangerPrecondition` gates
   a branch at the top of the root (`danger.yml` for operatives) that goes to the nearest safe tile. **An NPC with
   `NpcAvoidsTileDanger` needs that branch in its own root.** The precondition does not count an NPC following a path: turned
   back mid-crossing, it would never get to the far side of a fire.
