@@ -42,8 +42,7 @@ public sealed partial class KsMappingVisibilityUIController : UIController
     /// </summary>
     private readonly Dictionary<BaseButton, BaseButton> _groupOf = new();
 
-    // What this window changed, to undo when it closes.
-    private readonly Dictionary<EntityUid, bool> _originalVisibility = new();
+    // What this window changed, to undo when it closes. Hidden sprites carry KsMappingHiddenComponent.
     private bool _decalsHidden;
     private bool _initialLight;
     private bool _initialFov;
@@ -315,20 +314,22 @@ public sealed partial class KsMappingVisibilityUIController : UIController
     private void SetVisible(Entity<SpriteComponent> entity, bool show)
     {
         var spriteSystem = _entitySystemManager.GetEntitySystem<SpriteSystem>();
+        var hidden = _entityManager.TryGetComponent<KsMappingHiddenComponent>(entity, out var hiddenComponent);
         if (!show)
         {
-            if (_originalVisibility.TryAdd(entity.Owner, entity.Comp.Visible))
-                _entityManager.EnsureComponent<KsMappingHiddenComponent>(entity);
+            if (!hidden)
+                _entityManager.EnsureComponent<KsMappingHiddenComponent>(entity).WasVisible = entity.Comp.Visible;
 
             spriteSystem.SetVisible(entity.AsNullable(), false);
             return;
         }
 
-        if (!_originalVisibility.Remove(entity.Owner, out var original))
+        if (hiddenComponent == null)
             return;
 
+        var wasVisible = hiddenComponent.WasVisible;
         _entityManager.RemoveComponent<KsMappingHiddenComponent>(entity);
-        spriteSystem.SetVisible(entity.AsNullable(), RestoredVisibility(entity, original));
+        spriteSystem.SetVisible(entity.AsNullable(), RestoredVisibility(entity, wasVisible));
     }
 
     /// <summary>
@@ -362,19 +363,20 @@ public sealed partial class KsMappingVisibilityUIController : UIController
             _capturedSettings = false;
         }
 
-        if (_originalVisibility.Count != 0 && _entitySystemManager.TryGetEntitySystem<SpriteSystem>(out var spriteSystem))
+        if (_entitySystemManager.TryGetEntitySystem<SpriteSystem>(out var spriteSystem))
         {
-            foreach (var (uid, original) in _originalVisibility)
-            {
-                if (!_entityManager.TryGetComponent<SpriteComponent>(uid, out var spriteComponent))
-                    continue;
+            // Gathered first, so that the components can go at once.
+            var hidden = new List<Entity<SpriteComponent, KsMappingHiddenComponent>>();
+            var hiddenQuery = _entityManager.AllEntityQueryEnumerator<SpriteComponent, KsMappingHiddenComponent>();
+            while (hiddenQuery.MoveNext(out var uid, out var spriteComponent, out var hiddenComponent))
+                hidden.Add((uid, spriteComponent, hiddenComponent));
 
-                _entityManager.RemoveComponent<KsMappingHiddenComponent>(uid);
-                spriteSystem.SetVisible((uid, spriteComponent), RestoredVisibility(uid, original));
+            foreach (var entity in hidden)
+            {
+                _entityManager.RemoveComponent<KsMappingHiddenComponent>(entity);
+                spriteSystem.SetVisible((entity.Owner, entity.Comp1), RestoredVisibility(entity, entity.Comp2.WasVisible));
             }
         }
-
-        _originalVisibility.Clear();
 
         if (_decalsHidden && _entitySystemManager.TryGetEntitySystem<DecalSystem>(out var decalSystem))
             decalSystem.ToggleOverlay();
