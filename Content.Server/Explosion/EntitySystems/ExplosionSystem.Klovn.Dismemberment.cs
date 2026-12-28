@@ -5,6 +5,7 @@ using Content.Shared._KS14.Klovnmed.Dismemberment;
 using Content.Shared._KS14.Random.Helpers;
 using Content.Shared.Body;
 using Content.Shared.Body.Components;
+using Content.Shared.FixedPoint;
 
 namespace Content.Server.Explosion.EntitySystems;
 
@@ -18,10 +19,24 @@ public sealed partial class ExplosionSystem
     private readonly float[] _dismembermentTargetDistanceKeys = [0f, 1.25f, 2.5f, 7.5f]; // should be same length as below
     private readonly BodyPartType[] _dismembermentTargetDistanceValues = [BodyPartType.Leg, BodyPartType.Hand, BodyPartType.Arm, BodyPartType.Head]; // should be same length as above
 
-    // holy hardcoding
-    private void HandleExplosionDamage(Entity<BodyComponent?> entity, float throwForce, float totalDamage, EntityUid? cause, Vector2 worldEpicenter, TransformComponent? transformComponent)
+    /// <summary>
+    ///     Takes limbs off a body that a single explosion hurt by at least its <see cref="BodyComponent.DismembermentThreshold"/>.
+    /// </summary>
+    /// <param name="damageTaken">What the body really took, without what it is immune to, such as structural damage.</param>
+    private void KsTryDismember(Entity<BodyComponent?> entity, FixedPoint2 damageTaken, float throwForce, EntityUid? cause, Vector2 worldEpicenter)
     {
-        transformComponent ??= Transform(entity);
+        if (!_dismembermentSystem.CanDismemberByDamage(entity, damageTaken, out var totalDamage) ||
+            EntityManager.IsQueuedForDeletion(entity)) // the damage gibbed it
+            return;
+
+        HandleExplosionDamage(entity, throwForce, totalDamage.Value, cause, worldEpicenter);
+    }
+
+    // holy hardcoding
+    private void HandleExplosionDamage(Entity<BodyComponent?> entity, float throwForce, float totalDamage, EntityUid? cause, Vector2 worldEpicenter)
+    {
+        // Its own, as it may be inside what the explosion hit.
+        var transformComponent = Transform(entity);
 
         var worldPosition = _transformSystem.GetWorldPosition(transformComponent);
         var positionalDelta = worldPosition - worldEpicenter;
@@ -62,7 +77,7 @@ public sealed partial class ExplosionSystem
                 eligiblePartTypeField,
                 out _,
                 direction: positionalDelta,
-                throwSpeed: throwForce * 0.65f,
+                throwSpeed: KsItemThrowSpeed(throwForce),
                 cause: cause
             );
         }
