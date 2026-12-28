@@ -57,6 +57,32 @@ public sealed partial class KsFluidMixture
     }
 
     /// <summary>
+    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
+    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
+    /// </summary>
+    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var solution = new Solution();
+        if (VaporMoles <= 0f)
+            return solution;
+
+        // Backwards, so the solution lists reagents in the order taking them would.
+        for (var i = Reagents.Count - 1; i >= 0; i--)
+        {
+            var key = Reagents.GetKey(i);
+            var vapor = Reagents.GetAmount(i).Vapor;
+            if (vapor <= 0f)
+                continue;
+
+            var quantity = FixedPoint2.New(vapor / propertiesSystem.GetMolesPerUnit(key.Prototype));
+            if (quantity > FixedPoint2.Zero)
+                solution.AddReagent(key.ToReagentId(), quantity);
+        }
+
+        return solution;
+    }
+
+    /// <summary>
     ///     Takes <paramref name="ratio"/> of every reagent's <paramref name="phase"/> as a solution, in units.
     /// </summary>
     /// <param name="propertiesSystem">What turns vapor's moles into units; needed for vapor only.</param>
@@ -105,15 +131,6 @@ public sealed partial class KsFluidMixture
             Reagents.Recount();
 
         return solution;
-    }
-
-    /// <summary>
-    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
-    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
-    /// </summary>
-    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
-    {
-        return Clone().TakeVaporAsSolution(VaporMoles, propertiesSystem);
     }
 
     private enum SolutionPhase : byte
