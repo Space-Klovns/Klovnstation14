@@ -7,6 +7,7 @@ namespace Content.Shared._KS14.Planet;
 ///     On a map whose surface is a generated planet. What the client needs of it; the layout itself stays on the server.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[Access(typeof(KsSharedPlanetSystem))]
 public sealed partial class KsPlanetComponent : Component
 {
     [DataField, AutoNetworkedField]
