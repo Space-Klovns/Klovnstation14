@@ -22,6 +22,8 @@ using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage.Components;
 using Content.Shared.FixedPoint;
 using Content.Shared.Fluids.Components;
+using Content.Shared.Storage.Components;
+using Content.Shared.Storage.EntitySystems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -404,6 +406,29 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
             // Two or three touches.
             Assert.That(Moles(Air(room, Middle), _skinVapor), Is.InRange(MathF.Pow(0.75f, 3) - 0.01f, MathF.Pow(0.75f, 2) + 0.01f), "Vapor doesn't touch skin once a second.");
         });
+    }
+
+    /// <summary>
+    ///     Somebody shut in with vapor, in a room without any.
+    /// </summary>
+    [Test]
+    public async Task MarkedVaporInALockerTouchesWhoIsInIt()
+    {
+        var server = Pair.Server;
+        var room = await CreateRoom();
+        EntityStorageComponent? storageComponent = null;
+        await server.WaitAssertion(() =>
+        {
+            var storageSystem = server.System<SharedEntityStorageSystem>();
+            var lockerUid = server.EntMan.SpawnEntity(LockerPrototype, At(room.Owner, Middle));
+            storageComponent = server.EntMan.GetComponent<EntityStorageComponent>(lockerUid);
+            var skinUid = server.EntMan.SpawnEntity(_skinPrototype, At(room.Owner, Middle));
+            Assert.That(storageSystem.Insert(skinUid, lockerUid, storageComponent), "The locker took nobody, so this shows nothing.");
+            storageComponent.Air.Fluid = new KsFluidMixture();
+            storageComponent.Air.Fluid.SetAmount(_skinVapor, new KsFluidAmount(0f, 0f, 1f));
+        });
+        await RunSeconds(2.1f);
+        await server.WaitAssertion(() => Assert.That(Moles(storageComponent!.Air, _skinVapor), Is.LessThan(0.8f), "Vapor in a locker doesn't touch who is in it."));
     }
 
     [Test]

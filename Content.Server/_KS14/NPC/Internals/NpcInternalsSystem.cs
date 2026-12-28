@@ -1,6 +1,8 @@
 using Content.Server._KS14.Fluids;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Body.Systems;
+using Content.Shared._KS14.Fluidmos;
+using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Components;
 using Robust.Shared.Player;
@@ -16,7 +18,8 @@ namespace Content.Server._KS14.NPC.Internals;
 ///         so a breath of bad air puts them on in time for that same breath to come from the tank. Smoke carrying something
 ///         asks it before any gets in (<see cref="KsSmokeExposureEvent"/>), so a mob standing in tear gas gets none of it.</para>
 ///     <para>Air is judged by <see cref="AtmosphereSystem.IsMixtureProbablySafe"/>: its pressure and temperature, not what
-///         is in it.</para>
+///         gases are in it. Reagent vapor puts them on whatever it is of, from
+///         <see cref="NpcInternalsUserComponent.FumesUnits"/>.</para>
 ///     <para>A mob a player is in is left alone.</para>
 /// </remarks>
 public sealed partial class NpcInternalsSystem : EntitySystem
@@ -25,6 +28,7 @@ public sealed partial class NpcInternalsSystem : EntitySystem
     [Dependency] private GasTankSystem _gasTankSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private InternalsSystem _internalsSystem = default!;
+    [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
 
     [Dependency] private EntityQuery<ActorComponent> _actorQuery = default!;
     [Dependency] private EntityQuery<GasTankComponent> _gasTankQuery = default!;
@@ -76,7 +80,7 @@ public sealed partial class NpcInternalsSystem : EntitySystem
         // Somewhere with air of its own (a locker, a pod) may have answered already.
         var air = args.Gas ?? _atmosphereSystem.GetContainingMixture(entity.Owner);
 
-        if (!_atmosphereSystem.IsMixtureProbablySafe(air))
+        if (!_atmosphereSystem.IsMixtureProbablySafe(air) || HasFumes(entity.Comp, air))
         {
             HoldOn(entity);
             return;
@@ -84,6 +88,11 @@ public sealed partial class NpcInternalsSystem : EntitySystem
 
         if (entity.Comp.SwitchedOn && _gameTiming.CurTime >= entity.Comp.OnUntil)
             TakeOff(entity);
+    }
+
+    private bool HasFumes(NpcInternalsUserComponent internalsUserComponent, GasMixture? air)
+    {
+        return air?.Fluid is { } fluid && fluid.GetVaporUnits(_propertiesSystem) >= internalsUserComponent.FumesUnits;
     }
 
     private void OnSmokeExposure(Entity<NpcInternalsUserComponent> entity, ref KsSmokeExposureEvent args)

@@ -1,6 +1,7 @@
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Reaction;
 using Content.Shared.Chemistry.Reagent;
@@ -20,6 +21,8 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
     [Dependency] private ReactiveSystem _reactiveSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<GridAtmosphereComponent> _gridAtmosphereQuery = default!;
 
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
@@ -39,10 +42,10 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
 
         _nextTouch = _gameTiming.CurTime + Interval;
 
-        var query = EntityQueryEnumerator<MobStateComponent, ReactiveComponent>();
-        while (query.MoveNext(out var uid, out _, out _))
+        var query = EntityQueryEnumerator<MobStateComponent, ReactiveComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var transformComponent))
         {
-            if (_atmosphereSystem.GetContainingMixture(uid) is { Immutable: false, Fluid.VaporMoles: > 0f } air)
+            if (!StandsInDryAir((uid, transformComponent)) && _atmosphereSystem.GetContainingMixture(uid) is { Immutable: false, Fluid.VaporMoles: > 0f } air)
                 _exposed.Add((uid, air));
         }
 
@@ -53,6 +56,18 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
         }
 
         _exposed.Clear();
+    }
+
+    /// <summary>
+    ///     A cheap no for nearly everyone. Only for those right on a grid, as whatever else holds somebody (a locker, a mech) may
+    ///         have air of its own.
+    /// </summary>
+    private bool StandsInDryAir(Entity<TransformComponent> entity)
+    {
+        return entity.Comp.GridUid is { } gridUid
+            && entity.Comp.ParentUid == gridUid
+            && _gridAtmosphereQuery.TryComp(gridUid, out var gridAtmosphereComponent)
+            && _atmosphereSystem.KsGetTileFluid(gridAtmosphereComponent, _transformSystem.GetGridTilePositionOrDefault((entity.Owner, entity.Comp))) == null;
     }
 
     /// <summary>

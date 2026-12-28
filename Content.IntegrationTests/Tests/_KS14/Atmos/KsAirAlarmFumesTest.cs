@@ -30,14 +30,21 @@ public sealed class KsAirAlarmFumesTest : GameTest
             var stock = new SensorInfo(MakeData(0f), "sensor");
             stock.ChangeData(MakeData(2.5f));
             stock.ChangeData(MakeData(2.5f));
+            var fresh = new SensorInfo(MakeData(2.5f), "sensor");
             var tgui = new KsTguiAirAlarmSensorSection(MakeData(2.5f), "sensor");
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(All<RichTextLabel>(stock).Count(label => label.GetMessage() == localization.GetString("ks-air-alarm-fumes-line", ("amount", "2.5"), ("percentage", "20"))),
-                    Is.EqualTo(1), "The stock window doesn't show fumes once: SensorInfo.xaml.cs ChangeData lost its call to KsUpdateFumes.");
+                Assert.That(FumesLines(fresh), Is.EqualTo(1), "The stock window opens without fumes: SensorInfo.xaml.cs's constructor lost its call to KsUpdateFumes.");
+                Assert.That(FumesLines(stock), Is.EqualTo(1), "The stock window doesn't show fumes once: SensorInfo.xaml.cs ChangeData lost its call to KsUpdateFumes.");
                 Assert.That(All<KsTguiLabeledListItem>(tgui).Count(item => item.Label == localization.GetString("ks-air-alarm-fumes") && item.Text?.Contains("2.5") == true),
                     Is.EqualTo(1), "The tgui window doesn't show fumes.");
+            }
+
+            int FumesLines(SensorInfo sensorInfo)
+            {
+                var line = localization.GetString("ks-air-alarm-fumes-line", ("amount", "2.5"), ("percentage", "20"));
+                return All<RichTextLabel>(sensorInfo).Count(label => label.GetMessage() == line);
             }
         });
     }

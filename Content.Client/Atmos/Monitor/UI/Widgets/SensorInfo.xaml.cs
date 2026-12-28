@@ -77,6 +77,7 @@ public sealed partial class SensorInfo : BoxContainer
             _gasThresholds.Add(gas, gasThresholdControl);
             GasContainer.AddChild(gasThresholdControl);
         }
+        KsUpdateFumes(data); // KS14
 
         _pressureThreshold = new ThresholdControl(Loc.GetString("air-alarm-ui-thresholds-pressure-title"), data.PressureThreshold, AtmosMonitorThresholdType.Pressure);
         PressureThresholdContainer.AddChild(_pressureThreshold);

@@ -357,7 +357,8 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
 - **Skin.** Only reagents with `vaporTouchRate` in their `fluidmos:` block (the acids: 0.1, as smoke) act on the skin of
   mobs standing in them: that share a second, used up by it (`KsVaporTouchSystem`), and the rest of the cloud flows back. Internals don't help.
 - **Who can tell.** Gas analyzers list the reagents. Air alarms show their moles together as "Fumes", without names
-  (`AtmosSensorData.KsVaporMoles`), and raise no alarm for them. NPCs don't put on internals for fumes as they do for smoke.
+  (`AtmosSensorData.KsVaporMoles`), and raise no alarm for them. NPCs that use internals put
+  them on for fumes as they do for smoke, from `NpcInternalsUserComponent.FumesUnits` (0.25u) in the air they breathe.
 - **Haze.** Vapor shows as a see-through haze in its reagents' colors, mixed by units. It is thicker the more there is: none up
   to `klovn.atmos.vapor_haze_minimum_units` (0.25u a tile), the faintest right above that, half its thickest at `klovn.atmos.vapor_haze_half_units` (5u) more,
   and never hiding more than `klovn.atmos.vapor_haze_maximum_opacity` (0.5). It blocks nobody's sight, NPCs included, and is dark in
@@ -689,7 +690,7 @@ Breathing, puddles, reagents and interface:
 | `Resources/Prototypes/Reagents/**.yml` | `boilingPoint` and `meltingPoint` in kelvin | Reagents boil or freeze at the wrong temperature | none | New reagents with either field: upstream writes Celsius |
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
-| `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | `ChangeData` calls `KsUpdateFumes` | The stock air alarm window shows no fumes | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in `ChangeData` |
+| `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
 | `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
