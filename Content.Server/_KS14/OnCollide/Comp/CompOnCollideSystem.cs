@@ -1,6 +1,3 @@
-using Robust.Shared.Physics.Components;
-using Robust.Shared.Physics.Events;
-using Robust.Shared.Physics.Systems;
 using Content.Shared.Throwing;
 using Content.Shared.Tag;
 using Robust.Shared.Serialization.Manager;
@@ -20,21 +17,14 @@ namespace Content.Server._KS14.OnCollide.Comp
             RemCompDeferred<AddCompOnCollideComponent>(uid);
         }
 
+        // By the hit, not by a contact: a fast round is made to hit what is on its way before physics moves it
+        //      (KsRayCollisionSystem), and one that goes through can be past the thing without ever touching it.
         [SubscribeLocalEvent]
-        private void AddCompOnCollide(EntityUid uid, AddCompOnCollideComponent component, ref StartCollideEvent args)
+        private void OnAddCompProjectileHit(Entity<AddCompOnCollideComponent> entity, ref ProjectileHitEvent args)
         {
-            if (!args.OtherFixture.Hard)
-                return;
+            var otherEnt = args.Target;
 
-            var otherEnt = args.OtherEntity;
-
-            //Only ignite when the colliding fixture is projectile or ignition.
-            if (args.OurFixtureId != SharedProjectileSystem.ProjectileFixture)
-            {
-                return;
-            }
-
-            foreach (var (tag, components) in component.TaggedComponents)
+            foreach (var (tag, components) in entity.Comp.TaggedComponents)
             {
                 if (!_tagSystem.HasTag(otherEnt, tag))
                     continue;
@@ -60,20 +50,11 @@ namespace Content.Server._KS14.OnCollide.Comp
         }
 
         [SubscribeLocalEvent]
-        private void RemCompOnCollide(EntityUid uid, RemoveCompOnCollideComponent component, ref StartCollideEvent args)
+        private void OnRemCompProjectileHit(Entity<RemoveCompOnCollideComponent> entity, ref ProjectileHitEvent args)
         {
-            if (!args.OtherFixture.Hard)
-                return;
+            var otherEnt = args.Target;
 
-            var otherEnt = args.OtherEntity;
-
-            //Only ignite when the colliding fixture is projectile or ignition.
-            if (args.OurFixtureId != SharedProjectileSystem.ProjectileFixture)
-            {
-                return;
-            }
-
-            foreach (var (tag, components) in component.TaggedComponents)
+            foreach (var (tag, components) in entity.Comp.TaggedComponents)
             {
                 if (!_tagSystem.HasTag(otherEnt, tag))
                     continue;
