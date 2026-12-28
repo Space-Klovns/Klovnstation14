@@ -199,18 +199,18 @@ public sealed class KsPortalTravelTest : GameTest
 
         await server.WaitPost(() =>
         {
-            var travelSystem = server.EntMan.System<KsPortalTravelSystem>();
+            var viewSystem = server.EntMan.System<KsPortalViewSystem>();
             foreach (var portal in new[] { first, second })
             {
                 var view = server.EntMan.GetComponent<KsPortalViewComponent>(portal);
-                travelSystem.SetWidth((portal, view), 20f);
+                viewSystem.SetWidth((portal, view), 20f);
             }
         });
 
         await server.WaitAssertion(() =>
         {
             // The sensor follows the width: the doorway plus the margin to either end.
-            var fixture = server.EntMan.System<FixtureSystem>().GetFixtureOrNull(first, KsPortalTravelSystem.SensorFixtureId);
+            var fixture = server.EntMan.System<FixtureSystem>().GetFixtureOrNull(first, KsPortalViewSystem.SensorFixtureId);
             Assert.That(fixture, Is.Not.Null);
             var extent = fixture!.Shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
             Assert.That(extent.Right, Is.EqualTo(11.5f).Within(0.05f), "sensor not resized to the width");
@@ -317,7 +317,7 @@ public sealed class KsPortalTravelTest : GameTest
         await server.WaitAssertion(() =>
         {
             var view = server.EntMan.GetComponent<KsPortalViewComponent>(first);
-            var fixture = server.EntMan.System<FixtureSystem>().GetFixtureOrNull(first, KsPortalTravelSystem.SensorFixtureId);
+            var fixture = server.EntMan.System<FixtureSystem>().GetFixtureOrNull(first, KsPortalViewSystem.SensorFixtureId);
             Assert.That(fixture, Is.Not.Null);
             var extent = fixture!.Shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
 
@@ -646,11 +646,11 @@ public sealed class KsPortalTravelTest : GameTest
         EntityUid first = default, second = default;
         await server.WaitPost(() =>
         {
-            var travelSystem = server.EntMan.System<KsPortalTravelSystem>();
+            var viewSystem = server.EntMan.System<KsPortalViewSystem>();
             first = server.EntMan.SpawnEntity("KsTestPlayerPortal", new MapCoordinates(FirstPosition, testMap.MapId));
-            travelSystem.MakePlayerPortal(first);
+            viewSystem.MakePlayerPortal(first);
             second = server.EntMan.SpawnEntity("KsTestPlayerPortal", new MapCoordinates(SecondPosition, testMap.MapId));
-            travelSystem.MakePlayerPortal(second);
+            viewSystem.MakePlayerPortal(second);
 
             Assert.That(server.EntMan.System<LinkedEntitySystem>().TryLink(first, second, deleteOnEmptyLinks: true), Is.True);
         });

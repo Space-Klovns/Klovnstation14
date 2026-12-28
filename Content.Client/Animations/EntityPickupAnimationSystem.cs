@@ -17,6 +17,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
     [Dependency] private MetaDataSystem _metaData = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private TransformSystem _transform = default!;
+    [Dependency] private Content.Client._KS14.Animations.KsPickupAnimationSystem _ksPickupAnimation = default!; // KS14: the flight a pickup plays
 
     public override void Initialize()
     {
@@ -45,6 +46,9 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
         if (IsPaused(uid, metadata))
             return;
 
+        // KS14 start: KsPickupAnimationSystem's flight in place of the straight slide
+        _ksPickupAnimation.Animate((uid, metadata), initial, final, initialAngle);
+        /*
         var animatableClone = Spawn("clientsideclone", initial);
         EnsureComp<EntityPickupAnimationComponent>(animatableClone);
         var val = metadata.EntityName;
@@ -84,5 +88,7 @@ public sealed partial class EntityPickupAnimationSystem : EntitySystem
                 },
             }
         }, "fancy_pickup_anim");
+        */
+        // KS14 end
     }
 }

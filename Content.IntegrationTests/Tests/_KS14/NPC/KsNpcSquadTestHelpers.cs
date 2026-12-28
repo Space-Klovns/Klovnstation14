@@ -479,14 +479,15 @@ public static class KsNpcSquadTestHelpers
       entity_storage: !type:Container
   - type: Damageable
 
-# Real tools, with what the door tests' assertions rely on about them spelled out: which doors each one pries, and
-#   that the breaker breaks access.
+# Real tools, with what the door tests' assertions rely on about them spelled out: which doors each one pries, that
+#   prying takes time, and that the breaker breaks access.
 - type: entity
   parent: Crowbar
   id: KsTestCrowbar
   components:
   - type: Prying
     pryPowered: false
+    ksInstantUnpowered: false
 
 - type: entity
   parent: JawsOfLife
@@ -494,6 +495,7 @@ public static class KsNpcSquadTestHelpers
   components:
   - type: Prying
     pryPowered: true
+    ksInstantUnpowered: false
 
 - type: entity
   parent: AccessBreaker

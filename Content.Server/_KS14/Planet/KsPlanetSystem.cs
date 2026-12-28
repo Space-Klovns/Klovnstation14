@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Server._KS14.Planet.Generation;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Planet;
@@ -165,11 +166,11 @@ public sealed partial class KsPlanetSystem : KsSharedPlanetSystem
     private static void Validate(KsPlanetPrototype proto)
     {
         if (proto.Size.X <= 0 || proto.Size.Y <= 0 ||
-            proto.Size.X % KsPlanetRegionGenerator.RegionSize != 0 || proto.Size.Y % KsPlanetRegionGenerator.RegionSize != 0 ||
+            proto.Size.X % KsPlanetRegion.Size != 0 || proto.Size.Y % KsPlanetRegion.Size != 0 ||
             proto.Size.X > KsPlanetPrototype.MaxSize || proto.Size.Y > KsPlanetPrototype.MaxSize)
         {
             throw new ArgumentException(
-                $"Planet {proto.ID} is {proto.Size}: each side must be a multiple of {KsPlanetRegionGenerator.RegionSize} up to {KsPlanetPrototype.MaxSize}");
+                $"Planet {proto.ID} is {proto.Size}: each side must be a multiple of {KsPlanetRegion.Size} up to {KsPlanetPrototype.MaxSize}");
         }
     }
 

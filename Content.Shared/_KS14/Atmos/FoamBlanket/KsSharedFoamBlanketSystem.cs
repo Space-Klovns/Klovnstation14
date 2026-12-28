@@ -320,8 +320,8 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
         if (!IsBurning(flammable))
             return false;
 
-        // Extinguishing zeroes the fire stacks as well, so there is nothing left to adjust them by.
-        var extinguishEvent = new ExtinguishEvent { FireStacksAdjustment = 0f };
+        // Smothering puts the fire out and zeroes the fire stacks, so there is nothing left to adjust them by.
+        var extinguishEvent = new ExtinguishEvent { FireStacksAdjustment = 0f, KsSmother = true };
         RaiseLocalEvent(flammable.Owner, ref extinguishEvent);
         return true;
     }

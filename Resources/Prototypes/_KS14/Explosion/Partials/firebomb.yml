@@ -1,0 +1,6 @@
+# explosion.yml: a firebomb heats what it lights at once, as no other explosion does, on top of the heat of the burning
+#     that follows.
+- type: !PartialOnly explosion
+  id: FireBomb
+  ksBodyHeatPerFireStack: 342000
+  ksSolutionHeatPerFireStack: 62000

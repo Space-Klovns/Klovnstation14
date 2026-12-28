@@ -103,7 +103,7 @@ public sealed partial class KsLockerMechSystem : EntitySystem
         _transformSystem.SetCoordinates(entity.Owner, landing);
         // Snap the teleport: the client render-lerps any sub-2-tile move, so restart the lerp from the
         // landed position and reset the velocity, otherwise the mech slides part-way back toward the
-        // pre-topple spot when the server's buffered state arrives (matches KsPortalTravelSystem).
+        // pre-topple spot when the server's buffered state arrives (matches KsPortalCrossingSystem).
         if (_physicsQuery.TryComp(entity.Owner, out var body))
             _physicsSystem.SetLinearVelocity(entity.Owner, Vector2.Zero, body: body);
         var transform = Transform(entity.Owner);

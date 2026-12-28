@@ -4,8 +4,8 @@
 #
 # A unit is not a gram here: it becomes 4 mol of gas (molesPerUnit), about 175 times as much, so that a few seconds of
 #     spray clears a tile of most of its air instead of barely denting it. Its specific heat is matched to that, at
-#     4 mol x 30 J/(mol K) (the gas's molar heat capacity) / 8 (the default atmos.heat_scale) = 15, so the gas comes out
-#     at the temperature the reagent was at. Latent heats keep real CO2's ratio of latent to sensible heat (about 680 K),
+#     4 mol x 37 J/(mol K) (the gas's molar heat capacity) / 8 (the default atmos.heat_scale) = 18.5, so the gas comes out
+#     at the temperature the reagent was at. Latent heats keep near real CO2's ratio of latent to sensible heat (about 550 K, where real CO2's is about 680 K),
 #     and the spray's is raised further, as water's ExtinguishTileReaction energy is.
 #
 # Dry ice: its vapor-pressure curve is the solid's, subliming at 194.65 K under one atmosphere (real ΔH_sub 25.2 kJ/mol,
@@ -16,7 +16,7 @@
   id: CarbonDioxide
   boilingPoint: 194.65 # where it sublimes at one atmosphere
   meltingPoint: 216.55 # the triple point
-  specificHeat: 15
+  specificHeat: 18.5
   fluidmos:
     gas: CarbonDioxide
     molesPerUnit: 4

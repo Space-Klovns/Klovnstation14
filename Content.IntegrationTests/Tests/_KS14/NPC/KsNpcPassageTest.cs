@@ -440,7 +440,7 @@ public sealed class KsNpcPassageTest : GameTest
             {
                 var tile = doorways[i];
                 var portalUid = LinkPortals(facesViewer ? _facingPortal : _viewPortal, firstGridUid, new Vector2i(tile, 0), secondGridUid, new Vector2i(tile, 0));
-                server.System<KsPortalTravelSystem>().SetWidth(portalUid, width);
+                server.System<KsPortalViewSystem>().SetWidth(portalUid, width);
                 transformSystem.SetLocalRotation(portalUid, rotation + Angle.FromDegrees(turns?[i] ?? 0));
             }
 
