@@ -273,24 +273,29 @@ public sealed partial class WordFilterSystem : EntitySystem
                 continue;
             }
 
-            var character = char.ToLowerInvariant(StripAccent(original));
+            // One character written as two chars, such as an emoji or a mathematical letter.
+            var isPair = char.IsSurrogatePair(message, i);
+            var end = i + (isPair ? 2 : 1);
+            var character = char.ToLowerInvariant(isPair ? ToPlainLetter(message.Substring(i, 2)) : StripAccent(original));
 
             if (map.TryGetValue(character, out var mapped))
                 character = mapped;
             else if (latin &&
                 InnerOnlyLatinMap.TryGetValue(character, out var innerMapped) &&
-                i + 1 < message.Length &&
-                char.IsLetter(message[i + 1]))
+                end < message.Length &&
+                char.IsLetter(message, end))
             {
                 character = innerMapped;
             }
 
             var isLetter = char.IsLetter(character);
             var isSpace = !isLetter && char.IsWhiteSpace(character);
-            units.Add((character, isLetter, isSpace, i, i + 1));
+            units.Add((character, isLetter, isSpace, i, end));
+            i = end - 1;
         }
 
         // 2. Split into words: letters joined across in-word punctuation (n.i.g, n-i-g, n*g).
+        var wordResumes = FindWhereWordsResume(units);
         var words = new List<List<int>>();
         List<int>? current = null;
         for (var i = 0; i < units.Count; i++)
@@ -315,20 +320,7 @@ public sealed partial class WordFilterSystem : EntitySystem
             }
 
             // Punctuation: a word continues across it only if a letter follows without whitespace.
-            var nextIsLetter = false;
-            for (var j = i + 1; j < units.Count; j++)
-            {
-                if (units[j].IsLetter)
-                {
-                    nextIsLetter = true;
-                    break;
-                }
-
-                if (units[j].IsSpace)
-                    break;
-            }
-
-            if (!nextIsLetter)
+            if (!wordResumes[i])
                 current = null;
         }
 
@@ -395,6 +387,22 @@ public sealed partial class WordFilterSystem : EntitySystem
     }
 
     /// <summary>
+    ///     For each unit, whether a letter comes after it before any whitespace does.
+    /// </summary>
+    private static bool[] FindWhereWordsResume(List<(char Character, bool IsLetter, bool IsSpace, int Start, int End)> units)
+    {
+        // Backwards, in one pass: looking ahead from each unit takes seconds on a long run of punctuation.
+        var resumes = new bool[units.Count];
+        for (var i = units.Count - 2; i >= 0; i--)
+        {
+            var next = units[i + 1];
+            resumes[i] = next.IsLetter || !next.IsSpace && resumes[i + 1];
+        }
+
+        return resumes;
+    }
+
+    /// <summary>
     ///     Whether this single-letter word belongs to a run of at least two of them.
     /// </summary>
     private static bool IsSingleRun(List<List<int>> words, int index)
@@ -409,8 +417,24 @@ public sealed partial class WordFilterSystem : EntitySystem
         if (character < 0x80 || character is >= '\u0400' and <= '\u04FF')
             return character;
 
+        // Only letters have accents, and Normalize throws on what is no character by itself, such as half of an emoji.
+        if (!char.IsLetter(character))
+            return character;
+
         var decomposed = character.ToString().Normalize(NormalizationForm.FormD);
         return decomposed.Length > 0 ? decomposed[0] : character;
+    }
+
+    /// <summary>
+    ///     The ordinary letter that a character made of two chars is a fancy form of (𝐫 is an r), or its first half, which
+    ///         counts as punctuation.
+    /// </summary>
+    private static char ToPlainLetter(string pair)
+    {
+        if (!char.IsLetter(pair, 0))
+            return pair[0];
+
+        return pair.Normalize(NormalizationForm.FormKD)[0];
     }
 
     private sealed record class Skeleton(string Text, List<int> Starts, List<int> Ends);
