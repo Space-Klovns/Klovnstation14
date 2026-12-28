@@ -85,6 +85,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         base.Started(uid, component, gameRule, args);
 
         component.NextOrderTime = _gameTiming.CurTime + component.OrderInterval;
+        NumberQueuedWaves(component);
         RefreshRespawnWindow();
     }
 

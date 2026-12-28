@@ -44,6 +44,13 @@ public sealed partial class KsFieldCommanderAdminWindow : FancyWindow
     private readonly List<AssetRow> _assetRows = new();
     private readonly List<WaveRow> _waveRows = new();
 
+    /// <summary>
+    ///     What the queue's rows show now; null before there are any.
+    /// </summary>
+    private List<QueueRow>? _queueRows;
+
+    private readonly record struct QueueRow(int Id, string Text, string? Announcement);
+
     public KsFieldCommanderAdminWindow()
     {
         RobustXamlLoader.Load(this);
@@ -180,18 +187,16 @@ public sealed partial class KsFieldCommanderAdminWindow : FancyWindow
         PauseButton.Text = Loc.GetString(status.Paused ? "ks-fieldcommander-admin-unpause" : "ks-fieldcommander-admin-pause");
         BlockRcdButton.Pressed = status.BlockRcdDuringWaves;
 
-        RebuildQueue(status);
+        UpdateQueue(status);
     }
 
-    private void RebuildQueue(KsFieldCommanderAdminStatusData status)
+    /// <summary>
+    ///     Rebuilds the queue's rows if what they show has changed. Only then: a status comes every second, and a row
+    ///         replaced between a press and a release on its button takes the click with it.
+    /// </summary>
+    private void UpdateQueue(KsFieldCommanderAdminStatusData status)
     {
-        QueueList.RemoveAllChildren();
-        if (status.QueuedWaves.Count == 0)
-        {
-            QueueList.AddChild(new Label { Text = Loc.GetString("ks-fieldcommander-admin-queue-empty"), StyleClasses = { "LabelWeak" } });
-            return;
-        }
-
+        var rows = new List<QueueRow>();
         for (var i = 0; i < status.QueuedWaves.Count; i++)
         {
             var wave = status.QueuedWaves[i];
@@ -201,30 +206,47 @@ public sealed partial class KsFieldCommanderAdminWindow : FancyWindow
                     ("index", purchase.Asset),
                     ("name", AssetName(purchase.Asset)))));
 
-            var index = i;
-            var remove = new Button { Text = Loc.GetString("ks-fieldcommander-admin-queue-remove") };
-            remove.OnPressed += _ => Send(rule => new KsFieldCommanderAdminRemoveQueuedWaveMessage(rule, index));
-
-            var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
-            row.AddChild(new Label
-            {
-                Text = Loc.GetString("ks-fieldcommander-admin-queue-wave", ("position", i + 1), ("purchases", purchases)),
-                HorizontalExpand = true,
-                VerticalAlignment = VAlignment.Center,
-            });
-            row.AddChild(remove);
-            QueueList.AddChild(row);
-
-            if (wave.Announcement is { } announcement)
-            {
-                QueueList.AddChild(new Label
-                {
-                    Text = Loc.GetString("ks-fieldcommander-admin-queue-announcement", ("text", announcement)),
-                    StyleClasses = { "LabelWeak" },
-                    Margin = new Thickness(16, 0, 0, 0),
-                });
-            }
+            rows.Add(new QueueRow(wave.Id,
+                Loc.GetString("ks-fieldcommander-admin-queue-wave", ("position", i + 1), ("purchases", purchases)),
+                wave.Announcement));
         }
+
+        if (_queueRows != null && _queueRows.SequenceEqual(rows))
+            return;
+
+        _queueRows = rows;
+        QueueList.RemoveAllChildren();
+        if (rows.Count == 0)
+            QueueList.AddChild(new Label { Text = Loc.GetString("ks-fieldcommander-admin-queue-empty"), StyleClasses = { "LabelWeak" } });
+
+        foreach (var row in rows)
+            AddQueueRow(row);
+    }
+
+    private void AddQueueRow(QueueRow queueRow)
+    {
+        var remove = new Button { Text = Loc.GetString("ks-fieldcommander-admin-queue-remove") };
+        remove.OnPressed += _ => Send(rule => new KsFieldCommanderAdminRemoveQueuedWaveMessage(rule, queueRow.Id));
+
+        var row = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 6 };
+        row.AddChild(new Label
+        {
+            Text = queueRow.Text,
+            HorizontalExpand = true,
+            VerticalAlignment = VAlignment.Center,
+        });
+        row.AddChild(remove);
+        QueueList.AddChild(row);
+
+        if (queueRow.Announcement is not { } announcement)
+            return;
+
+        QueueList.AddChild(new Label
+        {
+            Text = Loc.GetString("ks-fieldcommander-admin-queue-announcement", ("text", announcement)),
+            StyleClasses = { "LabelWeak" },
+            Margin = new Thickness(16, 0, 0, 0),
+        });
     }
 
     private void UpdatePhaseMarkers()
