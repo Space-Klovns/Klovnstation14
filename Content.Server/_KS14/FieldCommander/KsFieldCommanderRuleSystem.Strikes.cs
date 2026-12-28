@@ -9,8 +9,8 @@ public sealed partial class KsFieldCommanderRuleSystem
     #region Strikes
 
     /// <summary>
-    ///     Drops a missile on something the defenders built, or on a defender, on the battlefield's map, outside the safe zones and away from
-    ///         the defenders' own objectives. False when there was nothing it could hit.
+    ///     Drops a missile on something the defenders built, or on a defender, on the battlefield's map, outside the safe
+    ///         zones and away from the defenders' own objectives. False when there was nothing it could hit.
     /// </summary>
     private bool TryStrike(KsFieldCommanderRuleComponent component, Battlefield battlefield)
     {

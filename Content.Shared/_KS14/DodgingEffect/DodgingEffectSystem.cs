@@ -56,9 +56,11 @@ public sealed partial class DodgingEffectSystem : EntitySystem
     /// </summary>
     public static float GetFade(DodgingEffectComponent component, DodgingEffectPoint point, TimeSpan curTime)
     {
-        var duration = component.TimeUntilFinished - component.StartTime;
-        if (duration <= TimeSpan.Zero)
+        // Not started, as when the component is added by hand: the times are at their extremes, and would overflow.
+        if (component.StartTime == TimeSpan.MinValue || component.TimeUntilFinished <= component.StartTime)
             return 1f;
+
+        var duration = component.TimeUntilFinished - component.StartTime;
 
         var fadeStart = point.Time < component.StartTime ? point.Time : component.StartTime;
         return (float)Math.Clamp((curTime - fadeStart) / duration, 0d, 1d);

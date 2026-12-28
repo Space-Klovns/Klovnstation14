@@ -543,9 +543,6 @@ public sealed class KsFieldCommanderRuleTest : GameTest
     }
 
     /// <summary>
-    ///     In endless mode each wave comes sooner than the last, down to the floor, and spends more.
-    /// </summary>
-    /// <summary>
     ///     Endless mode started by hand while the vote on it runs settles it: the vote then failing ends nothing.
     /// </summary>
     [Test]
@@ -580,6 +577,9 @@ public sealed class KsFieldCommanderRuleTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     In endless mode each wave comes sooner than the last, down to the floor, and spends more.
+    /// </summary>
     [Test]
     public async Task EndlessWavesComeSoonerAndSpendMore()
     {

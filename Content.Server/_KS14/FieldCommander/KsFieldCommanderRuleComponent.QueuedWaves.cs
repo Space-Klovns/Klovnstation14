@@ -17,7 +17,7 @@ public sealed partial class KsFieldCommanderRuleComponent
     /// <summary>
     ///     The <see cref="KsFieldCommanderQueuedWave.Id"/> of the next wave to be queued.
     /// </summary>
-    [DataField, ViewVariables(VVAccess.ReadOnly)]
+    [ViewVariables(VVAccess.ReadOnly)]
     public int NextQueuedWaveId;
 }
 
