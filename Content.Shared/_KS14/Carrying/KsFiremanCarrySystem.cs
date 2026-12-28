@@ -235,6 +235,13 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         if (TryComp<PullableComponent>(victim, out var pullable))
             _pullingSystem.TryStopPull(victim, pullable);
 
+        // Nor can they go on dragging anything along from up there (OnCarriedStartPullAttempt).
+        if (TryComp<PullerComponent>(victim, out var victimPuller) &&
+            TryComp<PullableComponent>(victimPuller.Pulling, out var victimPulled))
+        {
+            _pullingSystem.TryStopPull(victimPuller.Pulling.Value, victimPulled);
+        }
+
         var carrying = EnsureComp<KsCarryingComponent>(carrier);
         carrying.Carried = victim;
         Dirty(carrier, carrying);

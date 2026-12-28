@@ -538,7 +538,7 @@ Two ways in, both through `TryStartCarry`:
   event handled when a carry is possible.
 
 A carry is possible (`CanCarry`) when the following hold. No grip is needed: tgstation needs an aggressive grab, this
-server doesn't. Any pull on the victim is stopped when the carry starts.
+server doesn't. Any pull on the victim, or by them, is stopped when the carry starts.
 - the victim is down and the carrier isn't
 - neither is in a container or carried
 - the carrier has `KsFiremanCarrier.HandsNeeded` (2) hands that are empty or hold the grab, which the carry frees
@@ -635,7 +635,8 @@ NPC toggles go through `SetInCombatMode` and make no sound.
   `AttemptDisarmAttack`, shields included.
 - `Tests/_KS14/Grab/KsGrabTest.cs`: the ladder through `TogglePull`, hand use, resists with rigged test stages
   (escape chance 0 and 1), release, throw.
-- `Tests/_KS14/Grab/KsFiremanCarryTest.cs`: lift, requirements, put down, wriggle free, carrier deleted.
+- `Tests/_KS14/Grab/KsFiremanCarryTest.cs`: lift, requirements, put down, wriggle free, carrier deleted, the
+  victim's own pull.
 - `Tests/_KS14/Grab/KsThrowModeTest.cs`: a real client sends the throw request, in and out of throw mode.
 - `Tests/_KS14/Storage/KsEntityStorageCatchTest.cs`: an open closet catches a thrown or shoved person and shuts; a
   closed one doesn't (a shove into it knocks down), and an open one lets a thrown item be.
