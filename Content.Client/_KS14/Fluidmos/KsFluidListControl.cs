@@ -71,6 +71,30 @@ public sealed partial class KsFluidListControl : BoxContainer
             return;
 
         var showVapor = Array.Exists(entries, entry => !entry.Linked);
+        AddHeadings(showVapor);
+
+        var total = 0f;
+        foreach (var entry in entries)
+        {
+            total += entry.Total;
+        }
+
+        foreach (var entry in entries)
+        {
+            _prototypeManager.TryIndex(entry.Reagent, out var reagentPrototype);
+            var name = reagentPrototype?.LocalizedName ?? entry.Reagent.Id;
+
+            AddRow(entry, name, showVapor);
+            if (total > 0f && entry.Total > 0f)
+                AddBarEntry(entry, name, reagentPrototype?.SubstanceColor ?? Color.White, total);
+        }
+    }
+
+    /// <summary>
+    ///     The columns' headings, with the rule under them.
+    /// </summary>
+    private void AddHeadings(bool showVapor)
+    {
         _table.Columns = 3 + (showVapor ? 1 : 0) + (ShowPhasePoints ? 2 : 0);
 
         AddHeading("ks-fluid-list-column-reagent");
@@ -95,60 +119,51 @@ public sealed partial class KsFluidListControl : BoxContainer
                 PanelOverride = new StyleBoxFlat(HeadingRuleColor),
             });
         }
+    }
 
-        var total = 0f;
-        foreach (var entry in entries)
+    private void AddRow(in KsFluidEntry entry, string name, bool showVapor)
+    {
+        _table.AddChild(new Label
         {
-            total += entry.Total;
-        }
+            Text = name,
+            HorizontalExpand = true,
+            ToolTip = entry.Linked ? Loc.GetString("ks-fluid-list-linked-tooltip") : null,
+            // A label ignores the mouse by default, and a tooltip needs it.
+            MouseFilter = entry.Linked ? MouseFilterMode.Pass : MouseFilterMode.Ignore,
+        });
+        AddAmount(entry.Liquid);
+        AddAmount(entry.Solid);
+        // A blank cell for a linked reagent, which has no vapor of its own.
+        if (showVapor)
+            AddAmount(entry.Linked ? 0f : entry.Vapor);
 
-        foreach (var entry in entries)
+        if (!ShowPhasePoints)
+            return;
+
+        if (entry.Supercritical)
         {
-            _prototypeManager.TryIndex(entry.Reagent, out var reagentPrototype);
-            var name = reagentPrototype?.LocalizedName ?? entry.Reagent.Id;
-
             _table.AddChild(new Label
             {
-                Text = name,
-                HorizontalExpand = true,
-                ToolTip = entry.Linked ? Loc.GetString("ks-fluid-list-linked-tooltip") : null,
-                // A label ignores the mouse by default, and a tooltip needs it.
-                MouseFilter = entry.Linked ? MouseFilterMode.Pass : MouseFilterMode.Ignore,
+                Text = Loc.GetString("ks-fluid-list-supercritical"),
+                ToolTip = Loc.GetString("ks-fluid-list-supercritical-tooltip"),
+                MouseFilter = MouseFilterMode.Pass,
+                Align = Label.AlignMode.Right,
             });
-            AddAmount(entry.Liquid);
-            AddAmount(entry.Solid);
-            // A blank cell for a linked reagent, which has no vapor of its own.
-            if (showVapor)
-                AddAmount(entry.Linked ? 0f : entry.Vapor);
-
-            if (ShowPhasePoints)
-            {
-                if (entry.Supercritical)
-                {
-                    _table.AddChild(new Label
-                    {
-                        Text = Loc.GetString("ks-fluid-list-supercritical"),
-                        ToolTip = Loc.GetString("ks-fluid-list-supercritical-tooltip"),
-                        MouseFilter = MouseFilterMode.Pass,
-                        Align = Label.AlignMode.Right,
-                    });
-                }
-                else
-                {
-                    AddTemperature(entry.BoilingPoint);
-                }
-
-                AddTemperature(entry.MeltingPoint);
-            }
-
-            if (total > 0f && entry.Total > 0f)
-            {
-                _bar.AddEntry(entry.Total, reagentPrototype?.SubstanceColor ?? Color.White, tooltip: Loc.GetString("ks-fluid-list-bar-tooltip",
-                    ("reagent", name),
-                    ("units", $"{entry.Total:0.##}"),
-                    ("percentage", $"{entry.Total / total * 100f:0.#}")));
-            }
         }
+        else
+        {
+            AddTemperature(entry.BoilingPoint);
+        }
+
+        AddTemperature(entry.MeltingPoint);
+    }
+
+    private void AddBarEntry(in KsFluidEntry entry, string name, Color color, float total)
+    {
+        _bar.AddEntry(entry.Total, color, tooltip: Loc.GetString("ks-fluid-list-bar-tooltip",
+            ("reagent", name),
+            ("units", $"{entry.Total:0.##}"),
+            ("percentage", $"{entry.Total / total * 100f:0.#}")));
     }
 
     private void AddHeading(string key)
