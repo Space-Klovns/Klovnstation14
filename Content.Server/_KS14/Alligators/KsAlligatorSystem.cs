@@ -49,7 +49,10 @@ public sealed partial class KsAlligatorSystem : EntitySystem
     /// <summary>
     ///     Holds the legs the alligator has swallowed.
     /// </summary>
-    private const string StomachContainerId = "ks_alligator_stomach";
+    /// <summary>
+    ///     Holds the limbs it has torn off.
+    /// </summary>
+    public const string StomachContainerId = "ks_alligator_stomach";
 
     private static readonly LocId DeathRollStartMessage = "ks-alligator-death-roll-start";
     private static readonly LocId DeathRollCompleteMessage = "ks-alligator-death-roll-complete";

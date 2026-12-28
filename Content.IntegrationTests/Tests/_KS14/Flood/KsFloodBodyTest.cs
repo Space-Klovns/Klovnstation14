@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.Server._KS14.Alligators;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Infection;
@@ -13,15 +14,21 @@ using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Flood.Infection;
 using Content.Shared.Actions;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Cuffs;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Devour.Components;
+using Content.Shared.Ensnaring;
+using Content.Shared.Ensnaring.Components;
 using Content.Shared.Ghost;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NameModifier.EntitySystems;
 using Content.Shared.Roles;
+using Content.Shared.Storage.EntitySystems;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
@@ -46,6 +53,12 @@ public sealed class KsFloodBodyTest : GameTest
     private static readonly EntProtoId Growth = "KsFloodGrowth";
     private static readonly EntProtoId Wall = "KsFloodWall";
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly EntProtoId SlimePerson = "MobSlimePerson";
+    private static readonly EntProtoId Dragon = "MobDragon";
+    private static readonly EntProtoId Alligator = "KsMobSpaceAlligator";
+    private static readonly EntProtoId Pen = "Pen";
+    private static readonly EntProtoId Handcuffs = "Handcuffs";
+    private static readonly EntProtoId Bola = "Bola";
 
     private Entity<MindComponent> GiveMind(EntityUid uid)
     {
@@ -173,6 +186,62 @@ public sealed class KsFloodBodyTest : GameTest
             var formUid = FindForm(hostUid);
             Assert.That(hostMind.Comp.OwnedEntity, Is.EqualTo(formUid), "The host's player lost their body.");
             Assert.That(infectorMind.Comp.OwnedEntity, Is.Not.EqualTo(formUid));
+        });
+    }
+
+    /// <summary>
+    /// Everything put into a host by game systems comes out of it, instead of going with the old body.
+    /// </summary>
+    [Test]
+    public async Task WhatIsInsideAHostIsDropped()
+    {
+        var map = await Pair.CreateTestMap();
+        var inside = new Dictionary<string, EntityUid>();
+        await Server.WaitAssertion(() =>
+        {
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+
+            var slimeUid = SSpawnAtPosition(SlimePerson, map.GridCoords);
+            var itemUid = SSpawnAtPosition(Pen, map.GridCoords);
+            Assert.That(SEntMan.System<SharedStorageSystem>().Insert(slimeUid, itemUid, out _, playSound: false), Is.True);
+            inside.Add("stored in a slime person", itemUid);
+
+            var cuffsUid = SSpawnAtPosition(Handcuffs, map.GridCoords);
+            var humanUid = SSpawnAtPosition(Human, map.GridCoords);
+            Assert.That(SEntMan.System<SharedCuffableSystem>().TryAddNewCuffs(humanUid, humanUid, cuffsUid), Is.True);
+            inside.Add("cuffs", cuffsUid);
+
+            var snareUid = SSpawnAtPosition(Bola, map.GridCoords);
+            Assert.That(SEntMan.System<SharedEnsnareableSystem>().TryEnsnare(humanUid, snareUid, SComp<EnsnaringComponent>(snareUid)), Is.True);
+            inside.Add("snare", snareUid);
+
+            var dragonUid = SSpawnAtPosition(Dragon, map.GridCoords);
+            var eatenUid = SSpawnAtPosition(Human, map.GridCoords);
+            Assert.That(containerSystem.Insert(eatenUid, SComp<DevourerComponent>(dragonUid).Stomach), Is.True);
+            inside.Add("eaten by a dragon", eatenUid);
+
+            var alligatorUid = SSpawnAtPosition(Alligator, map.GridCoords);
+            var limbUid = SSpawnAtPosition(Pen, map.GridCoords);
+            Assert.That(containerSystem.Insert(limbUid,
+                containerSystem.EnsureContainer<Container>(alligatorUid, KsAlligatorSystem.StomachContainerId)), Is.True);
+            inside.Add("eaten by an alligator", limbUid);
+
+            foreach (var hostUid in new[] { slimeUid, humanUid, dragonUid, alligatorUid })
+                Consume(SSpawnAtPosition(Infector, map.GridCoords), hostUid, reanimate: false);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var (name, uid) in inside)
+                {
+                    Assert.That(SEntMan.EntityExists(uid), Is.True, $"{name}: deleted with the old body");
+                    if (SEntMan.EntityExists(uid))
+                        Assert.That(SEntMan.System<SharedContainerSystem>().IsEntityOrParentInContainer(uid), Is.False, $"{name}: not on the floor");
+                }
+            }
         });
     }
 
