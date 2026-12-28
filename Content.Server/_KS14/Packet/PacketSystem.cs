@@ -53,7 +53,6 @@ public sealed partial class PacketSystem : EntitySystem
 
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private DeviceLinkSystem _deviceLinkSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
@@ -64,26 +63,6 @@ public sealed partial class PacketSystem : EntitySystem
 
         Subs.CVar(_configurationManager, KsCCVars.PacketScriptTimeShare, value => _scriptTimeShare = value, invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.PacketScriptTickBudget, value => _scriptTickBudget = TimeSpan.FromSeconds(value), invokeImmediately: true);
-
-        SubscribeLocalEvent<PacketExecutorComponent, BoundUIOpenedEvent>(SubscribeUpdateUiState);
-        SubscribeLocalEvent<PacketExecutorComponent, SaveExecutorCommandMessage>(OnSave);
-        SubscribeLocalEvent<PacketExecutorComponent, StartExecutionMessage>(OnExecute);
-        SubscribeLocalEvent<PacketExecutorComponent, ReloadModulesMessage>(OnModuleReload);
-        SubscribeLocalEvent<PacketExecutorComponent, TerminateExecutorMessage>(OnTerminate);
-        SubscribeLocalEvent<PacketExecutorComponent, WidgetButtonClickedMessage>(OnWidgetButton);
-        SubscribeLocalEvent<PacketExecutorComponent, ExecutorRequestCallsInfoMessage>(OnDeviceCallsRequest);
-
-        SubscribeLocalEvent<PacketExecutorComponent, SignalReceivedEvent>(OnExecutorSignal);
-
-        SubscribeLocalEvent<PacketExecutorComponent, ComponentShutdown>(OnExecutorShutdown);
-
-        SubscribeLocalEvent<PacketNetworkComponent, MapInitEvent>(OnPacketInit);
-        SubscribeLocalEvent<PacketNetworkComponent, ComponentShutdown>(OnPacketShutdown);
-
-        SubscribeLocalEvent<FrequenciesPaperComponent, MapInitEvent>(OnFrequencyPaperInit);
-
-        SubscribeLocalEvent<RoundStartingEvent>(OnRoundStart);
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnCleanup);
     }
 
     /// <summary>
@@ -112,7 +91,8 @@ public sealed partial class PacketSystem : EntitySystem
         }
     }
 
-    private void SubscribeUpdateUiState<T>(Entity<PacketExecutorComponent> ent, ref T ev)
+    [SubscribeLocalEvent]
+    private void OnUiOpened(Entity<PacketExecutorComponent> ent, ref BoundUIOpenedEvent ev)
     {
         UpdateUiState(ent);
     }
@@ -122,6 +102,7 @@ public sealed partial class PacketSystem : EntitySystem
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="ev"></param>
+    [SubscribeLocalEvent]
     private void OnSave(Entity<PacketExecutorComponent> ent, ref SaveExecutorCommandMessage ev)
     {
         if (CheckCommandLength(ev.Command, ent))
@@ -133,6 +114,7 @@ public sealed partial class PacketSystem : EntitySystem
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="ev"></param>
+    [SubscribeLocalEvent]
     private void OnExecute(Entity<PacketExecutorComponent> ent, ref StartExecutionMessage ev)
     {
         if (!CheckCommandLength(ev.Command, ent))
@@ -147,6 +129,7 @@ public sealed partial class PacketSystem : EntitySystem
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="ev"></param>
+    [SubscribeLocalEvent]
     private void OnModuleReload(Entity<PacketExecutorComponent> ent, ref ReloadModulesMessage ev)
     {
         if (!TryComp<ItemSlotsComponent>(ent, out var slotComponent))
@@ -160,11 +143,13 @@ public sealed partial class PacketSystem : EntitySystem
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="ev"></param>
+    [SubscribeLocalEvent]
     private void OnTerminate(Entity<PacketExecutorComponent> ent, ref TerminateExecutorMessage ev)
     {
         Cancel(ent);
     }
 
+    [SubscribeLocalEvent]
     private void OnWidgetButton(Entity<PacketExecutorComponent> ent, ref WidgetButtonClickedMessage ev)
     {
         if (_gameTiming.CurTime < ent.Comp.NextWidgetButtonTime)
@@ -196,6 +181,7 @@ public sealed partial class PacketSystem : EntitySystem
             RunScript(ent, engine, running => running.Evaluate(widget.MethodName + "();"), byPlayer: true);
     }
 
+    [SubscribeLocalEvent]
     private void OnDeviceCallsRequest(Entity<PacketExecutorComponent> ent, ref ExecutorRequestCallsInfoMessage ev)
     {
         var message = new ExecutorRequestCallsInfoMessage
@@ -211,6 +197,7 @@ public sealed partial class PacketSystem : EntitySystem
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="ev"></param>
+    [SubscribeLocalEvent]
     private void OnExecutorSignal(Entity<PacketExecutorComponent> ent, ref SignalReceivedEvent ev)
     {
         if (!ent.Comp.ListeningPorts.ContainsKey(ev.Port))
@@ -242,17 +229,20 @@ public sealed partial class PacketSystem : EntitySystem
                 widgets.ToArray()));
     }
 
+    [SubscribeLocalEvent]
     private void OnRoundStart(RoundStartingEvent ev)
     {
         RandomizeFrequencies();
     }
 
+    [SubscribeLocalEvent]
     private void OnPacketInit(Entity<PacketNetworkComponent> ent, ref MapInitEvent ev)
     {
         SetupAddress(ent);
         ReloadFrequencies(ent);
     }
 
+    [SubscribeLocalEvent]
     private void OnPacketShutdown(Entity<PacketNetworkComponent> ent, ref ComponentShutdown ev)
     {
         // One that never got an address of its own still has the default, which another can have by chance.
@@ -260,16 +250,19 @@ public sealed partial class PacketSystem : EntitySystem
             _packetEntities.Remove(ent.Comp.Address);
     }
 
+    [SubscribeLocalEvent]
     private void OnExecutorShutdown(Entity<PacketExecutorComponent> ent, ref ComponentShutdown ev)
     {
         Cancel(ent);
     }
 
+    [SubscribeLocalEvent]
     private void OnFrequencyPaperInit(Entity<FrequenciesPaperComponent> ent, ref MapInitEvent ev)
     {
         GenerateFrequenciesPaper(ent);
     }
 
+    [SubscribeLocalEvent]
     private void OnCleanup(RoundRestartCleanupEvent ev)
     {
         Dispose();
