@@ -61,20 +61,10 @@ public sealed partial class KsPortalCrossingSystem : EntitySystem
         if (_netManager.IsClient && (MetaData(destination.Owner).Flags & MetaDataFlags.Detached) != 0)
             return false;
 
-        var (destinationPosition, destinationRotation) = _transformSystem.GetWorldPositionRotation(destinationTransform);
-        var crossing = new KsPortalCrossing(
-            portal,
-            portalPosition,
-            portalRotation,
-            doorwayRotation,
-            destination,
-            destinationTransform.MapID,
-            destinationPosition,
-            destinationRotation);
-
+        var crossing = GetCrossing(portal, portalPosition, portalRotation, doorwayRotation, (destination.Owner, destination.Comp, destinationTransform));
         var relativeRotation = crossing.RelativeRotation;
         var (travellerPosition, travellerRotation) = _transformSystem.GetWorldPositionRotation(travellerTransform);
-        var newPosition = KsPortalTransform.MapPoint(travellerPosition, portalPosition, portalRotation, destinationPosition, destinationRotation);
+        var newPosition = KsPortalTransform.MapPoint(travellerPosition, portalPosition, portalRotation, crossing.DestinationPosition, crossing.DestinationRotation);
         var newVelocity = GetVelocityThrough(crossing, (traveller.Owner, travellerTransform, traveller.Comp3));
 
         // Pulls are broken before the move, as in the stock portal, so nothing is dragged or yanked across. A
@@ -130,6 +120,26 @@ public sealed partial class KsPortalCrossingSystem : EntitySystem
         destination = (destinationUid.Value, destinationView);
         destinationTransform = transformComponent;
         return true;
+    }
+
+    private KsPortalCrossing GetCrossing(
+        Entity<KsPortalViewComponent> portal,
+        Vector2 portalPosition,
+        Angle portalRotation,
+        Angle doorwayRotation,
+        Entity<KsPortalViewComponent, TransformComponent> destination)
+    {
+        var (destinationPosition, destinationRotation) = _transformSystem.GetWorldPositionRotation(destination.Comp2);
+
+        return new KsPortalCrossing(
+            portal,
+            portalPosition,
+            portalRotation,
+            doorwayRotation,
+            (destination.Owner, destination.Comp1),
+            destination.Comp2.MapID,
+            destinationPosition,
+            destinationRotation);
     }
 
     /// <summary>

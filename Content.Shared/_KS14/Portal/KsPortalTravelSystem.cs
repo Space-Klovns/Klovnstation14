@@ -169,16 +169,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             var localVelocity = (-doorwayRotation).RotateVec(relativeVelocity);
             var previous = local - localVelocity * tickSeconds;
 
-            var withinDoorway = false;
-            if (Math.Sign(previous.Y) != side)
-            {
-                var span = previous.Y - local.Y;
-                var fraction = MathF.Abs(span) > float.Epsilon ? previous.Y / span : 0f;
-                var crossingX = previous.X + fraction * (local.X - previous.X);
-                withinDoorway = MathF.Abs(crossingX) <= halfWidth;
-            }
-
-            if (withinDoorway
+            if (PassedThroughDoorway(previous, local, halfWidth)
                 && viewComponent.Enabled
                 && _crossingSystem.TryCarry(traveller, (portalUid, viewComponent), portalPosition, portalRotation, doorwayRotation))
                 return true;
@@ -188,6 +179,20 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         travellerComponent.Sides[portalUid] = side;
         Dirty(traveller.Owner, travellerComponent);
         return false;
+    }
+
+    /// <summary>
+    ///     Whether a step from one spot to another, both in the doorway's frame, went over its line between its ends.
+    /// </summary>
+    private static bool PassedThroughDoorway(Vector2 previous, Vector2 current, float halfWidth)
+    {
+        if (Math.Sign(previous.Y) == Math.Sign(current.Y))
+            return false;
+
+        var span = previous.Y - current.Y;
+        var fraction = MathF.Abs(span) > float.Epsilon ? previous.Y / span : 0f;
+        var crossingX = previous.X + fraction * (current.X - previous.X);
+        return MathF.Abs(crossingX) <= halfWidth;
     }
 
     /// <summary>
