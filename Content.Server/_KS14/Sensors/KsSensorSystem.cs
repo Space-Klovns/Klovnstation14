@@ -306,10 +306,16 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             // Every console of a grid shows the same contacts, so build them once for the lot. Only for this push:
             //      anything between pushes may have changed them.
             _pushContacts = _pushContactsBuffer;
-            _shuttleConsole.KsRefreshSensorConsoles();
-            _radarConsole.KsRefreshOpenUis();
-            _pushContacts = null;
-            _pushContactsBuffer.Clear();
+            try
+            {
+                _shuttleConsole.KsRefreshSensorConsoles();
+                _radarConsole.KsRefreshOpenUis();
+            }
+            finally
+            {
+                _pushContacts = null;
+                _pushContactsBuffer.Clear();
+            }
         }
     }
 

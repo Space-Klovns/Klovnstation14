@@ -367,8 +367,8 @@ public sealed partial class KsMappingVisibilityUIController : UIController
         {
             // Gathered first, so that the components can go at once.
             var hidden = new List<Entity<SpriteComponent, KsMappingHiddenComponent>>();
-            var hiddenQuery = _entityManager.AllEntityQueryEnumerator<SpriteComponent, KsMappingHiddenComponent>();
-            while (hiddenQuery.MoveNext(out var uid, out var spriteComponent, out var hiddenComponent))
+            var hiddenQuery = _entityManager.AllEntityQueryEnumerator<KsMappingHiddenComponent, SpriteComponent>();
+            while (hiddenQuery.MoveNext(out var uid, out var hiddenComponent, out var spriteComponent))
                 hidden.Add((uid, spriteComponent, hiddenComponent));
 
             foreach (var entity in hidden)

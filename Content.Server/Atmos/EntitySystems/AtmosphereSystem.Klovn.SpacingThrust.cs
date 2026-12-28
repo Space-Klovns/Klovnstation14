@@ -246,6 +246,10 @@ public sealed partial class AtmosphereSystem
         // Newton's third law: the grid gets the momentum the gas didn't.
         var impulse = flowDirection * (-massKilograms * exhaustVelocity * KsSpacingThrustMultiplier);
 
+        // Its last tile may have been torn off meanwhile.
+        if (TerminatingOrDeleted(gridUid))
+            return;
+
         var accumulator = EnsureComp<KsSpacingThrustReservoirComponent>(gridUid);
 
         accumulator.LinearImpulse += impulse;

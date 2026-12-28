@@ -179,7 +179,7 @@ public sealed class KsNpcLightDetectionTest : GameTest
 
             foreach (var proto in protoManager.EnumeratePrototypes<EntityPrototype>())
             {
-                if (proto.Abstract || !proto.TryGetComponent<Content.Shared._KS14.NightVision.WearablePhosphorNightVisionComponent>(out _, factory))
+                if (proto.Abstract || Pair.IsTestPrototype(proto) || !proto.TryGetComponent<Content.Shared._KS14.NightVision.WearablePhosphorNightVisionComponent>(out _, factory))
                     continue;
 
                 found++;
