@@ -70,7 +70,7 @@ public enum KsIntegrityChallengeOutcome : byte
 public sealed partial class KsIntegrityServerManager
 {
     /// <summary>
-    ///     How long after connecting a client gets its first challenge. Its copy of the replicated cvars has to
+    ///     How long after connecting, or after the feature is turned on, a client gets its first challenge. Its copy of the replicated cvars has to
     ///         arrive first, or it would take the feature for off and stay silent.
     /// </summary>
     private static readonly TimeSpan FirstChallengeDelay = TimeSpan.FromSeconds(5);
@@ -177,11 +177,27 @@ public sealed partial class KsIntegrityServerManager
         _playerManager.PlayerStatusChanged += OnPlayerStatusChanged;
 
         // The manager lives as long as the process, so nothing here is ever unsubscribed.
-        _configurationManager.OnValueChanged(KsCCVars.IntegrityEnabled, value => _enabled = value, invokeImmediately: true);
+        _configurationManager.OnValueChanged(KsCCVars.IntegrityEnabled, OnEnabledChanged, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.IntegrityChallengeInterval,
             value => _challengeInterval = TimeSpan.FromSeconds(Math.Clamp(value, 1f, 86400f)),
             invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.IntegrityResponseTimeout, OnResponseTimeoutChanged, invokeImmediately: true);
+    }
+
+    private void OnEnabledChanged(bool value)
+    {
+        if (value && !_enabled)
+        {
+            // Sessions that were here first are long overdue, and their clients have yet to hear of the change.
+            var earliest = _gameTiming.RealTime + FirstChallengeDelay;
+            foreach (var state in _sessions.Values)
+            {
+                if (state.NextChallengeAt < earliest)
+                    state.NextChallengeAt = earliest;
+            }
+        }
+
+        _enabled = value;
     }
 
     private void OnResponseTimeoutChanged(float value)
