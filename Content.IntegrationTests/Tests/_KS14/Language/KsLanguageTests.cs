@@ -6,6 +6,7 @@ using Content.Server._KS14.Language;
 using Content.Server.Animals.Components;
 using Content.Server.Examine;
 using Content.Server.Radio;
+using Content.Server.Radio.EntitySystems;
 using Content.Server.Vocalization.Systems;
 using Content.Shared._KS14.Language;
 using Content.Shared._KS14.Language.Components;
@@ -559,6 +560,58 @@ public sealed class KsLanguageTests : GameTest
             Assert.That(noCloneEv.NewChatMessage, Is.Not.Null);
             Assert.That(noCloneEv.KsNewObfuscatedChatMessage, Is.Null, "a default-language broadcast needs no scrambled substitute");
         });
+    }
+
+    /// <summary>
+    ///     A radio with a speaker says what it receives aloud, so what it receives has to be garbled as well as the chat line.
+    /// </summary>
+    [Test]
+    public async Task GarblingJammerKeepsTheClearTextAndNameFromSpeakers()
+    {
+        const string Secret = "The bomb is armed", Name = "Urist McSpeaker";
+        var map = await Pair.CreateTestMap();
+        await Pair.RunTicksSync(5);
+
+        var probe = Server.System<KsSpokenTextProbeSystem>();
+        EntityUid radio = default, source = default;
+        await Server.WaitPost(() =>
+        {
+            var jammer = SEntMan.SpawnEntity(null, map.GridCoords);
+            var jam = SEntMan.AddComponent<RadioJammerComponent>(jammer);
+            jam.OnlyGarbleReceivedMessages = true;
+            jam.GarbleStrength = 1f; // deterministic: every character garbles
+            jam.SelectedPowerLevel = 0;
+            jam.Settings = new[]
+            {
+                new RadioJammerComponent.RadioJamSetting { Wattage = 1f, Range = 10f, Message = "x", Name = "x" },
+            };
+
+            source = SEntMan.SpawnEntity(null, map.GridCoords);
+            SEntMan.System<MetaDataSystem>().SetEntityName(source, Name);
+            SEntMan.AddComponent<TelecomExemptComponent>(source);
+
+            radio = SEntMan.SpawnEntity(null, map.GridCoords);
+            SEntMan.AddComponent<SpeechComponent>(radio);
+            SEntMan.AddComponent<RadioSpeakerComponent>(radio);
+            SEntMan.AddComponent<TelecomExemptComponent>(radio); // for the probe
+            SEntMan.AddComponent<ActiveRadioComponent>(radio).Channels.Add(CommonChannel);
+
+            var radioSystem = SEntMan.System<RadioSystem>();
+            probe.Spoken.Clear();
+            probe.NamesReceived.Clear();
+            radioSystem.SendRadioMessage(source, Secret, CommonChannel, source);
+            Assert.That(probe.Spoken, Has.Count.EqualTo(1), "precondition: the radio says what it receives");
+            Assert.That(probe.Spoken[0], Is.EqualTo((radio, Secret)));
+
+            SEntMan.AddComponent<ActiveRadioJammerComponent>(jammer);
+            radioSystem.SendRadioMessage(source, Secret, CommonChannel, source);
+        });
+
+        Assert.That(probe.Spoken, Has.Count.EqualTo(2), "a garbled message is still said");
+        using var scope = Assert.EnterMultipleScope();
+        Assert.That(probe.Spoken[1].Message, Has.Length.EqualTo(Secret.Length));
+        Assert.That(probe.Spoken[1].Message, Does.Not.Contain("bomb").And.Not.Contain("armed"), "the speaker said the clear text");
+        Assert.That(probe.NamesReceived[1], Is.Not.Null.And.Not.EqualTo(Name), "the speaker is to say who was speaking");
     }
 
     [Test]
