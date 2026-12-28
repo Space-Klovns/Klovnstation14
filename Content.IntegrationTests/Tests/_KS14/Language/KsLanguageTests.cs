@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Language;
 using Content.Server.Animals.Components;
+using Content.Server.Cloning;
 using Content.Server.Examine;
 using Content.Server.Radio;
 using Content.Server.Radio.EntitySystems;
@@ -12,6 +13,7 @@ using Content.Shared._KS14.Language;
 using Content.Shared._KS14.Language.Components;
 using Content.Shared.Animals.Components;
 using Content.Shared.Chat;
+using Content.Shared.Cloning;
 using Content.Shared.Radio;
 using Content.Shared.Radio.Components;
 using Content.Shared.Speech;
@@ -37,6 +39,7 @@ public sealed class KsLanguageTests : GameTest
 
     private static readonly ProtoId<KsLanguagePrototype> Common = "KsLangCommon";
     private static readonly ProtoId<RadioChannelPrototype> CommonChannel = "Common";
+    private static readonly ProtoId<CloningSettingsPrototype> CloningPodSettings = "CloningPod";
     private static readonly ProtoId<KsLanguagePrototype> Vox = "KsLangVox";
     private static readonly ProtoId<KsLanguagePrototype> Dwarvish = "KsLangDwarvish";
     private static readonly ProtoId<KsLanguagePrototype> Klovnish = "KsLangKlovnish";
@@ -612,6 +615,24 @@ public sealed class KsLanguageTests : GameTest
         Assert.That(probe.Spoken[1].Message, Has.Length.EqualTo(Secret.Length));
         Assert.That(probe.Spoken[1].Message, Does.Not.Contain("bomb").And.Not.Contain("armed"), "the speaker said the clear text");
         Assert.That(probe.NamesReceived[1], Is.Not.Null.And.Not.EqualTo(Name), "the speaker is to say who was speaking");
+    }
+
+    [Test]
+    public async Task CloneSpeaksTheOriginalsTraitLanguages()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var original = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
+            new KsLanguageAddSpecial { Speaks = new() { Klovnish } }.AfterEquip(original);
+
+            Assert.That(SEntMan.System<CloningSystem>().TryCloning(original, map.MapCoords, CloningPodSettings, out var clone), "precondition: cloned");
+            Assert.That(SEntMan.TryGetComponent(clone, out KsLanguageSpeakerComponent? speaker), "the clone has no languages");
+            Assert.That(speaker!.Spoken, Is.EquivalentTo(new[] { Common, Klovnish }));
+        });
+
+        // the partial adds to upstream's list, and doesn't replace it
+        Assert.That(SProtoMan.Index(CloningPodSettings).Components, Is.SupersetOf(new[] { "KsLanguageKnowledge", "Pacified", "Muted" }));
     }
 
     [Test]
