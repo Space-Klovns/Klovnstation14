@@ -388,7 +388,7 @@ established convention throughout the puddle code, not a bug.
   reagent is linked. Each row has a bar showing that reagent's share of the total. The data is `KsFluidEntry`. With
   `ShowPhasePoints`, which only the analyzer sets, two more columns show where each reagent boils at the mixture's pressure
   and where it melts, or "supercritical" for a linked gas past its Tc. Under the list, a line shows the mixture's
-  supercritical solvent strength (`GasMixEntry.KsSolventEnhancement`, from `KsFluidmosPhaseSystem.SolventEnhancement`)
+  supercritical solvent strength (`GasMixEntry.KsSolventEnhancement`, from `KsGasThermoSystem.SolventEnhancement`)
   whenever it is above 1, even in a dry pipe.
 - **Canister UI** lists neither gas nor fluid, only pressures. The glass window on the canister's sprite
   (`CanisterOverlay`, fed by `GasCanisterOverlayDataSystem`) shows its liquid and ice as bands under the gas.

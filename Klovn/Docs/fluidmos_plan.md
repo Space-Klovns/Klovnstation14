@@ -1071,7 +1071,10 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
 | `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs` | The `fluidmos:` block |
 | `Content.Shared/_KS14/TileEffects/Effects/FreezeTileEffect.cs` | Puddle → ice |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosPhaseSystem.cs` | Phase step |
+| `Content.Server/_KS14/Fluidmos/KsLiquidMixtureSystem.cs` | Activities, bubble point, melting point |
+| `Content.Server/_KS14/Fluidmos/KsWallCondensationSystem.cs` | Condensing and boiling at radiator walls |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosTileSystem.cs`, `KsFluidmosTileBufferComponent.cs` | Device ↔ tile |
+| `Content.Server/_KS14/Fluidmos/KsFluidmosDestructionSystem.cs` | What destroyed pipes and containers spill |
 | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs` | Tile → puddle |
 | `Content.Server/_KS14/Fluidmos/Ice/`: `KsIceSheetSystem.cs`, `KsIceSheetHeatSystem.cs`, `KsIceSheetPhaseSystem.cs`; `KsIceSheetComponent.cs` in Shared | Ice |
 | `Content.Server/_KS14/Fluidmos/Devices/` | Fluid port, phase separator, expansion valve: systems and components |
