@@ -1,24 +1,18 @@
 using System.Numerics;
-using Content.Shared._KS14.CrewVehicle.Entry;
-using Content.Shared._KS14.CrewVehicle.Smash;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Climbing.Components;
 using Content.Shared.Climbing.Events;
 using Content.Shared.Climbing.Systems;
 using Content.Shared.Interaction;
 using Content.Shared.Maps;
-using Content.Shared.Movement.Events;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
-using Content.Shared.Pulling.Events;
 using Content.Shared.Verbs;
-using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
-using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 
@@ -28,7 +22,8 @@ namespace Content.Shared._KS14.CrewVehicle.Ride;
 ///     Riding a crew vehicle's hull. Climbing onto one is the stock climb; once on, the rider is parented to the hull,
 ///         so it moves and turns with it and walks about its deck in the deck's frame. It gets off by walking off the
 ///         edge (the climb ends, and the rider is unparented after the step), by the climb-down verb, or by being thrown
-///         off in a crash (server). Riders are not occupants.
+///         off in a crash (<see cref="KsCrewVehicleRideThrowSystem"/>). Riders are not occupants. What riding does to the
+///         rest of what they do is <see cref="KsCrewVehicleRiderRulesSystem"/>'s.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -36,9 +31,9 @@ namespace Content.Shared._KS14.CrewVehicle.Ride;
 ///             naming it. A rider has the marker exactly while it is parented to the hull and climbing on it.
 ///     </para>
 ///     <para>
-///         Walking off and being thrown off are found inside physics callbacks (the climb sensor's end of contact, the
-///             hull's crash), where reparenting is unsafe: both are queued and done by
-///             <see cref="KsCrewVehicleRideController"/> after the step's solve, the same tick.
+///         Walking off is found inside a physics callback (the climb sensor's end of contact), where reparenting is
+///             unsafe: it is queued and done by <see cref="KsCrewVehicleRideController"/> after the step's solve, the
+///             same tick.
 ///     </para>
 ///     <para>
 ///         Predicted for the rider: the climb, the mount, walking off and the verb. The crash throw is the server's.
@@ -49,7 +44,6 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     [Dependency] private ClimbSystem _climbSystem = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
-    [Dependency] private Content.Shared.Gravity.SharedGravitySystem _gravitySystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
@@ -62,12 +56,10 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleRiderComponent> _riderQuery = default!;
-    [Dependency] private EntityQuery<TargetedProjectileComponent> _targetedProjectileQuery = default!;
 
     private static readonly LocId FullMessage = "ks-crew-vehicle-ride-full";
     private static readonly LocId ClimbDownVerb = "ks-crew-vehicle-ride-verb-climb-down";
     private static readonly LocId NowhereToClimbDownMessage = "ks-crew-vehicle-ride-nowhere-to-climb-down";
-    private static readonly LocId ClimbDownFirstMessage = "ks-crew-vehicle-ride-climb-down-first";
 
     /// <summary>
     ///     How far past the deck's edge, beyond its own size, a rider climbing down lands.
@@ -80,13 +72,9 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     /// </summary>
     private const float ResumeMargin = 0.25f;
 
-    // Found inside physics callbacks, done after the solve (KsCrewVehicleRideController). Transient: drained each step.
+    // Found inside a physics callback, done after the solve (KsCrewVehicleRideController). Transient: drained each step.
     private readonly HashSet<EntityUid> _walkedOff = new();
-    private readonly List<PendingThrow> _pendingThrows = new();
     private readonly List<EntityUid> _scratch = new();
-    private readonly List<EntityUid> _hullRiders = new();
-
-    private readonly record struct PendingThrow(EntityUid Hull, EntityUid Rider, Vector2 Direction, float Force);
 
     #region Queries
 
@@ -368,28 +356,6 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Thrown off by a crash: the server's, as the run-over throw is. Raised inside the hull's start of contact,
-    ///         after the crash stopped it, so the travel before is the event's.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnCrashed(Entity<KsCrewVehicleRideableComponent> hull, ref KsCrewVehicleCrashedEvent args)
-    {
-        if (!_netManager.IsServer || args.ImpactSpeed < hull.Comp.ThrowOffSpeed)
-            return;
-
-        var direction = args.Velocity.LengthSquared() > 0.0001f ? Vector2.Normalize(args.Velocity) : Vector2.Zero;
-        var force = args.ImpactSpeed * hull.Comp.ThrowForcePerSpeed;
-        _scratch.Clear();
-        GetRiders(hull.Owner, _scratch);
-        foreach (var riderUid in _scratch)
-        {
-            _pendingThrows.Add(new PendingThrow(hull.Owner, riderUid, direction, force));
-        }
-
-        _scratch.Clear();
-    }
-
-    /// <summary>
     ///     At termination, not shutdown: deleting an entity deletes its children before its components shut down, which
     ///         would delete the riders with it (CONTRIBUTING §6), as <c>SharedBuckleSystem.OnStrapTerminating</c> knows.
     /// </summary>
@@ -427,36 +393,12 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Does what physics callbacks found this step: those a crash threw off are put down beside the hull and thrown, and those whose
-    ///         climb ended are unparented, if they really left the deck. Called after the solve by
-    ///         <see cref="KsCrewVehicleRideController"/>; through copies, as dismounting can end a climb, which queues again.
+    ///     Unparents the riders whose climb was found this step, inside physics callbacks, to have ended, if they really
+    ///         left the deck. Called after the solve by <see cref="KsCrewVehicleRideController"/>; through a copy, as
+    ///         dismounting can end a climb, which queues again.
     /// </summary>
-    public void ProcessDeferred()
+    public void ProcessWalkedOff()
     {
-        if (_pendingThrows.Count > 0)
-        {
-            var throws = _pendingThrows.ToArray();
-            _pendingThrows.Clear();
-            foreach (var pending in throws)
-            {
-                if (TerminatingOrDeleted(pending.Rider) ||
-                    !IsRiderOf(pending.Rider, pending.Hull) ||
-                    !_riderQuery.TryComp(pending.Rider, out var riderComponent))
-                {
-                    continue;
-                }
-
-                // Beside the hull, on a clear spot, as climbing down puts it: left where it stood, it would be inside the
-                //      hull's hard body once its climb ends, and be pushed out of it, or wedged. Nowhere clear: where it is.
-                Dismount((pending.Rider, riderComponent), TryGetClimbDownSpot((pending.Rider, riderComponent)));
-                if (pending.Direction == Vector2.Zero)
-                    continue;
-
-                var ev = new KsCrewVehicleThrowRiderEvent(pending.Hull, pending.Rider, pending.Direction, pending.Force);
-                RaiseLocalEvent(ref ev);
-            }
-        }
-
         if (_walkedOff.Count == 0)
             return;
 
@@ -496,68 +438,6 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
                TryComp<KsCrewVehicleRideableComponent>(hullUid, out var rideableComponent) &&
                TryGetDeck((hullUid, rideableComponent), out var deck) &&
                deck.Enlarged(ResumeMargin).Contains(transformComponent.LocalPosition);
-    }
-
-    #endregion
-
-    #region What riders can't do
-
-    [SubscribeLocalEvent]
-    private void OnCanEnter(Entity<KsCrewVehicleRideableComponent> hull, ref KsCanEnterCrewVehicleEvent args)
-    {
-        if (args.Cancelled || !IsRiderOf(args.User, hull.Owner))
-            return;
-
-        args.Cancelled = true;
-        args.Message = ClimbDownFirstMessage;
-    }
-
-    // A by-value class event: the engine has Entity<T> handlers only for ref events (RA0054).
-    [SubscribeLocalEvent]
-    private void OnBeingPulledAttempt(EntityUid uid, KsCrewVehicleRideableComponent component, BeingPulledAttemptEvent args)
-    {
-        if (IsRiderOf(args.Puller, uid))
-            args.Cancel();
-    }
-
-    /// <summary>
-    ///     Riders are told when the hull moves from grid to grid, or off every grid: their own parent, the hull, stays
-    ///         the same, and their gravity is worked out again only on a change of parent.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnHullParentChanged(Entity<KsCrewVehicleRideableComponent> hull, ref EntParentChangedMessage args)
-    {
-        _hullRiders.Clear();
-        GetRiders(hull.Owner, _hullRiders);
-        foreach (var riderUid in _hullRiders)
-        {
-            _gravitySystem.RefreshWeightless(riderUid);
-        }
-
-        _hullRiders.Clear();
-    }
-
-    /// <summary>
-    ///     A rider stands on the deck: it can walk about it with no gravity, as on a hull drifting in space.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnCanWeightlessMove(Entity<KsCrewVehicleRiderComponent> rider, ref CanWeightlessMoveEvent args)
-    {
-        if (rider.Comp.LifeStage <= ComponentLifeStage.Running)
-            args.CanMove = true;
-    }
-
-    /// <summary>
-    ///     A shot aimed at a rider isn't stopped by the hull it rides; one that isn't hits what it meets.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnHullPreventCollide(Entity<KsCrewVehicleRideableComponent> hull, ref PreventCollideEvent args)
-    {
-        if (_targetedProjectileQuery.TryComp(args.OtherEntity, out var targetedComponent) &&
-            IsRiderOf(targetedComponent.Target, hull.Owner))
-        {
-            args.Cancelled = true;
-        }
     }
 
     #endregion
