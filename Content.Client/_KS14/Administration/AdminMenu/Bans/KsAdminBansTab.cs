@@ -224,6 +224,7 @@ public sealed partial class KsAdminBansTab : Control
         if (!_subscribed && _entityManager.TrySystem<KsAdminMenuSystem>(out var system))
         {
             system.BansUpdated += OnBansUpdated;
+            system.PardonAnswered += OnPardonAnswered;
             _subscribed = true;
         }
 
@@ -236,8 +237,11 @@ public sealed partial class KsAdminBansTab : Control
             return;
 
         _subscribed = false;
-        if (_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
-            system.BansUpdated -= OnBansUpdated;
+        if (!_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
+            return;
+
+        system.BansUpdated -= OnBansUpdated;
+        system.PardonAnswered -= OnPardonAnswered;
     }
 
     protected override void Dispose(bool disposing)
@@ -264,7 +268,6 @@ public sealed partial class KsAdminBansTab : Control
         if (!_entityManager.TrySystem<KsAdminMenuSystem>(out var system) || system.LastBans is not { } answer)
             return;
 
-        ShowPardonResult(answer.Pardon);
         _page = answer.Page;
         _pages = Math.Max((answer.TotalCount + answer.PageSize - 1) / Math.Max(answer.PageSize, 1), 1);
 
@@ -286,18 +289,17 @@ public sealed partial class KsAdminBansTab : Control
 
     private void OnPardonConfirmed(int banId)
     {
-        // The server pardons and answers with the list as it is after.
-        _sendAt = null;
+        _pardonNotice.Visible = false;
         if (_entityManager.TrySystem<KsAdminMenuSystem>(out var system))
-            system.RequestPardon(banId, CurrentQuery());
+            system.RequestPardon(banId);
     }
 
     /// <summary>
-    ///     Says so when a pardon did nothing, which the admin would otherwise see as an unchanged list.
+    ///     Reads the list again, and says so when a pardon did nothing, which the admin would otherwise see as an unchanged list.
     /// </summary>
-    private void ShowPardonResult(KsAdminMenuPardonResult? result)
+    private void OnPardonAnswered(KsAdminMenuPardonResultEvent answer)
     {
-        LocId? message = result switch
+        LocId? message = answer.Result switch
         {
             KsAdminMenuPardonResult.NotFound => "ks-admin-menu-bans-pardon-not-found",
             KsAdminMenuPardonResult.AlreadyPardoned => "ks-admin-menu-bans-pardon-already",
@@ -308,6 +310,8 @@ public sealed partial class KsAdminBansTab : Control
         _pardonNotice.Visible = message != null;
         if (message is { } id)
             _pardonNotice.Text = Loc.GetString(id);
+
+        Reload(resetPage: false);
     }
 
     private void UpdateFooter(int total = 0)
