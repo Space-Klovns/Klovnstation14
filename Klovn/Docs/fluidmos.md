@@ -292,7 +292,7 @@ mixture.**
 - **`QueueSpill` / `QueueCondensate`** defer puddle work out of atmos callbacks to the system's `Update`.
 
 **Spills on destruction.** A pipe broken or destroyed by damage spills its share of the net's fluid once
-(`OnNodeContainerDestroyed`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
+(`KsFluidmosDestructionSystem`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
 spills nothing, the same as gas. Canisters, gas tanks and portable scrubbers follow the same rule: a broken one spills
 what it held, and a deleted one takes it along.
 
