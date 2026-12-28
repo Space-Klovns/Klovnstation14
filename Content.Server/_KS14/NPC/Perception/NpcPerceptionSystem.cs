@@ -231,6 +231,13 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
         if (hasContact && !isCandidate && IsUnaligned(entity.Owner, targetUid))
             return Forget(entity, targetUid) ? ContactOutcome.Replan : ContactOutcome.None;
 
+        // No longer a foe, and out of sight: nothing to hunt.
+        if (hasContact && !isCandidate && IsFoeNoLonger(entity.Owner, targetUid, contact))
+        {
+            Forget(entity, targetUid);
+            return ContactOutcome.Replan;
+        }
+
         var conspicuous = false;
         var targetVelocity = System.Numerics.Vector2.Zero;
         var seenLight = float.NaN;
@@ -284,6 +291,18 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
     {
         return _factionMemberQuery.TryComp(targetUid, out var memberComponent) &&
             memberComponent.Factions.Count == 0 &&
+            !_npcFactionSystem.IsEntityHostile(observerUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="contact"/> is of someone the NPC lost sight of as a hostile, and who is none any more:
+    ///         retaliation wore off. Not one it was only told of, who is its squadmate's foe, nor one known by its fire, who need
+    ///         never have been a hostile (<see cref="GetRevealedAttacker"/>).
+    /// </summary>
+    private bool IsFoeNoLonger(EntityUid observerUid, EntityUid targetUid, NpcContact contact)
+    {
+        return contact.State is NpcContactState.Lost or NpcContactState.Concealed or NpcContactState.Suspected &&
+            contact.RevealedUntil == default &&
             !_npcFactionSystem.IsEntityHostile(observerUid, targetUid);
     }
 

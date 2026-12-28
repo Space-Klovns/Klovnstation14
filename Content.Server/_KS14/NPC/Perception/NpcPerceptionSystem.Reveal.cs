@@ -101,7 +101,8 @@ public sealed partial class NpcPerceptionSystem
     ///     A reveal that has run out without the target coming into sight: it is lost where it last fired from, and
     ///         nothing more. It was never looked at, so nothing was made of it (no <see cref="NpcContact.Traits"/>), and
     ///         it did not vanish from under the NPC's eyes, so it is not suspected of hiding in a locker nearby as a
-    ///         hostile that had been in sight would be (<see cref="LoseSight"/>): a turret does not climb into one.
+    ///         hostile that had been in sight would be (<see cref="LoseSight"/>): a turret does not climb into one. It keeps
+    ///         <see cref="NpcContact.RevealedUntil"/>, by then past, which says how it was known (<see cref="IsFoeNoLonger"/>).
     /// </summary>
     private NpcContact LoseRevealed(Entity<NpcPerceptionComponent> entity, NpcContact contact)
     {
@@ -109,7 +110,6 @@ public sealed partial class NpcPerceptionSystem
         {
             ObserverWasMoving = IsAdvancing(entity.Owner),
             LostDistance = GetDistanceTo(_transformSystem.GetMapCoordinates(entity.Owner), contact.LastKnownCoordinates),
-            RevealedUntil = default,
             Traits = NpcContactTraits.None,
         });
     }

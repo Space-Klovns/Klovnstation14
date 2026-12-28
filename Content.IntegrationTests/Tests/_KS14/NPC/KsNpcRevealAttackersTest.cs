@@ -130,6 +130,7 @@ public sealed class KsNpcRevealAttackersTest : GameTest
         var scene = await SetUpScene(_revealingMob);
         var perceptionSystem = scene.EntManager.System<NpcPerceptionSystem>();
         var session = await Pair.Server.AddDummySession();
+        EntityUid turretUid = default;
 
         await Pair.Server.WaitAssertion(() =>
         {
@@ -140,7 +141,7 @@ public sealed class KsNpcRevealAttackersTest : GameTest
             var ownerUid = scene.AttackerUid;
             Pair.Server.PlayerMan.SetAttachedEntity(session, ownerUid);
             var turretCoordinates = new EntityCoordinates(gridUid, -FarAway);
-            var turretUid = scene.EntManager.SpawnEntity(_turret, turretCoordinates);
+            turretUid = scene.EntManager.SpawnEntity(_turret, turretCoordinates);
             scene.EntManager.System<KsKillCreditSystem>().SetOwner(turretUid, session.UserId);
             scene.EntManager.GetComponent<ProjectileComponent>(scene.BulletUid).Shooter = turretUid;
             Assert.That(scene.EntManager.System<KsKillCreditSystem>().GetRecipient(scene.BulletUid), Is.EqualTo(session.UserId),
@@ -154,6 +155,18 @@ public sealed class KsNpcRevealAttackersTest : GameTest
                 Is.EqualTo(transformSystem.ToMapCoordinates(turretCoordinates).Position).Using<Vector2>((a, b) => (a - b).Length() < 0.01f),
                 "and where the turret is");
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, ownerUid, out _), Is.False, "the owner did not shoot, and is not given away");
+        });
+
+        // In no faction, so no hostile: remembered for what it did.
+        await Pair.RunSeconds((float)scene.EntManager.GetComponent<NpcPerceptionComponent>(scene.ObserverUid).RevealDuration.TotalSeconds + 1f);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                perceptionSystem.UpdateNow(scene.ObserverUid);
+                Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, turretUid, out var contact) && contact.State == NpcContactState.Lost,
+                    $"remembered like any other lost hostile (update {i + 1})");
+            }
         });
     }
 
