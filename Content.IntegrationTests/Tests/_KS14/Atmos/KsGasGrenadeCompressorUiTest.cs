@@ -33,7 +33,7 @@ public sealed class KsGasGrenadeCompressorUiTest : GameTest
         await Server.WaitAssertion(() =>
         {
             var userInterfaceSystem = SEntMan.System<UserInterfaceSystem>();
-            var userUid = Server.PlayerMan.Sessions.First().AttachedEntity!.Value;
+            var userUid = ServerSession!.AttachedEntity!.Value;
             userInterfaceSystem.OpenUi(compressorUid, GasGrenadeCompressorUiKey.Key, userUid);
 
             Assert.That(userInterfaceSystem.TryGetUiState<GasGrenadeCompressorBoundUserInterfaceState>(

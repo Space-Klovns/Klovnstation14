@@ -1,9 +1,8 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
+using Content.Server._KS14.Atmos; // KS14
 using Content.Shared._KS14.CCVar;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
-using Content.Shared.GameTicking;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -59,15 +58,10 @@ public sealed partial class AtmosphereSystem
     /// </summary>
     public float KsSpacingThrustSmoothing { get; private set; }
 
-    /// <summary>
-    ///     Momentum owed to each grid for the gas it has lost, in grid-local space. Grids appear here when they
-    ///     start leaking and stay until <see cref="UpdateKsSpacingThrust"/> has paid the whole reservoir out.
-    /// </summary>
-    private readonly Dictionary<EntityUid, KsSpacingThrustAccumulator> _ksSpacingThrustAccumulators = new();
+    [Dependency] private EntityQuery<KsSpacingThrustReservoirComponent> _ksSpacingThrustQuery = default!;
 
     /// <summary>
-    ///     Scratch list of the grids in <see cref="_ksSpacingThrustAccumulators"/>, so the reservoir can be drained
-    ///     without enumerating the dictionary we are removing from.
+    ///     Scratch list of the grids with a reservoir, so they can be drained without enumerating what we are removing.
     /// </summary>
     private readonly List<EntityUid> _ksSpacingThrustGrids = new();
 
@@ -83,30 +77,12 @@ public sealed partial class AtmosphereSystem
         Subs.CVar(_cfg, KsCCVars.AtmosSpacingThrust, value => KsSpacingThrust = value, true);
         Subs.CVar(_cfg, KsCCVars.AtmosSpacingThrustMultiplier, value => KsSpacingThrustMultiplier = value, true);
         Subs.CVar(_cfg, KsCCVars.AtmosSpacingThrustSmoothing, value => KsSpacingThrustSmoothing = value, true);
-
-        SubscribeLocalEvent<RoundRestartCleanupEvent>(KsOnRoundRestartCleanup);
-    }
-
-    /// <summary>
-    ///     Drops every outstanding reservoir when the round ends.
-    /// </summary>
-    /// <remarks>
-    ///     Reservoirs are keyed by <see cref="EntityUid"/> rather than held on a component, and uids are recycled
-    ///     between rounds, so anything left here would be paid out to whichever entity inherits the uid next round.
-    /// </remarks>
-    private void KsOnRoundRestartCleanup(RoundRestartCleanupEvent ev)
-    {
-        _ksSpacingThrustAccumulators.Clear();
-        _ksSpacingThrustAccumulators.TrimExcess();
-
-        _ksSpacingThrustGrids.Clear();
-        _ksSpacingThrustGrids.TrimExcess();
     }
 
     /// <summary>
     ///     How many grids are currently owed an impulse. For tests.
     /// </summary>
-    public int KsSpacingThrustGridCount => _ksSpacingThrustAccumulators.Count;
+    public int KsSpacingThrustGridCount => Count<KsSpacingThrustReservoirComponent>();
 
     /// <summary>
     ///     The impulse a grid has not been handed yet, in grid-local space. For tests.
@@ -119,7 +95,7 @@ public sealed partial class AtmosphereSystem
     /// <returns>False if the grid is owed nothing.</returns>
     public bool TryGetKsSpacingThrust(EntityUid gridUid, out Vector2 linearImpulse, out float angularImpulseAboutOrigin)
     {
-        if (!_ksSpacingThrustAccumulators.TryGetValue(gridUid, out var accumulator))
+        if (!_ksSpacingThrustQuery.TryComp(gridUid, out var accumulator))
         {
             linearImpulse = Vector2.Zero;
             angularImpulseAboutOrigin = 0f;
@@ -270,7 +246,7 @@ public sealed partial class AtmosphereSystem
         // Newton's third law: the grid gets the momentum the gas didn't.
         var impulse = flowDirection * (-massKilograms * exhaustVelocity * KsSpacingThrustMultiplier);
 
-        ref var accumulator = ref CollectionsMarshal.GetValueRefOrAddDefault(_ksSpacingThrustAccumulators, gridUid, out _);
+        var accumulator = EnsureComp<KsSpacingThrustReservoirComponent>(gridUid);
 
         accumulator.LinearImpulse += impulse;
 
@@ -300,12 +276,13 @@ public sealed partial class AtmosphereSystem
     /// <param name="frameTime">Seconds since the last call.</param>
     private void UpdateKsSpacingThrust(float frameTime)
     {
-        if (_ksSpacingThrustAccumulators.Count == 0)
-            return;
-
         // The reservoir is closed by removal, so it cannot be the thing we enumerate.
         _ksSpacingThrustGrids.Clear();
-        _ksSpacingThrustGrids.AddRange(_ksSpacingThrustAccumulators.Keys);
+        var reservoirQuery = AllEntityQuery<KsSpacingThrustReservoirComponent>();
+        while (reservoirQuery.MoveNext(out var uid, out _))
+        {
+            _ksSpacingThrustGrids.Add(uid);
+        }
 
         foreach (var gridUid in _ksSpacingThrustGrids)
         {
@@ -320,8 +297,7 @@ public sealed partial class AtmosphereSystem
     /// <param name="frameTime">Seconds since the last call.</param>
     private void KsDrainSpacingThrust(EntityUid gridUid, float frameTime)
     {
-        ref var accumulator = ref CollectionsMarshal.GetValueRefOrNullRef(_ksSpacingThrustAccumulators, gridUid);
-        if (System.Runtime.CompilerServices.Unsafe.IsNullRef(ref accumulator)) // Importing CompilerServices here would make [Dependency] ambiguous.
+        if (!_ksSpacingThrustQuery.TryComp(gridUid, out var accumulator))
             return;
 
         // Anchored and static grids are held in place by something other than their own inertia, and a map can opt
@@ -331,14 +307,14 @@ public sealed partial class AtmosphereSystem
             || !_ksTransformQuery.TryComp(gridUid, out var transformComponent)
             || physicsComponent.BodyType != BodyType.Dynamic)
         {
-            _ksSpacingThrustAccumulators.Remove(gridUid);
+            RemComp(gridUid, accumulator);
             return;
         }
 
         var modifier = KsGetMapThrustModifier(transformComponent);
         if (modifier == 0f)
         {
-            _ksSpacingThrustAccumulators.Remove(gridUid);
+            RemComp(gridUid, accumulator);
             return;
         }
 
@@ -364,7 +340,7 @@ public sealed partial class AtmosphereSystem
             // The dregs. Hand them over in one go so the reservoir actually closes instead of halving forever.
             releasedLinear += remainingLinear;
             releasedAngular += remainingAngular;
-            _ksSpacingThrustAccumulators.Remove(gridUid);
+            RemComp(gridUid, accumulator);
         }
         else if (releasedLinear.LengthSquared() < KsMinimumSpacingImpulse * KsMinimumSpacingImpulse
                  && MathF.Abs(releasedAngular) < KsMinimumSpacingImpulse)
@@ -423,30 +399,5 @@ public sealed partial class AtmosphereSystem
         }
 
         return moles <= 0f ? 0f : massGrams / moles * 0.001f;
-    }
-
-    /// <summary>
-    ///     The momentum still owed to a grid for the gas it has lost (or gained). Filled by
-    ///     <see cref="KsAccumulateSpacingThrust"/>, drained by <see cref="KsDrainSpacingThrust"/>.
-    ///     Both members are in grid-local space.
-    /// </summary>
-    private struct KsSpacingThrustAccumulator
-    {
-        /// <summary>
-        ///     Outstanding impulse, in newton-seconds.
-        /// </summary>
-        public Vector2 LinearImpulse;
-
-        /// <summary>
-        ///     Outstanding angular impulse about the grid's *origin* (not its centre of mass), in
-        ///     newton-second-tiles.
-        /// </summary>
-        public float AngularImpulseAboutOrigin;
-
-        /// <summary>
-        ///     Seconds since this reservoir last paid anything out. The drain works against this rather than
-        ///     against a single frame, so frames skipped for being too small to bother with are not lost time.
-        /// </summary>
-        public float UnpaidTime;
     }
 }
