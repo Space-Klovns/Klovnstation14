@@ -42,6 +42,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     [Dependency] private RadarConsoleSystem _radarConsole = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
+    [Dependency] private KsDatalinkSystem _datalinks = default!;
     [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsContactPoolSystem _contactPools = default!;
     [Dependency] private KsContactExpirySystem _contactExpiry = default!;
@@ -67,23 +68,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     ///         JAMMED alarm never go stale. Consumed in <see cref="Update"/>.
     /// </summary>
     private bool _forceConsolePush;
-
-    /// <summary>Transmitters each receiver heard last tick, for receiver UIs.</summary>
-    private readonly Dictionary<EntityUid, int> _heardTransmitters = new();
-
-    /// <summary>
-    ///     Ally grids whose contact-relaying datalink each grid heard last tick: the
-    ///         network whose coverage cones the sector map may draw. Gated on
-    ///         <see cref="KsDatalinkTransmitterComponent.RelayContacts"/>, since a
-    ///         self-report-only beacon shares its position, not its picture. Rebuilt
-    ///         every datalink tick alongside <see cref="_heardTransmitters"/>.
-    /// </summary>
-    private readonly Dictionary<EntityUid, HashSet<EntityUid>> _coverageLinks = new();
-
-    /// <summary>
-    ///     Last tick's grids with <see cref="_coverageLinks"/>. One that lost them all needs a last push to clear the cones.
-    /// </summary>
-    private readonly HashSet<EntityUid> _prevLinkedGrids = new();
 
     /// <summary>
     ///     Per-tick cache of computed sensor coverage regions, so several
@@ -220,10 +204,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         _emissions.Rebuild();
 
         RunSweeps(curTime);
-        RunDatalink(curTime);
-        // Outside RunDatalink: its no-transmitters early return must still let a
-        // dead network push its receivers one last clear.
-        MarkLostCoverageLinks();
+        _datalinks.Exchange(curTime);
         _contactExpiry.Expire(curTime);
 
         // Push fresh pictures to whoever is watching, but only if anything actually
@@ -259,12 +240,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                 _pushContactsBuffer.Clear();
             }
         }
-    }
-
-    /// <summary>How many transmitters the given receiver ingested from last tick.</summary>
-    public int GetHeardCount(EntityUid receiver)
-    {
-        return _heardTransmitters.GetValueOrDefault(receiver);
     }
 
     /// <summary>
@@ -466,228 +441,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
     #endregion
 
-    #region Datalink
-
-    private void RunDatalink(TimeSpan curTime)
-    {
-        _heardTransmitters.Clear();
-        _coverageLinks.Clear();
-
-        // Snapshot every transmitter's broadcast BEFORE any ingest so
-        // propagation is exactly one hop per tick and order-independent.
-        // Per-transmitter (not per-grid) so self-reports are attributed to
-        // the transmitter actually reaching you, per frequency.
-        var snapshots = new Dictionary<EntityUid, List<KsContactRecord>>();
-
-        var txQuery = EntityQueryEnumerator<KsDatalinkTransmitterComponent, TransformComponent>();
-        var transmitters = new List<(EntityUid Uid, KsDatalinkTransmitterComponent Comp, TransformComponent Xform, EntityUid Grid)>();
-
-        while (txQuery.MoveNext(out var uid, out var comp, out var xform))
-        {
-            if (xform.GridUid is not { } gridUid)
-                continue;
-
-            // A power-independent beacon (IgnorePower) emits with no APC at all;
-            // otherwise the transmitter needs power like any machine.
-            if (!comp.Enabled || comp.PowerFraction <= 0f || (!comp.IgnorePower && !_power.IsPowered(uid)))
-                continue;
-
-            // A transmitter with nothing to say (e.g. AnnounceSelf off with an empty
-            // pool, or RelayContacts off and no self-report) broadcasts an empty
-            // snapshot. Skip it so a silent config never counts as "heard" by a receiver
-            // and never joins the tick's transmitter set.
-            var snapshot = BuildBroadcastSnapshot(gridUid, (uid, comp), curTime);
-            if (snapshot.Count == 0)
-                continue;
-
-            transmitters.Add((uid, comp, xform, gridUid));
-            snapshots[uid] = snapshot;
-        }
-
-        if (transmitters.Count == 0)
-            return;
-
-        var rxQuery = EntityQueryEnumerator<KsDatalinkReceiverComponent, TransformComponent>();
-        while (rxQuery.MoveNext(out var rxUid, out var rx, out var rxXform))
-        {
-            if (rxXform.GridUid is not { } rxGrid)
-                continue;
-
-            if (!rx.Enabled || !_power.IsPowered(rxUid))
-                continue;
-
-            var rxPos = _transform.GetWorldPosition(rxXform);
-            var heard = 0;
-
-            foreach (var tx in transmitters)
-            {
-                if (tx.Grid == rxGrid)
-                    continue;
-
-                // A public beacon (BroadcastAllFrequencies) is heard on every
-                // channel; otherwise the receiver must be tuned to its frequency.
-                if (!tx.Comp.BroadcastAllFrequencies && tx.Comp.Frequency != rx.Frequency)
-                    continue;
-
-                if (tx.Xform.MapID != rxXform.MapID)
-                    continue;
-
-                // A sector-wide beacon (UnlimitedRange) skips distance falloff
-                // entirely; otherwise reach is MaxRange scaled by the power slider.
-                if (!tx.Comp.UnlimitedRange)
-                {
-                    var effectiveRange = tx.Comp.MaxRange * tx.Comp.PowerFraction;
-                    var txPos = _transform.GetWorldPosition(tx.Xform);
-
-                    if ((txPos - rxPos).LengthSquared() > effectiveRange * effectiveRange)
-                        continue;
-                }
-
-                heard++;
-                var pool = EnsureComp<KsSensorContactPoolComponent>(rxGrid);
-                _contactPools.Ingest(pool, rxGrid, snapshots[tx.Uid], tx.Comp.HopLimit, curTime);
-
-                // A pure repeater (AnnounceSelf off) withholds its own position from
-                // the network, and its coverage cones would hand that exact position
-                // (apex = the mount) plus facing to every listener, so cones relay only
-                // when the transmitter announces itself too.
-                if (!tx.Comp.RelayContacts || !tx.Comp.AnnounceSelf)
-                    continue;
-
-                _coverageLinks.GetOrNew(rxGrid).Add(tx.Grid);
-
-                // The cones are drawn in the receiver's frame, so they move whenever the ally does. Its position report
-                // has marked the pool already, but not one that may travel no hops.
-                _contactPools.MarkChanged(rxGrid);
-            }
-
-            if (heard > 0)
-                _heardTransmitters[rxUid] = heard;
-        }
-    }
-
-    private void MarkLostCoverageLinks()
-    {
-        foreach (var gridUid in _prevLinkedGrids)
-        {
-            if (!_coverageLinks.ContainsKey(gridUid))
-                _contactPools.MarkChanged(gridUid);
-        }
-
-        _prevLinkedGrids.Clear();
-        _prevLinkedGrids.UnionWith(_coverageLinks.Keys);
-    }
-
-    /// <summary>
-    ///     What a grid tells the world: its full pool (live + memory) plus a self-report,
-    ///         because being in a network reveals you to your network.
-    /// </summary>
-    private List<KsContactRecord> BuildBroadcastSnapshot(EntityUid gridUid, Entity<KsDatalinkTransmitterComponent> transmitter, TimeSpan curTime)
-    {
-        var transmitterUid = transmitter.Owner;
-        var comp = transmitter.Comp;
-
-        var snapshot = new List<KsContactRecord>();
-
-        // Relay what we know about OTHER grids only when configured to; a pure
-        // position beacon (RelayContacts false) forwards none of its own pool.
-        if (comp.RelayContacts && TryComp<KsSensorContactPoolComponent>(gridUid, out var pool))
-        {
-            foreach (var record in pool.Contacts.Values)
-            {
-                if (Deleted(record.TargetGrid))
-                    continue;
-
-                // Nor one our own sensors confirmed gone: we don't relay intel we have
-                // personally disproven.
-                if (record.IsTombstoned)
-                    continue;
-
-                var relayed = record.Clone();
-                if (!comp.RevealName)
-                    HideSourceGridName(relayed, GetNetEntity(gridUid));
-
-                snapshot.Add(relayed);
-            }
-        }
-
-        // Announce our own grid only when configured to; a pure relay/repeater
-        // (AnnounceSelf false) forwards allies' tracks but never reveals itself.
-        if (comp.AnnounceSelf
-            && _physicsQuery.TryGetComponent(gridUid, out var physics)
-            && _gridQuery.TryGetComponent(gridUid, out var grid))
-        {
-            var (worldPos, worldRot) = _transform.GetWorldPositionRotation(gridUid);
-
-            var selfRecord = new KsContactRecord
-            {
-                TargetGrid = gridUid,
-                TargetNet = GetNetEntity(gridUid),
-                MapId = Transform(gridUid).MapID,
-                WorldPosition = worldPos + worldRot.RotateVec(physics.LocalCenter),
-                Rotation = worldRot,
-                LinearVelocity = physics.LinearVelocity,
-                Static = physics.BodyType == Robust.Shared.Physics.BodyType.Static,
-                LocalBounds = grid.LocalAABB,
-                LocalCenter = physics.LocalCenter,
-                LastSeen = curTime,
-            };
-
-            selfRecord.Sources[transmitterUid] = new KsSourceRecord
-            {
-                Sensor = transmitterUid,
-                SensorNet = GetNetEntity(transmitterUid),
-                SensorName = _contactPools.GetSensorName(transmitterUid),
-                SourceGridNet = GetNetEntity(gridUid),
-                SourceGridName = comp.RevealName ? Name(gridUid) : null,
-                Hops = 0,
-                LastSeen = curTime,
-                // How the self-report renders on allied consoles: a full announce
-                // is a crisp Outline silhouette, an anonymous beacon a Blip dot.
-                RenderMode = comp.SelfRenderMode,
-                // An ally announcing itself over datalink is perfect knowledge:
-                // filed as the top (visual) tier so it renders crisp, then tinted
-                // as an ally by the client's self-report check. Exact for the same
-                // reason: a ship knows exactly where it is.
-                Type = KsSensorType.VisualSearch,
-                Quality = KsPositionQuality.Exact,
-                // Carry the grid's name only when configured to; otherwise an
-                // anonymous outline at the transmitter's position.
-                Name = comp.RevealName ? Name(gridUid) : null,
-                // Convey everything a sensor would: a receiver-only grid should
-                // learn the transmitting ship's size/mass/top speed, not just its
-                // position and outline. Same evaluator the shipboard sensors use.
-                Intel = _intel.Evaluate(comp.Intel, gridUid, physics, grid),
-                // Ungated, unlike a sensor's: a ship reporting its own motion is
-                // perfect knowledge, so there is nothing to hide from itself.
-                LinearVelocity = physics.LinearVelocity,
-            };
-
-            // A silent transmitter still teaches allies its own sticky intel, so a
-            // receiver that later loses the relay keeps the ship's last-known readout.
-            var selfSource = selfRecord.Sources[transmitterUid];
-            _contactPools.LearnIntel(selfRecord, selfSource.Intel, curTime, selfSource.Name);
-
-            snapshot.Add(selfRecord);
-        }
-
-        return snapshot;
-    }
-
-    /// <summary>
-    ///     Takes a grid's name off everything its own sensors saw, for a transmitter that keeps the name to itself.
-    /// </summary>
-    private static void HideSourceGridName(KsContactRecord record, NetEntity gridNetEntity)
-    {
-        foreach (var (sensorUid, source) in record.Sources.ToArray())
-        {
-            if (source.SourceGridNet == gridNetEntity)
-                record.Sources[sensorUid] = source with { SourceGridName = null };
-        }
-    }
-
-    #endregion
-
     #region Console snapshots
 
     [SubscribeLocalEvent]
@@ -786,7 +539,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         // PVS, where the client could never resolve its transform itself. Between
         // pushes a relayed apex therefore rides the console grid, not the ally, which
         // is acceptable at the sensor-tick cadence (the same freeze contacts have).
-        if (_coverageLinks.TryGetValue(gridUid, out var allies))
+        if (_datalinks.TryGetCoverageAllies(gridUid, out var allies))
         {
             var mapId = Transform(gridUid).MapID;
 
