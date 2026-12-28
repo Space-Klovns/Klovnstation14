@@ -81,16 +81,12 @@ public sealed partial class DodgingEffectOverlay : Overlay
                 var spriteEntity = new Entity<SpriteComponent>(entity.Owner, spriteComponent);
 
                 var oldColor = spriteEntity.Comp.Color;
-                var timeFrac = (float)((curTime.TotalSeconds - entity.Comp.StartTime.TotalSeconds) / (entity.Comp.TimeUntilFinished.TotalSeconds - entity.Comp.StartTime.TotalSeconds));
-                if (timeFrac < 0f)
-                    timeFrac = 0f;
-                else if (timeFrac > 1f)
-                    timeFrac = 1f;
-
-                _spriteSystem.SetColor(spriteEntity!, Color.InterpolateBetween(EffectColor, EffectColorTransparent, timeFrac));
-                foreach (var otherCoordinates in entity.Comp.Data)
+                foreach (var point in entity.Comp.Data)
                 {
-                    var localCoordinates = _transformSystem.WithEntityId(otherCoordinates, transformComponent.ParentUid);
+                    var fade = DodgingEffectSystem.GetFade(entity.Comp, point, curTime);
+                    _spriteSystem.SetColor(spriteEntity!, Color.InterpolateBetween(EffectColor, EffectColorTransparent, fade));
+
+                    var localCoordinates = _transformSystem.WithEntityId(point.Coordinates, transformComponent.ParentUid);
                     _spriteSystem.RenderSprite(spriteEntity, args.WorldHandle, eyeRotation, worldRotation, Vector2.Transform(localCoordinates.Position, invGridMatrix));
                 }
 
