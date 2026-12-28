@@ -45,7 +45,7 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
         }
 
         /// <summary>
-        ///     Moves one update's worth of gas from the inlets to the outlet.
+        ///     Moves one update's worth of gas from the inlets to the outlet: the whole target flow, however long the update took.
         /// </summary>
         /// <returns>Whether anything moved.</returns>
         private bool TryMix(EntityUid uid, MolarMixerComponent mixer)
@@ -164,7 +164,7 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
         {
             mixer.TargetMolarFlow = Math.Clamp(args.MolarFlow, 0f, mixer.MaxTargetMolarFlow);
             _adminLogger.Add(LogType.AtmosRatioChanged, LogImpact.Medium,
-                $"{ToPrettyString(args.Actor):player} set the molar flow on {ToPrettyString(uid):device} to {args.MolarFlow}kPa");
+                $"{ToPrettyString(args.Actor):player} set the molar flow on {ToPrettyString(uid):device} to {args.MolarFlow} mol per atmos cycle");
             DirtyUI(uid, mixer);
         }
 

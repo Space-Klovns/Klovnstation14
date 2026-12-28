@@ -171,12 +171,13 @@ internal sealed class KsIntegrityReporter
     }
 
     /// <summary>
-    ///     Starts a new connection: sequence numbers and what the server has been told start over. Findings not
-    ///         yet sent are kept for the next report.
+    ///     Starts a new connection: sequence numbers, run counts and what the server has been told start over.
+    ///         Findings not yet sent are kept for the next report.
     /// </summary>
     public void ResetConnection()
     {
         _nextSequence = 0;
+        Array.Clear(_runCounts);
         _sentDefinitive.Clear();
 
         HasUnsentDefinitive = false;

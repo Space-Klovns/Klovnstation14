@@ -20,6 +20,7 @@ public static class KsIntegrityStatusLook
             KsIntegrityStatus.Flagged => Color.FromHex("#FF2D55"),
             KsIntegrityStatus.Suspicious => Color.FromHex("#FFB020"),
             KsIntegrityStatus.NoResponse => Color.FromHex("#FF8A3D"),
+            KsIntegrityStatus.Incomplete => Color.FromHex("#FFE680"),
             KsIntegrityStatus.Clean => Color.FromHex("#4CD964"),
             KsIntegrityStatus.Exempt => Color.FromHex("#5AC8FA"),
             _ => Color.Gray,
