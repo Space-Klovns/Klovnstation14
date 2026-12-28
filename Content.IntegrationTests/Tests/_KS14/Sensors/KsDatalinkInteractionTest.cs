@@ -1,5 +1,9 @@
+using Content.Client.Power;
 using Content.IntegrationTests.Tests.Interaction;
+using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.Sensors;
+using Content.Shared.Power;
+using Robust.Client.GameObjects;
 
 namespace Content.IntegrationTests.Tests._KS14.Sensors;
 
@@ -17,6 +21,7 @@ public sealed class KsDatalinkInteractionTest : InteractionTest
 {
     private const string Transmitter = "KsMachineDatalinkTransmitter";
     private const string Receiver = "KsMachineDatalinkReceiver";
+    private const string PublicBeacon = "KsMachineDatalinkPublicBeacon";
 
     [Test]
     public async Task TestTransmitterBuiMessages()
@@ -62,5 +67,31 @@ public sealed class KsDatalinkInteractionTest : InteractionTest
             Assert.That(comp.Enabled, Is.False, "toggle message did not flip Enabled");
             Assert.That(comp.Frequency, Is.EqualTo(2600), "set-frequency message did not land");
         });
+    }
+
+    /// <summary>
+    ///     The lit layer is the only thing that shows from outside whether one of these has power.
+    /// </summary>
+    [Test]
+    public async Task TestLitLayerFollowsPower([Values(Transmitter, Receiver, PublicBeacon)] string machine)
+    {
+        await SpawnTarget(machine);
+        var powerReceiverSystem = SEntMan.System<PowerReceiverSystem>();
+
+        await Server.WaitPost(() => powerReceiverSystem.SetNeedsPower(STarget!.Value, false));
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(LitLayerVisible(), Is.True, "a powered machine should be lit"));
+
+        await Server.WaitPost(() => powerReceiverSystem.SetNeedsPower(STarget!.Value, true));
+        await RunTicks(10);
+        await Client.WaitAssertion(() => Assert.That(LitLayerVisible(), Is.False, "a machine without power should be dark"));
+    }
+
+    private bool LitLayerVisible()
+    {
+        var spriteSystem = CEntMan.System<SpriteSystem>();
+        Assert.That(spriteSystem.TryGetLayer(CTarget!.Value, PowerDeviceVisualLayers.Powered, out var layer, logMissing: false),
+            "the machine has no lit layer");
+        return layer!.Visible;
     }
 }
