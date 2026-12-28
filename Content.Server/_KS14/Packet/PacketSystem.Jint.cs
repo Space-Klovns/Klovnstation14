@@ -1,6 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Threading;
 using Content.Server._KS14.Packet.Components;
+using Content.Server._KS14.Packet.Scripting;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DeviceLinking;
 using Content.Shared.Trigger.Systems;
@@ -20,8 +21,7 @@ public sealed partial class PacketSystem
     /// Entity will receive and cache jint engine only after first execution.
     /// Packets use their own engine.
     /// </summary>
-    private Dictionary<Entity<PacketExecutorComponent>, Engine> _executorEntities = new();
-    private Dictionary<Engine, CancellationTokenSource> _engineCts = new();
+    private Dictionary<Entity<PacketExecutorComponent>, ScriptEngine> _executorEntities = new();
 
     /// <summary>
     /// Tries to execute current code. Accounts for cooldown and max command length.
@@ -37,14 +37,26 @@ public sealed partial class PacketSystem
             return false;
         }
 
-        if (command.Length >= executor.Comp.MaxCommandLength)
+        if (!CheckCommandLength(command, executor))
             return false;
 
         ResetListeners(executor);
-        ExecuteCommand(command, executor);
+        RunScript(executor, EnsureEngine(executor), engine => engine.Evaluate(command), byPlayer: true);
         executor.Comp.NextExecutionTime = _gameTiming.CurTime + executor.Comp.ExecutionCooldown;
 
         return true;
+    }
+
+    /// <summary>
+    /// Whether the executor takes code this long. Logs it if not.
+    /// </summary>
+    private bool CheckCommandLength(string command, Entity<PacketExecutorComponent> executor)
+    {
+        if (command.Length < executor.Comp.MaxCommandLength)
+            return true;
+
+        AddLog(executor, Loc.GetString("executor-log-code-too-long"));
+        return false;
     }
 
     /// <summary>
@@ -58,26 +70,6 @@ public sealed partial class PacketSystem
             ReloadFrequencies((executor, receiver));
     }
 
-    private async void ExecuteCommand(string command, Entity<PacketExecutorComponent> executor)
-    {
-        var engine = EnsureEngine(executor);
-        var cts = EnsureToken(engine);
-
-        try
-        {
-            await engine.ExecuteAsync(command, cancellationToken: cts.Token);
-        }
-        catch (Exception e)
-        {
-            LogScriptError(executor, e);
-        }
-    }
-
-    private static void LogScriptError(Entity<PacketExecutorComponent> executor, Exception exception)
-    {
-        executor.Comp.Log += exception.Message + '\n';
-    }
-
     /// <summary>
     /// Kills everything the executor is running. The next execution gets a new engine, because the old one would
     /// resume the killed scripts with it.
@@ -88,11 +80,10 @@ public sealed partial class PacketSystem
     }
 
     /// <summary>
-    /// Cancels what the executor's engine is running and forgets the engine, with everything that belongs to it.
-    /// The token's source isn't disposed, because a script that is still stopping holds its token.
+    /// Forgets the executor's engine, with everything that belongs to it. Its scripts that wait never go on.
     /// </summary>
     /// <returns>The removed engine, null if there was none.</returns>
-    private Engine? RemoveEngine(Entity<PacketExecutorComponent> executor)
+    private ScriptEngine? RemoveEngine(Entity<PacketExecutorComponent> executor)
     {
         executor.Comp.ListeningPorts.Clear(); // They hold the engine's functions.
         _modules.Remove(executor);
@@ -101,68 +92,78 @@ public sealed partial class PacketSystem
         if (!_executorEntities.Remove(executor, out var engine))
             return null;
 
-        if (_engineCts.Remove(engine, out var cts))
-            cts.Cancel();
+        if (engine.Runs.Any(run => run is { Parked: false, Waits.Count: > 0 }))
+            AddLog(executor, new OperationCanceledException().Message);
+
+        foreach (var run in engine.Runs)
+        {
+            run.Waits.Clear(); // It may be running right now.
+        }
 
         return engine;
     }
 
-    /// <summary>
-    /// If engine exists - Finds it and returns it.
-    /// If engine doesn't exist - Creates new one, initializes modules, ports, constants, and return it.
-    /// </summary>
-    /// <param name="executor"></param>
-    /// <returns></returns>
-    private Engine EnsureEngine(Entity<PacketExecutorComponent> executor)
+    public bool HasEngine(Entity<PacketExecutorComponent> executor)
     {
-        if (_executorEntities.TryGetValue(executor, out var exEngine))
-            return exEngine;
+        return TryGetEngine(executor, out _);
+    }
 
-        var cts = new CancellationTokenSource();
-        var engine = new Engine(options =>
-        {
-            options.MaxStatements(executor.Comp.MaximumExecutionStatements);
-            options.LimitMemory(executor.Comp.MemoryAllocation);
-            options.ExperimentalFeatures = ExperimentalFeature.TaskInterop;
-            options.Constraints.PromiseTimeout = TimeSpan.FromSeconds(40);
-        });
+    public bool TryGetEngine(Entity<PacketExecutorComponent> executor, [NotNullWhen(true)] out ScriptEngine? engine)
+    {
+        return _executorEntities.TryGetValue(executor, out engine);
+    }
 
-        _engineCts.Add(engine, cts);
-        _executorEntities.Add(executor, engine);
+    /// <summary>
+    /// The executor's engine, made with its modules, ports and constants if it has none. That takes several milliseconds,
+    /// so only a player's program does it: whatever else runs scripts needs a program to have been run before.
+    /// </summary>
+    private ScriptEngine EnsureEngine(Entity<PacketExecutorComponent> executor)
+    {
+        if (_executorEntities.TryGetValue(executor, out var existing))
+            return existing;
+
         InitializeModules(executor);
-        SetConstants(executor);
-        LoadTypes(executor, _callTypes);
-        LoadTypes(executor, _widgetTypes);
-        LoadMethods(executor);
         InitializePorts(executor);
 
+        var limits = new ScriptLimits(executor.Comp.MaximumExecutionStatements,
+            executor.Comp.MemoryAllocation,
+            executor.Comp.EngineMemoryAllocation,
+            executor.Comp.StepTimeLimit,
+            executor.Comp.MaxGivenSize);
+
+        var constants = new List<(string Name, object Value)>();
+        if (TryComp<PacketNetworkComponent>(executor, out var receiver))
+        {
+            constants.Add(("SELF_FREQ", GetFrequency(receiver.Frequency)));
+            constants.Add(("SELF_ADD", receiver.Address));
+        }
+
+        ScriptEngine engine = default!;
+        var thread = new ScriptThread();
+        thread.Run(() =>
+        {
+            engine = new ScriptEngine(limits,
+                thread,
+                _scriptClock,
+                newEngine =>
+                {
+                    foreach (var (name, value) in constants)
+                    {
+                        newEngine.Jint.SetValue(name, value);
+                    }
+
+                    LoadTypes(newEngine.Jint, _callTypes);
+                    LoadTypes(newEngine.Jint, _widgetTypes);
+                    LoadMethods(executor, newEngine);
+                });
+        });
+
+        _executorEntities.Add(executor, engine);
         return engine;
     }
 
-    private CancellationTokenSource EnsureToken(Engine engine)
-    {
-        if (_engineCts.TryGetValue(engine, out var cts))
-            return cts;
-
-        cts = new CancellationTokenSource();
-        _engineCts.Add(engine, cts);
-
-        return cts;
-    }
-
-    private void SetConstants(Entity<PacketExecutorComponent> executor)
-    {
-        var engine = EnsureEngine(executor);
-
-        if (TryComp<PacketNetworkComponent>(executor, out var receiver))
-        {
-            engine.SetValue("SELF_FREQ", GetFrequency(receiver.Frequency));
-            engine.SetValue("SELF_ADD", receiver.Address);
-        }
-    }
-
     /// <summary>
-    /// Re-creates engine, loading its own modules, the basic one and all modules from item slots.
+    /// Has the next execution make a new engine, with the executor's own modules, the basic one and all modules from item slots.
     /// </summary>
     /// <param name="ent"></param>
     /// <param name="slotsComponent"></param>
@@ -179,7 +180,7 @@ public sealed partial class PacketSystem
             ent.Comp.SlotModules.Add(moduleName.ModuleName);
         }
 
-        EnsureEngine(ent);
+        InitializePorts(ent);
     }
 
     private void DisposeEngine(Entity<PacketExecutorComponent> ent)
@@ -193,10 +194,8 @@ public sealed partial class PacketSystem
     /// Declares methods in engine for them to be executable.
     /// </summary>
     /// <param name="ent"></param>
-    public void LoadMethods(Entity<PacketExecutorComponent> ent)
+    private void LoadMethods(Entity<PacketExecutorComponent> ent, ScriptEngine engine)
     {
-        var engine = EnsureEngine(ent);
-
         foreach (var moduleName in ent.Comp.Modules.Union(ent.Comp.SlotModules))
         {
             if (!TryGetMethods(ent, moduleName, out var methods))
@@ -204,15 +203,13 @@ public sealed partial class PacketSystem
 
             foreach (var method in methods)
             {
-                engine.SetValue(method.Id, method.ModuleExec);
+                engine.SetMethod(method.Id, engine.Thread.OnGameThread((Delegate)method.ModuleExec));
             }
         }
     }
 
-    public void LoadTypes(Entity<PacketExecutorComponent> ent, List<Type> types)
+    private static void LoadTypes(Engine engine, List<Type> types)
     {
-        var engine = EnsureEngine(ent);
-
         foreach (var type in types)
         {
             engine.SetValue(type.Name, TypeReference.CreateTypeReference(engine, type));

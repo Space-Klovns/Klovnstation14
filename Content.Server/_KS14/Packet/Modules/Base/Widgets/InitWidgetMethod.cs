@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
 
 namespace Content.Server._KS14.Packet.Modules.Base;
@@ -23,17 +22,14 @@ public sealed class InitWidgetMethod : ModuleMethod
             return;
         }
 
-        if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, widget, out var copy))
+        if (!module.PacketSystem.TryCopyWidgetElement(executorComponent, widget, out var copy))
         {
             module.Log(LogState.Error, "executor-log-widget-too-large");
             return;
         }
 
         executorComponent.Widgets[widget.Id] = widget;
-        module.PacketSystem.TryWrapSystemCall(() => module.PacketSystem.UserInterfaceSystem.ServerSendUiMessage(
-            module.Executor.Owner,
-            ExecutorUiKey.Key,
-            new WidgetSendMessage(copy)));
+        module.PacketSystem.QueueWidget(executorComponent, copy);
     }
 
     public InitWidgetMethod(PacketModule? module) : base(module)

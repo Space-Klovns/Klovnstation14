@@ -1,5 +1,6 @@
 using Content.Server._KS14.Packet.Components;
 using Content.Shared.DeviceLinking;
+using Jint.Native;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Packet;
@@ -36,11 +37,12 @@ public sealed partial class PacketSystem
     /// <param name="ent"></param>
     public void RegisterSignalMethod(ProtoId<SinkPortPrototype> port, string funName, Entity<PacketExecutorComponent> ent)
     {
-        // A killed script finishes what it is in the middle of, off the main thread. It must not make a new engine.
+        // A script that kills its own executor still finishes what it is in the middle of. It must not make a new engine.
         if (!_executorEntities.TryGetValue(ent, out var engine))
             return;
 
-        var value = engine.GetValue(funName);
+        var value = JsValue.Undefined;
+        engine.Thread.Run(() => { value = engine.Jint.GetValue(funName); }); // It can be a getter of the script.
 
         ent.Comp.ListeningPorts[port] = value;
     }
@@ -52,24 +54,15 @@ public sealed partial class PacketSystem
     /// <param name="ent"></param>
     private void OnSignal(ProtoId<SinkPortPrototype> port, Entity<PacketExecutorComponent> ent)
     {
-        if (!ent.Comp.ListeningPorts.TryGetValue(port, out var func))
+        if (!ent.Comp.ListeningPorts.TryGetValue(port, out var func) || !_executorEntities.TryGetValue(ent, out var engine))
             return;
 
-        var engine = EnsureEngine(ent);
-
-        // The sender still has other sinks to signal, so a failing script must not throw through it.
-        try
+        if (IsBusy(ent))
         {
-            engine.Invoke(func);
+            AddLog(ent, Loc.GetString("executor-log-busy"), once: true);
+            return;
         }
-        catch (Exception e)
-        {
-            LogScriptError(ent, e);
-        }
-    }
 
-    private void InvokeAction(string func, Entity<PacketExecutorComponent> ent)
-    {
-        ExecuteCommand(func + "();", ent);
+        RunScript(ent, engine, running => running.Jint.Invoke(func), byPlayer: false);
     }
 }
