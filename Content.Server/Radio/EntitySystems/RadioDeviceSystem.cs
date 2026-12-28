@@ -180,7 +180,7 @@ public sealed partial class RadioDeviceSystem : SharedRadioDeviceSystem
 
         var name = Loc.GetString("speech-name-relay",
             ("speaker", Name(uid)),
-            ("originalName", nameEv.VoiceName));
+            ("originalName", args.KsSpeakerName ?? /* KS14: added */ nameEv.VoiceName));
 
         // log to chat so people can identity the speaker/source, but avoid clogging ghost chat if there are many radios
         // KS14: thread the language or the re-emission launders exotic speech into clear chat.

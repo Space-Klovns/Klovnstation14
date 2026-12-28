@@ -190,26 +190,30 @@ public sealed class KsAdminMenuBansRequestEvent(int requestId, KsAdminBanQueryPa
 }
 
 /// <summary>
-///     What a bans page is read by, shared by a plain request and the refresh after a pardon.
+///     What a bans page is read by.
 /// </summary>
 [Serializable, NetSerializable]
 public sealed record KsAdminBanQueryParams(string? Search, NetUserId? UserId, KsAdminBanStatusFilter Status, int Page);
 
 /// <summary>
-///     Pardons one ban and asks for the page the Bans page shows, which is the answer to this. Needs the Ban flag. The server
-///         runs the same pardon as the <c>pardon</c> command, waits for it, and then reads the page, so the answer is the list
-///         after the pardon and not a guess at when the database has it.
+///     Pardons one ban, as the <c>pardon</c> command does. Needs the Ban flag. Answered with
+///         <see cref="KsAdminMenuPardonResultEvent"/> once the database has it, so a page asked for after that shows it.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuPardonEvent(int banId, int refreshRequestId, KsAdminBanQueryParams refresh) : EntityEventArgs
+public sealed class KsAdminMenuPardonEvent(int banId) : EntityEventArgs
 {
     public readonly int BanId = banId;
+}
 
-    /// <summary>
-    ///     The id the page after the pardon is answered with, as a plain request's.
-    /// </summary>
-    public readonly int RefreshRequestId = refreshRequestId;
-    public readonly KsAdminBanQueryParams Refresh = refresh;
+/// <summary>
+///     What became of a pardon. An event of its own and not part of a page of bans, as a page is dropped when a newer one has
+///         already come, and this may not be.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class KsAdminMenuPardonResultEvent(int banId, KsAdminMenuPardonResult result) : EntityEventArgs
+{
+    public readonly int BanId = banId;
+    public readonly KsAdminMenuPardonResult Result = result;
 }
 
 /// <summary>
@@ -219,13 +223,8 @@ public sealed class KsAdminMenuPardonEvent(int banId, int refreshRequestId, KsAd
 /// <param name="PageSize">How many bans a full page holds.</param>
 /// <param name="TotalCount">How many bans match, over all pages.</param>
 [Serializable, NetSerializable]
-public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, int totalCount, List<KsAdminMenuBanEntry> bans, KsAdminMenuPardonResult? pardon = null) : EntityEventArgs
+public sealed class KsAdminMenuBansEvent(int requestId, int page, int pageSize, int totalCount, List<KsAdminMenuBanEntry> bans) : EntityEventArgs
 {
-    /// <summary>
-    ///     What became of the pardon this page answers, null when it answers a plain request.
-    /// </summary>
-    public readonly KsAdminMenuPardonResult? Pardon = pardon;
-
     public readonly int RequestId = requestId;
     public readonly int Page = page;
     public readonly int PageSize = pageSize;

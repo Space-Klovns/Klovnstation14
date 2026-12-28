@@ -224,6 +224,9 @@ public sealed partial class KsDeathmatchSystem : EntitySystem
         if (entity.Comp.Arena is { } arena)
             _arenas.Delete(arena);
 
+        // Those the arena did not take with it, which had got off its map.
+        DeleteStrandedClones(entity.Comp);
+
         Forget(entity.Comp);
     }
 

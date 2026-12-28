@@ -156,8 +156,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Pardons a ban as the <c>pardon</c> command does, waits for the database, then sends the page the admin was looking
-    ///         at. Two pardons in a row are two things, so they queue (a few at most) and are not coalesced.
+    ///     Pardons a ban as the <c>pardon</c> command does, waits for the database, then says what became of it. Two pardons in a row are two things, so they queue (a few at most) and are not coalesced.
     /// </summary>
     [SubscribeNetworkEvent]
     private void OnPardon(KsAdminMenuPardonEvent request, EntitySessionEventArgs args)
@@ -204,9 +203,9 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
             Log.Error($"Pardoning ban {request.BanId} from the admin menu failed: {exception}");
         }
 
-        // The page after the pardon, through the same gate as any bans request.
-        var query = BuildBansQuery(request.Refresh);
-        Submit(session, KsAdminMenuRequestKind.Bans, BansMinGap, () => AnswerBansAsync(request.RefreshRequestId, query, session, result));
+        // The admin may have left, or been de-adminned, while the database worked.
+        if (session.Status != SessionStatus.Disconnected && IsMenuAdmin(session))
+            RaiseNetworkEvent(new KsAdminMenuPardonResultEvent(request.BanId, result), session.Channel);
     }
 
     private static KsAdminBanQuery BuildBansQuery(KsAdminBanQueryParams request)
@@ -249,7 +248,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
         return (flags & AdminFlags.Ban) != 0 && (!foundByAddress || (flags & AdminFlags.Pii) != 0);
     }
 
-    private async Task AnswerBansAsync(int requestId, KsAdminBanQuery query, ICommonSession session, KsAdminMenuPardonResult? pardon = null)
+    private async Task AnswerBansAsync(int requestId, KsAdminBanQuery query, ICommonSession session)
     {
         // Permissions and the session can change while the database works: read them before and again before sending.
         var flags = _adminManager.GetAdminData(session, includeDeAdmin: false)?.Flags ?? AdminFlags.None;
@@ -275,7 +274,7 @@ public sealed partial class KsAdminMenuSystem : EntitySystem
             return;
 
         var entries = page.Rows.Select(row => BuildBanEntry(row, flags)).ToList();
-        RaiseNetworkEvent(new KsAdminMenuBansEvent(requestId, page.Page, BansPageSize, page.Total, entries, pardon), session.Channel);
+        RaiseNetworkEvent(new KsAdminMenuBansEvent(requestId, page.Page, BansPageSize, page.Total, entries), session.Channel);
     }
 
     /// <summary>

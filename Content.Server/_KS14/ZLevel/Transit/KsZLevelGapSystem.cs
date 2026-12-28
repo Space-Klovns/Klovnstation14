@@ -229,6 +229,9 @@ public sealed partial class KsZLevelGapSystem : KsSharedZLevelGapSystem
                 strandedUid,
                 new MapCoordinates(_transformSystem.GetWorldPosition(strandedUid), anchorMapComponent.MapId)
             );
+
+            // A piece that broke off the platform took on overrides of its own (OnChunkEntityAdded). Nothing else has chunks.
+            SetGridChunkOverrides(strandedUid, overridden: false);
         }
     }
 

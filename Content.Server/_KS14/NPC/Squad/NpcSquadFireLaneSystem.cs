@@ -234,6 +234,8 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
             if (memberMap.MapId != candidate.MapId)
                 continue;
 
+            // Everything as it lies nearest, across an edge of a wrapping planet if need be
+            memberMap = _planetWrapSystem.NearestImage(candidate, memberMap);
             _scratchPositions.Add(memberMap.Position);
 
             MapCoordinates? memberAim = null;
@@ -244,10 +246,12 @@ public sealed partial class NpcSquadFireLaneSystem : EntitySystem
                 memberAim = threatMap;
 
             if (memberAim is { } memberAimMap && memberAimMap.MapId == candidate.MapId)
-                _scratchLanes.Add(new NpcFireLane(memberMap.Position, memberAimMap.Position));
+                _scratchLanes.Add(new NpcFireLane(memberMap.Position, _planetWrapSystem.NearestImage(memberMap, memberAimMap).Position));
         }
 
-        Vector2? aimPosition = aim is { } aimMap && aimMap.MapId == candidate.MapId ? aimMap.Position : null;
+        Vector2? aimPosition = aim is { } aimMap && aimMap.MapId == candidate.MapId
+            ? _planetWrapSystem.NearestImage(candidate, aimMap).Position
+            : null;
         return GetPenalty(candidate.Position, aimPosition, _scratchPositions, _scratchLanes);
     }
 

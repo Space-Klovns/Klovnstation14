@@ -338,7 +338,7 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         if (from.MapId != Transform(targetUid).MapID || from.MapId == MapId.Nullspace)
             return false;
 
-        if (range > 0f && _npcTargetShapeSystem.GetDistance(targetUid, from.Position) > range)
+        if (range > 0f && GetHullDistance(targetUid, from) > range)
             return false;
 
         return AnySamplePointClear(shooterUid, targetUid, from, GetShotMask(shooterUid), _isMobShooterOrShapeTarget);
@@ -360,13 +360,24 @@ public sealed partial class NpcLineOfFireSystem : EntitySystem
         if (from.MapId != Transform(targetUid).MapID || from.MapId == MapId.Nullspace)
             return false;
 
-        if (range > 0f && _npcTargetShapeSystem.GetDistance(targetUid, from.Position) > range)
+        if (range > 0f && GetHullDistance(targetUid, from) > range)
             return false;
 
         _shapeSightIgnored = ignored;
         var clear = AnySamplePointClear(shooterUid, targetUid, from, CollisionGroup.Opaque, _isShooterShapeTargetOrSightIgnored);
         _shapeSightIgnored = null;
         return clear;
+    }
+
+    /// <summary>
+    ///     How far <paramref name="from"/> is from the nearest part of <paramref name="targetUid"/>'s hull, on the same map, across
+    ///         an edge of a wrapping planet if that is nearer.
+    /// </summary>
+    private float GetHullDistance(EntityUid targetUid, MapCoordinates from)
+    {
+        var target = _transformSystem.GetMapCoordinates(targetUid);
+        var shift = _planetWrapSystem.NearestImage(from, target).Position - target.Position;
+        return _npcTargetShapeSystem.GetDistance(targetUid, from.Position - shift);
     }
 
     /// <summary>

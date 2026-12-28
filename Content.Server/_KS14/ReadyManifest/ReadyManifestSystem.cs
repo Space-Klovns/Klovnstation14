@@ -63,6 +63,10 @@ public sealed partial class ReadyManifestSystem : SharedReadyManifestSystem
         if (!_cfg.GetCVar(CCVars.CrewManifestWithoutEntity))
             return;
 
+        // The counts are of the last lobby once the round is on.
+        if (_gameTicker.RunLevel != GameRunLevel.PreRoundLobby)
+            return;
+
         OpenEui(args.SenderSession);
     }
 
