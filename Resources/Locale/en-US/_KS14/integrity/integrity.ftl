@@ -12,6 +12,7 @@ cmd-ksintegritycheck-not-challenged = No new check was sent: the anticheat is of
 ks-integrity-alert-flagged = { $player } is running a MODIFIED CLIENT, most likely to cheat. Found: { $evidence }
 ks-integrity-alert-suspicious = { $player }'s client is behaving suspiciously. This is not proof. Found: { $evidence }
 ks-integrity-alert-no-response = { $player }'s client has stopped answering anticheat checks. It may be lag, or a client that blocks them.
+ks-integrity-alert-incomplete = { $player }'s client keeps answering anticheat checks without running all of them. It may just be slow. This is not evidence of cheating.
 ks-integrity-alert-wrap = [bold]ANTICHEAT: { $message }[/bold]
 
 ks-integrity-player-tab-header = Anticheat
@@ -22,6 +23,7 @@ ks-integrity-status-disabled = Off
 ks-integrity-status-exempt = Exempt
 ks-integrity-status-clean = Clean
 ks-integrity-status-pending = Pending
+ks-integrity-status-incomplete = Incomplete
 ks-integrity-status-no-response = No response
 ks-integrity-status-suspicious = Suspicious
 ks-integrity-status-flagged = Modified
