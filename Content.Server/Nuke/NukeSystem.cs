@@ -299,7 +299,8 @@ public sealed partial class NukeSystem : EntitySystem
     private void OnDoAfter(EntityUid uid, NukeComponent component, DoAfterEvent args)
     {
         // KS14 start: don't complete a disarm do-after after detonation begins
-        if (args.Handled || args.Cancelled || component.Exploded)
+        if (args.Handled || args.Cancelled || component.Exploded ||
+            component.Status != NukeStatus.ARMED) // or once someone else has disarmed it
             return;
         // KS14 end
 
