@@ -1,36 +1,24 @@
-using System.Linq;
 using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
-using Content.Server.Shuttles.Components;
-using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Sensors;
-using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Atmos;
 using Content.Shared.Examine;
 using Content.Shared.Maps;
-using Content.Shared.Power;
 using Content.Shared.Power.EntitySystems;
-using Content.Shared.Shuttles.BUIStates;
-using Content.Shared.Shuttles.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Physics.Components;
-using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Sensors;
 
 /// <summary>
-///     Orchestrates the sensor framework: one global tick that sweeps every
-///         operational sensor, merges detections into per-grid contact pools,
-///         resolves datalink broadcasts between grids, expires stale memory and
-///         pushes fresh snapshots to open console UIs. Everything is evaluated on
+///     The sensor framework's one global tick, which has every other system of it take its turn, and the sensors
+///         themselves: which of them work, and the sweep that files what they detect. Everything is evaluated on
 ///         the same tick by design.
 /// </summary>
-public sealed partial class KsSensorSystem : KsSharedSensorSystem
+public sealed partial class KsSensorSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -38,13 +26,10 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private TurfSystem _turf = default!;
-    [Dependency] private ShuttleConsoleSystem _shuttleConsole = default!;
-    [Dependency] private RadarConsoleSystem _radarConsole = default!;
-    [Dependency] private KsSensorIntelSystem _intel = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private KsDatalinkSystem _datalinks = default!;
     [Dependency] private KsEmissionSystem _emissions = default!;
-    [Dependency] private KsContactPictureSystem _pictures = default!;
+    [Dependency] private KsSensorConsoleSystem _consoles = default!;
     [Dependency] private KsSensorCoverageSystem _coverage = default!;
     [Dependency] private KsContactPoolSystem _contactPools = default!;
     [Dependency] private KsContactExpirySystem _contactExpiry = default!;
@@ -53,84 +38,17 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     ///     Global sensor tick: all sensors, datalinks and console pushes run on this
     ///         cadence. Backed by <see cref="KsCCVars.SensorsUpdateInterval"/>.
     /// </summary>
-    private TimeSpan _updateInterval;
+    public TimeSpan UpdateInterval { get; private set; }
 
     private TimeSpan _nextTick;
 
-    /// <summary>
-    ///     Set when a derived console state changed without a contact-pool mutation (a
-    ///         radar toggled on/off, a grid's jam state flipped), so the next tick's
-    ///         change-gated push still fires and the ON/OFF label, emitting cone and
-    ///         JAMMED alarm never go stale. Consumed in <see cref="Update"/>.
-    /// </summary>
-    private bool _forceConsolePush;
-
-    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        Subs.CVar(_cfg, KsCCVars.SensorsUpdateInterval, v => _updateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
-
-        SubscribeLocalEvent<KsJammerComponent, PowerChangedEvent>(OnEmitterPowerChanged);
-        SubscribeLocalEvent<KsJammerComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
-        SubscribeLocalEvent<KsJammerComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
-        SubscribeLocalEvent<KsJammerComponent, ComponentShutdown>(OnEmitterAddedOrRemoved);
-        SubscribeLocalEvent<KsSensorComponent, PowerChangedEvent>(OnEmitterPowerChanged);
-        SubscribeLocalEvent<KsSensorComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
-        SubscribeLocalEvent<KsSensorComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
-        SubscribeLocalEvent<KsSensorComponent, ComponentShutdown>(OnEmitterAddedOrRemoved);
-    }
-
-    // Everything below changes what a console draws while mutating no contact pool, so
-    // without a forced push the change-gated refresh never fires and the picture
-    // latches. On a ship with nothing in its pool (a raider alone in a sector) it
-    // latches forever. Rotation matters because the jam wedge follows the mount
-    // (ThrusterSystem subscribes MoveEvent for the same reason). Mounting, unmounting,
-    // powering and unpowering an emitter change the toggles' visibility and ON/OFF
-    // labels the same way.
-    [SubscribeLocalEvent]
-    private void OnJammerMoved(Entity<KsJammerComponent> ent, ref MoveEvent args)
-    {
-        // Only rotation reshapes the wedge relative to the grid. Translation of the whole
-        // ship moves the console's frame with it, so reacting to it would set the flag
-        // every tick the ship is under thrust.
-        if (args.NewRotation != args.OldRotation)
-            _forceConsolePush = true;
-    }
-
-    private void OnEmitterPowerChanged<T>(Entity<T> ent, ref PowerChangedEvent args) where T : IComponent
-    {
-        _forceConsolePush = true;
-    }
-
-    private void OnEmitterAnchorChanged<T>(Entity<T> ent, ref AnchorStateChangedEvent args) where T : IComponent
-    {
-        _forceConsolePush = true;
-    }
-
-    private void OnEmitterAddedOrRemoved<T, TEvent>(Entity<T> ent, ref TEvent args) where T : IComponent
-    {
-        _forceConsolePush = true;
-    }
-
-    // Push a full picture the moment a radar console UI opens, and scrub the
-    // stored (PVS-replicated) BUI state when the last viewer leaves. The shuttle
-    // console equivalents live as KS14-marked lines in ShuttleConsoleSystem's own
-    // handlers: the engine allows only one subscriber per (component, event) pair
-    // and it already holds them.
-    [SubscribeLocalEvent]
-    private void OnRadarConsoleUiOpened(EntityUid uid, RadarConsoleComponent component, BoundUIOpenedEvent args)
-    {
-        _radarConsole.KsRefreshConsole(uid, component);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRadarConsoleUiClosed(EntityUid uid, RadarConsoleComponent component, BoundUIClosedEvent args)
-    {
-        _radarConsole.KsRefreshConsole(uid, component);
+        Subs.CVar(_cfg, KsCCVars.SensorsUpdateInterval, v => UpdateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
     }
 
     [SubscribeLocalEvent]
@@ -158,7 +76,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             return;
 
         // Hitch-safe: never tries to catch up missed ticks.
-        _nextTick = curTime + _updateInterval;
+        _nextTick = curTime + UpdateInterval;
 
         _coverage.ClearCaches();
 
@@ -170,50 +88,8 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         _datalinks.Exchange(curTime);
         _contactExpiry.Expire(curTime);
 
-        // Push fresh pictures to whoever is watching, but only if anything actually
-        // changed, so a quiet sector generates no console traffic.
-        var anyChanged = _contactPools.TakeChanged();
-
-        // These changes mutate no contact pool, so without folding the flag in here the
-        // change-gated push would miss them and the console would show stale feedback
-        // until an unrelated contact happened to change.
-        if (_forceConsolePush)
-        {
-            anyChanged = true;
-            _forceConsolePush = false;
-        }
-
-        // See KsSensorPushYawComponent: a watched hull turning is a frame change the client
-        // cannot reconstruct itself.
-        anyChanged |= _coverage.WatchedGridYawed();
-
-        if (anyChanged)
-        {
-            _pictures.BeginShare();
-            try
-            {
-                _shuttleConsole.KsRefreshSensorConsoles();
-                _radarConsole.KsRefreshOpenUis();
-            }
-            finally
-            {
-                _pictures.EndShare();
-            }
-        }
+        _consoles.PushChanges();
     }
-
-    /// <summary>
-    ///     The live sensor tick cadence, for behaviors that accumulate per tick (ELINT
-    ///         focus analysis converts it to progress per sweep).
-    /// </summary>
-    public TimeSpan UpdateInterval => _updateInterval;
-
-    /// <summary>
-    ///     Forces the next tick's console push even though no contact pool changed, for
-    ///         derived state living on components (an ELINT's focus progress advancing,
-    ///         a focus set/cleared) that consoles must still show moving.
-    /// </summary>
-    public void ForceConsolePush() => _forceConsolePush = true;
 
     #region Sweep
 
@@ -245,88 +121,108 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             if (hasLifeSigns)
                 _contactPools.MergeLifeSigns(pool, ev.LifeSigns, ev.LifeSignFloaters, xform.MapID);
 
-            if (ev.Detections.Count == 0)
+            FileDetections((uid, sensor, xform), (gridUid, pool), ev.Detections, curTime);
+        }
+    }
+
+    private void FileDetections(
+        Entity<KsSensorComponent, TransformComponent> sensor,
+        Entity<KsSensorContactPoolComponent> pool,
+        List<KsSensorDetection> detections,
+        TimeSpan curTime)
+    {
+        if (detections.Count == 0)
+            return;
+
+        // What every source of this sweep has in common.
+        var template = new KsSourceRecord
+        {
+            Sensor = sensor.Owner,
+            SensorNet = GetNetEntity(sensor.Owner),
+            SensorName = _contactPools.GetSensorName(sensor.Owner),
+            SourceGridNet = GetNetEntity(pool.Owner),
+            SourceGridName = Name(pool.Owner),
+            Hops = 0,
+            LastSeen = curTime,
+        };
+        var sensorPosition = _transform.GetWorldPosition(sensor.Comp2);
+
+        foreach (var detection in detections)
+        {
+            if (detection.TargetGrid == pool.Owner)
                 continue;
 
-            var sensorName = _contactPools.GetSensorName(uid);
-            var gridName = Name(gridUid);
-            var mapId = xform.MapID;
-            var sensorWorldPos = _transform.GetWorldPosition(xform);
+            // Velocity gating is central: a sensor that hides heading zeroes the
+            // velocity once here so nothing downstream ever sees the real motion. The
+            // zeroed value lands on this source's own KsSourceRecord, so it binds only
+            // contacts this sensor wins and cannot erase a co-tracking sensor's honest
+            // reading.
+            var effective = sensor.Comp1.RevealVelocity
+                ? detection
+                : detection with { LinearVelocity = Vector2.Zero };
 
-            foreach (var detection in ev.Detections)
-            {
-                if (detection.TargetGrid == gridUid)
-                    continue;
+            var source = BuildSource(template, sensor.Comp1, effective);
+            if (source.Quality == KsPositionQuality.Bearing)
+                FreezeBearing(source, sensor.Comp1, effective, sensorPosition, FindSource(pool.Comp, detection.TargetGrid, sensor.Owner));
 
-                // Velocity gating is central: a sensor that hides heading zeroes the
-                // velocity once here so nothing downstream ever sees the real motion. The
-                // zeroed value lands on this source's own KsSourceRecord, so it binds only
-                // contacts this sensor wins and cannot erase a co-tracking sensor's honest
-                // reading.
-                var effective = sensor.RevealVelocity
-                    ? detection
-                    : detection with { LinearVelocity = Vector2.Zero };
-
-                // Position quality mirrors the tier override just below: the sensor's
-                // YAML default unless this one detection says otherwise (home-on-jam).
-                var quality = detection.QualityOverride ?? sensor.ResolvesPosition;
-
-                var source = new KsSourceRecord
-                {
-                    Sensor = uid,
-                    SensorNet = GetNetEntity(uid),
-                    SensorName = sensorName,
-                    SourceGridNet = GetNetEntity(gridUid),
-                    SourceGridName = gridName,
-                    Hops = 0,
-                    LastSeen = curTime,
-                    // An actively obscured target (IFF Hide) OR a sensor that hides
-                    // silhouette both degrade to an anonymous blip; only a clear
-                    // target on a silhouette-revealing sensor keeps its outline.
-                    RenderMode = detection.Obscured || !sensor.RevealSilhouette
-                        ? KsContactRenderMode.Blip
-                        : sensor.RenderMode,
-                    // A detection may file under a different tier than its producing
-                    // sensor (an ELINT sensor filing a located jammer as a Jammer
-                    // return, a jammed radar's home-on-jam return likewise).
-                    Type = detection.TypeOverride ?? sensor.Type,
-                    Quality = quality,
-                    Name = sensor.ProvidesName && !detection.Obscured ? detection.Name : null,
-                    Intel = detection.Intel,
-                    LinearVelocity = effective.LinearVelocity,
-                    Band = detection.Band,
-                    Pattern = detection.Pattern,
-                };
-
-                if (quality == KsPositionQuality.Bearing)
-                {
-                    // The measured ray, frozen at sweep time (see KsSourceRecord.BearingOrigin):
-                    // apex at the sensor mount, direction toward the target's true position.
-                    var delta = detection.WorldPosition - sensorWorldPos;
-                    source.BearingOrigin = sensorWorldPos;
-                    source.Bearing = Math.Atan2(delta.Y, delta.X);
-                    source.BearingAccuracy = sensor.BearingAccuracy;
-                    source.TriangulateMinBaseline = sensor.TriangulateMinBaseline;
-                    source.SignalStrength = detection.SignalStrength;
-
-                    // Roll this sensor's previous bearing of the same contact forward so
-                    // the snapshot builder can classify drift from the last two
-                    // measurements. Same-tick duplicates (two radars on one emitter grid)
-                    // keep the first detection via UpsertSource, so only a genuinely older
-                    // measurement becomes history.
-                    if (pool.Contacts.TryGetValue(detection.TargetGrid, out var prior)
-                        && prior.Sources.TryGetValue(uid, out var priorSource)
-                        && priorSource.Quality == KsPositionQuality.Bearing
-                        && priorSource.LastSeen < curTime)
-                    {
-                        source.PrevBearing = priorSource.Bearing;
-                        source.PrevBearingAt = priorSource.LastSeen;
-                    }
-                }
-
-                _contactPools.MergeDetection(pool, effective, source, mapId);
-            }
+            _contactPools.MergeDetection(pool.Comp, effective, source, sensor.Comp2.MapID);
         }
+    }
+
+    private static KsSourceRecord BuildSource(KsSourceRecord template, KsSensorComponent sensor, KsSensorDetection detection)
+    {
+        return template with
+        {
+            // An actively obscured target (IFF Hide) OR a sensor that hides
+            // silhouette both degrade to an anonymous blip; only a clear
+            // target on a silhouette-revealing sensor keeps its outline.
+            RenderMode = detection.Obscured || !sensor.RevealSilhouette
+                ? KsContactRenderMode.Blip
+                : sensor.RenderMode,
+            // A detection may file under a different tier than its producing
+            // sensor (an ELINT sensor filing a located jammer as a Jammer
+            // return, a jammed radar's home-on-jam return likewise).
+            Type = detection.TypeOverride ?? sensor.Type,
+            // Mirrors the tier override: the sensor's YAML default unless this one detection says otherwise.
+            Quality = detection.QualityOverride ?? sensor.ResolvesPosition,
+            Name = sensor.ProvidesName && !detection.Obscured ? detection.Name : null,
+            Intel = detection.Intel,
+            LinearVelocity = detection.LinearVelocity,
+            Band = detection.Band,
+            Pattern = detection.Pattern,
+        };
+    }
+
+    private static KsSourceRecord? FindSource(KsSensorContactPoolComponent pool, EntityUid targetGrid, EntityUid sensorUid)
+    {
+        return pool.Contacts.TryGetValue(targetGrid, out var record)
+            ? record.Sources.GetValueOrDefault(sensorUid)
+            : null;
+    }
+
+    /// <summary>
+    ///     Adds the measured ray to a new source, frozen at sweep time (see <see cref="KsSourceRecord.BearingOrigin"/>):
+    ///         apex at the sensor mount, direction toward the target's true position.
+    /// </summary>
+    private static void FreezeBearing(KsSourceRecord source, KsSensorComponent sensor, KsSensorDetection detection, Vector2 sensorPosition, KsSourceRecord? previous)
+    {
+        var delta = detection.WorldPosition - sensorPosition;
+        source.BearingOrigin = sensorPosition;
+        source.Bearing = Math.Atan2(delta.Y, delta.X);
+        source.BearingAccuracy = sensor.BearingAccuracy;
+        source.TriangulateMinBaseline = sensor.TriangulateMinBaseline;
+        source.SignalStrength = detection.SignalStrength;
+
+        // Roll this sensor's previous bearing of the same contact forward so
+        // the snapshot builder can classify drift from the last two
+        // measurements. Same-tick duplicates (two radars on one emitter grid)
+        // keep the first detection, so only a genuinely older
+        // measurement becomes history.
+        if (previous is not { Quality: KsPositionQuality.Bearing } || previous.LastSeen >= source.LastSeen)
+            return;
+
+        source.PrevBearing = previous.Bearing;
+        source.PrevBearingAt = previous.LastSeen;
     }
 
     /// <summary>

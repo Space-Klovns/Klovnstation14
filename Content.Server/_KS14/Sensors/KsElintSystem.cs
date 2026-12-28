@@ -31,6 +31,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
 {
     [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsSensorConsoleSystem _consoles = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
 
     /// <summary>
@@ -52,7 +53,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
 
         // Focus state lives on the sensor components, not in any contact pool, so
         // the change-gated console push must be forced for the FOCUSED flag to move.
-        _sensors.ForceConsolePush();
+        _consoles.ForceConsolePush();
     }
 
     [SubscribeLocalEvent]
@@ -146,7 +147,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
         if (advanced != comp.FocusProgress)
         {
             comp.FocusProgress = advanced;
-            _sensors.ForceConsolePush();
+            _consoles.ForceConsolePush();
         }
 
         Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? stageIntel = null;

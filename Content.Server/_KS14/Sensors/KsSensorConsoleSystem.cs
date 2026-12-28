@@ -1,4 +1,7 @@
+using Content.Server.Shuttles.Components;
+using Content.Server.Shuttles.Systems;
 using Content.Shared._KS14.Sensors;
+using Content.Shared.Power;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
 using Robust.Server.GameObjects;
@@ -6,8 +9,8 @@ using Robust.Server.GameObjects;
 namespace Content.Server._KS14.Sensors;
 
 /// <summary>
-///     Bridges the upstream shuttle and radar console state builders to the sensor
-///         framework: a console raises <see cref="KsNavStateBuiltEvent"/> once its nav
+///     The consoles that show a grid's sensor picture: the buttons on them, when they are sent a new one, and what
+///         is attached. A console raises <see cref="KsNavStateBuiltEvent"/> once its nav
 ///         state is built, and this system attaches the console grid's contact picture
 ///         (contacts, coverage fans, emitter state). Collecting here rather than inline in
 ///         ShuttleConsoleSystem keeps the upstream builder free of sensor logic beyond
@@ -19,6 +22,18 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
     [Dependency] private KsContactPictureSystem _pictures = default!;
     [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsElintSystem _elint = default!;
+    [Dependency] private KsContactPoolSystem _contactPools = default!;
+    [Dependency] private KsSensorCoverageSystem _coverage = default!;
+    [Dependency] private ShuttleConsoleSystem _shuttleConsole = default!;
+    [Dependency] private RadarConsoleSystem _radarConsole = default!;
+
+    /// <summary>
+    ///     Set when what consoles show changed without a change to any contact pool (a
+    ///         radar toggled on/off, a grid's jam state flipped), so the next tick's
+    ///         change-gated push still fires and the ON/OFF label, emitting cone and
+    ///         JAMMED alarm never go stale.
+    /// </summary>
+    private bool _forceConsolePush;
 
     public override void Initialize()
     {
@@ -38,6 +53,15 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
             subs.Event<KsElintFocusMessage>(OnElintFocus);
             subs.Event<KsElintClearFocusMessage>(OnElintClearFocus);
         });
+
+        SubscribeLocalEvent<KsJammerComponent, PowerChangedEvent>(OnEmitterPowerChanged);
+        SubscribeLocalEvent<KsJammerComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
+        SubscribeLocalEvent<KsJammerComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
+        SubscribeLocalEvent<KsJammerComponent, ComponentShutdown>(OnEmitterAddedOrRemoved);
+        SubscribeLocalEvent<KsSensorComponent, PowerChangedEvent>(OnEmitterPowerChanged);
+        SubscribeLocalEvent<KsSensorComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
+        SubscribeLocalEvent<KsSensorComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
+        SubscribeLocalEvent<KsSensorComponent, ComponentShutdown>(OnEmitterAddedOrRemoved);
     }
 
     /// <summary>
@@ -119,4 +143,95 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
             LifeSigns = collectEv.LifeSigns,
         };
     }
+
+    #region Pushes
+
+    /// <summary>
+    ///     Forces the next tick's console push even though no contact pool changed.
+    /// </summary>
+    public void ForceConsolePush()
+    {
+        _forceConsolePush = true;
+    }
+
+    /// <summary>
+    ///     Called at the end of the sensor tick: sends fresh pictures to whoever is watching, but only if anything actually
+    ///         changed, so a quiet sector generates no console traffic.
+    /// </summary>
+    public void PushChanges()
+    {
+        var push = _contactPools.TakeChanged();
+
+        push |= _forceConsolePush;
+        _forceConsolePush = false;
+
+        // See KsSensorPushYawComponent: a watched hull turning is a frame change the client
+        // cannot reconstruct itself.
+        push |= _coverage.WatchedGridYawed();
+
+        if (!push)
+            return;
+
+        _pictures.BeginShare();
+        try
+        {
+            _shuttleConsole.KsRefreshSensorConsoles();
+            _radarConsole.KsRefreshOpenUis();
+        }
+        finally
+        {
+            _pictures.EndShare();
+        }
+    }
+
+    // Everything below changes what a console draws while mutating no contact pool, so
+    // without a forced push the change-gated refresh never fires and the picture
+    // latches. On a ship with nothing in its pool (a raider alone in a sector) it
+    // latches forever. Rotation matters because the jam wedge follows the mount
+    // (ThrusterSystem subscribes MoveEvent for the same reason). Mounting, unmounting,
+    // powering and unpowering an emitter change the toggles' visibility and ON/OFF
+    // labels the same way.
+    [SubscribeLocalEvent]
+    private void OnJammerMoved(Entity<KsJammerComponent> ent, ref MoveEvent args)
+    {
+        // Only rotation reshapes the wedge relative to the grid. Translation of the whole
+        // ship moves the console's frame with it, so reacting to it would set the flag
+        // every tick the ship is under thrust.
+        if (args.NewRotation != args.OldRotation)
+            ForceConsolePush();
+    }
+
+    private void OnEmitterPowerChanged<T>(Entity<T> ent, ref PowerChangedEvent args) where T : IComponent
+    {
+        ForceConsolePush();
+    }
+
+    private void OnEmitterAnchorChanged<T>(Entity<T> ent, ref AnchorStateChangedEvent args) where T : IComponent
+    {
+        ForceConsolePush();
+    }
+
+    private void OnEmitterAddedOrRemoved<T, TEvent>(Entity<T> ent, ref TEvent args) where T : IComponent
+    {
+        ForceConsolePush();
+    }
+
+    // Push a full picture the moment a radar console UI opens, and scrub the
+    // stored (PVS-replicated) BUI state when the last viewer leaves. The shuttle
+    // console equivalents live as KS14-marked lines in ShuttleConsoleSystem's own
+    // handlers: the engine allows only one subscriber per (component, event) pair
+    // and it already holds them.
+    [SubscribeLocalEvent]
+    private void OnRadarConsoleUiOpened(EntityUid uid, RadarConsoleComponent component, BoundUIOpenedEvent args)
+    {
+        _radarConsole.KsRefreshConsole(uid, component);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnRadarConsoleUiClosed(EntityUid uid, RadarConsoleComponent component, BoundUIClosedEvent args)
+    {
+        _radarConsole.KsRefreshConsole(uid, component);
+    }
+
+    #endregion
 }

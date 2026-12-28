@@ -16,6 +16,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
     [Dependency] private SharedPowerReceiverSystem _power = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsSensorConsoleSystem _consoles = default!;
     [Dependency] private KsContactPoolSystem _contactPools = default!;
 
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
@@ -189,7 +190,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
         if (_emittingGrids.SetEquals(_prevEmittingGrids))
             return;
 
-        _sensors.ForceConsolePush();
+        _consoles.ForceConsolePush();
 
         _prevEmittingGrids.Clear();
         _prevEmittingGrids.UnionWith(_emittingGrids);
@@ -335,7 +336,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
         if (target)
             SetGridJammersEnabled(grid, false);
 
-        _sensors.ForceConsolePush();
+        _consoles.ForceConsolePush();
     }
 
     private void SetGridRadarsEnabled(EntityUid grid, bool enabled)
@@ -412,7 +413,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
         // Un-jamming an enemy radar flips _jammedGrids, which ReportJammingChanges already
         // catches, but the jammer grid's own console still needs this when it carries no
         // radar of its own.
-        _sensors.ForceConsolePush();
+        _consoles.ForceConsolePush();
     }
 
     /// <summary>
@@ -465,5 +466,4 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
 
         return !jammer.Comp1.RequireExternalMount || _sensors.IsExternallyMounted(jammer.Owner, jammer.Comp2);
     }
-
 }
