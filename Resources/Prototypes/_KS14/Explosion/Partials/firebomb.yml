@@ -1,6 +1,5 @@
-# explosion.yml: a firebomb heats what it lights at once, as no other explosion does. The body heat makes up for burning
-#     heating at 11700 J per stack rather than 19500: 4 stacks fading at 0.1/s burn about 80 stack-seconds, 624 kJ less,
-#     which is 156 kJ a stack on top of the 186 kJ it gave before.
+# explosion.yml: a firebomb heats what it lights at once, as no other explosion does, on top of the heat of the burning
+#     that follows.
 - type: !PartialOnly explosion
   id: FireBomb
   ksBodyHeatPerFireStack: 342000

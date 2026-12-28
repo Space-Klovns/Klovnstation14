@@ -21,8 +21,8 @@
       types:
         Heat: 5
   - type: Temperature
-    specificHeat: 150 # 50, the old default, tripled as burning heat was, so biomass heats as quickly as before
-    heatCapacity: 1440.6 # the fixture's mass times specificHeat, as it is computed on spawn, so that saving adds nothing
+    specificHeat: 300 # 50, the old default, six times over as burning heat was, so biomass heats as quickly as before
+    heatCapacity: 2881.2 # the fixture's mass times specificHeat, as it is computed on spawn, so that saving adds nothing
   - type: TemperatureDamage
     heatDamage:
       types:
