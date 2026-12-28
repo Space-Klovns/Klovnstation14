@@ -98,6 +98,12 @@ public sealed class KsTguiKnob : KsTguiDragControl
     private readonly List<(KsTguiColor Color, float Min, float Max)> _ranges = new();
 
     private DrawVertexUV2DColor[] _vertices = new DrawVertexUV2DColor[2048];
+
+    // Scratch for the cursor and the arcs, rebuilt on every use: here so that drawing allocates nothing.
+    private readonly Vector2[] _cursorInner = new Vector2[4];
+    private readonly Vector2[] _cursorOuter = new Vector2[4];
+    private readonly float[] _arcRadii = new float[4];
+    private readonly XColor[] _arcColors = new XColor[4];
     private int _vertexCount;
     private XColor _modulate = XColor.White;
 
@@ -1082,16 +1088,17 @@ public sealed class KsTguiKnob : KsTguiDragControl
             return centre + right * x + down * y;
         }
 
-        var inner = new[]
-        {
-            Corner(-half + soft, top + soft), Corner(half - soft, top + soft),
-            Corner(half - soft, bottom - soft), Corner(-half + soft, bottom - soft),
-        };
-        var outer = new[]
-        {
-            Corner(-half - soft, top - soft), Corner(half + soft, top - soft),
-            Corner(half + soft, bottom + soft), Corner(-half - soft, bottom + soft),
-        };
+        var inner = _cursorInner;
+        inner[0] = Corner(-half + soft, top + soft);
+        inner[1] = Corner(half - soft, top + soft);
+        inner[2] = Corner(half - soft, bottom - soft);
+        inner[3] = Corner(-half + soft, bottom - soft);
+
+        var outer = _cursorOuter;
+        outer[0] = Corner(-half - soft, top - soft);
+        outer[1] = Corner(half + soft, top - soft);
+        outer[2] = Corner(half + soft, bottom + soft);
+        outer[3] = Corner(-half - soft, bottom + soft);
         var clear = color.WithAlpha(0f);
 
         AppendTriangle(inner[0], color, inner[1], color, inner[2], color);
@@ -1119,8 +1126,17 @@ public sealed class KsTguiKnob : KsTguiDragControl
         var clear = color.WithAlpha(0f);
 
         // Four radii across the stroke: the outside of the soft edge, the solid start, the solid end, the outside again.
-        var radii = new[] { radius - halfWidth - soft, radius - halfWidth + soft, radius + halfWidth - soft, radius + halfWidth + soft };
-        var colors = new[] { clear, color, color, clear };
+        var radii = _arcRadii;
+        radii[0] = radius - halfWidth - soft;
+        radii[1] = radius - halfWidth + soft;
+        radii[2] = radius + halfWidth - soft;
+        radii[3] = radius + halfWidth + soft;
+
+        var colors = _arcColors;
+        colors[0] = clear;
+        colors[1] = color;
+        colors[2] = color;
+        colors[3] = clear;
         var segments = SegmentsFor(radius, sweep);
 
         for (var i = 0; i < segments; i++)

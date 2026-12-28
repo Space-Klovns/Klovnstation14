@@ -20,7 +20,6 @@ using Robust.Shared.Containers;
 using Robust.Shared.Network;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
-using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.FpvDrone;
 
@@ -100,10 +99,7 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             return;
 
         if (!TryComp<FpvDroneControllerComponent>(controllerEntity, out var fpvControllerComponent))
-        {
-            DebugTools.Assert($"FPV drone's controller didnt have FpvDroneControllerComponent.");
             return;
-        }
 
         fpvControllerComponent.HasSufficientCharge = hasSufficientCharge;
         Dirty(controllerEntity.Value.Owner, fpvControllerComponent);
@@ -135,7 +131,6 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     {
         if (!TryComp<FpvDroneControllerComponent>(args.ControllerEntity, out var fpvControllerComponent))
         {
-            DebugTools.Assert($"FPV drone's controller didnt have FpvDroneControllerComponent.");
             args.Cancelled = true;
             return;
         }
@@ -148,7 +143,6 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     {
         if (!TryComp<PhysicsComponent>(entity, out var physicsComponent))
         {
-            DebugTools.Assert($"Tried to handle RemoteDroneControlStartedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             Log.Error($"Tried to handle RemoteDroneControlStartedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             return;
         }
@@ -202,7 +196,6 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
     {
         if (!TryComp<PhysicsComponent>(entity, out var physicsComponent))
         {
-            DebugTools.Assert($"Tried to handle RemoteDroneControlEndedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             Log.Error($"Tried to handle RemoteDroneControlEndedEvent for FpvDroneComponent on an entity {ToPrettyString(entity.Owner)} without PhysicsComponent.");
             return;
         }

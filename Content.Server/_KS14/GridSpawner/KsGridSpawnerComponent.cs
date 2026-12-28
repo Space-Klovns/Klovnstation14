@@ -9,6 +9,7 @@ namespace Content.Server._KS14.GridSpawner;
 ///         a random distance away from it.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsGridSpawnerSystem))]
 public sealed partial class KsGridSpawnerComponent : Component, ISerializationHooks
 {
     /// <summary>

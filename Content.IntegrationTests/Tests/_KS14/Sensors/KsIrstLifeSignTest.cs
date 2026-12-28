@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable RA0002 // sensors are switched by hand, without the console
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;

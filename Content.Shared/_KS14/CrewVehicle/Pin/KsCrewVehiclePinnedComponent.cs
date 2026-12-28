@@ -26,24 +26,24 @@ public sealed partial class KsCrewVehiclePinnedComponent : Component
     /// <summary>
     ///     When the hulls pressing them next hurt them. Server only.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan NextDamage;
 
     /// <summary>
     ///     Where each hull was, relative to its parent, when it pinned them. Server only: it alone releases.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public Dictionary<EntityUid, (Vector2 Position, Angle Rotation)> Poses = new();
 
     /// <summary>
     ///     The escape under way, if any. Server only.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public DoAfterId? Escape;
 
     /// <summary>
     ///     Set while they break free, so their release is not announced a second time. Server only.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public bool Escaped;
 }

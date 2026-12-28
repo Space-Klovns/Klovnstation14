@@ -15,7 +15,7 @@ namespace Content.Server._KS14.Sensors;
 ///         APC load scaling and periodic UI refresh. The broadcast/ingest logic
 ///         (who hears whom) lives in <see cref="KsSensorSystem"/>.
 /// </summary>
-public sealed partial class KsDatalinkSystem : EntitySystem
+public sealed partial class KsDatalinkSystem : KsSharedDatalinkSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -35,7 +35,7 @@ public sealed partial class KsDatalinkSystem : EntitySystem
     {
         base.Initialize();
 
-        _cfg.OnValueChanged(KsCCVars.SensorsUpdateInterval, v => _updateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsUpdateInterval, v => _updateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
 
         Subs.BuiEvents<KsDatalinkTransmitterComponent>(KsDatalinkTransmitterUiKey.Key, subs =>
         {

@@ -23,6 +23,7 @@ public sealed partial class WearablePhosphorNightVisionSystem : EntitySystem
         if (_recipientQuery.TryComp(args.EquipTarget, out var existingRecipientComponent))
         {
             existingRecipientComponent.SourceUids.Add(entity);
+            Dirty(args.EquipTarget, existingRecipientComponent);
             RefreshWearer(entity, args.EquipTarget);
             return;
         }
@@ -44,10 +45,12 @@ public sealed partial class WearablePhosphorNightVisionSystem : EntitySystem
             return;
 
         if (_recipientQuery.TryComp(args.EquipTarget, out var recipientComponent) &&
-            recipientComponent.SourceUids.Remove(entity) &&
-            recipientComponent.SourceUids.Count == 0)
+            recipientComponent.SourceUids.Remove(entity))
         {
-            RemComp(args.EquipTarget, recipientComponent);
+            if (recipientComponent.SourceUids.Count == 0)
+                RemComp(args.EquipTarget, recipientComponent);
+            else
+                Dirty(args.EquipTarget, recipientComponent);
         }
 
         RefreshWearer(entity, args.EquipTarget);

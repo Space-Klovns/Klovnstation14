@@ -34,12 +34,6 @@ public sealed partial class FpvDroneComponent : Component
     /// </summary>
     [DataField, ViewVariables]
     public string EmptiedContainerId = "storagebase";
-
-    /// <summary>
-    ///     Is the drone currently flying and using power?
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Active = false;
 }
 
 /// <summary>

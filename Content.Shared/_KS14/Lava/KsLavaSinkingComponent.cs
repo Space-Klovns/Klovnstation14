@@ -7,6 +7,7 @@ namespace Content.Shared._KS14.Lava;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(KsLavaSystem))]
 public sealed partial class KsLavaSinkingComponent : Component
 {
     /// <summary>

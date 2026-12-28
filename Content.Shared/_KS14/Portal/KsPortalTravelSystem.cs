@@ -95,7 +95,6 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IViewVariablesManager _viewVariablesManager = default!;
     [Dependency] private EntityQuery<KsPortalViewComponent> _viewQuery = default!;
-    [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
     [Dependency] private EntityQuery<InputMoverComponent> _moverQuery = default!;
     [Dependency] private EntityQuery<PullableComponent> _pullableQuery = default!;
     [Dependency] private EntityQuery<PullerComponent> _pullerQuery = default!;
@@ -298,7 +297,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             return;
 
         var travellerUid = args.OtherEntity;
-        if (!_transformQuery.TryComp(travellerUid, out var travellerTransform) || travellerTransform.Anchored)
+        if (!EntityManager.TransformQuery.TryComp(travellerUid, out var travellerTransform) || travellerTransform.Anchored)
             return;
 
         var travellerComponent = EnsureComp<KsPortalTravellerComponent>(travellerUid);
@@ -370,7 +369,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var travellerComponent = traveller.Comp1;
 
         if (!_viewQuery.TryComp(portalUid, out var viewComponent)
-            || !_transformQuery.TryComp(portalUid, out var portalTransform)
+            || !EntityManager.TransformQuery.TryComp(portalUid, out var portalTransform)
             || portalTransform.MapID != traveller.Comp2.MapID)
         {
             ForgetPortal(traveller, portalUid);
@@ -498,7 +497,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             || TerminatingOrDeleted(destinationUid.Value)
             || !_viewQuery.TryComp(destinationUid, out var destinationView)
             || !destinationView.Enabled
-            || !_transformQuery.TryComp(destinationUid, out var destinationTransform)
+            || !EntityManager.TransformQuery.TryComp(destinationUid, out var destinationTransform)
             || destinationTransform.MapID == MapId.Nullspace)
             return false;
 
@@ -631,9 +630,9 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         Vector2 destinationPosition,
         Angle relativeRotation)
     {
-        if (!_transformQuery.TryComp(partnerUid, out var partnerTransform)
+        if (!EntityManager.TransformQuery.TryComp(partnerUid, out var partnerTransform)
             || partnerTransform.ParentUid != partnerTransform.MapUid && partnerTransform.ParentUid != partnerTransform.GridUid
-            || !_transformQuery.TryComp(travellerUid, out var travellerTransform))
+            || !EntityManager.TransformQuery.TryComp(travellerUid, out var travellerTransform))
             return false;
 
         var (partnerPosition, partnerRotation) = _transformSystem.GetWorldPositionRotation(partnerTransform);
@@ -682,8 +681,8 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     /// <param name="doorwayRotation">The doorway's rotation, if not the portal's own.</param>
     private int GetSide(EntityUid portalUid, EntityUid travellerUid, Angle? doorwayRotation)
     {
-        if (!_transformQuery.TryComp(portalUid, out var portalTransform)
-            || !_transformQuery.TryComp(travellerUid, out var travellerTransform)
+        if (!EntityManager.TransformQuery.TryComp(portalUid, out var portalTransform)
+            || !EntityManager.TransformQuery.TryComp(travellerUid, out var travellerTransform)
             || portalTransform.MapID != travellerTransform.MapID)
             return 0;
 
