@@ -38,7 +38,7 @@ public readonly record struct KsSprayFan(MapCoordinates Origin, Vector2 Directio
     {
         fan = default;
         var delta = aimedAt - origin.Position;
-        if (delta == Vector2.Zero || delta == Vector2Helpers.NaN)
+        if (delta == Vector2.Zero)
             return false;
 
         var count = Math.Max(Math.Min((volume / sprayComponent.TransferAmount).Int(), sprayComponent.VaporAmount), 1);

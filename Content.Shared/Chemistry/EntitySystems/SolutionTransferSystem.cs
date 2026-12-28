@@ -395,12 +395,12 @@ public struct SolutionTransferData(EntityUid user, EntityUid sourceEntity, Entit
 /// To not mispredict this should always be cancelled in shared code and not server or client.
 /// </summary>
 [ByRefEvent]
-public record struct SolutionTransferAttemptEvent(EntityUid From, EntityUid To, string? CancelReason = null)
+public record struct SolutionTransferAttemptEvent(EntityUid From, EntityUid To, KsPopupMessage? /* KS14: was string?, localize popups on the recipient */ CancelReason = null)
 {
     /// <summary>
     /// Cancels the transfer.
     /// </summary>
-    public void Cancel(string reason)
+    public void Cancel(KsPopupMessage /* KS14: was string */ reason)
     {
         CancelReason = reason;
     }

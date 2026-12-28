@@ -16,6 +16,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Spawners;
 using Robust.UnitTesting.Pool;
 
 namespace Content.IntegrationTests.Tests._KS14.Fluids;
@@ -109,10 +110,12 @@ public sealed class KsSprayFanTest : GameTest
             Assert.That(degrees, Is.EqualTo(expectedDegrees.Select(expected => (double)expected)).Within(0.01), "the fan's directions");
             Assert.Multiple(() =>
             {
+                var sprayComponent = SEntMan.GetComponent<SprayComponent>(sprayerUid);
                 foreach (var vapor in vapors)
                 {
+                    Assert.That(vapor.Lifetime, Is.LessThan((sprayComponent.SprayDistance - expectedStart) / sprayComponent.SprayVelocity + 0.01f), "a vapor flies past the spray's reach");
                     Assert.That((vapor.Position - sprayerPosition - aim * expectedStart).Length(), Is.LessThan(0.01f), "where a vapor starts");
-                    Assert.That(vapor.Speed, Is.EqualTo(SEntMan.GetComponent<SprayComponent>(sprayerUid).SprayVelocity).Within(0.01f), "how fast a vapor flies");
+                    Assert.That(vapor.Speed, Is.EqualTo(sprayComponent.SprayVelocity).Within(0.01f), "how fast a vapor flies");
                 }
 
                 var transferred = SEntMan.GetComponent<SprayComponent>(sprayerUid).TransferAmount / 3 * vapors.Count;
@@ -169,20 +172,20 @@ public sealed class KsSprayFanTest : GameTest
     /// <summary>
     ///     Sprays at <paramref name="offset"/> from the sprayer.
     /// </summary>
-    private List<(Vector2 Position, Angle Direction, float Speed)> Spray(EntityUid sprayerUid, Vector2 offset)
+    private List<(Vector2 Position, Angle Direction, float Speed, float Lifetime)> Spray(EntityUid sprayerUid, Vector2 offset)
     {
         var transformSystem = SEntMan.System<SharedTransformSystem>();
         SEntMan.System<SpraySystem>().Spray((sprayerUid, SEntMan.GetComponent<SprayComponent>(sprayerUid)),
             transformSystem.GetMapCoordinates(sprayerUid).Offset(offset));
 
-        var vapors = new List<(EntityUid Uid, Vector2 Position, Angle Direction, float Speed)>();
+        var vapors = new List<(EntityUid Uid, Vector2 Position, Angle Direction, float Speed, float Lifetime)>();
         var query = SEntMan.EntityQueryEnumerator<VaporComponent, PhysicsComponent>();
         while (query.MoveNext(out var uid, out _, out var physicsComponent))
         {
             var velocity = physicsComponent.LinearVelocity;
-            vapors.Add((uid, transformSystem.GetWorldPosition(uid), velocity.ToAngle(), velocity.Length()));
+            vapors.Add((uid, transformSystem.GetWorldPosition(uid), velocity.ToAngle(), velocity.Length(), SEntMan.GetComponent<TimedDespawnComponent>(uid).Lifetime));
         }
 
-        return vapors.OrderBy(vapor => vapor.Uid).Select(vapor => (vapor.Position, vapor.Direction, vapor.Speed)).ToList();
+        return vapors.OrderBy(vapor => vapor.Uid).Select(vapor => (vapor.Position, vapor.Direction, vapor.Speed, vapor.Lifetime)).ToList();
     }
 }
