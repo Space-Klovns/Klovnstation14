@@ -17,9 +17,11 @@ using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Damage.Components;
 using Content.Shared.FixedPoint;
+using Content.Shared.Fluids.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -148,13 +150,13 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     The same with atmos running by itself, which updates the device, the air and the vapor in its own order.
+    ///     The same with atmos running by itself, which updates the device, the air and the vapor in its own order. Enough
+    ///         vapor for some to condense in the cold pipe and come out as liquid, so every place it can end up is counted.
     /// </summary>
     [Test]
     public async Task ARunningAtmosphereLosesNoReleasedVapor()
     {
-        // Little enough not to condense in the pipe.
-        const float moles = 0.3f;
+        const float moles = 3f;
         var server = Pair.Server;
         var room = await CreateRoom();
         EntityUid injectorUid = default;
@@ -179,9 +181,39 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(Total(room, Ethanol), Is.GreaterThan(moles * 0.1), "Next to nothing was let out, so this shows nothing.");
-                Assert.That(Total(room, Ethanol) + Moles(PipeAir(injectorUid), Ethanol), Is.EqualTo(moles).Within(0.01).Percent, "Vapor was made or lost.");
+                Assert.That(Condensed(injectorUid, Ethanol), Is.GreaterThan(moles * 0.01), "Nothing condensed, so this shows less than it could.");
+                Assert.That(Total(room, Ethanol) + Moles(PipeAir(injectorUid), Ethanol) + Condensed(injectorUid, Ethanol), Is.EqualTo(moles).Within(0.01).Percent, "Vapor was made or lost.");
             }
         });
+    }
+
+    /// <summary>
+    ///     Moles of a reagent that are liquid or solid: in a device's pipe, waiting in the device to be a puddle, and in puddles.
+    /// </summary>
+    private double Condensed(EntityUid deviceUid, KsFluidReagentKey key)
+    {
+        var entityManager = Pair.Server.EntMan;
+        var units = CondensedUnits(PipeAir(deviceUid).Fluid);
+        if (entityManager.TryGetComponent<KsFluidmosTileBufferComponent>(deviceUid, out var bufferComponent))
+        {
+#pragma warning disable RA0002
+            units += (double)bufferComponent.Liquid.GetTotalPrototypeQuantity(key.Prototype) + CondensedUnits(bufferComponent.Remainder);
+#pragma warning restore RA0002
+        }
+
+        var query = entityManager.AllEntityQueryEnumerator<PuddleComponent>();
+        while (query.MoveNext(out var puddleUid, out var puddleComponent))
+        {
+            if (Pair.Server.System<SharedSolutionContainerSystem>().TryGetSolution(puddleUid, puddleComponent.SolutionName, out _, out var solution))
+                units += (double)solution.GetTotalPrototypeQuantity(key.Prototype);
+        }
+
+        return units * MolesPerUnit(key);
+
+        double CondensedUnits(KsFluidMixture? fluid)
+        {
+            return fluid != null && fluid.TryGetAmount(key, out var amount) ? amount.Liquid + amount.Solid : 0d;
+        }
     }
 
     private GasMixture PipeAir(EntityUid uid)
