@@ -26,7 +26,7 @@ public sealed partial class KsBaronPortedWindowUIController : UIController
 
     /// <summary>
     ///     How much a window was given, so that it is given once, and so that a window that sets its height again later (the
-    ///         wires window from its wire count, the lathe from its layout) can add the same.
+    ///         lathe from its layout) can add the same.
     /// </summary>
     private static readonly AttachedProperty<float> GrownProperty =
         AttachedProperty<float>.Create("KsBaronGrown", typeof(KsBaronPortedWindowUIController), 0f);

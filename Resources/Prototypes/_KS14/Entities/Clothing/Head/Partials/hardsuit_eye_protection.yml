@@ -1,0 +1,42 @@
+# The engineering and Syndicate hardsuit helmets shield their wearer's eyes from welding and flashes.
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitEngineering
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitEngineeringWhite
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitSyndie
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitSyndieMedic
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitSyndieElite
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitSyndieCommander
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection
+
+- type: !PartialOnly entity
+  id: ClothingHeadHelmetHardsuitCybersun
+  components:
+  - type: FlashImmunity
+  - type: EyeProtection

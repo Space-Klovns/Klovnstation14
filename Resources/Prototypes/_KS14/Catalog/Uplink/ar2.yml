@@ -1,0 +1,19 @@
+- type: listing
+  id: KsUplinkRifleAR2
+  name: uplink-ks-rifle-ar2-name
+  description: uplink-ks-rifle-ar2-desc
+  productEntity: WeaponRifleAR2
+  cost:
+    Telecrystal: 45
+  categories:
+  - UplinkWeaponry
+
+- type: listing
+  id: KsUplinkPulseMag
+  name: uplink-ks-pulse-mag-name
+  description: uplink-ks-pulse-mag-desc
+  productEntity: KsPulseMag
+  cost:
+    Telecrystal: 9
+  categories:
+  - UplinkAmmo
