@@ -25,7 +25,7 @@ namespace Content.Shared._KS14.Fluidmos;
 public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
 {
     [DataField(customTypeSerializer: typeof(KsFluidReagentsSerializer))]
-    public KsFluidReagentTable Reagents = new();
+    public KsFluidReagentTable Reagents { get; private set; } = new();
 
     /// <summary>
     ///     Unscaled J/K of everything in the mixture, valid while <see cref="_heatCapacityVersion"/> matches the table.
