@@ -10,6 +10,7 @@ using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Damage;
 using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Item.ItemToggle;
@@ -44,6 +45,7 @@ public sealed class KsLavaBurningTest : GameTest
     private static readonly EntProtoId FiredSpear = "KsSpearGiantslayer";
     private readonly EntProtoId _plainItem = "KsTestLavaItem";
     private readonly EntProtoId _lavaProofItem = "KsTestLavaProofItem";
+    private readonly EntProtoId _breakingItem = "KsTestLavaBreakingItem";
 
     [TestPrototypes]
     private const string Prototypes = @"
@@ -56,6 +58,22 @@ public sealed class KsLavaBurningTest : GameTest
   id: KsTestLavaProofItem
   components:
   - type: KsLavaProof
+
+- type: entity
+  parent: BaseItem
+  id: KsTestLavaBreakingItem
+  components:
+  - type: Damageable
+  - type: Injurable
+    damageContainer: StructuralInorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 50
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ Destruction ]
 ";
 
     private Task<(EntityUid ItemUid, EntityCoordinates Coordinates)> DropInLavaAsync(EntProtoId item)
@@ -103,6 +121,32 @@ public sealed class KsLavaBurningTest : GameTest
             Assert.That(SEntMan.Deleted(itemUid), Is.True, "The item must have burned away.");
             Assert.That(SEntMan.EntityQuery<MetaDataComponent>().Any(meta => meta.EntityPrototype?.ID == Ash.Id), Is.True,
                 "Burning away must leave ash.");
+        });
+    }
+
+    /// <summary>
+    ///     The heat that breaks an item outright leaves what breaking it leaves, not ash as well.
+    /// </summary>
+    [Test]
+    public async Task ItemBrokenByTheHeatLeavesNoAsh()
+    {
+        var testMap = await Pair.CreateTestMap();
+        var itemUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            itemUid = SEntMan.SpawnEntity(_breakingItem, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
+
+            // More than it has left to burn, and than it takes to break.
+            var damage = new DamageSpecifier { DamageDict = new() { { "Heat", 1000 } } };
+            SEntMan.System<KsItemBurningSystem>().Ignite(itemUid, initialDamage: damage);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(itemUid), Is.True, "precondition: the heat broke it");
+            Assert.That(SEntMan.EntityQuery<MetaDataComponent>().Any(meta => meta.EntityPrototype?.ID == Ash.Id), Is.False,
+                "It broke; it didn't burn away.");
         });
     }
 
