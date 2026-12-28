@@ -50,7 +50,8 @@ public sealed partial class KsCondensationReaction : IGasReactionEffect
             return ReactionResult.NoReaction;
 
         var temperature = mixture.Temperature;
-        var condensedMoles = GetCondensingMoles(properties, mixture, Gas, atmosphereSystem.AtmosTime);
+        // A tile reacts once per atmos cycle, not once per atmos tick.
+        var condensedMoles = GetCondensingMoles(properties, mixture, Gas, atmosphereSystem.RealAtmosTime());
         if (condensedMoles <= 0f)
             return ReactionResult.NoReaction;
 
