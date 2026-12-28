@@ -974,7 +974,7 @@ public sealed class KsRadarSystemTest : GameTest
     }
 
     /// <summary>
-    ///     The RebuildEmissions safety net: if a grid is forced into the invalid both-on
+    ///     The safety net of <see cref="KsEmissionSystem"/>: if a grid is forced into the invalid both-on
     ///         state the console toggles normally prevent (map/VV/admin), radar wins, so
     ///         the radar emits and the jammer stays silent, never both at once.
     /// </summary>

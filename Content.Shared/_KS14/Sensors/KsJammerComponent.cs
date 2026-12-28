@@ -24,7 +24,7 @@ public sealed partial class KsJammerComponent : Component
     ///         radar: jamming is a deliberate offensive act (it broadcasts you to enemy
     ///         ELINT and burns power). Radar and jammer are mutually exclusive on a grid:
     ///         switching one on silences the other (KsEmissionSystem.ToggleGridRadar /
-    ///         ToggleGridJammer), and radar wins any residual tie in RebuildEmissions.
+    ///         ToggleGridJammer), and radar wins any residual tie there.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]

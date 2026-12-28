@@ -51,6 +51,9 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
     /// <summary>Last tick's <see cref="_emittingGrids"/>: the ESM deaf chip keys on this set, so its edges must force a push too.</summary>
     private readonly HashSet<EntityUid> _prevEmittingGrids = new();
 
+    /// <summary>Last tick's <see cref="_radarEmittingGrids"/>: one going silent lets a jammer left on beside it start, and the reverse.</summary>
+    private readonly HashSet<EntityUid> _prevRadarEmittingGrids = new();
+
     public IReadOnlyList<KsRadarEmission> RadarEmissions => _radarEmissions;
     public IReadOnlyList<KsJammerEmission> JammerEmissions => _jammerEmissions;
 
@@ -189,12 +192,22 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
     /// </summary>
     private void ReportEmittingChanges()
     {
-        _prevEmittingGrids.SymmetricExceptWith(_emittingGrids);
-        foreach (var grid in _prevEmittingGrids)
+        PushChanged(_prevEmittingGrids, _emittingGrids);
+        PushChanged(_prevRadarEmittingGrids, _radarEmittingGrids);
+    }
+
+    /// <summary>
+    ///     Pushes the consoles of the grids in one set and not the other, then makes <paramref name="previous"/> a copy of
+    ///         <paramref name="current"/>.
+    /// </summary>
+    private void PushChanged(HashSet<EntityUid> previous, HashSet<EntityUid> current)
+    {
+        previous.SymmetricExceptWith(current);
+        foreach (var grid in previous)
             _consoles.ForceConsolePush(grid);
 
-        _prevEmittingGrids.Clear();
-        _prevEmittingGrids.UnionWith(_emittingGrids);
+        previous.Clear();
+        previous.UnionWith(current);
     }
 
     /// <summary>

@@ -184,7 +184,7 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
 
         // See KsSensorPushFrameComponent: a watched hull turning is a frame change the client
         // cannot reconstruct itself.
-        _coverage.TakeMovedGrids(_pendingGrids);
+        _coverage.TakeStaleGrids(_pendingGrids);
 
         if (!_allPending && _pendingGrids.Count == 0)
             return;

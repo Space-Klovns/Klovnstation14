@@ -73,7 +73,7 @@ public sealed partial class KsContactExpirySystem : EntitySystem
         }
         else
         {
-            PruneSources(record, window.CurTime);
+            PruneSources(pool, record, window.CurTime);
 
             // Liveness is time-derived: a contact silently decays from a live track
             // to a memory ghost as its last sighting ages, mutating nothing else in
@@ -124,7 +124,7 @@ public sealed partial class KsContactExpirySystem : EntitySystem
         pool.Changed = true;
     }
 
-    private void PruneSources(KsContactRecord record, TimeSpan curTime)
+    private void PruneSources(KsSensorContactPoolComponent pool, KsContactRecord record, TimeSpan curTime)
     {
         if (record.Sources.Count <= 1)
             return;
@@ -135,8 +135,11 @@ public sealed partial class KsContactExpirySystem : EntitySystem
 
         foreach (var source in record.Sources.Values.ToArray())
         {
-            if (!kept.Keeps(source))
-                record.Sources.Remove(source.Sensor);
+            if (kept.Keeps(source))
+                continue;
+
+            record.Sources.Remove(source.Sensor);
+            pool.Changed = true;
         }
     }
 

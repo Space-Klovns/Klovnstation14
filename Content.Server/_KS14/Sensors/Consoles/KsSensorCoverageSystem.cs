@@ -39,6 +39,16 @@ public sealed partial class KsSensorCoverageSystem : EntitySystem
     private const double YawPushEpsilon = 0.001;
 
     /// <summary>
+    ///     How far, in metres, a watched grid may move before its coverage is worked out again.
+    /// </summary>
+    private const float MovePushDistance = 0.5f;
+
+    /// <summary>
+    ///     How old a watched grid's coverage may get. Nothing says when a door or a passing hull changes it.
+    /// </summary>
+    public static readonly TimeSpan MaxCoverageAge = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     ///     Drops last tick's coverage, so it can never accumulate entries for
     ///         grids/sensors since deleted. It only needs to be shared by
     ///         the consoles pushed within a single tick.
@@ -81,28 +91,42 @@ public sealed partial class KsSensorCoverageSystem : EntitySystem
         _regionCache[gridUid] = (_timing.CurTick, result);
 
         var frameComponent = EnsureComp<KsSensorPushFrameComponent>(gridUid);
-        frameComponent.Yaw = _transform.GetWorldRotation(gridUid).Theta;
+        var (position, rotation) = _transform.GetWorldPositionRotation(gridUid);
+        frameComponent.Yaw = rotation.Theta;
+        frameComponent.Position = position;
+        frameComponent.BuiltTick = _timing.CurTick;
         frameComponent.MapId = Transform(gridUid).MapID;
         return result;
     }
 
     /// <summary>
-    ///     Adds the grids that have yawed past <see cref="YawPushEpsilon"/>, or left the map, since their regions were last
-    ///         built. Each is then forgotten: a still-watched grid is recorded again by the push this leads to, and a
-    ///         no-longer-watched one stops forcing traffic after this one shot.
+    ///     Adds the grids whose regions no longer fit: they have moved or turned, have left the map, or were last worked out
+    ///         <see cref="MaxCoverageAge"/> ago. Each is then forgotten: a still-watched grid is recorded again by the push
+    ///         this leads to, and a no-longer-watched one stops forcing traffic after this one shot.
     /// </summary>
-    public void TakeMovedGrids(HashSet<EntityUid> gridUids)
+    public void TakeStaleGrids(HashSet<EntityUid> gridUids)
     {
         var query = AllEntityQuery<KsSensorPushFrameComponent, TransformComponent>();
         while (query.MoveNext(out var gridUid, out var frameComponent, out var xform))
         {
-            var turned = Angle.ShortestDistance(new Angle(frameComponent.Yaw), _transform.GetWorldRotation(xform)).Theta;
-            if (Math.Abs(turned) <= YawPushEpsilon && xform.MapID == frameComponent.MapId)
+            if (!IsStale(frameComponent, xform))
                 continue;
 
             gridUids.Add(gridUid);
             RemCompDeferred(gridUid, frameComponent);
         }
+    }
+
+    private bool IsStale(KsSensorPushFrameComponent frameComponent, TransformComponent xform)
+    {
+        if (xform.MapID != frameComponent.MapId ||
+            (_timing.CurTick.Value - frameComponent.BuiltTick.Value) * _timing.TickPeriod >= MaxCoverageAge)
+            return true;
+
+        var (position, rotation) = _transform.GetWorldPositionRotation(xform);
+        var turned = Angle.ShortestDistance(new Angle(frameComponent.Yaw), rotation).Theta;
+        return Math.Abs(turned) > YawPushEpsilon ||
+               Vector2.DistanceSquared(position, frameComponent.Position) > MovePushDistance * MovePushDistance;
     }
 
     /// <summary>

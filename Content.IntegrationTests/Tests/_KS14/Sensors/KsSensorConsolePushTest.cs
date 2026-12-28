@@ -171,6 +171,81 @@ public sealed class KsSensorConsolePushTest : GameTest
     }
 
     /// <summary>
+    ///     What its sensors cover is cut where a hull is in the way, which changes as it goes past, whether it sees it or not.
+    /// </summary>
+    [Test]
+    public async Task AShipThatMovesIsSentItsCoverageAnew()
+    {
+        await Setup();
+        await Server.WaitPost(() => Mount("KsPushTestSensor", _viewerUid, 0.5f));
+        await RunUntilRefreshed();
+
+        KsSensorNavState? before = null;
+        await Server.WaitPost(() =>
+        {
+            before = Picture();
+            Server.System<SharedTransformSystem>().SetLocalPosition(_viewerUid, new Vector2(0f, 10f));
+        });
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() => Assert.That(Picture(), Is.Not.SameAs(before), "the console was not sent the coverage from where the ship is now"));
+    }
+
+    [Test]
+    public async Task AMemoryThatForgetsASourceIsSentAnew()
+    {
+        await Setup();
+        var targetUid = EntityUid.Invalid;
+        var sensorUid = EntityUid.Invalid;
+
+        await Server.WaitPost(() =>
+        {
+            targetUid = MakeGrid(_mapId, new Vector2(30f, 0f));
+            sensorUid = Mount("KsPushTestSensor", _viewerUid, 0.5f);
+        });
+        await Pair.RunTicksSync(SettleTicks);
+        await Server.WaitPost(() => Server.EntMan.DeleteEntity(sensorUid));
+        await Pair.RunTicksSync(SettleTicks * 3);
+        await RunUntilRefreshed();
+
+        KsSensorNavState? before = null;
+        await Server.WaitPost(() =>
+        {
+            before = Picture();
+            var sources = Server.EntMan.GetComponent<KsSensorContactPoolComponent>(_viewerUid).Contacts[targetUid].Sources;
+            sources[targetUid] = sources[sensorUid] with { Sensor = targetUid, LastSeen = TimeSpan.FromDays(-1) };
+        });
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.EntMan.GetComponent<KsSensorContactPoolComponent>(_viewerUid).Contacts[targetUid].Sources, Has.Count.EqualTo(1));
+            Assert.That(Picture(), Is.Not.SameAs(before), "the console was not told");
+        });
+    }
+
+    /// <summary>
+    ///     Runs until the console is sent a picture for no other reason than the age of the last, so that the next such
+    ///         picture is <see cref="KsSensorCoverageSystem.MaxCoverageAge"/> away.
+    /// </summary>
+    private async Task RunUntilRefreshed()
+    {
+        await Pair.RunTicksSync(SettleTicks);
+        KsSensorNavState? before = null;
+        await Server.WaitPost(() => before = Picture());
+
+        var refreshed = false;
+        var ticks = KsSensorCoverageSystem.MaxCoverageAge / Server.Timing.TickPeriod * 2;
+        for (var tick = 0; tick < ticks && !refreshed; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() => refreshed = Picture() != before);
+        }
+
+        Assert.That(refreshed, "a watched console's picture never got a refresh on a quiet map");
+    }
+
+    /// <summary>
     ///     An ally that says nothing of itself, so only what it relays can move the receiver's picture.
     /// </summary>
     [Test]
