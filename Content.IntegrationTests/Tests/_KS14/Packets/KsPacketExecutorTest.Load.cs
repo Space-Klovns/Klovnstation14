@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Server._KS14.Packet;
 using Content.Server._KS14.Packet.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -13,6 +16,70 @@ namespace Content.IntegrationTests.Tests._KS14.Packets;
 /// </summary>
 public sealed partial class KsPacketExecutorTest
 {
+    /// <summary>
+    ///     None of them comes to the limit of statements.
+    /// </summary>
+    [TestCase("/(a+)+b/.test('a'.repeat(40));", null)]
+    [TestCase("[1, 2, 3].map(() => /(a+)+b/.test('a'.repeat(40)));", null)]
+    [TestCase("while (true) [3, 2, 1].sort();", "executor-log-step-too-long")]
+    [TestCase("[...{ [Symbol.iterator]: () => ({ next: Object }) }];", "executor-log-step-too-long")]
+    [TestCase("async function wait() { await null; while (true) [3, 2, 1].sort(); } wait();", "executor-log-step-too-long")]
+    public async Task ScriptTakingTooLongIsStopped(string script, string logged)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            executor.Comp.StepTimeLimit = TimeSpan.FromSeconds(0.2);
+            executor.Comp.MaximumExecutionStatements = int.MaxValue;
+            executor.Comp.MemoryAllocation = int.MaxValue;
+            executor.Comp.EngineMemoryAllocation = long.MaxValue;
+            Execute(executor, "log('warm');");
+            TakeLog(executor);
+
+            var stopwatch = Stopwatch.StartNew();
+            Execute(executor, script);
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)), "The script held up the server.");
+            Assert.That(TakeLog(executor), logged == null ? Is.Not.Empty : Does.Contain(Loc.GetString(logged)));
+        });
+    }
+
+    /// <summary>
+    ///     The limits hold for what a script asks for, before it is made.
+    /// </summary>
+    [TestCase("list.join();")]
+    [TestCase("String(list);")]
+    [TestCase("list.flat(Infinity);")]
+    [TestCase("JSON.stringify(list);")]
+    [TestCase("log(list);")]
+    [TestCase("const container = new WidgetContainer('container'); container.Elements = list;")]
+    [TestCase("new WidgetLabel('label', list);")]
+    [TestCase("new Uint8Array(2000000000);")]
+    [TestCase("new ArrayBuffer(2000000000);")]
+    [TestCase("'\\u0301\\u0323'.repeat(60000).normalize();")]
+    [TestCase("'a'.repeat(4000).replaceAll('a', '$&'.repeat(4000));")]
+    [TestCase("'a'.repeat(200).replace(/a/g, 'b'.repeat(100000));")]
+    [TestCase("RegExp.prototype[Symbol.replace].call(/a/g, 'a'.repeat(200), '$`'.repeat(9000));")]
+    [TestCase("'a'.repeat(100000).replace(/a+/, { toString: () => '$&'.repeat(1000) });")]
+    [TestCase("Object.getOwnPropertyDescriptor(new WidgetLabel('label', 'text'), 'Text').set('a'.repeat(100000));")]
+    [TestCase("Intl.getCanonicalLocales({ length: 1000000000000 });")]
+    [TestCase("const record = {}; record.toJSON = Array.bind(null, record, record, record); JSON.stringify(record);")]
+    public async Task ResultsTooLargeAreRefused(string use)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, "log('warm');");
+            TakeLog(executor);
+            var stopwatch = Stopwatch.StartNew();
+            Assert.That(Server.System<PacketSystem>().TryGetEngine(executor, out var engine), Is.True);
+            var allocated = engine.Allocated;
+            Execute(executor, "let list = ['a'.repeat(20)]; for (let i = 0; i < 20; i++) list = [list, list]; " + use + " log('done');");
+            Assert.That(TakeLog(executor), Is.Not.Empty.And.Not.Contain("done"));
+            Assert.That(engine.Allocated - allocated, Is.LessThan(10_000_000), "The script got the memory first.");
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "The script held up the server.");
+        });
+    }
+
     [TestCase("[1, [2, [3]]].flat(Infinity).join('-')", "1-2-3")]
     [TestCase("JSON.stringify({ a: [1, { b: 'c' }] }, null, 1).replaceAll('\\n', '')", "{ \"a\": [  1,  {   \"b\": \"c\"  } ]}")]
     [TestCase("'a-b'.replaceAll('-', '$&$&') + 'e\\u0301'.normalize().length", "a--b1")]
@@ -64,6 +131,29 @@ public sealed partial class KsPacketExecutorTest
 
         await Server.WaitPost(() => executor.Comp.ScriptTimeShare = 1000f);
         await WaitForWidget(executor, "waited");
+    }
+
+    /// <summary>
+    ///     Scripts can keep what they made for as long as the engine is there.
+    /// </summary>
+    [Test]
+    public async Task ExecutorWithFullMemoryIsRestarted()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            executor.Comp.EngineMemoryAllocation = executor.Comp.MemoryAllocation * 4;
+            Execute(executor, "var kept = []; function onSignal() { kept.push('ab'.repeat(50000)); } listen(0, 'onSignal');");
+            for (var i = 0; i < 40; i++)
+            {
+                Signal(executor);
+            }
+
+            Assert.That(TakeLog(executor), Does.Contain(Loc.GetString("executor-log-memory-used-up")));
+            Assert.That(Server.System<PacketSystem>().HasEngine(executor), Is.False);
+            Execute(executor, "log(typeof kept);");
+            Assert.That(TakeLog(executor), Does.Contain("undefined"));
+        });
     }
 
     [Test]

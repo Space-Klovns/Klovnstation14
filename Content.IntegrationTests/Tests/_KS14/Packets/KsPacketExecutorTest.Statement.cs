@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Content.Server._KS14.Packet;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
@@ -12,6 +13,54 @@ namespace Content.IntegrationTests.Tests._KS14.Packets;
 /// </summary>
 public sealed partial class KsPacketExecutorTest
 {
+    /// <summary>
+    ///     Values made within one statement count towards the memory, whichever way they are made.
+    /// </summary>
+    [TestCase("text = `${{{0}}}`;", "text", "", TestName = "OneStatementKeepsToTheMemory(template)")]
+    [TestCase("{0};", "sum += text", ", ", TestName = "OneStatementKeepsToTheMemory(sum)")]
+    [TestCase("lists = [{0}];", "{ ...record }", ", ", TestName = "OneStatementKeepsToTheMemory(record)")]
+    [TestCase("lists = [{0}];", "{ ...text }", ", ", TestName = "OneStatementKeepsToTheMemory(text)")]
+    [TestCase("lists = [{0}];", "({ ...sum } = text)", ", ", TestName = "OneStatementKeepsToTheMemory(pattern)")]
+    [TestCase("lists = [{0}];", "([{ ...sum }] = [text])", ", ", TestName = "OneStatementKeepsToTheMemory(nested pattern)")]
+    [TestCase("lists = [{0}];", "(({ ...rest }) => rest)(new Uint8Array(100000))", ", ", TestName = "OneStatementKeepsToTheMemory(parameter)")]
+    public async Task OneStatementKeepsToTheMemory(string statement, string part, string separator)
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, "var sum = '', lists, text = 'a'.repeat(50000), list = Array(10000).fill(1), record = Object.fromEntries(list.slice(0, 500).entries());");
+            Execute(executor, "log('warm');");
+            Assert.That(TakeLog(executor), Does.Contain("warm"), "precondition");
+            Assert.That(Server.System<PacketSystem>().TryGetEngine(executor, out var engine), Is.True);
+
+            // A template has its parts between '${' and '}'.
+            var parts = string.Join(statement[^2] == '`' ? "}${" : separator, Enumerable.Repeat(part, 500));
+            var allocated = engine.Allocated;
+            Execute(executor, statement.Replace("{{", "{").Replace("}}", "}").Replace("{0}", parts) + " log('done');");
+            Assert.That(TakeLog(executor), Is.Not.Empty.And.Not.Contain("done"));
+            Assert.That(engine.Allocated - allocated, Is.LessThan(executor.Comp.MemoryAllocation * 5L), "The limit has to hold within the statement.");
+        });
+    }
+
+    /// <summary>
+    ///     The limits hold in every iteration, whatever the loop's body is.
+    /// </summary>
+    [Test]
+    public async Task EmptyLoopKeepsToTheMemory()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            executor.Comp.MaximumExecutionStatements = int.MaxValue;
+            Execute(executor, "var text = 'a'.repeat(50000);");
+            Assert.That(Server.System<PacketSystem>().TryGetEngine(executor, out var engine), Is.True);
+            var allocated = engine.Allocated;
+            Execute(executor, "do {} while ({ ...text });");
+            Assert.That(TakeLog(executor), Is.Not.Empty);
+            Assert.That(engine.Allocated - allocated, Is.LessThan(executor.Comp.MemoryAllocation * 5L));
+        });
+    }
+
     [TestCase("[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => { log(n); return `${n}${log('-')}`; }).length + `${{ toString: () => 'text', valueOf: () => 'value' }}`", "9text")]
     [TestCase("(() => { let sum = 'a'; sum += { toString: () => 'text', valueOf: () => 'value' }; let n = 1; n += 2; n += '3'; return sum + n; })()", "avalue33")]
     [TestCase("((parts, ...values) => parts.raw.join('|') + values.length)`a${1}\\n${[2]}`", "a|\\n|2")]
@@ -57,6 +106,31 @@ public sealed partial class KsPacketExecutorTest
     }
 
     /// <summary>
+    ///     A script gets an error it can catch, however it goes on to use the function or object.
+    /// </summary>
+    [TestCase("let f = (...all) => all.length; for (let i = 0; i < 500; i++) f = f.bind(null, i); return f();", "RangeError")]
+    [TestCase("return ((...all) => all.length).bind(null, ...Array(5000)).length;", "RangeError")]
+    [TestCase("return ((a, b, c) => a + b + c).bind(null, 1).bind(null, 2)(3);", "6")]
+    [TestCase("let o = {}; for (let i = 0; i < 300; i++) o = { __proto__: o }; return Object.keys(o).length;", "RangeError")]
+    [TestCase("let o = {}; for (let i = 0; i < 300; i++) o = { __proto__: o }; return Object.defineProperties({}, { o }).o;", "RangeError")]
+    [TestCase("let o = { a: 1 }; for (let i = 0; i < 9; i++) o = { __proto__: o }; return JSON.stringify([o]) + Object.create({}, { b: { value: o.a } }).b;", "[{}]1")]
+    public async Task BindsAndPrototypesAreBounded(string body, string expected)
+    {
+        await BoundedFunctionsAndObjectsWork($"(() => {{ try {{ {body} }} catch (error) {{ return error.name; }} }})()", expected);
+    }
+
+    [Test]
+    public async Task PrototypesOfNestedObjectsAreBounded()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, "let o = {}; for (let i = 0; i < 300; i++) o = { __proto__: o }; JSON.stringify([o]); log('done');");
+            Assert.That(TakeLog(executor), Is.Not.Empty.And.Not.Contain("done"));
+        });
+    }
+
+    /// <summary>
     ///     Reading a program takes memory as well, but none of the script's.
     /// </summary>
     [Test]
@@ -84,6 +158,20 @@ public sealed partial class KsPacketExecutorTest
             program.Append(inFunction ? end : "\nlog('done');");
             Execute(executor, program.ToString());
             Assert.That(TakeLog(executor), Does.Contain("done").And.Not.Contain("allocated"));
+        });
+    }
+
+    /// <summary>
+    ///     Compiling them would take more than the memory.
+    /// </summary>
+    [Test]
+    public async Task RegularExpressionsAreNotCompiled()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor();
+            Execute(executor, "[" + string.Join(", ", Enumerable.Range(0, 150).Select(i => $"/(a|b)*[^c]{{{i}}}d+/.test('aab')")) + "]; log('done');");
+            Assert.That(TakeLog(executor), Does.Contain("done"));
         });
     }
 
