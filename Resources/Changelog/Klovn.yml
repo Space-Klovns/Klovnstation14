@@ -4374,3 +4374,11 @@ Entries:
         longer shows twice when your game isn't in English.
   id: 357
   time: '2026-12-28T19:42:17.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The molar mixer's flow is labelled in mol per atmos cycle, which is what
+        it moves, instead of mol/s.
+  id: 358
+  time: '2026-12-28T21:11:01.0000000+00:00'
