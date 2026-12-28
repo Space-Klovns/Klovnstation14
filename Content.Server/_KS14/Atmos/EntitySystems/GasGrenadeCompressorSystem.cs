@@ -21,6 +21,12 @@ public sealed partial class GasGrenadeCompressorSystem : SharedGasGrenadeCompres
     [Dependency] private EmagSystem _emagSystem = default!;
 
     [SubscribeLocalEvent]
+    private void OnUiOpened(Entity<GasGrenadeCompressorComponent> entity, ref BoundUIOpenedEvent args)
+    {
+        UpdateUserInterface(entity);
+    }
+
+    [SubscribeLocalEvent]
     private void OnUpdate(Entity<GasGrenadeCompressorComponent> entity, ref AtmosDeviceUpdateEvent args)
     {
         if (!entity.Comp.Active)

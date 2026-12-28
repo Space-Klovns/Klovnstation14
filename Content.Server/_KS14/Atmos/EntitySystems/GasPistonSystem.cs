@@ -6,7 +6,6 @@ using Robust.Server.GameObjects;
 using Content.Shared.Atmos;
 using Content.Shared._KS14.GenericSpriteFlick;
 using Content.Shared._KS14.Atmos.Components;
-using Robust.Shared.Physics.Events;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Robust.Server.Audio;
@@ -48,7 +47,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
 
     private const LookupFlags InitLookupFlags = LookupFlags.Approximate | LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained;
 
-    // this horrible approach is taken because startcollideevent and endcollideevent dont like anchored objects
+    // looked up rather than kept from collide events, which dont like anchored objects
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<GasPistonComponent> entity, ref MapInitEvent args)
     {
@@ -104,22 +103,6 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         }
 
         return false;
-    }
-
-    private void OnStartCollide(Entity<GasPistonComponent> entity, ref StartCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Add(args.OtherEntity);
-    }
-
-    private void OnEndCollide(Entity<GasPistonComponent> entity, ref EndCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Remove(args.OtherEntity);
     }
 
     [SubscribeLocalEvent]

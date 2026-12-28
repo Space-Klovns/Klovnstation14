@@ -119,7 +119,7 @@ public sealed partial class KsLavaSystem : EntitySystem
             return;
 
         if (_robustRandom.Prob(0.02f))
-            _chatSystem.TrySendInGameICMessage(args.Tripper, "gives a thumbs up as they melt to death…", InGameICChatType.Emote, false); // i wonder what this is in reference to
+            _chatSystem.TrySendInGameICMessage(args.Tripper, Loc.GetString("ks-lava-thumbs-up-emote"), InGameICChatType.Emote, false); // i wonder what this is in reference to
         else
             _chatSystem.TryEmoteWithChat(args.Tripper, "Scream"); // yes i know
     }

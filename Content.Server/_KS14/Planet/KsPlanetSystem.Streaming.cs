@@ -528,7 +528,7 @@ public sealed partial class KsPlanetSystem
         if (data.DecalNoise.Count == 0)
             return;
 
-        var proto = _proto.Index(data.Prototype);
+        var proto = ProtoMan.Index(data.Prototype);
         var tileId = _tileDefinitions[layout.TilePalette[tileValue]].ID;
         var x = indices.X - layout.Origin.X;
         var y = indices.Y - layout.Origin.Y;
@@ -786,7 +786,7 @@ public sealed partial class KsPlanetSystem
                     continue;
 
                 data.StartedRuins.Add(ruin.Id);
-                var config = _proto.Index(_proto.Index(ruin.Ruin).Dungeon);
+                var config = ProtoMan.Index(ProtoMan.Index(ruin.Ruin).Dungeon);
                 data.BuildingRuins[ruin.Id] = _dungeons.GenerateDungeonAsync(config, planet, grid, ruin.Centre, ruin.Seed);
             }
         }

@@ -24,6 +24,7 @@ public static class KsDatalink
 ///         frequency takes physical access: examining the machine or reading its UI.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedDatalinkSystem))]
 public sealed partial class KsDatalinkTransmitterComponent : Component
 {
     [DataField]
@@ -75,10 +76,6 @@ public sealed partial class KsDatalinkTransmitterComponent : Component
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
     public float PowerFraction = 1f;
-
-    /// <summary>Not read anywhere yet; carried so YAML can already declare it.</summary>
-    [DataField]
-    public bool VisibleToElint = true;
 
     /// <summary>APC load in watts at the 0% slider setting (idle electronics).</summary>
     [DataField]
@@ -146,6 +143,7 @@ public sealed partial class KsDatalinkTransmitterComponent : Component
 ///         the transmitter.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedDatalinkSystem))]
 public sealed partial class KsDatalinkReceiverComponent : Component
 {
     [DataField]

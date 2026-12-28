@@ -5,6 +5,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.OreWell;
 
 [RegisterComponent]
+[Access(typeof(OreWellReceiverSystem))]
 public sealed partial class OreWellReceiverComponent : Component
 {
     [DataField]

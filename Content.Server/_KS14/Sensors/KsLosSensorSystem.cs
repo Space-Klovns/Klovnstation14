@@ -18,14 +18,14 @@ namespace Content.Server._KS14.Sensors;
 ///         sweep/coverage/point-visible events, reusing the helpers here so the two never
 ///         drift apart. This base is abstract and never registered on its own.
 /// </summary>
-public abstract partial class KsLosSensorSystem : EntitySystem
+public abstract partial class KsLosSensorSystem : KsSharedLosSensorSystem
 {
     [Dependency] protected SharedMapSystem MapSystem = default!;
     [Dependency] protected SharedTransformSystem XformSystem = default!;
     [Dependency] protected OccluderSystem Occluder = default!;
 
-    protected EntityQuery<PhysicsComponent> PhysicsQuery;
-    protected EntityQuery<MapGridComponent> GridQuery;
+    [Dependency] protected EntityQuery<PhysicsComponent> PhysicsQuery = default!;
+    [Dependency] protected EntityQuery<MapGridComponent> GridQuery = default!;
 
     /// <summary>Reused scratch for the broadphase grid query (passed by ref, so not readonly).</summary>
     protected List<Entity<MapGridComponent>> Grids = new();
@@ -42,14 +42,6 @@ public abstract partial class KsLosSensorSystem : EntitySystem
 
     /// <summary>Number of bounding-box points <see cref="GetAabbSamples"/> writes.</summary>
     protected const int AabbSampleCount = 9;
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        PhysicsQuery = GetEntityQuery<PhysicsComponent>();
-        GridQuery = GetEntityQuery<MapGridComponent>();
-    }
 
     /// <summary>
     ///     The sensor's coverage fan in world space: the apex (sensor mount) followed by a

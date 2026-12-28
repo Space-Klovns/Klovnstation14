@@ -56,7 +56,6 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<KsPortalViewComponent> _viewQuery = default!;
-    [Dependency] private EntityQuery<TransformComponent> _transformQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnStartCollide(Entity<KsPortalViewComponent> entity, ref StartCollideEvent args)
@@ -65,7 +64,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
             return;
 
         var travellerUid = args.OtherEntity;
-        if (!_transformQuery.TryComp(travellerUid, out var travellerTransform) || travellerTransform.Anchored)
+        if (!EntityManager.TransformQuery.TryComp(travellerUid, out var travellerTransform) || travellerTransform.Anchored)
             return;
 
         var travellerComponent = EnsureComp<KsPortalTravellerComponent>(travellerUid);
@@ -132,7 +131,7 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
         var travellerComponent = traveller.Comp1;
 
         if (!_viewQuery.TryComp(portalUid, out var viewComponent)
-            || !_transformQuery.TryComp(portalUid, out var portalTransform)
+            || !EntityManager.TransformQuery.TryComp(portalUid, out var portalTransform)
             || portalTransform.MapID != traveller.Comp2.MapID)
         {
             ForgetPortal(traveller, portalUid);
@@ -278,8 +277,8 @@ public sealed partial class KsPortalTravelSystem : EntitySystem
     /// <param name="doorwayRotation">The doorway's rotation, if not the portal's own.</param>
     public int GetSide(EntityUid portalUid, EntityUid travellerUid, Angle? doorwayRotation)
     {
-        if (!_transformQuery.TryComp(portalUid, out var portalTransform)
-            || !_transformQuery.TryComp(travellerUid, out var travellerTransform)
+        if (!EntityManager.TransformQuery.TryComp(portalUid, out var portalTransform)
+            || !EntityManager.TransformQuery.TryComp(travellerUid, out var travellerTransform)
             || portalTransform.MapID != travellerTransform.MapID)
             return 0;
 

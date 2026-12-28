@@ -54,7 +54,12 @@ public abstract class PacketModule
         if (state == LogState.Debug && !Executor.Comp1.DebugState)
             return;
 
-        PacketSystem.AddLog(Executor.Comp1, stringState + Loc.GetString(msg.ToString() ?? "executor-log-invalid"));
+        // The modules pass locale ids, scripts whatever they like: asked for as an id, that would warn of it missing.
+        var text = msg.ToString() ?? "executor-log-invalid";
+        if (Loc.TryGetString(text, out var localised))
+            text = localised;
+
+        PacketSystem.AddLog(Executor.Comp1, stringState + text);
     }
 
 }

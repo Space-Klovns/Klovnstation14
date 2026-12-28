@@ -9,7 +9,6 @@ using Content.Shared.Popups;
 using Content.Shared.SurveillanceCamera;
 using Content.Shared.UserInterface;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 using DependencyAttribute = Robust.Shared.IoC.DependencyAttribute;
 
 namespace Content.Shared._KS14.RemoteDrone;
@@ -284,8 +283,6 @@ public sealed partial class RemoteDroneSystem : EntitySystem
     {
         if (controllerEntity.Comp.LinkedDroneUid is not { } lDU)
         {
-            DebugTools.Assert($"Tried to resolve a drone link for controller `{ToPrettyString(controllerEntity.Owner)}` that has no linked drone.");
-
             linkedDroneUid = null;
             return false;
         }

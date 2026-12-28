@@ -13,7 +13,6 @@ namespace Content.Server._KS14.SupplyPod.Commands;
 [AdminCommand(AdminFlags.Fun)]
 public sealed partial class LaunchSupplyPodCommand : LocalizedEntityCommands
 {
-    [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private SupplyPodSystem _supplyPodSystem = default!;
 
     public override string Command => "ks_launchsupplypod";
@@ -27,7 +26,7 @@ public sealed partial class LaunchSupplyPodCommand : LocalizedEntityCommands
         }
 
         if (!NetEntity.TryParse(args[0], out var podNetEntity)
-            || !_entityManager.TryGetEntity(podNetEntity, out var podUid))
+            || !EntityManager.TryGetEntity(podNetEntity, out var podUid))
         {
             shell.WriteError(Loc.GetString("cmd-ks_launchsupplypod-invalid-uid", ("uid", args[0])));
             return;
@@ -37,13 +36,13 @@ public sealed partial class LaunchSupplyPodCommand : LocalizedEntityCommands
         if (args.Length == 2)
         {
             if (!NetEntity.TryParse(args[1], out var dropoffNetEntity)
-                || !_entityManager.TryGetEntity(dropoffNetEntity, out var dropoffUid))
+                || !EntityManager.TryGetEntity(dropoffNetEntity, out var dropoffUid))
             {
                 shell.WriteError(Loc.GetString("cmd-ks_launchsupplypod-invalid-uid", ("uid", args[1])));
                 return;
             }
 
-            dropoffCoordinates = _entityManager.GetComponent<TransformComponent>(dropoffUid.Value).Coordinates;
+            dropoffCoordinates = EntityManager.GetComponent<TransformComponent>(dropoffUid.Value).Coordinates;
         }
 
         if (!_supplyPodSystem.TryLaunchPod(podUid.Value, dropoffCoordinates))
@@ -60,10 +59,10 @@ public sealed partial class LaunchSupplyPodCommand : LocalizedEntityCommands
         return args.Length switch
         {
             1 => CompletionResult.FromHintOptions(
-                CompletionHelper.Components<UnlaunchedSupplyPodComponent>(args[0], _entityManager),
+                CompletionHelper.Components<UnlaunchedSupplyPodComponent>(args[0], EntityManager),
                 Loc.GetString("cmd-ks_launchsupplypod-pod-completion")),
             2 => CompletionResult.FromHintOptions(
-                CompletionHelper.NetEntities(args[1], _entityManager),
+                CompletionHelper.NetEntities(args[1], EntityManager),
                 Loc.GetString("cmd-ks_launchsupplypod-dropoff-completion")),
             _ => CompletionResult.Empty
         };

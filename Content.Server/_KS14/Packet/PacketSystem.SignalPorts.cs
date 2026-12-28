@@ -20,7 +20,7 @@ public sealed partial class PacketSystem
 
         for (var i = 0; i < ent.Comp.PortCount; i++)
         {
-            if (!_prototypeManager.TryIndex<SinkPortPrototype>(ent.Comp.SignalPortNaming + i, out var port))
+            if (!ProtoMan.TryIndex<SinkPortPrototype>(ent.Comp.SignalPortNaming + i, out var port))
                 continue;
 
             ports.Add(port);

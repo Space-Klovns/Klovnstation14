@@ -658,8 +658,8 @@ public sealed class KsLanguageTests : GameTest
 
         Assert.That(probe.Spoken, Has.Count.EqualTo(2), "a garbled message is still said");
         using var scope = Assert.EnterMultipleScope();
-        Assert.That(probe.Spoken[1].Message, Has.Length.EqualTo(Secret.Length));
-        Assert.That(probe.Spoken[1].Message, Does.Not.Contain("bomb").And.Not.Contain("armed"), "the speaker said the clear text");
+        // Not by its length: chat takes out what garbles into a smiley, such as a trailing ^^.
+        Assert.That(probe.Spoken[1].Message, Does.Not.Match("[A-Za-z]"), "the speaker said some of the clear text");
         Assert.That(probe.NamesReceived[1], Is.Not.Null.And.Not.EqualTo(Name), "the speaker is to say who was speaking");
     }
 

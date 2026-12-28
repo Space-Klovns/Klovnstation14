@@ -18,10 +18,9 @@ namespace Content.Server._KS14.Planet;
 ///         workers, as players come near, and streamed in around them. Every planet, the round's or any other, goes
 ///         through <see cref="MakePlanet"/>; making one does no terrain work at all, so hundreds can exist at once.
 /// </summary>
-public sealed partial class KsPlanetSystem : EntitySystem
+public sealed partial class KsPlanetSystem : KsSharedPlanetSystem
 {
     [Dependency] private IConfigurationManager _config = default!;
-    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ISerializationManager _serialization = default!;
     [Dependency] private ITileDefinitionManager _tileDefinitions = default!;
@@ -78,7 +77,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         IEnumerable<Box2i>? footprints = null,
         bool? pauseWhenEmpty = null)
     {
-        var proto = _proto.Index(protoId);
+        var proto = ProtoMan.Index(protoId);
         Validate(proto);
 
         seed ??= _random.Next();
@@ -102,7 +101,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
             .ToList();
 
         var footprintList = footprints.ToList();
-        data.Generator = new KsPlanetRegionGenerator(proto, seed.Value, footprintList, _proto, _tileDefinitions, _serialization);
+        data.Generator = new KsPlanetRegionGenerator(proto, seed.Value, footprintList, ProtoMan, _tileDefinitions, _serialization);
         data.Terrain = data.Generator.Terrain;
 
         // Streamed in ahead of the round, so that it doesn't start with every chunk around the station at once.
@@ -212,7 +211,7 @@ public sealed partial class KsPlanetSystem : EntitySystem
         if (forced == string.Empty)
             return null;
 
-        if (_proto.HasIndex<KsPlanetPrototype>(forced))
+        if (ProtoMan.HasIndex<KsPlanetPrototype>(forced))
             return forced;
 
         Log.Error($"{KsCCVars.PlanetForce.Name} names no planet: {forced}");
