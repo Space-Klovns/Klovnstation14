@@ -205,12 +205,23 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public void AddLiquid(KsFluidReagentKey key, float units)
     {
+        if (AddLiquidWithoutRecount(key, units))
+            Reagents.Recount();
+    }
+
+    /// <summary>
+    ///     <see cref="AddLiquid"/> for one of a run of them, the table being recounted after the last.
+    /// </summary>
+    /// <returns>Whether anything was written.</returns>
+    private bool AddLiquidWithoutRecount(KsFluidReagentKey key, float units)
+    {
         if (units <= 0f)
-            return;
+            return false;
 
         Reagents.TryGetAmount(key, out var amount);
         amount.Liquid += units;
-        Reagents.Set(key, amount);
+        Reagents.SetWithoutRecount(key, amount);
+        return true;
     }
 
     /// <summary>

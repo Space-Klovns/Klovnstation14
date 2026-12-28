@@ -13,10 +13,14 @@ public sealed partial class KsFluidMixture
     /// </summary>
     public void AddSolution(Solution solution)
     {
+        var written = false;
         foreach (var reagentQuantity in solution.Contents)
         {
-            AddLiquid(KsFluidReagentKey.From(reagentQuantity.Reagent), (float)reagentQuantity.Quantity);
+            written |= AddLiquidWithoutRecount(KsFluidReagentKey.From(reagentQuantity.Reagent), (float)reagentQuantity.Quantity);
         }
+
+        if (written)
+            Reagents.Recount();
     }
 
     /// <summary>
@@ -93,8 +97,12 @@ public sealed partial class KsFluidMixture
                     break;
             }
 
-            Reagents.Set(key, amount, keepTraces: true);
+            Reagents.SetWithoutRecount(key, amount, keepTraces: true);
         }
+
+        // Every quantity taken was written back, so an empty solution means an untouched table.
+        if (solution.Contents.Count > 0)
+            Reagents.Recount();
 
         return solution;
     }
