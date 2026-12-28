@@ -4,31 +4,39 @@ using Content.Shared.Teleportation.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
-using Robust.Shared.Physics.Collision.Shapes;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Manager;
 
-namespace Content.Server._KS14.Planet;
+namespace Content.Server._KS14.Planet.Seams;
 
 /// <summary>
-///     The edges of a planet that wraps around: portal seams that carry whoever crosses to the opposite edge,
-///         stand-ins for whatever is solid along the far edge so that it can be bumped into across the seam, and a
-///         last resort that puts back anything found past an edge without having crossed a seam.
+///     The edges of a planet that wraps around: portal seams that carry whoever crosses to the opposite edge, and
+///         stand-ins for whatever is solid along the far edge so that it can be bumped into across the seam.
 /// </summary>
 /// <remarks>
 ///     Seams and stand-ins only exist along streamed chunks, so a planet nobody is on has none.
 /// </remarks>
-public sealed partial class KsPlanetSystem
+public sealed partial class KsPlanetSeamSystem : EntitySystem
 {
-    [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private FixtureSystem _fixtures = default!;
-    [Dependency] private SharedPhysicsSystem _physics = default!;
+    [Dependency] private ISerializationManager _serialization = default!;
+    [Dependency] private KsPlanetSystem _planets = default!;
     [Dependency] private LinkedEntitySystem _links = default!;
+    [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private SharedPhysicsSystem _physics = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
-    [Dependency] private EntityQuery<KsPlanetMirrorEyeComponent> _mirrorQuery = default!;
+    [Dependency] private EntityQuery<KsPlanetDataComponent> _dataQuery = default!;
     [Dependency] private EntityQuery<KsPlanetSeamProxyComponent> _proxyQuery = default!;
+    [Dependency] private EntityQuery<KsPlanetSeamsComponent> _seamsQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+
+    private const int ChunkSize = KsPlanetTerrain.ChunkSize;
 
     private static readonly EntProtoId SeamPrototype = "KsPlanetSeam";
     private static readonly EntProtoId ProxyPrototype = "KsPlanetSeamProxy";
@@ -37,18 +45,6 @@ public sealed partial class KsPlanetSystem
     ///     Tiles from an edge within which solid things get a stand-in past the opposite edge.
     /// </summary>
     private const int ProxyBand = 2;
-
-    /// <summary>
-    ///     How far past an edge something has to be before it is put back: further than a seam could have let it get.
-    /// </summary>
-    private const float StrayMargin = 0.5f;
-
-    /// <summary>
-    ///     How far past an edge strays are looked for.
-    /// </summary>
-    private const float StraySearch = 64f;
-
-    private readonly HashSet<EntityUid> _strays = new();
 
     #region Seams
 
@@ -80,15 +76,21 @@ public sealed partial class KsPlanetSystem
             : (new Vector2i(bounds.Left / ChunkSize, seam.Y), new Vector2i(bounds.Right / ChunkSize - 1, seam.Y));
     }
 
-    private void OnWrapChunkLoaded(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
+    /// <summary>
+    ///     Makes the seams along a chunk that was just streamed in, and the stand-ins for what is in it, if it is at an
+    ///         edge of a wrapping planet.
+    /// </summary>
+    public void OnChunkLoaded(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
     {
         if (!layout.Wrap)
             return;
 
+        var seamsComponent = EnsureComp<KsPlanetSeamsComponent>(planet);
+
         foreach (var seam in SeamsOf(layout, chunk))
         {
-            if (!planet.Comp1.Seams.ContainsKey(seam))
-                planet.Comp1.Seams[seam] = SpawnSeam(planet, layout, seam);
+            if (!seamsComponent.Seams.ContainsKey(seam))
+                seamsComponent.Seams[seam] = SpawnSeam(planet, layout, seam);
         }
 
         // What the chunk just put down near an edge gets its stand-in.
@@ -107,26 +109,29 @@ public sealed partial class KsPlanetSystem
 
                 while (anchored.MoveNext(out var uid))
                 {
-                    if (!planet.Comp1.Proxies.ContainsKey(uid.Value))
-                        UpdateProxies(planet, layout, uid.Value);
+                    if (!seamsComponent.Proxies.ContainsKey(uid.Value))
+                        UpdateProxies((planet, planet.Comp2), layout, uid.Value);
                 }
             }
         }
     }
 
-    private void OnWrapChunkUnloaded(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
+    /// <summary>
+    ///     Takes away the seams along a chunk that was just dropped, unless the chunk across still needs them.
+    /// </summary>
+    public void OnChunkUnloaded(Entity<KsPlanetDataComponent> planet, KsPlanetTerrain layout, Vector2i chunk)
     {
-        if (!layout.Wrap)
+        if (!layout.Wrap || !_seamsQuery.TryComp(planet, out var seamsComponent))
             return;
 
         foreach (var seam in SeamsOf(layout, chunk))
         {
             var (first, second) = ChunksOf(layout, seam);
 
-            if (planet.Comp.Loaded.ContainsKey(first) || planet.Comp.Loaded.ContainsKey(second))
+            if (_planets.IsStreamedIn(planet, first) || _planets.IsStreamedIn(planet, second))
                 continue;
 
-            if (!planet.Comp.Seams.Remove(seam, out var pair))
+            if (!seamsComponent.Seams.Remove(seam, out var pair))
                 continue;
 
             QueueDel(pair.A);
@@ -200,21 +205,21 @@ public sealed partial class KsPlanetSystem
 
         if (!args.Anchored || args.Detaching)
         {
-            RemoveProxies(data, args.Entity);
+            RemoveProxies(gridUid, args.Entity);
             return;
         }
 
         if (_gridQuery.TryComp(gridUid, out var grid))
-            UpdateProxies((gridUid, data, grid), layout, args.Entity);
+            UpdateProxies((gridUid, grid), layout, args.Entity);
     }
 
     /// <summary>
     ///     Gives an anchored entity near an edge a stand-in past each opposite edge, made of its hard fixtures, or takes
     ///         them away if it has none.
     /// </summary>
-    private void UpdateProxies(Entity<KsPlanetDataComponent, MapGridComponent> planet, KsPlanetTerrain layout, EntityUid source)
+    private void UpdateProxies(Entity<MapGridComponent> planet, KsPlanetTerrain layout, EntityUid source)
     {
-        RemoveProxies(planet.Comp1, source);
+        RemoveProxies(planet, source);
 
         if (!EntityManager.TransformQuery.TryComp(source, out var xform) ||
             !xform.Anchored ||
@@ -233,7 +238,7 @@ public sealed partial class KsPlanetSystem
         if (!hasHard)
             return;
 
-        var indices = _map.LocalToTile(planet, planet.Comp2, xform.Coordinates);
+        var indices = _map.LocalToTile(planet, planet.Comp, xform.Coordinates);
 
         if (!NearEdge(layout, indices))
             return;
@@ -247,7 +252,7 @@ public sealed partial class KsPlanetSystem
             proxies.Add(SpawnProxy(planet, (source, fixtures), position + shift, rotation, collides));
         }
 
-        planet.Comp1.Proxies[source] = proxies;
+        EnsureComp<KsPlanetSeamsComponent>(planet).Proxies[source] = proxies;
     }
 
     private EntityUid SpawnProxy(EntityUid planet, Entity<FixturesComponent> source, Vector2 position, Angle rotation, bool collides)
@@ -287,8 +292,8 @@ public sealed partial class KsPlanetSystem
     private void OnCollisionChange(ref CollisionChangeEvent args)
     {
         if (!EntityManager.TransformQuery.TryComp(args.BodyUid, out var xform) ||
-            !_dataQuery.TryComp(xform.GridUid, out var data) ||
-            !data.Proxies.TryGetValue(args.BodyUid, out var proxies))
+            !_seamsQuery.TryComp(xform.GridUid, out var seamsComponent) ||
+            !seamsComponent.Proxies.TryGetValue(args.BodyUid, out var proxies))
         {
             return;
         }
@@ -300,82 +305,15 @@ public sealed partial class KsPlanetSystem
         }
     }
 
-    private void RemoveProxies(KsPlanetDataComponent data, EntityUid source)
+    private void RemoveProxies(EntityUid planet, EntityUid source)
     {
-        if (!data.Proxies.Remove(source, out var proxies))
+        if (!_seamsQuery.TryComp(planet, out var seamsComponent) || !seamsComponent.Proxies.Remove(source, out var proxies))
             return;
 
         foreach (var proxy in proxies)
         {
             QueueDel(proxy);
         }
-    }
-
-    #endregion
-
-    #region Strays
-
-    /// <summary>
-    ///     Puts back anything past an edge of a streamed wrapping planet that got there without crossing a seam, by a
-    ///         teleport or in a single step. What players are attached to is put back in <see cref="UpdateMirrorEyes()"/>.
-    /// </summary>
-    private void WrapStrays()
-    {
-        foreach (var planet in _active)
-        {
-            if (!_dataQuery.TryComp(planet, out var data) || data.Terrain is not { Wrap: true } layout)
-                continue;
-
-            var mapId = Transform(planet).MapID;
-            var bounds = layout.Bounds;
-            var outer = new Box2(bounds.BottomLeft, bounds.TopRight).Enlarged(StraySearch);
-
-            _strays.Clear();
-            _lookup.GetEntitiesIntersecting(mapId, new Box2(outer.Left, outer.Bottom, outer.Right, bounds.Bottom), _strays, LookupFlags.Dynamic | LookupFlags.Sundries);
-            _lookup.GetEntitiesIntersecting(mapId, new Box2(outer.Left, bounds.Top, outer.Right, outer.Top), _strays, LookupFlags.Dynamic | LookupFlags.Sundries);
-            _lookup.GetEntitiesIntersecting(mapId, new Box2(outer.Left, bounds.Bottom, bounds.Left, bounds.Top), _strays, LookupFlags.Dynamic | LookupFlags.Sundries);
-            _lookup.GetEntitiesIntersecting(mapId, new Box2(bounds.Right, bounds.Bottom, outer.Right, bounds.Top), _strays, LookupFlags.Dynamic | LookupFlags.Sundries);
-
-            foreach (var uid in _strays)
-            {
-                WrapStray(planet, layout, uid);
-            }
-        }
-    }
-
-    /// <summary>
-    ///     Puts something loose on a wrapping planet back at the opposite edge if it is past one.
-    /// </summary>
-    private void WrapStray(EntityUid planet, KsPlanetTerrain layout, EntityUid uid)
-    {
-        if (_proxyQuery.HasComp(uid) ||
-            _mirrorQuery.HasComp(uid) ||
-            !EntityManager.TransformQuery.TryComp(uid, out var xform) ||
-            xform.Anchored ||
-            xform.ParentUid != planet)
-        {
-            return;
-        }
-
-        var bounds = layout.Bounds;
-        var position = _transform.GetWorldPosition(xform);
-        var x = position.X;
-        var y = position.Y;
-
-        if (x < bounds.Left - StrayMargin || x > bounds.Right + StrayMargin)
-            x = bounds.Left + PositiveMod(x - bounds.Left, layout.Width);
-
-        if (y < bounds.Bottom - StrayMargin || y > bounds.Top + StrayMargin)
-            y = bounds.Bottom + PositiveMod(y - bounds.Bottom, layout.Height);
-
-        if (x != position.X || y != position.Y)
-            _transform.SetWorldPosition((uid, xform), new Vector2(x, y));
-    }
-
-    private static float PositiveMod(float value, float size)
-    {
-        var mod = value % size;
-        return mod < 0f ? mod + size : mod;
     }
 
     #endregion

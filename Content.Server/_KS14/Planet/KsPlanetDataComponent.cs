@@ -86,17 +86,6 @@ public sealed partial class KsPlanetDataComponent : Component
     ///     Ruins still being built. Their chunks wait for them.
     /// </summary>
     public readonly Dictionary<int, Task> BuildingRuins = new();
-
-    /// <summary>
-    ///     The doorway pairs along streamed edge chunks of a wrapping planet, by edge (0 south and north, 1 west and
-    ///         east) and column or row.
-    /// </summary>
-    public readonly Dictionary<Vector2i, (EntityUid A, EntityUid B)> Seams = new();
-
-    /// <summary>
-    ///     Stand-ins past the opposite edges for solid things near an edge, by the thing they stand in for.
-    /// </summary>
-    public readonly Dictionary<EntityUid, List<EntityUid>> Proxies = new();
 }
 
 public sealed class KsPlanetChunk
