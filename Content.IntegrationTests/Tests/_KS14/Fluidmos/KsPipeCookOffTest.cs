@@ -34,7 +34,7 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 public sealed class KsPipeCookOffTest : GameTest
 {
     // An explosive whose spray stays a puddle, so the test can see it: welding fuel, at a net's temperature, is far past
-    //      its 188 K boiling point and boils off into smoke as soon as the puddles' tile effects next run.
+    //      its 188 K boiling point and boils off into vapor as soon as the puddles' tile effects next run.
     [TestPrototypes]
     private const string Prototypes = @"
 - type: reagent

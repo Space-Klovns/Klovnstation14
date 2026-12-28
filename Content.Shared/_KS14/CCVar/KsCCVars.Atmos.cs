@@ -188,4 +188,19 @@ public sealed partial class KsCCVars
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporSettledRatio =
         CVarDef.Create("klovn.atmos.tile_vapor_settled_ratio", 0.01f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Seconds a trace of vapor in tile air, under the 0.01u a solution can hold, takes to fade. 0 or less keeps it.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosTileVaporTraceSeconds =
+        CVarDef.Create("klovn.atmos.tile_vapor_trace_seconds", 60f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     How many times its own volume of air a breath draws vapor from, when breathing the air around one and not a tank.
+    ///         A breath is a 5000th of a tile, so without this fumes would do next to nothing. At the default a breath, every
+    ///         4 seconds, takes 40% of the tile's vapor: 10% a second, as smoke gives. What is breathed in leaves the air.
+    /// </summary>
+    [CVarControl(AdminFlags.Server, min: 0f, max: 100000f)]
+    public static readonly CVarDef<float> AtmosVaporBreathMultiplier =
+        CVarDef.Create("klovn.atmos.vapor_breath_multiplier", 2000f, CVar.SERVERONLY);
 }

@@ -154,15 +154,17 @@ public sealed partial class GasMixture
     }
 
     /// <summary>
-    ///     Takes all the gas out and leaves the fluid.
+    ///     Moves <paramref name="ratio"/> of the unlinked vapor, and no gas or liquid, into <paramref name="receiver"/>. The
+    ///         caller merges the temperature if the two differ.
     /// </summary>
-    public GasMixture KsRemoveAllGas()
+    public void KsMoveVaporTo(GasMixture receiver, float ratio = 1f)
     {
-        var fluid = Fluid;
-        Fluid = null;
-        var removed = RemoveRatio(1f);
-        Fluid = fluid;
-        return removed;
+        if (Immutable || Fluid is not { VaporMoles: > 0f } fluid)
+            return;
+
+        receiver.KsTryAddFluid(fluid.RemoveRatio(ratio, includeLiquid: false));
+        if (fluid.IsEmpty)
+            Fluid = null;
     }
 
     /// <summary>

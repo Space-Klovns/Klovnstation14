@@ -22,7 +22,7 @@
       removed: 2
       durationScale: 2
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   tileReactions:
   - !type:FlammableTileReaction {}
 
@@ -48,7 +48,7 @@
       removed: 2
       durationScale: 2
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   tileReactions:
   - !type:FlammableTileReaction {}
 
@@ -74,7 +74,7 @@
       removed: 2
       durationScale: 2
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   tileReactions:
   - !type:FlammableTileReaction {}
 
@@ -100,6 +100,6 @@
       removed: 2
       durationScale: 2
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   tileReactions:
   - !type:FlammableTileReaction {}

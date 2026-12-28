@@ -82,4 +82,11 @@ public sealed partial class KsFluidmosReagentData
     /// </summary>
     [DataField]
     public float? SupercriticalAffinity;
+
+    /// <summary>
+    ///     Share of the vapor around someone that reacts with their skin every second, as touching the reagent does, and is
+    ///         used up by it. 0 by default: fumes work only on those who breathe them.
+    /// </summary>
+    [DataField]
+    public float VaporTouchRate;
 }

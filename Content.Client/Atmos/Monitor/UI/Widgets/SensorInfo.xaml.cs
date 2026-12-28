@@ -139,6 +139,7 @@ public sealed partial class SensorInfo : BoxContainer
                 ("percentage", $"{(100 * fractionGas):0.##}")));
         }
 
+        KsUpdateFumes(data); // KS14
         _pressureThreshold.UpdateThresholdData(data.PressureThreshold, data.Pressure);
         _temperatureThreshold.UpdateThresholdData(data.TemperatureThreshold, data.Temperature);
         foreach (var (gas, control) in _gasThresholds)

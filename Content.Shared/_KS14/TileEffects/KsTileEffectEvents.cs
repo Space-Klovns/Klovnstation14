@@ -45,14 +45,14 @@ public record struct KsTileEffectAirQueryEvent(EntityUid GridUid, Vector2i Tile)
 }
 
 /// <summary>
-///     Raised by <see cref="Effects.BoilTileEffect"/> in smoke mode: a reagent with no gas of its own boiled off a
-///         solution, and leaves as smoke over the tile.
+///     Raised by <see cref="Effects.BoilTileEffect"/> in vapor mode: a reagent with no gas of its own boiled off a
+///         solution, and goes into the tile's air as vapor.
 /// </summary>
 /// <param name="Reagent">The reagent that boiled, data included.</param>
 /// <param name="Units">How much boiled.</param>
 /// <param name="Temperature">The temperature it boiled at, in kelvin.</param>
 [ByRefEvent]
-public record struct KsTileEffectSmokeEvent(
+public record struct KsTileEffectVaporEvent(
     EntityUid GridUid,
     Vector2i Tile,
     Content.Shared.Chemistry.Reagent.ReagentId Reagent,
@@ -60,7 +60,7 @@ public record struct KsTileEffectSmokeEvent(
     float Temperature)
 {
     /// <summary>
-    ///     Whether anyone took the smoke.
+    ///     Whether anyone took the vapor.
     /// </summary>
     public bool Handled;
 }

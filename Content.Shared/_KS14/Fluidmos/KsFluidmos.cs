@@ -130,11 +130,6 @@ public static class KsFluidmos
     public const float PuddleDrainRate = 5f;
 
     /// <summary>
-    ///     Units of unlinked vapor a device buffers before releasing them as smoke.
-    /// </summary>
-    public const float SmokeThresholdUnits = 0.5f;
-
-    /// <summary>
     ///     Boiling points at or above this are "never boils" sentinels (UnstableMutagen), not temperatures.
     /// </summary>
     public const float NonVolatileBoilingPoint = 1e6f;

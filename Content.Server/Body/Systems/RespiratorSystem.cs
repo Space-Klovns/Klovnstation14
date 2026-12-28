@@ -156,6 +156,7 @@ public sealed partial class RespiratorSystem : EntitySystem
             return;
 
         var gas = ev.Gas.RemoveVolume(entity.Comp.BreathVolume);
+        KsBreatheInVapor(ev.Gas, gas, entity.Comp.BreathVolume); // KS14: a dose of the fumes around it
 
         var inhaleEv = new InhaledGasEvent(gas);
         RaiseLocalEvent(entity, ref inhaleEv);

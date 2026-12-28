@@ -291,7 +291,7 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
             UpdateDevice(testMap, reactorUid);
             Assert.That(reactorComponent.Melted, "precondition: the reactor melted down");
             Assert.That(reactorComponent.AirContents, Is.Not.Null, "precondition: the casing held something");
-            Assert.That(reactorComponent.AirContents!.Fluid, Is.Null, "The liquid stayed in the ruined reactor.");
+            Assert.That(reactorComponent.AirContents!.Fluid?.CondensedUnits ?? 0f, Is.Zero, "The liquid stayed in the ruined reactor.");
             Assert.That(server.EntMan.HasComponent<KsFluidmosTileBufferComponent>(reactorUid), "The liquid went nowhere.");
         });
     }
@@ -416,10 +416,5 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
         }
 
         return (nitrogen, water);
-    }
-
-    private GasMixture TileAir(TestMapData testMap)
-    {
-        return Pair.Server.System<AtmosphereSystem>().GetTileMixture(testMap.Grid.Owner, null, testMap.Tile.GridIndices)!;
     }
 }

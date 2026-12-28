@@ -37,7 +37,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     public override PoolSettings PoolSettings => new() { Connected = true };
 
     [Test]
-    public async Task APassiveVentLeavesTheRoomItsVapor()
+    public async Task APassiveVentSharesTheRoomsVaporWithItsPipe()
     {
         var server = Pair.Server;
         var room = await CreateRoom();
@@ -56,15 +56,20 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(Moles(Air(room, Middle), Ethanol), Is.EqualTo(5f).Within(Rounding),
-                    "A passive vent takes the room's own vapor: GasPassiveVentSystem.cs OnPassiveVentUpdated lost its call to KsRemoveAllGas.");
+                Assert.That(Moles(PipeAir(), Ethanol), Is.GreaterThan(0f), "A passive vent drew none of the room's vapor into its pipe.");
+                Assert.That(Moles(Air(room, Middle), Ethanol) + Moles(PipeAir(), Ethanol), Is.EqualTo(5f).Within(Rounding), "A passive vent made or lost vapor.");
                 Assert.That(Energy(room) + PipeEnergy(), Is.EqualTo(before).Within(0.01).Percent, "The vent made or lost heat.");
             }
 
             double PipeEnergy()
             {
+                return Atmosphere.GetThermalEnergy(PipeAir());
+            }
+
+            GasMixture PipeAir()
+            {
                 Assert.That(server.System<NodeContainerSystem>().TryGetNode(ventUid, "pipe", out PipeNode? pipe));
-                return Atmosphere.GetThermalEnergy(pipe!.Air);
+                return pipe!.Air;
             }
         });
     }

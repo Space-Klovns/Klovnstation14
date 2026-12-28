@@ -180,7 +180,7 @@ public sealed partial class AtmosMonitorSystem : EntitySystem
                         component.PressureThreshold ?? new(),
                         component.TemperatureThreshold ?? new(),
                         component.GasThresholds ?? new()
-                    ));
+                    ) { KsVaporMoles = component.TileGas.Fluid?.VaporMoles ?? 0f } /* KS14: added */);
                 }
 
                 _deviceNetSystem.QueuePacket(uid, args.SenderAddress, payload);
