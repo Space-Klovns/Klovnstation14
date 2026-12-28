@@ -210,20 +210,18 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Vapor a puddle boiled off as smoke (<c>BoilTileEffect</c>'s smoke mode), held per tile until there is a puff's
-    ///         worth: a transient work list, emptied as each tile reaches it.
+    ///     Gathers vapor a puddle boiled off as smoke (<c>BoilTileEffect</c>'s smoke mode) on its grid
+    ///         (<see cref="KsBoiledSmokeComponent"/>), and releases a tile's once it has a puff's worth.
     /// </summary>
-    private readonly Dictionary<(EntityUid GridUid, Vector2i Tile), Solution> _boiledSmoke = new();
-
     [SubscribeLocalEvent]
     private void OnBoiledToSmoke(ref KsTileEffectSmokeEvent args)
     {
         if (args.Units <= 0f || !_gridQuery.TryComp(args.GridUid, out var gridComponent))
             return;
 
-        var key = (args.GridUid, args.Tile);
-        if (!_boiledSmoke.TryGetValue(key, out var vapor))
-            _boiledSmoke[key] = vapor = new Solution();
+        var tiles = EnsureComp<KsBoiledSmokeComponent>(args.GridUid).Tiles;
+        if (!tiles.TryGetValue(args.Tile, out var vapor))
+            tiles[args.Tile] = vapor = new Solution();
 
         var boiled = new Solution();
         boiled.AddReagent(args.Reagent, FixedPoint2.New(args.Units));
@@ -234,7 +232,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         if (vapor.Volume < FixedPoint2.New(KsFluidmos.SmokeThresholdUnits))
             return;
 
-        _boiledSmoke.Remove(key);
+        tiles.Remove(args.Tile);
         var coordinates = _mapSystem.GridTileToLocal(args.GridUid, gridComponent, args.Tile);
         _pendingSpills.Add((coordinates, null, vapor));
     }
