@@ -4366,3 +4366,11 @@ Entries:
       message: Sensor consoles take less of the server's time when several are open.
   id: 356
   time: '2026-12-28T17:57:22.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Being told that a spray's safety is on or that a container is closed no
+        longer shows twice when your game isn't in English.
+  id: 357
+  time: '2026-12-28T19:42:17.0000000+00:00'
