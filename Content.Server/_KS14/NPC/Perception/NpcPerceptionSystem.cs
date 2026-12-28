@@ -486,9 +486,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
                 observer.Comp.KnownDead.ContainsKey(targetUid))
                 continue;
 
-            var targetMapCoordinates = _transformSystem.GetMapCoordinates(targetUid);
-            if (targetMapCoordinates.MapId == observerMapCoordinates.MapId &&
-                (targetMapCoordinates.Position - observerMapCoordinates.Position).LengthSquared() <= range * range)
+            if (_planetWrapSystem.InRange(observerMapCoordinates, _transformSystem.GetMapCoordinates(targetUid), range))
                 return true;
         }
 

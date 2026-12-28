@@ -25,6 +25,7 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcPerceptionSystem _npcPerceptionSystem = default!;
     [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private KsNpcCompanySystem _ksNpcCompanySystem = default!;
@@ -193,7 +194,7 @@ public sealed partial class KsNpcSoloSystem : EntitySystem
         var ownerCoordinates = _transformSystem.GetMapCoordinates(uid);
         var otherCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
         return ownerCoordinates.MapId == otherCoordinates.MapId
-            ? (ownerCoordinates.Position - otherCoordinates.Position).Length()
+            ? _planetWrapSystem.Delta(ownerCoordinates, otherCoordinates).Length()
             : float.PositiveInfinity;
     }
 }
