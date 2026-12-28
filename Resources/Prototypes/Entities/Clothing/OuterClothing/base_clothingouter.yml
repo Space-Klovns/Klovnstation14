@@ -194,6 +194,7 @@
     - WhitelistChameleon
 
 - type: entity
+  abstract: true
   parent: ClothingOuterBase
   id: ClothingOuterBaseToggleable
   name: hoodie with hood
