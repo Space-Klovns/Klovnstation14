@@ -180,10 +180,16 @@ public sealed partial class KsIceSheetSystem : EntitySystem
             !_gridQuery.TryComp(gridUid, out var gridComponent))
             return;
 
+        var indices = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
+        // A sheet is only ever cached in one place. Before the grid's tiles are looked up, as this can drop them.
+        if (entity.Comp.CachedAt is { } cachedAt && cachedAt != (gridUid, indices))
+            UncacheSheet(entity);
+
         if (!_gridIceCache.TryGetValue(gridUid, out var tiles))
             _gridIceCache[gridUid] = tiles = new Dictionary<Vector2i, Entity<KsIceSheetComponent>>();
 
-        tiles[_mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates)] = entity;
+        tiles[indices] = entity;
+        entity.Comp.CachedAt = (gridUid, indices);
     }
 
     /// <summary>
@@ -191,20 +197,20 @@ public sealed partial class KsIceSheetSystem : EntitySystem
     /// </summary>
     public void UncacheSheet(Entity<KsIceSheetComponent> entity)
     {
-        foreach (var (gridUid, tiles) in _gridIceCache)
-        {
-            foreach (var (indices, cached) in tiles)
-            {
-                if (cached.Owner != entity.Owner)
-                    continue;
+        if (entity.Comp.CachedAt is not { } cachedAt)
+            return;
 
-                tiles.Remove(indices);
-                if (tiles.Count == 0)
-                    _gridIceCache.Remove(gridUid);
+        entity.Comp.CachedAt = null;
 
-                return;
-            }
-        }
+        // Another sheet may have taken its tile since.
+        if (!_gridIceCache.TryGetValue(cachedAt.Grid, out var tiles) ||
+            !tiles.TryGetValue(cachedAt.Tile, out var cached) ||
+            cached.Owner != entity.Owner)
+            return;
+
+        tiles.Remove(cachedAt.Tile);
+        if (tiles.Count == 0)
+            _gridIceCache.Remove(cachedAt.Grid);
     }
 
     /// <summary>
