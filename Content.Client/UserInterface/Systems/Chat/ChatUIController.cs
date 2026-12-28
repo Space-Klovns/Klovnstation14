@@ -620,6 +620,7 @@ public sealed partial class ChatUIController : UIController
     public override void FrameUpdate(FrameEventArgs delta)
     {
         UpdateQueuedSpeechBubbles(delta);
+        KsRemoveFinishedSpeechBubbles(); // KS14: hidden ones never time out by themselves
     }
 
     private void UpdateQueuedSpeechBubbles(FrameEventArgs delta)
