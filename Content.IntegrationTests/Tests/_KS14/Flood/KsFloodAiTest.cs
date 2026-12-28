@@ -681,7 +681,8 @@ public sealed class KsFloodAiTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SeeksCorpse(), Is.True, "It never set off for the corpse.");
-            enemy = SSpawnAtPosition(_human, SComp<TransformComponent>(infector).Coordinates.Offset(new Vector2(0f, 1f)));
+            // Beside its way there: it runs on until it next plans, and must still have the enemy in reach by then.
+            enemy = SSpawnAtPosition(_human, SComp<TransformComponent>(infector).Coordinates.Offset(new Vector2(2f, 1f)));
         });
 
         await RunUntil(Server.Timing.TickRate * 3, Attacks);
