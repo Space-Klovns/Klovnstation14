@@ -28,6 +28,7 @@ public sealed class KsSensorConsolePushTest : GameTest
     private const string Prototypes = @"
 - type: entity
   id: KsPushTestSensor
+  categories: [ HideSpawnMenu ]
   name: test sensor array
   components:
   - type: KsSensor
@@ -37,6 +38,7 @@ public sealed class KsSensorConsolePushTest : GameTest
 
 - type: entity
   id: KsPushTestRepeater
+  categories: [ HideSpawnMenu ]
   name: test silent transmitter
   components:
   - type: KsDatalinkTransmitter
@@ -45,6 +47,7 @@ public sealed class KsSensorConsolePushTest : GameTest
 
 - type: entity
   id: KsPushTestTransmitter
+  categories: [ HideSpawnMenu ]
   name: test transmitter
   components:
   - type: KsDatalinkTransmitter
@@ -52,6 +55,7 @@ public sealed class KsSensorConsolePushTest : GameTest
 
 - type: entity
   id: KsPushTestShortTransmitter
+  categories: [ HideSpawnMenu ]
   name: test transmitter whose contacts go nowhere
   components:
   - type: KsDatalinkTransmitter
@@ -60,12 +64,14 @@ public sealed class KsSensorConsolePushTest : GameTest
 
 - type: entity
   id: KsPushTestReceiver
+  categories: [ HideSpawnMenu ]
   name: test receiver
   components:
   - type: KsDatalinkReceiver
 
 - type: entity
   id: KsPushTestConsole
+  categories: [ HideSpawnMenu ]
   name: test shuttle console
   components:
   - type: ShuttleConsole
