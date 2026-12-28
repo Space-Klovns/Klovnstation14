@@ -101,6 +101,36 @@ public sealed class KsReflectedShotFeedbackTest : InteractionTest
 ";
 
     /// <summary>
+    ///     Nobody's client predicts an NPC's shot, so a bystander only hears of the reflection from the server.
+    /// </summary>
+    [Test]
+    public async Task ABystanderSeesAndHearsAnotherShotReflected([Values(Laser, Rifle)] string gun)
+    {
+        var shooterUid = await Spawn(Shooter, new Vector2(0f, 2f));
+        await Spawn(Mirror, new Vector2(4f, 2f));
+        await Fire(shooterUid, gun);
+
+        var (popup, sound) = await WaitForFeedback();
+        Assert.That(popup, Is.True, "a bystander should see the popup of a reflected shot");
+        Assert.That(sound, Is.True, "a bystander should hear a shot being reflected");
+    }
+
+    /// <summary>
+    ///     The client that fired it has played the sound as it predicted the shot. The popup goes to it too, to be matched to
+    ///         the one it predicted.
+    /// </summary>
+    [Test]
+    public async Task TheShooterIsNotSentTheSoundItPredicted()
+    {
+        await Spawn(Mirror, new Vector2(4f, 0f));
+        await Fire(SPlayer, Laser);
+
+        var (popup, sound) = await WaitForFeedback();
+        Assert.That(popup, Is.True, "the shooter should be sent the popup");
+        Assert.That(sound, Is.False, "the shooter should not hear the reflection twice");
+    }
+
+    /// <summary>
     ///     The beam turned back is not the reflecting player's own shot: their client predicts none of it.
     /// </summary>
     [Test]
@@ -152,5 +182,29 @@ public sealed class KsReflectedShotFeedbackTest : InteractionTest
             var target = Transform.ToCoordinates(MapData.MapUid, origin.Offset((direction ?? new Vector2(1f, 0f)) * 4f));
             Assert.That(SGun.AttemptShoot(shooterUid, (gunUid, SEntMan.GetComponent<GunComponent>(gunUid)), target), "the gun failed to fire");
         });
+    }
+
+    /// <summary>
+    ///     Whether the client showed the popup, and played the sound, of a reflection within a second.
+    /// </summary>
+    private async Task<(bool Popup, bool Sound)> WaitForFeedback()
+    {
+        var popup = false;
+        var sound = false;
+        for (var i = 0; i < Server.Timing.TickRate; i++)
+        {
+            await RunTicks(1);
+            await Client.WaitPost(() =>
+            {
+                var text = Client.ResolveDependency<ILocalizationManager>().GetString("reflect-shot");
+                popup |= Client.System<Content.Client.Popups.PopupSystem>().WorldLabels.Any(label => label.Text.Contains(text));
+
+                var audioQuery = CEntMan.AllEntityQueryEnumerator<AudioComponent>();
+                while (audioQuery.MoveNext(out _, out var audioComponent))
+                    sound |= audioComponent.FileName == Sound;
+            });
+        }
+
+        return (popup, sound);
     }
 }
