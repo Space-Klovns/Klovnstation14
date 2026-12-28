@@ -77,6 +77,7 @@ public sealed partial class HandTeleporterSystem : EntitySystem
         args.Handled = true;
     }
 
+
     /// <summary>
     ///     Creates or removes a portal given the state of the hand teleporter.
     /// </summary>
