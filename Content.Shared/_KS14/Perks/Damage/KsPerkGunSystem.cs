@@ -84,14 +84,11 @@ public sealed partial class KsPerkGunSystem : EntitySystem
 
     /// <summary>
     ///     Remembers where a projectile was fired from, so its hit raises <see cref="KsModifyPerkShotRangeDamageEvent"/>
-    ///         on the shooter with the distance it flew. Stamping it twice changes nothing.
+    ///         on the shooter with the distance it flew. A projectile fired again counts from its last shot.
     /// </summary>
     public void StampOrigin(EntityUid projectileUid, EntityUid shooterUid)
     {
-        if (HasComp<KsPerkShotOriginComponent>(projectileUid))
-            return;
-
-        var originComponent = AddComp<KsPerkShotOriginComponent>(projectileUid);
+        var originComponent = EnsureComp<KsPerkShotOriginComponent>(projectileUid);
         var origin = _transformSystem.GetMapCoordinates(projectileUid);
         originComponent.Shooter = shooterUid;
         originComponent.OriginMap = origin.MapId;

@@ -616,6 +616,30 @@ public sealed class KsPerkDamageTest : GameTest
         Assert.That(damages, Is.All.EqualTo(damages[0]), "a shot must not add to what the one before it left on the arrow");
     }
 
+    /// <summary>
+    ///     How far a refired arrow flew is counted from its last shot.
+    /// </summary>
+    [Test]
+    public async Task CloseRangeBonusCountsFromAnArrowsLastShot()
+    {
+        var scene = await SetUp(_closePerk, _bow);
+        var server = Pair.Server;
+        var bonus = server.EntMan.GetComponent<KsCloseRangeBonusAbilityComponent>(scene.ShooterUid);
+        EntityUid arrowUid = default;
+        await server.WaitPost(() => arrowUid = server.EntMan.SpawnAtPosition(_arrow, new EntityCoordinates(scene.Map.Grid, 0.5f, 0.5f)));
+
+        await FireArrow(scene, arrowUid);
+
+        var newX = 0.5f + bonus.NoBonusRange + 3f;
+        await server.WaitPost(() =>
+            server.System<SharedTransformSystem>().SetCoordinates(scene.ShooterUid, new EntityCoordinates(scene.Map.Grid, newX, 0.5f)));
+        var targetUid = await SpawnTarget(scene, newX + 1f);
+        await FireArrow(scene, arrowUid);
+
+        var damage = server.EntMan.GetComponent<ProjectileComponent>(arrowUid).Damage.GetTotal();
+        Assert.That(TotalDamage(targetUid), Is.EqualTo(damage * (1f + bonus.MaxBonus)), "a point-blank hit should get the whole bonus");
+    }
+
     private FixedPoint2 ArrowDamage()
     {
         Pair.Server.ProtoMan.Index(_arrow).TryGetComponent<ProjectileComponent>(out var projectile, Pair.Server.EntMan.ComponentFactory);
