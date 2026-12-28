@@ -3,6 +3,8 @@ using System.Linq;
 using Content.Client.Popups;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.Execution;
+using Content.Shared.DoAfter;
+using Content.Shared.Execution;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Ranged.Components;
@@ -25,6 +27,8 @@ public sealed class KsGunExecutionTest : InteractionTest
 
     private const string Revolver = "KsGunExecutionTestSpentGun";
     private const string SpentCartridge = "KsGunExecutionTestSpentCartridge";
+
+    private const string Crusher = "KsGunExecutionTestCrusher";
 
     private const int Shots = 5;
 
@@ -54,6 +58,21 @@ public sealed class KsGunExecutionTest : InteractionTest
   - type: BatteryAmmoProvider
     proto: {Ray}
     fireCost: 100
+
+- type: entity
+  parent: BaseItem
+  id: {Crusher}
+  components:
+  - type: Gun
+  - type: UnrestrictedExecution # or the gun would refuse them for being awake
+  - type: Execution
+  - type: MeleeWeapon
+    damage:
+      types:
+        Slash: 15
+  - type: BasicEntityAmmoProvider
+    proto: {Ray}
+    capacity: 5
 
 - type: entity
   id: {SpentCartridge}
@@ -121,6 +140,22 @@ public sealed class KsGunExecutionTest : InteractionTest
             Assert.That(labels.Any(label => label.Text.Contains(weakText)), Is.False, "a spent round was reported as too weak");
             Assert.That(labels.Any(label => label.Text.Contains(loc.GetString("execution-popup-gun-empty", ("weapon", CEntMan.GetEntity(SEntMan.GetNetEntity(weaponUid)))))), Is.True, "the empty click was not reported");
         });
+    }
+
+    /// <summary>
+    ///     A melee weapon that also shoots hears the end of the same do-after as a gun does.
+    /// </summary>
+    [Test]
+    public async Task AMeleeExecutionFiresNothing()
+    {
+        await SpawnTarget(Victim);
+        var weaponUid = SEntMan.GetEntity(await PlaceInHands(Crusher));
+        await RunSeconds(2); // the pickup cooldown, in which it could not fire anyway
+        await Server.WaitPost(() => SEntMan.EventBus.RaiseLocalEvent(weaponUid, new ExecutionDoAfterEvent
+        {
+            DoAfter = new Content.Shared.DoAfter.DoAfter(0, new DoAfterArgs(SEntMan, SPlayer, 1f, new ExecutionDoAfterEvent(), weaponUid, target: STarget, used: weaponUid), TimeSpan.Zero),
+        }));
+        Assert.That(SGun.GetAmmoCount(weaponUid), Is.EqualTo(Shots), "a shot was spent");
     }
 
     private async Task<(EntityUid WeaponUid, EntityUid VictimUid)> StartExecution(string weapon)
