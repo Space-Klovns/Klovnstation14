@@ -246,7 +246,7 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   `minimumInletPressure`, so it never drains its inlet below its threshold.
 - **Radiators** (`HeatExchangerSystem.Klovn.Fluidmos.cs`) take their packet by the gas share, sweeping the same share
   of liquid. Taking it by `TransferMoles` choked liquid-laden nets. They condense and boil the passing packet at line
-  pressure (`KsFluidmosPhaseSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
+  pressure (`KsWallCondensationSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
   `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded, a condenser condensed at exactly ambient, and
   the chain's pressure drop re-boiled its liquid before the valve.
 
@@ -292,11 +292,11 @@ mixture.**
 - **`QueueSpill` / `QueueCondensate`** defer puddle work out of atmos callbacks to the system's `Update`.
 
 **Spills on destruction.** A pipe broken or destroyed by damage spills its share of the net's fluid once
-(`OnNodeContainerDestroyed`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
+(`KsFluidmosDestructionSystem`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
 spills nothing, the same as gas. Canisters, gas tanks and portable scrubbers follow the same rule: a broken one spills
 what it held, and a deleted one takes it along.
 
-**Cook-off in pipes** (`KsPipeCookOffSystem`). A pipe net whose fluid holds explosive reagents
+**Cook-off in pipes** (`KsPipeCookOffSystem`, `KsPipeRuptureSystem`). A pipe net whose fluid holds explosive reagents
 (`ksExplosivePower`) and is hotter than the lowest `ksCookOffTemperature` among them rattles some of its pipes with
 the jitter effect, then ruptures them. Only the net's fluid counts: liquid, solid and unlinked vapor. Linked gas,
 such as plasma gas, is ordinary atmos, so a hot plasma line doesn't blow up.
@@ -329,7 +329,7 @@ effects and reactions, not through `KsFluidMixture`.
 | In vacuum they boil away | `BoilTileEffect`: boil above the boiling point at the tile's partial pressure, evaporate below it, capped at the dew point | `Content.Shared/_KS14/TileEffects/Effects/BoilTileEffect.cs` |
 | Humid air on a cold floor condenses into a puddle | `KsCondensationReaction`, a gas reaction per linked gas, past saturation by `SupersaturationMargin` so puddle and air don't trade the same vapor; `maximumTemperature` is Tc | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs`, `reactions.yml` |
 | A puddle on a freezing floor turns into ice | `FreezeTileEffect`, an energy-limited plateau, into one `KsIceSheet` per tile | `FreezeTileEffect.cs` |
-| Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetSystem`: exchanges heat with its air and its puddle, melts into the puddle, sublimes into the air capped at the frost point | `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs` |
+| Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetHeatSystem` exchanges heat with its air and its puddle; `KsIceSheetPhaseSystem` melts into the puddle and sublimes into the air capped at the frost point; `KsIceSheetSystem` holds the sheets | `Content.Server/_KS14/Fluidmos/Ice/` |
 | Cold liquid boils off into its gas | `KsVaporizeTileReaction` (sprays, e.g. the CO2 extinguisher) and `BoilTileEffect` | `Content.Server/_KS14/TileEffects/KsVaporizeTileReaction.cs` |
 
 **Small puddles.** A solution can't lose less than 0.01u, and a puddle under about 2.7u of water evaporates less than that
@@ -388,7 +388,7 @@ established convention throughout the puddle code, not a bug.
   reagent is linked. Each row has a bar showing that reagent's share of the total. The data is `KsFluidEntry`. With
   `ShowPhasePoints`, which only the analyzer sets, two more columns show where each reagent boils at the mixture's pressure
   and where it melts, or "supercritical" for a linked gas past its Tc. Under the list, a line shows the mixture's
-  supercritical solvent strength (`GasMixEntry.KsSolventEnhancement`, from `KsFluidmosPhaseSystem.SolventEnhancement`)
+  supercritical solvent strength (`GasMixEntry.KsSolventEnhancement`, from `KsGasThermoSystem.SolventEnhancement`)
   whenever it is above 1, even in a dry pipe.
 - **Canister UI** lists neither gas nor fluid, only pressures. The glass window on the canister's sprite
   (`CanisterOverlay`, fed by `GasCanisterOverlayDataSystem`) shows its liquid and ice as bands under the gas.
@@ -451,7 +451,7 @@ the mixture (`KsFluidMixture.DeferredExtent`) until it's big enough, so a trace 
 ## Non-ideal mixing
 
 Raoult's mole fraction is now an activity, `x γ`, in the phase step and at radiator walls (`ComputeActivities` in
-`KsFluidmosPhaseSystem.Activity.cs`). A mixture with no non-ideal reagent takes the old path and does no lookups.
+`KsLiquidMixtureSystem.cs`). A mixture with no non-ideal reagent takes the old path and does no lookups.
 
 - **Margules.** `ln γ_i = Σ_j A_ij x_j - ½ Σ_j Σ_k A_jk x_j x_k`, with `A(T) = A * 298 / T`, clamped to 2, past which
   the two-suffix model predicts a false liquid split.

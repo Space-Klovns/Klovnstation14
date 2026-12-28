@@ -5,13 +5,20 @@ namespace Content.Shared._KS14.Fluidmos.Ice;
 
 /// <summary>
 ///     Marks a tile's sheet of frozen reagents: a puddle's solution has no phases, so what freezes out of one lives here,
-///         in the sheet's <see cref="SolutionName"/> solution, one sheet per tile. Holds no state of its own; it keys the
-///         server's per-tile cache and the client's look, which is the puddle it froze out of, frozen.
+///         in the sheet's <see cref="SolutionName"/> solution, one sheet per tile. It keys the server's per-tile cache and
+///         the client's look, which is the puddle it froze out of, frozen.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class KsIceSheetComponent : Component
 {
     public const string SolutionName = "ice";
+
+    /// <summary>
+    ///     Where the server has it cached, so uncaching it need not search every sheet. Null on the client and while not
+    ///         cached; written by the server's <c>KsIceSheetSystem</c> only. Runtime state, never saved or sent.
+    /// </summary>
+    [ViewVariables]
+    public (EntityUid Grid, Vector2i Tile)? CachedAt;
 }
 
 [Serializable, NetSerializable]

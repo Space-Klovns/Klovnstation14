@@ -94,6 +94,46 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
     }
 
     /// <summary>
+    ///     The reagent a mixture holds the most of in one form, or null if it holds none in it.
+    /// </summary>
+    public KsFluidReagentProperties? GetMainReagent(GasMixture mixture, KsReagentForm form)
+    {
+        KsFluidReagentProperties? main = null;
+        var mainAmount = 0f;
+
+        if (form == KsReagentForm.LinkedGas)
+        {
+            var byGas = ByGas;
+            for (var gas = 0; gas < byGas.Length; gas++)
+            {
+                var moles = mixture.GetMoles(gas);
+                if (byGas[gas] is not { } gasProperties || moles <= mainAmount)
+                    continue;
+
+                main = gasProperties;
+                mainAmount = moles;
+            }
+
+            return main;
+        }
+
+        if (mixture.Fluid is not { } fluid)
+            return null;
+
+        foreach (var (key, amount) in fluid.Reagents)
+        {
+            var held = form == KsReagentForm.Liquid ? amount.Liquid : amount.Vapor;
+            if (held <= mainAmount || !TryGetProperties(key.Prototype, out var properties))
+                continue;
+
+            main = properties;
+            mainAmount = held;
+        }
+
+        return main;
+    }
+
+    /// <summary>
     ///     Whether two reagents' liquids form separate phases.
     /// </summary>
     public bool Immiscible(KsFluidReagentProperties first, KsFluidReagentProperties second)
@@ -256,6 +296,29 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
             HasInteractions = mixingFamily >= 0 || _pairedReagents.Contains(reagentPrototype.ID),
             InNamedPair = _pairedReagents.Contains(reagentPrototype.ID),
             SupercriticalAffinity = MathF.Max(data?.SupercriticalAffinity ?? 1f, 0f),
+            ExplosivePower = reagentPrototype.KsExplosivePower,
+            CookOffTemperature = reagentPrototype.KsCookOffTemperature,
         };
     }
+}
+
+/// <summary>
+///     A form <see cref="KsFluidmosPropertiesSystem.GetMainReagent"/> measures reagents in.
+/// </summary>
+public enum KsReagentForm : byte
+{
+    /// <summary>
+    ///     By units of liquid.
+    /// </summary>
+    Liquid,
+
+    /// <summary>
+    ///     By moles of unlinked vapor, which no gas stands for.
+    /// </summary>
+    Vapor,
+
+    /// <summary>
+    ///     By moles of the gas linked to it.
+    /// </summary>
+    LinkedGas,
 }

@@ -1037,7 +1037,7 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
     - `HeatCapacityBenchmark`: server 85.0 to 81.8 us, client 87.0 to 91.3 us (+5%).
   - Not done here: playtesting the pump-heat cvars, which needs a person in game.
 - **Phase 6 radiator changes** (found building the loop; `KsRadiatorFluidTests`):
-  - Radiators condense and boil the packet passing them at line pressure (`KsFluidmosPhaseSystem.ExchangeAtWall`), the
+  - Radiators condense and boil the packet passing them at line pressure (`KsWallCondensationSystem.ExchangeAtWall`), the
     latent heat going to their tile, bounded by `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded,
     a condenser condenses at ambient exactly and the chain's pressure drop re-boils its liquid before the valve.
   - Radiators take their packet by the gas share, sweeping the same share of liquid, instead of `Remove(n)` by
@@ -1071,9 +1071,12 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
 | `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs` | The `fluidmos:` block |
 | `Content.Shared/_KS14/TileEffects/Effects/FreezeTileEffect.cs` | Puddle → ice |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosPhaseSystem.cs` | Phase step |
+| `Content.Server/_KS14/Fluidmos/KsLiquidMixtureSystem.cs` | Activities, bubble point, melting point |
+| `Content.Server/_KS14/Fluidmos/KsWallCondensationSystem.cs` | Condensing and boiling at radiator walls |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosTileSystem.cs`, `KsFluidmosTileBufferComponent.cs` | Device ↔ tile |
+| `Content.Server/_KS14/Fluidmos/KsFluidmosDestructionSystem.cs` | What destroyed pipes and containers spill |
 | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs` | Tile → puddle |
-| `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs`, `KsIceSheetComponent.cs` | Ice |
+| `Content.Server/_KS14/Fluidmos/Ice/`: `KsIceSheetSystem.cs`, `KsIceSheetHeatSystem.cs`, `KsIceSheetPhaseSystem.cs`; `KsIceSheetComponent.cs` in Shared | Ice |
 | `Content.Server/_KS14/Fluidmos/Devices/` | Fluid port, phase separator, expansion valve: systems and components |
 | `Content.Shared/_KS14/Fluidmos/Devices/` | Their shared components and UI messages |
 | `Content.Client/_KS14/Fluidmos/` | Device windows, and the fluid lists for the canister and analyzer |
