@@ -1,9 +1,33 @@
 using Content.Shared._KS14.Fluidmos;
+using Content.Shared.Atmos;
 
 namespace Content.Server._KS14.Fluidmos;
 
-public sealed partial class KsFluidmosPhaseSystem
+/// <summary>
+///     The solution model the phase step and the wall exchange work from: which reagents a mixture has to step, each one's
+///         activity in its liquid, where that liquid boils and where its solids melt.
+/// </summary>
+/// <remarks>
+///     <see cref="Gather"/> fills a list the other calls read, so a caller gathers before it asks, and nothing gathers
+///         again while it is still stepping.
+/// </remarks>
+public sealed partial class KsLiquidMixtureSystem : EntitySystem
 {
+    [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
+
+    /// <summary>
+    ///     Most entries whose amounts a step keeps on the stack; more than this goes to the heap.
+    /// </summary>
+    public const int MaxStackEntries = 32;
+
+    /// <summary>
+    ///     Least activity <see cref="EffectiveMeltingPoint"/> uses, so a trace of a reagent is not depressed without
+    ///         limit.
+    /// </summary>
+    private const float MinFreezingActivity = 0.1f;
+
+    private readonly List<(KsFluidReagentKey Key, KsFluidReagentProperties Properties)> _entries = new();
+
     /// <summary>
     ///     Pairwise Margules parameters and miscibility for one step, kept between steps: refinery pipes hold enough
     ///         reagents that a square table of them is too big for the stack.
@@ -11,6 +35,69 @@ public sealed partial class KsFluidmosPhaseSystem
     private float[] _margulesScratch = [];
 
     private bool[] _miscibleScratch = [];
+
+    /// <summary>
+    ///     What the last <see cref="Gather"/> found.
+    /// </summary>
+    public IReadOnlyList<(KsFluidReagentKey Key, KsFluidReagentProperties Properties)> Entries => _entries;
+
+    /// <summary>
+    ///     The volatile reagents to step: every entry, plus each linked gas present with no entry of its own.
+    /// </summary>
+    public void Gather(GasMixture mixture, KsFluidMixture fluid)
+    {
+        _entries.Clear();
+
+        for (var i = 0; i < fluid.Reagents.Count; i++)
+        {
+            var key = fluid.Reagents.GetKey(i);
+            if (_propertiesSystem.TryGetProperties(key.Prototype, out var properties))
+                _entries.Add((key, properties));
+        }
+
+        var byGas = _propertiesSystem.ByGas;
+        for (var gas = 0; gas < byGas.Length; gas++)
+        {
+            if (byGas[gas] is not { } properties || mixture.GetMoles(gas) <= KsFluidmos.MinVaporMoles)
+                continue;
+
+            var key = new KsFluidReagentKey(properties.Id, null);
+            if (!fluid.Reagents.ContainsKey(key))
+                _entries.Add((key, properties));
+        }
+    }
+
+    /// <summary>
+    ///     Whether any linked gas in a dry mixture is past saturation, below its critical temperature.
+    /// </summary>
+    /// <param name="linePressure">
+    ///     The pressure a packet flows at, which sets its partial pressures by mole fraction. Without it, they come from
+    ///         the mixture's own volume.
+    /// </param>
+    public bool AnyLinkedGasCondenses(GasMixture mixture, float temperature, float? linePressure = null)
+    {
+        var byGas = _propertiesSystem.ByGas;
+        for (var gas = 0; gas < byGas.Length; gas++)
+        {
+            if (byGas[gas] is not { } properties)
+                continue;
+
+            var moles = mixture.GetMoles(gas);
+            if (moles <= KsFluidmos.MinVaporMoles || temperature >= properties.CriticalTemperature || !properties.Volatile)
+                continue;
+
+            if (temperature < properties.MinActiveTemperature)
+                return true;
+
+            var partialPressure = linePressure is { } pressure
+                ? pressure * moles / mixture.TotalMoles
+                : moles * Atmospherics.R * temperature / mixture.Volume;
+            if (partialPressure > KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature))
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     ///     Fills <paramref name="activities"/> with each entry's liquid activity, <c>x γ</c>: its share of the moles of the
@@ -33,7 +120,7 @@ public sealed partial class KsFluidmosPhaseSystem
     ///         counts it, and at infinite dilution for one with neither.
     /// </param>
     /// <param name="phaseMoles">Moles of liquid in the phase each entry would dissolve in, its own included.</param>
-    private void ComputeActivities(
+    public void ComputeActivities(
         ReadOnlySpan<KsFluidAmount> amounts,
         Span<float> activities,
         Span<float> freezingGammas,
@@ -54,17 +141,38 @@ public sealed partial class KsFluidmosPhaseSystem
 
         if (!anyInteractions)
         {
-            for (var i = 0; i < count; i++)
-            {
-                activities[i] = moles[i] > 0f && totalMoles > 0f ? moles[i] / totalMoles : 1f;
-                freezingGammas[i] = 1f;
-                phaseMoles[i] = totalMoles;
-            }
-
+            FillIdealActivities(moles, totalMoles, activities, freezingGammas, phaseMoles);
             return;
         }
 
-        // The pairwise Margules parameters and miscibility, looked up once for the step.
+        FillPairTables(temperature);
+        FillInteractingActivities(amounts, moles, activities, freezingGammas, phaseMoles);
+    }
+
+    /// <summary>
+    ///     Raoult's mole fraction over all the liquid, for when nothing in it mixes non-ideally.
+    /// </summary>
+    private static void FillIdealActivities(
+        ReadOnlySpan<float> moles,
+        float totalMoles,
+        Span<float> activities,
+        Span<float> freezingGammas,
+        Span<float> phaseMoles)
+    {
+        for (var i = 0; i < moles.Length; i++)
+        {
+            activities[i] = moles[i] > 0f && totalMoles > 0f ? moles[i] / totalMoles : 1f;
+            freezingGammas[i] = 1f;
+            phaseMoles[i] = totalMoles;
+        }
+    }
+
+    /// <summary>
+    ///     Looks up each pair's Margules parameter and miscibility once for the step, into the scratch tables.
+    /// </summary>
+    private void FillPairTables(float temperature)
+    {
+        var count = _entries.Count;
         if (_margulesScratch.Length < count * count)
         {
             _margulesScratch = new float[count * count];
@@ -87,6 +195,21 @@ public sealed partial class KsFluidmosPhaseSystem
                 miscible[i * count + j] = miscible[j * count + i] = !_propertiesSystem.Immiscible(first, second);
             }
         }
+    }
+
+    /// <summary>
+    ///     Activities within each liquid phase, from the tables <see cref="FillPairTables"/> filled.
+    /// </summary>
+    private void FillInteractingActivities(
+        ReadOnlySpan<KsFluidAmount> amounts,
+        Span<float> moles,
+        Span<float> activities,
+        Span<float> freezingGammas,
+        Span<float> phaseMoles)
+    {
+        var count = _entries.Count;
+        var margules = _margulesScratch.AsSpan(0, count * count);
+        var miscible = _miscibleScratch.AsSpan(0, count * count);
 
         for (var i = 0; i < count; i++)
         {
@@ -160,7 +283,7 @@ public sealed partial class KsFluidmosPhaseSystem
     ///         bubble point; a minimum-boiling azeotrope or an oil-and-water mixture boils below either of its parts.
     /// </remarks>
     /// <param name="flashWeight">The sum the flash's energy is shared out by: each reagent's activity times its saturation pressure.</param>
-    private float BubbleTemperature(ReadOnlySpan<KsFluidAmount> amounts, ReadOnlySpan<float> activities, float temperature, float pressure, out float flashWeight)
+    public float BubbleTemperature(ReadOnlySpan<KsFluidAmount> amounts, ReadOnlySpan<float> activities, float temperature, float pressure, out float flashWeight)
     {
         var count = _entries.Count;
         var liquidActivities = count <= MaxStackEntries ? stackalloc float[count] : new float[count];
@@ -208,7 +331,7 @@ public sealed partial class KsFluidmosPhaseSystem
     ///         only as far as the heat and the depression allow, not all at once; and it never falls below
     ///         <see cref="MinFreezingActivity"/>.
     /// </remarks>
-    private static float EffectiveMeltingPoint(KsFluidReagentProperties properties, KsFluidAmount amount, float gamma, float phaseMoles)
+    public static float EffectiveMeltingPoint(KsFluidReagentProperties properties, KsFluidAmount amount, float gamma, float phaseMoles)
     {
         var molesPerUnit = properties.MolesPerUnit;
         var ownMoles = (amount.Liquid + amount.Solid) * molesPerUnit;
@@ -224,8 +347,14 @@ public sealed partial class KsFluidmosPhaseSystem
     }
 
     /// <summary>
-    ///     Least activity <see cref="EffectiveMeltingPoint"/> uses, so a trace of a reagent is not depressed without
-    ///         limit.
+    ///     The log of how far a supercritical solvent of <paramref name="solventDensity"/> raises the reagent's vapor
+    ///         pressure. Nothing for a linked reagent past its own critical temperature, whose gas is the solvent.
     /// </summary>
-    private const float MinFreezingActivity = 0.1f;
+    public static float SupercriticalLogEnhancement(KsFluidReagentProperties properties, float solventDensity, float temperature)
+    {
+        if (solventDensity <= 1f || properties.Linked && temperature >= properties.CriticalTemperature)
+            return 0f;
+
+        return KsPhaseMath.SupercriticalLogEnhancement(solventDensity, properties.SupercriticalAffinity);
+    }
 }

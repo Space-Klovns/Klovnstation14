@@ -451,7 +451,7 @@ the mixture (`KsFluidMixture.DeferredExtent`) until it's big enough, so a trace 
 ## Non-ideal mixing
 
 Raoult's mole fraction is now an activity, `x γ`, in the phase step and at radiator walls (`ComputeActivities` in
-`KsFluidmosPhaseSystem.Activity.cs`). A mixture with no non-ideal reagent takes the old path and does no lookups.
+`KsLiquidMixtureSystem.cs`). A mixture with no non-ideal reagent takes the old path and does no lookups.
 
 - **Margules.** `ln γ_i = Σ_j A_ij x_j - ½ Σ_j Σ_k A_jk x_j x_k`, with `A(T) = A * 298 / T`, clamped to 2, past which
   the two-suffix model predicts a false liquid split.

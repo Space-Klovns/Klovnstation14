@@ -49,26 +49,27 @@ public sealed partial class KsFluidmosPhaseSystem
         var fluid = packet.Fluid;
         if (fluid == null)
         {
-            if (!AnyLinkedGasCondenses(packet, temperature, linePressure))
+            if (!_liquidMixtureSystem.AnyLinkedGasCondenses(packet, temperature, linePressure))
                 return 0f;
 
             fluid = packet.Fluid = new KsFluidMixture();
         }
 
-        GatherEntries(packet, fluid);
+        _liquidMixtureSystem.Gather(packet, fluid);
 
-        var entryCount = _entries.Count;
-        var amounts = entryCount <= MaxStackEntries ? stackalloc KsFluidAmount[entryCount] : new KsFluidAmount[entryCount];
+        var entries = _liquidMixtureSystem.Entries;
+        var entryCount = entries.Count;
+        var amounts = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc KsFluidAmount[entryCount] : new KsFluidAmount[entryCount];
         for (var i = 0; i < entryCount; i++)
         {
-            fluid.TryGetAmount(_entries[i].Key, out amounts[i]);
+            fluid.TryGetAmount(entries[i].Key, out amounts[i]);
         }
 
         // Each reagent's activity in the packet's liquid, as it came to the wall.
-        var activities = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var freezingGammas = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var phaseMoles = entryCount <= MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        ComputeActivities(amounts, activities, freezingGammas, phaseMoles, temperature);
+        var activities = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
+        var freezingGammas = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
+        var phaseMoles = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
+        _liquidMixtureSystem.ComputeActivities(amounts, activities, freezingGammas, phaseMoles, temperature);
 
         var vaporTotal = packet.TotalMoles + fluid.VaporMoles;
         var heatOut = 0f;
@@ -78,9 +79,9 @@ public sealed partial class KsFluidmosPhaseSystem
             ? _gasThermoSystem.ReducedSolventDensity(packet, temperature, linePressure / (vaporTotal * Atmospherics.R * temperature))
             : 0f;
 
-        for (var i = 0; i < _entries.Count; i++)
+        for (var i = 0; i < entries.Count; i++)
         {
-            var (key, properties) = _entries[i];
+            var (key, properties) = entries[i];
             if (!properties.Volatile)
                 continue;
 
@@ -93,7 +94,7 @@ public sealed partial class KsFluidmosPhaseSystem
             var activity = amount.Liquid > 0f ? activities[i] : 1f;
             // Raised by a supercritical solvent, which holds what it dissolved past a cold wall too.
             if (solventDensity > 1f)
-                activity *= MathF.Exp(SupercriticalLogEnhancement(properties, solventDensity, temperature));
+                activity *= MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, solventDensity, temperature));
             var saturationPressure = activity * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
 
             // At constant pressure: the vapor whose share of the packet's vapor gives the saturation pressure. Past the
