@@ -192,7 +192,7 @@ public sealed class KsPipeCookOffTest : GameTest
             }
         });
 
-        var chainSeconds = (float)KsPipeCookOffSystem.ChainDelay.TotalSeconds * expectedRuptures;
+        var chainSeconds = (float)KsPipeRuptureSystem.ChainDelay.TotalSeconds * expectedRuptures;
         await server.WaitRunTicks((int)MathF.Ceiling(seconds + chainSeconds + 2f) * TicksPerSecond);
 
         await server.WaitAssertion(() =>
@@ -246,7 +246,7 @@ public sealed class KsPipeCookOffTest : GameTest
             }
         });
 
-        await server.WaitRunTicks((int)MathF.Ceiling((float)KsPipeCookOffSystem.ChainDelay.TotalSeconds * pipes.Count * TicksPerSecond) + 2);
+        await server.WaitRunTicks((int)MathF.Ceiling((float)KsPipeRuptureSystem.ChainDelay.TotalSeconds * pipes.Count * TicksPerSecond) + 2);
         await server.WaitAssertion(() =>
             Assert.That(pipes.Count(uid => server.EntMan.EntityExists(uid)), Is.Zero, "The chain stopped before bursting every pipe its power takes."));
     }

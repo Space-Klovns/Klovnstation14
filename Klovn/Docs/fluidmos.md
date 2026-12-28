@@ -296,7 +296,7 @@ mixture.**
 spills nothing, the same as gas. Canisters, gas tanks and portable scrubbers follow the same rule: a broken one spills
 what it held, and a deleted one takes it along.
 
-**Cook-off in pipes** (`KsPipeCookOffSystem`). A pipe net whose fluid holds explosive reagents
+**Cook-off in pipes** (`KsPipeCookOffSystem`, `KsPipeRuptureSystem`). A pipe net whose fluid holds explosive reagents
 (`ksExplosivePower`) and is hotter than the lowest `ksCookOffTemperature` among them rattles some of its pipes with
 the jitter effect, then ruptures them. Only the net's fluid counts: liquid, solid and unlinked vapor. Linked gas,
 such as plasma gas, is ordinary atmos, so a hot plasma line doesn't blow up.
