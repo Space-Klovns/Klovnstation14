@@ -53,6 +53,11 @@ public sealed partial class StainOverlay : Overlay
     private const float Scale = 1f;
     private const float DblPixelsPerMeter = 2f * EyeManager.PixelsPerMeter;
 
+    /// <summary>
+    ///     How far outside the view an entity's stains are still drawn: they sit within a tile or so of it.
+    /// </summary>
+    private const float CullMargin = 2f;
+
     private static readonly Matrix3x2 ScaleMatrix = Matrix3Helpers.CreateScale(new Vector2(Scale, Scale));
 
     public StainOverlay()
@@ -72,7 +77,8 @@ public sealed partial class StainOverlay : Overlay
         if (!base.BeforeDraw(args))
             return false;
 
-        return _entityManager.KsAnyOnMap<StainedComponent>(args.MapId);
+        return _entityManager.KsAnyOnMap<StainedComponent>(args.MapId) ||
+               _entityManager.KsAnyOnMap<KsKeptPredictedStainsComponent>(args.MapId);
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -112,7 +118,7 @@ public sealed partial class StainOverlay : Overlay
         // Only draw stains where the stencil was set above, i.e. on top of walls.
         worldHandle.UseShader(_stencilEqualDrawShader);
 
-        DrawStains(worldHandle, viewport, mapId);
+        DrawStains(worldHandle, viewport, mapId, worldBounds.CalcBoundingBox().Enlarged(CullMargin));
 
         worldHandle.SetTransform(Matrix3x2.Identity);
         worldHandle.UseShader(null);
@@ -156,7 +162,7 @@ public sealed partial class StainOverlay : Overlay
         }
     }
 
-    private void DrawStains(DrawingHandleWorld worldHandle, IClydeViewport viewport, MapId mapId)
+    private void DrawStains(DrawingHandleWorld worldHandle, IClydeViewport viewport, MapId mapId, Box2 viewBounds)
     {
         var realTime = _gameTiming.RealTime;
 
@@ -169,45 +175,72 @@ public sealed partial class StainOverlay : Overlay
         var stainedEnumerator = _entityManager.KsEntitiesOnMap<StainedComponent>(mapId);
         while (stainedEnumerator.MoveNext(out _, out var stainedComponent, out var transformComponent))
         {
-            if (stainedComponent.Stains.Count == 0)
+            if (stainedComponent.Stains.Count == 0 ||
+                !viewBounds.Contains(_transformSystem.GetWorldPosition(transformComponent)))
                 continue;
 
-            var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(transformComponent);
-
-            // stains are placed in the frame of whatever the entity is on, so they do not turn with the entity itself
-            var stainRotation = worldRotation - transformComponent.LocalRotation;
-            var worldMatrix = Matrix3Helpers.CreateTransform(worldPosition, stainRotation);
-
-            var scaledWorld = Matrix3x2.Multiply(ScaleMatrix, worldMatrix);
-            worldHandle.SetTransform(scaledWorld);
-
-            // stains on something you can see straight through, like a window, have no hidden side to fade out
-            var fadeEntityStains = fadeStains && _arcVisibilitySystem.IsOnOccludedTile(transformComponent);
-
+            var frame = BeginEntityStains(worldHandle, transformComponent, fadeStains);
             foreach (var stain in stainedComponent.Stains)
-            {
-                var color = stain.Color;
+                DrawStain(worldHandle, frame, stain, eyeState, realTime);
+        }
 
-                if (fadeEntityStains)
-                {
-                    if (!_arcVisibilitySystem.TryGetArcAlpha(eyeState, worldPosition, stainRotation, stain.Direction, StainArc, stain.Color.A, out var alpha))
-                        continue;
+        // And those this client has predicted, until the server's own are among the above.
+        var keptEnumerator = _entityManager.KsEntitiesOnMap<KsKeptPredictedStainsComponent>(mapId);
+        while (keptEnumerator.MoveNext(out _, out var keptComponent, out var transformComponent))
+        {
+            if (!viewBounds.Contains(_transformSystem.GetWorldPosition(transformComponent)))
+                continue;
 
-                    color = stain.Color.WithAlpha(alpha);
-                }
-
-                var texture = _spriteSystem.GetFrame(stain.Texture, realTime);
-                var halfTextureWidth = texture.Width / DblPixelsPerMeter;
-                var halfTextureHeight = texture.Height / DblPixelsPerMeter;
-
-                worldHandle.DrawTexture(
-                    texture,
-                    new Vector2(stain.Offset.X - halfTextureWidth, stain.Offset.Y - halfTextureHeight),
-                    angle: new Angle(stain.Rotation * MathF.Tau), modulate: color
-                );
-            }
+            var frame = BeginEntityStains(worldHandle, transformComponent, fadeStains);
+            foreach (var keptStain in keptComponent.Stains)
+                DrawStain(worldHandle, frame, keptStain.Stain, eyeState, realTime);
         }
     }
+
+    /// <summary>
+    ///     Points <paramref name="worldHandle"/> at the frame the stains of an entity are placed in.
+    /// </summary>
+    private StainFrame BeginEntityStains(DrawingHandleWorld worldHandle, TransformComponent transformComponent, bool fadeStains)
+    {
+        var (worldPosition, worldRotation) = _transformSystem.GetWorldPositionRotation(transformComponent);
+
+        // stains are placed in the frame of whatever the entity is on, so they do not turn with the entity itself
+        var stainRotation = worldRotation - transformComponent.LocalRotation;
+        var worldMatrix = Matrix3Helpers.CreateTransform(worldPosition, stainRotation);
+
+        worldHandle.SetTransform(Matrix3x2.Multiply(ScaleMatrix, worldMatrix));
+
+        // stains on something you can see straight through, like a window, have no hidden side to fade out
+        return new StainFrame(worldPosition, stainRotation, fadeStains && _arcVisibilitySystem.IsOnOccludedTile(transformComponent));
+    }
+
+    private void DrawStain(DrawingHandleWorld worldHandle, in StainFrame frame, StainData stain, in ArcVisibilityEyeState eyeState, TimeSpan realTime)
+    {
+        var color = stain.Color;
+
+        if (frame.Fade)
+        {
+            if (!_arcVisibilitySystem.TryGetArcAlpha(eyeState, frame.WorldPosition, frame.Rotation, stain.Direction, StainArc, stain.Color.A, out var alpha))
+                return;
+
+            color = stain.Color.WithAlpha(alpha);
+        }
+
+        var texture = _spriteSystem.GetFrame(stain.Texture, realTime);
+        var halfTextureWidth = texture.Width / DblPixelsPerMeter;
+        var halfTextureHeight = texture.Height / DblPixelsPerMeter;
+
+        worldHandle.DrawTexture(
+            texture,
+            new Vector2(stain.Offset.X - halfTextureWidth, stain.Offset.Y - halfTextureHeight),
+            angle: new Angle(stain.Rotation * MathF.Tau), modulate: color
+        );
+    }
+
+    /// <summary>
+    ///     Where the stains of one entity are placed, and whether they fade with the side they are seen from.
+    /// </summary>
+    private readonly record struct StainFrame(Vector2 WorldPosition, Angle Rotation, bool Fade);
 
     protected override void DisposeBehavior()
     {

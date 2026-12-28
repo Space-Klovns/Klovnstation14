@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Robust.Shared.CPUJob.JobQueues;
@@ -56,17 +55,21 @@ public sealed class HTNPlanJob : Job<HTNPlan>
         // hence we'll store it here.
         var appliedStates = new List<Dictionary<string, object>?>();
 
-        var tasksToProcess = new Stack<HTNTask>();
+        var tasksToProcess = new TaskNode(_rootTask, null) /* KS14: Stack -> linked list, so remembering what is left copies nothing */;
         var finalPlan = new List<HTNPrimitiveTask>();
-        tasksToProcess.Push(_rootTask);
 
         // How many primitive tasks we've added since last record.
         var primitiveCount = 0;
 
         int tasksProcessed = 0;
 
-        while (tasksToProcess.TryPop(out var currentTask))
+        while (tasksToProcess != null) // KS14: linked list
         {
+            // KS14 start: linked list
+            var currentTask = tasksToProcess.Task;
+            tasksToProcess = tasksToProcess.Next;
+            // KS14 end
+
             if (tasksProcessed++ > _rootTask.MaximumTasks)
                 throw new Exception("HTN Planner exceeded maximum tasks");
 
@@ -76,10 +79,10 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                     await SuspendIfOutOfTime();
 
                     // KS14 start: what comes after this compound, for a rollback to it to put back
-                    var remainingTasks = tasksToProcess.Count == 0 ? Array.Empty<HTNTask>() : tasksToProcess.ToArray();
+                    var remainingTasks = tasksToProcess;
                     // KS14 end
 
-                    if (TryFindSatisfiedMethod(compound, tasksToProcess, _blackboard, ref btrIndex))
+                    if (TryFindSatisfiedMethod(compound, ref /* KS14: linked list */ tasksToProcess, _blackboard, ref btrIndex))
                     {
                         // Need to copy worldstate to roll it back
                         // KS14: removed, a nested compound has tasks after it, and clearing lost them: the plan came out cut short, and valid
@@ -110,11 +113,20 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                     // KS14 end
                     else
                     {
-                        RestoreTolastDecomposedTask(decompHistory, tasksToProcess, appliedStates, finalPlan, ref primitiveCount, ref _blackboard, ref btrIndex);
+                        RestoreTolastDecomposedTask(decompHistory, ref /* KS14: linked list */ tasksToProcess, appliedStates, finalPlan, ref primitiveCount, ref _blackboard, ref btrIndex);
                     }
                     break;
                 case HTNPrimitiveTask primitive:
-                    if (await WaitAsyncTask(PrimitiveConditionMet(primitive, _blackboard, appliedStates)))
+                    // KS14 start: a task that answered at once no longer gives up the job's turn, only running out of time does
+                    await SuspendIfOutOfTime();
+
+                    var conditionTask = PrimitiveConditionMet(primitive, _blackboard, appliedStates);
+                    var conditionMet = conditionTask.IsCompleted
+                        ? await conditionTask // done already, so this carries straight on
+                        : await WaitAsyncTask(conditionTask);
+
+                    if (conditionMet)
+                    // KS14 end
                     {
                         primitiveCount++;
                         finalPlan.Add(primitive);
@@ -129,7 +141,7 @@ public sealed class HTNPlanJob : Job<HTNPlan>
                     // KS14 end
                     else
                     {
-                        RestoreTolastDecomposedTask(decompHistory, tasksToProcess, appliedStates, finalPlan, ref primitiveCount, ref _blackboard, ref btrIndex);
+                        RestoreTolastDecomposedTask(decompHistory, ref /* KS14: linked list */ tasksToProcess, appliedStates, finalPlan, ref primitiveCount, ref _blackboard, ref btrIndex);
                     }
 
                     break;
@@ -141,7 +153,15 @@ public sealed class HTNPlanJob : Job<HTNPlan>
             return null;
         }
 
-        var branchTraversalRecord = decompHistory.Reverse().Select(o => o.BranchTraversal).ToList();
+        // KS14 start: without LINQ. A stack lists top first, and the record is outermost first.
+        var branchTraversalRecord = new List<int>(decompHistory.Count);
+        foreach (var decomposition in decompHistory)
+        {
+            branchTraversalRecord.Add(decomposition.BranchTraversal);
+        }
+
+        branchTraversalRecord.Reverse();
+        // KS14 end
 
         return new HTNPlan(finalPlan, branchTraversalRecord, appliedStates);
     }
@@ -181,7 +201,7 @@ public sealed class HTNPlanJob : Job<HTNPlan>
     /// <summary>
     /// Goes through each compound task branch and tries to find an appropriate one.
     /// </summary>
-    private bool TryFindSatisfiedMethod(HTNCompoundTask compoundId, Stack<HTNTask> tasksToProcess, NPCBlackboard blackboard, ref int mtrIndex)
+    private bool TryFindSatisfiedMethod(HTNCompoundTask compoundId, ref TaskNode? tasksToProcess /* KS14: Stack -> linked list */, NPCBlackboard blackboard, ref int mtrIndex)
     {
         var compound = _protoManager.Index<HTNCompoundPrototype>(compoundId.Task);
 
@@ -202,10 +222,12 @@ public sealed class HTNPlanJob : Job<HTNPlan>
             if (!isValid)
                 continue;
 
-            foreach (var task in branch.Tasks.AsEnumerable().Reverse())
+            // KS14 start: without LINQ, onto the linked list
+            for (var i = branch.Tasks.Count - 1; i >= 0; i--)
             {
-                tasksToProcess.Push(task);
+                tasksToProcess = new TaskNode(branch.Tasks[i], tasksToProcess);
             }
+            // KS14 end
 
             return true;
         }
@@ -218,14 +240,14 @@ public sealed class HTNPlanJob : Job<HTNPlan>
     /// </summary>
     private void RestoreTolastDecomposedTask(
         Stack<DecompositionState> decompHistory,
-        Stack<HTNTask> tasksToProcess,
+        ref TaskNode? tasksToProcess, // KS14: Stack -> linked list
         List<Dictionary<string, object>?> appliedStates,
         List<HTNPrimitiveTask> finalPlan,
         ref int primitiveCount,
         ref NPCBlackboard blackboard,
         ref int mtrIndex)
     {
-        tasksToProcess.Clear();
+        tasksToProcess = null; // KS14: linked list
 
         // No plan found so this will just break normally.
         if (!decompHistory.TryPop(out var lastDecomp))
@@ -244,15 +266,20 @@ public sealed class HTNPlanJob : Job<HTNPlan>
         primitiveCount = lastDecomp.PrimitiveCount;
         blackboard = lastDecomp.Blackboard;
 
-        // KS14 start: everything that came after the compound still has to run. ToArray lists a stack top first.
-        for (var i = lastDecomp.RemainingTasks.Length - 1; i >= 0; i--)
-        {
-            tasksToProcess.Push(lastDecomp.RemainingTasks[i]);
-        }
-        // KS14 end
-
-        tasksToProcess.Push(lastDecomp.CompoundTask);
+        // KS14: everything that came after the compound still has to run, after the compound itself
+        tasksToProcess = new TaskNode(lastDecomp.CompoundTask, lastDecomp.RemainingTasks);
     }
+
+    // KS14 start
+    /// <summary>
+    /// The tasks still to process, next first. Never changed once made, so its head is a snapshot of all of them.
+    /// </summary>
+    private sealed class TaskNode(HTNTask task, TaskNode? next)
+    {
+        public readonly HTNTask Task = task;
+        public readonly TaskNode? Next = next;
+    }
+    // KS14 end
 
     /// <summary>
     /// Stores the state of an HTN Plan while planning it. This is so we can rollback if a particular branch is unsuitable.
@@ -278,7 +305,7 @@ public sealed class HTNPlanJob : Job<HTNPlan>
         /// <summary>
         /// What was left to process after the compound task, next first.
         /// </summary>
-        public HTNTask[] RemainingTasks = default!;
+        public TaskNode? RemainingTasks;
         // KS14 end
 
         // This may not be necessary for planning but may be useful for debugging so I didn't remove it.

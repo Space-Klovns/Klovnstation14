@@ -86,13 +86,8 @@ public sealed partial class KsWeldedPartsSystem : EntitySystem
         if (!_projectileQuery.TryComp(projectileUid, out var projectileComponent))
             return false;
 
-        foreach (var shooterUid in new[] { projectileComponent.Shooter, projectileComponent.Weapon })
-        {
-            if (shooterUid is { } uid && IsFriendlyWhole(uid, rootUid))
-                return true;
-        }
-
-        return false;
+        return projectileComponent.Shooter is { } shooterUid && IsFriendlyWhole(shooterUid, rootUid) ||
+               projectileComponent.Weapon is { } weaponUid && IsFriendlyWhole(weaponUid, rootUid);
     }
 
     /// <summary>

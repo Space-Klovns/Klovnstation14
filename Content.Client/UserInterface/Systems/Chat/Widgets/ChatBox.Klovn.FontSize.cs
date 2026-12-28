@@ -54,10 +54,11 @@ public partial class ChatBox
 
     /// <summary>
     ///     One line of the output. On tgui it is at the configured size, the sizes the server wrote scaled along with it.
+    ///         A line whose markup is broken shows it as plain text: throwing would take every line after it along.
     /// </summary>
     private FormattedMessage KsBuildLine(string markup, Color color)
     {
-        var line = FormattedMessage.FromMarkupOrThrow(markup);
+        var line = FormattedMessage.FromMarkupPermissive(markup);
         var formatted = new FormattedMessage(line.Count + 4);
         formatted.PushColor(color);
 

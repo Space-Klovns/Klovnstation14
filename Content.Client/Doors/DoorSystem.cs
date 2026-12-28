@@ -174,6 +174,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.OpenKey))
                     return;
 
+                _animationSystem.Stop(entity, null, DoorComponent.CloseKey); // KS14: a door turning round halfway played both at once
                 _animationSystem.Play(entity, (Animation)entity.Comp.OpeningAnimation, DoorComponent.OpenKey);
 
                 return;
@@ -184,6 +185,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
                 if (_animationSystem.HasRunningAnimation(entity, DoorComponent.CloseKey))
                     return;
 
+                _animationSystem.Stop(entity, null, DoorComponent.OpenKey); // KS14: a door turning round halfway played both at once
                 _animationSystem.Play(entity, (Animation)entity.Comp.ClosingAnimation, DoorComponent.CloseKey);
 
                 return;

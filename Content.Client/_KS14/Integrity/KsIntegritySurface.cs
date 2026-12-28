@@ -162,7 +162,7 @@ internal interface IKsIntegritySurface
 /// </summary>
 internal sealed partial class KsIntegritySurface : IKsIntegritySurface
 {
-    private const string DiskProviderTypeName = "Robust.Shared.ContentPack.WritableDirProvider";
+    internal const string DiskProviderTypeName = "Robust.Shared.ContentPack.WritableDirProvider";
 
     [Dependency] private IReflectionManager _reflectionManager = default!;
     [Dependency] private IModLoader _modLoader = default!;

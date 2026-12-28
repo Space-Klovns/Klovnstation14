@@ -20,7 +20,6 @@ namespace Content.Server._KS14.NPC.Callsigns;
 public sealed partial class NpcCallsignSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private MetaDataSystem _metaDataSystem = default!;
     [Dependency] private SharedIdCardSystem _idCardSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
@@ -28,6 +27,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
     [Dependency] private NpcVoiceSystem _npcVoiceSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
+    [Dependency] private EntityQuery<NpcCalledOutDownComponent> _calledOutQuery = default!;
     [Dependency] private EntityQuery<NpcCallsignComponent> _callsignQuery = default!;
     [Dependency] private EntityQuery<NpcSquadComponent> _squadQuery = default!;
 
@@ -50,11 +50,6 @@ public sealed partial class NpcCallsignSystem : EntitySystem
     ///     Callouts to come: who says it, and the line, worked out as it went down: a gibbed one is gone by then.
     /// </summary>
     private readonly List<(EntityUid SpeakerUid, LocId? Line, TimeSpan At)> _pending = new();
-
-    /// <summary>
-    ///     Those called out down, until they are alive again.
-    /// </summary>
-    private readonly HashSet<EntityUid> _calledOut = new();
 
     /// <summary>
     ///     How often the gear of those whose ID card is still to be named is looked through for one.
@@ -91,7 +86,6 @@ public sealed partial class NpcCallsignSystem : EntitySystem
     private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
     {
         _pending.Clear();
-        _calledOut.Clear();
         _unnamedCards.Clear();
         _forget.Clear();
         _nextForget = TimeSpan.Zero;
@@ -106,7 +100,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
 
         if (!_callsignQuery.TryComp(uid, out var callsignComponent) ||
             callsignComponent.Index is not { } index ||
-            !_prototypeManager.TryIndex(callsignComponent.Set, out var set) ||
+            !ProtoMan.TryIndex(callsignComponent.Set, out var set) ||
             index >= set.Callsigns.Count)
             return false;
 
@@ -116,7 +110,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
 
     private void OnMapInit(Entity<NpcCallsignComponent> entity, ref MapInitEvent args)
     {
-        if (!_prototypeManager.TryIndex(entity.Comp.Set, out var set))
+        if (!ProtoMan.TryIndex(entity.Comp.Set, out var set))
             return;
 
         var mapId = Transform(entity).MapID;
@@ -152,7 +146,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
 
     private void OnMemberDowned(ref NpcSquadMemberDownedEvent args)
     {
-        if (_calledOut.Contains(args.MemberUid) || !_squadQuery.TryComp(args.SquadUid, out var squadComponent))
+        if (_calledOutQuery.HasComp(args.MemberUid) || !_squadQuery.TryComp(args.SquadUid, out var squadComponent))
             return;
 
         var downedCoordinates = _transformSystem.GetMapCoordinates(args.MemberUid);
@@ -181,7 +175,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
         if (speakerUid is not { } chosenUid)
             return;
 
-        _calledOut.Add(args.MemberUid);
+        EnsureComp<NpcCalledOutDownComponent>(args.MemberUid);
         LocId? line = TryGetCallsign(args.MemberUid, out var callsign) ? (LocId?) callsign.DownLine : null;
         _pending.Add((chosenUid, line, _gameTiming.CurTime + CalloutDelay));
     }
@@ -198,7 +192,7 @@ public sealed partial class NpcCallsignSystem : EntitySystem
             NameIdCards(now);
         }
 
-        if (_pending.Count == 0 && _calledOut.Count == 0)
+        if (_pending.Count == 0 && Count<NpcCalledOutDownComponent>() == 0)
             return;
 
         for (var i = _pending.Count - 1; i >= 0; i--)
@@ -227,18 +221,19 @@ public sealed partial class NpcCallsignSystem : EntitySystem
             return;
 
         _nextForget = now + ForgetInterval;
-        _forget.Clear();
 
-        // Back on its feet, it can go down again; gone, there is nothing to remember.
-        foreach (var downedUid in _calledOut)
+        // Back on its feet, it can go down again.
+        _forget.Clear();
+        var calledOutQuery = AllEntityQuery<NpcCalledOutDownComponent>();
+        while (calledOutQuery.MoveNext(out var downedUid, out _))
         {
-            if (TerminatingOrDeleted(downedUid) || _mobStateSystem.IsAlive(downedUid))
+            if (_mobStateSystem.IsAlive(downedUid))
                 _forget.Add(downedUid);
         }
 
         foreach (var downedUid in _forget)
         {
-            _calledOut.Remove(downedUid);
+            RemComp<NpcCalledOutDownComponent>(downedUid);
         }
     }
 

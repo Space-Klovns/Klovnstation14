@@ -17,6 +17,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
@@ -56,11 +57,12 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
     public override void Initialize()
     {
         base.Initialize();
-        SubscribeLocalEvent<ProjectileComponent, ProjectileHitEvent>(OnHit);
+        // Through the physics body every projectile has: the game itself takes the hit on ProjectileComponent, and only one may.
+        SubscribeLocalEvent<PhysicsComponent, ProjectileHitEvent>(OnHit);
         SubscribeLocalEvent<GunShotEvent>(OnShot);
     }
 
-    private void OnHit(Entity<ProjectileComponent> entity, ref ProjectileHitEvent args)
+    private void OnHit(Entity<PhysicsComponent> entity, ref ProjectileHitEvent args)
     {
         Hits.Add((args.Target, args.Shooter));
 

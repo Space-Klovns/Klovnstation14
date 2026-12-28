@@ -78,4 +78,21 @@ public sealed partial class AnomalyGasConsumerComponent : Component
     [AutoNetworkedField]
     public float PulsePowerMultiplier = 1f;
     #endregion
+
+    #region Server bookkeeping
+    /// <summary>
+    /// Seconds since the atmosphere was last checked.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public float Accumulator;
+
+    /// <summary>
+    /// The scaling factors last networked, or -1 for none.
+    /// </summary>
+    [ViewVariables(VVAccess.ReadOnly)]
+    public float LastSentPrimaryScaling = -1f;
+
+    [ViewVariables(VVAccess.ReadOnly)]
+    public float LastSentSecondaryScaling = -1f;
+    #endregion
 }

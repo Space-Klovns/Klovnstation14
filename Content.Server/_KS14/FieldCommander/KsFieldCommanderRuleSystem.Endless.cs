@@ -98,6 +98,8 @@ public sealed partial class KsFieldCommanderRuleSystem
         _scenarioSystem.SetObjectivePending(component.Faction, pending: true);
 
         component.Endless = true;
+        // Settled: a vote still running, and whatever comes of it, has nothing left to decide.
+        component.EndlessVoteRunning = false;
         component.EndlessWavesSent = 0;
         component.CarriedBudget = 0f;
         SetNextWave(component, GetCommanderTime(component) + component.EndlessFirstWaveDelay);

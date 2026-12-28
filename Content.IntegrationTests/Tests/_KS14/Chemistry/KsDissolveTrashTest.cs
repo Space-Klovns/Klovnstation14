@@ -266,4 +266,23 @@ public sealed class KsDissolveTrashTest : GameTest
             Assert.That(reagent.ReactiveEffects, Does.ContainKey(_stainGroup), "the other fork partial was lost");
         });
     }
+
+    /// <summary>
+    ///     Two splashes can reach a tile in one tick, and trash is dissolved once.
+    /// </summary>
+    [Test]
+    public async Task TrashIsPaidForOnce()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.SpawnEntity(_trash, testMap.GridCoords);
+            var tile = SEntMan.System<SharedMapSystem>().GetTileRef(testMap.Grid, testMap.GridCoords);
+            var reaction = new KsDissolveTrashTileReaction();
+            var reagent = SProtoMan.Index(SpaceCleaner);
+
+            Assert.That(reaction.TileReact(tile, reagent, reaction.DissolveCost, SEntMan, null), Is.EqualTo(reaction.DissolveCost), "it should be dissolved");
+            Assert.That(reaction.TileReact(tile, reagent, reaction.DissolveCost, SEntMan, null), Is.EqualTo(FixedPoint2.Zero), "and not paid for again");
+        });
+    }
 }

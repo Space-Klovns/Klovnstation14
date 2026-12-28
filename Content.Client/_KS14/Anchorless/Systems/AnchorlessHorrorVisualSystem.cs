@@ -10,7 +10,7 @@ public sealed partial class AnchorlessHorrorVisualSystem : EntitySystem
 {
     [Dependency] private SpriteSystem _sprite = default!;
 
-    private readonly Dictionary<EntityUid, List<bool>> _hiddenLayers = new();
+    [Dependency] private EntityQuery<AnchorlessHorrorHiddenLayersComponent> _hiddenLayersQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnVisualStartup(Entity<AnchorlessHorrorVisualComponent> ent, ref ComponentStartup args)
@@ -44,8 +44,9 @@ public sealed partial class AnchorlessHorrorVisualSystem : EntitySystem
             _sprite.LayerMapTryGet((ent, sprite), HorrorVisualLayer.Key, out _, false))
             return;
 
-        _hiddenLayers[ent.Owner] = sprite.AllLayers.Select(layer => layer.Visible).ToList();
-        for (var i = 0; i < _hiddenLayers[ent.Owner].Count; i++)
+        var hiddenComponent = EnsureComp<AnchorlessHorrorHiddenLayersComponent>(ent);
+        hiddenComponent.Visible = sprite.AllLayers.Select(layer => layer.Visible).ToList();
+        for (var i = 0; i < hiddenComponent.Visible.Count; i++)
             _sprite.LayerSetVisible((ent, sprite), i, false);
 
         var layer = _sprite.AddLayer((ent, sprite),
@@ -62,9 +63,15 @@ public sealed partial class AnchorlessHorrorVisualSystem : EntitySystem
         if (_sprite.LayerMapTryGet((ent, sprite), HorrorVisualLayer.Key, out var layer, false))
             _sprite.RemoveLayer((ent, sprite), layer);
 
-        if (_hiddenLayers.Remove(ent.Owner, out var visibleLayers))
-            for (var i = 0; i < visibleLayers.Count; i++)
-                _sprite.LayerSetVisible((ent, sprite), i, visibleLayers[i]);
+        if (!_hiddenLayersQuery.TryComp(ent, out var hiddenComponent))
+            return;
+
+        for (var i = 0; i < hiddenComponent.Visible.Count; i++)
+            _sprite.LayerSetVisible((ent, sprite), i, hiddenComponent.Visible[i]);
+
+        // An entity being deleted takes it along.
+        if (!Terminating(ent))
+            RemComp(ent, hiddenComponent);
     }
 
     private enum HorrorVisualLayer

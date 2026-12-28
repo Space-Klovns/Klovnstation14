@@ -4,7 +4,6 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.CCVar;
-using Content.Shared.GameTicking;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -235,11 +234,10 @@ public sealed class KsSpacingThrustTest : GameTest
     }
 
     /// <summary>
-    ///     Reservoirs are keyed by uid rather than held on a component, and uids come back around between rounds,
-    ///     so anything still owed at the end of one has to be dropped rather than paid to whatever inherits the uid.
+    ///     What a grid is owed goes with it: nothing is left to be paid once it is gone, as at the end of a round.
     /// </summary>
     [Test]
-    public async Task RoundRestartClearsReservoirs()
+    public async Task DeletingTheGridDropsItsReservoir()
     {
         await SetupGrid(new Vector2i(2, 1), monstermos: false);
 
@@ -250,7 +248,7 @@ public sealed class KsSpacingThrustTest : GameTest
             RunUntilOwed();
             Assert.That(_atmosphereSystem.KsSpacingThrustGridCount, Is.GreaterThan(0));
 
-            SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent());
+            SEntMan.DeleteEntity(_gridUid);
 
             Assert.That(_atmosphereSystem.KsSpacingThrustGridCount, Is.Zero);
         });

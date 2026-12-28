@@ -895,29 +895,32 @@ public sealed class KsTguiSlider : KsTguiDragControl
         var outset = (inradius + PointerSoftness) / inradius;
         var incentre = new Vector2(apex.X, baseY - inradius);
 
-        var corners = new[] { apex, new Vector2(apex.X + halfBase, baseY), new Vector2(apex.X - halfBase, baseY) };
-        var solid = new Vector2[3];
-        var soft = new Vector2[3];
-        for (var i = 0; i < 3; i++)
+        // Not arrays: this runs every frame.
+        Vector2 Corner(int i, float scale)
         {
-            solid[i] = incentre + (corners[i] - incentre) * inset;
-            soft[i] = incentre + (corners[i] - incentre) * outset;
+            var corner = i switch
+            {
+                0 => apex,
+                1 => new Vector2(apex.X + halfBase, baseY),
+                _ => new Vector2(apex.X - halfBase, baseY),
+            };
+            return incentre + (corner - incentre) * scale;
         }
 
         var clear = color.WithAlpha(0f);
         var written = 0;
         for (var i = 0; i < 3; i++)
-            vertices[written++] = new DrawVertexUV2DColor(solid[i], Vector2.Zero, color);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
 
         for (var i = 0; i < 3; i++)
         {
             var next = (i + 1) % 3;
-            vertices[written++] = new DrawVertexUV2DColor(solid[i], Vector2.Zero, color);
-            vertices[written++] = new DrawVertexUV2DColor(soft[i], Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(soft[next], Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(solid[i], Vector2.Zero, color);
-            vertices[written++] = new DrawVertexUV2DColor(soft[next], Vector2.Zero, clear);
-            vertices[written++] = new DrawVertexUV2DColor(solid[next], Vector2.Zero, color);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(i, outset), Vector2.Zero, clear);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(next, outset), Vector2.Zero, clear);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(i, inset), Vector2.Zero, color);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(next, outset), Vector2.Zero, clear);
+            vertices[written++] = new DrawVertexUV2DColor(Corner(next, inset), Vector2.Zero, color);
         }
     }
 

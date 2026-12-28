@@ -91,10 +91,25 @@ public sealed partial class KsRaidPowerSystem : EntitySystem
         _powerGridSystem.SwitchStrips(raidMap.Owner, on, generatorMoves: IsSwitchedOn(generatorUid) != on, raidMap.Comp.RemoteSwitchWindow);
 
         _powerSwitchSystem.SetOn(generatorUid, on);
+        // After the switch, whose own event clears it. A generator already off is cut all the same.
+        raidMap.Comp.CutRemotely = !on;
+
         if (injectorUid is { } injectorToSwitch)
             _powerSwitchSystem.SetOn(injectorToSwitch, true);
 
         return true;
+    }
+
+    /// <summary>
+    ///     Whoever moves the generator's switch next, a player or a remote restore, ends a remote cut.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnPowerSwitched(ref KsPowerSwitchedEvent args)
+    {
+        if (Transform(args.MachineUid).MapUid is { } raidMapUid &&
+            _raidPowerQuery.TryComp(raidMapUid, out var powerComponent) &&
+            powerComponent.Generator == args.MachineUid)
+            powerComponent.CutRemotely = false;
     }
 
     private bool IsSwitchedOn(EntityUid uid)

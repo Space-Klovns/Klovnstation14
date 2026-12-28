@@ -10,8 +10,11 @@ namespace Content.Shared._KS14.BatteryShielding;
 [AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class BtfoingBatteryShieldingComponent : Component
 {
+    /// <summary>
+    ///     When the battery blows. Null once it has.
+    /// </summary>
     [DataField, AutoNetworkedField, AutoPausedField]
-    public TimeSpan BtfoTime;
+    public TimeSpan? BtfoTime;
 
     [DataField, AutoNetworkedField]
     public EntityUid? UserUid = null;

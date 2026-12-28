@@ -491,4 +491,47 @@ public sealed class KsFoamBlanketHeatTest : GameTest
         await server.WaitAssertion(() => Assert.That(BlanketTemperature(testMap, BareTile), Is.LessThan(Atmospherics.T20C - 10f),
             "A blanket in vacuum did not radiate."));
     }
+
+    /// <summary>
+    ///     Foam holds at its boiling point while a hot puddle boils it away, however little of it there is: what boils off
+    ///         leaves with its own heat, not leaving it to the rest.
+    /// </summary>
+    [Test]
+    public async Task TestLittleFoamOverAHotPuddleStaysAtItsBoilingPoint()
+    {
+        var testMap = await CreateBreathableTestMap();
+        var server = Pair.Server;
+        var prototypeComponent = BlanketPrototypeComponent();
+        var blanketSystem = server.EntMan.System<KsFoamBlanketSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            // Enough that some of it is left after the first second of boiling.
+            var foam = prototypeComponent.PuddleBoilRate * 1.25f;
+            for (var laid = 0f; laid < foam;)
+            {
+                var used = blanketSystem.Deploy(BlanketPrototype, TileRef(testMap, CoveredTile), foam - laid, playSound: false, temperature: Atmospherics.T20C);
+                if (used <= 0f)
+                    break;
+
+                laid += used;
+            }
+
+            Spill(testMap, CoveredTile, _probeReagent, 100f, prototypeComponent.BoilingPoint + 1000f);
+        });
+
+        var hottest = 0f;
+        for (var i = 0; i < TicksPerSecond * 3; i++)
+        {
+            await server.WaitRunTicks(1);
+            await server.WaitPost(() =>
+            {
+                if (blanketSystem.TryGetBlanket(testMap.Grid.Owner, CoveredTile, out var blanket))
+                    hottest = MathF.Max(hottest, blanket.Comp.Heat.Temperature);
+            });
+        }
+
+        Assert.That(hottest, Is.GreaterThan(prototypeComponent.BoilingPoint - 1f), "precondition: the puddle brought the foam to its boiling point");
+        Assert.That(hottest, Is.LessThan(prototypeComponent.BoilingPoint + 0.1f), "Foam went past its boiling point.");
+    }
 }

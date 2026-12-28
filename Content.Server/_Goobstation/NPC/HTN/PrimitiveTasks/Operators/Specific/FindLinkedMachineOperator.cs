@@ -55,10 +55,15 @@ public sealed partial class FindLinkedMachineOperator : HTNOperator
         if (path.Result == PathResult.NoPath)
             return (false, null);
 
+        // KS14 start: it may have been deleted, or unlinked, while the path was being found
+        if (!_entManager.TryGetComponent<TransformComponent>(fillbot.LinkedSinkEntity, out var sinkTransformComponent))
+            return (false, null);
+        // KS14 end
+
         return (true, new()
         {
             {TargetKey, fillbot.LinkedSinkEntity},
-            {TargetMoveKey, _entManager.GetComponent<TransformComponent>(fillbot.LinkedSinkEntity.Value).Coordinates},
+            {TargetMoveKey, sinkTransformComponent.Coordinates /* KS14: looked up above */},
             {NPCBlackboard.PathfindKey, path},
         });
     }

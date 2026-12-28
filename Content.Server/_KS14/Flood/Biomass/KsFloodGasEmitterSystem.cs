@@ -50,9 +50,12 @@ public sealed partial class KsFloodGasEmitterSystem : EntitySystem
                 continue;
 
             emission.Next = _gameTiming.CurTime + emission.Interval;
-            if (_atmosphereSystem.GetTileMixture(entity.Owner, excite: true) is { } mixture &&
-                !(mixture.Pressure >= entity.Comp.MaxPressure))
-                mixture.AdjustMoles(emission.Gas, emission.Moles);
+            if (_atmosphereSystem.GetTileMixture(entity.Owner) is not { } mixture || mixture.Pressure >= entity.Comp.MaxPressure)
+                continue;
+
+            // Only a tile that is given gas has to be simulated again.
+            _atmosphereSystem.GetTileMixture(entity.Owner, excite: true);
+            mixture.AdjustMoles(emission.Gas, emission.Moles);
         }
     }
 }

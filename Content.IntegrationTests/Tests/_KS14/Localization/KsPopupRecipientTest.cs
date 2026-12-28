@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable RA0002 // the test sets component state by hand
 using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;

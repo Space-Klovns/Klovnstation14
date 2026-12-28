@@ -15,9 +15,11 @@ public sealed class LathePrintCall : DeviceCall
 
     protected override void GetCall(EntityUid entity, PacketSystem packetSystem, EntityManager entityMan, IPrototypeManager protoMan, PacketExecutorComponent executor)
     {
-        for (var i = 0; i < Recipes.Length; i++)
+        for (var i = 0; i < Recipes.Length && i < Amount.Length; i++)
         {
-            var recipe = protoMan.Index<LatheRecipePrototype>(Recipes[i]);
+            // The names come from a player's script. One that is wrong doesn't keep the others from printing.
+            if (!protoMan.TryIndex<LatheRecipePrototype>(Recipes[i], out var recipe))
+                continue;
 
             packetSystem.LatheSystem.TryAddToQueue(entity, recipe, Amount[i]);
         }

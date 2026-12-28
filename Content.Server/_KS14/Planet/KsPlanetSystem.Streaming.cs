@@ -1,7 +1,9 @@
 using System.Numerics;
+using Content.Server._KS14.Planet.Generation;
 using Content.Server.Decals;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Procedural;
+using Content.Server._KS14.Planet.Seams;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Planet;
 using Content.Shared.Damage.Components;
@@ -30,12 +32,16 @@ public sealed partial class KsPlanetSystem
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private DecalSystem _decals = default!;
     [Dependency] private DungeonSystem _dungeons = default!;
+    [Dependency] private KsPlanetMirrorEyeSystem _mirrorEyes = default!;
+    [Dependency] private KsPlanetSeamSystem _seams = default!;
+    [Dependency] private KsPlanetStraySystem _strays = default!;
     [Dependency] private TagSystem _tags = default!;
     [Dependency] private TileSystem _tile = default!;
 
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
     [Dependency] private EntityQuery<GhostComponent> _ghostQuery = default!;
     [Dependency] private EntityQuery<KsPlanetDataComponent> _dataQuery = default!;
+    [Dependency] private EntityQuery<KsPlanetMirrorEyeComponent> _mirrorQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     private static readonly ProtoId<TagPrototype> AllowBiomeLoadingTag = "AllowBiomeLoading";
@@ -88,10 +94,17 @@ public sealed partial class KsPlanetSystem
 
     private void InitializeStreaming()
     {
-        Subs.CVar(_config, CVars.NetMaxUpdateRange, range => _loadRange = MathF.Ceiling(range / ChunkSize) * ChunkSize, true);
+        Subs.CVar(_config, CVars.NetMaxUpdateRange, range => _loadRange = GetLoadRange(range), true);
         Subs.CVar(_config, KsCCVars.PlanetStreamBudget, budget => _budget = budget, true);
         Subs.CVar(_config, KsCCVars.PlanetUnloadDelay, delay => _unloadDelay = TimeSpan.FromSeconds(delay), true);
     }
+
+    /// <summary>
+    ///     How far around a loader terrain is streamed in, for the range players are sent things in: whole chunks of it.
+    /// </summary>
+    public static float GetLoadRange(float netRange) => MathF.Ceiling(netRange / ChunkSize) * ChunkSize;
+
+    public bool IsStreamedIn(Entity<KsPlanetDataComponent> planet, Vector2i chunk) => planet.Comp.Loaded.ContainsKey(chunk);
 
     private void UpdateStreaming()
     {
@@ -107,7 +120,7 @@ public sealed partial class KsPlanetSystem
             chunks.Clear();
         }
 
-        UpdateMirrorEyes();
+        _mirrorEyes.UpdateMirrorEyes();
         GatherLoaders();
 
         if (_active.Count == 0)
@@ -122,7 +135,11 @@ public sealed partial class KsPlanetSystem
         _stopwatch.Restart();
         LoadWanted();
         StartRuins();
-        WrapStrays();
+
+        foreach (var planet in _active)
+        {
+            _strays.WrapStrays(planet);
+        }
     }
 
     #region Loaders
@@ -153,6 +170,18 @@ public sealed partial class KsPlanetSystem
                 AddArea(uid, data.Terrain, new Box2(pin.BottomLeft, pin.TopRight), pin.Center, 0f);
             }
         }
+    }
+
+    /// <summary>
+    ///     Whether something a player sees through streams terrain in: not a plain ghost, nor the eyes across the seam
+    ///         that one is given.
+    /// </summary>
+    public bool MayLoad(EntityUid uid)
+    {
+        if (_mirrorQuery.TryComp(uid, out var mirrorComponent))
+            return mirrorComponent.LoadsTerrain;
+
+        return !_ghostQuery.HasComp(uid) || _tags.HasTag(uid, AllowBiomeLoadingTag);
     }
 
     private void AddLoader(EntityUid uid)
@@ -342,7 +371,7 @@ public sealed partial class KsPlanetSystem
         var origin = chunk * ChunkSize;
 
         // Tiles. One random per chunk picks the variants, so a chunk always comes back the same.
-        var variants = new System.Random((int) KsPlanetRegionGenerator.Hash(data.Seed, 9001, chunk.X, chunk.Y));
+        var variants = new System.Random((int) KsPlanetSurface.Hash(data.Seed, 9001, chunk.X, chunk.Y));
         _tiles.Clear();
 
         for (var y = 0; y < ChunkSize; y++)
@@ -366,7 +395,7 @@ public sealed partial class KsPlanetSystem
         _map.SetTiles(planet, grid, _tiles);
         _tiles.Clear();
 
-        OnWrapChunkLoaded((planet, data, grid), layout, chunk);
+        _seams.OnChunkLoaded((planet, data, grid), layout, chunk);
         Stats.ChunksLoaded++;
         return true;
     }
@@ -499,7 +528,7 @@ public sealed partial class KsPlanetSystem
         if (data.DecalNoise.Count == 0)
             return;
 
-        var proto = _proto.Index(data.Prototype);
+        var proto = ProtoMan.Index(data.Prototype);
         var tileId = _tileDefinitions[layout.TilePalette[tileValue]].ID;
         var x = indices.X - layout.Origin.X;
         var y = indices.Y - layout.Origin.Y;
@@ -529,7 +558,7 @@ public sealed partial class KsPlanetSystem
                     if (noise.SampleRaw(x + offset.X, y + offset.Y) * sign < layer.Threshold)
                         continue;
 
-                    var pick = (int) (KsPlanetRegionGenerator.Hash(data.Seed, (i << 16) | (dx << 8) | dy, indices.X, indices.Y) % (uint) layer.Decals.Count);
+                    var pick = (int) (KsPlanetSurface.Hash(data.Seed, (i << 16) | (dx << 8) | dy, indices.X, indices.Y) % (uint) layer.Decals.Count);
 
                     if (!_decals.TryAddDecal(layer.Decals[pick], new EntityCoordinates(planet, indices + offset), out var decal))
                         continue;
@@ -688,7 +717,7 @@ public sealed partial class KsPlanetSystem
         if (modified.Count > 0)
             data.Modified[chunk] = modified;
 
-        OnWrapChunkUnloaded((uid, data), layout, chunk);
+        _seams.OnChunkUnloaded((uid, data), layout, chunk);
         Stats.ChunksUnloaded++;
     }
 
@@ -757,7 +786,7 @@ public sealed partial class KsPlanetSystem
                     continue;
 
                 data.StartedRuins.Add(ruin.Id);
-                var config = _proto.Index(_proto.Index(ruin.Ruin).Dungeon);
+                var config = ProtoMan.Index(ProtoMan.Index(ruin.Ruin).Dungeon);
                 data.BuildingRuins[ruin.Id] = _dungeons.GenerateDungeonAsync(config, planet, grid, ruin.Centre, ruin.Seed);
             }
         }

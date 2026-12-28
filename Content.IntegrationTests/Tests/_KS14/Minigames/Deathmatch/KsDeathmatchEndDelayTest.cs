@@ -88,6 +88,29 @@ public sealed class KsDeathmatchEndDelayTest : KsDeathmatchTestBase
         });
     }
 
+    /// <summary>
+    ///     A winner moved off the arena, by an admin say, leaves no invulnerable body behind when the lobby closes.
+    /// </summary>
+    [Test]
+    public async Task AWinnerMovedOffTheArenaLeavesNoBodyBehind()
+    {
+        var map = await Pair.CreateTestMap();
+        var fighters = await Fighters(2, map);
+        var match = await FirstWins(fighters);
+        var winnerClone = CloneOf(fighters[0]);
+
+        await Server.WaitPost(() => SEntMan.System<SharedTransformSystem>().SetCoordinates(winnerClone, map.GridCoords));
+        await Server.WaitAssertion(() => AssertStillCelebrating(fighters[0], winnerClone, match, "after being moved"));
+
+        await RunSeconds(Server.ProtoMan.Index(DeathmatchType).EndDelay.TotalSeconds + 1);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Lobbies.GetLobbies(), Is.Empty, "the lobby is closed");
+            AssertGhostRestored(fighters[0], "after the lobby closed");
+            Assert.That(SEntMan.Deleted(winnerClone), "the winner's body was left on the other map");
+        });
+    }
+
     [Test]
     public async Task MatchesBackToBackEachKeepTheWinnerThroughTheEndDelay()
     {

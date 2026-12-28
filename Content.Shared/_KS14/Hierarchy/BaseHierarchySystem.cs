@@ -207,6 +207,9 @@ public abstract partial class BaseHierarchySystem<THierarchyComp, TElementComp> 
             !TerminatingOrDeleted(hierarchyUid))
         {
             RemoveElementFromHierarchy((hierarchyUid, hierarchyComponent), elementEntity);
+
+            // It has left: being detached from its container, later in the deletion, is not leaving again.
+            elementEntity.Comp.HierarchyUid = null;
         }
     }
 

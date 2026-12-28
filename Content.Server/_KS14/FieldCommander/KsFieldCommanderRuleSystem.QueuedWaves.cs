@@ -48,7 +48,7 @@ public sealed partial class KsFieldCommanderRuleSystem
         if (purchases.Count == 0 || purchases.Count > MaxQueuedWaveEntries || component.QueuedWaves.Count >= MaxQueuedWaves)
             return false;
 
-        var wave = new KsFieldCommanderQueuedWave();
+        var wave = new KsFieldCommanderQueuedWave { Id = component.NextQueuedWaveId++ };
         foreach (var (assetIndex, count) in purchases)
         {
             if (!IsUsableAsset(component, assetIndex))
@@ -96,15 +96,21 @@ public sealed partial class KsFieldCommanderRuleSystem
     }
 
     /// <summary>
-    ///     Takes a queued wave out of the queue. For admins. False for an index with no wave.
+    ///     Takes a queued wave out of the queue. For admins. False if there is none of that
+    ///         <see cref="KsFieldCommanderQueuedWave.Id"/> waiting, as when it has been sent since.
     /// </summary>
-    public bool TryRemoveQueuedWave(Entity<KsFieldCommanderRuleComponent> rule, int index)
+    public bool TryRemoveQueuedWave(Entity<KsFieldCommanderRuleComponent> rule, int id)
     {
-        if (index < 0 || index >= rule.Comp.QueuedWaves.Count)
-            return false;
+        return rule.Comp.QueuedWaves.RemoveAll(wave => wave.Id == id) > 0;
+    }
 
-        rule.Comp.QueuedWaves.RemoveAt(index);
-        return true;
+    /// <summary>
+    ///     Gives the waves of the rule's own YAML their ids.
+    /// </summary>
+    private static void NumberQueuedWaves(KsFieldCommanderRuleComponent component)
+    {
+        foreach (var wave in component.QueuedWaves)
+            wave.Id = component.NextQueuedWaveId++;
     }
 
     /// <summary>

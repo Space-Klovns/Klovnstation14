@@ -24,7 +24,7 @@ public sealed partial class PuddleSystem
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private KsFoamBlanketSystem _foamBlanketSystem = default!;
     [Dependency] private KsFluidDissipationSystem _fluidDissipationSystem = default!;
-    [Dependency] private Content.Server._KS14.Fluidmos.Ice.KsIceSheetSystem _iceSheetSystem = default!;
+    [Dependency] private Content.Server._KS14.Fluidmos.Ice.KsIceSheetHeatSystem _iceSheetHeatSystem = default!;
 
     private static readonly TimeSpan AirHeatExchangeInterval = TimeSpan.FromSeconds(1d);
 
@@ -98,7 +98,7 @@ public sealed partial class PuddleSystem
         _pendingDissipations.Clear();
 
         // Ice sheets in the same pass, with the same conductance and coverage, now that the puddles are done.
-        _iceSheetSystem.UpdateHeatExchange(deltaTime, AirHeatExchangeConductance, AirHeatExchangeReferenceVolume);
+        _iceSheetHeatSystem.UpdateHeatExchange(deltaTime, AirHeatExchangeConductance, AirHeatExchangeReferenceVolume);
     }
 
     private void ExchangeHeatWithAir(

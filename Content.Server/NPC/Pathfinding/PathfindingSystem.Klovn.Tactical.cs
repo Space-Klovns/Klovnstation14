@@ -46,7 +46,12 @@ public sealed partial class PathfindingSystem
             (layer, mask) = _physics.GetHardCollision(entity, fixtures);
         }
 
-        var request = WithAvoidedDangers(new TacticalPathRequest(reference, maxRange, maxCandidates, flags, layer, mask, cancelToken), entity);
+        // Not past a door it cannot get through, as its path would not go: offered a spot there, it would find no way to
+        //      it, or a far longer one, and pick the same spot again.
+        var request = WithAvoidedDangers(new TacticalPathRequest(reference, maxRange, maxCandidates, flags, layer, mask, cancelToken)
+        {
+            AvoidedTiles = GetAvoidedTiles(entity),
+        }, entity);
         RentTacticalSearchState(request);
         _pathRequests.Add(request);
 

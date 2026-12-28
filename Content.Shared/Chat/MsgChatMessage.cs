@@ -44,6 +44,10 @@ namespace Content.Shared.Chat
         // Note: adding a serialized field to ChatMessage is a version-breaking change that invalidates
         // replays recorded on the pre-change build (NetSerializer is positional). Fine for lockstep SS14.
         public int? MessageId;
+
+        // The wrapped line as it was before this client put its highlights in, if it did: a translation is swapped into that.
+        [NonSerialized]
+        public string? KsWrappedTemplate;
         // KS14 End
 
         [NonSerialized]

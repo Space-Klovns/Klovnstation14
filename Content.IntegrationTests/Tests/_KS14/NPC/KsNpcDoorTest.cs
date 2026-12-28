@@ -405,10 +405,12 @@ public sealed class KsNpcDoorTest : GameTest
 
     /// <summary>
     ///     Live: an NPC walking through a door whose access was taken from it - while it still shows the old access - is
-    ///         refused, and knows the door for a no-go from then on.
+    ///         refused, and knows the door for a no-go from then on. So is one going no further than the doorway itself, which
+    ///         used to press against the door for good without ever trying it.
     /// </summary>
-    [Test]
-    public async Task TestWalkingIntoAFoolingDoorMarksIt()
+    [TestCase(4.5f)]
+    [TestCase(2.5f)]
+    public async Task TestWalkingIntoAFoolingDoorMarksIt(float goalX)
     {
         var (entManager, gridUid) = await SetUpGrid();
         var doorSystem = entManager.System<NpcDoorSystem>();
@@ -438,7 +440,7 @@ public sealed class KsNpcDoorTest : GameTest
 
             var htnComponent = entManager.GetComponent<HTNComponent>(walkerUid);
             htnComponent.Blackboard.SetValue(NPCBlackboard.NavInteract, true);
-            entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(4.5f, 0.5f)));
+            entManager.System<NPCSteeringSystem>().Register(walkerUid, new EntityCoordinates(gridUid, new Vector2(goalX, 0.5f)));
             entManager.System<NPCSystem>().WakeNPC(walkerUid, htnComponent);
         });
 

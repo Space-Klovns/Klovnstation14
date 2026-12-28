@@ -92,6 +92,9 @@ public sealed partial class KsMobThrowSystem : EntitySystem
             return false;
         }
 
+        var beforeThrownEvent = new KsBeforeMobThrownEvent();
+        RaiseLocalEvent(mob, ref beforeThrownEvent);
+
         // Whoever holds them loses them: a pull's joint would yank them back mid-flight.
         if (_pullableQuery.TryComp(mob, out var pullableComponent) && pullableComponent.BeingPulled)
             _pullingSystem.TryStopPull(mob, pullableComponent);

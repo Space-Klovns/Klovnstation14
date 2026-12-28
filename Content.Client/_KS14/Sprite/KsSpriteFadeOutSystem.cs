@@ -23,10 +23,10 @@ public sealed partial class KsSpriteFadeOutSystem : EntitySystem
 
         while (eqe.MoveNext(out var uid, out var fadeComponent, out var spriteComponent))
         {
-            if (fadeComponent.FadeStartTime == TimeSpan.MaxValue)
+            if (fadeComponent.FadeStartTime is not { } fadeStartTime)
                 continue;
 
-            var elapsed = curTime - fadeComponent.FadeStartTime;
+            var elapsed = curTime - fadeStartTime;
             if (elapsed < TimeSpan.Zero)
                 continue;
 

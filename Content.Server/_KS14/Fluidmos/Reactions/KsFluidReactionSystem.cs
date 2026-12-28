@@ -144,7 +144,7 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
     public void RemoveUnits(GasMixture mixture, KsFluidMixture fluid, ProtoId<ReagentPrototype> reagent, float units)
     {
         if (units > 0f && _propertiesSystem.TryGetProperties(reagent, out var properties))
-            Consume(mixture, fluid, properties, KsFluidReactionPhase.Any, units);
+            KsFluidReactionPhases.Consume(mixture, fluid, properties, KsFluidReactionPhase.Any, units);
     }
 
     /// <summary>
@@ -221,6 +221,46 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
     private bool Step(GasMixture mixture, KsFluidMixture fluid, KsFluidReactionPrototype reaction, float deltaTime)
     {
         var temperature = mixture.Temperature;
+        if (!MeetsConditions(mixture, fluid, reaction, temperature) ||
+            !TryPlanExtent(mixture, fluid, reaction, temperature, out var plan))
+            return false;
+
+        var rateConstant = reaction.Rate;
+        if (reaction.ActivationTemperature != 0f)
+        {
+            var exponent = reaction.ActivationTemperature * (1f / reaction.ReferenceTemperature - 1f / temperature);
+            rateConstant *= MathF.Exp(Math.Clamp(exponent, -50f, 20f));
+        }
+
+        var stepExtent = plan.Limit * (1f - MathF.Exp(-rateConstant * deltaTime));
+        var extent = MathF.Min(stepExtent + fluid.DeferredExtent(reaction), plan.Limit);
+
+        // The temperature moves by both the reaction's heat and what it does to the mixture's heat capacity.
+        var temperatureDrive = MathF.Abs(plan.EnergyPerExtent + plan.HeatCapacityPerExtent * temperature) + MaxReactionDeltaT * MathF.Abs(plan.HeatCapacityPerExtent);
+        var heatCapacity = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
+        if (temperatureDrive > 0f && heatCapacity > 0f)
+            extent = MathF.Min(extent, heatCapacity * MaxReactionDeltaT / temperatureDrive);
+
+        if (float.IsNaN(extent))
+            return false;
+
+        // Too little to leave a product that a table would keep: wait until there's enough, rather than lose it.
+        if (extent < plan.LeastExtent)
+        {
+            fluid.SetDeferredExtent(reaction, extent);
+            return stepExtent > MinExtent;
+        }
+
+        fluid.SetDeferredExtent(reaction, 0f);
+        ApplyExtent(mixture, fluid, reaction, plan, extent, energy: heatCapacity * temperature - plan.EnergyPerExtent * extent, temperature);
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether the mixture's temperature, catalyst and pressures let the reaction run.
+    /// </summary>
+    private bool MeetsConditions(GasMixture mixture, KsFluidMixture fluid, KsFluidReactionPrototype reaction, float temperature)
+    {
         if (temperature < reaction.MinTemp || temperature > reaction.MaxTemp)
             return false;
 
@@ -233,8 +273,18 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
                 return false;
         }
 
-        // How many units of reaction the limiting reactant allows, and the energy one unit of reaction takes, phase
-        //     changes included.
+        return true;
+    }
+
+    /// <summary>
+    ///     How many units of reaction the limiting reactant allows, the energy and heat capacity one unit of reaction
+    ///         moves, phase changes included, and the fewest worth making.
+    /// </summary>
+    /// <returns>False if a reactant is missing, or a reagent has no properties.</returns>
+    private bool TryPlanExtent(GasMixture mixture, KsFluidMixture fluid, KsFluidReactionPrototype reaction, float temperature,
+        out ExtentPlan plan)
+    {
+        plan = default;
         var limit = float.PositiveInfinity;
         var energyPerExtent = reaction.Enthalpy;
         var heatCapacityPerExtent = 0f;
@@ -245,7 +295,7 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
             if (!_propertiesSystem.TryGetProperties(reagent, out var properties))
                 return false;
 
-            var available = Available(mixture, fluid, properties, reactant.Phase);
+            var available = KsFluidReactionPhases.Available(mixture, fluid, properties, reactant.Phase);
             if (available.Total <= 0f)
                 return false;
 
@@ -260,182 +310,39 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
             if (!_propertiesSystem.TryGetProperties(reagent, out var properties))
                 return false;
 
-            var phase = ProductPhase(properties, product.Phase, temperature, pressure);
-            energyPerExtent += product.Amount * EnergyOffset(properties, phase);
-            heatCapacityPerExtent += product.Amount * HeatCapacity(properties, phase);
-            leastExtent = MathF.Max(leastExtent, LeastExtentToKeep(fluid, properties, phase) / product.Amount);
+            var phase = KsFluidReactionPhases.ProductPhase(properties, product.Phase, temperature, pressure);
+            energyPerExtent += product.Amount * KsFluidReactionPhases.EnergyOffset(properties, phase);
+            heatCapacityPerExtent += product.Amount * KsFluidReactionPhases.HeatCapacity(properties, phase);
+            leastExtent = MathF.Max(leastExtent, KsFluidReactionPhases.LeastExtentToKeep(fluid, properties, phase) / product.Amount);
         }
 
-        var rateConstant = reaction.Rate;
-        if (reaction.ActivationTemperature != 0f)
-        {
-            var exponent = reaction.ActivationTemperature * (1f / reaction.ReferenceTemperature - 1f / temperature);
-            rateConstant *= MathF.Exp(Math.Clamp(exponent, -50f, 20f));
-        }
+        plan = new ExtentPlan(limit, energyPerExtent, heatCapacityPerExtent, leastExtent, pressure);
+        return true;
+    }
 
-        var stepExtent = limit * (1f - MathF.Exp(-rateConstant * deltaTime));
-        var extent = MathF.Min(stepExtent + fluid.DeferredExtent(reaction), limit);
-
-        // The temperature moves by both the reaction's heat and what it does to the mixture's heat capacity.
-        var temperatureDrive = MathF.Abs(energyPerExtent + heatCapacityPerExtent * temperature) + MaxReactionDeltaT * MathF.Abs(heatCapacityPerExtent);
-        var heatCapacity = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
-        if (temperatureDrive > 0f && heatCapacity > 0f)
-            extent = MathF.Min(extent, heatCapacity * MaxReactionDeltaT / temperatureDrive);
-
-        if (float.IsNaN(extent))
-            return false;
-
-        // Too little to leave a product that a table would keep: wait until there's enough, rather than lose it.
-        if (extent < leastExtent)
-        {
-            fluid.SetDeferredExtent(reaction, extent);
-            return stepExtent > MinExtent;
-        }
-
-        fluid.SetDeferredExtent(reaction, 0f);
-
-        var energy = heatCapacity * temperature - energyPerExtent * extent;
-
+    /// <summary>
+    ///     Turns <paramref name="extent"/> units of reaction's reactants into its products, and sets the temperature that
+    ///         leaves <paramref name="energy"/> in the mixture.
+    /// </summary>
+    private void ApplyExtent(GasMixture mixture, KsFluidMixture fluid, KsFluidReactionPrototype reaction, in ExtentPlan plan,
+        float extent, float energy, float temperature)
+    {
         foreach (var (reagent, reactant) in reaction.Reactants)
         {
             _propertiesSystem.TryGetProperties(reagent, out var properties);
-            Consume(mixture, fluid, properties!, reactant.Phase, reactant.Amount * extent);
+            KsFluidReactionPhases.Consume(mixture, fluid, properties!, reactant.Phase, reactant.Amount * extent);
         }
 
         foreach (var (reagent, product) in reaction.Products)
         {
             _propertiesSystem.TryGetProperties(reagent, out var properties);
-            Produce(mixture, fluid, properties!, ProductPhase(properties!, product.Phase, temperature, pressure), product.Amount * extent);
+            var phase = KsFluidReactionPhases.ProductPhase(properties!, product.Phase, temperature, plan.Pressure);
+            KsFluidReactionPhases.Produce(mixture, fluid, properties!, phase, product.Amount * extent);
         }
 
         var heatCapacityAfter = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
         if (heatCapacityAfter > 0f)
             mixture.Temperature = MathF.Max(energy / heatCapacityAfter, Atmospherics.TCMB);
-
-        return true;
-    }
-
-    /// <summary>
-    ///     Units of a reagent a reaction must make for the fluid to keep them: enough to clear the table's minimum for that
-    ///         phase, or nothing if it's already there. A linked gas has no minimum.
-    /// </summary>
-    private static float LeastExtentToKeep(KsFluidMixture fluid, KsFluidReagentProperties properties, KsFluidReactionPhase phase)
-    {
-        if (phase == KsFluidReactionPhase.Vapor && properties.Linked)
-            return 0f;
-
-        fluid.TryGetAmount(new KsFluidReagentKey(properties.Id, null), out var amount);
-        return phase switch
-        {
-            KsFluidReactionPhase.Solid => amount.Solid > 0f ? 0f : KsFluidmos.MinLiquidUnits,
-            KsFluidReactionPhase.Vapor => amount.Vapor > 0f ? 0f : KsFluidmos.MinVaporMoles / properties.MolesPerUnit,
-            _ => amount.Liquid > 0f ? 0f : KsFluidmos.MinLiquidUnits,
-        };
-    }
-
-    /// <summary>
-    ///     A reagent's heat capacity, per unit, in a phase.
-    /// </summary>
-    private static float HeatCapacity(KsFluidReagentProperties properties, KsFluidReactionPhase phase)
-    {
-        return phase == KsFluidReactionPhase.Vapor ? properties.VaporHeatCapacityPerUnit : properties.SpecificHeat;
-    }
-
-    /// <summary>
-    ///     A reagent's energy, per unit, in a phase on top of its heat capacity times the temperature: nothing as solid,
-    ///         its heat of fusion as liquid, and its latent heat as well as vapor. The offsets the phase step moves.
-    /// </summary>
-    private static float EnergyOffset(KsFluidReagentProperties properties, KsFluidReactionPhase phase)
-    {
-        return phase switch
-        {
-            KsFluidReactionPhase.Liquid => properties.FusionHeat,
-            KsFluidReactionPhase.Vapor => properties.FusionHeat + properties.LatentHeat,
-            _ => 0f,
-        };
-    }
-
-    private static KsFluidReactionPhase ProductPhase(KsFluidReagentProperties properties, KsFluidReactionPhase phase, float temperature, float pressure)
-    {
-        if (phase != KsFluidReactionPhase.Any)
-            return phase;
-
-        if (properties.Volatile &&
-            temperature > KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, pressure))
-            return KsFluidReactionPhase.Vapor;
-
-        return KsFluidReactionPhase.Liquid;
-    }
-
-    /// <summary>
-    ///     Units of a reagent a reactant can take from each phase. Only its entry without extra data takes part.
-    /// </summary>
-    private static Availability Available(GasMixture mixture, KsFluidMixture fluid, KsFluidReagentProperties properties, KsFluidReactionPhase phase)
-    {
-        fluid.TryGetAmount(new KsFluidReagentKey(properties.Id, null), out var amount);
-        var vaporUnits = (properties.Linked ? mixture.GetMoles(properties.GasIndex) : amount.Vapor) / properties.MolesPerUnit;
-
-        return phase switch
-        {
-            KsFluidReactionPhase.Solid => new Availability(amount.Solid, 0f, 0f),
-            KsFluidReactionPhase.Liquid => new Availability(0f, amount.Liquid, 0f),
-            KsFluidReactionPhase.Vapor => new Availability(0f, 0f, vaporUnits),
-            _ => new Availability(amount.Solid, amount.Liquid, vaporUnits),
-        };
-    }
-
-    /// <summary>
-    ///     Takes <paramref name="units"/> of a reactant, from each phase it reacts from in proportion to what is there.
-    /// </summary>
-    private static void Consume(GasMixture mixture, KsFluidMixture fluid, KsFluidReagentProperties properties, KsFluidReactionPhase phase, float units)
-    {
-        var available = Available(mixture, fluid, properties, phase);
-        if (available.Total <= 0f)
-            return;
-
-        var fraction = MathF.Min(units / available.Total, 1f);
-        var key = new KsFluidReagentKey(properties.Id, null);
-        fluid.TryGetAmount(key, out var amount);
-
-        amount.Solid -= available.Solid * fraction;
-        amount.Liquid -= available.Liquid * fraction;
-
-        var vaporMoles = available.Vapor * fraction * properties.MolesPerUnit;
-        if (properties.Linked)
-            mixture.AdjustMoles(properties.GasIndex, -MathF.Min(vaporMoles, mixture.GetMoles(properties.GasIndex)));
-        else
-            amount.Vapor = MathF.Max(0f, amount.Vapor - vaporMoles);
-
-        amount.Solid = MathF.Max(0f, amount.Solid);
-        amount.Liquid = MathF.Max(0f, amount.Liquid);
-        fluid.SetAmount(key, amount);
-    }
-
-    private static void Produce(GasMixture mixture, KsFluidMixture fluid, KsFluidReagentProperties properties, KsFluidReactionPhase phase, float units)
-    {
-        if (phase == KsFluidReactionPhase.Vapor && properties.Linked)
-        {
-            mixture.AdjustMoles(properties.GasIndex, units * properties.MolesPerUnit);
-            return;
-        }
-
-        var key = new KsFluidReagentKey(properties.Id, null);
-        fluid.TryGetAmount(key, out var amount);
-
-        switch (phase)
-        {
-            case KsFluidReactionPhase.Solid:
-                amount.Solid += units;
-                break;
-            case KsFluidReactionPhase.Vapor:
-                amount.Vapor += units * properties.MolesPerUnit;
-                break;
-            default:
-                amount.Liquid += units;
-                break;
-        }
-
-        fluid.SetAmount(key, amount);
     }
 
     /// <summary>
@@ -446,7 +353,7 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
         if (!_propertiesSystem.TryGetProperties(reagent, out var properties))
             return 0f;
 
-        return Available(mixture, fluid, properties, KsFluidReactionPhase.Any).Total;
+        return KsFluidReactionPhases.Available(mixture, fluid, properties, KsFluidReactionPhase.Any).Total;
     }
 
     /// <summary>
@@ -457,38 +364,21 @@ public sealed partial class KsFluidReactionSystem : EntitySystem
         if (!_propertiesSystem.TryGetProperties(reagent, out var properties))
             return 0f;
 
-        var vaporMoles = Available(mixture, fluid, properties, KsFluidReactionPhase.Vapor).Vapor * properties.MolesPerUnit;
+        var vaporMoles = KsFluidReactionPhases.Available(mixture, fluid, properties, KsFluidReactionPhase.Vapor).Vapor * properties.MolesPerUnit;
         return vaporMoles * Atmospherics.R * mixture.Temperature / mixture.FreeVolume;
     }
 
-    private readonly record struct Availability(float Solid, float Liquid, float Vapor)
-    {
-        public float Total => Solid + Liquid + Vapor;
-
-        /// <summary>
-        ///     The energy offset of a unit taken in proportion from every phase here.
-        /// </summary>
-        public float MeanEnergyOffset(KsFluidReagentProperties properties)
-        {
-            var total = Total;
-            if (total <= 0f)
-                return 0f;
-
-            return (Liquid * EnergyOffset(properties, KsFluidReactionPhase.Liquid) +
-                    Vapor * EnergyOffset(properties, KsFluidReactionPhase.Vapor)) / total;
-        }
-
-        /// <summary>
-        ///     The heat capacity of a unit taken in proportion from every phase here.
-        /// </summary>
-        public float MeanHeatCapacity(KsFluidReagentProperties properties)
-        {
-            var total = Total;
-            if (total <= 0f)
-                return 0f;
-
-            return ((Solid + Liquid) * HeatCapacity(properties, KsFluidReactionPhase.Liquid) +
-                    Vapor * HeatCapacity(properties, KsFluidReactionPhase.Vapor)) / total;
-        }
-    }
+    /// <summary>
+    ///     What one unit of a reaction would move in a mixture as it stands.
+    /// </summary>
+    /// <param name="Limit">Units of reaction the limiting reactant allows.</param>
+    /// <param name="EnergyPerExtent">Joules one unit of reaction takes, phase changes included.</param>
+    /// <param name="LeastExtent">Fewest units of reaction whose products the fluid would keep.</param>
+    /// <param name="Pressure">The pressure that picks the products' phases.</param>
+    private readonly record struct ExtentPlan(
+        float Limit,
+        float EnergyPerExtent,
+        float HeatCapacityPerExtent,
+        float LeastExtent,
+        float Pressure);
 }

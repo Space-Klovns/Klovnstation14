@@ -2,6 +2,7 @@ using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Popups;
 using Robust.Shared.Timing;
+using Content.Shared.Execution;
 
 namespace Content.Shared._KS14.Execution;
 
@@ -34,6 +35,15 @@ public sealed partial class KsActiveExecutionSystem : EntitySystem
 
         // A melee attempt names its weapon. The only real attempt that doesn't is a gun asking before it fires.
         DoPopup(entity, args.Weapon == null ? GunPopupLocId : MeleePopupLocId, args.Uid);
+    }
+
+    /// <summary>
+    ///     The weapon may be gone by the time its do-after ends, and then nothing on it hears of that.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnExecutionEnded(ExecutionDoAfterEvent args)
+    {
+        RemComp<KsActiveExecutionComponent>(args.User);
     }
 
     private void DoPopup(Entity<KsActiveExecutionComponent> entity, LocId popupId, EntityUid userUid)

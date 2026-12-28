@@ -22,6 +22,7 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
+    [Dependency] private EmagSystem _emagSystem = default!;
     [Dependency] private ItemSlotsSystem _itemSlotsSystem = default!;
     [Dependency] private SharedMaterialStorageSystem _materialStorageSystem = default!;
     [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
@@ -31,12 +32,6 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
     [Dependency] private EntityQuery<MaterialStorageComponent> _materialStorageQuery = default!;
 
     private static readonly EntProtoId AirGrenadeId = "AirGrenade";
-
-    [SubscribeLocalEvent]
-    private void OnMapInit(Entity<GasGrenadeCompressorComponent> entity, ref MapInitEvent args)
-    {
-        UpdateUserInterface(entity);
-    }
 
     [SubscribeLocalEvent]
     private void OnPowerChanged(Entity<GasGrenadeCompressorComponent> entity, ref PowerChangedEvent args)
@@ -85,7 +80,9 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
 
     protected void UpdateUserInterface(Entity<GasGrenadeCompressorComponent> entity)
     {
-        if (!TryComp<UserInterfaceComponent>(entity.Owner, out var userInterfaceComponent))
+        // A window that opens is sent the state then, see the server system.
+        if (!TryComp<UserInterfaceComponent>(entity.Owner, out var userInterfaceComponent) ||
+            !_userInterfaceSystem.IsUiOpen((entity.Owner, userInterfaceComponent), GasGrenadeCompressorUiKey.Key))
             return;
 
         var hasGrenade = false;
@@ -246,6 +243,11 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnEmagged(Entity<GasGrenadeCompressorComponent> entity, ref GotEmaggedEvent args)
     {
+        // Only what opens it to more gases, and only the once: anything else would spend a charge on nothing.
+        if (!_emagSystem.CompareFlag(args.Type, EmagType.Interaction) ||
+            _emagSystem.CheckFlag(entity.Owner, EmagType.Interaction))
+            return;
+
         args.Handled = true;
     }
 

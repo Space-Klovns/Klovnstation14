@@ -7,7 +7,10 @@ using Content.Server._KS14.NPC.Doors;
 using Content.Server._KS14.NPC.Perception;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Charges;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server.Body.Systems;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Doors.Components;
@@ -561,6 +564,30 @@ public sealed class KsNpcSquadPlanTest : GameTest
     }
 
     /// <summary>
+    ///     A turret is solid, unlike a mob, but a shot that ends at it is not stopped by it: a squad with one has nothing
+    ///         to plan.
+    /// </summary>
+    [Test]
+    public async Task TestNoPlanWithAShotAtATurret()
+    {
+        var scene = await SetUp(mob: PatientMob, hostile: "KsLineOfFireTestTurret");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            // Armed: what stops a bullet, the turret among it, is not what stops an empty hand.
+            GiveInHand(scene, scene.LeaderUid, TestPistol);
+            GiveInHand(scene, scene.MemberUid, TestPistol);
+            StageVisible(scene);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(GetPlan(scene)?.State, Is.EqualTo(NpcSquadPlanState.Grace), "precondition: with the glass there, no shot");
+
+            scene.EntManager.DeleteEntity(scene.GlassUid);
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(GetPlan(scene), Is.Null, "the leader has a shot at the turret");
+        });
+    }
+
+    /// <summary>
     ///     A way that is free they walk by themselves, as they always have. In by a gap well round the side of the room, as
     ///         one level with them would be a shot, not a way.
     /// </summary>
@@ -1035,7 +1062,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             // Somewhere else in the room by now, unseen.
             transformSystem.SetCoordinates(scene.TargetUid, new EntityCoordinates(scene.GridUid, 5.5f, 0.5f));
 
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.MemberUid), Is.False, "no hunt, nothing to hold throws for");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.MemberUid), Is.False, "no hunt, nothing to hold throws for");
             scene.TacticsSystem.UpdateNow();
             var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid);
             Assert.That(hunt, Is.Not.Null, "the test needs them hunting");
@@ -1056,7 +1083,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             }
 
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Soften), "a hostile last seen armed gets something in ahead of them");
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.LeaderUid), "nobody throws of their own accord while the squad does");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.LeaderUid), "nobody throws of their own accord while the squad does");
             Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order), "the one with the flashbang should be told to throw it");
             Assert.Multiple(() =>
             {
@@ -1076,7 +1103,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
 
             Assert.That(hunt.Phase, Is.Not.EqualTo(NpcHuntPhase.Soften), "once it has gone off, they go in");
             Assert.That(hunt.Soften, Is.Null);
-            Assert.That(scene.TacticsSystem.IsHoldingThrows(scene.LeaderUid), "with something already gone in, nothing more is thrown on the way in");
+            Assert.That(scene.EntManager.System<NpcHuntSystem>().IsHoldingThrows(scene.LeaderUid), "with something already gone in, nothing more is thrown on the way in");
         });
     }
 
@@ -1793,7 +1820,7 @@ public sealed class KsNpcSquadPlanTest : GameTest
             var jointComponent = entManager.GetComponent<Robust.Shared.Physics.JointComponent>(startUid);
             var joint = (Robust.Shared.Physics.Dynamics.Joints.DistanceJoint) jointComponent.GetJoints[linkComponent.StretchJointId!];
 
-            Assert.That(joint.MaxLength, Is.GreaterThan(NpcSquadTacticsSystem.MaxStandOff));
+            Assert.That(joint.MaxLength, Is.GreaterThan(NpcChargeSiteSystem.MaxStandOff));
 
             // What a planter's spot is held to, round corners as well, is how far it really reaches.
             Assert.That(entManager.System<Content.Server._KS14.NPC.Charges.NpcChargeSystem>().GetWireReach(startUid),

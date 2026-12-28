@@ -12,7 +12,7 @@ namespace Content.Server._KS14.Portal;
 /// </summary>
 public sealed partial class KsPortalNpcPassageSystem : EntitySystem
 {
-    [Dependency] private KsPortalTravelSystem _portalTravelSystem = default!;
+    [Dependency] private KsPortalViewSystem _portalViewSystem = default!;
     [Dependency] private LinkedEntitySystem _linkedEntitySystem = default!;
 
     [SubscribeLocalEvent]
@@ -26,7 +26,7 @@ public sealed partial class KsPortalNpcPassageSystem : EntitySystem
 
         // A view portal carries what crosses its doorway itself, wherever to. A stock one takes what touches it, and
         //      one of those that fizzles when asked to cross maps leads nowhere on another map.
-        if (!_portalTravelSystem.CarriesTravellers(entity) &&
+        if (!_portalViewSystem.CarriesTravellers(entity) &&
             (!TryComp<PortalComponent>(entity, out var portalComponent) ||
              linkedTransform.MapUid != Transform(entity).MapUid && !portalComponent.CanTeleportToOtherMaps))
             return;

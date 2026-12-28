@@ -7,7 +7,7 @@ public sealed partial class NpcSquadTacticsSettings
 {
     /// <summary>
     ///     Whether the squad makes a plan for a hostile it can see and cannot get at, rather than leaving each member to it.
-    ///         See <see cref="NpcSquadGoap"/>.
+    ///         See <see cref="Plan.NpcSquadGoap"/>.
     /// </summary>
     [DataField]
     public bool Planning;

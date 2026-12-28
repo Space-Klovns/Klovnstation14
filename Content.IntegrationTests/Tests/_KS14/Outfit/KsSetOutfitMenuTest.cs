@@ -37,6 +37,27 @@ public sealed class KsSetOutfitMenuTest : GameTest
   id: KsOutfitMenuTestTrinket
   name: outfit menu trinket
 
+- type: entity
+  parent: BaseItem
+  id: KsOutfitMenuTestTie
+  name: outfit menu tie
+  components:
+  - type: KsAccessory
+    category: Armband
+
+- type: startingGear
+  id: KsOutfitMenuTestTieGear
+  ksAccessories:
+  - KsOutfitMenuTestTie
+
+- type: startingGear
+  id: KsOutfitMenuTestFullHandsGear
+  inhand:
+  - KsOutfitMenuTestTrinket
+  - KsOutfitMenuTestTrinket
+  ksAccessories:
+  - KsOutfitMenuTestTie
+
 - type: startingGear
   id: KsOutfitMenuTestGear
   storage:
@@ -47,7 +68,10 @@ public sealed class KsSetOutfitMenuTest : GameTest
 
     private static readonly EntProtoId Human = "MobHuman";
     private const string Gear = "KsOutfitMenuTestGear";
+    private const string TieGear = "KsOutfitMenuTestTieGear";
+    private const string FullHandsGear = "KsOutfitMenuTestFullHandsGear";
     private const string TrinketName = "outfit menu trinket";
+    private const string TieName = "outfit menu tie";
 
     [Test]
     public async Task SearchingForgetsTheSelectionAndClearingItListsEverything()
@@ -111,9 +135,12 @@ public sealed class KsSetOutfitMenuTest : GameTest
         });
     }
 
-    [TestCase("en-US")]
-    [TestCase("ru-RU")]
-    public async Task AdminIsToldInTheirLanguageWhatEndedUpOnTheFloor(string culture)
+    [TestCase("en-US", Gear, "ks-outfit-unplaced", TrinketName, 2)]
+    [TestCase("ru-RU", Gear, "ks-outfit-unplaced", TrinketName, 2)]
+    [TestCase("en-US", TieGear, "ks-outfit-unattached", TieName, 1)]
+    [TestCase("ru-RU", TieGear, "ks-outfit-unattached", TieName, 1)]
+    [TestCase("en-US", FullHandsGear, "ks-outfit-unplaced", TieName, 1)]
+    public async Task AdminIsToldInTheirLanguageWhatDidNotGoOn(string culture, string gear, string message, string itemName, int count)
     {
         var testMap = await Pair.CreateTestMap();
         await OverrideCVar(Side.Client, KsCCVars.ClientLocale, culture);
@@ -121,7 +148,7 @@ public sealed class KsSetOutfitMenuTest : GameTest
         await Server.WaitPost(() =>
         {
             var mobUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
-            command = $"setoutfit {SEntMan.GetNetEntity(mobUid)} {Gear}";
+            command = $"setoutfit {SEntMan.GetNetEntity(mobUid)} {gear}";
         });
         await Pair.RunTicksSync(5);
         await Client.WaitPost(() => Client.ResolveDependency<IConsoleHost>().ExecuteCommand(command));
@@ -130,8 +157,8 @@ public sealed class KsSetOutfitMenuTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var localizationManager = Client.ResolveDependency<ILocalizationManager>();
-            var expected = localizationManager.GetString("ks-outfit-unplaced",
-                ("items", localizationManager.GetString("ks-outfit-item", ("item", TrinketName), ("count", 2))));
+            var expected = localizationManager.GetString(message,
+                ("items", localizationManager.GetString("ks-outfit-item", ("item", itemName), ("count", count))));
             Assert.That(CEntMan.System<PopupSystem>().CursorLabels.Select(label => label.Text), Does.Contain(expected));
         });
     }

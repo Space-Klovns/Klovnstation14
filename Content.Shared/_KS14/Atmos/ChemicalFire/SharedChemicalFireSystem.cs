@@ -96,14 +96,16 @@ public abstract partial class SharedChemicalFireSystem : EntitySystem
 
         if (TryGetChemicalFire((grid.Owner, null), tile, connectionKey, out var existingFire))
         {
-            // Same prototype: the caller is re-applying an effect, so just retune the existing fire in place.
-            if (Prototype(existingFire.Owner)?.ID == prototypeId.Id)
+            // Same prototype: the caller is re-applying an effect, so just retune the existing fire in place. Not one
+            //     put out this tick, which holds the tile until its deletion comes round.
+            if (Prototype(existingFire.Owner)?.ID == prototypeId.Id &&
+                !EntityManager.IsQueuedForDeletion(existingFire.Owner))
             {
                 RefreshFromPrototype(existingFire, prototypeComponent, duration);
                 return existingFire;
             }
 
-            // Different prototype sharing the connection key - the tile only has room for one of them.
+            // On its way out, or a different prototype sharing the connection key - the tile only has room for one.
             // This has to be an immediate deletion, otherwise the old fire would still hold the key below.
             PredictedDel(existingFire.Owner);
         }

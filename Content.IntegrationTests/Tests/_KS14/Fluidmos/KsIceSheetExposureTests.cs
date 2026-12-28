@@ -253,7 +253,7 @@ public sealed class KsIceSheetExposureTests : GameTest
             Assert.That(expectedFrozen, Is.GreaterThan(0.1f), "Too little would freeze to tell, so this proves nothing.");
 
             // One phase pass with no heat exchange to the air.
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
 
             using (Assert.EnterMultipleScope())
             {

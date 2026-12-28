@@ -9,17 +9,6 @@ namespace Content.Server.Anomaly;
 
 public sealed partial class AnomalySystem
 {
-    /// <summary>
-    /// Transient cache for processing accumulators and networking thresholds.
-    /// </summary>
-    private sealed class GasConsumerProcessingState
-    {
-        public float Accumulator;
-        public float LastSentPrimaryScaling = -1f;
-        public float LastSentSecondaryScaling = -1f;
-    }
-
-    private readonly Dictionary<EntityUid, GasConsumerProcessingState> _processingCache = new();
     private readonly Dictionary<Gas, AnomalyGasEffectPrototype> _gasEffects = new();
     private Gas[] _gasValues = Array.Empty<Gas>();
 
@@ -45,42 +34,30 @@ public sealed partial class AnomalySystem
         }
     }
 
-    [SubscribeLocalEvent]
-    private void OnGasConsumerShutdown(EntityUid uid, AnomalyGasConsumerComponent component, ref ComponentShutdown args)
-    {
-        _processingCache.Remove(uid);
-    }
-
     private void UpdateGasConsumption(float frameTime)
     {
         var query = EntityQueryEnumerator<AnomalyGasConsumerComponent, AnomalyComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var consumer, out var anomaly, out var xform))
         {
-            if (!_processingCache.TryGetValue(uid, out var state))
-            {
-                state = new GasConsumerProcessingState();
-                _processingCache[uid] = state;
-            }
-
-            state.Accumulator += frameTime;
+            consumer.Accumulator += frameTime;
             var interval = Math.Clamp((float)consumer.UpdateInterval.TotalSeconds, 0.5f, 2.0f);
 
-            if (state.Accumulator < interval)
+            if (consumer.Accumulator < interval)
                 continue;
 
-            var elapsed = state.Accumulator;
-            state.Accumulator = 0;
+            var elapsed = consumer.Accumulator;
+            consumer.Accumulator = 0;
 
             if (xform.GridUid == null)
             {
-                ResetGasState(uid, consumer, state);
+                ResetGasState(uid, consumer);
                 continue;
             }
 
             var mixture = _atmosphere.GetContainingMixture(uid, false, true);
             if (mixture == null || mixture.TotalMoles <= 0)
             {
-                ResetGasState(uid, consumer, state);
+                ResetGasState(uid, consumer);
                 continue;
             }
 
@@ -118,7 +95,7 @@ public sealed partial class AnomalySystem
 
             if (primaryGas == null || primaryPressure < consumer.MinPressureThreshold || !_gasEffects.ContainsKey(primaryGas.Value))
             {
-                ResetGasState(uid, consumer, state);
+                ResetGasState(uid, consumer);
                 continue;
             }
 
@@ -180,8 +157,8 @@ public sealed partial class AnomalySystem
 
             // Networking threshold check
             var gasChanged = consumer.PrimaryGas != primaryGas || consumer.SecondaryGas != secondaryGas;
-            var primaryMet = Math.Abs(primaryScaling - state.LastSentPrimaryScaling) >= 0.1f;
-            var secondaryMet = Math.Abs(secondaryScaling - state.LastSentSecondaryScaling) >= 0.1f;
+            var primaryMet = Math.Abs(primaryScaling - consumer.LastSentPrimaryScaling) >= 0.1f;
+            var secondaryMet = Math.Abs(secondaryScaling - consumer.LastSentSecondaryScaling) >= 0.1f;
 
             if (gasChanged || primaryMet || secondaryMet)
             {
@@ -190,16 +167,16 @@ public sealed partial class AnomalySystem
                 consumer.PrimaryScalingFactor = primaryScaling;
                 consumer.SecondaryScalingFactor = secondaryScaling;
 
-                state.LastSentPrimaryScaling = primaryScaling;
-                state.LastSentSecondaryScaling = secondaryScaling;
+                consumer.LastSentPrimaryScaling = primaryScaling;
+                consumer.LastSentSecondaryScaling = secondaryScaling;
                 Dirty(uid, consumer);
             }
         }
     }
 
-    private void ResetGasState(EntityUid uid, AnomalyGasConsumerComponent consumer, GasConsumerProcessingState state)
+    private void ResetGasState(EntityUid uid, AnomalyGasConsumerComponent consumer)
     {
-        if (consumer.PrimaryGas == null && state.LastSentPrimaryScaling == -1f)
+        if (consumer.PrimaryGas == null && consumer.LastSentPrimaryScaling == -1f)
             return;
 
         consumer.PrimaryGas = null;
@@ -207,8 +184,8 @@ public sealed partial class AnomalySystem
         consumer.PrimaryScalingFactor = 0f;
         consumer.SecondaryScalingFactor = 0f;
 
-        state.LastSentPrimaryScaling = -1f;
-        state.LastSentSecondaryScaling = -1f;
+        consumer.LastSentPrimaryScaling = -1f;
+        consumer.LastSentSecondaryScaling = -1f;
 
         consumer.PointMultiplier = 1f;
         consumer.PulseFrequencyMultiplier = 1f;

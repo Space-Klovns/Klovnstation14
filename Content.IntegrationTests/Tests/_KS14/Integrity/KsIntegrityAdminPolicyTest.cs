@@ -9,8 +9,10 @@ using Content.Server.Administration.Managers;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Integrity;
 using Content.Shared.Administration;
+using Content.Shared.CCVar;
 using Content.Shared.Chat;
 using Robust.Client.UserInterface;
+using Robust.Shared.Enums;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
 
@@ -141,6 +143,38 @@ public sealed class KsIntegrityAdminPolicyTest : GameTest
         await WaitUntil(async () => (await ListedPlayer())!.KsIntegrityEvidence.Contains(nameof(KsIntegrityFindingCode.UnknownFrame)),
             "Evidence added to a flagged player never reached the player list.");
         Assert.That((await ListedPlayer())!.KsIntegrityStatus, Is.EqualTo(KsIntegrityStatus.Flagged));
+    }
+
+    /// <summary>
+    ///     Found and gone within the second alerts are held for
+    /// </summary>
+    [Test]
+    public async Task AFindingOnAPlayerWhoLeavesAtOnceStillAlerts()
+    {
+        await SetUpAdmin(exempt: true);
+        await OverrideCVar(Side.Server, CCVars.ConsoleLoginLocal, false); // or the other player is a host too
+        var before = (await Alerts()).Length;
+        var leaver = await Pair.Server.AddDummySession();
+        await WaitUntil(async () =>
+        {
+            var ready = false;
+            await Pair.Server.WaitPost(() => ready = Policy.IsReady(leaver));
+            return ready;
+        }, "precondition: the player's rank is known");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Manager.HandleReport(leaver, Report(1, KsIntegrityFindingCode.OwnFrameMissing, KsIntegritySeverity.Definitive)),
+                Is.EqualTo(KsIntegrityReportVerdict.AcceptedUnsolicited));
+            Pair.Server.PlayerMan.SetStatus(leaver, SessionStatus.Disconnected);
+        });
+
+        await WaitUntil(async () => (await Alerts()).Length > before, "the finding left with the player");
+        Assert.That((await Alerts()).Last().Message, Does.Contain(leaver.Name));
+        await Pair.RunTicksSync(5);
+        await Task.Delay(1500);
+        await Pair.RunTicksSync(5);
+        Assert.That(await Alerts(), Has.Length.EqualTo(before + 1), "told of twice");
     }
 
     [Test]

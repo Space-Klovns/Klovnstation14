@@ -1,4 +1,6 @@
 #nullable enable
+using Content.Client.Guidebook.Controls;
+using Content.Client.UserInterface.ControlExtensions;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
@@ -17,6 +19,9 @@ namespace Content.IntegrationTests.Tests._KS14.Chemistry;
 [TestOf(typeof(ReactionPrototype))]
 public sealed class KsReactionInhibitorTest : GameTest
 {
+    // The guidebook's cards need the client's systems.
+    public override PoolSettings PoolSettings => new() { Connected = true };
+
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
@@ -41,7 +46,7 @@ public sealed class KsReactionInhibitorTest : GameTest
 
 - type: reagent
   id: KsTestInhibitor
-  name: reagent-name-nothing
+  name: reagent-name-water
   desc: reagent-desc-nothing
   physicalDesc: reagent-physical-desc-nothing
 
@@ -59,6 +64,7 @@ public sealed class KsReactionInhibitorTest : GameTest
     private readonly ProtoId<ReagentPrototype> _reactant = "KsTestInhibitedReactant";
     private readonly ProtoId<ReagentPrototype> _product = "KsTestInhibitedProduct";
     private readonly ProtoId<ReagentPrototype> _inhibitor = "KsTestInhibitor";
+    private readonly ProtoId<ReactionPrototype> _reaction = "KsTestInhibitedReaction";
     private readonly EntProtoId _container = "KsTestInhibitorContainer";
 
     private static readonly ProtoId<ReagentPrototype> Sorium = "Sorium";
@@ -90,6 +96,20 @@ public sealed class KsReactionInhibitorTest : GameTest
                 Assert.That(Quantity(inhibited, _reactant), Is.EqualTo(Amount));
                 Assert.That(Quantity(inhibited, _inhibitor), Is.EqualTo(Amount));
             });
+        });
+    }
+
+    [Test]
+    public async Task TheGuidebookNamesTheInhibitor()
+    {
+        var systemManager = Client.ResolveDependency<IEntitySystemManager>();
+
+        await Client.WaitAssertion(() =>
+        {
+            var card = new GuideReagentReaction(CProtoMan.Index(_reaction), CProtoMan, systemManager);
+            Assert.That(card.ChildrenContainText(CProtoMan.Index(_inhibitor).LocalizedName),
+                "the reaction's card doesn't say what stops it");
+            card.Dispose();
         });
     }
 

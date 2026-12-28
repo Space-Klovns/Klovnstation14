@@ -30,7 +30,7 @@ Defaults are `Self`/`Friend` = `ReadWriteExecute` and `Other` = `Read`; tighten 
 2. Register a VV path named after the field whose setter calls yours; `vvread`/`vvwrite` resolve a registered path first. Remove it in `Shutdown`: the VV manager outlives the system.
 
 ```csharp
-[DataField, AutoNetworkedField, Access(typeof(KsPortalTravelSystem)), ViewVariables(VVAccess.ReadOnly)]
+[DataField, AutoNetworkedField, Access(typeof(KsPortalViewSystem)), ViewVariables(VVAccess.ReadOnly)]
 public float Width = 1f;
 
 _viewVariablesManager.GetTypeHandler<KsPortalViewComponent>().AddPath(

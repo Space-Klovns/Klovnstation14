@@ -24,9 +24,10 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
 
     private ISawmill _sawmill = default!;
 
-    private EntityQuery<MapGridComponent> _gridQuery;
-    private EntityQuery<KsThermalSourceComponent> _thermalSourceQuery;
-    private EntityQuery<KsRadarSourceComponent> _radarSourceQuery;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<KsThermalSourceComponent> _thermalSourceQuery = default!;
+    [Dependency] private EntityQuery<KsRadarSourceComponent> _radarSourceQuery = default!;
+    [Dependency] private EntityQuery<KsGridSignatureComponent> _signatureQuery = default!;
 
     private readonly HashSet<string> _warnedUnknown = new();
 
@@ -38,8 +39,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     // Per-grid totals, recomputed only when the grid's skin geometry changes: the old
     // per-tick crawl re-walked every wall in the game (~2ms, station-size-unbounded).
     // One shared build: heat and RCS differ per wall but share the 8-tile exposure count.
-    private readonly Dictionary<EntityUid, float> _thermalCache = new();
-    private readonly Dictionary<EntityUid, float> _radarCache = new();
     private readonly HashSet<EntityUid> _dirtySignatureGrids = new();
 
     /// <summary>
@@ -61,9 +60,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         base.Initialize();
 
         _sawmill = Logger.GetSawmill("ks.sensors.intel");
-        _gridQuery = GetEntityQuery<MapGridComponent>();
-        _thermalSourceQuery = GetEntityQuery<KsThermalSourceComponent>();
-        _radarSourceQuery = GetEntityQuery<KsRadarSourceComponent>();
     }
 
     // The full geometry-change surface: walls entering/leaving the hull, and tile
@@ -90,8 +86,6 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnGridRemoval(GridRemovalEvent args)
     {
-        _thermalCache.Remove(args.EntityUid);
-        _radarCache.Remove(args.EntityUid);
         _dirtySignatureGrids.Remove(args.EntityUid);
     }
 
@@ -113,7 +107,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (_dirtySignatureGrids.Count > 0)
             BuildSignatureCaches();
 
-        return _thermalCache.GetValueOrDefault(grid);
+        return _signatureQuery.CompOrNull(grid)?.Thermal ?? 0f;
     }
 
     /// <summary>
@@ -128,7 +122,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
         if (_dirtySignatureGrids.Count > 0)
             BuildSignatureCaches();
 
-        return _radarCache.GetValueOrDefault(grid);
+        return _signatureQuery.CompOrNull(grid)?.Radar ?? 0f;
     }
 
     /// <summary>
@@ -140,8 +134,11 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
     {
         foreach (var grid in _dirtySignatureGrids)
         {
-            _thermalCache.Remove(grid);
-            _radarCache.Remove(grid);
+            if (_signatureQuery.TryComp(grid, out var staleComponent))
+            {
+                staleComponent.Thermal = 0f;
+                staleComponent.Radar = 0f;
+            }
         }
 
         var thermalQuery = AllEntityQuery<KsThermalSourceComponent, TransformComponent>();
@@ -154,10 +151,11 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (exposed == 0)
                 continue;
 
-            _thermalCache[gridUid] = _thermalCache.GetValueOrDefault(gridUid) + source.Signature * exposed;
+            var signatureComponent = EnsureComp<KsGridSignatureComponent>(gridUid);
+            signatureComponent.Thermal += source.Signature * exposed;
 
             if (_radarSourceQuery.TryGetComponent(uid, out var radarSource))
-                _radarCache[gridUid] = _radarCache.GetValueOrDefault(gridUid) + radarSource.Signature * exposed;
+                signatureComponent.Radar += radarSource.Signature * exposed;
         }
 
         var radarQuery = AllEntityQuery<KsRadarSourceComponent, TransformComponent>();
@@ -173,7 +171,7 @@ public sealed partial class KsSensorIntelSystem : EntitySystem
             if (exposed == 0)
                 continue;
 
-            _radarCache[gridUid] = _radarCache.GetValueOrDefault(gridUid) + source.Signature * exposed;
+            EnsureComp<KsGridSignatureComponent>(gridUid).Radar += source.Signature * exposed;
         }
 
         _dirtySignatureGrids.Clear();

@@ -8,6 +8,11 @@ using Content.Server.NPC;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Queries;
 using Content.Server.NPC.Systems;
+using Content.Server.Atmos.Components;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -291,6 +296,70 @@ public sealed class KsNpcTargetSelectionTest : GameTest
             Assert.That(withPriority, Is.EquivalentTo(withoutPriority),
                 "an operative that is no Field Commander unit should rank them as it would with no priority anywhere");
         });
+    }
+
+    /// <summary>
+    ///     Content: a hostile an operative's rounds can get to comes before a turret behind a shut glass firelock, which
+    ///         its priority would otherwise put first: with the turret chosen it walks up to the glass and looks.
+    /// </summary>
+    [Test]
+    public async Task OperativesPreferAHostileTheirRoundsReachToATurretBehindGlass()
+    {
+        if (!SProtoMan.HasIndex(_operativeGunTargets))
+            Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
+
+        var gridUid = await MakeFloor();
+        EntityUid ownerUid = default, attackerUid = default, turretUid = default;
+
+        await Server.WaitPost(() =>
+        {
+            ownerUid = SpawnAt(SEntMan, LonerMob, gridUid, 0, 0);
+            // A Field Commander unit, so that the turret's priority lifts it above a healthy attacker.
+            SEntMan.EnsureComponent<Content.Server._KS14.FieldCommander.KsFieldCommanderUnitComponent>(ownerUid);
+
+            var handsSystem = SEntMan.System<SharedHandsSystem>();
+            SEntMan.EnsureComponent<HandsComponent>(ownerUid);
+            handsSystem.AddHand(ownerUid, "right", HandLocation.Right);
+            var gunUid = SpawnAt(SEntMan, TestPistol, gridUid, 0, 0);
+            Assert.That(handsSystem.TryPickup(ownerUid, gunUid, "right"), "precondition: it holds a gun");
+
+            attackerUid = SpawnAt(SEntMan, NanoTrasenMob, gridUid, 4, 0);
+            turretUid = SpawnAt(SEntMan, _defenderTurret, gridUid, 0, 4);
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            SeeBoth();
+            Assert.That(Best(Scores(ownerUid, _operativeGunTargets)), Is.EqualTo(turretUid),
+                "precondition: with nothing in the way the turret is preferred");
+
+            var firelockUid = SpawnPoweredDoorAt(SEntMan, "FirelockGlass", gridUid, 0, 2);
+            SEntMan.System<SharedDoorSystem>().StartClosing(firelockUid);
+            // Held shut: without its airtight body, the firelock system does not read the pressure back from the air.
+            SEntMan.GetComponent<FirelockComponent>(firelockUid).Pressure = true;
+            SEntMan.RemoveComponent<AirtightComponent>(firelockUid);
+        });
+        await Pair.RunTicksSync(90);
+
+        await Server.WaitAssertion(() =>
+        {
+            SeeBoth();
+            var scores = Scores(ownerUid, _operativeGunTargets);
+            Assert.That(Best(scores), Is.EqualTo(attackerUid),
+                $"the attacker ({scores[attackerUid]:0.000}) should come before the turret behind glass ({scores[turretUid]:0.000})");
+        });
+
+        void SeeBoth()
+        {
+            var perceptionSystem = SEntMan.System<NpcPerceptionSystem>();
+            var now = Server.ResolveDependency<IGameTiming>().CurTime;
+            foreach (var targetUid in new[] { attackerUid, turretUid })
+            {
+                perceptionSystem.SetContact(ownerUid, targetUid, new NpcContact(NpcContactState.Visible,
+                    now, now, now, SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates, default, null, Reacted: true));
+            }
+        }
     }
 
     /// <summary>

@@ -106,6 +106,10 @@ public sealed class KsRemoteDroneTest : GameTest
   - type: SurveillanceCameraMonitor
 
 - type: entity
+  parent: KsTestRemoteDroneController
+  id: KsTestEarlyRemoteDroneController
+
+- type: entity
   id: KsTestRemoteDronePilot
   components:
   - type: Physics
@@ -340,14 +344,20 @@ public sealed class KsRemoteDroneTest : GameTest
     }
 
     /// <summary>
-    ///     A saved map keeps the device link but not who flies what, so a loaded pair is linked anew.
+    ///     A saved map keeps only the device link. A loaded pair is linked by it right away, and can be unlinked and
+    ///         linked again.
     /// </summary>
-    [Test]
-    public async Task LoadedPairCanBeLinkedAgain()
+    [TestCase("KsTestRemoteDroneController", Description = "loaded after its drone")]
+    [TestCase("KsTestEarlyRemoteDroneController", Description = "loaded before its drone, as maps are sorted by prototype")]
+    public async Task LoadedPairIsLinked(string controllerPrototype)
     {
-        await SpawnLinkedAsync();
+        await Pair.CreateTestMap();
+        var savedControllerUid = await SpawnAsync(controllerPrototype);
+        var savedDroneUid = await SpawnAsync(_dronePrototype);
         await Server.WaitAssertion(() =>
         {
+            Assert.That(Link(savedControllerUid, savedDroneUid), Is.True, "precondition: linked");
+
             var mapLoaderSystem = SEntMan.System<MapLoaderSystem>();
             using var writer = new StringWriter();
             Assert.That(mapLoaderSystem.TrySaveGrid(TestMap!.Grid.Owner, writer), Is.True, "precondition: the grid saves");
@@ -358,7 +368,13 @@ public sealed class KsRemoteDroneTest : GameTest
 
             var controllerUid = LoadedOnto<RemoteDroneControllerComponent>(grid!.Value.Owner);
             var droneUid = LoadedOnto<RemoteDroneComponent>(grid.Value.Owner);
-            DeviceLink.RemoveSinkFromSource(controllerUid, droneUid);
+            AssertLinked(controllerUid, droneUid);
+            var pilotUid = SEntMan.SpawnEntity(_pilotPrototype, TestMap!.GridCoords);
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "the loaded drone doesn't fly");
+            Land(controllerUid);
+
+            Link(controllerUid, droneUid);
+            Assert.That(SEntMan.GetComponent<RemoteDroneControllerComponent>(controllerUid).LinkedDroneUid, Is.Null, "one click unlinks a linked pair");
             Assert.That(Link(controllerUid, droneUid), Is.True, "the loaded drone doesn't link");
             AssertLinked(controllerUid, droneUid);
         });

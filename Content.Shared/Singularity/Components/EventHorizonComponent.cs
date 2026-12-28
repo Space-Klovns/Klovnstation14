@@ -72,7 +72,7 @@ public sealed partial class EventHorizonComponent : Component
     /// </summary>
     [DataField("consumePeriod")]
     [ViewVariables(VVAccess.ReadWrite)]
-    public TimeSpan TargetConsumePeriod = TimeSpan.FromSeconds(0.5);
+    public TimeSpan TargetConsumePeriod = TimeSpan.FromSeconds(0.1); // KS14: 0.5 -> 0.1, things no longer sit inside
 
     /// <summary>
     /// The next time at which this consumed everything it overlapped with.

@@ -33,7 +33,9 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
         if (!Resolve(entity, ref entity.Comp))
             return;
 
+        // Called every atmos tick for every canister: only dirty when what is sent has changed.
         var totalMoles = canisterComponent.Air.TotalMoles;
+        var changed = entity.Comp.NetworkedMoles != totalMoles;
         entity.Comp.NetworkedMoles = totalMoles;
 
         for (var i = 0; i < _gasTileOverlaySystem.VisibleGasId.Length; i++)
@@ -41,12 +43,15 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
             var allGasId = _gasTileOverlaySystem.VisibleGasId[i];
 
             // A canister of nothing but liquid has no moles to divide by.
-            entity.Comp.AppearanceGasPercentages[i] = totalMoles > 0f
+            var percentage = totalMoles > 0f
                 ? (byte)(canisterComponent.Air[allGasId] / totalMoles * byte.MaxValue)
                 : (byte)0;
+            changed |= entity.Comp.AppearanceGasPercentages[i] != percentage;
+            entity.Comp.AppearanceGasPercentages[i] = percentage;
         }
 
         // Do firestate
+        var previous = (entity.Comp.FireState, entity.Comp.LiquidFill, entity.Comp.SolidFill, entity.Comp.LiquidColor);
         if (!_atmosphereSystem.IsMixtureIgnitable(canisterComponent.Air) ||
             canisterComponent.Air.Temperature < Atmospherics.FireMinimumTemperatureToExist)
         {
@@ -56,7 +61,8 @@ public sealed partial class GasCanisterOverlayDataSystem : EntitySystem
             entity.Comp.FireState = canisterComponent.Air.Temperature > 750f ? (byte)3 : (byte)2;
 
         UpdateFluidAppearance((entity.Owner, entity.Comp), canisterComponent.Air.Fluid);
-        Dirty(entity.Owner, entity.Comp);
+        if (changed || previous != (entity.Comp.FireState, entity.Comp.LiquidFill, entity.Comp.SolidFill, entity.Comp.LiquidColor))
+            Dirty(entity.Owner, entity.Comp);
     }
 
     /// <summary>

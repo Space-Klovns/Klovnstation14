@@ -41,6 +41,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
     [Dependency] private PathfindingSystem _pathfindingSystem = default!;
     [Dependency] private NPCUtilitySystem _npcUtilitySystem = default!;
     [Dependency] private NpcGridSystem _npcGridSystem = default!;
+    [Dependency] private Content.Shared._KS14.Planet.KsPlanetWrapSystem _planetWrapSystem = default!;
     [Dependency] private NpcSquadFireLaneSystem _npcSquadFireLaneSystem = default!;
     [Dependency] private NpcSquadSystem _npcSquadSystem = default!;
     [Dependency] private NpcTacticalPositionClaimSystem _npcTacticalPositionClaimSystem = default!;
@@ -359,6 +360,12 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         public MapCoordinates? LosReference;
 
         /// <summary>
+        ///     What <see cref="LosReferenceCoordinatesKey"/> is on: the hostile, for its own coordinates, which can be solid
+        ///         itself, a turret say, and is not in the way of a shot at itself.
+        /// </summary>
+        public EntityUid LosReferenceUid;
+
+        /// <summary>
         ///     The owner's vision radius, which distance is scored against.
         /// </summary>
         public float VisionRadius;
@@ -398,7 +405,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         ///         shooting it.
         /// </summary>
         public float Crossfire;
-        public Vector2 CrossfireTargetPosition;
+        public MapCoordinates CrossfireTargetCoordinates;
         public readonly List<Vector2> CrossfireDirections = new();
         public readonly HashSet<EntityUid> CrossfireSquadmates = new();
     }

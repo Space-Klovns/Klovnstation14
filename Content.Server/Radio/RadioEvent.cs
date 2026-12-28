@@ -10,7 +10,7 @@ namespace Content.Server.Radio;
 // KsObfuscatedChatMsg the per-broadcast scrambled clone (for jam substitutions: garbled from the
 // scrambled text, never the clear). Receiver handlers pass all three through ApplyListener.
 [ByRefEvent]
-public readonly record struct RadioReceiveEvent(string Message, EntityUid MessageSource, RadioChannelPrototype Channel, EntityUid RadioSource, MsgChatMessage ChatMsg, KsTranslationContext? Translation = null /* KS14 */, KsUtteranceContext? KsLanguage = null /* KS14 */, MsgChatMessage? KsObfuscatedChatMsg = null /* KS14 */);
+public readonly record struct RadioReceiveEvent(string Message, EntityUid MessageSource, RadioChannelPrototype Channel, EntityUid RadioSource, MsgChatMessage ChatMsg, KsTranslationContext? Translation = null /* KS14 */, KsUtteranceContext? KsLanguage = null /* KS14 */, MsgChatMessage? KsObfuscatedChatMsg = null /* KS14 */, string? KsSpeakerName = null /* KS14: who a speaker says it is, if not the source */);
 
 /// <summary>
 /// Event raised on the parent entity of a headset radio when a radio message is received
@@ -30,6 +30,9 @@ public record struct RadioReceiveAttemptEvent(RadioChannelPrototype Channel, Ent
     public bool Cancelled = false;
 
     public MsgChatMessage? NewChatMessage = null; // KS14
+
+    // KS14: who the substitute says is speaking.
+    public string? KsNewSpeakerName = null;
 
     // KS14: non-understander substitute, garbled from KsObfuscatedMessage, never from the clear.
     public MsgChatMessage? KsNewObfuscatedChatMessage = null;

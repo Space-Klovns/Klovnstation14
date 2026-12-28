@@ -66,6 +66,9 @@ public sealed partial class GorillaShoveSystem : EntitySystem
         var xform = Transform(target);
         var disposals = _lookup.GetEntitiesInRange<DisposalUnitComponent>(xform.Coordinates, 1.5f);
 
+        // One that isn't bolted down takes nothing (CanInsert), and what follows can't be undone if it is refused.
+        disposals.RemoveWhere(disposal => !Transform(disposal.Owner).Anchored);
+
         // Checked on the set: FirstOrDefault of an empty one is a default Entity<T>, a struct, never null
         if (disposals.Count == 0)
         {

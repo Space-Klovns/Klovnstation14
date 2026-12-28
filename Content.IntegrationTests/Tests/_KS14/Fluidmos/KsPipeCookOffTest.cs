@@ -7,6 +7,7 @@ using Content.Server._KS14.Fluidmos.CookOff;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
+using Content.Shared._KS14.Atmos.ChemicalFire;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
@@ -192,7 +193,7 @@ public sealed class KsPipeCookOffTest : GameTest
             }
         });
 
-        var chainSeconds = (float)KsPipeCookOffSystem.ChainDelay.TotalSeconds * expectedRuptures;
+        var chainSeconds = (float)KsPipeRuptureSystem.ChainDelay.TotalSeconds * expectedRuptures;
         await server.WaitRunTicks((int)MathF.Ceiling(seconds + chainSeconds + 2f) * TicksPerSecond);
 
         await server.WaitAssertion(() =>
@@ -246,9 +247,39 @@ public sealed class KsPipeCookOffTest : GameTest
             }
         });
 
-        await server.WaitRunTicks((int)MathF.Ceiling((float)KsPipeCookOffSystem.ChainDelay.TotalSeconds * pipes.Count * TicksPerSecond) + 2);
+        await server.WaitRunTicks((int)MathF.Ceiling((float)KsPipeRuptureSystem.ChainDelay.TotalSeconds * pipes.Count * TicksPerSecond) + 2);
         await server.WaitAssertion(() =>
             Assert.That(pipes.Count(uid => server.EntMan.EntityExists(uid)), Is.Zero, "The chain stopped before bursting every pipe its power takes."));
+    }
+
+    /// <summary>
+    ///     Fuel sprayed well past its cook-off point burns by itself, with no blast to light it: a burst's own has passed
+    ///         by the time its spray lands.
+    /// </summary>
+    [Test]
+    public async Task HotSprayLightsByItself()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosPipeCookOffSpillFraction, 1f); // leaves nothing for the blasts
+        var (testMap, pipes, bendUid) = await CreateNet();
+        await server.WaitPost(() => Fill(Net(bendUid), pipes.Count, KsPipeCookOffSystem.InstantPowerPerNode * 1.5f, HotTemperature));
+
+        var checkTicks = (int)(KsPipeCookOffSystem.CheckInterval.TotalSeconds * TicksPerSecond) + 1;
+        for (var i = 0; i < checkTicks && server.EntMan.EntityExists(bendUid); i++)
+            await server.WaitRunTicks(1);
+
+        Assert.That(server.EntMan.EntityExists(bendUid), Is.False, "The bend did not burst, so this proves nothing.");
+
+        var lit = false;
+        for (var i = 0; i < TicksPerSecond && !lit; i++)
+        {
+            await server.WaitRunTicks(1);
+            await server.WaitPost(() => lit =
+                server.EntMan.TryGetComponent<ChemicalFireGridComponent>(testMap.Grid.Owner, out var fireComponent) &&
+                fireComponent.Tiles.Count > 0);
+        }
+
+        Assert.That(lit, "The hot fuel a burst sprayed did not catch fire.");
     }
 
     /// <summary>

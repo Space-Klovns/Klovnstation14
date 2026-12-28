@@ -30,6 +30,7 @@ using System.Numerics;
 using Robust.Client.GameObjects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
@@ -1312,6 +1313,56 @@ public sealed class KsFirefightingTest : GameTest
                 // The timed-out ones going must not take the server's off its tile.
                 Assert.That(blanketSystem.TryGetBlanket(clientGridUid, new Vector2i(0, 0), out var blanket) && blanket.Owner == clientServerBlanketUid,
                     "The server's blanket left the tile.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A blanket on a tile that a grid split takes to a new grid goes with it, still lying on what was in it.
+    /// </summary>
+    [Test]
+    public async Task TestBlanketOutlivesAGridSplit()
+    {
+        var server = Pair.Server;
+        var entityManager = server.EntMan;
+        var testMap = await CreateBreathableTestMap();
+        var gridUid = testMap.Grid.Owner;
+
+        // At the far end of the row, on what is to be the smaller piece.
+        var foamTile = new Vector2i(RowLength - 1, 0);
+        EntityUid blanketUid = default;
+        EntityUid itemUid = default;
+
+        await server.WaitPost(() =>
+        {
+            FloorRow(testMap);
+            blanketUid = LayBlanket(testMap, foamTile);
+            itemUid = entityManager.SpawnEntity(_flammablePrototype, new EntityCoordinates(gridUid, foamTile.X + 0.5f, foamTile.Y + 0.5f));
+        });
+        await server.WaitRunTicks(5);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entityManager.HasComponent<KsInFoamComponent>(itemUid), "The item on the blanket is not in foam.");
+            entityManager.System<SharedMapSystem>().SetTile(gridUid, testMap.Grid.Comp, foamTile - new Vector2i(1, 0), Tile.Empty);
+        });
+        await server.WaitRunTicks(5);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entityManager.EntityExists(blanketUid), "The split took the blanket.");
+
+            var newGridUid = entityManager.GetComponent<TransformComponent>(blanketUid).GridUid;
+            Assert.That(newGridUid, Is.Not.Null.And.Not.EqualTo(gridUid), "The tile did not go to a new grid, so this tests nothing.");
+
+            using (Assert.EnterMultipleScope())
+            {
+                var newTile = entityManager.System<SharedMapSystem>().TileIndicesFor(newGridUid!.Value, entityManager.GetComponent<MapGridComponent>(newGridUid.Value),
+                    entityManager.GetComponent<TransformComponent>(blanketUid).Coordinates);
+                Assert.That(entityManager.System<KsFoamBlanketSystem>().TryGetBlanket(newGridUid.Value, newTile, out var blanket) && blanket.Owner == blanketUid,
+                    "The blanket is not on its tile of the new grid.");
+                Assert.That(entityManager.GetComponentOrNull<KsInFoamComponent>(itemUid)?.Blankets, Does.Contain(blanketUid),
+                    "The item lying in the foam is no longer in it.");
             }
         });
     }

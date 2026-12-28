@@ -56,7 +56,9 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
     ///                 (<see cref="PathFlags.Pushing"/>) and it isn't bolted to the floor;</item>
     ///             <item>a thin window along one side: there is;</item>
     ///             <item>a tree trunk, thin enough to fit between the navmesh's points: there is none;</item>
-    ///             <item>a mob, mob pushing on or not: there is, as mobs move and the navmesh doesn't count them.</item>
+    ///             <item>a mob, mob pushing on or not: there is, as mobs move and the navmesh doesn't count them;</item>
+    ///             <item>a fence's gate, climbable as its fence is: there is, climbing or not;</item>
+    ///             <item>a table: there is, for one that climbs, unless there is a window over it too.</item>
     ///         </list>
     /// </summary>
     [TestCase(null, 0f, false, PathFlags.None, true)]
@@ -68,7 +70,12 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
     [TestCase(DirectionalWindow, 0f, true, PathFlags.None, true)]
     [TestCase("KsTestThinTrunk", 0f, true, PathFlags.None, false)]
     [TestCase("MobHuman", 0f, false, PathFlags.None, true)]
-    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath)
+    [TestCase("FenceMetalGate", 0f, true, PathFlags.Interact, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, true, null, true)]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, false, "ReinforcedWindow")]
+    [TestCase("TableReinforced", 0f, true, PathFlags.Climbing, false, "ReinforcedWindow", true)] // a table does not fill its tile: from here, nothing else is in the way
+    public async Task TestPartlyBlockedGap(string? obstacle, float offsetX, bool anchored, PathFlags flags, bool expectPath, string? onTop = null, bool sideways = false)
     {
         await OverrideCVar(Side.Server, CCVars.MovementMobPushing, true);
 
@@ -81,11 +88,15 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
         {
             gridUid = MakeGrid(SEntMan, tileDefinitionManager, map.MapId, map.Grid, new Vector2i(0, 0), new Vector2i(6, 6)).Owner;
 
-            for (var x = 0; x <= 6; x++)
+            for (var i = 0; i <= 6; i++)
             {
-                if (x != Gap.X)
-                    SpawnAt(SEntMan, "WallSolid", gridUid, x, Gap.Y);
+                var wall = sideways ? new Vector2i(Gap.X, i) : new Vector2i(i, Gap.Y);
+                if (wall != Gap)
+                    SpawnAt(SEntMan, "WallSolid", gridUid, wall.X, wall.Y);
             }
+
+            if (onTop != null)
+                SpawnAt(SEntMan, onTop, gridUid, Gap.X, Gap.Y);
 
             if (obstacle == null)
                 return;
@@ -104,9 +115,11 @@ public sealed class KsNavmeshNarrowGapTest : GameTest
 
         await WaitForNavmeshSettled(Pair, gridUid);
 
+        var start = sideways ? new Vector2(0.5f, Gap.Y + 0.5f) : new Vector2(Gap.X + 0.5f, 0.5f);
+        var end = sideways ? new Vector2(6.5f, Gap.Y + 0.5f) : new Vector2(Gap.X + 0.5f, 6.5f);
         System.Threading.Tasks.Task<PathResultEvent> pathTask = default!;
-        await Server.WaitPost(() => pathTask = pathfindingSystem.GetPath(new EntityCoordinates(gridUid, new Vector2(Gap.X + 0.5f, 0.5f)),
-            new EntityCoordinates(gridUid, new Vector2(Gap.X + 0.5f, 6.5f)),
+        await Server.WaitPost(() => pathTask = pathfindingSystem.GetPath(new EntityCoordinates(gridUid, start),
+            new EntityCoordinates(gridUid, end),
             0f,
             PathfindingSystem.PathfindingCollisionLayer,
             PathfindingSystem.PathfindingCollisionMask,

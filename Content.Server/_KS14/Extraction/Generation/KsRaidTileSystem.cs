@@ -79,7 +79,7 @@ public sealed partial class KsRaidTileSystem : EntitySystem
         {
             foreach (var tile in gridTiles)
             {
-                if (coreBounds.Contains(tile))
+                if (coreBounds.ContainsTile(tile))
                     zoneOfTile[tile] = raidMapComponent.DeepestZone;
             }
         }
