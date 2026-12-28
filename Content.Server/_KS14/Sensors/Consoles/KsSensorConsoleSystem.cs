@@ -31,12 +31,14 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
     [Dependency] private RadarConsoleSystem _radarConsole = default!;
 
     /// <summary>
-    ///     Set when what consoles show changed without a change to any contact pool (a
-    ///         radar toggled on/off, a grid's jam state flipped), so the next tick's
-    ///         change-gated push still fires and the ON/OFF label, emitting cone and
-    ///         JAMMED alarm never go stale.
+    ///     The grids whose consoles are to be sent a new picture on the next sensor tick.
     /// </summary>
-    private bool _forceConsolePush;
+    private readonly HashSet<EntityUid> _pendingGrids = new();
+
+    /// <summary>
+    ///     Sends one to every console on the next sensor tick.
+    /// </summary>
+    private bool _allPending;
 
     public override void Initialize()
     {
@@ -55,6 +57,7 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
             subs.Event<KsToggleJammerMessage>(OnToggleJammer);
             subs.Event<KsElintFocusMessage>(OnElintFocus);
             subs.Event<KsElintClearFocusMessage>(OnElintClearFocus);
+            subs.Event<BoundUIOpenedEvent>(OnOpened);
         });
 
         SubscribeLocalEvent<KsJammerComponent, PowerChangedEvent>(OnEmitterPowerChanged);
@@ -65,6 +68,14 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
         SubscribeLocalEvent<KsSensorComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
         SubscribeLocalEvent<KsSensorComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
         SubscribeLocalEvent<KsSensorComponent, ComponentShutdown>(OnEmitterAddedOrRemoved);
+    }
+
+    /// <summary>
+    ///     A console used by hand is refreshed at once (ShuttleConsoleSystem), but not one opened any other way.
+    /// </summary>
+    private void OnOpened(Entity<KsSensorConsoleComponent> ent, ref BoundUIOpenedEvent args)
+    {
+        ForceConsolePush(Transform(ent).GridUid);
     }
 
     /// <summary>
@@ -150,40 +161,47 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
     #region Pushes
 
     /// <summary>
-    ///     Forces the next tick's console push even though no contact pool changed.
+    ///     Has the next tick send the grid's consoles a new picture even though its contact pool didn't change: a
+    ///         radar was toggled on/off, its jam state flipped, an ELINT's analysis advanced. Without a grid, as for a
+    ///         mount already torn off its own, every console gets one.
     /// </summary>
-    public void ForceConsolePush()
+    public void ForceConsolePush(EntityUid? gridUid)
     {
-        _forceConsolePush = true;
+        if (gridUid is { } uid)
+            _pendingGrids.Add(uid);
+        else
+            _allPending = true;
     }
 
     /// <summary>
-    ///     Called at the end of the sensor tick: sends fresh pictures to whoever is watching, but only if anything actually
-    ///         changed, so a quiet sector generates no console traffic.
+    ///     Called at the end of the sensor tick: sends fresh pictures to whoever is watching, but only on grids where
+    ///         anything actually changed, so a quiet ship generates no console traffic. That covers what a
+    ///         datalink partner learns or how it moves too, as hearing it changes the receiver's own pool.
     /// </summary>
     public void PushChanges()
     {
-        var push = _contactPools.TakeChanged();
+        _contactPools.TakeChanged(_pendingGrids);
 
-        push |= _forceConsolePush;
-        _forceConsolePush = false;
-
-        // See KsSensorPushYawComponent: a watched hull turning is a frame change the client
+        // See KsSensorPushFrameComponent: a watched hull turning is a frame change the client
         // cannot reconstruct itself.
-        push |= _coverage.WatchedGridYawed();
+        _coverage.TakeMovedGrids(_pendingGrids);
 
-        if (!push)
+        if (!_allPending && _pendingGrids.Count == 0)
             return;
+
+        var gridUids = _allPending ? null : _pendingGrids;
 
         _pictures.BeginShare();
         try
         {
-            _shuttleConsole.KsRefreshSensorConsoles();
-            _radarConsole.KsRefreshOpenUis();
+            _shuttleConsole.KsRefreshSensorConsoles(gridUids);
+            _radarConsole.KsRefreshOpenUis(gridUids);
         }
         finally
         {
             _pictures.EndShare();
+            _pendingGrids.Clear();
+            _allPending = false;
         }
     }
 
@@ -201,22 +219,22 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
         // ship moves the console's frame with it, so reacting to it would set the flag
         // every tick the ship is under thrust.
         if (args.NewRotation != args.OldRotation)
-            ForceConsolePush();
+            ForceConsolePush(Transform(ent).GridUid);
     }
 
     private void OnEmitterPowerChanged<T>(Entity<T> ent, ref PowerChangedEvent args) where T : IComponent
     {
-        ForceConsolePush();
+        ForceConsolePush(Transform(ent).GridUid);
     }
 
     private void OnEmitterAnchorChanged<T>(Entity<T> ent, ref AnchorStateChangedEvent args) where T : IComponent
     {
-        ForceConsolePush();
+        ForceConsolePush(Transform(ent).GridUid);
     }
 
     private void OnEmitterAddedOrRemoved<T, TEvent>(Entity<T> ent, ref TEvent args) where T : IComponent
     {
-        ForceConsolePush();
+        ForceConsolePush(Transform(ent).GridUid);
     }
 
     // Push a full picture the moment a radar console UI opens, and scrub the

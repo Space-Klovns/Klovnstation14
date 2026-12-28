@@ -53,7 +53,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
 
         // Focus state lives on the sensor components, not in any contact pool, so
         // the change-gated console push must be forced for the FOCUSED flag to move.
-        _consoles.ForceConsolePush();
+        _consoles.ForceConsolePush(grid);
     }
 
     [SubscribeLocalEvent]
@@ -145,7 +145,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
 
         // Progress lives on this component, not in any contact pool, so the
         // change-gated console push must be forced for the ANALYSIS % to count up.
-        _consoles.ForceConsolePush();
+        _consoles.ForceConsolePush(Transform(ent).GridUid);
     }
 
     private Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? EvaluateUnlockedStages(KsElintComponent component, EntityUid focus)

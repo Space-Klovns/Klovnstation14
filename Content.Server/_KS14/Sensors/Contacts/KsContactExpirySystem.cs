@@ -81,9 +81,11 @@ public sealed partial class KsContactExpirySystem : EntitySystem
             // never fire and consoles would keep drawing a stale live track
             // indefinitely (a ghost only leaves on a confirmed-empty spot or a
             // deleted grid).
-            if (isLive != record.WasLive)
+            var liveSources = window.CountLiveSources(record);
+            if (isLive != record.WasLive || liveSources != record.LiveSources)
             {
                 record.WasLive = isLive;
+                record.LiveSources = liveSources;
                 pool.Changed = true;
             }
         }

@@ -12,6 +12,7 @@ using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 
 namespace Content.IntegrationTests.Tests._KS14.Sensors;
@@ -150,6 +151,19 @@ public sealed class KsSensorConsolePushTest : GameTest
         return Picture().Regions?.Where(region => region.Relayed).ToList() ?? new List<KsSensorRegionState>();
     }
 
+    [Test]
+    public async Task AConsoleIsNotRebuiltOverAnotherShipsContacts()
+    {
+        await Setup();
+        await Pair.RunTicksSync(SettleTicks);
+
+        KsSensorNavState? before = null;
+        await Server.WaitAssertion(() => before = Picture());
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() => Assert.That(Picture(), Is.SameAs(before), "the console was rebuilt though nothing changed for its ship"));
+    }
+
     /// <summary>
     ///     An ally that says nothing of itself, so only what it relays can move the receiver's picture.
     /// </summary>
@@ -185,7 +199,7 @@ public sealed class KsSensorConsolePushTest : GameTest
     }
 
     [Test]
-    public async Task ALinkFormingAndBreakingReachesTheConsole()
+    public async Task ALinkFormingAndBreakingReachesTheConsole([Values] bool contactsGetThrough)
     {
         await Setup();
         var allyUid = EntityUid.Invalid;
@@ -201,14 +215,14 @@ public sealed class KsSensorConsolePushTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(RelayedCones(), Is.Empty);
-            transmitterUid = Mount("KsPushTestTransmitter", allyUid, 1.5f);
+            transmitterUid = Mount(contactsGetThrough ? "KsPushTestTransmitter" : "KsPushTestShortTransmitter", allyUid, 1.5f);
         });
         await Pair.RunTicksSync(SettleTicks);
 
         await Server.WaitAssertion(() =>
         {
             Assert.That(RelayedCones(), Has.Count.EqualTo(1), "the console was not told of the new link");
-            Assert.That(Shows(allyUid));
+            Assert.That(Shows(allyUid), Is.EqualTo(contactsGetThrough));
             Server.EntMan.GetComponent<KsDatalinkTransmitterComponent>(transmitterUid).Enabled = false;
         });
 
@@ -276,6 +290,45 @@ public sealed class KsSensorConsolePushTest : GameTest
         await Pair.RunTicksSync(SettleTicks);
 
         await Server.WaitAssertion(() => Assert.That(Shows(targetUid), Is.False, "the console still shows a contact of the map it left"));
+    }
+
+    [Test]
+    public async Task AHullThatSplitsLeavesTheConsoleWithItsOwnHalfsPicture()
+    {
+        await Setup();
+        var targetUid = EntityUid.Invalid;
+
+        await Server.WaitPost(() =>
+        {
+            targetUid = MakeGrid(_mapId, new Vector2(30f, 0f));
+            Mount("KsPushTestSensor", _viewerUid, 6.5f);
+        });
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Shows(targetUid));
+
+            // The console keeps the smaller piece, which is the one that becomes a new grid.
+            var tiles = new List<(Vector2i, Tile)>();
+            for (var x = 0; x <= 4; x++)
+            {
+                for (var y = 0; y < 8; y++)
+                {
+                    if (x == 4 || y >= 4)
+                        tiles.Add((new Vector2i(x, y), Tile.Empty));
+                }
+            }
+
+            Server.System<SharedMapSystem>().SetTiles(_viewerUid, Server.EntMan.GetComponent<MapGridComponent>(_viewerUid), tiles);
+        });
+        await Pair.RunTicksSync(SettleTicks);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Server.EntMan.GetComponent<TransformComponent>(_consoleUid).GridUid, Is.Not.EqualTo(_viewerUid), "the hull did not split");
+            Assert.That(Shows(targetUid), Is.False, "the console still shows the picture of the hull it broke off");
+        });
     }
 
     /// <summary>

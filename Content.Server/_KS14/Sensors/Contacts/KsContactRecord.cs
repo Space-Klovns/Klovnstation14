@@ -52,6 +52,12 @@ public sealed class KsContactRecord
     public bool WasLive;
 
     /// <summary>
+    ///     How many sources saw it live as of the last sensor tick. One going stale can change which of them speaks for
+    ///         the contact, just as silently as <see cref="WasLive"/>.
+    /// </summary>
+    public int LiveSources;
+
+    /// <summary>
     ///     Per-origin-sensor knowledge, keyed by the origin sensor entity: the provenance
     ///         key that makes relay dedup work. Values are immutable: replace entries,
     ///         never mutate them.

@@ -77,19 +77,19 @@ public sealed partial class KsContactPoolSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether any pool changed since this was last asked.
+    ///     Adds the grids whose pool changed since this was last asked.
     /// </summary>
-    public bool TakeChanged()
+    public void TakeChanged(HashSet<EntityUid> gridUids)
     {
-        var anyChanged = false;
         var query = EntityQueryEnumerator<KsSensorContactPoolComponent>();
-        while (query.MoveNext(out _, out var pool))
+        while (query.MoveNext(out var gridUid, out var pool))
         {
-            anyChanged |= pool.Changed;
-            pool.Changed = false;
-        }
+            if (!pool.Changed)
+                continue;
 
-        return anyChanged;
+            pool.Changed = false;
+            gridUids.Add(gridUid);
+        }
     }
 
     /// <summary>

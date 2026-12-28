@@ -189,10 +189,9 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
     /// </summary>
     private void ReportEmittingChanges()
     {
-        if (_emittingGrids.SetEquals(_prevEmittingGrids))
-            return;
-
-        _consoles.ForceConsolePush();
+        _prevEmittingGrids.SymmetricExceptWith(_emittingGrids);
+        foreach (var grid in _prevEmittingGrids)
+            _consoles.ForceConsolePush(grid);
 
         _prevEmittingGrids.Clear();
         _prevEmittingGrids.UnionWith(_emittingGrids);
@@ -338,7 +337,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
         if (target)
             SetGridJammersEnabled(grid, false);
 
-        _consoles.ForceConsolePush();
+        _consoles.ForceConsolePush(grid);
     }
 
     private void SetGridRadarsEnabled(EntityUid grid, bool enabled)
@@ -415,7 +414,7 @@ public sealed partial class KsEmissionSystem : KsSharedSensorSystem
         // Un-jamming an enemy radar flips _jammedGrids, which ReportJammingChanges already
         // catches, but the jammer grid's own console still needs this when it carries no
         // radar of its own.
-        _consoles.ForceConsolePush();
+        _consoles.ForceConsolePush(grid);
     }
 
     /// <summary>

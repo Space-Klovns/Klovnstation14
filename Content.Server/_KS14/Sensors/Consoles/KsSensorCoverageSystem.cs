@@ -35,8 +35,6 @@ public sealed partial class KsSensorCoverageSystem : EntitySystem
     /// </summary>
     private readonly Dictionary<EntityUid, (GameTick Tick, Fan Fan)> _fanCache = new();
 
-    private readonly List<EntityUid> _yawScratch = new();
-
     /// <summary>Yaw delta (radians, ~0.06 degrees) past which a watched grid's rotation forces a push. Measured against the LAST PUSH, so a slow roll still accumulates into one.</summary>
     private const double YawPushEpsilon = 0.001;
 
@@ -81,36 +79,30 @@ public sealed partial class KsSensorCoverageSystem : EntitySystem
 
         var result = regions.Count > 0 ? regions : null;
         _regionCache[gridUid] = (_timing.CurTick, result);
-        EnsureComp<KsSensorPushYawComponent>(gridUid).Yaw = _transform.GetWorldRotation(gridUid).Theta;
+
+        var frameComponent = EnsureComp<KsSensorPushFrameComponent>(gridUid);
+        frameComponent.Yaw = _transform.GetWorldRotation(gridUid).Theta;
+        frameComponent.MapId = Transform(gridUid).MapID;
         return result;
     }
 
     /// <summary>
-    ///     Whether any grid watched at its last region build has yawed past
-    ///         <see cref="YawPushEpsilon"/> since. Every checked-off entry is dropped:
-    ///         a still-watched grid is re-recorded by the push this forces, and a
+    ///     Adds the grids that have yawed past <see cref="YawPushEpsilon"/>, or left the map, since their regions were last
+    ///         built. Each is then forgotten: a still-watched grid is recorded again by the push this leads to, and a
     ///         no-longer-watched one stops forcing traffic after this one shot.
     /// </summary>
-    public bool WatchedGridYawed()
+    public void TakeMovedGrids(HashSet<EntityUid> gridUids)
     {
-        var yawed = false;
-        _yawScratch.Clear();
-
-        var watchedQuery = AllEntityQuery<KsSensorPushYawComponent>();
-        while (watchedQuery.MoveNext(out var grid, out var pushYawComponent))
+        var query = AllEntityQuery<KsSensorPushFrameComponent, TransformComponent>();
+        while (query.MoveNext(out var gridUid, out var frameComponent, out var xform))
         {
-            var rotation = _transform.GetWorldRotation(grid);
-            if (Math.Abs(Angle.ShortestDistance(new Angle(pushYawComponent.Yaw), rotation).Theta) > YawPushEpsilon)
-            {
-                yawed = true;
-                _yawScratch.Add(grid);
-            }
+            var turned = Angle.ShortestDistance(new Angle(frameComponent.Yaw), _transform.GetWorldRotation(xform)).Theta;
+            if (Math.Abs(turned) <= YawPushEpsilon && xform.MapID == frameComponent.MapId)
+                continue;
+
+            gridUids.Add(gridUid);
+            RemCompDeferred(gridUid, frameComponent);
         }
-
-        foreach (var grid in _yawScratch)
-            RemComp<KsSensorPushYawComponent>(grid);
-
-        return yawed;
     }
 
     /// <summary>

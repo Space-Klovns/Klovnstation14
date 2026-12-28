@@ -35,6 +35,21 @@ public readonly record struct KsLiveWindow(TimeSpan CurTime, TimeSpan TickInterv
         return IsLive(source.LastSeen, source.Hops);
     }
 
+    /// <summary>
+    ///     How many sources still see the contact.
+    /// </summary>
+    public int CountLiveSources(KsContactRecord record)
+    {
+        var count = 0;
+        foreach (var source in record.Sources.Values)
+        {
+            if (IsLive(source))
+                count++;
+        }
+
+        return count;
+    }
+
     private bool IsLive(TimeSpan lastSeen, int hops)
     {
         return CurTime - lastSeen <= TickInterval * (Ticks + hops);
