@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.Planet.Generation;
 using Content.Server.Decals;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.Procedural;
@@ -342,7 +343,7 @@ public sealed partial class KsPlanetSystem
         var origin = chunk * ChunkSize;
 
         // Tiles. One random per chunk picks the variants, so a chunk always comes back the same.
-        var variants = new System.Random((int) KsPlanetRegionGenerator.Hash(data.Seed, 9001, chunk.X, chunk.Y));
+        var variants = new System.Random((int) KsPlanetSurface.Hash(data.Seed, 9001, chunk.X, chunk.Y));
         _tiles.Clear();
 
         for (var y = 0; y < ChunkSize; y++)
@@ -529,7 +530,7 @@ public sealed partial class KsPlanetSystem
                     if (noise.SampleRaw(x + offset.X, y + offset.Y) * sign < layer.Threshold)
                         continue;
 
-                    var pick = (int) (KsPlanetRegionGenerator.Hash(data.Seed, (i << 16) | (dx << 8) | dy, indices.X, indices.Y) % (uint) layer.Decals.Count);
+                    var pick = (int) (KsPlanetSurface.Hash(data.Seed, (i << 16) | (dx << 8) | dy, indices.X, indices.Y) % (uint) layer.Decals.Count);
 
                     if (!_decals.TryAddDecal(layer.Decals[pick], new EntityCoordinates(planet, indices + offset), out var decal))
                         continue;

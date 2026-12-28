@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Planet;
+using Content.Server._KS14.Planet.Generation;
 using Content.Shared._KS14.Planet;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
