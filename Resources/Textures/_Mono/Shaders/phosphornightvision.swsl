@@ -19,6 +19,7 @@ uniform highp vec2 ZOOM; // KS14
 uniform highp vec2 PLAYER_POSITION; // KS14: where the viewer is, in this target's pixels (origin bottom-left)
 
 uniform highp float TIME_FRACTION;         // signed time fraction, -1..1 (see spec)
+uniform highp float IMAGE_STRENGTH; // KS14: how far the image is faded in over the plain scene, 0..1
 uniform highp float WIPE_FEATHER /* KS14: = 0.25 -> the prototype's params, GLSL ES refuses uniform initialisers */;   // softness of the top-to-bottom wipe edge, in UV units
 
 const highp float PI = 3.14159265359;
@@ -150,7 +151,7 @@ void fragment()
     highp float wipeProgress = 1.0 - abs(2.0 * a - 1.0);
 
     highp float showNV = step(a, 0.5);
-    highp vec4 sceneBase = mix(scenePlain, sceneNV, showNV);
+    highp vec4 sceneBase = mix(scenePlain, sceneNV, showNV * IMAGE_STRENGTH/* KS14: added */);
 
     highp float f = max(WIPE_FEATHER, 0.0001);
     highp float wipeLine = mix(-f - 0.001, 1.0 + f + 0.001, wipeProgress);

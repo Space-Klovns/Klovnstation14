@@ -19,7 +19,7 @@ namespace Content.Client._KS14.NightVision;
 /// <summary>
 ///     Draws the local viewer's night vision, as <see cref="PhosphorNightVisionSystem"/> has it: light added to the
 ///         whole scene (and to anything glowing, <see cref="PhosphorNightVisionGlowComponent"/>) before lighting, then
-///         the phosphor shader over the screen, and the put-on and take-off wipes.
+///         the phosphor shader over the screen, and the put-on and take-off animations.
 /// </summary>
 public sealed partial class PhosphorNightVisionOverlay : Overlay
 {
@@ -170,7 +170,7 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     private void DrawLight(in OverlayDrawArgs args, TimeSpan curTime)
     {
         var handle = args.WorldHandle;
-        var lightingColor = _nightVisionSystem.Settings.LightingColor;
+        var lightingColor = GetLightingColor(_nightVisionSystem.GetImageStrength(curTime));
 
         handle.DrawRect(args.WorldBounds, lightingColor);
 
@@ -193,6 +193,16 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     }
 
     /// <summary>
+    ///     The light added to the scene: less of it while the image fades, so that the scene under it is its own again
+    ///         by the time the image is gone.
+    /// </summary>
+    private Color GetLightingColor(float imageStrength)
+    {
+        var lightingColor = _nightVisionSystem.Settings.LightingColor;
+        return lightingColor.WithAlpha(lightingColor.A * imageStrength);
+    }
+
+    /// <summary>
     ///     The put-on or take-off wipe over the plain scene, while the night vision image isn't shown.
     /// </summary>
     private void DrawWipe(in OverlayDrawArgs args, float animationFraction)
@@ -207,7 +217,7 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
     }
 
     /// <summary>
-    ///     The night vision image, in its view cone, with the wipe over it while animating.
+    ///     The night vision image, in its view cone, with the wipe over it, or fading, while animating.
     /// </summary>
     private void DrawNightVision(in OverlayDrawArgs args, TimeSpan curTime)
     {
@@ -219,6 +229,8 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
 
         var handle = args.WorldHandle;
         var settings = _nightVisionSystem.Settings;
+        var imageStrength = _nightVisionSystem.GetImageStrength(curTime);
+        var wipes = settings.Animation == PhosphorNightVisionAnimation.Wipe;
         var viewAngle = GetFacing((viewerUid, transformComponent)) + eyeComponent.Rotation + Angle.FromDegrees(180);
 
         // The viewer's position in the target's pixels, for the cone's origin. WorldToLocal is from the top-left; the
@@ -234,9 +246,10 @@ public sealed partial class PhosphorNightVisionOverlay : Overlay
         _nightVisionShader.SetParameter("CONE_DISTANCE", settings.ConeDistance);
         _nightVisionShader.SetParameter("CONE_DISTANCE_FEATHER", settings.ConeDistanceFeather);
         _nightVisionShader.SetParameter("VIEW_ANGLE", (float)viewAngle.Theta);
-        _nightVisionShader.SetParameter("ADDED_LIGHT_COLOR", settings.LightingColor.RGBA);
+        _nightVisionShader.SetParameter("ADDED_LIGHT_COLOR", GetLightingColor(imageStrength).RGBA);
         _nightVisionShader.SetParameter("BRIGHTNESS_MUL", GetFlashMultiplier(viewerUid, curTime));
-        _nightVisionShader.SetParameter("TIME_FRACTION", _nightVisionSystem.GetAnimationFraction(curTime));
+        _nightVisionShader.SetParameter("TIME_FRACTION", wipes ? _nightVisionSystem.GetAnimationFraction(curTime) : 0f); // 0 is no wipe
+        _nightVisionShader.SetParameter("IMAGE_STRENGTH", imageStrength);
         _nightVisionShader.SetParameter("ZOOM", args.Viewport.Eye!.Zoom); // not the viewer's own: a stand-in eye is scaled by depth
         _nightVisionShader.SetParameter("PLAYER_POSITION", new Vector2(viewerLocal.X, args.Viewport.Size.Y - viewerLocal.Y));
 
