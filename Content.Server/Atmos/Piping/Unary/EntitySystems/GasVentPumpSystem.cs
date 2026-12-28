@@ -160,7 +160,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
                     transferMoles = MathF.Min(transferMoles, maxTransfer);
                 }
 
-                // KS14 start: liquid and unlinked vapor leave as a puddle and smoke; the released gas heats or throttles
+                // KS14 start: liquid leaves as a puddle, and vapor with the gas; the released gas heats or throttles
                 var ksPipePressure = pipe.Air.Pressure;
                 var released = pipe.Air.Remove(transferMoles);
                 _ksTransferThermoSystem.Apply(released, ksPipePressure, environment.Pressure, doesWork: true, deviceUid: uid, heatSink: environment);

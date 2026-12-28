@@ -69,11 +69,13 @@ denominator: a tank full of liquid gives the same gas per breath as a dry one.
 `LungSystem.KsInhaleUnlinkedVapor` moves the breath's vapor into the lung's `KsLungVaporComponent.Pending`, then turns
 what makes whole 0.01u of a reagent into reagents in the lung solution before the gas joins `LungComponent.Air`, which
 is never fluid-capable. The fraction of a step stays in `Pending` for the next breath, so a tank so dilute that a breath
-carries under 0.01u of a reagent still delivers it over many breaths. Whatever is in `Pending` is lost if the lung is
-deleted (under 0.01u per reagent). If the breath holds liquid, the fluid is left on the gas for the merge guard to
+carries under 0.01u of a reagent still delivers it over many breaths. It takes no more than the lung's solution (100u) has
+room for beside the breath's gas, and the rest waits in `Pending` as well: an overfull solution spills everything in
+proportion, so thick vapor would choke somebody on good air. Later breaths take in what waits, clean ones too. Whatever is
+in `Pending` is lost if the lung is deleted. If the breath holds liquid, the fluid is left on the gas for the merge guard to
 report instead of being deleted. After the lungs have metabolized, `LungSystem.KsPassInhaledVaporToBloodstream` moves
 what is left of the vapor that breath added (lungs only pass on 0.25u per reagent per breath, and exhaling clears the
-lung solution) to the body's bloodstream, whole, so nothing is deleted. A lung outside a body has nowhere to move it to.
+lung solution) to the body's bloodstream. What the blood has no room for goes back to `Pending`, so nothing is deleted.
 
 **Scale.** Unlinked vapor becomes reagent in physical units, 1u = 1g, so a mole is its molar mass in units (about 46u
 for ethanol). A mole of linked gas becomes `BreathMolesToReagentMultiplier` = 1144u. The same moles of unlinked vapor
@@ -348,9 +350,12 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
 - **Breathing.** A breath is a 5000th of a tile, so `RespiratorSystem.KsBreatheInVapor` draws the vapor of
   `klovn.atmos.vapor_breath_multiplier` (2000) times as much air: 40% of the tile's every 4 seconds, which is the 10% a second that
   smoke gives. Unlike smoke's, it leaves the air. Lockers and cabins work the same, by their volume. Tanks don't: their
-  vapor comes in proportion to their gas.
+  vapor comes in proportion to their gas. Nobody draws in more than their lungs have room for beside the breath's gas and
+  what waits in them (`LungSystem.KsGetRoomForVapor`): the rest stays in the air.
+- **Who breathes it.** Only somebody with lungs, while they breathe. Smoke dosed everyone in it; fumes do nothing to mobs
+  without lungs, nor to those in crit, who don't inhale.
 - **Skin.** Only reagents with `vaporTouchRate` in their `fluidmos:` block (the acids: 0.1, as smoke) act on the skin of
-  mobs standing in them: that share a second, used up by it (`KsVaporTouchSystem`). Internals don't help.
+  mobs standing in them: that share a second, used up by it (`KsVaporTouchSystem`), and the rest of the cloud flows back. Internals don't help.
 - **Who can tell.** Gas analyzers list the reagents. Air alarms show their moles together as "Fumes", without names
   (`AtmosSensorData.KsVaporMoles`), and raise no alarm for them. NPCs don't put on internals for fumes as they do for smoke.
 - **Haze.** Vapor shows as a see-through haze in its reagents' colors, mixed by units. It is thicker the more there is: none up

@@ -9,7 +9,10 @@ using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Systems;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Chemistry.Reagent;
+using Content.Shared.FixedPoint;
 using Content.Shared.Body;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -28,6 +31,7 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
     private static readonly EntProtoId HumanPrototype = "MobHuman";
     private static readonly EntProtoId BreathMaskPrototype = "ClothingMaskBreath";
     private static readonly EntProtoId OxygenTankPrototype = "OxygenTankFilled";
+    private static readonly ProtoId<ReagentPrototype> WaterReagent = "Water";
     private static readonly Vector2i Middle = new(2, 2);
 
     /// <summary>
@@ -38,6 +42,9 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
 
     /// <summary>Units of ethanol in a tile thick with it: what a puff of devices' smoke had per tile.</summary>
     private const float ThickUnits = 5f;
+
+    /// <summary>Units of ethanol in a tile so thick with it that lungs can't hold a breath of it: a broken tank's, say.</summary>
+    private const float ChokingUnits = 1000f;
 
     private float MolesPerUnit => Pair.Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(Ethanol.Prototype);
 
@@ -70,9 +77,41 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
         return units;
     }
 
+    private Entity<SolutionComponent> Blood(EntityUid humanUid)
+    {
+        Assert.That(Pair.Server.System<SharedSolutionContainerSystem>().TryGetSolution(humanUid, BloodstreamComponent.DefaultBloodSolutionName, out var blood));
+        return blood!.Value;
+    }
+
+    /// <summary>
+    ///     Fills somebody's blood up to <paramref name="room"/> units short of its most.
+    /// </summary>
+    private void FillBlood(EntityUid humanUid, float room)
+    {
+        var blood = Blood(humanUid);
+        var quantity = blood.Comp.Solution.AvailableVolume - FixedPoint2.New(room);
+        Assert.That(Pair.Server.System<SharedSolutionContainerSystem>().TryAddReagent(blood, WaterReagent.Id, quantity), "Could not fill the blood.");
+    }
+
+    /// <summary>
+    ///     Puts a tank and mask on somebody.
+    /// </summary>
+    private GasMixture ConnectTank(EntityUid humanUid, EntityUid gridUid)
+    {
+        var server = Pair.Server;
+        var coordinates = new EntityCoordinates(gridUid, 2.5f, 2.5f);
+        var internalsSystem = server.System<InternalsSystem>();
+        var internalsComponent = server.EntMan.GetComponent<InternalsComponent>(humanUid);
+        internalsSystem.ConnectBreathTool((humanUid, internalsComponent), server.EntMan.SpawnEntity(BreathMaskPrototype, coordinates));
+        var tankUid = server.EntMan.SpawnEntity(OxygenTankPrototype, coordinates);
+        Assert.That(internalsSystem.TryConnectTank((humanUid, internalsComponent), tankUid), "Could not connect the tank.");
+        return server.EntMan.GetComponent<GasTankComponent>(tankUid).Air;
+    }
+
     [Test]
     public async Task ABreathOfThickFumesGivesAsMuchAsSmokeDid()
     {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
         var room = await CreateRoom();
         await Pair.Server.WaitAssertion(() =>
         {
@@ -103,22 +142,145 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
     [Test]
     public async Task BreathingUsesTheCloudUp()
     {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
         var room = await CreateRoom();
         await Pair.Server.WaitAssertion(() =>
         {
             var humanUid = SpawnHuman(room.Owner);
             Add(room, Middle, Ethanol, ThickUnits * MolesPerUnit);
-            var respiratorSystem = Pair.Server.System<RespiratorSystem>();
             for (var i = 0; i < 6; i++)
             {
-                respiratorSystem.Inhale(humanUid);
-                respiratorSystem.Exhale(humanUid, new GasMixture());
+                Breathe(humanUid);
             }
 
             var left = Moles(Air(room, Middle), Ethanol) / MolesPerUnit;
             Assert.That(left, Is.LessThan(ThickUnits * 0.1f), "Six breaths barely thinned the cloud.");
             Assert.That(left + BreathedIn(humanUid), Is.EqualTo(ThickUnits).Within(0.001f), "Breathing made or lost ethanol.");
         });
+    }
+
+    /// <summary>
+    ///     Vapor takes no more room in the lungs than the breath's oxygen leaves it.
+    /// </summary>
+    [Test]
+    public async Task ChokingFumesLeaveRoomForOxygen()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var clean = SaturationOfABreath();
+            Assert.That(clean, Is.GreaterThan(0f), "A clean breath gave no oxygen, so this shows nothing.");
+            Add(room, Middle, Ethanol, ChokingUnits * MolesPerUnit);
+            Assert.That(SaturationOfABreath(), Is.EqualTo(clean).Within(1).Percent, "Vapor pushed oxygen out of the lungs.");
+        });
+
+        float SaturationOfABreath()
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            var respiratorSystem = Pair.Server.System<RespiratorSystem>();
+            var respiratorComponent = Pair.Server.EntMan.GetComponent<RespiratorComponent>(humanUid);
+            respiratorSystem.UpdateSaturation(humanUid, -respiratorComponent.Saturation);
+            var before = respiratorComponent.Saturation;
+            respiratorSystem.Inhale(humanUid);
+            return respiratorComponent.Saturation - before;
+        }
+    }
+
+    /// <summary>
+    ///     The same for a breath that holds too much however it was drawn, as one of a dense vapor from a tank might.
+    /// </summary>
+    [Test]
+    public async Task LungsTakeInNoMoreVaporThanFitsBesideTheGas()
+    {
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            Assert.That(Pair.Server.System<BodySystem>().TryGetOrgansWithComponent<LungComponent>((humanUid, null), out var lungs));
+            var breath = Air(room, Middle).RemoveVolume(Atmospherics.BreathVolume);
+            var gasUnits = breath.TotalMoles * Atmospherics.BreathMolesToReagentMultiplier;
+            var vapor = new KsFluidMixture();
+            vapor.SetAmount(Ethanol, new KsFluidAmount(0f, 0f, ChokingUnits * MolesPerUnit));
+            breath.KsTryAddFluid(vapor);
+
+            var inhaled = Pair.Server.System<LungSystem>().KsInhaleUnlinkedVapor(lungs[0], breath);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That((float)(inhaled?.Volume ?? 0), Is.EqualTo(LungVolume(humanUid) - gasUnits).Within(0.05f), "The vapor doesn't fill just the room the gas leaves.");
+                Assert.That(BreathedIn(humanUid), Is.EqualTo(ChokingUnits).Within(0.05f), "The rest of the vapor doesn't wait in the lungs.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     What neither lungs nor blood have room for isn't lost, from the air or from a tank.
+    /// </summary>
+    [Test]
+    public async Task BreathingFumesWithoutRoomForThemLosesNone([Values] bool tank, [Values(0f, 10f)] float bloodRoom)
+    {
+        // Lungs pass a little on by themselves, and overfill the blood by a hair with it.
+        const float tolerance = 0.05f;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            FillBlood(humanUid, bloodRoom);
+            var source = tank ? ConnectTank(humanUid, room.Owner) : Air(room, Middle);
+            var vapor = new KsFluidMixture();
+            vapor.SetAmount(Ethanol, new KsFluidAmount(0f, 0f, ChokingUnits * MolesPerUnit));
+            source.KsTryAddFluid(vapor);
+
+            for (var i = 0; i < 4; i++)
+            {
+                Breathe(humanUid);
+                Assert.That(Moles(source, Ethanol) / MolesPerUnit + BreathedIn(humanUid), Is.EqualTo(ChokingUnits).Within(tolerance), $"Breath {i} made or lost ethanol.");
+            }
+
+            Assert.That(BreathedIn(humanUid), Is.LessThanOrEqualTo(LungVolume(humanUid) + bloodRoom + tolerance), "Somebody drew in more than there is room for.");
+        });
+    }
+
+    /// <summary>
+    ///     What had no room goes to the blood once that has some, with breaths of clean air too.
+    /// </summary>
+    [Test]
+    public async Task WhatWaitsInTheLungsReachesTheBloodLater()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            FillBlood(humanUid, room: 0f);
+            Add(room, Middle, Ethanol, ChokingUnits * MolesPerUnit);
+            Breathe(humanUid);
+            var waiting = BreathedIn(humanUid);
+            Assert.That(waiting, Is.GreaterThan(1f), "Nothing waits in the lungs, so this shows nothing.");
+
+            Air(room, Middle).Fluid = null;
+            var blood = Blood(humanUid);
+            Pair.Server.System<SharedSolutionContainerSystem>().SplitSolution(blood, FixedPoint2.New(waiting * 2f));
+            var before = (float)blood.Comp.Solution.GetTotalPrototypeQuantity(Ethanol.Prototype);
+            Breathe(humanUid);
+            Assert.That((float)blood.Comp.Solution.GetTotalPrototypeQuantity(Ethanol.Prototype) - before, Is.EqualTo(waiting).Within(5).Percent, "What waited in the lungs stayed there.");
+        });
+    }
+
+    private void Breathe(EntityUid humanUid)
+    {
+        var respiratorSystem = Pair.Server.System<RespiratorSystem>();
+        respiratorSystem.Inhale(humanUid);
+        respiratorSystem.Exhale(humanUid, new GasMixture());
+    }
+
+    private float LungVolume(EntityUid humanUid)
+    {
+        var entityManager = Pair.Server.EntMan;
+        Assert.That(entityManager.System<BodySystem>().TryGetOrgansWithComponent<LungComponent>((humanUid, null), out var lungs));
+        Assert.That(entityManager.System<SharedSolutionContainerSystem>().TryGetSolution(lungs[0].Owner, lungs[0].Comp.SolutionName, out _, out var solution));
+        return (float)solution!.MaxVolume;
     }
 
     /// <summary>
@@ -136,16 +298,10 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
         {
             var humanUid = SpawnHuman(room.Owner);
             Add(room, Middle, Ethanol, ThickUnits * MolesPerUnit);
-            var coordinates = new EntityCoordinates(room.Owner, 2.5f, 2.5f);
-            var internalsSystem = server.System<InternalsSystem>();
-            var internalsComponent = server.EntMan.GetComponent<InternalsComponent>(humanUid);
-            internalsSystem.ConnectBreathTool((humanUid, internalsComponent), server.EntMan.SpawnEntity(BreathMaskPrototype, coordinates));
-            var tankUid = server.EntMan.SpawnEntity(OxygenTankPrototype, coordinates);
-            var tankAir = server.EntMan.GetComponent<GasTankComponent>(tankUid).Air;
+            var tankAir = ConnectTank(humanUid, room.Owner);
             var benzene = new KsFluidMixture();
             benzene.SetAmount(Benzene, new KsFluidAmount(0f, 0f, tankAir.TotalMoles * 0.5f));
             tankAir.KsTryAddFluid(benzene);
-            Assert.That(internalsSystem.TryConnectTank((humanUid, internalsComponent), tankUid), "Could not connect the tank.");
 
             server.System<RespiratorSystem>().Inhale(humanUid);
 

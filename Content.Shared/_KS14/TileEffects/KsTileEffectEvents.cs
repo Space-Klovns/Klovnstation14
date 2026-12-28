@@ -50,7 +50,10 @@ public record struct KsTileEffectAirQueryEvent(EntityUid GridUid, Vector2i Tile)
 /// </summary>
 /// <param name="Reagent">The reagent that boiled, data included.</param>
 /// <param name="Units">How much boiled.</param>
-/// <param name="Temperature">The temperature it boiled at, in kelvin.</param>
+/// <param name="Temperature">
+///     The solution's temperature before it boiled, in kelvin: the vapor takes the heat it had there along, and only the
+///         latent heat is spent.
+/// </param>
 [ByRefEvent]
 public record struct KsTileEffectVaporEvent(
     EntityUid GridUid,

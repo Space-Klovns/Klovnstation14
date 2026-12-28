@@ -112,15 +112,26 @@ public sealed class KsPuddlePhaseTests : GameTest
         {
             var ethanol = server.ProtoMan.Index(EthanolReagent);
             var solutionEntity = SpillPuddle(testMap, EthanolReagent, 30f, ethanol.BoilingPoint!.Value + 30f, out var puddleUid);
+            var energyBefore = Energy();
             server.System<KsTileEffectSystem>().TryUpdateTileEffects(puddleUid, testMap.Tile, solutionEntity.Comp.Solution, scale: 1f);
             var boiled = 30f - (float)solutionEntity.Comp.Solution.Volume;
             Assert.That(boiled, Is.GreaterThan(0f), "Hot ethanol did not boil.");
 
-            var air = server.System<AtmosphereSystem>().GetTileMixture(testMap.Grid.Owner, null, testMap.Tile.GridIndices)!;
+            Assert.That(server.System<KsFluidmosPropertiesSystem>().TryGetProperties(EthanolReagent, out var properties));
+            Assert.That(energyBefore - Energy(), Is.EqualTo(boiled * properties!.LatentHeat).Within(1).Percent,
+                "Boiling spent something else than the latent heat: the vapor isn't as hot as the puddle was.");
+
             var vapor = default(KsFluidAmount);
-            air.Fluid?.TryGetAmount(new KsFluidReagentKey(EthanolReagent, null), out vapor);
+            TileAir(testMap).Fluid?.TryGetAmount(new KsFluidReagentKey(EthanolReagent, null), out vapor);
             Assert.That(vapor.Vapor, Is.EqualTo(boiled * server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(EthanolReagent)).Within(0.0001f),
                 "What boiled off the puddle isn't what the air holds as vapor.");
+
+            double Energy()
+            {
+                var air = TileAir(testMap);
+                return solutionEntity.Comp.Solution.GetThermalEnergy(server.ProtoMan) +
+                       (double)server.System<AtmosphereSystem>().GetHeatCapacity(air, applyScaling: false) * air.Temperature;
+            }
         });
     }
 

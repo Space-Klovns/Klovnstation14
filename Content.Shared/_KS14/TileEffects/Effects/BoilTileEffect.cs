@@ -179,7 +179,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
         var boiled = gas is { } hotGas
             ? RaiseBoil(state.TileRef, hotGas, hotUnits, state.MolesPerUnit, state.SpecificHeat * temperature,
                 latentEnergyPerUnitFromAir: 0f, Atmospherics.TCMB)
-            : RaiseVapor(state.TileRef, reagent, hotUnits, state.LocalBoilingPoint);
+            : RaiseVapor(state.TileRef, reagent, hotUnits, temperature);
 
         // Temperature is intensive, so removing the boiled units afterwards leaves this in place.
         if (boiled > 0f)

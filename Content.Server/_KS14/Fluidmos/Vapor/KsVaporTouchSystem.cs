@@ -63,6 +63,7 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
         if (air.Fluid is not { } fluid)
             return;
 
+        var touched = false;
         // Backwards, as using one up moves the last into its place.
         for (var i = fluid.Count - 1; i >= 0; i--)
         {
@@ -76,6 +77,11 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
             if (units <= FixedPoint2.Zero)
                 continue;
 
+            // A settled tile has to share again now that it holds less. Before the touch, which may delete somebody.
+            if (!touched)
+                _atmosphereSystem.GetContainingMixture(uid, excite: true);
+
+            touched = true;
             amount.Vapor = KsFluidAmount.Remainder(amount.Vapor, (float)units * properties.MolesPerUnit);
             fluid.SetAmount(key, amount);
             _reactiveSystem.ReactionEntity(uid, ReactionMethod.Touch, new ReagentQuantity(key.ToReagentId(), units));

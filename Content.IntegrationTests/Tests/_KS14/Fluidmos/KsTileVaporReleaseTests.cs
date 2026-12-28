@@ -140,17 +140,54 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
             }
         });
 
-        GasMixture PipeAir(EntityUid uid)
-        {
-            Assert.That(server.System<NodeContainerSystem>().TryGetNode(uid, "pipe", out PipeNode? pipe));
-            return pipe!.Air;
-        }
-
         void UpdateDevice(EntityUid uid)
         {
             var updateEvent = new AtmosDeviceUpdateEvent(0.5f, (room.Owner, room.Comp1, room.Comp2), null);
             server.EntMan.EventBus.RaiseLocalEvent(uid, ref updateEvent);
         }
+    }
+
+    /// <summary>
+    ///     The same with atmos running by itself, which updates the device, the air and the vapor in its own order.
+    /// </summary>
+    [Test]
+    public async Task ARunningAtmosphereLosesNoReleasedVapor()
+    {
+        // Little enough not to condense in the pipe.
+        const float moles = 0.3f;
+        var server = Pair.Server;
+        var room = await CreateRoom();
+        EntityUid injectorUid = default;
+        await server.WaitPost(() =>
+        {
+            injectorUid = server.EntMan.SpawnEntity(InjectorPrototype, At(room.Owner, Middle));
+            Atmosphere.SetAtmosphereSimulation((room.Owner, room.Comp1), true);
+        });
+        await server.WaitRunTicks(5);
+        await server.WaitPost(() =>
+        {
+            var air = PipeAir(injectorUid);
+            air.Temperature = Atmospherics.T20C;
+            air.AdjustMoles(Gas.Nitrogen, 20f);
+            air.Fluid = new KsFluidMixture();
+            air.Fluid.SetAmount(Ethanol, new KsFluidAmount(0f, 0f, moles));
+        });
+        await RunSeconds(10f);
+
+        await server.WaitAssertion(() =>
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Total(room, Ethanol), Is.GreaterThan(moles * 0.1), "Next to nothing was let out, so this shows nothing.");
+                Assert.That(Total(room, Ethanol) + Moles(PipeAir(injectorUid), Ethanol), Is.EqualTo(moles).Within(0.01).Percent, "Vapor was made or lost.");
+            }
+        });
+    }
+
+    private GasMixture PipeAir(EntityUid uid)
+    {
+        Assert.That(Pair.Server.System<NodeContainerSystem>().TryGetNode(uid, "pipe", out PipeNode? pipe));
+        return pipe!.Air;
     }
 
     /// <summary>
@@ -287,6 +324,32 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
 #pragma warning restore RA0002
                 Assert.That(Moles(Air(room, Middle), Ethanol), Is.EqualTo(1f), "Vapor that isn't marked for it touched skin.");
             }
+        });
+    }
+
+    /// <summary>
+    ///     A cloud that lay still flows back over whoever uses it up.
+    /// </summary>
+    [Test]
+    public async Task ASettledCloudClosesOverWhoeverUsesItUp()
+    {
+        const float moles = 25f;
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var skinUid = Pair.Server.EntMan.SpawnEntity(_skinPrototype, At(room.Owner, Middle));
+            Add(room, Middle, _skinVapor, moles);
+            Cycle(room, 400);
+            Assert.That(Awake(room), Is.Zero, "The room never settled, so this shows nothing.");
+
+            Pair.Server.System<KsVaporTouchSystem>().Touch(skinUid, Atmosphere.GetGridTileMixture(room.Owner, Middle)!, 1f);
+            var left = Total(room, _skinVapor);
+            Assert.That(left, Is.LessThan(moles - 0.1), "The touch used up next to nothing, so this shows nothing.");
+            Cycle(room, 400);
+
+            var mean = (float)left / (RoomSize * RoomSize);
+            Assert.That(Moles(Atmosphere.GetGridTileMixture(room.Owner, Middle), _skinVapor), Is.EqualTo(mean).Within(SettledPercent(mean)).Percent,
+                "The hole somebody's skin left in a settled cloud stayed open.");
         });
     }
 
