@@ -71,55 +71,12 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
     }
 
     private const int WindowColumn = 8;
+    private const int HunterColumn = 5;
+    private const int HunterRow = 3; // the first of the squad; the next is two rows down
 
     // The open spot is seen and shot past the end of the windows; the glass spot only through them.
     private static readonly Vector2i OpenSpot = new(9, 8);
     private static readonly Vector2i GlassSpot = new(11, 2);
-
-    /// <summary>
-    ///     The spot behind the windows nearest <paramref name="hunterPosition"/>, on the grid, that
-    ///         it sees through the glass alone, if there is one within <paramref name="sight"/>. Fighting in the open, a
-    ///         regular backs off to its preferred range and may end up too far from all of them to notice anything there:
-    ///         the premise below, seen and not shootable, would then fail on where the fight left it rather than on
-    ///         anything under test.
-    /// </summary>
-    private static bool TryGetGlassSpotFacing(Vector2 hunterPosition, float sight, out Vector2i best)
-    {
-        const float windowBottom = -2f;
-        const float windowTop = 5f - 0.4f; // the top window's upper edge, less a body's width: the line passes no closer
-
-        best = default;
-        var bestDistance = sight;
-        if (hunterPosition.X >= WindowColumn)
-            return false;
-
-        var found = false;
-
-        for (var x = WindowColumn + 1; x <= WindowColumn + 4; x++)
-        {
-            for (var y = -2; y <= 3; y++)
-            {
-                var spot = new Vector2(x + 0.5f, y + 0.5f);
-                var throughGlass = true;
-                foreach (var columnEdge in new[] { (float) WindowColumn, WindowColumn + 1f })
-                {
-                    var along = (columnEdge - hunterPosition.X) / (spot.X - hunterPosition.X);
-                    var crossing = hunterPosition.Y + (spot.Y - hunterPosition.Y) * along;
-                    throughGlass &= crossing is >= windowBottom and <= windowTop;
-                }
-
-                var distance = (spot - hunterPosition).Length();
-                if (!throughGlass || distance >= bestDistance)
-                    continue;
-
-                best = new Vector2i(x, y);
-                bestDistance = distance;
-                found = true;
-            }
-        }
-
-        return found;
-    }
 
     [Test]
     [Combinatorial]
@@ -132,7 +89,7 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
             Assert.Ignore("the operative HTN is in the private _KsModule submodule, which is not present");
 
         const int maxActTicks = 1800;
-        const int maxOpenTicks = 1800; // well past any draw: it may have to come back within sight of the glass first
+        const int maxOpenTicks = 1800; // well past any draw
 
         var entManager = Server.EntMan;
         var timing = Server.ResolveDependency<IGameTiming>();
@@ -165,7 +122,7 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
 
             for (var i = 0; i < squadSize; i++)
             {
-                SpawnAt(entManager, _raidRegularPistol, gridUid, 5, 3 - i * 2);
+                SpawnAt(entManager, _raidRegularPistol, gridUid, HunterColumn, HunterRow - i * 2);
             }
         });
 
@@ -253,20 +210,26 @@ public sealed class KsNpcDrawSeenNotShootableTest : GameTest
                     if (tick % 60 == 0)
                         Log($"open +{tick}");
 
-                    // How far it notices what it is not already fighting, the shorter of its two ranges.
-                    var sight = entManager.GetComponent<HTNComponent>(hunterUid).Blackboard.GetValueOrDefault<float>("VisionRadius", entManager);
-                    var hunterPosition = transformSystem.ToCoordinates(gridUid, transformSystem.GetMapCoordinates(hunterUid)).Position;
-                    if (!step || !TryGetGlassSpotFacing(hunterPosition, sight, out var glassSpot))
+                    if (!step)
                         return;
 
                     Log($"step +{tick}");
                     transformSystem.SetCoordinates(targetUid,
-                        new EntityCoordinates(gridUid, new Vector2(glassSpot.X + 0.5f, glassSpot.Y + 0.5f)));
+                        new EntityCoordinates(gridUid, new Vector2(GlassSpot.X + 0.5f, GlassSpot.Y + 0.5f)));
+
+                    // Back where they began as well: a fight in the open may have taken them past the end of the windows,
+                    //      or too far off to see through them.
+                    for (var i = 0; i < hunters.Count; i++)
+                    {
+                        transformSystem.SetCoordinates(hunters[i],
+                            new EntityCoordinates(gridUid, new Vector2(HunterColumn + 0.5f, HunterRow - i * 2 + 0.5f)));
+                    }
+
                     moved = true;
                 });
             }
 
-            Assert.That(moved, $"the regular should have drawn on the hostile in the open, within sight of a spot behind the glass:\n{log}");
+            Assert.That(moved, $"the regular should have drawn on the hostile in the open:\n{log}");
         }
 
         // The premise: seen through the glass, with no shot.

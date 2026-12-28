@@ -1,7 +1,4 @@
-using Content.Shared._KS14.Fluidmos.Reactions;
 using Content.Shared._KS14.Fluidmos.Serialization;
-using Content.Shared.Chemistry.Components;
-using Content.Shared.FixedPoint;
 using Robust.Shared.Serialization;
 
 namespace Content.Shared._KS14.Fluidmos;
@@ -28,7 +25,7 @@ namespace Content.Shared._KS14.Fluidmos;
 public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
 {
     [DataField(customTypeSerializer: typeof(KsFluidReagentsSerializer))]
-    public KsFluidReagentTable Reagents = new();
+    public KsFluidReagentTable Reagents { get; private set; } = new();
 
     /// <summary>
     ///     Unscaled J/K of everything in the mixture, valid while <see cref="_heatCapacityVersion"/> matches the table.
@@ -76,35 +73,6 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     [ViewVariables]
     public TimeSpan? LastPhaseTime;
 
-    /// <summary>
-    ///     The pipe reactions any of whose reactants this mixture holds, valid while <see cref="_reactionTable"/> and
-    ///         <see cref="_reactionKeysVersion"/> match <see cref="Reagents"/>. Runtime only, never saved or sent.
-    /// </summary>
-    [NonSerialized]
-    private KsFluidReactionPrototype[] _reactionCandidates = [];
-
-    [NonSerialized]
-    private KsFluidReagentTable? _reactionTable;
-
-    [NonSerialized]
-    private int _reactionKeysVersion = -1;
-    [NonSerialized]
-    private int _reactionIndexVersion;
-    [NonSerialized]
-    private Dictionary<KsFluidReactionPrototype, float>? _deferredExtents;
-
-    /// <summary>
-    ///     Lowest <see cref="KsFluidReactionPrototype.MinTemp"/> among the candidates: colder than this, none can run.
-    /// </summary>
-    [ViewVariables, NonSerialized]
-    public float ReactionFloorTemperature;
-
-    /// <summary>
-    ///     When the last reaction step ran, for its time step; null while no reaction can run.
-    /// </summary>
-    [ViewVariables, NonSerialized]
-    public TimeSpan? LastReactionTime;
-
     public KsFluidMixture()
     {
     }
@@ -147,27 +115,6 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     public int Count => Reagents.Count;
 
     /// <summary>
-    ///     Whether <see cref="SetReactionCandidates"/> needs calling again: a reagent entered or left since, or the
-    ///         reactions were reloaded.
-    /// </summary>
-    public bool ReactionCandidatesStale(int indexVersion)
-    {
-        return !ReferenceEquals(_reactionTable, Reagents) || _reactionKeysVersion != Reagents.KeysVersion || _reactionIndexVersion != indexVersion;
-    }
-
-    [ViewVariables]
-    public KsFluidReactionPrototype[] ReactionCandidates => _reactionCandidates;
-
-    public void SetReactionCandidates(KsFluidReactionPrototype[] candidates, float floorTemperature, int indexVersion)
-    {
-        _reactionIndexVersion = indexVersion;
-        _reactionCandidates = candidates;
-        _reactionTable = Reagents;
-        _reactionKeysVersion = Reagents.KeysVersion;
-        ReactionFloorTemperature = floorTemperature;
-    }
-
-    /// <summary>
     ///     Records that a phase step has just finished, so <see cref="NeedsPhaseStep"/> reads false until the next
     ///         change.
     /// </summary>
@@ -182,6 +129,9 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public float GetVaporHeatCapacity(KsFluidmosPropertiesSystem propertiesSystem)
     {
+        if (VaporMoles == 0f)
+            return 0f;
+
         var heatCapacity = 0f;
         foreach (var (key, amount) in Reagents)
         {
@@ -258,12 +208,23 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public void AddLiquid(KsFluidReagentKey key, float units)
     {
+        if (AddLiquidWithoutRecount(key, units))
+            Reagents.Recount();
+    }
+
+    /// <summary>
+    ///     <see cref="AddLiquid"/> for one of a run of them, the table being recounted after the last.
+    /// </summary>
+    /// <returns>Whether anything was written.</returns>
+    private bool AddLiquidWithoutRecount(KsFluidReagentKey key, float units)
+    {
         if (units <= 0f)
-            return;
+            return false;
 
         Reagents.TryGetAmount(key, out var amount);
         amount.Liquid += units;
-        Reagents.Set(key, amount);
+        Reagents.SetWithoutRecount(key, amount);
+        return true;
     }
 
     /// <summary>
@@ -336,107 +297,6 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         return clone;
     }
 
-    /// <summary>
-    ///     Adds a solution's reagents as liquid. The caller merges the temperature.
-    /// </summary>
-    public void AddSolution(Solution solution)
-    {
-        foreach (var reagentQuantity in solution.Contents)
-        {
-            AddLiquid(KsFluidReagentKey.From(reagentQuantity.Reagent), (float)reagentQuantity.Quantity);
-        }
-    }
-
-    /// <summary>
-    ///     Takes up to <paramref name="units"/> of liquid, spread across the reagents in proportion, as a solution. What
-    ///         <see cref="FixedPoint2"/> truncates stays in the mixture. The caller sets the temperature.
-    /// </summary>
-    public Solution TakeLiquidAsSolution(float units)
-    {
-        var liquidUnits = LiquidUnits;
-        var solution = new Solution();
-        if (units <= 0f || liquidUnits <= 0f)
-            return solution;
-
-        var ratio = MathF.Min(units / liquidUnits, 1f);
-        for (var i = Reagents.Count - 1; i >= 0; i--)
-        {
-            var key = Reagents.GetKey(i);
-            var amount = Reagents.GetAmount(i);
-            var quantity = FixedPoint2.New(amount.Liquid * ratio);
-            if (quantity <= FixedPoint2.Zero)
-                continue;
-
-            solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Liquid = KsFluidAmount.Remainder(amount.Liquid, (float)quantity);
-            Reagents.Set(key, amount, keepTraces: true);
-        }
-
-        return solution;
-    }
-
-    /// <summary>
-    ///     Takes all the solid as a solution. The caller sets the temperature.
-    /// </summary>
-    public Solution TakeSolidAsSolution()
-    {
-        var solution = new Solution();
-        for (var i = Reagents.Count - 1; i >= 0; i--)
-        {
-            var key = Reagents.GetKey(i);
-            var amount = Reagents.GetAmount(i);
-            var quantity = FixedPoint2.New(amount.Solid);
-            if (quantity <= FixedPoint2.Zero)
-                continue;
-
-            solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Solid = KsFluidAmount.Remainder(amount.Solid, (float)quantity);
-            Reagents.Set(key, amount, keepTraces: true);
-        }
-
-        return solution;
-    }
-
-    /// <summary>
-    ///     Takes up to <paramref name="moles"/> of unlinked vapor, in proportion, as a solution of the units it came from.
-    /// </summary>
-    public Solution TakeVaporAsSolution(float moles, KsFluidmosPropertiesSystem propertiesSystem)
-    {
-        var vaporMoles = VaporMoles;
-        var solution = new Solution();
-        if (moles <= 0f || vaporMoles <= 0f)
-            return solution;
-
-        var ratio = MathF.Min(moles / vaporMoles, 1f);
-        for (var i = Reagents.Count - 1; i >= 0; i--)
-        {
-            var key = Reagents.GetKey(i);
-            var amount = Reagents.GetAmount(i);
-            if (amount.Vapor <= 0f)
-                continue;
-
-            var molesPerUnit = propertiesSystem.GetMolesPerUnit(key.Prototype);
-            var quantity = FixedPoint2.New(amount.Vapor * ratio / molesPerUnit);
-            if (quantity <= FixedPoint2.Zero)
-                continue;
-
-            solution.AddReagent(key.ToReagentId(), quantity);
-            amount.Vapor = KsFluidAmount.Remainder(amount.Vapor, (float)quantity * molesPerUnit);
-            Reagents.Set(key, amount, keepTraces: true);
-        }
-
-        return solution;
-    }
-
-    /// <summary>
-    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
-    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
-    /// </summary>
-    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
-    {
-        return Clone().TakeVaporAsSolution(VaporMoles, propertiesSystem);
-    }
-
     public bool Equals(KsFluidMixture? other)
     {
         if (ReferenceEquals(this, other))
@@ -460,21 +320,5 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
         }
 
         return hash;
-    }
-
-    /// <summary>
-    ///     Extent of a reaction too small so far to leave its products, which waits here rather than being lost.
-    /// </summary>
-    public float DeferredExtent(KsFluidReactionPrototype reaction)
-    {
-        return _deferredExtents != null && _deferredExtents.TryGetValue(reaction, out var extent) ? extent : 0f;
-    }
-
-    public void SetDeferredExtent(KsFluidReactionPrototype reaction, float extent)
-    {
-        if (extent > 0f)
-            (_deferredExtents ??= new Dictionary<KsFluidReactionPrototype, float>())[reaction] = extent;
-        else
-            _deferredExtents?.Remove(reaction);
     }
 }

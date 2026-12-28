@@ -4,7 +4,7 @@ namespace Content.Shared._KS14.Fluidmos;
 
 /// <summary>
 ///     The reagents in a <see cref="KsFluidMixture"/>: a small map from <see cref="KsFluidReagentKey"/> to
-///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation.
+///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation, except for <see cref="SetWithoutRecount"/> until <see cref="Recount"/>.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -118,6 +118,16 @@ public sealed class KsFluidReagentTable
     ///     destroy it.</param>
     public void Set(in KsFluidReagentKey key, KsFluidAmount amount, bool keepTraces = false)
     {
+        SetWithoutRecount(key, amount, keepTraces);
+        Recount();
+    }
+
+    /// <summary>
+    ///     <see cref="Set"/> for one of a run of writes: the totals and <see cref="Version"/> are stale until the caller calls
+    ///         <see cref="Recount"/> after the last.
+    /// </summary>
+    internal void SetWithoutRecount(in KsFluidReagentKey key, KsFluidAmount amount, bool keepTraces = false)
+    {
         if (!keepTraces)
             Trim(ref amount);
 
@@ -136,8 +146,6 @@ public sealed class KsFluidReagentTable
         {
             Append(key, amount);
         }
-
-        Recount();
     }
 
     /// <summary>
@@ -298,7 +306,10 @@ public sealed class KsFluidReagentTable
         Recount();
     }
 
-    private void Recount()
+    /// <summary>
+    ///     Brings the totals up to the entries and bumps <see cref="Version"/>.
+    /// </summary>
+    internal void Recount()
     {
         SolidTotal = NumericsHelpers.HorizontalAdd(_solid.AsSpan(0, _count));
         LiquidTotal = NumericsHelpers.HorizontalAdd(_liquid.AsSpan(0, _count));

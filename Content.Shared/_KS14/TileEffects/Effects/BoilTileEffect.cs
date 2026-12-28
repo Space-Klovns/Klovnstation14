@@ -105,9 +105,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
     public override bool Execute(TileRef tileRef, float scale, ref KsTileEffectContext context)
     {
-        if (context.Solution is not { } solution ||
-            context.Reagent is not { } reagent ||
-            !_prototypeManager.TryIndex<ReagentPrototype>(reagent.Prototype, out var reagentPrototype) ||
+        if (!TryGetSubject(context, _prototypeManager, out var solution, out var reagent, out var reagentPrototype) ||
             reagentPrototype.BoilingPoint is not { } boilingPoint)
             return false;
 
@@ -121,61 +119,83 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         var temperature = solution.Temperature;
         var specificHeat = reagentPrototype.SpecificHeat;
-        // Whatever an earlier effect of this reagent already claimed is removed afterwards, along with its heat capacity.
-        var heatCapacity = solution.GetHeatCapacity(_prototypeManager) - context.RemovedVolume * specificHeat;
-        var available = (float)solution.GetReagentQuantity(reagent) - context.RemovedVolume;
-        if (heatCapacity <= 0f || available <= 0f)
+        if (!TryGetUnclaimed(context, _prototypeManager, solution, reagent, reagentPrototype, out var heatCapacity, out var available))
             return false;
 
         _fluidmosPropertiesSystem.TryGetProperties(reagentPrototype.ID, out var properties);
         var vaporizationEntropy = properties?.VaporizationEntropy ?? KsFluidmos.DefaultVaporizationEntropy;
 
-        var airQuery = new KsTileEffectAirQueryEvent(tileRef.GridUid, tileRef.GridIndices);
-        EntityManager.EventBus.RaiseEvent(EventSource.Local, ref airQuery);
-        var air = airQuery.Mixture;
+        var air = GetTileAir(tileRef);
         var localBoilingPoint = air != null
             ? KsPhaseMath.BoilingPointAt(vaporizationEntropy, boilingPoint, air.Pressure)
             : boilingPoint;
 
         var molesPerUnit = gas is { } boiledGas ? GetMolesPerUnit(reagentPrototype, boiledGas) : 0f;
-        var maxUnits = MathF.Min(available, Rate * scale);
-        var boiled = 0f;
+        var state = new BoilState(tileRef, solution, air, available, MathF.Min(available, Rate * scale), scale, molesPerUnit,
+            heatCapacity, latentHeat, specificHeat, localBoilingPoint);
 
-        // On its own heat first, as far as that goes; the air only pays for sublimating, so this may boil into colder air.
-        if (temperature > localBoilingPoint)
-        {
-            // Boiling b units leaves (C - b c)(T - T') = b L, so this much brings the solution down to exactly the boiling point.
-            var excessTemperature = temperature - localBoilingPoint;
-            var hotUnits = MathF.Min(maxUnits, excessTemperature * heatCapacity / (latentHeat + excessTemperature * specificHeat));
-            boiled = gas is { } hotGas
-                ? RaiseBoil(tileRef, hotGas, hotUnits, molesPerUnit, specificHeat * temperature, latentEnergyPerUnitFromAir: 0f, Atmospherics.TCMB)
-                : RaiseSmoke(tileRef, reagent, hotUnits, localBoilingPoint);
-
-            // Temperature is intensive, so removing the boiled units afterwards leaves this in place.
-            if (boiled > 0f)
-                solution.Temperature = temperature - boiled * latentHeat / (heatCapacity - boiled * specificHeat);
-        }
-
-        // Also above the boiling point, when the solution's excess heat is too little to boil off the least it can lose.
-        if (Evaporate && boiled <= 0f && scale > 0f && gas is { } evaporatingGas && properties != null)
-        {
-            boiled = EvaporateIntoAir(tileRef, solution, air, evaporatingGas, properties, available, molesPerUnit, scale,
-                heatCapacity, latentHeat, specificHeat, ref context.CarriedUnits);
-        }
-
-        // Then whatever its own heat could not boil, with the latent heat from the air, which keeps the solution's
-        //     temperature. A solution only just above its boiling point would otherwise stall there.
-        if (Sublimate && gas is { } sublimatingGas && boiled < maxUnits)
-        {
-            boiled += RaiseBoil(tileRef, sublimatingGas, maxUnits - boiled, molesPerUnit, specificHeat * solution.Temperature,
-                latentEnergyPerUnitFromAir: latentHeat, localBoilingPoint);
-        }
-
+        var boiled = BoilInTurn(state, gas, reagent, properties, ref context.CarriedUnits);
         if (boiled <= 0f)
             return false;
 
         context.RemovedVolume += boiled;
         return true;
+    }
+
+    /// <summary>
+    ///     Boils in turn on the solution's own heat, by evaporating, and on the air's heat, as far as each applies.
+    /// </summary>
+    /// <returns>The units that left the solution.</returns>
+    private float BoilInTurn(in BoilState state, Gas? gas, ReagentId reagent, KsFluidReagentProperties? properties,
+        ref float carriedUnits)
+    {
+        // On its own heat first, as far as that goes; the air only pays for sublimating, so this may boil into colder air.
+        var boiled = state.Solution.Temperature > state.LocalBoilingPoint ? BoilOnOwnHeat(state, gas, reagent) : 0f;
+
+        // Also above the boiling point, when the solution's excess heat is too little to boil off the least it can lose.
+        if (Evaporate && boiled <= 0f && state.Seconds > 0f && gas is { } evaporatingGas && properties != null)
+            boiled = EvaporateIntoAir(state, evaporatingGas, properties, ref carriedUnits);
+
+        // Then whatever its own heat could not boil, with the latent heat from the air, which keeps the solution's
+        //     temperature. A solution only just above its boiling point would otherwise stall there.
+        if (Sublimate && gas is { } sublimatingGas && boiled < state.MaxUnits)
+            boiled += SublimateFromAir(state, sublimatingGas, state.MaxUnits - boiled);
+
+        return boiled;
+    }
+
+    /// <summary>
+    ///     Boils what a solution above its boiling point can on its own heat, cooling it, into gas or smoke.
+    /// </summary>
+    /// <returns>The units that boiled.</returns>
+    private float BoilOnOwnHeat(in BoilState state, Gas? gas, ReagentId reagent)
+    {
+        var temperature = state.Solution.Temperature;
+
+        // Boiling b units leaves (C - b c)(T - T') = b L, so this much brings the solution down to exactly the boiling point.
+        var excessTemperature = temperature - state.LocalBoilingPoint;
+        var hotUnits = MathF.Min(state.MaxUnits,
+            excessTemperature * state.HeatCapacity / (state.LatentHeat + excessTemperature * state.SpecificHeat));
+        var boiled = gas is { } hotGas
+            ? RaiseBoil(state.TileRef, hotGas, hotUnits, state.MolesPerUnit, state.SpecificHeat * temperature,
+                latentEnergyPerUnitFromAir: 0f, Atmospherics.TCMB)
+            : RaiseSmoke(state.TileRef, reagent, hotUnits, state.LocalBoilingPoint);
+
+        // Temperature is intensive, so removing the boiled units afterwards leaves this in place.
+        if (boiled > 0f)
+            state.Solution.Temperature = temperature - boiled * state.LatentHeat / (state.HeatCapacity - boiled * state.SpecificHeat);
+
+        return boiled;
+    }
+
+    /// <summary>
+    ///     Boils up to <paramref name="maxUnits"/> with the latent heat from the tile's air, as dry ice sublimes.
+    /// </summary>
+    /// <returns>The units that boiled.</returns>
+    private float SublimateFromAir(in BoilState state, Gas gas, float maxUnits)
+    {
+        return RaiseBoil(state.TileRef, gas, maxUnits, state.MolesPerUnit, state.SpecificHeat * state.Solution.Temperature,
+            latentEnergyPerUnitFromAir: state.LatentHeat, state.LocalBoilingPoint);
     }
 
     /// <summary>
@@ -189,20 +209,11 @@ public sealed partial class BoilTileEffect : KsTileEffect
     /// </remarks>
     /// <param name="carriedUnits">Units owed by earlier steps, updated to what is still owed after this one.</param>
     /// <returns>The units that evaporated.</returns>
-    private float EvaporateIntoAir(
-        TileRef tileRef,
-        Solution solution,
-        GasMixture? air,
-        Gas gas,
-        KsFluidReagentProperties properties,
-        float available,
-        float molesPerUnit,
-        float seconds,
-        float heatCapacity,
-        float latentHeat,
-        float specificHeat,
-        ref float carriedUnits)
+    private float EvaporateIntoAir(in BoilState state, Gas gas, KsFluidReagentProperties properties, ref float carriedUnits)
     {
+        var (tileRef, solution, air) = (state.TileRef, state.Solution, state.Air);
+        var molesPerUnit = state.MolesPerUnit;
+
         var carriedBefore = carriedUnits;
         carriedUnits = 0f;
 
@@ -222,8 +233,8 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         // Never past saturation of the tile's air.
         var gapMoles = (saturationPressure - partialPressure) * air.Volume / (Atmospherics.R * air.Temperature);
-        var maxUnits = MathF.Min(gapMoles / molesPerUnit, available);
-        var units = MathF.Min(flux * coverage * seconds / molesPerUnit, maxUnits);
+        var maxUnits = MathF.Min(gapMoles / molesPerUnit, state.Available);
+        var units = MathF.Min(flux * coverage * state.Seconds / molesPerUnit, maxUnits);
 
         // The latent heat comes out of the solution, so no more goes than cools it to the air's dew point, where it would
         //     stop. Unbounded, a small puddle that is mostly this reagent could lose nearly all of it in one long step,
@@ -233,12 +244,12 @@ public sealed partial class BoilTileEffect : KsTileEffect
         if (excessTemperature <= 0f)
             return 0f;
 
-        units = MathF.Min(units, excessTemperature * heatCapacity / (latentHeat + excessTemperature * specificHeat));
+        units = MathF.Min(units,
+            excessTemperature * state.HeatCapacity / (state.LatentHeat + excessTemperature * state.SpecificHeat));
 
         // Air no warmer than the dew point has no heat to give for what was carried.
         var owedUnits = air.Temperature > dewPoint ? MathF.Min(carriedBefore + units, maxUnits) : units;
-        return SpendOwedUnits(tileRef, solution, gas, units, owedUnits, molesPerUnit, heatCapacity, latentHeat, specificHeat,
-            properties.SpecificHeat, dewPoint, ref carriedUnits);
+        return SpendOwedUnits(state, gas, properties.SpecificHeat, units, owedUnits, dewPoint, ref carriedUnits);
     }
 
     /// <summary>
@@ -253,19 +264,15 @@ public sealed partial class BoilTileEffect : KsTileEffect
     /// <param name="owedUnits">Those and the units carried from earlier steps.</param>
     /// <returns>The units that evaporated.</returns>
     private float SpendOwedUnits(
-        TileRef tileRef,
-        Solution solution,
+        in BoilState state,
         Gas gas,
+        float gasSpecificHeat,
         float stepUnits,
         float owedUnits,
-        float molesPerUnit,
-        float heatCapacity,
-        float latentHeat,
-        float specificHeat,
-        float gasSpecificHeat,
         float dewPoint,
         ref float carriedUnits)
     {
+        var solution = state.Solution;
         var spentUnits = (float)FixedPoint2.New(owedUnits);
         if (spentUnits <= 0f)
         {
@@ -273,15 +280,15 @@ public sealed partial class BoilTileEffect : KsTileEffect
             return 0f;
         }
 
-        var latentHeatFromSolution = latentHeat;
+        var latentHeatFromSolution = state.LatentHeat;
         if (spentUnits > stepUnits)
         {
-            var spareEnergy = MathF.Max(heatCapacity - spentUnits * specificHeat, 0f) * (solution.Temperature - dewPoint);
-            latentHeatFromSolution = MathF.Min(stepUnits * latentHeat, spareEnergy) / spentUnits;
+            var spareEnergy = MathF.Max(state.HeatCapacity - spentUnits * state.SpecificHeat, 0f) * (solution.Temperature - dewPoint);
+            latentHeatFromSolution = MathF.Min(stepUnits * state.LatentHeat, spareEnergy) / spentUnits;
         }
 
-        var evaporated = RaiseBoil(tileRef, gas, spentUnits, molesPerUnit, gasSpecificHeat * solution.Temperature,
-            latentEnergyPerUnitFromAir: latentHeat - latentHeatFromSolution, dewPoint);
+        var evaporated = RaiseBoil(state.TileRef, gas, spentUnits, state.MolesPerUnit, gasSpecificHeat * solution.Temperature,
+            latentEnergyPerUnitFromAir: state.LatentHeat - latentHeatFromSolution, dewPoint);
 
         // What the air could not pay for is not owed.
         if (evaporated >= spentUnits)
@@ -289,7 +296,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         // Temperature is intensive, so removing the evaporated units afterwards leaves this in place.
         if (evaporated > 0f && latentHeatFromSolution > 0f)
-            solution.Temperature -= evaporated * latentHeatFromSolution / (heatCapacity - evaporated * specificHeat);
+            solution.Temperature -= evaporated * latentHeatFromSolution / (state.HeatCapacity - evaporated * state.SpecificHeat);
 
         return evaporated;
     }
@@ -393,4 +400,24 @@ public sealed partial class BoilTileEffect : KsTileEffect
 
         return null;
     }
+
+    /// <summary>
+    ///     What one run of this effect works out before any of the reagent leaves, for the steps that move it.
+    /// </summary>
+    /// <param name="Air">The tile's air, or null where it has none.</param>
+    /// <param name="Available">Units of the reagent no earlier effect has claimed.</param>
+    /// <param name="MaxUnits">The most this run may boil. What evaporates is limited by <paramref name="Available"/> instead.</param>
+    /// <param name="HeatCapacity">The solution's, without what earlier effects claimed.</param>
+    private readonly record struct BoilState(
+        TileRef TileRef,
+        Solution Solution,
+        GasMixture? Air,
+        float Available,
+        float MaxUnits,
+        float Seconds,
+        float MolesPerUnit,
+        float HeatCapacity,
+        float LatentHeat,
+        float SpecificHeat,
+        float LocalBoilingPoint);
 }

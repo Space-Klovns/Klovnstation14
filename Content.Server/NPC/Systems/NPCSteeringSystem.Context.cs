@@ -576,7 +576,7 @@ public sealed partial class NPCSteeringSystem
     /// Rules out the directions that would step onto a tile posing what <paramref name="uid"/> avoids. For a juke, which
     /// picks its own way, so that no path keeps it off one.
     /// </summary>
-    private void AvoidDangerousSteps(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, Span<float> danger)
+    private void AvoidDangerousSteps(EntityUid uid, NPCSteeringComponent steering, TransformComponent xform, Angle offsetRot, Span<float> danger)
     {
         var dangers = _pathfindingSystem.GetAvoidedDangers(uid);
         if (dangers == NpcTileDangerKind.None || xform.GridUid is not { } gridUid || xform.ParentUid != gridUid)
@@ -588,10 +588,10 @@ public sealed partial class NPCSteeringSystem
         if (dangers == NpcTileDangerKind.None)
             return;
 
-        // Steering's directions are relative to the grid, so on one they are in the same terms as its local position.
+        var gridRotation = KsGetSteeringRotationOnGrid(gridUid, offsetRot);
         for (var i = 0; i < InterestDirections; i++)
         {
-            var step = xform.LocalPosition + Directions[i] * DangerStepReach;
+            var step = xform.LocalPosition + gridRotation.RotateVec(Directions[i]) * DangerStepReach;
 
             // At full strength now, not blended in over a few ticks: a juke writes its interest straight in, and would lead
             //      the danger by long enough to get there.

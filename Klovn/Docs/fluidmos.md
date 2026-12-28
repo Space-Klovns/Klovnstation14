@@ -40,7 +40,7 @@ These decide most "why is it like this" questions. Keep them when changing anyth
 
 | Type | File | What it is |
 | --- | --- | --- |
-| `KsFluidMixture` | `Content.Shared/_KS14/Fluidmos/KsFluidMixture.cs` | The reagents a mixture carries, keyed by `KsFluidReagentKey`. Caches its heat capacity and phase-step state. |
+| `KsFluidMixture` | `Content.Shared/_KS14/Fluidmos/KsFluidMixture.cs` | The reagents a mixture carries, keyed by `KsFluidReagentKey`. Caches its heat capacity and phase-step state. `.Solutions.cs` moves them to and from solutions, `.Reactions.cs` holds what pipe reactions keep on it. |
 | `KsFluidAmount` | `KsFluidAmount.cs` | One reagent's `Solid` (u), `Liquid` (u) and `Vapor` (mol). |
 | `KsFluidReagentKey` | `KsFluidReagentKey.cs` | Prototype id plus reagent data, so blood keeps its DNA through a pipe. |
 | `GasMixture` partial | `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs` | `Fluid`, `FluidCapable`, `FreeVolume`, `TransferMoles`, the fluid-aware pressure. |
@@ -385,7 +385,7 @@ established convention throughout the puddle code, not a bug.
 - **Gas analyzer** (`GasAnalyzerSystem`, `GasAnalyzerWindow.xaml.cs`) lists reagents under the gases in
   `KsFluidListControl` (`Content.Client/_KS14/Fluidmos/`). It is a grid with liquid, solid and vapor columns. Linked
   reagents have no vapor cell, because their vapor is in the gas table, and the column is hidden entirely when every
-  reagent is linked. Each row has a bar showing that reagent's share of the total. The data is `KsFluidEntry`. With
+  reagent is linked. Each row has a bar showing that reagent's share of the total. The data is `KsFluidEntry`, made by `KsFluidmosPropertiesSystem.GetEntries`. With
   `ShowPhasePoints`, which only the analyzer sets, two more columns show where each reagent boils at the mixture's pressure
   and where it melts, or "supercritical" for a linked gas past its Tc. Under the list, a line shows the mixture's
   supercritical solvent strength (`GasMixEntry.KsSolventEnhancement`, from `KsGasThermoSystem.SolventEnhancement`)

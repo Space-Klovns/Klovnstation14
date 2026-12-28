@@ -134,7 +134,8 @@ public sealed partial class KsPipeRuptureSystem : EntitySystem
         var coordinates = _transformSystem.GetMoverCoordinates(entity.Owner);
         var mapCoordinates = _transformSystem.GetMapCoordinates(entity.Owner);
 
-        // Sprayed first, so the blast can light it.
+        // Lands next tick, after this blast has passed: the spray lights if it is hot enough by itself, or if a later
+        //      burst reaches it.
         if (entity.Comp.Spill is { } spill)
             _tileSystem.QueueSpill(coordinates, spill, entity.Comp.SpillTemperature);
 

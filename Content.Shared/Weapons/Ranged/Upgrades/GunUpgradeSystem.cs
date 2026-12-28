@@ -72,7 +72,7 @@ public sealed partial class GunUpgradeSystem : EntitySystem
 
         if (GetCurrentUpgrades(ent).Count >= ent.Comp.MaxUpgradeCount)
         {
-            _popup.PopupPredicted(KsPopupMessage.Create /* KS14: localize popups on the recipient */("upgradeable-gun-popup-upgrade-limit"), ent, args.User);
+            _popup.PopupEntity/* KS14: PopupPredicted -> PopupEntity, obsolete; still shown to everyone */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("upgradeable-gun-popup-upgrade-limit"), ent /* KS14: removed the recipient, it was never a filter here */);
             return;
         }
 
@@ -81,13 +81,13 @@ public sealed partial class GunUpgradeSystem : EntitySystem
 
         if (GetCurrentUpgradeTags(ent).ToHashSet().IsSupersetOf(upgradeComponent.Tags))
         {
-            _popup.PopupPredicted(KsPopupMessage.Create /* KS14: localize popups on the recipient */("upgradeable-gun-popup-already-present"), ent, args.User);
+            _popup.PopupEntity/* KS14: PopupPredicted -> PopupEntity, obsolete; still shown to everyone */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("upgradeable-gun-popup-already-present"), ent /* KS14: removed the recipient, it was never a filter here */);
             return;
         }
 
         args.Handled = _container.Insert(args.Used, _container.GetContainer(ent, ent.Comp.UpgradesContainerId));
         _audio.PlayPredicted(ent.Comp.InsertSound, ent, args.User);
-        _popup.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-upgrade-popup-insert", ("upgrade", args.Used), ("gun", ent.Owner)), args.User);
+        _popup.PopupEntity/* KS14: PopupClient -> PopupEntity, obsolete */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-upgrade-popup-insert", ("upgrade", args.Used), ("gun", ent.Owner)), args.User, args.User /* KS14: only they see it, as before */);
         _gun.RefreshModifiers(ent.Owner);
 
         _adminLog.Add(LogType.Action, LogImpact.Low, $"{ToPrettyString(args.User):player} inserted gun upgrade {ToPrettyString(args.Used)} into {ToPrettyString(ent.Owner)}.");
