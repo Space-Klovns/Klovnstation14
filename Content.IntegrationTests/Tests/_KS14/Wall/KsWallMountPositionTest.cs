@@ -19,11 +19,21 @@ public sealed class KsWallMountPositionTest : GameTest
   - type: WallMount
 
 - type: entity
+  id: KsTestWallMountedTurned
+  components:
+  - type: Sprite
+  - type: WallMount
+    direction: 90
+
+- type: entity
   id: KsTestNotWallMounted
 ";
 
+    /// <param name="directionDegrees">How far the mount's own front is turned from south, before the entity's rotation.</param>
     [Test]
-    public async Task FrontFollowsRotation()
+    [TestCase("KsTestWallMounted", 0)]
+    [TestCase("KsTestWallMountedTurned", 90)]
+    public async Task FrontFollowsRotation(string mountedPrototype, int directionDegrees)
     {
         var testMap = await Pair.CreateTestMap();
 
@@ -31,14 +41,14 @@ public sealed class KsWallMountPositionTest : GameTest
         {
             var positionSystem = SEntMan.System<KsWallMountPositionSystem>();
             var transformSystem = SEntMan.System<SharedTransformSystem>();
-            var mountedUid = SEntMan.SpawnEntity("KsTestWallMounted", testMap.GridCoords);
+            var mountedUid = SEntMan.SpawnEntity(mountedPrototype, testMap.GridCoords);
             var plainUid = SEntMan.SpawnEntity("KsTestNotWallMounted", testMap.GridCoords);
 
             foreach (var rotation in new[] { Angle.Zero, Angle.FromDegrees(90), Angle.FromDegrees(180), Angle.FromDegrees(270) })
             {
                 transformSystem.SetLocalRotation(mountedUid, rotation);
                 var coordinates = SEntMan.GetComponent<TransformComponent>(mountedUid).Coordinates;
-                var expected = coordinates.Offset(rotation.ToWorldVec() * Distance);
+                var expected = coordinates.Offset((rotation + Angle.FromDegrees(directionDegrees)).ToWorldVec() * Distance);
                 var front = positionSystem.GetFrontCoordinates(mountedUid, Distance);
 
                 Assert.That(front.EntityId, Is.EqualTo(expected.EntityId));

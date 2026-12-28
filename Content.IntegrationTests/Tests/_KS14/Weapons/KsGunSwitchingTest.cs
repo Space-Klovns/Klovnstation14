@@ -38,6 +38,8 @@ public sealed class KsGunSwitchingTest : InteractionTest
     private const string LaserGun = "KsGunSwitchingTestLaserGun";
     private const string LaserLauncher = "KsGunSwitchingTestLaserLauncher";
     private const string FillingLauncher = "KsGunSwitchingTestFillingLauncher";
+    private const string FillingGun = "KsGunSwitchingTestFillingGun";
+    private const string WieldedLauncher = "KsGunSwitchingTestWieldedLauncher";
     private const string SpentLauncher = "KsGunSwitchingTestSpentLauncher";
 
     private const string FirstSlot = "launcher1";
@@ -89,6 +91,18 @@ public sealed class KsGunSwitchingTest : InteractionTest
   components:
   - type: BallisticAmmoProvider
     mayTransfer: true
+
+- type: entity
+  parent: {Launcher}
+  id: {WieldedLauncher}
+  components:
+  - type: Gun
+    minAngle: 40
+    maxAngle: 60
+  - type: Wieldable
+  - type: GunWieldBonus
+    minAngle: -30
+    maxAngle: -40
 
 - type: entity
   parent: {Launcher}
@@ -156,6 +170,13 @@ public sealed class KsGunSwitchingTest : InteractionTest
       {SecondSlot}: !type:ContainerSlot
       {ThirdSlot}: !type:ContainerSlot
       {FourthSlot}: !type:ContainerSlot
+
+- type: entity
+  parent: {EmptyGun}
+  id: {FillingGun}
+  components:
+  - type: BallisticAmmoProvider
+    mayTransfer: true
 
 - type: entity
   parent: {EmptyGun}
@@ -323,6 +344,58 @@ public sealed class KsGunSwitchingTest : InteractionTest
             SEntMan.EventBus.RaiseLocalEvent(gunUid, clickEvent);
             AssertEvent<AfterInteractEvent>(launcherUid);
             Assert.That(clickEvent.Handled, Is.True, "a click the selected gun handled should be handled for its gun too");
+        });
+    }
+
+    /// <summary>
+    ///     A main gun that would act on the click too leaves it to the selected gun.
+    /// </summary>
+    [Test]
+    public async Task SelectedGunGetsAClickBeforeItsGun()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var coordinates = SEntMan.GetCoordinates(PlayerCoords);
+            var gunUid = SEntMan.SpawnEntity(FillingGun, coordinates);
+            var launcherUid = SEntMan.SpawnEntity(FillingLauncher, coordinates);
+            var targetUid = SEntMan.SpawnEntity(Launcher, coordinates);
+            Assert.That(ServerSlots.TryInsert(gunUid, FirstSlot, launcherUid, null), Is.True);
+            SEntMan.AddComponent<TestListenerComponent>(launcherUid);
+
+            var mainGunEvent = new AfterInteractEvent(SPlayer, gunUid, targetUid, coordinates, true);
+            SEntMan.EventBus.RaiseLocalEvent(gunUid, mainGunEvent);
+            Assert.That(mainGunEvent.Handled, Is.True, "the main gun should handle this click by itself, or this proves nothing");
+
+            ServerSwitching.TrySelectOption(gunUid, FirstSlot);
+            SEntMan.EventBus.RaiseLocalEvent(gunUid, new AfterInteractEvent(SPlayer, gunUid, targetUid, coordinates, true));
+            AssertEvent<AfterInteractEvent>(launcherUid);
+        });
+    }
+
+    /// <summary>
+    ///     A selected gun counts as wielded, and shoots like it.
+    /// </summary>
+    [Test]
+    public async Task SelectedGunTakesItsWieldBonus()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var coordinates = SEntMan.GetCoordinates(PlayerCoords);
+            var gunUid = SEntMan.SpawnEntity(EmptyGun, coordinates);
+            var launcherUid = SEntMan.SpawnEntity(WieldedLauncher, coordinates);
+            Assert.That(ServerSlots.TryInsert(gunUid, FirstSlot, launcherUid, null), Is.True);
+            var launcherGunComponent = SEntMan.GetComponent<GunComponent>(launcherUid);
+            var unselectedAngle = launcherGunComponent.MaxAngleModified;
+            var wieldedAngle = launcherGunComponent.MaxAngle + SEntMan.GetComponent<GunWieldBonusComponent>(launcherUid).MaxAngle;
+            Assert.That(unselectedAngle.EqualsApprox(wieldedAngle), Is.False, "the wield bonus should make a difference, or this proves nothing");
+
+            ServerSwitching.TrySelectOption(gunUid, FirstSlot);
+            var selectedAngle = launcherGunComponent.MaxAngleModified;
+            Assert.That(selectedAngle.EqualsApprox(wieldedAngle), Is.True, "the selected gun should have its wielded spread");
+
+            ServerSwitching.DeselectCurrent(gunUid);
+            var deselectedAngle = launcherGunComponent.MaxAngleModified;
+            Assert.That(deselectedAngle.EqualsApprox(unselectedAngle), Is.True, "the gun should lose its wielded spread once deselected");
         });
     }
 

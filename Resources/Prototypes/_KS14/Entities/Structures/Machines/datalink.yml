@@ -32,8 +32,7 @@
     powerLoad: 200
   - type: KsDatalinkTransmitter
     maxRange: 768
-  # Cosmetic for datalink, but kept consistent with the sensor arrays so the whole rack
-  #   can be lined up on the hull.
+  # Turns like the sensor arrays do. It shows nothing: the sprite has one direction, and reach doesn't depend on it.
   - type: Rotatable
     rotateWhileAnchored: true
   - type: ActivatableUI
@@ -178,7 +177,7 @@
   - type: ApcPowerReceiver
     powerLoad: 500
   - type: KsDatalinkReceiver
-  # Orientable in place like the shuttle console, matching the transmitter.
+  # As on the transmitter: it turns, and shows nothing.
   - type: Rotatable
     rotateWhileAnchored: true
   - type: ActivatableUI
