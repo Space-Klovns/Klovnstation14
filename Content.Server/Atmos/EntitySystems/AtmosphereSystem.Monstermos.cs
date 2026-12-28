@@ -545,7 +545,7 @@ namespace Content.Server.Atmos.EntitySystems
                     // And then some magically into space
                     ReleaseGasTo(otherTile2.Air!, null, sum * 0.3f);
 
-                    if (otherTile.Air.Temperature > 280.0f)
+                    if (otherTile.Air.Temperature > 280.0f && otherTile.Air.TotalMoles > 0f /* KS14: added, air of nothing but vapor would divide by zero */)
                     {
                         // Temperature reduces as air drains. But nerf the real temperature reduction a bit
                         //   Also, limit the temperature loss to remain > 10 Deg.C for convenience

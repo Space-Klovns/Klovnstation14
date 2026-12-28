@@ -24,6 +24,17 @@ public sealed partial class KsTileVaporSystem : EntitySystem
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private EntityQuery<KsTileVaporComponent> _vaporQuery = default!;
 
+    /// <summary>
+    ///     Stands in for the vapor of a tile without any while it shares, so one that gets none makes no table. Empty outside
+    ///         <see cref="Share"/>.
+    /// </summary>
+    private readonly KsFluidMixture _dryFluid = new();
+
+    /// <summary>
+    ///     Highest settled ratio that counts. At 1 a tile would be even with an empty one, and clouds would never spread.
+    /// </summary>
+    private const float MaxSettledRatio = 0.5f;
+
     private float _minimumMoles;
     private float _settledRatio;
 
@@ -36,8 +47,8 @@ public sealed partial class KsTileVaporSystem : EntitySystem
     {
         base.Initialize();
 
-        Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporMinimumMoles, value => _minimumMoles = value, invokeImmediately: true);
-        Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporSettledRatio, value => _settledRatio = value, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporMinimumMoles, value => _minimumMoles = MathF.Max(value, Atmospherics.GasMinMoles), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporSettledRatio, value => _settledRatio = Math.Clamp(value, 0f, MaxSettledRatio), invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.AtmosTileVapor, SetEnabled, invokeImmediately: true);
     }
 
@@ -142,14 +153,14 @@ public sealed partial class KsTileVaporSystem : EntitySystem
         if ((air.Fluid ?? otherAir.Fluid) == null)
             return false;
 
-        air.Fluid ??= new KsFluidMixture(otherAir.Fluid!.Count);
-        if (!otherAir.Immutable)
-            otherAir.Fluid ??= new KsFluidMixture(air.Fluid.Count);
+        // At most one of the two is dry.
+        var fluid = air.Fluid ?? _dryFluid;
+        var otherFluid = otherAir.Immutable ? null : otherAir.Fluid ?? _dryFluid;
 
         var movesHeat = MathF.Abs(air.Temperature - otherAir.Temperature) > Atmospherics.MinimumTemperatureDeltaToConsider;
         var heatCapacity = movesHeat ? _atmosphereSystem.GetHeatCapacity(air, applyScaling: false) : 0f;
         var otherHeatCapacity = movesHeat ? _atmosphereSystem.GetHeatCapacity(otherAir, applyScaling: false) : 0f;
-        var share = KsFluidReagentTable.ShareVapor(air.Fluid.Reagents, otherAir.Fluid?.Reagents, divisor,
+        var share = KsFluidReagentTable.ShareVapor(fluid.Reagents, otherFluid?.Reagents, divisor,
             _minimumMoles, _settledRatio, movesHeat ? _propertiesSystem : null);
 
         if (movesHeat)
@@ -159,13 +170,25 @@ public sealed partial class KsTileVaporSystem : EntitySystem
             otherAir.Temperature = Mix(otherAir.Temperature, otherHeatCapacity - share.HeatCapacityToFirst, temperature, share.HeatCapacityToSecond);
         }
 
-        if (air.Fluid.IsEmpty)
-            air.Fluid = null;
-
-        if (otherAir.Fluid is { IsEmpty: true })
-            otherAir.Fluid = null;
+        air.Fluid = KeepIfWet(fluid);
+        if (otherFluid != null)
+            otherAir.Fluid = KeepIfWet(otherFluid);
 
         return share.Unsettled;
+    }
+
+    /// <returns>What a tile that shared <paramref name="fluid"/> holds from now on.</returns>
+    private KsFluidMixture? KeepIfWet(KsFluidMixture fluid)
+    {
+        if (fluid.IsEmpty)
+            return null;
+
+        if (!ReferenceEquals(fluid, _dryFluid))
+            return fluid;
+
+        var kept = _dryFluid.Clone();
+        _dryFluid.Clear();
+        return kept;
     }
 
     private static float Mix(float temperature, float heatCapacity, float addedTemperature, float addedHeatCapacity)

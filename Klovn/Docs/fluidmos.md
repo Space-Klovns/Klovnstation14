@@ -340,6 +340,8 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
 - **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind.
   Switched on again, every tile holding vapor wakes.
+- **Known limit: vapor doesn't strain windows.** Delta pressure works from gas moles only
+  (`AtmosphereSystem.API.cs`), so a window with nothing but vapor pressing on it holds, whatever the analyzer reads.
 
 `ksaddvapor <reagent> <units>` puts vapor into the air of the tile you stand on. It refuses linked reagents, whose vapor
 has to be the gas.
@@ -565,9 +567,9 @@ Air and mixtures:
 | --- | --- | --- | --- | --- |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Processing.cs` | `ProcessActiveTiles` ends in `KsProcessTileVapor(ent)` | Vapor in tile air never spreads | `KsTileVaporTests`* | A new last line or an early return in `ProcessActiveTiles`; the call has to be reached whenever the stage finishes |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.LINDA.cs` | `RemoveActiveTile` calls `KsWakeTileVapor` | A cloud put into calm air freezes in place | `KsTileVaporTests`* | Another way for a tile to leave `ActiveTiles`; LINDA starting to share `Fluid` |
-| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Monstermos.cs` | `FinalizeEq` moves air with `KsMoveTileAir` | A vapor table per packet of wind, and vapor on a sleeping tile stays asleep | `KsTileVaporTests`* | Other `Merge(x, y.Remove(n))` between tiles |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Monstermos.cs` | `FinalizeEq` moves air with `KsMoveTileAir`; `ExplosivelyDepressurize` cools only a tile with gas (`TotalMoles > 0`) | A vapor table per packet of wind, and vapor on a sleeping tile stays asleep; a breach gives air of only vapor a NaN temperature | `KsTileVaporTests`* | Other `Merge(x, y.Remove(n))` between tiles; other divisions by `TotalMoles` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor | Opening a door copies its neighbours' vapor | `KsTileVaporTests`* | Upstream no longer giving the same packet to both sides: then remove our line |
-| `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`), `KsFluidMixtureTests` (the rest, by reading). Equality: none | Any new member that copies, scales, compares or empties `Moles` |
+| `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`, and equality*, by which a map save merges tiles), `KsFluidMixtureTests` (the rest, by reading) | Any new member that copies, scales, compares or empties `Moles` |
 | `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Gases.cs` | `Merge` and heat capacity count fluid; the pressure helpers count vapor and `FreeVolume`; `RemoveVolumeAtPressure` can leave liquid | Merging destroys fluid and its heat; transfers overshoot or stall in wet pipes | `KsFluidMixtureTests` (by reading), `KsFluidPressureTransferTests` (the helpers) | A new merge, heat capacity or pressure helper that reads `TotalMoles` and `Volume` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` pays compression work | Split pipe nets lose fluid; valves dump it into tile air | `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release) | New arguments or early returns in these methods |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.API.cs` | `MergeContainingMixture`, `MergeTileMixture` call `ReleaseToTile` | Whatever merges a device's liquid through them asserts and loses it | none | New merge helpers that end in tile air |
@@ -579,6 +581,7 @@ Devices:
 | --- | --- | --- | --- | --- |
 | `Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs` | Flow by `FreeVolume` and `KsRemoveGasShare`; `KsExchangePhases` | Radiators don't boil, condense or sweep liquid | `KsRadiatorFluidTests`. `FreeVolume`: none | The flow or radiation formula |
 | `Content.Server/Atmos/EntitySystems/GasTankSystem.cs` | A leak throttles and releases to the tile; breaths leave the liquid | A leaking tank drops its fluid; breaths take liquid | `KsInternalsVaporTests` (breaths). The leak: none | New ways to take air out of a tank |
+| `Content.Server/Atmos/EntitySystems/AirFilterSystem.cs` | `OnFilterUpdate` gives up by `TransferMoles` | Vapor without gas in a mech's cabin is thrown away | `KsTileVaporDeviceTests`* | `OnFilterUpdate` returning early after it removed air |
 | `Content.Server/Atmos/EntitySystems/GasAnalyzerSystem.cs` | Sends the fluid list and solvent strength | The analyzer shows no liquid | none | `GasMixEntry` being built elsewhere |
 | `Content.Server/Atmos/Piping/EntitySystems/AtmosUnsafeUnanchorSystem.cs` | The buffer is `FluidCapable`, throttled and released to the tile | Unwrenching or breaking a wet pipe loses its fluid | `KsFluidmosDeviceTests` (the release) | The buffer's merge |
 | `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressurePumpSystem.cs` | `TransferMoles`, `FreeVolume`, pump work | Pure liquid doesn't pump, a wet outlet overfills, pumping makes no heat | `KsFluidmosMixerTests` (`FreeVolume`). Pump work: none | The moles formula |
@@ -644,6 +647,8 @@ what they use:
 - `Content.Server/Atmos/Piping/Unary/EntitySystems/GasCanisterSystem.Klovn.Fluidmos.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.AirHeatExchange.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.Conduction.cs`
+- `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.PuddleTileCache.cs`
+- `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.TileEffects.cs`
 - `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Klovn.Fluidmos.cs`
 - `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs`
 - `Content.Shared/Atmos/Prototypes/GasPrototype.Klovn.Thermo.cs`
@@ -652,6 +657,7 @@ what they use:
 - `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs`
 - `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Separation.cs`
 - `Content.Shared/Fluids/SharedPuddleSystem.Klovn.Fluidmos.cs`
+- `Content.Shared/Fluids/SharedPuddleSystem.Klovn.TileEffects.cs`
 
 ## Testing
 

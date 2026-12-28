@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Fluidmos.Vapor;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
@@ -49,13 +50,14 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
                 "Vapor never left its tile: AtmosphereSystem.Processing.cs ProcessActiveTiles lost its call to KsProcessTileVapor.");
 
             Cycle(room, 300);
+            const float mean = 2f / (RoomSize * RoomSize);
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(Total(room, Ethanol), Is.EqualTo(2f).Within(Rounding), "Spreading made or lost vapor.");
                 Assert.That(Total(room, Benzene), Is.EqualTo(2f).Within(Rounding), "Spreading made or lost vapor.");
                 foreach (var key in new[] { Ethanol, Benzene })
                 {
-                    Assert.That(Inside().Select(indices => Moles(Air(room, indices), key)), Has.All.EqualTo(2f / (RoomSize * RoomSize)).Within(15).Percent,
+                    Assert.That(Inside().Select(indices => Moles(Air(room, indices), key)), Has.All.EqualTo(mean).Within(SettledPercent(mean)).Percent,
                         "Two clouds of equal size did not mix evenly.");
                 }
             }
@@ -77,12 +79,7 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
             Air(room, new Vector2i(2, 2)).Temperature = 290f;
             Add(room, new Vector2i(2, 2), Ethanol, 300f);
             var before = Energy(room);
-            for (var i = 0; i < 100; i++)
-            {
-                Vapor.Wake(room.Owner, room.Comp1.Tiles[new Vector2i(2, 2)]);
-                Vapor.StartCycle(room.Owner);
-                Vapor.Continue(room.Owner, 100000 + i, int.MaxValue);
-            }
+            RunPassAlone(room, 100);
 
             using (Assert.EnterMultipleScope())
             {
@@ -135,6 +132,86 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
     }
 
     [Test]
+    public async Task TheEdgeOfACloudAllocatesNothing()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporMinimumMoles, 0.5f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            // A fifth of this is too little to start a neighbour on.
+            Add(room, new Vector2i(2, 2), Ethanol, 1f);
+            RunPassAlone(room, 10);
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            RunPassAlone(room, 100);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Moles(Air(room, new Vector2i(2, 2)), Ethanol), Is.EqualTo(1f), "The cloud has no still edge, so this shows nothing.");
+                Assert.That(allocated, Is.Zero, "Dry tiles beside a cloud are given vapor tables that nothing goes into.");
+            }
+        });
+
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporMinimumMoles, 0.1f);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            RunPassAlone(room, 1);
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var indices in new Vector2i[] { new(2, 1), new(2, 3), new(1, 2), new(3, 2) })
+                {
+                    Assert.That(Moles(Air(room, indices), Ethanol), Is.GreaterThan(0f), "A dry tile kept none of its share.");
+                }
+
+                Assert.That(Total(room, Ethanol), Is.EqualTo(1f).Within(Rounding), "Going onto dry tiles made or lost vapor.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task ThresholdsOutOfRangeStillLetACloudSpread()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporMinimumMoles, -1f);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporSettledRatio, 100f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Add(room, new Vector2i(0, 0), Ethanol, 2f);
+            Cycle(room, 50);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Moles(Air(room, new Vector2i(4, 4)), Ethanol), Is.GreaterThan(0f), "The cloud froze at its first tiles.");
+                Assert.That(Total(room, Ethanol), Is.EqualTo(2f).Within(Rounding), "Spreading made or lost vapor.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A breach cools what stays behind by the share of the gas that left, of which there is none here.
+    /// </summary>
+    [Test]
+    public async Task ABreachLeavesAirOfOnlyVaporATemperature()
+    {
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                var air = Air(room, indices);
+                air.Clear();
+                air.Temperature = 290f;
+                Add(room, indices, Ethanol, 5f);
+            }
+
+            // Without any gas nothing would count as a breach.
+            Air(room, new Vector2i(0, 0)).SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
+            Maps.SetTile((room.Owner, room.Comp3), new Vector2i(2, 2), Tile.Empty);
+            const string message = "A breach divides by the gas of a tile without any: AtmosphereSystem.Monstermos.cs ExplosivelyDepressurize lost its check of TotalMoles before cooling the tile.";
+            Assert.That(() => Cycle(room, 5), Throws.Nothing, message);
+            Assert.That(room.Comp1.Tiles.Values.Where(tile => tile.Air != null).Select(tile => tile.Air!.Temperature), Has.None.NaN, message);
+        });
+    }
+
+    [Test]
     public async Task ATileOpeningUpCopiesNoVapor()
     {
         var room = await CreateRoom();
@@ -178,10 +255,32 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     Through a locker, a map save and a grid split, one after the other.
+    ///     With nothing else of atmos running, since a breach empties a tile by itself.
     /// </summary>
     [Test]
-    public async Task VaporSurvivesLockersSavesAndSplits()
+    public async Task SpaceDrawsVaporOutOfStillAir()
+    {
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Maps.SetTile((room.Owner, room.Comp3), new Vector2i(2, 2), Tile.Empty);
+            Cycle(room, 3);
+            foreach (var indices in Inside().Where(indices => indices != new Vector2i(2, 2)))
+            {
+                Add(room, indices, Ethanol, 1f);
+            }
+
+            RunPassAlone(room, 500);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Total(room, Ethanol), Is.LessThan(0.05f), "Vapor beside space does not leave by itself.");
+                Assert.That(Moles(Air(room, new Vector2i(2, 2)), Ethanol), Is.Zero, "Space filled up with vapor.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task ALockerTakesVaporInAndLetsItOut()
     {
         var server = Pair.Server;
         var room = await CreateRoom();
@@ -202,24 +301,62 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
             Assert.That(Total(room, Ethanol) + Moles(storageComponent.Air, Ethanol), Is.EqualTo(total).Within(Rounding), "Closing a locker lost vapor.");
             storageSystem.OpenStorage((lockerUid, storageComponent));
             Assert.That(Total(room, Ethanol), Is.EqualTo(total).Within(Rounding), "Opening a locker lost vapor.");
-            server.EntMan.DeleteEntity(lockerUid);
+        });
+    }
 
+    /// <summary>
+    ///     Of tiles whose gas is the same everywhere and whose vapor isn't: a save writes equal air only once.
+    /// </summary>
+    [Test]
+    public async Task ASavedGridComesBackWithItsVapor()
+    {
+        var server = Pair.Server;
+        var room = await CreateRoom();
+        await server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                Add(room, indices, Ethanol, 1f + indices.X);
+            }
+
+            Add(room, new Vector2i(0, 0), Benzene, 2f);
             var path = new ResPath("/ks_tile_vapor_test.yml");
             var loaderSystem = server.System<MapLoaderSystem>();
-            Add(room, new Vector2i(0, 0), Benzene, 2f);
             Assert.That(loaderSystem.TrySaveGrid(room.Owner, path));
             Maps.CreateMap(out var mapId);
             Assert.That(loaderSystem.TryLoadGrid(mapId, path, out var loadedGrid));
             var loaded = Resolve(loadedGrid!.Value.Owner);
             Atmosphere.SetAtmosphereSimulation((loaded.Owner, loaded.Comp1), false);
-            Assert.That(Total(loaded, Ethanol), Is.EqualTo(total).Within(Rounding), "A saved grid came back without its vapor.");
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var key in new[] { Ethanol, Benzene })
+                {
+                    Assert.That(Total(loaded, key), Is.EqualTo(Total(room, key)).Within(Rounding),
+                        "A saved grid came back with other vapor than it had: does GasMixture.cs Equals still compare Fluid?");
+                }
+            }
+
             Cycle(loaded, 3);
             Assert.That(Moles(Air(loaded, new Vector2i(1, 0)), Benzene), Is.GreaterThan(0f), "Loaded vapor never woke.");
+        });
+    }
+
+    [Test]
+    public async Task APieceThatSplitsOffTakesItsVaporAsItsGas()
+    {
+        var server = Pair.Server;
+        var room = await CreateRoom();
+        await server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                Add(room, indices, Ethanol, 1f);
+            }
 
             // Cuts the two rightmost columns off with their walls. The cut column's own air goes to space.
             for (var y = -1; y <= RoomSize; y++)
             {
-                Maps.SetTile((loaded.Owner, loaded.Comp3), new Vector2i(2, y), Tile.Empty);
+                Maps.SetTile((room.Owner, room.Comp3), new Vector2i(2, y), Tile.Empty);
             }
 
             // Where the piece's vapor goes is where its gas goes, whatever upstream does with that.
@@ -229,7 +366,7 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
             var query = server.EntMan.AllEntityQueryEnumerator<GridAtmosphereComponent, TransformComponent>();
             while (query.MoveNext(out var uid, out _, out var transformComponent))
             {
-                if (transformComponent.MapID != mapId || uid == loaded.Owner)
+                if (transformComponent.MapID != room.Comp4.MapID || uid == room.Owner)
                     continue;
 
                 pieces++;
@@ -254,8 +391,17 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
         await Pair.Server.WaitAssertion(() =>
         {
             Cycle(room, 5);
+            RunPassAlone(room, 1);
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            RunPassAlone(room, 100);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.That(allocated, Is.Zero, "The pass allocates on a dry grid.");
             Assert.That(Pair.Server.EntMan.HasComponent<KsTileVaporComponent>(room.Owner), Is.False, "A dry grid keeps vapor state.");
             Assert.That(room.Comp1.Tiles.Values.All(tile => tile.Air?.Fluid == null), "A dry tile holds a vapor table.");
+
+            Add(room, new Vector2i(0, 0), Ethanol, 1f);
+            Cycle(room, 2);
+            Assert.That(Moles(Air(room, new Vector2i(1, 0)), Ethanol), Is.GreaterThan(0f), "The pass doesn't run here at all, so this shows nothing.");
         });
     }
 

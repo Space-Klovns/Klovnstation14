@@ -56,10 +56,25 @@ public abstract class KsTileVaporTestBase : GameTest
   - type: ContainerContainer
     containers:
       entity_storage: !type:Container
+
+- type: entity
+  id: KsTileVaporTestFilter
+  components:
+  - type: Mech
+    airtight: true
+  - type: MechAir
+  - type: AirFilter
+    gases:
+    - CarbonDioxide
+    overflowGases:
+    - Nitrogen
 ";
 
     protected readonly EntProtoId WallPrototype = "KsTileVaporTestWall";
     protected readonly EntProtoId LockerPrototype = "KsTileVaporTestLocker";
+    protected readonly EntProtoId FilterPrototype = "KsTileVaporTestFilter";
+
+    private int _passCycle = 100000;
 
     protected AtmosphereSystem Atmosphere => Pair.Server.System<AtmosphereSystem>();
     protected KsTileVaporSystem Vapor => Pair.Server.System<KsTileVaporSystem>();
@@ -68,7 +83,7 @@ public abstract class KsTileVaporTestBase : GameTest
     /// <summary>
     ///     A sealed room of standard air in space, settled, that only moves on when <see cref="Cycle"/> says so.
     /// </summary>
-    protected async Task<GridEntity> CreateRoom()
+    protected async Task<GridEntity> CreateRoom(int size = RoomSize)
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
@@ -77,12 +92,12 @@ public abstract class KsTileVaporTestBase : GameTest
         await server.WaitPost(() =>
         {
             var gridUid = testMap.Grid.Owner;
-            for (var x = -1; x <= RoomSize; x++)
+            for (var x = -1; x <= size; x++)
             {
-                for (var y = -1; y <= RoomSize; y++)
+                for (var y = -1; y <= size; y++)
                 {
                     Maps.SetTile(testMap.Grid, new Vector2i(x, y), testMap.Tile.Tile);
-                    if (x < 0 || y < 0 || x == RoomSize || y == RoomSize)
+                    if (x < 0 || y < 0 || x == size || y == size)
                         server.EntMan.SpawnEntity(WallPrototype, new EntityCoordinates(gridUid, x + 0.5f, y + 0.5f));
                 }
             }
@@ -91,7 +106,7 @@ public abstract class KsTileVaporTestBase : GameTest
             room = Resolve(gridUid);
             Atmosphere.SetAtmosphereSimulation((gridUid, room.Comp1), false);
             Cycle(room, 2);
-            foreach (var indices in Inside())
+            foreach (var indices in Inside(size))
             {
                 var air = Air(room, indices);
                 air.Clear();
@@ -113,11 +128,11 @@ public abstract class KsTileVaporTestBase : GameTest
             entityManager.GetComponent<MapGridComponent>(gridUid), entityManager.GetComponent<TransformComponent>(gridUid));
     }
 
-    protected static IEnumerable<Vector2i> Inside()
+    protected static IEnumerable<Vector2i> Inside(int size = RoomSize)
     {
-        for (var x = 0; x < RoomSize; x++)
+        for (var x = 0; x < size; x++)
         {
-            for (var y = 0; y < RoomSize; y++)
+            for (var y = 0; y < size; y++)
             {
                 yield return new Vector2i(x, y);
             }
@@ -130,6 +145,36 @@ public abstract class KsTileVaporTestBase : GameTest
         {
             Atmosphere.RunProcessingFull(grid, grid.Comp4.MapUid!.Value, Atmosphere.AtmosTime);
         }
+    }
+
+    /// <summary>
+    ///     Runs the vapor's own pass and nothing else of atmos: no LINDA, wind or breaches.
+    /// </summary>
+    protected void RunPassAlone(GridEntity grid, int cycles)
+    {
+        for (var i = 0; i < cycles; i++)
+        {
+            foreach (var tile in grid.Comp1.Tiles.Values)
+            {
+                if (tile.Air is { Fluid: not null, Immutable: false })
+                    Vapor.Wake(grid.Owner, tile);
+            }
+
+            Vapor.StartCycle(grid.Owner);
+            Vapor.Continue(grid.Owner, _passCycle++, int.MaxValue);
+        }
+    }
+
+    /// <summary>
+    ///     How far, in percent, a tile of a settled room may be from <paramref name="mean"/> moles: two neighbours count as even
+    ///         within the settled ratio of what both hold or the minimum moles, and that adds up from corner to corner.
+    /// </summary>
+    protected double SettledPercent(float mean)
+    {
+        var ratio = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosTileVaporSettledRatio);
+        var minimumMoles = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosTileVaporMinimumMoles);
+        var steps = 2 * (RoomSize - 1);
+        return 100d * steps * Math.Max(2f * ratio, minimumMoles / mean);
     }
 
     protected GasMixture Air(GridEntity grid, Vector2i indices)

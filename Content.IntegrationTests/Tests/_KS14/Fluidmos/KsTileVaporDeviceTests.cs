@@ -1,7 +1,9 @@
 #nullable enable
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Fluidmos.Vapor;
+using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Piping.Unary.EntitySystems;
 using Content.Server.Disposal.Unit;
 using Content.Server.NodeContainer.EntitySystems;
@@ -9,7 +11,9 @@ using Content.Server.NodeContainer.Nodes;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Atmos.EntitySystems;
 using Content.Shared.Atmos.Piping.Unary.Components;
+using Content.Shared.CCVar;
 using Robust.Server.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -83,6 +87,25 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     }
 
     [Test]
+    public async Task AnAirFilterLosesNoVaporInAirWithoutGas()
+    {
+        var server = Pair.Server;
+        var room = await CreateRoom();
+        await server.WaitAssertion(() =>
+        {
+            var filterUid = server.EntMan.SpawnEntity(FilterPrototype, new EntityCoordinates(room.Owner, 2.5f, 2.5f));
+            Assert.That(server.System<AirFilterSystem>().GetAir(filterUid, out var air), "The filter has no air of its own.");
+            var vapor = new KsFluidMixture();
+            vapor.SetAmount(Ethanol, new KsFluidAmount(0f, 0f, 5f));
+            Assert.That(air!.KsTryAddFluid(vapor));
+            var updateEvent = new AtmosDeviceUpdateEvent(1f, (room.Owner, room.Comp1, room.Comp2), null);
+            server.EntMan.EventBus.RaiseLocalEvent(filterUid, ref updateEvent);
+            Assert.That(Moles(air, Ethanol) + Total(room, Ethanol), Is.EqualTo(5f).Within(Rounding),
+                "An air filter threw vapor away: AirFilterSystem.cs OnFilterUpdate counts only gas (TotalMoles) before giving up on what it drew.");
+        });
+    }
+
+    [Test]
     public async Task DisposalsCarryVapor()
     {
         var server = Pair.Server;
@@ -92,7 +115,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
             Add(room, Middle, Ethanol, 5f);
             var holderUid = server.EntMan.SpawnEntity(DisposalHolderPrototype, new EntityCoordinates(room.Owner, 2.5f, 2.5f));
             var holderComponent = server.EntMan.GetComponent<DisposalHolderComponent>(holderUid);
-            server.System<Content.Server.Atmos.EntitySystems.AtmosphereSystem>().Merge(holderComponent.Air, Air(room, Middle).RemoveRatio(0.5f));
+            Atmosphere.Merge(holderComponent.Air, Air(room, Middle).RemoveRatio(0.5f));
             Assert.That(Moles(holderComponent.Air, Ethanol), Is.EqualTo(2.5f).Within(Rounding), "The holder took no vapor with its air.");
             server.System<DisposableSystem>().ExitDisposals(holderUid, holderComponent);
             Assert.That(Total(room, Ethanol), Is.EqualTo(5f).Within(Rounding), "Leaving disposals lost vapor.");
@@ -120,7 +143,49 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
             Assert.That(Vapor.IsMidCycle(room.Owner), Is.False);
             Assert.That(Total(room, Ethanol), Is.EqualTo(5f).Within(Rounding), "A cycle in pieces made or lost vapor.");
             Cycle(room, 200);
-            Assert.That(Moles(Air(room, new Vector2i(0, 0)), Ethanol), Is.EqualTo(5f / (RoomSize * RoomSize)).Within(15).Percent);
+            const float mean = 5f / (RoomSize * RoomSize);
+            Assert.That(Moles(Air(room, new Vector2i(0, 0)), Ethanol), Is.EqualTo(mean).Within(SettledPercent(mean)).Percent);
+        });
+    }
+
+    /// <summary>
+    ///     With no time at all, atmos stops after every chunk of tiles, however fast the machine is.
+    /// </summary>
+    [Test]
+    public async Task AtmosOutOfTimeFinishesTheCycleNextTick()
+    {
+        // More tiles than one chunk (AtmosphereSystem.LagCheckIterations), and fewer than two.
+        const int size = 7;
+        await OverrideCVar(Side.Server, CCVars.AtmosMaxProcessTime, 0f);
+        var room = await CreateRoom(size);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside(size))
+            {
+                Add(room, indices, Ethanol, 1f + indices.X);
+            }
+
+            var before = Total(room, Ethanol);
+            // LINDA's half of the stage has as many tiles, and stops for time too.
+            for (var i = 0; i < 5 && !Vapor.IsMidCycle(room.Owner); i++)
+            {
+                Assert.That(RunStage(), Is.False, "Atmos never ran out of time in the vapor's pass, so this shows nothing.");
+            }
+
+            Assert.That(Vapor.IsMidCycle(room.Owner), "The vapor's pass never started.");
+            Assert.That(RunStage(), "The vapor's pass did not go on where it stopped.");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Vapor.IsMidCycle(room.Owner), Is.False, "The stage ended with tiles left.");
+                Assert.That(Inside(size).Select(indices => room.Comp1.Tiles[indices].KsVaporCycle), Has.All.EqualTo(room.Comp1.UpdateCounter),
+                    "Not every tile had its turn.");
+                Assert.That(Total(room, Ethanol), Is.EqualTo(before).Within(0.01f), "A cycle in pieces made or lost vapor.");
+            }
+
+            bool RunStage()
+            {
+                return Atmosphere.RunProcessingStage(room, AtmosphereProcessingState.ActiveTiles);
+            }
         });
     }
 

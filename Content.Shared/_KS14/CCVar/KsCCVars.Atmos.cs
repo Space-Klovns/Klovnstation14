@@ -178,13 +178,13 @@ public sealed partial class KsCCVars
 
     /// <summary>
     ///     Least vapor, in moles, that spreads onto a tile without any of its reagent, and least difference between two tiles
-    ///         that keeps them spreading. Higher makes clouds smaller and cheaper.
+    ///         that keeps them spreading. Higher makes clouds smaller and cheaper. Below the least moles a tile can hold, that is used.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporMinimumMoles =
         CVarDef.Create("klovn.atmos.tile_vapor_minimum_moles", 0.001f, CVar.SERVERONLY);
 
     /// <summary>
-    ///     Difference between two tiles' vapor, as a share of what both hold, under which they stop spreading.
+    ///     Difference between two tiles' vapor, as a share of what both hold, under which they stop spreading. From 0 to 0.5.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporSettledRatio =
         CVarDef.Create("klovn.atmos.tile_vapor_settled_ratio", 0.01f, CVar.SERVERONLY);
