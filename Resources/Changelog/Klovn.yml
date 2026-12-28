@@ -4152,3 +4152,19 @@ Entries:
       message: Operatives no longer walk to a melee weapon in a locker they can't open.
   id: 345
   time: '2026-12-27T20:35:32.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        Programs on packet executors have limits on time, memory and size. The
+        guidebook lists them.
+    - type: Tweak
+      message: >-
+        Packet executors can no longer use BigInt numbers, Proxy or code made
+        from text, and data_send only sends plain data.
+    - type: Fix
+      message: >-
+        An error in one packet script no longer stops the others, and the log
+        says what went wrong.
+  id: 346
+  time: '2026-12-28T00:47:12.0000000+00:00'
