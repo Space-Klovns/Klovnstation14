@@ -95,6 +95,7 @@ public sealed partial class KsPlanetSeamSystem : EntitySystem
 
         // What the chunk just put down near an edge gets its stand-in.
         var origin = chunk * ChunkSize;
+        var shifts = new List<Vector2>();
 
         for (var y = 0; y < ChunkSize; y++)
         {
@@ -102,7 +103,9 @@ public sealed partial class KsPlanetSeamSystem : EntitySystem
             {
                 var indices = origin + new Vector2i(x, y);
 
-                if (!NearEdge(layout, indices))
+                GetProxyShifts(layout, indices, shifts);
+
+                if (shifts.Count == 0)
                     continue;
 
                 var anchored = _map.GetAnchoredEntitiesEnumerator(planet, planet.Comp2, indices);
@@ -164,32 +167,14 @@ public sealed partial class KsPlanetSeamSystem : EntitySystem
 
     #region Stand-ins
 
-    private static bool NearEdge(KsPlanetTerrain layout, Vector2i indices)
-    {
-        var bounds = layout.Bounds;
-
-        return indices.X < bounds.Left + ProxyBand || indices.X >= bounds.Right - ProxyBand ||
-               indices.Y < bounds.Bottom + ProxyBand || indices.Y >= bounds.Top - ProxyBand;
-    }
-
     /// <summary>
     ///     Where stand-ins for something at this tile go: shifted across each edge it is near, and across both at a
-    ///         corner.
+    ///         corner. Nowhere in the middle of the planet.
     /// </summary>
-    private static IEnumerable<Vector2> ShiftsFor(KsPlanetTerrain layout, Vector2i indices)
+    private static void GetProxyShifts(KsPlanetTerrain layout, Vector2i indices, List<Vector2> shifts)
     {
-        var bounds = layout.Bounds;
-        var x = indices.X < bounds.Left + ProxyBand ? layout.Width : indices.X >= bounds.Right - ProxyBand ? -layout.Width : 0;
-        var y = indices.Y < bounds.Bottom + ProxyBand ? layout.Height : indices.Y >= bounds.Top - ProxyBand ? -layout.Height : 0;
-
-        if (x != 0)
-            yield return new Vector2(x, 0);
-
-        if (y != 0)
-            yield return new Vector2(0, y);
-
-        if (x != 0 && y != 0)
-            yield return new Vector2(x, y);
+        shifts.Clear();
+        KsPlanetWrap.EdgeShifts(layout.Size, (Vector2) indices + new Vector2(0.5f), ProxyBand, shifts);
     }
 
     [SubscribeLocalEvent]
@@ -240,14 +225,17 @@ public sealed partial class KsPlanetSeamSystem : EntitySystem
 
         var indices = _map.LocalToTile(planet, planet.Comp, xform.Coordinates);
 
-        if (!NearEdge(layout, indices))
+        var shifts = new List<Vector2>();
+        GetProxyShifts(layout, indices, shifts);
+
+        if (shifts.Count == 0)
             return;
 
         var (position, rotation) = _transform.GetWorldPositionRotation(xform);
         var collides = _physicsQuery.TryComp(source, out var body) && body.CanCollide;
         var proxies = new List<EntityUid>();
 
-        foreach (var shift in ShiftsFor(layout, indices))
+        foreach (var shift in shifts)
         {
             proxies.Add(SpawnProxy(planet, (source, fixtures), position + shift, rotation, collides));
         }

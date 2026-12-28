@@ -75,6 +75,7 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     ///         spawning one while going through them would change what is being gone through.
     /// </summary>
     private readonly List<(EntityUid Source, CopyKind Kind, Vector2 Position, Angle Rotation, Vector2 Shift)> _pending = new();
+    private readonly List<Vector2> _shifts = new();
 
     private readonly List<(Vector2 Shift, Box2 Region)> _views = new();
     private readonly HashSet<Entity<OccluderComponent>> _foundOccluders = new();
@@ -153,7 +154,6 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
     private void CopyLights(KsPlanetComponent planet, MapId mapId, Vector2 eye)
     {
         var size = (Vector2) planet.Size;
-        var half = size / 2f;
         var query = EntityQueryEnumerator<PointLightComponent, TransformComponent>();
 
         while (query.MoveNext(out var uid, out var light, out var xform))
@@ -167,24 +167,20 @@ public sealed partial class KsPlanetWrapCopySystem : EntitySystem
             var reach = light.Radius;
 
             // Near an edge: its light runs over it.
-            var shiftX = position.X + reach > half.X ? -size.X : position.X - reach < -half.X ? size.X : 0f;
-            var shiftY = position.Y + reach > half.Y ? -size.Y : position.Y - reach < -half.Y ? size.Y : 0f;
+            _shifts.Clear();
+            KsPlanetWrap.EdgeShifts(size, position, reach, _shifts);
 
-            if (shiftX == 0f && shiftY == 0f)
+            if (_shifts.Count == 0)
                 continue;
 
             // And near enough to the eye, across the planet, to be seen.
             if ((KsPlanetWrap.NearestImage(eye, position, size) - eye).Length() > RelevantRange + reach)
                 continue;
 
-            if (shiftX != 0f)
-                _pending.Add((uid, CopyKind.Light, position, Angle.Zero, new Vector2(shiftX, 0f)));
-
-            if (shiftY != 0f)
-                _pending.Add((uid, CopyKind.Light, position, Angle.Zero, new Vector2(0f, shiftY)));
-
-            if (shiftX != 0f && shiftY != 0f)
-                _pending.Add((uid, CopyKind.Light, position, Angle.Zero, new Vector2(shiftX, shiftY)));
+            foreach (var shift in _shifts)
+            {
+                _pending.Add((uid, CopyKind.Light, position, Angle.Zero, shift));
+            }
         }
     }
 

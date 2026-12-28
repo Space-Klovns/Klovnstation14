@@ -100,8 +100,8 @@ public sealed partial class KsPlanetMirrorEyeSystem : EntitySystem
             data.Terrain is { Wrap: true } layout)
         {
             var position = _transform.GetWorldPosition(xform);
-            MirrorShifts(layout, position, _loadRange, _shifts);
-            MirrorShifts(layout, position, _loadRange + MirrorLinger, _keptShifts);
+            KsPlanetWrap.EdgeShifts(layout.Size, position, _loadRange, _shifts);
+            KsPlanetWrap.EdgeShifts(layout.Size, position, _loadRange + MirrorLinger, _keptShifts);
 
             if (_keptShifts.Count > 0)
                 PlaceMirrorEyes(session, xform.MapUid.Value, position, _planets.MayLoad(attached));
@@ -109,26 +109,6 @@ public sealed partial class KsPlanetMirrorEyeSystem : EntitySystem
 
         if (_keptShifts.Count == 0 && _mirrorEyes.ContainsKey(session))
             RemoveMirrorEyes(session);
-    }
-
-    /// <summary>
-    ///     How far across the planet what lies past each edge within <paramref name="range"/> is: the shifts from a
-    ///         point past an edge to the same point on the planet.
-    /// </summary>
-    private static void MirrorShifts(KsPlanetTerrain layout, Vector2 position, float range, List<Vector2> shifts)
-    {
-        var bounds = layout.Bounds;
-        var x = position.X > bounds.Right - range ? -layout.Width : position.X < bounds.Left + range ? layout.Width : 0;
-        var y = position.Y > bounds.Top - range ? -layout.Height : position.Y < bounds.Bottom + range ? layout.Height : 0;
-
-        if (x != 0)
-            shifts.Add(new Vector2(x, 0));
-
-        if (y != 0)
-            shifts.Add(new Vector2(0, y));
-
-        if (x != 0 && y != 0)
-            shifts.Add(new Vector2(x, y));
     }
 
     private void PlaceMirrorEyes(ICommonSession session, EntityUid planet, Vector2 position, bool loadsTerrain)
