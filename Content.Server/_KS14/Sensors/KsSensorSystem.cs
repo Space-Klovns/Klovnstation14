@@ -31,7 +31,7 @@ namespace Content.Server._KS14.Sensors;
 ///         pushes fresh snapshots to open console UIs. Everything is evaluated on
 ///         the same tick by design.
 /// </summary>
-public sealed partial class KsSensorSystem : EntitySystem
+public sealed partial class KsSensorSystem : KsSharedSensorSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
@@ -144,36 +144,31 @@ public sealed partial class KsSensorSystem : EntitySystem
     /// </summary>
     private readonly Dictionary<EntityUid, List<Entity<KsSensorComponent>>> _operationalSensorsByGrid = new();
 
-    /// <summary>
-    ///     Each console grid's world yaw as of its last region build, so the tick can
-    ///         force a push when a watched hull turns: fan boundaries go over the wire
-    ///         world-oriented, which the client cannot rotate with the hull the way it
-    ///         could the old grid-local points, so in a quiet sector (no pool change,
-    ///         no datalink) a yawing ship would otherwise keep drawing its hull-shadow
-    ///         notches at their old world bearing forever.
-    /// </summary>
-    private readonly Dictionary<EntityUid, double> _lastPushYaw = new();
-
     private readonly List<EntityUid> _yawScratch = new();
+
+    /// <summary>
+    ///     The contacts each grid's consoles have been built, during a push; null outside one.
+    /// </summary>
+    private Dictionary<EntityUid, List<KsSensorContactState>>? _pushContacts;
+    private readonly Dictionary<EntityUid, List<KsSensorContactState>> _pushContactsBuffer = new();
 
     /// <summary>Yaw delta (radians, ~0.06 degrees) past which a watched grid's rotation forces a push. Measured against the LAST PUSH, so a slow roll still accumulates into one.</summary>
     private const double YawPushEpsilon = 0.001;
 
-    private EntityQuery<PhysicsComponent> _physicsQuery;
-    private EntityQuery<MapGridComponent> _gridQuery;
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+    [Dependency] private EntityQuery<KsSensorPushYawComponent> _pushYawQuery = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        _cfg.OnValueChanged(KsCCVars.SensorsUpdateInterval, v => _updateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
-        _cfg.OnValueChanged(KsCCVars.SensorsSourceRetention, v => _sourceRetention = TimeSpan.FromSeconds(v), invokeImmediately: true);
-        _cfg.OnValueChanged(KsCCVars.SensorsLiveWindowTicks, v => _liveWindowTicks = v, invokeImmediately: true);
-        _cfg.OnValueChanged(KsCCVars.SensorsDriftThreshold, v => _driftThreshold = v, invokeImmediately: true);
-        _cfg.OnValueChanged(KsCCVars.SensorsEmissionLogEntries, v => _emissionLogEntries = Math.Max(1, v), invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsUpdateInterval, v => _updateInterval = TimeSpan.FromSeconds(v), invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsSourceRetention, v => _sourceRetention = TimeSpan.FromSeconds(v), invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsLiveWindowTicks, v => _liveWindowTicks = v, invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsDriftThreshold, v => _driftThreshold = v, invokeImmediately: true);
+        Subs.CVar(_cfg, KsCCVars.SensorsEmissionLogEntries, v => _emissionLogEntries = Math.Max(1, v), invokeImmediately: true);
 
-        _physicsQuery = GetEntityQuery<PhysicsComponent>();
-        _gridQuery = GetEntityQuery<MapGridComponent>();
         SubscribeLocalEvent<KsJammerComponent, PowerChangedEvent>(OnEmitterPowerChanged);
         SubscribeLocalEvent<KsJammerComponent, AnchorStateChangedEvent>(OnEmitterAnchorChanged);
         SubscribeLocalEvent<KsJammerComponent, ComponentStartup>(OnEmitterAddedOrRemoved);
@@ -302,14 +297,19 @@ public sealed partial class KsSensorSystem : EntitySystem
             _forceConsolePush = false;
         }
 
-        // See _lastPushYaw: a watched hull turning is a frame change the client
+        // See KsSensorPushYawComponent: a watched hull turning is a frame change the client
         // cannot reconstruct itself.
         anyChanged |= WatchedGridYawed();
 
         if (anyChanged)
         {
+            // Every console of a grid shows the same contacts, so build them once for the lot. Only for this push:
+            //      anything between pushes may have changed them.
+            _pushContacts = _pushContactsBuffer;
             _shuttleConsole.KsRefreshSensorConsoles();
             _radarConsole.KsRefreshOpenUis();
+            _pushContacts = null;
+            _pushContactsBuffer.Clear();
         }
     }
 
@@ -1376,7 +1376,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         // draws its empty field of view).
         if (TryComp<KsSensorContactPoolComponent>(gridUid, out var pool))
         {
-            ev.Contacts = BuildContactStates(gridUid, pool);
+            ev.Contacts = GetContactStates(gridUid, pool);
 
             // Copied, not shared: BUI state serialization is deferred, and the pool's
             // ring mutates every tick.
@@ -1477,7 +1477,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         }
 
         _regionCache[gridUid] = (_timing.CurTick, regions);
-        _lastPushYaw[gridUid] = _transform.GetWorldRotation(gridUid).Theta;
+        EnsureComp<KsSensorPushYawComponent>(gridUid).Yaw = _transform.GetWorldRotation(gridUid).Theta;
         return regions;
     }
 
@@ -1492,15 +1492,11 @@ public sealed partial class KsSensorSystem : EntitySystem
         var yawed = false;
         _yawScratch.Clear();
 
-        foreach (var (grid, theta) in _lastPushYaw)
+        var watchedQuery = AllEntityQuery<KsSensorPushYawComponent>();
+        while (watchedQuery.MoveNext(out var grid, out var pushYawComponent))
         {
-            if (TerminatingOrDeleted(grid))
-            {
-                _yawScratch.Add(grid);
-                continue;
-            }
-
-            if (Math.Abs(Angle.ShortestDistance(new Angle(theta), _transform.GetWorldRotation(grid)).Theta) > YawPushEpsilon)
+            var rotation = _transform.GetWorldRotation(grid);
+            if (Math.Abs(Angle.ShortestDistance(new Angle(pushYawComponent.Yaw), rotation).Theta) > YawPushEpsilon)
             {
                 yawed = true;
                 _yawScratch.Add(grid);
@@ -1508,7 +1504,7 @@ public sealed partial class KsSensorSystem : EntitySystem
         }
 
         foreach (var grid in _yawScratch)
-            _lastPushYaw.Remove(grid);
+            RemComp<KsSensorPushYawComponent>(grid);
 
         return yawed;
     }
@@ -1568,6 +1564,17 @@ public sealed partial class KsSensorSystem : EntitySystem
         }
 
         return regions;
+    }
+
+    private List<KsSensorContactState> GetContactStates(EntityUid gridUid, KsSensorContactPoolComponent pool)
+    {
+        if (_pushContacts == null)
+            return BuildContactStates(gridUid, pool);
+
+        if (!_pushContacts.TryGetValue(gridUid, out var states))
+            _pushContacts[gridUid] = states = BuildContactStates(gridUid, pool);
+
+        return states;
     }
 
     private List<KsSensorContactState> BuildContactStates(EntityUid gridUid, KsSensorContactPoolComponent pool)
