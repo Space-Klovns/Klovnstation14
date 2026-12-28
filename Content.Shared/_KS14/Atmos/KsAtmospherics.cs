@@ -14,7 +14,8 @@ public static class KsAtmospherics
     /// </summary>
     public const float ZipionProductionConversionRate = 40f;
     /// <summary>
-    ///     The default molar flow at which molar equipment maxes out at, in mol/s.
+    ///     The default molar flow at which molar equipment maxes out at, in moles per atmos cycle: a device
+    ///         moves its whole flow every time atmos updates it, however long that took.
     /// </summary>
     public const float MaxMolarFlow = 400;
 }
