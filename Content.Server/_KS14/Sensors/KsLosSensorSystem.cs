@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Shared._KS14.Occlusion;
 using Content.Shared._KS14.Sensors;
@@ -42,6 +43,30 @@ public abstract partial class KsLosSensorSystem : KsSharedLosSensorSystem
 
     /// <summary>Number of bounding-box points <see cref="GetAabbSamples"/> writes.</summary>
     protected const int AabbSampleCount = 9;
+
+    /// <summary>
+    ///     Fills <see cref="Grids"/> with every grid that may be within range.
+    /// </summary>
+    protected void GatherGrids(MapId mapId, Vector2 sensorPos, float range)
+    {
+        Grids.Clear();
+        MapSystem.FindGridsIntersecting(
+            mapId,
+            new Box2(sensorPos - new Vector2(range), sensorPos + new Vector2(range)),
+            ref Grids,
+            approx: true,
+            includeMap: false);
+    }
+
+    /// <summary>
+    ///     Mirrors SharedShuttleSystem.CanDraw: junk debris is never surfaced, so
+    ///         every sensor stays consistent with the fog of war.
+    /// </summary>
+    protected bool IsTrackable(EntityUid gridUid, KsSensorComponent sensor, [NotNullWhen(true)] out PhysicsComponent? physicsComponent)
+    {
+        return PhysicsQuery.TryGetComponent(gridUid, out physicsComponent)
+            && (physicsComponent.BodyType == BodyType.Static || physicsComponent.Mass >= sensor.MinTrackableMass);
+    }
 
     /// <summary>
     ///     The sensor's coverage fan in world space: the apex (sensor mount) followed by a

@@ -3,7 +3,6 @@ using Content.Shared._KS14.Sensors;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Robust.Shared.Map;
-using Robust.Shared.Physics;
 
 namespace Content.Server._KS14.Sensors;
 
@@ -26,54 +25,26 @@ namespace Content.Server._KS14.Sensors;
 ///         ghosts persist as last-known intel until a sighting revives them, a visual
 ///         sensor confirms the spot empty, or the target grid is deleted.
 /// </summary>
-public sealed partial class KsIrstSystem : KsLosSensorSystem
+public sealed partial class KsIrstSystem : KsSignatureSensorSystem
 {
     [Dependency] private KsSensorIntelSystem _intel = default!;
-
-    /// <summary>
-    ///     Scratch, rebuilt per sweep: grids too cold for this sensor to perceive.
-    ///         Their hulls do not cast an IR shadow, so the detection ray bleeds
-    ///         through them. The sensor's own grid is never added, so it still blocks.
-    /// </summary>
-    private readonly HashSet<EntityUid> _transparentGrids = new();
 
     /// <summary>Sweep scratch: detected grids, with what frames their life signs grid-locally.</summary>
     private readonly Dictionary<EntityUid, (Matrix3x2 InvMatrix, Vector2 LocalCenter)> _lifeSignFrames = new();
 
-    /// <summary>
-    ///     Rebuilds <see cref="_transparentGrids"/> from the grids within <paramref name="maxRange"/>,
-    ///         shared by the sweep and the coverage cone so the two can never disagree about which
-    ///         cold hulls the ray bleeds through.
-    /// </summary>
-    private void BuildTransparentSet(MapId mapId, Vector2 sensorPos, float maxRange, EntityUid ownGrid, float minDetectable)
+    protected override float GetSignature(EntityUid gridUid)
     {
-        Grids.Clear();
-        MapSystem.FindGridsIntersecting(
-            mapId,
-            new Box2(sensorPos - new Vector2(maxRange), sensorPos + new Vector2(maxRange)),
-            ref Grids,
-            approx: true,
-            includeMap: false);
+        return _intel.GetThermalSignature(gridUid);
+    }
 
-        _transparentGrids.Clear();
-        foreach (var grid in Grids)
-        {
-            if (grid.Owner != ownGrid && _intel.GetThermalSignature(grid.Owner) < minDetectable)
-                _transparentGrids.Add(grid.Owner);
-        }
+    private static KsSignatureCurve GetCurve(KsIrstComponent component)
+    {
+        return new KsSignatureCurve(component.MinDetectable, component.MinDetectableAtMaxRange, component.Factor);
     }
 
     /// <summary>
-    ///     The signature a target actually needs for this array to perceive it at all:
-    ///         the declared floor, or the signature at which the range taper bottoms out
-    ///         if that bites first. Taking the declared floor alone would let a hull the
-    ///         sweep can never detect go on casting an IR shadow over the targets behind it.
+    ///     Thermal: it reports what it detects regardless of IFF.
     /// </summary>
-    private static float PerceptionFloor(KsIrstComponent comp, float maxRange)
-    {
-        return MathF.Max(comp.MinDetectable, comp.MinDetectableAtMaxRange - maxRange / comp.Factor);
-    }
-
     [SubscribeLocalEvent]
     private void OnSweep(Entity<KsIrstComponent> ent, ref KsSensorSweepEvent args)
     {
@@ -81,80 +52,22 @@ public sealed partial class KsIrstSystem : KsLosSensorSystem
         if (sensorXform.MapID == MapId.Nullspace)
             return;
 
-        var mapId = sensorXform.MapID;
-        var sensorPos = XformSystem.GetWorldPosition(sensorXform);
-        var maxRange = args.Sensor.Comp.MaxRange;
-        var ownGrid = sensorXform.GridUid;
-
-        // A target's per-signature effective range only ever shrinks inside this broadphase box.
-        BuildTransparentSet(mapId, sensorPos, maxRange, ownGrid ?? default, PerceptionFloor(ent.Comp, maxRange));
+        SweepSignatures(ref args, sensorXform, GetCurve(ent.Comp));
 
         _lifeSignFrames.Clear();
+        foreach (var detection in args.Detections)
+            _lifeSignFrames[detection.TargetGrid] = (XformSystem.GetInvWorldMatrix(detection.TargetGrid), detection.LocalCenter);
 
-        foreach (var grid in Grids)
-        {
-            var gridUid = grid.Owner;
+        CollectLifeSigns(sensorXform.MapID, XformSystem.GetWorldPosition(sensorXform), args.Sensor.Comp.MaxRange, sensorXform.GridUid ?? default, ref args);
+    }
 
-            if (gridUid == ownGrid)
-                continue;
-
-            if (!PhysicsQuery.TryGetComponent(gridUid, out var physics))
-                continue;
-
-            // Mirrors SharedShuttleSystem.CanDraw / the visual sweep: junk debris
-            // is never surfaced, so IRST stays consistent with the fog of war.
-            if (physics.BodyType != BodyType.Static && physics.Mass < args.Sensor.Comp.MinTrackableMass)
-                continue;
-
-            if (!GridQuery.TryGetComponent(gridUid, out var gridComp))
-                continue;
-
-            // Model B: a target below the absolute sensitivity floor is never seen;
-            // otherwise its effective detection range tapers from MaxRange down as
-            // its signature falls below the value needed to be seen at MaxRange.
-            var signature = _intel.GetThermalSignature(gridUid);
-            if (signature < ent.Comp.MinDetectable)
-                continue;
-
-            var effRange = Math.Clamp(
-                maxRange - ent.Comp.Factor * (ent.Comp.MinDetectableAtMaxRange - signature),
-                0f,
-                maxRange);
-
-            if (effRange <= 0f)
-                continue;
-
-            var (worldPos, worldRot) = XformSystem.GetWorldPositionRotation(gridUid);
-
-            // Same line-of-sight rule as visual search, but bounded by the thermal
-            // effective range, and cold grids the sensor can't perceive don't block
-            // (their hulls cast no IR shadow). The sensor's own hull still does.
-            if (!IsAnyPartVisible(mapId, sensorPos, effRange, gridUid, gridComp.LocalAABB, worldPos, worldRot, ownGrid ?? default, _transparentGrids))
-                continue;
-
-            var center = worldPos + worldRot.RotateVec(physics.LocalCenter);
-
-            // IRST is thermal: it reports what it detects regardless of IFF. The name
-            // is carried so an IRST with providesName can reveal it; the stock sets keep
-            // the default (off), so RunSweeps nulls it and the contact stays a nameless
-            // heat blip.
-            var intel = _intel.Evaluate(args.Sensor.Comp.Intel, gridUid, physics, gridComp);
-
-            args.Detections.Add(new KsSensorDetection(
-                gridUid,
-                center,
-                worldRot,
-                physics.LinearVelocity,
-                physics.BodyType == BodyType.Static,
-                gridComp.LocalAABB,
-                physics.LocalCenter,
-                MetaData(gridUid).EntityName,
-                intel));
-
-            _lifeSignFrames[gridUid] = (XformSystem.GetInvWorldMatrix(gridUid), physics.LocalCenter);
-        }
-
-        CollectLifeSigns(mapId, sensorPos, maxRange, ownGrid ?? default, ref args);
+    /// <summary>
+    ///     Cosmetic: the coverage fan only feeds radar rendering, never detection.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCoverage(Entity<KsIrstComponent> ent, ref KsSensorCoverageEvent args)
+    {
+        args.WorldPoints = ComputeSignatureCoverage(args.Sensor, GetCurve(ent.Comp), args.Sensor.Comp.MaxRange);
     }
 
     /// <summary>
@@ -191,36 +104,11 @@ public sealed partial class KsIrstSystem : KsLosSensorSystem
                 continue;
 
             // No target grid to ignore: a floater occludes nothing, not even itself.
-            if (!HasLos(mapId, sensorPos, worldPos, default, ownGrid, _transparentGrids))
+            if (!HasLos(mapId, sensorPos, worldPos, default, ownGrid, TransparentGrids))
                 continue;
 
             args.LifeSignFloaters ??= new();
             args.LifeSignFloaters.TryAdd(uid, worldPos);
         }
-    }
-
-    /// <summary>
-    ///     Cosmetic: the coverage fan only feeds radar rendering, never detection.
-    ///         It bleeds through the same imperceptible (below-<see cref="PerceptionFloor"/>)
-    ///         grids the sweep does, or the cone would stop at an invisible cold hull
-    ///         while the sweep still detects the hot target beyond it.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnCoverage(Entity<KsIrstComponent> ent, ref KsSensorCoverageEvent args)
-    {
-        var sensorXform = Transform(args.Sensor);
-        if (sensorXform.MapID == MapId.Nullspace)
-        {
-            args.WorldPoints = null;
-            return;
-        }
-
-        var ownGrid = sensorXform.GridUid ?? default;
-        var maxRange = args.Sensor.Comp.MaxRange;
-        var sensorPos = XformSystem.GetWorldPosition(sensorXform);
-
-        BuildTransparentSet(sensorXform.MapID, sensorPos, maxRange, ownGrid, PerceptionFloor(ent.Comp, maxRange));
-
-        args.WorldPoints = ComputeCoverage(args.Sensor, ownGrid, _transparentGrids);
     }
 }

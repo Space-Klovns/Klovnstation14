@@ -68,29 +68,14 @@ public sealed partial class KsVisualSearchSystem : KsLosSensorSystem
         var range = args.Sensor.Comp.MaxRange;
         var ownGrid = sensorXform.GridUid;
 
-        Grids.Clear();
-        MapSystem.FindGridsIntersecting(
-            mapId,
-            new Box2(sensorPos - new Vector2(range), sensorPos + new Vector2(range)),
-            ref Grids,
-            approx: true,
-            includeMap: false);
+        GatherGrids(mapId, sensorPos, range);
 
         foreach (var grid in Grids)
         {
             var gridUid = grid.Owner;
+            var gridComp = grid.Comp;
 
-            if (gridUid == ownGrid)
-                continue;
-
-            if (!PhysicsQuery.TryGetComponent(gridUid, out var physics))
-                continue;
-
-            // Mirrors SharedShuttleSystem.CanDraw.
-            if (physics.BodyType != BodyType.Static && physics.Mass < args.Sensor.Comp.MinTrackableMass)
-                continue;
-
-            if (!GridQuery.TryGetComponent(gridUid, out var gridComp))
+            if (gridUid == ownGrid || !IsTrackable(gridUid, args.Sensor.Comp, out var physics))
                 continue;
 
             var (worldPos, worldRot) = XformSystem.GetWorldPositionRotation(gridUid);
