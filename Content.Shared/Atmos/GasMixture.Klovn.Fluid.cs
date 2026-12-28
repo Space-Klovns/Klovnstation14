@@ -6,15 +6,15 @@ namespace Content.Shared.Atmos;
 public sealed partial class GasMixture
 {
     /// <summary>
-    ///     Reagents this mixture carries as solid, liquid and unlinked vapor. Null unless any are present, which is the
-    ///         case for every tile and every dry pipe, so they pay one null check. Only ever non-null when
-    ///         <see cref="FluidCapable"/>; immutable mixtures always keep it null.
+    ///     Reagents this mixture carries as solid, liquid and unlinked vapor. Null unless any are present, so dry air and
+    ///         dry pipes pay one null check. Liquid and solid only ever go into a <see cref="FluidCapable"/> mixture, vapor
+    ///         into any that isn't immutable, tile air included.
     /// </summary>
     [DataField]
     public KsFluidMixture? Fluid;
 
     /// <summary>
-    ///     Whether this mixture may hold <see cref="Fluid"/>: set by its owner (pipe nets, canisters, tanks), and inherited
+    ///     Whether this mixture may hold liquid and solid, and has a phase step: set by its owner (pipe nets, canisters, tanks), and inherited
     ///         by packets split off it. Opt-in, because tile mixtures are reassigned in too many places for an opt-out to
     ///         be safe. Not saved; the owner sets it again.
     /// </summary>
@@ -145,12 +145,44 @@ public sealed partial class GasMixture
         if (fluid is not { IsEmpty: false })
             return true;
 
-        if (!FluidCapable)
+        if (Immutable || !FluidCapable && fluid.CondensedUnits > 0f)
             return false;
 
         Fluid ??= new KsFluidMixture(fluid.Count);
         Fluid.Add(fluid, fraction);
         return true;
+    }
+
+    /// <summary>
+    ///     Takes all the gas out and leaves the fluid.
+    /// </summary>
+    public GasMixture KsRemoveAllGas()
+    {
+        var fluid = Fluid;
+        Fluid = null;
+        var removed = RemoveRatio(1f);
+        Fluid = fluid;
+        return removed;
+    }
+
+    /// <summary>
+    ///     The fluid half of <see cref="CopyFrom"/>. A copy holds what it copied, or its fluid is dropped at the next merge.
+    /// </summary>
+    private void KsCopyFluid(GasMixture sample)
+    {
+        // Atmos archives every active tile each cycle, so tile air keeps its table. A pipe's also knows when it last had a
+        //     phase step, which a copy must not go by.
+        if (!FluidCapable && Fluid is { } fluid && sample.Fluid is { } sampleFluid)
+        {
+            if (!ReferenceEquals(fluid, sampleFluid))
+                fluid.CopyFrom(sampleFluid);
+        }
+        else
+        {
+            Fluid = sample.Fluid?.Clone();
+        }
+
+        FluidCapable = sample.FluidCapable;
     }
 
     /// <summary>
