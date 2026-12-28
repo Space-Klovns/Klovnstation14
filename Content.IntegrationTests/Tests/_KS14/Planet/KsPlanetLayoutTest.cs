@@ -402,7 +402,7 @@ public sealed partial class KsPlanetLayoutTest : GameTest
         {
             foreach (var proto in Pair.Server.ProtoMan.EnumeratePrototypes<KsPlanetPrototype>())
             {
-                if (proto.Abstract)
+                if (proto.Abstract || Pair.IsTestPrototype(proto))
                     continue;
 
                 var watch = System.Diagnostics.Stopwatch.StartNew();
