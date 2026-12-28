@@ -238,7 +238,7 @@ public sealed class KsSupercriticalTests : GameTest
     public async Task ACoolWallKeepsTheExtractInSolution()
     {
         var server = Pair.Server;
-        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var wallCondensationSystem = server.System<KsWallCondensationSystem>();
 
         await server.WaitAssertion(() =>
         {
@@ -254,8 +254,8 @@ public sealed class KsSupercriticalTests : GameTest
             var wall = new KsWallHeatTransfer(Conductance: 100f, ConvectionTemperature: 250f, RadiativeCoefficient: 0f, RadiationTemperature: 0f);
             var dense = MakePacket();
             var thin = MakePacket();
-            phaseSystem.ExchangeAtWall(dense, SupercriticalPressure, wall, deltaTime: 0.5f);
-            phaseSystem.ExchangeAtWall(thin, 2000f, wall, deltaTime: 0.5f);
+            wallCondensationSystem.ExchangeAtWall(dense, SupercriticalPressure, wall, deltaTime: 0.5f);
+            wallCondensationSystem.ExchangeAtWall(thin, 2000f, wall, deltaTime: 0.5f);
 
             using (Assert.EnterMultipleScope())
             {

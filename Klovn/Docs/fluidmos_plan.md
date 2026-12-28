@@ -1037,7 +1037,7 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
     - `HeatCapacityBenchmark`: server 85.0 to 81.8 us, client 87.0 to 91.3 us (+5%).
   - Not done here: playtesting the pump-heat cvars, which needs a person in game.
 - **Phase 6 radiator changes** (found building the loop; `KsRadiatorFluidTests`):
-  - Radiators condense and boil the packet passing them at line pressure (`KsFluidmosPhaseSystem.ExchangeAtWall`), the
+  - Radiators condense and boil the packet passing them at line pressure (`KsWallCondensationSystem.ExchangeAtWall`), the
     latent heat going to their tile, bounded by `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded,
     a condenser condenses at ambient exactly and the chain's pressure drop re-boils its liquid before the valve.
   - Radiators take their packet by the gas share, sweeping the same share of liquid, instead of `Remove(n)` by

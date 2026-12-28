@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Atmos;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 
@@ -25,8 +26,14 @@ public readonly record struct KsWallHeatTransfer(
     }
 }
 
-public sealed partial class KsFluidmosPhaseSystem
+/// <summary>
+///     Condensing and boiling at a wall, such as a radiator's, which carries the latent heat to or from its surroundings.
+/// </summary>
+public sealed partial class KsWallCondensationSystem : EntitySystem
 {
+    [Dependency] private KsGasThermoSystem _gasThermoSystem = default!;
+    [Dependency] private KsLiquidMixtureSystem _liquidMixtureSystem = default!;
+
     /// <summary>
     ///     Condenses or boils a packet passing a wall, such as a radiator's, at its line's
     ///         <paramref name="linePressure"/> and its own temperature: the wall carries the latent heat to or from its
@@ -70,13 +77,11 @@ public sealed partial class KsFluidmosPhaseSystem
 
         foreach (ref var entry in entries)
         {
-            var key = entry.Key;
             var properties = entry.Properties;
             if (!properties.Volatile)
                 continue;
 
             var amount = entry.Amount;
-            var molesPerUnit = properties.MolesPerUnit;
             var vaporMoles = properties.Linked ? packet.GetMoles(properties.GasIndex) : amount.Vapor;
             if (amount.Liquid <= 0f && vaporMoles <= 0f)
                 continue;
@@ -85,45 +90,29 @@ public sealed partial class KsFluidmosPhaseSystem
             // Raised by a supercritical solvent, which holds what it dissolved past a cold wall too.
             if (solventDensity > 1f)
                 activity *= MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, solventDensity, temperature));
-            var saturationPressure = activity * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
 
-            // At constant pressure: the vapor whose share of the packet's vapor gives the saturation pressure. Past the
-            //      line pressure, it all boils.
-            var otherVapor = vaporTotal - vaporMoles;
-            var equilibriumMoles = saturationPressure < linePressure
-                ? saturationPressure * otherVapor / (linePressure - saturationPressure)
-                : float.PositiveInfinity;
-            var gap = equilibriumMoles - vaporMoles;
+            var gap = WallEquilibriumGap(properties, activity, temperature, linePressure, vaporTotal, vaporMoles);
             if (gap < 0f && temperature >= properties.CriticalTemperature)
                 continue;
 
-            // The wall sits at the plateau the phase change holds it at: the dew point of the packet's vapor.
-            var partialPressure = vaporTotal > 0f ? linePressure * vaporMoles / vaporTotal : 0f;
-            var plateau = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, partialPressure / activity);
-            var power = wall.Power(plateau);
+            var power = WallPlateauPower(properties, activity, linePressure, vaporTotal, vaporMoles, wall);
 
             // Condensing needs the wall to shed heat, and boiling needs it to take some in.
             if (gap < 0f ? power <= 0f : power >= 0f)
                 continue;
 
-            var heatPerMole = (properties.LatentHeat + temperature * (properties.VaporHeatCapacityPerUnit - properties.SpecificHeat)) / molesPerUnit;
+            var heatPerMole = (properties.LatentHeat + temperature * (properties.VaporHeatCapacityPerUnit - properties.SpecificHeat)) / properties.MolesPerUnit;
             if (heatPerMole <= 0f)
                 continue;
 
             var budgetMoles = MathF.Abs(power) * deltaTime / heatPerMole;
             var moles = gap < 0f
                 ? -MathF.Min(MathF.Min(-gap, vaporMoles), budgetMoles)
-                : MathF.Min(MathF.Min(gap, amount.Liquid * molesPerUnit), budgetMoles);
+                : MathF.Min(MathF.Min(gap, amount.Liquid * properties.MolesPerUnit), budgetMoles);
             if (moles == 0f || !float.IsFinite(moles))
                 continue;
 
-            amount.Liquid -= moles / molesPerUnit;
-            if (properties.Linked)
-                packet.AdjustMoles(properties.GasIndex, moles);
-            else
-                amount.Vapor += moles;
-
-            fluid.SetAmount(key, amount);
+            ApplyWallTransfer(packet, fluid, entry.Key, properties, amount, moles);
             vaporTotal += moles;
             heatOut -= moles * heatPerMole;
         }
@@ -134,5 +123,47 @@ public sealed partial class KsFluidmosPhaseSystem
             packet.Fluid = null;
 
         return heatOut;
+    }
+
+    /// <summary>
+    ///     Moles of the reagent's vapor short of equilibrium (negative: past it) in a packet held at
+    ///         <paramref name="linePressure"/>: the vapor whose share of the packet's vapor gives the saturation
+    ///         pressure. Past the line pressure, it all boils.
+    /// </summary>
+    private static float WallEquilibriumGap(KsFluidReagentProperties properties, float activity, float temperature,
+        float linePressure, float vaporTotal, float vaporMoles)
+    {
+        var saturationPressure = activity * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
+        var otherVapor = vaporTotal - vaporMoles;
+        var equilibriumMoles = saturationPressure < linePressure
+            ? saturationPressure * otherVapor / (linePressure - saturationPressure)
+            : float.PositiveInfinity;
+        return equilibriumMoles - vaporMoles;
+    }
+
+    /// <summary>
+    ///     Watts out of the wall while the phase change holds it at its plateau: the dew point of the packet's vapor.
+    /// </summary>
+    private static float WallPlateauPower(KsFluidReagentProperties properties, float activity, float linePressure,
+        float vaporTotal, float vaporMoles, KsWallHeatTransfer wall)
+    {
+        var partialPressure = vaporTotal > 0f ? linePressure * vaporMoles / vaporTotal : 0f;
+        var plateau = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, partialPressure / activity);
+        return wall.Power(plateau);
+    }
+
+    /// <summary>
+    ///     Moves <paramref name="moles"/> from the packet's liquid into its vapor (negative: the other way).
+    /// </summary>
+    private static void ApplyWallTransfer(GasMixture packet, KsFluidMixture fluid, KsFluidReagentKey key,
+        KsFluidReagentProperties properties, KsFluidAmount amount, float moles)
+    {
+        amount.Liquid -= moles / properties.MolesPerUnit;
+        if (properties.Linked)
+            packet.AdjustMoles(properties.GasIndex, moles);
+        else
+            amount.Vapor += moles;
+
+        fluid.SetAmount(key, amount);
     }
 }

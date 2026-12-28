@@ -246,7 +246,7 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   `minimumInletPressure`, so it never drains its inlet below its threshold.
 - **Radiators** (`HeatExchangerSystem.Klovn.Fluidmos.cs`) take their packet by the gas share, sweeping the same share
   of liquid. Taking it by `TransferMoles` choked liquid-laden nets. They condense and boil the passing packet at line
-  pressure (`KsFluidmosPhaseSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
+  pressure (`KsWallCondensationSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
   `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded, a condenser condensed at exactly ambient, and
   the chain's pressure drop re-boiled its liquid before the valve.
 
