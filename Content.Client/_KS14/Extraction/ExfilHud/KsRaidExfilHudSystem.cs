@@ -2,7 +2,6 @@ using System.Linq;
 using System.Numerics;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction;
-using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
 using Content.Shared._KS14.Extraction.Purge;
 using Content.Shared._KS14.Extraction.Response;
