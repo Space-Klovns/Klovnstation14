@@ -53,6 +53,11 @@ public sealed partial class StainOverlay : Overlay
     private const float Scale = 1f;
     private const float DblPixelsPerMeter = 2f * EyeManager.PixelsPerMeter;
 
+    /// <summary>
+    ///     How far outside the view an entity's stains are still drawn: they sit within a tile or so of it.
+    /// </summary>
+    private const float CullMargin = 2f;
+
     private static readonly Matrix3x2 ScaleMatrix = Matrix3Helpers.CreateScale(new Vector2(Scale, Scale));
 
     public StainOverlay()
@@ -113,7 +118,7 @@ public sealed partial class StainOverlay : Overlay
         // Only draw stains where the stencil was set above, i.e. on top of walls.
         worldHandle.UseShader(_stencilEqualDrawShader);
 
-        DrawStains(worldHandle, viewport, mapId);
+        DrawStains(worldHandle, viewport, mapId, worldBounds.CalcBoundingBox().Enlarged(CullMargin));
 
         worldHandle.SetTransform(Matrix3x2.Identity);
         worldHandle.UseShader(null);
@@ -157,7 +162,7 @@ public sealed partial class StainOverlay : Overlay
         }
     }
 
-    private void DrawStains(DrawingHandleWorld worldHandle, IClydeViewport viewport, MapId mapId)
+    private void DrawStains(DrawingHandleWorld worldHandle, IClydeViewport viewport, MapId mapId, Box2 viewBounds)
     {
         var realTime = _gameTiming.RealTime;
 
@@ -170,7 +175,8 @@ public sealed partial class StainOverlay : Overlay
         var stainedEnumerator = _entityManager.KsEntitiesOnMap<StainedComponent>(mapId);
         while (stainedEnumerator.MoveNext(out _, out var stainedComponent, out var transformComponent))
         {
-            if (stainedComponent.Stains.Count == 0)
+            if (stainedComponent.Stains.Count == 0 ||
+                !viewBounds.Contains(_transformSystem.GetWorldPosition(transformComponent)))
                 continue;
 
             var frame = BeginEntityStains(worldHandle, transformComponent, fadeStains);
@@ -182,6 +188,9 @@ public sealed partial class StainOverlay : Overlay
         var keptEnumerator = _entityManager.KsEntitiesOnMap<KsKeptPredictedStainsComponent>(mapId);
         while (keptEnumerator.MoveNext(out _, out var keptComponent, out var transformComponent))
         {
+            if (!viewBounds.Contains(_transformSystem.GetWorldPosition(transformComponent)))
+                continue;
+
             var frame = BeginEntityStains(worldHandle, transformComponent, fadeStains);
             foreach (var keptStain in keptComponent.Stains)
                 DrawStain(worldHandle, frame, keptStain.Stain, eyeState, realTime);
