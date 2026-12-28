@@ -235,7 +235,7 @@ show through walls. To draw only where the viewer can see, test for 0, which is 
 
 **Case study: the bottom half of chemical fires vanished.** The fire's lower half was a sprite and its upper half
 an overlay. Visible gas (`Gasses`) drew between them, covering the lower half on tiles with gas. Both halves are now
-overlays, at `Objects` and `Overdoors`, so both sit below gas and draw in a known order.
+overlays, at `Objects` and `BlastDoors`, so both sit below gas and draw in a known order.
 
 ## Lights
 

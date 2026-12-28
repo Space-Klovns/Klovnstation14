@@ -94,8 +94,8 @@ are drawn by overlays, from the RSI and offset on `ChemicalFireComponent` (`spri
 quarter tile up by default), modulated with its `Color`, unshaded:
 
 - `ChemicalFireUnderOverlay` draws the `under` half at `DrawDepth.Objects`, behind mobs and items.
-- `ChemicalFireOverOverlay` draws the `over` half at `DrawDepth.Overdoors`, in front of mobs and doors but
-  below `DrawDepth.Gasses`.
+- `ChemicalFireOverOverlay` draws the `over` half at `DrawDepth.BlastDoors`, in front of mobs and doors but
+  below the haze of vapor (`DrawDepth.Overdoors`) and visible gas (`DrawDepth.Gasses`).
 - `TileEmissionComponent` is added in shared, coloured to match, for the glow on the tile.
 
 Both halves being overlays is deliberate. With the `under` half as a sprite and the `over` half above gas,

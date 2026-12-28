@@ -237,7 +237,7 @@ public sealed partial class ChemicalFireOverOverlay(ShaderInstance unshadedShade
     : ChemicalFireOverlay(unshadedShader, ContentZIndex)
 {
     /// <summary>
-    ///     Above mobs and doors, so flames cover what is standing in them, but below visible gas.
+    ///     Above mobs and doors, so flames cover what is standing in them, but below vapor's haze and visible gas.
     /// </summary>
     /// <remarks>
     ///     The gas overlay draws at <see cref="Shared.DrawDepth.DrawDepth.Gasses"/>, above the <c>under</c> half.

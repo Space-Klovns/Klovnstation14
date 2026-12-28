@@ -205,14 +205,16 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.vapor_breath_multiplier", 2000f, CVar.SERVERONLY);
 
     /// <summary>
-    ///     The most the haze of vapor in tile air hides of what is behind it, from 0, never drawn, to 0.8.
+    ///     The most the haze of vapor in tile air hides of what is behind it, from 0, never drawn, to 0.8. The
+    ///         server sets it for everyone, and each client applies it as it draws.
     /// </summary>
     [CVarControl(AdminFlags.Server, min: 0f, max: 0.8f)]
     public static readonly CVarDef<float> AtmosVaporHazeMaximumOpacity =
         CVarDef.Create("klovn.atmos.vapor_haze_maximum_opacity", 0.5f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
-    ///     Units of vapor on a tile up to which there is no haze to see.
+    ///     Units of vapor on a tile up to which there is no haze to see. Any more shows as the faintest there is, which stays
+    ///         until a quarter of this is gone again.
     /// </summary>
     public static readonly CVarDef<float> AtmosVaporHazeMinimumUnits =
         CVarDef.Create("klovn.atmos.vapor_haze_minimum_units", 0.25f, CVar.SERVERONLY);
@@ -226,7 +228,7 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.vapor_haze_half_units", 5f, CVar.SERVERONLY);
 
     /// <summary>
-    ///     Seconds between updates of the haze, each sent only to players near what changed. Clients fade over the same time.
+    ///     Seconds between updates of the haze, up to 60, each sent only to players near what changed. Clients fade over the same time.
     /// </summary>
     public static readonly CVarDef<float> AtmosVaporHazeInterval =
         CVarDef.Create("klovn.atmos.vapor_haze_interval", 0.5f, CVar.SERVER | CVar.REPLICATED);

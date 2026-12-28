@@ -8,6 +8,7 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.Fluidmos.Vapor;
 using Robust.Client.Console;
+using Robust.Client.Graphics;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
@@ -54,6 +55,9 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
 
     private async Task<GridEntity> CreateSeenRoom(Vector2? viewerPosition = null)
     {
+        // The engine keeps what PVS last sent a player, and asserts on it if PVS was off in between, as it is from one test to
+        //      the next. A player who just joined was sent nothing.
+        await Reconnect();
         // Pooled pairs send everything to everyone otherwise.
         await OverrideCVar(Side.Server, CVars.NetPVS, true);
         var room = await CreateRoom();
@@ -151,6 +155,87 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
         }
     }
 
+    /// <summary>
+    ///     It starts right above the minimum, and stays while the vapor hovers around that.
+    /// </summary>
+    [Test]
+    public async Task HazeStartsAtTheMinimum()
+    {
+        var room = await CreateSeenRoom();
+        var minimum = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeMinimumUnits);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporMinimumMoles, 1000f);
+        await AddUnits(room, Middle, Red, minimum * 1.05f, 1);
+        await RunHaze();
+        Assert.That((await Shown(room, Middle)).W, Is.GreaterThan(0f), "Vapor over the minimum isn't seen.");
+
+        await Pair.Client.WaitPost(() => Updates.Clear());
+        await SetUnits(minimum * 0.95f);
+        await Pair.Client.WaitAssertion(() => Assert.That(Updates, Is.Empty, "Vapor hovering around the minimum is sent as it does."));
+
+        await SetUnits(minimum * 0.5f);
+        Assert.That((await Shown(room, Middle)).W, Is.Zero, "Haze stays below the minimum.");
+
+        async Task SetUnits(float units)
+        {
+            await Pair.Server.WaitPost(() => Air(room, Middle).Fluid!.SetAmount(Red, new KsFluidAmount(0f, 0f, MolesOf(Red, units))));
+            await RunHaze();
+        }
+    }
+
+    /// <summary>
+    ///     The cvars are read by both sides, and a mistyped one must not stop either.
+    /// </summary>
+    [Test]
+    public async Task NumbersThatAreNoneAreNotTaken([Values(float.NaN, float.PositiveInfinity)] float value)
+    {
+        var room = await CreateSeenRoom();
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeMaximumOpacity, value);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeMinimumUnits, value);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeHalfUnits, value);
+        var interval = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeInterval);
+        await Pair.Server.WaitPost(() => Pair.Server.CfgMan.SetCVar(KsCCVars.AtmosVaporHazeInterval, value));
+        await Pair.RunTicksSync(5);
+        await AddUnits(room, Middle, Red, 500f, 20);
+        await Pair.RunTicksSync((int)(KsCCVars.AtmosVaporHazeInterval.DefaultValue * 5f * (float)Pair.Server.ResolveDependency<IGameTiming>().TickRate) + 10);
+        var shown = await Shown(room, Middle);
+        await Pair.Server.WaitPost(() => Pair.Server.CfgMan.SetCVar(KsCCVars.AtmosVaporHazeInterval, interval));
+
+        Assert.That(shown.W, Is.InRange(0.01f, 1f), "A cvar set to no number at all takes the haze away.");
+        await Pair.Client.WaitAssertion(() => Assert.That(Pair.Client.System<Content.Client._KS14.Fluidmos.Vapor.KsVaporHazeSystem>().MaximumOpacity,
+            Is.EqualTo(KsCCVars.AtmosVaporHazeMaximumOpacity.DefaultValue), "The client draws with a number that is none."));
+    }
+
+    [Test]
+    public async Task AShorterIntervalDoesNotWaitForALongerOne()
+    {
+        var interval = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeInterval);
+        var room = await CreateSeenRoom();
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeInterval, 60f);
+        await RunSeconds(interval * 3f);
+        await AddUnits(room, Middle, Red, 500f, 20);
+        await RunSeconds(interval * 3f);
+        Assert.That((await Shown(room, Middle)).W, Is.Zero, "The long interval never began, so this shows nothing.");
+
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeInterval, interval);
+        await RunHaze();
+        Assert.That((await Shown(room, Middle)).W, Is.GreaterThan(0f), "The shorter interval waits for the longer one to end.");
+    }
+
+    /// <summary>
+    ///     Overlays of one depth are drawn in no set order, and would swap from one start of the game to the next.
+    /// </summary>
+    [Test]
+    public async Task HazeHasItsDepthToItself()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            var overlays = Pair.Client.ResolveDependency<IOverlayManager>().AllOverlays.ToList();
+            var haze = overlays.OfType<KsVaporHazeOverlay>().Single();
+            var others = overlays.Where(overlay => overlay != haze && overlay.ZIndex == haze.ZIndex && (overlay.Space & haze.Space) != 0);
+            Assert.That(others, Is.Empty, "Another overlay is drawn at the haze's depth.");
+        });
+    }
+
     [Test]
     public async Task OnlyPlayersNearHazeAreSentIt()
     {
@@ -166,7 +251,8 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
 
         await Pair.Server.WaitPost(() => transformSystem.SetWorldPosition(_viewerUid, Far));
         await RunHaze();
-        await Pair.Client.WaitAssertion(() => Assert.That(Updates.Last().Removed, Is.Not.Empty, "Haze out of range is never taken away."));
+        await Pair.Client.WaitAssertion(() => Assert.That(Pair.Client.EntMan.GetComponent<KsVaporHazeComponent>(Pair.ToClientUid(room.Owner)).Chunks, Is.Empty,
+            "The client keeps haze that is out of range."));
     }
 
     [Test]
@@ -277,6 +363,10 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
         await Pair.Client.WaitAssertion(() => Assert.That(Updates, Is.Empty, "A grid without vapor sends haze."));
         await Pair.Server.WaitAssertion(() =>
             Assert.That(Pair.Server.EntMan.HasComponent<KsVaporHazeComponent>(room.Owner), Is.False, "A grid without vapor has haze."));
+
+        await AddUnits(room, Middle, Red, 500f, 1);
+        await RunHaze();
+        await Pair.Client.WaitAssertion(() => Assert.That(Updates, Is.Not.Empty, "Haze that is there isn't seen to be sent, so this shows nothing."));
     }
 
     /// <summary>
@@ -358,6 +448,56 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
             var delta = (KsVaporHazeDeltaState)GetReplayState(room, fullTick)!;
             Assert.That(delta.CreateNewFullState(full!).Chunks, Is.Empty, "Haze that cleared stays in a replay.");
         });
+    }
+
+    /// <summary>
+    ///     Watching one: the client has nothing but those states.
+    /// </summary>
+    [Test]
+    public async Task WatchingAReplayShowsTheHazeOfItsStates()
+    {
+        var gone = new Vector2i(0, 0);
+        var stays = new Vector2i(1, 0);
+        var changes = new Vector2i(2, 0);
+        EntityUid gridUid = default;
+        await Pair.Client.WaitPost(() =>
+        {
+            gridUid = Pair.Client.EntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            Pair.Client.EntMan.AddComponent<KsVaporHazeComponent>(gridUid);
+            Apply(new KsVaporHazeState(new[] { gone, stays, changes }.ToDictionary(index => index, index => MakeChunk(index, Color.Red))));
+        });
+        await RunHaze();
+        await AssertShown((gone, Color.Red), (stays, Color.Red), (changes, Color.Red));
+
+        await Pair.Client.WaitPost(() => Apply(new KsVaporHazeDeltaState(new() { [changes] = MakeChunk(changes, Color.Blue) }, [stays, changes])));
+        await RunHaze();
+        await AssertShown((stays, Color.Red), (changes, Color.Blue));
+
+        // Going back in one starts from a full state again.
+        await Pair.Client.WaitPost(() => Apply(new KsVaporHazeState(new() { [gone] = MakeChunk(gone, Color.Red) })));
+        await RunHaze();
+        await AssertShown((gone, Color.Red));
+        await Pair.Client.WaitPost(() => Pair.Client.EntMan.DeleteEntity(gridUid));
+
+        void Apply(ComponentState state)
+        {
+            var args = new ComponentHandleState(state, null);
+            Pair.Client.EntMan.EventBus.RaiseComponentEvent(gridUid, Pair.Client.EntMan.GetComponent<KsVaporHazeComponent>(gridUid), ref args);
+        }
+
+        async Task AssertShown(params (Vector2i Index, Color Color)[] expected)
+        {
+            await Pair.Client.WaitAssertion(() => Assert.That(
+                Pair.Client.EntMan.GetComponentOrNull<KsVaporHazeFadeComponent>(gridUid)?.Chunks.Select(pair => (pair.Key, new Color(pair.Value.Shown[0] with { W = 1f }))) ?? [],
+                Is.EquivalentTo(expected), "A replay's haze is not the haze on screen."));
+        }
+
+        static KsVaporHazeChunk MakeChunk(Vector2i index, Color color)
+        {
+            var chunk = new KsVaporHazeChunk(index);
+            chunk.Tiles[0] = default(KsVaporHazeTile).ChangeTo(color, 1f);
+            return chunk;
+        }
     }
 
     private IComponentState? GetReplayState(GridEntity room, GameTick fromTick)

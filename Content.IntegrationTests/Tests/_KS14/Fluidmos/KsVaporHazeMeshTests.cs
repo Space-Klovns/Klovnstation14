@@ -62,7 +62,8 @@ public sealed class KsVaporHazeMeshTests
         {
             Assert.That(haze.ChangeTo(Color.Red, 5.6f * step), Is.EqualTo(haze), "Vapor hovering between two steps is sent for as long as it does.");
             Assert.That(haze.ChangeTo(Color.Red, 6f * step).Thickness, Is.EqualTo(6), "A whole step is not sent.");
-            Assert.That(haze.ChangeTo(Color.Red, 0f).IsClear, "Haze that is gone is not sent as none.");
+            Assert.That(default(KsVaporHazeTile).ChangeTo(Color.Red, 0.01f * step).Thickness, Is.EqualTo(1), "Haze that is there is sent as none.");
+            Assert.That(haze.ChangeTo(Color.Red, 0f).Thickness, Is.EqualTo(1), "Haze that is there is sent as none.");
         }
     }
 

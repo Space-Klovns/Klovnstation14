@@ -37,8 +37,8 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     {
         base.Initialize();
 
-        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeInterval, value => _fadeSeconds = Math.Clamp(value, 0.1f, 2f), invokeImmediately: true);
-        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeMaximumOpacity, value => MaximumOpacity = Math.Clamp(value, 0f, 0.8f), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeInterval, value => _fadeSeconds = Math.Clamp(KsCCVars.AtmosVaporHazeInterval.KsFiniteOrDefault(value), 0.1f, 2f), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeMaximumOpacity, value => MaximumOpacity = Math.Clamp(KsCCVars.AtmosVaporHazeMaximumOpacity.KsFiniteOrDefault(value), 0f, 0.8f), invokeImmediately: true);
         _systemCollectionHookManager.HookAction(OnDependenciesReady);
     }
 

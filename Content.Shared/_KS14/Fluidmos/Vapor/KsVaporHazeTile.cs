@@ -49,16 +49,14 @@ public readonly struct KsVaporHazeTile : IEquatable<KsVaporHazeTile>
     }
 
     /// <summary>
-    ///     What this tile's haze becomes, which is itself while the difference is too small to send.
+    ///     What this tile's haze becomes, which is itself while the difference is too small to send. However thin, it is at
+    ///         least one step: whoever has none to show uses the default value.
     /// </summary>
     /// <param name="color">Its alpha is not looked at.</param>
     /// <param name="thickness">From 0 to 1.</param>
     public KsVaporHazeTile ChangeTo(Color color, float thickness)
     {
-        var thicknessLevel = Step(Thickness, thickness);
-        if (thicknessLevel == 0)
-            return default;
-
+        var thicknessLevel = Math.Max(Step(Thickness, thickness), 1);
         return IsClear
             ? new KsVaporHazeTile(thicknessLevel, Round(color.R), Round(color.G), Round(color.B))
             : new KsVaporHazeTile(thicknessLevel, Step(Level(1), color.R), Step(Level(2), color.G), Step(Level(3), color.B));

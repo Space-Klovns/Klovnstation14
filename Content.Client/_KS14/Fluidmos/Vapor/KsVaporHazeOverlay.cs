@@ -1,14 +1,14 @@
 using System.Numerics;
+using Content.Client._KS14.OverlayZIndex;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
 
 namespace Content.Client._KS14.Fluidmos.Vapor;
 
 /// <summary>
-///     Draws the haze of <see cref="KsVaporHazeSystem"/> where visible gas is drawn, and lit like it, so it is dark in the dark.
+///     Draws the haze of <see cref="KsVaporHazeSystem"/> right below visible gas, and lit like it, so it is dark in the dark.
 /// </summary>
 public sealed partial class KsVaporHazeOverlay : Overlay
 {
@@ -25,7 +25,7 @@ public sealed partial class KsVaporHazeOverlay : Overlay
 
     public KsVaporHazeOverlay()
     {
-        ZIndex = (int)DrawDepth.Gasses;
+        ZIndex = (int)WorldSpaceEntitiesZIndex.VaporHaze;
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)

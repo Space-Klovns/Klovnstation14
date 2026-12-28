@@ -359,7 +359,7 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
 - **Who can tell.** Gas analyzers list the reagents. Air alarms show their moles together as "Fumes", without names
   (`AtmosSensorData.KsVaporMoles`), and raise no alarm for them. NPCs don't put on internals for fumes as they do for smoke.
 - **Haze.** Vapor shows as a see-through haze in its reagents' colors, mixed by units. It is thicker the more there is: none up
-  to `klovn.atmos.vapor_haze_minimum_units` (0.25u a tile), half its thickest at `klovn.atmos.vapor_haze_half_units` (5u) more,
+  to `klovn.atmos.vapor_haze_minimum_units` (0.25u a tile), the faintest right above that, half its thickest at `klovn.atmos.vapor_haze_half_units` (5u) more,
   and never hiding more than `klovn.atmos.vapor_haze_maximum_opacity` (0.5). It blocks nobody's sight, NPCs included, and is dark in
   the dark. See *Showing vapor* below.
 - **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
@@ -378,12 +378,22 @@ has to be the gas.
   tiles the pass handled since the last time (`KsTileVaporComponent.Handled`), and again at every tile that has haze, because
   its vapor can go without waking anything. A grid without vapor is never looked at.
 - **A tile is 16 bits** (`KsVaporHazeTile`): 15 steps of thickness and of red, green and blue. A value has to move three
-  quarters of a step to be sent again, so one hovering between two steps isn't.
+  quarters of a step to be sent again, so one hovering between two steps isn't. Haze appears right above the minimum, and stays
+  until a quarter of that is gone again, for the same reason.
 - **`KsVaporHazeSenderSystem` (server)** sends each player the 8 by 8 chunks in PVS range that they don't have as they are
   now, and nothing when there are none. Someone who joins, reconnects or walks up has none, so gets them all.
-- **Replays** record the state of `KsVaporHazeComponent`, on the grid. Players get no state, only the messages.
+  It sends the tick after the haze is worked out, as the gas overlay does.
+- **Depth.** Haze has a depth to itself, right below visible gas (`WorldSpaceEntitiesZIndex.VaporHaze`), since overlays of one
+  depth are drawn in no set order. It covers mobs, furniture, doors, shutters and flames, but not potted plants or kudzu.
+- **Replays** record the state of `KsVaporHazeComponent`, on the grid. Players get no state, only the messages,
+  apart from an empty component change of a few bytes when haze changes. While a replay is paused the haze stands still, so
+  what one jumps to shows once it runs again.
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
-  middle of the next (`KsVaporHazeMesh`), with no shader. So haze reaches to the middle of a wall.
+  middle of the next (`KsVaporHazeMesh`), with no shader. So haze reaches to the middle of a wall,
+  window or closed door, not the room behind it.
+- **Known limit: thin barriers.** Across something airtight on the edge of a tile, such as a directional window, haze still
+  fades out over the first half of the dry tile behind it, and a little past the corner where two walls only touch. The client isn't told what is airtight (`AirtightComponent` is the
+  server's), and a tile has no bits to spare for it.
 
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it
 would take marked lines in the tile's data, its constructor, its comparison and where it is filled in, on the server, and
@@ -727,7 +737,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsCondensationTests`, `KsPuddlePhaseTests`, `KsIceSheetTests` | The tile side |
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
-| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch; its colors, fades and triangles |
+| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
 | `KsFluidmosCycleTests` | Whole refrigeration loops: ammonia, N2O in space, a Linde nitrogen liquefier, the loop's energy balance |

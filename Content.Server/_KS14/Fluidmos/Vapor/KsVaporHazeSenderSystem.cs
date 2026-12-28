@@ -32,6 +32,12 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
     private readonly Dictionary<ICommonSession, Dictionary<NetEntity, Dictionary<Vector2i, GameTick>>> _sent = new();
 
     private readonly List<Entity<KsVaporHazeComponent>> _hazyGrids = new();
+
+    /// <summary>
+    ///     What the player at hand gets. Kept for the next one while it is empty.
+    /// </summary>
+    private KsVaporHazeUpdateEvent _update = new();
+
     private bool _pvsEnabled;
 
     public override void Initialize()
@@ -80,33 +86,26 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
 
     private void SendUpdate(ICommonSession session)
     {
-        if (!_sent.TryGetValue(session, out var sent))
-            sent = new();
-
         var range = _pvsEnabled
             ? _chunkingSystem.GetChunksForSession(session, KsVaporHazeChunk.Size, _indexPool, _rangePool)
             : null;
 
-        var update = new KsVaporHazeUpdateEvent();
         foreach (var grid in _hazyGrids)
         {
-            CollectUpdated(grid, range, sent, update);
+            CollectUpdated(session, grid, range);
         }
 
-        CollectRemoved(range, sent, update);
+        CollectRemoved(session, range);
         Return(range);
 
-        if (sent.Count > 0)
-            _sent[session] = sent;
-        else
-            _sent.Remove(session);
+        if (_update.Updated.Count == 0 && _update.Removed.Count == 0)
+            return;
 
-        if (update.Updated.Count > 0 || update.Removed.Count > 0)
-            RaiseNetworkEvent(update, session.Channel);
+        RaiseNetworkEvent(_update, session.Channel);
+        _update = new KsVaporHazeUpdateEvent();
     }
 
-    private void CollectUpdated(Entity<KsVaporHazeComponent> grid, Dictionary<NetEntity, HashSet<Vector2i>>? range,
-        Dictionary<NetEntity, Dictionary<Vector2i, GameTick>> sent, KsVaporHazeUpdateEvent update)
+    private void CollectUpdated(ICommonSession session, Entity<KsVaporHazeComponent> grid, Dictionary<NetEntity, HashSet<Vector2i>>? range)
     {
         var gridNetEntity = GetNetEntity(grid.Owner);
         foreach (var (index, chunk) in grid.Comp.Chunks)
@@ -114,18 +113,20 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
             if (!InRange(range, gridNetEntity, index))
                 continue;
 
-            var sentChunks = sent.GetOrNew(gridNetEntity);
+            var sentChunks = _sent.GetOrNew(session).GetOrNew(gridNetEntity);
             if (sentChunks.TryGetValue(index, out var sentUpdate) && sentUpdate == chunk.LastUpdate)
                 continue;
 
             sentChunks[index] = chunk.LastUpdate;
-            update.Updated.GetOrNew(gridNetEntity).Add(chunk);
+            _update.Updated.GetOrNew(gridNetEntity).Add(chunk);
         }
     }
 
-    private void CollectRemoved(Dictionary<NetEntity, HashSet<Vector2i>>? range,
-        Dictionary<NetEntity, Dictionary<Vector2i, GameTick>> sent, KsVaporHazeUpdateEvent update)
+    private void CollectRemoved(ICommonSession session, Dictionary<NetEntity, HashSet<Vector2i>>? range)
     {
+        if (!_sent.TryGetValue(session, out var sent))
+            return;
+
         foreach (var (gridNetEntity, sentChunks) in sent)
         {
             if (!TryGetEntity(gridNetEntity, out var gridUid))
@@ -141,12 +142,15 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
                     continue;
 
                 sentChunks.Remove(index);
-                update.Removed.GetOrNew(gridNetEntity).Add(index);
+                _update.Removed.GetOrNew(gridNetEntity).Add(index);
             }
 
             if (sentChunks.Count == 0)
                 sent.Remove(gridNetEntity);
         }
+
+        if (sent.Count == 0)
+            _sent.Remove(session);
     }
 
     private static bool InRange(Dictionary<NetEntity, HashSet<Vector2i>>? range, NetEntity gridNetEntity, Vector2i index)

@@ -28,7 +28,14 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private EntityQuery<KsVaporHazeComponent> _hazeQuery = default!;
 
+    /// <summary>
+    ///     How much of the least that is seen has to be left for haze to stay, or vapor hovering around that would be sent as
+    ///         coming and going for as long as it does.
+    /// </summary>
+    private const float KeptFraction = 0.75f;
+
     private TimeSpan _nextUpdate;
+    private bool _sendNextTick;
     private TimeSpan _interval;
     private float _minimumUnits;
     private float _halfUnits;
@@ -37,9 +44,19 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     {
         base.Initialize();
 
-        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeInterval, value => _interval = TimeSpan.FromSeconds(Math.Clamp(value, 0f, 60f)), invokeImmediately: true);
-        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeMinimumUnits, value => SetAmount(ref _minimumUnits, MathF.Max(value, 0f)), invokeImmediately: true);
-        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeHalfUnits, value => SetAmount(ref _halfUnits, MathF.Max(value, 0.01f)), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeInterval, SetInterval, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeMinimumUnits, value => SetAmount(ref _minimumUnits, MathF.Max(KsCCVars.AtmosVaporHazeMinimumUnits.KsFiniteOrDefault(value), 0f)), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeHalfUnits, value => SetAmount(ref _halfUnits, MathF.Max(KsCCVars.AtmosVaporHazeHalfUnits.KsFiniteOrDefault(value), 0.01f)), invokeImmediately: true);
+    }
+
+    private void SetInterval(float value)
+    {
+        _interval = TimeSpan.FromSeconds(Math.Clamp(KsCCVars.AtmosVaporHazeInterval.KsFiniteOrDefault(value), 0f, 60f));
+
+        // A shorter one doesn't wait for the end of a longer one.
+        var nextUpdate = _gameTiming.CurTime + _interval;
+        if (nextUpdate < _nextUpdate)
+            _nextUpdate = nextUpdate;
     }
 
     private void SetAmount(ref float amount, float value)
@@ -79,6 +96,14 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     {
         base.Update(frameTime);
 
+        // A tick after working it out, so that one tick doesn't carry both.
+        if (_sendNextTick)
+        {
+            _sendNextTick = false;
+            _senderSystem.SendUpdates();
+            return;
+        }
+
         if (_gameTiming.CurTime < _nextUpdate)
             return;
 
@@ -89,7 +114,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
             UpdateGrid((gridUid, vaporComponent, gridAtmosphereComponent));
         }
 
-        _senderSystem.SendUpdates();
+        _sendNextTick = true;
     }
 
     private void UpdateGrid(Entity<KsTileVaporComponent, GridAtmosphereComponent> grid)
@@ -180,8 +205,8 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
             color += properties.Color.RGBA * reagentUnits;
         }
 
-        return units > _minimumUnits
-            ? old.ChangeTo(new Color(color / units), 1f - MathF.Pow(2f, (_minimumUnits - units) / _halfUnits))
+        return units > (old.IsClear ? _minimumUnits : _minimumUnits * KeptFraction)
+            ? old.ChangeTo(new Color(color / units), 1f - MathF.Pow(2f, MathF.Min(_minimumUnits - units, 0f) / _halfUnits))
             : default;
     }
 }
