@@ -1,6 +1,8 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Flood.Hive;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.StatusEffectNew;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Maths;
@@ -14,8 +16,43 @@ public sealed class KsFloodLeadershipTest : GameTest
     // Dirty: the hive is in nullspace, and only recycling the pair clears it for the next test.
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
+    private readonly EntProtoId _overseerPrototype = "KsFloodOverseer";
     private readonly EntProtoId _combatPrototype = "KsFloodCombat";
     private readonly EntProtoId _severedPrototype = "KsFloodSevered";
+
+    /// <summary>
+    /// An admin can place a second overseer. The hive is only lost without any.
+    /// </summary>
+    [Test]
+    public async Task LosingOneOfTwoOverseersCostsNothing([Values] bool deleted)
+    {
+        var map = await Pair.CreateTestMap();
+        var overseers = new EntityUid[2];
+        await Server.WaitPost(() =>
+        {
+            for (var i = 0; i < overseers.Length; i++)
+                overseers[i] = SEntMan.SpawnEntity(_overseerPrototype, map.GridCoords);
+
+            SEntMan.SpawnEntity(_combatPrototype, map.GridCoords); // a hive with nobody left has nothing to recover
+        });
+
+        for (var i = 0; i < overseers.Length; i++)
+        {
+            await Server.WaitPost(() =>
+            {
+                if (deleted)
+                    SEntMan.DeleteEntity(overseers[i]);
+                else
+                    SEntMan.System<MobStateSystem>().ChangeMobState(overseers[i], MobState.Dead);
+            });
+            await Pair.RunTicksSync(5);
+
+            var isLast = i == overseers.Length - 1;
+            await Server.WaitAssertion(() =>
+                Assert.That(SEntMan.System<KsFloodHiveSystem>().GetState().RecoverAt > Server.Timing.CurTime, Is.EqualTo(isLast),
+                    "The hive should have to recover once its last overseer is gone, and not before."));
+        }
+    }
 
     [Test]
     public async Task SecondLossSlowsUntilTheNewRecovery()

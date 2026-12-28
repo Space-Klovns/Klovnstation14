@@ -18,6 +18,7 @@ using Robust.Server.Player;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 using System.Numerics;
+using Robust.Shared.Containers;
 
 namespace Content.Server._KS14.Projectiles;
 
@@ -45,6 +46,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private TriggerSystem _triggerSystem = default!;
     [Dependency] private VisibilitySystem _visibilitySystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
 
     [Dependency] private EntityQuery<LagCompensationComponent> _lagCompensationQuery = default;
@@ -444,6 +446,8 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
             !_fixturesQuery.TryComp(projectileUid, out var projectileFixturesComponent) ||
             !projectileFixturesComponent.Fixtures.TryGetValue(SharedProjectileSystem.ProjectileFixture, out var projectileFixture) ||
             !_physicsQuery.TryComp(targetUid, out var targetPhysicsComponent) ||
+            !targetPhysicsComponent.CanCollide ||
+            _containerSystem.IsEntityInContainer(targetUid) ||
             !_fixturesQuery.TryComp(targetUid, out var targetFixturesComponent) ||
             FindHardFixture(targetFixturesComponent) is not { } targetFixture)
         {

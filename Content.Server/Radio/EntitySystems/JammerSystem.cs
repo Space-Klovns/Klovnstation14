@@ -3,6 +3,7 @@ using Content.Shared.Radio.Components;
 using Content.Shared.Chat; // KS14
 using Content.Shared.Radio; // KS14
 using Robust.Shared.Random; // KS14
+using Robust.Shared.Utility; // KS14
 
 namespace Content.Server.Radio.EntitySystems;
 
@@ -47,7 +48,7 @@ public sealed partial class JammerSystem : SharedJammerSystem
             ("verb", Loc.GetString("chat-speech-verb-default")),
             ("channel", $"\\[{channel.LocalizedName}\\]"),
             ("name", "unknown interference"),
-            ("message", garbledMessage));
+            ("message", FormattedMessage.EscapeText(garbledMessage)));
 
         return new MsgChatMessage
         {

@@ -673,6 +673,7 @@ public abstract partial class SharedGunSystem : EntitySystem
                         Gun = gun,
                         Shooter = user,
                         Target = gun.Comp.Target,
+                        KsPredictingUser = KsGetPredictingUser(user), // KS14: added
                     };
                     RaiseLocalEvent(ent.Value, ref hitscanEv);
                     PredictedQueueDel/* KS14: made queued */(ent);

@@ -25,7 +25,7 @@ public sealed partial class HitscanReflectSystem : EntitySystem
         if (hitscan.Comp.CurrentReflections >= hitscan.Comp.MaxReflections)
             return;
 
-        var ev = new HitScanReflectAttemptEvent(data.Shooter ?? data.Gun, data.Gun, hitscan.Comp.ReflectiveType, data.ShotDirection, false);
+        var ev = new HitScanReflectAttemptEvent(data.Shooter ?? data.Gun, data.Gun, hitscan.Comp.ReflectiveType, data.ShotDirection, false, KsPredictingUser: data.KsPredictingUser /* KS14: added */);
         RaiseLocalEvent(data.HitEntity.Value, ref ev);
 
         if (!ev.Reflected)
@@ -43,6 +43,10 @@ public sealed partial class HitscanReflectSystem : EntitySystem
             ShotDirection = ev.Direction,
             Gun = data.Gun,
             Shooter = data.HitEntity.Value,
+            // KS14 start: whoever reflected it did not aim it, and only the client that fired it predicts it
+            KsPredictingUser = data.KsPredictingUser,
+            KsReflected = true,
+            // KS14 end
         };
 
         RaiseLocalEvent(hitscan, ref hitFiredEvent);

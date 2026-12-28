@@ -182,7 +182,7 @@ public sealed partial class ScenarioSystem : GameRuleSystem<ScenarioRuleComponen
     }
 
     private bool IsRuleActive()
-        => EntityQuery<ScenarioRuleComponent>().Any();
+        => QueryActiveRules().MoveNext(out _, out _, out _, out _);
 
     /// <summary>
     ///     Whether <paramref name="factionId"/> is counted as alive with no living members. False if no scenario is
@@ -320,7 +320,8 @@ public sealed partial class ScenarioSystem : GameRuleSystem<ScenarioRuleComponen
         var query = EntityQuery<ScenarioFactionMemberComponent, MobStateComponent>();
         foreach (var (memberComponent, mobStateComponent) in query)
         {
-            if (mobStateComponent.CurrentState == MobState.Dead)
+            // One being deleted, or leaving its side, is still found by the query.
+            if (mobStateComponent.CurrentState == MobState.Dead || memberComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
             livingMembers++;
