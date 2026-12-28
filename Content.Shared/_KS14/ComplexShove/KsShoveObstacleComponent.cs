@@ -6,7 +6,7 @@ namespace Content.Shared._KS14.ComplexShove;
 
 /// <summary>
 ///     Something a shoved entity can be shoved into, such as a table or another person.
-///     The shove stops here and knocks the shoved entity over, see <see cref="ComplexShoveSystem"/>.
+///     The shove stops here and knocks the shoved entity over, see <see cref="KsShoveObstacleSystem"/>.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class KsShoveObstacleComponent : Component

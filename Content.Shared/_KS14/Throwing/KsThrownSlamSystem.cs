@@ -25,7 +25,8 @@ namespace Content.Shared._KS14.Throwing;
 /// </summary>
 public sealed partial class KsThrownSlamSystem : EntitySystem
 {
-    [Dependency] private ComplexShoveSystem _complexShoveSystem = default!;
+    [Dependency] private KsShoveObstacleSystem _shoveObstacleSystem = default!;
+    [Dependency] private KsShoveParalyzedSystem _shoveParalyzedSystem = default!;
     [Dependency] private EntityQuery<KsShoveObstacleComponent> _obstacleQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
@@ -87,7 +88,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
         var collateralDamageDealt = FixedPoint2.Zero;
         if (_obstacleQuery.TryComp(args.Target, out var obstacleComponent))
         {
-            _complexShoveSystem.KnockIntoObstacle(source, thrown, (args.Target, obstacleComponent),
+            _shoveObstacleSystem.KnockIntoObstacle(source, thrown, (args.Target, obstacleComponent),
                 popups: ForAudience(slam.ObstaclePopups, sourceless), announce: announce);
 
             // Someone in the way is hit as hard, if they can be hurt; a table isn't.
@@ -97,7 +98,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
 
                 // Bowled over, they lose their grip as well as their footing.
                 if (slam.CollateralParalyzeTime is { } collateralParalyzeTime)
-                    _complexShoveSystem.ParalyzeBriefly(args.Target, collateralParalyzeTime, slam.CollateralDrops);
+                    _shoveParalyzedSystem.ParalyzeBriefly(args.Target, collateralParalyzeTime, slam.CollateralDrops);
 
                 // And is carried on by what hit them.
                 if (slam.MomentumTransfer > 0f)
@@ -106,7 +107,7 @@ public sealed partial class KsThrownSlamSystem : EntitySystem
         }
         else if (_physicsQuery.CompOrNull(args.Target)?.BodyType == BodyType.Static)
         {
-            _complexShoveSystem.KnockIntoWall(source, thrown, slam.WallKnockdownTime, slam.WallSound,
+            _shoveObstacleSystem.KnockIntoWall(source, thrown, slam.WallKnockdownTime, slam.WallSound,
                 ForAudience(slam.WallPopups, sourceless), ForAudience(slam.WallResistedPopups, sourceless),
                 downedPopups: ForAudience(slam.WallDownedPopups, sourceless), announce: announce,
                 paralyzeTime: slam.WallParalyzeTime);

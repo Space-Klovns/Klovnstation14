@@ -161,17 +161,31 @@ public abstract partial class KsSharedCrewVehicleInteriorSystem : EntitySystem
     {
         anchor = interiorMap.Comp.Anchor;
         interiorRotation = interiorMap.Comp.CabinRotation;
-        var mapChildren = Transform(interiorMap.Owner).ChildEnumerator;
+        if (!TryGetInteriorGrid(interiorMap.Owner, out var grid))
+            return;
+
+        var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(grid.Value.Owner);
+        anchor = gridPosition + gridRotation.RotateVec(interiorMap.Comp.Anchor);
+        interiorRotation = KsCrewVehicleInteriorTransform.GetInteriorRotation(gridRotation, interiorMap.Comp.CabinRotation);
+    }
+
+    /// <summary>
+    ///     The grid on <paramref name="interiorMapUid"/>, an interior's map, that is the interior itself.
+    /// </summary>
+    public bool TryGetInteriorGrid(EntityUid interiorMapUid, [NotNullWhen(true)] out Entity<MapGridComponent>? grid)
+    {
+        grid = null;
+        var mapChildren = Transform(interiorMapUid).ChildEnumerator;
         while (mapChildren.MoveNext(out var childUid))
         {
-            if (!_gridQuery.HasComp(childUid))
+            if (!_gridQuery.TryComp(childUid, out var gridComponent))
                 continue;
 
-            var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(childUid);
-            anchor = gridPosition + gridRotation.RotateVec(interiorMap.Comp.Anchor);
-            interiorRotation = KsCrewVehicleInteriorTransform.GetInteriorRotation(gridRotation, interiorMap.Comp.CabinRotation);
-            return;
+            grid = (childUid, gridComponent);
+            return true;
         }
+
+        return false;
     }
 
     /// <summary>

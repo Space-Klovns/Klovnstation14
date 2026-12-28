@@ -1,81 +1,29 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
-using Content.Shared._KS14.Sensors.Prototypes;
-using Robust.Shared.Map;
+using Content.Shared.Power.EntitySystems;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
-using Robust.Shared.Prototypes;
-using Robust.Shared.Timing;
+using Robust.Shared.Physics.Components;
 
-namespace Content.Server._KS14.Sensors;
-
-/// <summary>One active radar emission this tick: an emitting, operational radar.</summary>
-/// <param name="ConeReach">ConeRangeFactor * MaxRange: how far the cone (and thus ELINT audibility) reaches.</param>
-/// <param name="MaxRange">The radar's own detection range, reported by ELINT as EMITTER RANGE.</param>
-/// <param name="BurnThroughFactor">This radar's jam resistance: it burns through a jammer of power P within P * this.</param>
-/// <param name="Band">The set's frequency band, identification intel revealed by ELINT.</param>
-/// <param name="Pattern">The set's emission pattern over time, alongside <paramref name="Band"/>.</param>
-public readonly record struct KsRadarEmission(
-    EntityUid Sensor,
-    EntityUid Grid,
-    MapId MapId,
-    Vector2 Pos,
-    float ConeReach,
-    float MaxRange,
-    float BurnThroughFactor,
-    ProtoId<KsEmitterBandPrototype>? Band,
-    KsEmissionPattern Pattern);
-
-/// <summary>One active jamming emission this tick: an operational jammer.</summary>
-/// <param name="Facing">Mount world rotation in radians (the pie slice's centre bearing).</param>
-/// <param name="HalfAngle">Half the slice's angular width, in radians.</param>
-/// <param name="Power">Jamming power: the slice reach AND the base of the burn-through range.</param>
-/// <param name="Band">The jammer's frequency band, identification intel revealed by ELINT.</param>
-/// <param name="Pattern">The jammer's emission pattern over time, alongside <paramref name="Band"/>.</param>
-public readonly record struct KsJammerEmission(
-    EntityUid Jammer,
-    EntityUid Grid,
-    MapId MapId,
-    Vector2 Pos,
-    double Facing,
-    double HalfAngle,
-    float Power,
-    ProtoId<KsEmitterBandPrototype>? Band,
-    KsEmissionPattern Pattern)
-{
-    /// <summary>
-    ///     Whether <paramref name="point"/> lies inside this slice out to
-    ///         <paramref name="reach"/> (range and arc, no line of sight). Used both to
-    ///         jam a radar ship (reach = Power) and, with a shorter reach, for ELINT
-    ///         to hear the jammer (reach = Power * (1 - IgnoreFraction)).
-    /// </summary>
-    public bool Contains(Vector2 point, float reach)
-    {
-        var delta = point - Pos;
-        if (delta.LengthSquared() > reach * reach)
-            return false;
-
-        var d = Math.Atan2(delta.Y, delta.X) - Facing;
-        while (d > Math.PI)
-            d -= 2.0 * Math.PI;
-        while (d < -Math.PI)
-            d += 2.0 * Math.PI;
-
-        return Math.Abs(d) <= HalfAngle;
-    }
-}
-
-/// <summary>Which jammer is jamming a given radar, for its home-on-jam return.</summary>
-public readonly record struct KsJamState(EntityUid Jammer, EntityUid JammerGrid);
+namespace Content.Server._KS14.Sensors.Emissions;
 
 /// <summary>
-///     Active-emission side of the sensor framework: the radar/jammer emission registry,
-///         jamming resolution and jammer coverage drawing.
-///     <see cref="RebuildEmissions"/> runs at the very start of the tick, before any
-///         sweep, so ELINT (<see cref="KsElintSystem"/>) can read the registry and
-///         jamming can suppress a radar's detections the same tick.
+///     The active emitters, radars and jammers: their switches, which of them emit this tick, and which radars are jammed
+///         by that.
 /// </summary>
-public sealed partial class KsSensorSystem
+public sealed partial class KsEmissionSystem : KsSharedSensorSystem
 {
+    [Dependency] private SharedPowerReceiverSystem _power = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsSensorConsoleSystem _consoles = default!;
+    [Dependency] private KsContactPoolSystem _contactPools = default!;
+
+    [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
+
     private readonly List<KsRadarEmission> _radarEmissions = new();
     private readonly List<KsJammerEmission> _jammerEmissions = new();
 
@@ -97,13 +45,14 @@ public sealed partial class KsSensorSystem
     /// <summary>Grids with at least one jammed radar: drives the console "JAMMED" indicator.</summary>
     private readonly HashSet<EntityUid> _jammedGrids = new();
 
-    /// <summary>Last tick's <see cref="_jammedGrids"/>, so any jam-state change (the falling edge especially, which mutates no pool) forces a console push.</summary>
+    /// <summary>Last tick's <see cref="_jammedGrids"/>, so any change of it reaches the log and the consoles.</summary>
     private readonly HashSet<EntityUid> _prevJammedGrids = new();
 
     /// <summary>Last tick's <see cref="_emittingGrids"/>: the ESM deaf chip keys on this set, so its edges must force a push too.</summary>
     private readonly HashSet<EntityUid> _prevEmittingGrids = new();
 
-    private GameTick _emissionsTick = GameTick.Zero;
+    /// <summary>Last tick's <see cref="_radarEmittingGrids"/>: one going silent lets a jammer left on beside it start, and the reverse.</summary>
+    private readonly HashSet<EntityUid> _prevRadarEmittingGrids = new();
 
     public IReadOnlyList<KsRadarEmission> RadarEmissions => _radarEmissions;
     public IReadOnlyList<KsJammerEmission> JammerEmissions => _jammerEmissions;
@@ -132,29 +81,34 @@ public sealed partial class KsSensorSystem
     }
 
     /// <summary>
-    ///     Rebuilds the emission registry and resolves jamming, once per tick before any
-    ///         sweep. Called from <see cref="Update"/>.
+    ///     Rebuilds the emission registry and resolves jamming. Has to run before any sweep of the tick, as ELINT reads the
+    ///         registry and a jammed radar detects nothing.
     /// </summary>
-    public void RebuildEmissions()
+    public void Rebuild()
     {
-        if (_emissionsTick == _timing.CurTick)
-            return;
-
-        _emissionsTick = _timing.CurTick;
-
         _radarEmissions.Clear();
         _jammerEmissions.Clear();
         _emittingGrids.Clear();
         _radarEmittingGrids.Clear();
 
-        var radarQuery = EntityQueryEnumerator<KsRadarComponent, KsSensorComponent, TransformComponent>();
-        while (radarQuery.MoveNext(out var uid, out var radar, out var sensor, out var xform))
+        CollectRadars();
+        CollectJammers();
+        ResolveJamming();
+
+        ReportJammingChanges();
+        ReportEmittingChanges();
+    }
+
+    private void CollectRadars()
+    {
+        var query = EntityQueryEnumerator<KsRadarComponent, KsSensorComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var radar, out var sensor, out var xform))
         {
             if (xform.GridUid is not { } grid)
                 continue;
 
             // On == emitting: an operational radar always emits.
-            if (!IsSensorOperational((uid, sensor, xform)))
+            if (!_sensors.IsSensorOperational((uid, sensor, xform)))
                 continue;
 
             _radarEmissions.Add(new KsRadarEmission(
@@ -170,9 +124,12 @@ public sealed partial class KsSensorSystem
             _emittingGrids.Add(grid);
             _radarEmittingGrids.Add(grid);
         }
+    }
 
-        var jammerQuery = EntityQueryEnumerator<KsJammerComponent, TransformComponent>();
-        while (jammerQuery.MoveNext(out var uid, out var jammer, out var xform))
+    private void CollectJammers()
+    {
+        var query = EntityQueryEnumerator<KsJammerComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var jammer, out var xform))
         {
             if (xform.GridUid is not { } grid)
                 continue;
@@ -180,7 +137,7 @@ public sealed partial class KsSensorSystem
             // Radar wins the mutual-exclusion tie: a grid running an operational radar cannot
             // also jam, so a jammer left enabled (via map/VV/admin, since the console toggles
             // flip one off when the other goes on) stays silent while the radar emits.
-            if (_radarEmittingGrids.Contains(grid))
+            if (IsGridJammerSuppressed(grid))
                 continue;
 
             if (!IsJammerOperational((uid, jammer, xform)))
@@ -198,42 +155,59 @@ public sealed partial class KsSensorSystem
                 jammer.Pattern));
             _emittingGrids.Add(grid);
         }
+    }
 
-        ResolveJamming();
-
-        // The falling edge especially touches no contact pool, so nothing else would
-        // clear the console's JAMMED indicator.
-        if (!_jammedGrids.SetEquals(_prevJammedGrids))
+    /// <summary>
+    ///     The falling edge especially touches no contact pool, so nothing else would
+    ///         clear the console's JAMMED indicator. Own-grid jam edges in the log leak nothing:
+    ///         your radar already knows it is being flooded (that is the JAMMED alarm).
+    /// </summary>
+    private void ReportJammingChanges()
+    {
+        foreach (var grid in _jammedGrids)
         {
-            _forceConsolePush = true;
+            if (!_prevJammedGrids.Contains(grid))
+                ReportJammingChange(grid, KsEmissionLogKind.JamStart);
+        }
 
-            // Own-grid jam edges leak nothing: your radar already knows it is being
-            // flooded (that is the JAMMED alarm).
-            foreach (var grid in _jammedGrids)
-            {
-                if (!_prevJammedGrids.Contains(grid))
-                    AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamStart, designation: null, name: null);
-            }
-
-            foreach (var grid in _prevJammedGrids)
-            {
-                if (!_jammedGrids.Contains(grid) && !Deleted(grid))
-                    AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamEnd, designation: null, name: null);
-            }
+        foreach (var grid in _prevJammedGrids)
+        {
+            if (!_jammedGrids.Contains(grid) && !Deleted(grid))
+                ReportJammingChange(grid, KsEmissionLogKind.JamEnd);
         }
 
         _prevJammedGrids.Clear();
         _prevJammedGrids.UnionWith(_jammedGrids);
+    }
 
-        // The ESM deaf chip keys on the emitting set, and pushes are change-gated:
-        // a power edge (a switched-on radar browning out) touches no pool, so
-        // nothing else would move the chip.
-        if (!_emittingGrids.SetEquals(_prevEmittingGrids))
-        {
-            _forceConsolePush = true;
-            _prevEmittingGrids.Clear();
-            _prevEmittingGrids.UnionWith(_emittingGrids);
-        }
+    private void ReportJammingChange(EntityUid grid, KsEmissionLogKind kind)
+    {
+        _contactPools.AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), kind, designation: null, name: null);
+    }
+
+    /// <summary>
+    ///     The ESM deaf chip keys on the emitting set, and pushes are change-gated:
+    ///         a power edge (a switched-on radar browning out) touches no pool, so
+    ///         nothing else would move the chip.
+    /// </summary>
+    private void ReportEmittingChanges()
+    {
+        PushChanged(_prevEmittingGrids, _emittingGrids);
+        PushChanged(_prevRadarEmittingGrids, _radarEmittingGrids);
+    }
+
+    /// <summary>
+    ///     Pushes the consoles of the grids in one set and not the other, then makes <paramref name="previous"/> a copy of
+    ///         <paramref name="current"/>.
+    /// </summary>
+    private void PushChanged(HashSet<EntityUid> previous, HashSet<EntityUid> current)
+    {
+        previous.SymmetricExceptWith(current);
+        foreach (var grid in previous)
+            _consoles.ForceConsolePush(grid);
+
+        previous.Clear();
+        previous.UnionWith(current);
     }
 
     /// <summary>
@@ -372,11 +346,11 @@ public sealed partial class KsSensorSystem
         SetGridRadarsEnabled(grid, target);
 
         // Radar and jammer are mutually exclusive: going active silences the grid's jammers
-        // so the ship never emits both at once (radar also wins the tie in RebuildEmissions).
+        // so the ship never emits both at once (radar also wins the tie in CollectJammers).
         if (target)
             SetGridJammersEnabled(grid, false);
 
-        _forceConsolePush = true;
+        _consoles.ForceConsolePush(grid);
     }
 
     private void SetGridRadarsEnabled(EntityUid grid, bool enabled)
@@ -401,7 +375,7 @@ public sealed partial class KsSensorSystem
 
     /// <summary>
     ///     Whether an operational radar on this grid is currently silencing its jammers
-    ///         (the radar-wins tie in <see cref="RebuildEmissions"/>). Reachable in
+    ///         (the radar-wins tie in <see cref="CollectJammers"/>). Reachable in
     ///         ordinary play, not just via map/VV: <see cref="KsSensorComponent.Enabled"/>
     ///         defaults true, so constructing a radar array on a jamming ship enters this
     ///         state. Every jammer readout mirrors it so the crew are never told they are
@@ -450,10 +424,10 @@ public sealed partial class KsSensorSystem
         if (target)
             SetGridRadarsEnabled(grid, false);
 
-        // Un-jamming an enemy radar flips _jammedGrids, which RebuildEmissions already
+        // Un-jamming an enemy radar flips _jammedGrids, which ReportJammingChanges already
         // catches, but the jammer grid's own console still needs this when it carries no
         // radar of its own.
-        _forceConsolePush = true;
+        _consoles.ForceConsolePush(grid);
     }
 
     /// <summary>
@@ -493,7 +467,7 @@ public sealed partial class KsSensorSystem
 
     /// <summary>
     ///     Whether a jammer is switched on, powered and (if required) externally mounted.
-    ///         The emitter-only counterpart of <see cref="IsSensorOperational"/> (a jammer
+    ///         The emitter-only counterpart of <see cref="KsSensorSystem.IsSensorOperational"/> (a jammer
     ///         is not a sensor).
     /// </summary>
     public bool IsJammerOperational(Entity<KsJammerComponent?, TransformComponent?> jammer)
@@ -504,93 +478,6 @@ public sealed partial class KsSensorSystem
         if (!jammer.Comp1.Enabled || !_power.IsPowered(jammer.Owner))
             return false;
 
-        return !jammer.Comp1.RequireExternalMount || IsExternallyMounted(jammer.Owner, jammer.Comp2);
-    }
-
-    /// <summary>
-    ///     Appends the operational jammer cones of <paramref name="gridUid"/> to
-    ///         <paramref name="regions"/>, so the jammer's own console can aim its slice.
-    ///         Unlike a sensor fan this is a plain directional pie slice with no occlusion:
-    ///         jamming ignores line of sight, so the drawn cone does too. As with
-    ///         <c>CollectSensorFans</c>, the transform and filing grid belong to the
-    ///         CONSOLE, so a datalinked ally's slice (<paramref name="relayed"/>) still
-    ///         arrives console-grid-local.
-    /// </summary>
-    private List<KsSensorRegionState>? BuildJammerRegions(EntityUid gridUid, NetEntity gridNet, Matrix3x2 invMatrix, bool relayed, List<KsSensorRegionState>? regions)
-    {
-        // A suppressed jammer emits nothing, so drawing its wedge would show the crew a
-        // coverage area they do not have.
-        if (IsGridJammerSuppressed(gridUid))
-            return regions;
-
-        var query = EntityQueryEnumerator<KsJammerComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var jammer, out var xform))
-        {
-            if (xform.GridUid != gridUid || !jammer.ShowCoverage)
-                continue;
-
-            if (!IsJammerOperational((uid, jammer, xform)))
-                continue;
-
-            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
-            {
-                fan = (_timing.CurTick, BuildJammerCone((uid, jammer), xform), true);
-                _fanCache[uid] = fan;
-            }
-
-            if (fan.World is not { Count: > 2 } world)
-                continue;
-
-            var local = new List<Vector2>(world.Count);
-            foreach (var p in world)
-                local.Add(Vector2.Transform(p, invMatrix));
-
-            regions ??= new();
-            regions.Add(new KsSensorRegionState
-            {
-                Grid = gridNet,
-                Sensor = GetNetEntity(uid),
-                Type = KsSensorType.Jammer,
-                Emitting = true,
-                Relayed = relayed,
-                Points = local,
-            });
-        }
-
-        return regions;
-    }
-
-    /// <summary>
-    ///     A jammer's pie-slice cone in world space: apex at the mount, an arc of radius
-    ///         <see cref="KsJammerComponent.JammingPower"/> spanning
-    ///         [facing - HalfAngle, facing + HalfAngle] about the mount's rotation.
-    ///     The apex is duplicated at index 0/1 and repeated at the end so the client's
-    ///         boundary LineStrip (which skips index 0) traces apex -> arc -> apex, i.e.
-    ///         both radial edges close the slice, while the triangle-fan fill still uses
-    ///         index 0 as its centre.
-    /// </summary>
-    private List<Vector2>? BuildJammerCone(Entity<KsJammerComponent> jammer, TransformComponent xform)
-    {
-        if (xform.MapID == MapId.Nullspace)
-            return null;
-
-        var origin = _transform.GetWorldPosition(xform);
-        var facing = _transform.GetWorldRotation(xform).Theta;
-        var half = jammer.Comp.HalfAngle * Math.PI / 180.0;
-        var reach = jammer.Comp.JammingPower;
-        var rays = Math.Clamp(jammer.Comp.CoverageRays, 4, 360);
-
-        // apex (fan centre) + apex (boundary start), then the arc, then apex (close).
-        var points = new List<Vector2>(rays + 4) { origin, origin };
-
-        for (var i = 0; i <= rays; i++)
-        {
-            var theta = facing - half + 2.0 * half * i / rays;
-            var dir = new Vector2(MathF.Cos((float) theta), MathF.Sin((float) theta));
-            points.Add(origin + dir * reach);
-        }
-
-        points.Add(origin);
-        return points;
+        return !jammer.Comp1.RequireExternalMount || _sensors.IsExternallyMounted(jammer.Owner, jammer.Comp2);
     }
 }
