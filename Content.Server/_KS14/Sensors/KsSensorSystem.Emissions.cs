@@ -212,13 +212,13 @@ public sealed partial class KsSensorSystem
             foreach (var grid in _jammedGrids)
             {
                 if (!_prevJammedGrids.Contains(grid))
-                    AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamStart, designation: null, name: null);
+                    _contactPools.AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamStart, designation: null, name: null);
             }
 
             foreach (var grid in _prevJammedGrids)
             {
                 if (!_jammedGrids.Contains(grid) && !Deleted(grid))
-                    AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamEnd, designation: null, name: null);
+                    _contactPools.AppendEmissionLog(EnsureComp<KsSensorContactPoolComponent>(grid), KsEmissionLogKind.JamEnd, designation: null, name: null);
             }
         }
 

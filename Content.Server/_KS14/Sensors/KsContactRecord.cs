@@ -47,7 +47,7 @@ public sealed class KsContactRecord
     ///         than a memory ghost). Liveness is time-derived and decays silently as a
     ///         track ages, so the sensor tick watches this to push a fresh picture the
     ///         moment a contact crosses the live/memory boundary. See
-    ///         <see cref="KsSensorSystem"/>.
+    ///         <see cref="KsContactExpirySystem"/>.
     /// </summary>
     public bool WasLive;
 

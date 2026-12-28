@@ -8,11 +8,11 @@ namespace Content.Server._KS14.Sensors;
 ///     Everything a grid knows through the sensor framework: its own sensors plus
 ///         anything ingested over datalink. Server-only: clients get per-console
 ///         snapshots via NavInterfaceState.KsSensorNav and never learn about
-///         undetected grids. Added on demand by <see cref="KsSensorSystem"/>; every
+///         undetected grids. Added on demand by <see cref="KsContactPoolSystem"/>; every
 ///         console on the grid reading this pool is the automatic internal datalink.
 /// </summary>
 [RegisterComponent]
-[Access(typeof(KsSensorSystem), Other = AccessPermissions.ReadExecute)]
+[Access(typeof(KsContactPoolSystem), typeof(KsContactExpirySystem), Other = AccessPermissions.ReadExecute)]
 public sealed partial class KsSensorContactPoolComponent : Component
 {
     [ViewVariables]
