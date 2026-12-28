@@ -122,7 +122,7 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
                 _appearanceSystem.SetData(ent, BatteryWeaponFireModeVisuals.State, prototype.ID, appearance);
 
             if (user != null)
-                _popupSystem.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-set-fire-mode-popup", ("mode", new KsPopupPrototypeName(prototype.ID) /* KS14: defer prototype name to the recipient */)), ent, user.Value);
+                _popupSystem.PopupEntity/* KS14: PopupClient -> PopupEntity, obsolete */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-set-fire-mode-popup", ("mode", new KsPopupPrototypeName(prototype.ID) /* KS14: defer prototype name to the recipient */)), ent, user.Value);
         }
 
         if (TryComp(ent, out BatteryAmmoProviderComponent? batteryAmmoProviderComponent))

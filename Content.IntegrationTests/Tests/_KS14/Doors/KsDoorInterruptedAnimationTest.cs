@@ -64,4 +64,39 @@ public sealed class KsDoorInterruptedAnimationTest : GameTest
             entityManager.DeleteEntity(doorUid);
         });
     }
+
+    /// <summary>
+    ///     A door that turns round halfway (something is in the way, or it is shut while opening) shows the way it is
+    ///         going now. Both animations flick the same layer, so the old one left running can win.
+    /// </summary>
+    [Test]
+    public async Task ADoorTurningRoundPlaysOnlyTheNewAnimation([Values(DoorState.Opening, DoorState.Closing)] DoorState turnsTo)
+    {
+        var entityManager = Client.EntMan;
+        var (newKey, oldKey) = turnsTo == DoorState.Opening
+            ? (DoorComponent.OpenKey, DoorComponent.CloseKey)
+            : (DoorComponent.CloseKey, DoorComponent.OpenKey);
+
+        await Client.WaitAssertion(() =>
+        {
+            var animationSystem = entityManager.System<AnimationPlayerSystem>();
+            var appearanceSystem = entityManager.System<SharedAppearanceSystem>();
+            var doorUid = entityManager.SpawnEntity("KsTestInterruptedDoor", MapCoordinates.Nullspace);
+            var door = entityManager.GetComponent<DoorComponent>(doorUid);
+
+            var oldAnimation = turnsTo == DoorState.Opening ? door.ClosingAnimation : door.OpeningAnimation;
+            animationSystem.Play(doorUid, (Robust.Client.Animations.Animation)oldAnimation, oldKey);
+
+            appearanceSystem.SetData(doorUid, DoorVisuals.State, turnsTo);
+            entityManager.System<AppearanceSystem>().FrameUpdate(0f);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(animationSystem.HasRunningAnimation(doorUid, newKey), Is.True, "the new animation doesn't play");
+                Assert.That(animationSystem.HasRunningAnimation(doorUid, oldKey), Is.False, "the old animation still plays");
+            }
+
+            entityManager.DeleteEntity(doorUid);
+        });
+    }
 }

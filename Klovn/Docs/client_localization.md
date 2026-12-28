@@ -24,6 +24,8 @@ Translated guidebooks mirror their source paths below
 `Resources/ServerInfo/_KS14/Guidebook/fr-FR/Guidebook/Example.xml`.
 Guidebooks try the selected culture and its parent cultures before using the
 original document, so a `fr` guide can serve a `fr-FR` client.
+An open guidebook is rebuilt on the page it shows when the culture changes or
+prototypes reload (`GuidebookUIController.Klovn.Refresh.cs`).
 
 Radio shortcuts use `ksRadioLocale` prototypes, as in
 `Resources/Prototypes/_KS14/Radio/locales.yml`. Add a culture and a mapping from

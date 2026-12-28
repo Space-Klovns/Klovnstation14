@@ -207,6 +207,7 @@ public sealed partial class GuidebookUIController : UIController, IOnStateEntere
             }
         }
         _guideWindow.UpdateGuides(guides, rootEntries, forceRoot, selected);
+        _ksShownGuides = (guides, rootEntries, forceRoot); // KS14: to show them again after a language change
 
         // Expand up to depth-2.
         _guideWindow.Tree.SetAllExpanded(false);

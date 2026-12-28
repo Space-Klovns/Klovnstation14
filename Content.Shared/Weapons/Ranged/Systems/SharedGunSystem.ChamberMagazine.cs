@@ -154,7 +154,7 @@ public abstract partial class SharedGunSystem
             CycleCartridge(uid, component, user, appearance);
 
             if (user != null)
-                PopupSystem.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-chamber-bolt-closed"), uid, user.Value);
+                PopupSystem.PopupEntity/* KS14: PopupClient -> PopupEntity, obsolete */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-chamber-bolt-closed"), uid, user.Value);
 
             if (slots != null)
             {
@@ -175,7 +175,7 @@ public abstract partial class SharedGunSystem
             }
 
             if (user != null)
-                PopupSystem.PopupClient(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-chamber-bolt-opened"), uid, user.Value);
+                PopupSystem.PopupEntity/* KS14: PopupClient -> PopupEntity, obsolete */(KsPopupMessage.Create /* KS14: localize popups on the recipient */("gun-chamber-bolt-opened"), uid, user.Value);
 
             if (slots != null)
             {

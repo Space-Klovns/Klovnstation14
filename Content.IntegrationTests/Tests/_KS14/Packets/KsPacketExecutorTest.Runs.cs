@@ -68,6 +68,72 @@ public sealed partial class KsPacketExecutorTest
         Assert.That(TakeLog(executor), Does.Not.Contain("statements"));
     }
 
+    /// <summary>
+    ///     A signal sent in a promise's reaction comes after the listener's function has ended.
+    /// </summary>
+    [Test]
+    public async Task ListenerSignallingItselfFromAPromiseStops()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var executor = SpawnExecutor(testMap.MapCoords);
+            executor.Comp.MaximumExecutionStatements = 100;
+            executor.Comp.MemoryAllocation = 100_000_000; // Only the statements end it.
+            Execute(executor, $@"
+                function onSignal() {{
+                    log('heard');
+                    Promise.resolve().then(() => send_signal(SELF_FREQ, SELF_ADD, '{SinkPort}'));
+                }}
+                listen(0, 'onSignal');");
+            var networkComponent = SEntMan.GetComponent<PacketNetworkComponent>(executor);
+            networkComponent.ListeningFrequencies.Add(networkComponent.Frequency);
+
+            Signal(executor);
+            Assert.That(CountOf(TakeLog(executor), "heard"), Is.InRange(2, executor.Comp.MaximumExecutionStatements));
+        });
+    }
+
+    /// <summary>
+    ///     Two executors that signal each other after waiting are both still the player's one run.
+    /// </summary>
+    [Test]
+    public async Task RunsStartedByAnotherExecutorEndWithIt()
+    {
+        var testMap = await Pair.CreateTestMap();
+        Entity<PacketExecutorComponent> first = default;
+        await Server.WaitAssertion(() =>
+        {
+            first = SpawnExecutor(testMap.MapCoords);
+            var second = SpawnExecutor(testMap.MapCoords);
+            StartSignalling(first, second);
+            StartSignalling(second, first);
+            Signal(first);
+        });
+        await WaitForWidget(first, "heard");
+
+        await RunFor(TimeSpan.FromSeconds(1));
+        await Server.WaitPost(() => first.Comp.Widgets.Clear());
+        await RunFor(TimeSpan.FromSeconds(0.5));
+        Assert.That(first.Comp.Widgets, Is.Empty, "The scripts went on after their time.");
+    }
+
+    private void StartSignalling(Entity<PacketExecutorComponent> executor, Entity<PacketExecutorComponent> target)
+    {
+        executor.Comp.ScriptTimeout = TimeSpan.FromSeconds(0.5);
+        var networkComponent = SEntMan.GetComponent<PacketNetworkComponent>(executor);
+        networkComponent.ListeningFrequencies.Add(networkComponent.Frequency);
+        var address = SEntMan.GetComponent<PacketNetworkComponent>(target).Address;
+        Execute(executor, $@"
+            async function onSignal() {{
+                await sleep(1);
+                init_widget(new Widget('heard'));
+                send_signal(SELF_FREQ, '{address}', '{SinkPort}');
+            }}
+            listen(0, 'onSignal');");
+        networkComponent.ListeningFrequencies.Add(networkComponent.Frequency);
+    }
+
     [Test]
     public async Task ScriptsWaitForNoMoreThanTheLimit()
     {
