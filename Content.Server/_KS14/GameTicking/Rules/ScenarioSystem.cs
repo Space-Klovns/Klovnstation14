@@ -182,7 +182,7 @@ public sealed partial class ScenarioSystem : GameRuleSystem<ScenarioRuleComponen
     }
 
     private bool IsRuleActive()
-        => EntityQuery<ScenarioRuleComponent>().Any();
+        => QueryActiveRules().MoveNext(out _, out _, out _, out _);
 
     /// <summary>
     ///     Whether <paramref name="factionId"/> is counted as alive with no living members. False if no scenario is
