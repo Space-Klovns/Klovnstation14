@@ -338,9 +338,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     /// </summary>
     public void ForceConsolePush() => _forceConsolePush = true;
 
-    /// <summary>Emitter-class source types: the ones that file a contact as a heard EMISSION (drives designations, the emission log and the wire EmitterLive flag).</summary>
-    private static bool IsEmitterClass(KsSensorType type) => type is KsSensorType.Elint or KsSensorType.Rwr or KsSensorType.Jammer;
-
     /// <summary>
     ///     Whether a console on <paramref name="gridUid"/> may order focus analysis on
     ///         <paramref name="target"/>: the pool must currently ROSTER it as a
@@ -359,8 +356,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             return false;
 
         return record.Designation != null
-            && !IsTombstoned(record)
-            && record.MapId == Transform(gridUid).MapID;
+            && IsCharted(record, Transform(gridUid).MapID);
     }
 
     /// <summary>
@@ -376,6 +372,11 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             pool.EmissionLog.RemoveRange(0, excess);
 
         pool.Changed = true;
+    }
+
+    private KsLiveWindow GetLiveWindow(TimeSpan curTime)
+    {
+        return new KsLiveWindow(curTime, _updateInterval, _liveWindowTicks);
     }
 
     #region Sweep
@@ -606,7 +607,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         // Own sweeps only reach here (relays go through Ingest, which carries the
         // designation with the record), so the assigning grid is this pool's own:
         // for a zero-hop source, SourceGridNet IS the pool grid.
-        if (record.Designation == null && IsEmitterClass(source.Type))
+        if (record.Designation == null && KsContactRules.IsEmitterClass(source.Type))
         {
             record.Designation = $"E-{_nextDesignation:000}";
             _nextDesignation++;
@@ -873,7 +874,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
                 // Nor one our own sensors confirmed gone: we don't relay intel we have
                 // personally disproven.
-                if (IsTombstoned(record))
+                if (record.IsTombstoned)
                     continue;
 
                 var relayed = record.Clone();
@@ -992,7 +993,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
             // Judged over both sides together: taking in a source that expiry then prunes again would mark the
             //      pool changed, and rebuild every console, each tick for as long as the ally sends it.
-            var kept = new KeptSources(curTime - _sourceRetention);
+            var kept = new KsKeptSources(curTime - _sourceRetention);
             foreach (var source in record.Sources.Values)
                 kept.Consider(source);
             foreach (var source in _ingestedSources)
@@ -1107,92 +1108,12 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
     #region Expiry
 
-    /// <summary>
-    ///     Whether a contact currently reads as a live track or has decayed to a memory
-    ///         ghost. Relayed knowledge arrives up to one tick per hop late, so the live
-    ///         window widens with the freshest source's hop count; judged by the freshest
-    ///         source so a stale zero-hop track can't shrink the window of a live relay.
-    ///         Shared by the expiry transition check and the console snapshot so the two
-    ///         never disagree.
-    /// </summary>
-    private bool IsRecordLive(KsContactRecord record, TimeSpan curTime)
-    {
-        var freshestHops = 0;
-        var freshestSeen = TimeSpan.MinValue;
-
-        foreach (var source in record.Sources.Values)
-        {
-            if (source.LastSeen > freshestSeen)
-            {
-                freshestSeen = source.LastSeen;
-                freshestHops = source.Hops;
-            }
-        }
-
-        return curTime - record.LastSeen <= _updateInterval * (_liveWindowTicks + freshestHops);
-    }
-
-    /// <summary>
-    ///     Whether one source is still actively tracking (its own last sighting is within
-    ///         the live window). Used to pick a contact's displayed tier: a live source
-    ///         outranks a stale one, so a target only IRST still sees turns red instead
-    ///         of clinging to a stale visual source's grey. Mirrors
-    ///         <see cref="IsRecordLive"/> but per source.
-    /// </summary>
-    private bool IsSourceLive(KsSourceRecord source, TimeSpan curTime)
-    {
-        return curTime - source.LastSeen <= _updateInterval * (_liveWindowTicks + source.Hops);
-    }
-
-    /// <summary>
-    ///     Whether the freshest thing known about this contact is that its spot was
-    ///         confirmed empty ("look and it's gone"). A tombstoned record is hidden from
-    ///         consoles and never rebroadcast, but kept so a stale datalink relay can't
-    ///         resurrect it or thrash the pool; a genuinely newer sighting (LastSeen past
-    ///         the confirmation) revives it automatically.
-    /// </summary>
-    private static bool IsTombstoned(KsContactRecord record)
-    {
-        return record.ConfirmedGoneAt > record.LastSeen;
-    }
-
-    /// <summary>
-    ///     Which of a record's sources are kept. Ancient ones aren't, except the freshest, for attribution,
-    ///         and the freshest emitter-class source: it carries the record's heard
-    ///         classification (see PickEmissionIdentity), and a fresher non-emitter
-    ///         co-tracker (an ally's IRST relay, say) must not strip a designated
-    ///         emitter down to an anonymous EMITTER row.
-    ///     Every source has to be considered before any is judged.
-    /// </summary>
-    private struct KeptSources(TimeSpan oldest)
-    {
-        private readonly TimeSpan _oldest = oldest;
-        private (EntityUid Sensor, TimeSpan Seen) _freshest = (EntityUid.Invalid, TimeSpan.MinValue);
-        private (EntityUid Sensor, TimeSpan Seen) _freshestEmitter = (EntityUid.Invalid, TimeSpan.MinValue);
-
-        public void Consider(KsSourceRecord source)
-        {
-            if (source.LastSeen > _freshest.Seen)
-                _freshest = (source.Sensor, source.LastSeen);
-
-            if (IsEmitterClass(source.Type) && source.LastSeen > _freshestEmitter.Seen)
-                _freshestEmitter = (source.Sensor, source.LastSeen);
-        }
-
-        public readonly bool Keeps(KsSourceRecord source)
-        {
-            return source.LastSeen >= _oldest
-                || source.Sensor == _freshest.Sensor
-                || source.Sensor == _freshestEmitter.Sensor;
-        }
-    }
-
     private void PruneSources(KsContactRecord record, TimeSpan curTime)
     {
         if (record.Sources.Count <= 1)
             return;
 
-        var kept = new KeptSources(curTime - _sourceRetention);
+        var kept = new KsKeptSources(curTime - _sourceRetention);
         foreach (var source in record.Sources.Values)
             kept.Consider(source);
 
@@ -1208,6 +1129,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         GatherOperationalSensors();
 
         var pruneRecords = new List<EntityUid>();
+        var window = GetLiveWindow(curTime);
 
         var query = EntityQueryEnumerator<KsSensorContactPoolComponent, TransformComponent>();
         while (query.MoveNext(out var poolGrid, out var pool, out var poolXform))
@@ -1228,7 +1150,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                     continue;
                 }
 
-                var isLive = IsRecordLive(record, curTime);
+                var isLive = window.IsLive(record);
 
                 // Look and it's gone: a memory ghost never times out on its own, it
                 // persists until we can prove it wrong. If one of our own sensors now
@@ -1247,7 +1169,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                     && record.MapId == poolMapId
                     && IsSpotConfirmedEmpty(ownSensors, record.TargetGrid, poolMapId, record.WorldPosition))
                 {
-                    if (!IsTombstoned(record))
+                    if (!record.IsTombstoned)
                     {
                         record.WasLive = false;
                         pool.Changed = true;
@@ -1257,7 +1179,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                     // Still edge-detect the emitter log here: confirming the spot empty on
                     // the very tick the emitter track went stale must not swallow its
                     // "went silent" line.
-                    UpdateEmitterLive(pool, record, curTime);
+                    UpdateEmitterLive(pool, record, window);
                     continue;
                 }
 
@@ -1275,7 +1197,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                     pool.Changed = true;
                 }
 
-                UpdateEmitterLive(pool, record, curTime);
+                UpdateEmitterLive(pool, record, window);
             }
 
             foreach (var target in pruneRecords)
@@ -1297,12 +1219,12 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     ///         Runs off the pool's own knowledge, so a relayed ELINT track logs exactly
     ///         like an own-sensor one and nothing unheard ever reaches the log.
     /// </summary>
-    private void UpdateEmitterLive(KsSensorContactPoolComponent pool, KsContactRecord record, TimeSpan curTime)
+    private void UpdateEmitterLive(KsSensorContactPoolComponent pool, KsContactRecord record, KsLiveWindow window)
     {
         var emitterLive = false;
         foreach (var source in record.Sources.Values)
         {
-            if (IsEmitterClass(source.Type) && IsSourceLive(source, curTime))
+            if (KsContactRules.IsEmitterClass(source.Type) && window.IsLive(source))
             {
                 emitterLive = true;
                 break;
@@ -1585,112 +1507,22 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
     private List<KsSensorContactState> BuildContactStates(EntityUid gridUid, KsSensorContactPoolComponent pool)
     {
-        var curTime = _timing.CurTime;
         var states = new List<KsSensorContactState>(pool.Contacts.Count);
-        var viewMapId = Transform(gridUid).MapID;
+        var viewer = new Viewer(gridUid, pool, Transform(gridUid).MapID, GetLiveWindow(_timing.CurTime));
         var focusProgress = CollectFocusProgress(gridUid);
 
         foreach (var record in pool.Contacts.Values)
         {
-            if (record.TargetGrid == gridUid)
-                continue;
-
-            // A tombstoned contact was confirmed gone by our own sensors; it stays in the
-            // pool only to fend off stale relays, never on a console.
-            if (IsTombstoned(record))
-                continue;
-
-            // Contacts charted on other maps stay in memory but don't render here: their
-            // coordinates mean nothing on this map.
-            if (record.MapId != viewMapId)
+            if (record.TargetGrid == gridUid || !IsCharted(record, viewer.MapId))
                 continue;
 
             // Defensive: a sourceless record has no provenance and no real tier, so
             // it must never surface (the ingest hop-limit guard prevents minting one;
             // this stops any future path from drawing a phantom default-tier blip).
-            if (record.Sources.Count == 0)
+            if (KsContactRules.PickWinningSource(record, viewer.Window) is not { } winner)
                 continue;
 
-            // The winning source dictates the contact's tier (colour) and render shape.
-            // The name is sticky (record.KnownName) so a nameless IRST track still shows
-            // a name an earlier visual pass already learned. Velocity rides the winner
-            // too, so a heading-hiding source never erases motion a revealing one
-            // reported.
-            var (type, renderMode, velocity, quality) = PickWinningSource(record, curTime);
-
-            // The winner's quality decides whether this snapshot carries a position at
-            // all, with one earned escape: two live bearing tracks from far enough apart
-            // triangulate into an Exact fix (a pure reveal; the record's truth was always
-            // there, the sources just earned showing it).
-            if (quality == KsPositionQuality.Bearing && CanTriangulate(record, curTime))
-                quality = KsPositionQuality.Exact;
-
-            var (band, pattern) = PickEmissionIdentity(record);
-
-            KsSensorContactState state;
-            if (quality == KsPositionQuality.Bearing)
-            {
-                var strobe = CollapseBearing(gridUid, pool, record, viewMapId, curTime, out var strobeSource);
-
-                // Security invariant: a Bearing-quality state carries NO position block.
-                // Zeroed here, not hidden client-side, because the client cannot render
-                // what it never receives. The name stays: identity learned by an earlier
-                // exact track is sticky intel, not position.
-                state = new KsSensorContactState
-                {
-                    Grid = record.TargetNet,
-                    Name = record.KnownName,
-                    Live = IsRecordLive(record, curTime),
-                    LastSeen = record.LastSeen,
-                    RenderMode = KsContactRenderMode.Blip,
-                    Type = type,
-                    Quality = quality,
-                    Bearing = strobe,
-                    Stability = ClassifyStability(strobeSource),
-                    // The strobe's own strength, so the panel and the drawn wedge agree.
-                    SignalStrength = strobe?.SignalStrength,
-                    Intel = BuildIntel(record),
-                    Sources = BuildSources(record),
-                };
-            }
-            else
-            {
-                // A revealed position releases the strobe-anchor pin: after the client has
-                // legitimately seen the fix, a later re-bearing from a new anchor teaches
-                // it nothing it was not shown.
-                record.StrobeGrid = null;
-                state = new KsSensorContactState
-                {
-                    Grid = record.TargetNet,
-                    Name = record.KnownName,
-                    WorldPosition = record.WorldPosition,
-                    Rotation = record.Rotation,
-                    // From the winning source, not the record: only that source's own
-                    // reveal-velocity gating decides what heading the console draws.
-                    LinearVelocity = velocity,
-                    Static = record.Static,
-                    Live = IsRecordLive(record, curTime),
-                    LastSeen = record.LastSeen,
-                    RenderMode = renderMode,
-                    Type = type,
-                    Quality = quality,
-                    LocalBounds = record.LocalBounds,
-                    LocalCenter = record.LocalCenter,
-                    // The heard-emission product survives the fix: closing in and
-                    // earning a position must not read back as SIGNAL loss.
-                    SignalStrength = PickHeardSignal(record),
-                    Intel = BuildIntel(record),
-                    Sources = BuildSources(record),
-                };
-            }
-
-            state.Designation = record.Designation;
-            state.Band = band;
-            state.Pattern = pattern;
-            // The emission-log edge detector's current state, not a re-derivation: the
-            // wire flag and the log lines must never disagree about whether an emitter is
-            // being heard right now.
-            state.EmitterLive = record.WasEmitterLive;
+            var state = BuildContactState(viewer, record, winner);
             if (focusProgress != null && focusProgress.TryGetValue(record.TargetGrid, out var progress))
             {
                 state.Focused = true;
@@ -1702,6 +1534,175 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
         return states;
     }
+
+    /// <summary>
+    ///     Whether a console on that map lists the contact. One our own sensors confirmed gone stays in the
+    ///         pool only to fend off stale relays. One charted on another map stays in memory, but its
+    ///         coordinates mean nothing here.
+    /// </summary>
+    private static bool IsCharted(KsContactRecord record, MapId mapId)
+    {
+        return !record.IsTombstoned && record.MapId == mapId;
+    }
+
+    /// <summary>
+    ///     The winning source dictates the contact's tier (colour), render shape and velocity, so a
+    ///         heading-hiding source never erases motion a revealing one reported. The name is sticky,
+    ///         so a nameless IRST track still shows one an earlier visual pass learned.
+    /// </summary>
+    private KsSensorContactState BuildContactState(Viewer viewer, KsContactRecord record, KsSourceRecord winner)
+    {
+        var (band, pattern) = KsContactRules.PickEmissionIdentity(record);
+
+        // Security invariant: a Bearing-quality state carries NO position block. It's left empty
+        // here, not hidden client-side, because the client cannot render what it never receives.
+        var state = new KsSensorContactState
+        {
+            Grid = record.TargetNet,
+            Name = record.KnownName,
+            Live = viewer.Window.IsLive(record),
+            LastSeen = record.LastSeen,
+            RenderMode = KsContactRenderMode.Blip,
+            Type = winner.Type,
+            Quality = KsContactRules.GetShownQuality(record, viewer.Window),
+            Intel = BuildIntel(record),
+            Sources = BuildSources(record),
+            Designation = record.Designation,
+            Band = band,
+            Pattern = pattern,
+            // The emission-log edge detector's current state, not a re-derivation: the
+            // wire flag and the log lines must never disagree about whether an emitter is
+            // being heard right now.
+            EmitterLive = record.WasEmitterLive,
+        };
+
+        if (state.Quality == KsPositionQuality.Bearing)
+            AddStrobe(state, viewer, record);
+        else
+            AddPosition(state, record, winner);
+
+        return state;
+    }
+
+    private static void AddPosition(KsSensorContactState state, KsContactRecord record, KsSourceRecord winner)
+    {
+        // A revealed position releases the strobe-anchor pin: after the client has
+        // legitimately seen the fix, a later re-bearing from a new anchor teaches
+        // it nothing it was not shown.
+        record.StrobeGrid = null;
+
+        state.WorldPosition = record.WorldPosition;
+        state.Rotation = record.Rotation;
+        // From the winning source, not the record: only that source's own
+        // reveal-velocity gating decides what heading the console draws.
+        state.LinearVelocity = winner.LinearVelocity;
+        state.Static = record.Static;
+        state.RenderMode = winner.RenderMode;
+        state.LocalBounds = record.LocalBounds;
+        state.LocalCenter = record.LocalCenter;
+        // The heard-emission product survives the fix: closing in and
+        // earning a position must not read back as SIGNAL loss.
+        state.SignalStrength = KsContactRules.PickHeardSignal(record);
+    }
+
+    /// <summary>
+    ///     Adds the ONE bearing strobe a Bearing-quality contact may show, or none: then the contact is roster-only.
+    ///         Security invariant: two true centrelines from distinct origins intersect at the
+    ///         withheld position, so multi-source bearings live server-side only; the
+    ///         moment two of them pass the baseline test the contact IS Exact and the
+    ///         plot may show the fix instead.
+    ///     The anchor is PINNED per contact (<see cref="KsContactRecord.StrobeGrid"/>):
+    ///         once a strobe has been shown from one measuring grid, no other grid's
+    ///         centreline is ever shown for the same still-Bearing contact, or the two
+    ///         rays observed over time would intersect at a static target's withheld
+    ///         position, sidestepping the triangulation baseline gate. The pin is
+    ///         released when the contact goes Exact: the fix was legitimately shown, so
+    ///         a fresh anchor afterwards adds nothing. With nothing to show it stays, or the
+    ///         next snapshot could re-anchor at a different grid.
+    /// </summary>
+    private void AddStrobe(KsSensorContactState state, Viewer viewer, KsContactRecord record)
+    {
+        if (PickStrobeSource(viewer, record, out var origin) is not { } source)
+            return;
+
+        record.StrobeGrid = source.SourceGridNet;
+
+        // The strobe's own strength, so the panel and the drawn wedge agree.
+        var strength = KsContactRules.QuantizeSignal(source.SignalStrength);
+        state.SignalStrength = strength;
+        state.Stability = ClassifyStability(source);
+        state.Bearing = new KsBearingLine(source.SourceGridNet, origin, source.Bearing, source.BearingAccuracy, strength, source.LastSeen);
+    }
+
+    /// <summary>
+    ///     The viewing grid's own freshest bearing wins; otherwise the lowest-hop
+    ///         freshest relay whose measuring ally may be shown.
+    /// </summary>
+    private KsSourceRecord? PickStrobeSource(Viewer viewer, KsContactRecord record, out Vector2 origin)
+    {
+        var gridNet = GetNetEntity(viewer.Grid);
+        KsSourceRecord? best = null;
+        origin = default;
+
+        foreach (var source in record.Sources.Values)
+        {
+            if (source.Quality != KsPositionQuality.Bearing
+                || record.StrobeGrid != null && source.SourceGridNet != record.StrobeGrid
+                || best != null && !IsBetterStrobe(source, best, gridNet))
+                continue;
+
+            var sourceOrigin = source.BearingOrigin;
+            if (source.SourceGridNet != gridNet && !TryGetShownAllyPosition(viewer, source.SourceGridNet, out sourceOrigin))
+                continue;
+
+            best = source;
+            origin = sourceOrigin;
+        }
+
+        return best;
+    }
+
+    private static bool IsBetterStrobe(KsSourceRecord source, KsSourceRecord best, NetEntity gridNet)
+    {
+        var own = source.SourceGridNet == gridNet;
+        if (own != (best.SourceGridNet == gridNet))
+            return own;
+
+        if (!own && source.Hops != best.Hops)
+            return source.Hops < best.Hops;
+
+        return source.LastSeen > best.LastSeen;
+    }
+
+    /// <summary>
+    ///     The apex of a relayed strobe is the position WE know for the measuring
+    ///         ally (its datalink self-report), never the ally's true measured origin:
+    ///         our record of the ally may be staler than its relayed bearing, and
+    ///         anchoring the wedge at the fresher truth would hand the viewer the ally's
+    ///         real position. The same rule demands the ally's own shown quality be
+    ///         Exact: every pool record holds the truth, so an ally we merely bearing-know
+    ///         (say, our ELINT hearing an announce-nothing relay ship's radar) has an
+    ///         accurate WorldPosition its own contact state deliberately withholds, and
+    ///         anchoring there would leak it. No revealable ally position, no strobe.
+    /// </summary>
+    private bool TryGetShownAllyPosition(Viewer viewer, NetEntity allyNet, out Vector2 position)
+    {
+        position = default;
+
+        if (!TryGetEntity(allyNet, out var ally)
+            || !viewer.Pool.Contacts.TryGetValue(ally.Value, out var record)
+            || !IsCharted(record, viewer.MapId)
+            || KsContactRules.GetShownQuality(record, viewer.Window) != KsPositionQuality.Exact)
+            return false;
+
+        position = record.WorldPosition;
+        return true;
+    }
+
+    /// <summary>
+    ///     Whose consoles a picture is for, and what decides what they may show.
+    /// </summary>
+    private readonly record struct Viewer(EntityUid Grid, KsSensorContactPoolComponent Pool, MapId MapId, KsLiveWindow Window);
 
     /// <summary>
     ///     The viewing grid's ELINT focus state, keyed by focused target grid: the best
@@ -1727,58 +1728,13 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     }
 
     /// <summary>
-    ///     The freshest band/pattern classification any source heard for this contact.
-    ///         Not sticky: it lives on the sources, and source pruning always keeps a
-    ///         contact's freshest source, so a track last heard by ELINT keeps its band
-    ///         until something fresher replaces the knowledge.
-    /// </summary>
-    private static (ProtoId<KsEmitterBandPrototype>? Band, KsEmissionPattern? Pattern) PickEmissionIdentity(KsContactRecord record)
-    {
-        ProtoId<KsEmitterBandPrototype>? band = null;
-        KsEmissionPattern? pattern = null;
-        var bandSeen = TimeSpan.MinValue;
-        var patternSeen = TimeSpan.MinValue;
-
-        foreach (var source in record.Sources.Values)
-        {
-            if (source.Band != null && source.LastSeen > bandSeen)
-            {
-                band = source.Band;
-                bandSeen = source.LastSeen;
-            }
-
-            if (source.Pattern != null && source.LastSeen > patternSeen)
-            {
-                pattern = source.Pattern;
-                patternSeen = source.LastSeen;
-            }
-        }
-
-        return (band, pattern);
-    }
-
-    /// <summary>
-    ///     Security invariant: the wire signal strength is quantized to quarter steps
-    ///         (25/50/75/100). The raw measurement is 1 - distance/reach, and ELINT also
-    ///         reveals the emitter's range readout, so a precise percentage would let the
-    ///         player invert it into an accurate RANGE along the known bearing, a derived
-    ///         position fix the quality gate exists to withhold. Quarter steps keep the
-    ///         derived range a wide band. The raw value stays on the source record
-    ///         server-side.
-    /// </summary>
-    private static float QuantizeSignal(float raw)
-    {
-        return Math.Clamp(MathF.Ceiling(raw * 4f) / 4f, 0.25f, 1f);
-    }
-
-    /// <summary>
     ///     Classifies the strobe source's bearing drift from its last two measurements:
     ///         at or under the drift-threshold CVar reads STABLE, above it DRIFTING, no
-    ///         history (or no strobe) UNKNOWN.
+    ///         history UNKNOWN.
     /// </summary>
-    private KsBearingStability ClassifyStability(KsSourceRecord? source)
+    private KsBearingStability ClassifyStability(KsSourceRecord source)
     {
-        if (source == null || source.PrevBearingAt == TimeSpan.MinValue || source.LastSeen <= source.PrevBearingAt)
+        if (source.PrevBearingAt == TimeSpan.MinValue || source.LastSeen <= source.PrevBearingAt)
             return KsBearingStability.Unknown;
 
         var dt = (source.LastSeen - source.PrevBearingAt).TotalSeconds;
@@ -1827,245 +1783,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         });
 
         return result;
-    }
-
-    /// <summary>
-    ///     Picks the source that dictates a contact's rendering: live sources first, then
-    ///         the better tier, then (among equally-live equal-tier sources) the better
-    ///         POSITION QUALITY, then the freshest. Without the quality rank a fresher own
-    ///         bearing track would beat a relayed same-tier Exact source forever, so the
-    ///         receiver of an ally's completed focus analysis would never show the fleet's
-    ///         earned fix. A LIVE Exact source licenses the record's current truth, so
-    ///         preferring it leaks nothing. For a ghost, freshest still wins outright: an
-    ///         old Exact source must not license showing a fresh position that only a
-    ///         Bearing source measured.
-    ///     Extracted so <see cref="EffectiveQuality"/> can never disagree with what
-    ///         <see cref="BuildContactStates"/> actually renders.
-    /// </summary>
-    private (KsSensorType Type, KsContactRenderMode RenderMode, Vector2 Velocity, KsPositionQuality Quality) PickWinningSource(KsContactRecord record, TimeSpan curTime)
-    {
-        var type = KsSensorType.VisualSearch;
-        var renderMode = KsContactRenderMode.Blip;
-        var velocity = Vector2.Zero;
-        var quality = KsPositionQuality.Exact;
-        var winnerSeen = TimeSpan.MinValue;
-        var winnerLive = false;
-        var hasWinner = false;
-
-        foreach (var source in record.Sources.Values)
-        {
-            var live = IsSourceLive(source, curTime);
-
-            bool better;
-            if (!hasWinner)
-                better = true;
-            else if (live != winnerLive)
-                better = live; // a live source always outranks a stale one
-            else if (live)
-                better = source.Type < type
-                    || source.Type == type
-                        && (source.Quality < quality
-                            || source.Quality == quality && source.LastSeen > winnerSeen);
-            else
-                better = source.LastSeen > winnerSeen || source.LastSeen == winnerSeen && source.Type < type;
-
-            if (better)
-            {
-                hasWinner = true;
-                type = source.Type;
-                renderMode = source.RenderMode;
-                velocity = source.LinearVelocity;
-                quality = source.Quality;
-                winnerSeen = source.LastSeen;
-                winnerLive = live;
-            }
-        }
-
-        return (type, renderMode, velocity, quality);
-    }
-
-    /// <summary>
-    ///     The client-facing position quality a record's snapshot would carry: the winning
-    ///         source's quality plus the triangulation reveal. Shared with
-    ///         <see cref="CollapseBearing"/>'s ally-anchor gate, so a strobe can only ever
-    ///         be anchored at a position the ally's own contact state would show.
-    /// </summary>
-    private KsPositionQuality EffectiveQuality(KsContactRecord record, TimeSpan curTime)
-    {
-        var quality = PickWinningSource(record, curTime).Quality;
-
-        if (quality == KsPositionQuality.Bearing && CanTriangulate(record, curTime))
-            return KsPositionQuality.Exact;
-
-        return quality;
-    }
-
-    /// <summary>
-    ///     The datalink triangulation reveal: whether any two LIVE bearing tracks of this
-    ///         contact, measured from distinct grids, are separated by enough parallax to
-    ///         fix the target. The required separation is the stricter of the pair's
-    ///         <see cref="KsSensorComponent.TriangulateMinBaseline"/> thresholds (0 = that
-    ///         sensor never participates). Stale tracks never count: their frozen rays no
-    ///         longer cross the target.
-    /// </summary>
-    private bool CanTriangulate(KsContactRecord record, TimeSpan curTime)
-    {
-        List<KsSourceRecord>? candidates = null;
-
-        foreach (var source in record.Sources.Values)
-        {
-            if (source.Quality != KsPositionQuality.Bearing || source.TriangulateMinBaseline <= 0f)
-                continue;
-
-            if (!IsSourceLive(source, curTime))
-                continue;
-
-            candidates ??= new List<KsSourceRecord>();
-            candidates.Add(source);
-        }
-
-        if (candidates == null || candidates.Count < 2)
-            return false;
-
-        for (var i = 0; i < candidates.Count; i++)
-        {
-            for (var j = i + 1; j < candidates.Count; j++)
-            {
-                var a = candidates[i];
-                var b = candidates[j];
-
-                // Two sensors on one grid share (nearly) one vantage point: no baseline.
-                if (a.SourceGridNet == b.SourceGridNet)
-                    continue;
-
-                var required = MathF.Max(a.TriangulateMinBaseline, b.TriangulateMinBaseline);
-                var separation = Math.Abs(Angle.ShortestDistance(a.Bearing, b.Bearing).Degrees);
-
-                // Opposite bearings lie along one line, just as equal ones do.
-                separation = Math.Min(separation, 180.0 - separation);
-
-                if (separation >= required)
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    ///     Picks the ONE bearing strobe a Bearing-quality contact may show. Security
-    ///         invariant: two true centrelines from distinct origins intersect at the
-    ///         withheld position, so multi-source bearings live server-side only; the
-    ///         moment two of them pass the baseline test the contact IS Exact and the
-    ///         plot may show the fix instead.
-    ///     The viewing grid's own freshest bearing wins; otherwise the lowest-hop
-    ///         freshest relay whose measuring ally this pool knows at EXACT effective
-    ///         quality, because the wedge apex sits at the ally and anchoring it for an
-    ///         ally the viewer only bearing-knows (or cannot place at all) would reveal
-    ///         that ally's position through the back door.
-    ///     The anchor is PINNED per contact (<see cref="KsContactRecord.StrobeGrid"/>):
-    ///         once a strobe has been shown from one measuring grid, no other grid's
-    ///         centreline is ever shown for the same still-Bearing contact, or the two
-    ///         rays observed over time would intersect at a static target's withheld
-    ///         position, sidestepping the triangulation baseline gate. The pin is
-    ///         released when the contact goes Exact: the fix was legitimately shown, so
-    ///         a fresh anchor afterwards adds nothing.
-    ///     Returns null when nothing qualifies: the contact is roster-only.
-    /// </summary>
-    private KsBearingLine? CollapseBearing(EntityUid gridUid, KsSensorContactPoolComponent pool, KsContactRecord record, MapId viewMapId, TimeSpan curTime, out KsSourceRecord? chosen)
-    {
-        chosen = null;
-        var gridNet = GetNetEntity(gridUid);
-        var pinned = record.StrobeGrid;
-
-        KsSourceRecord? own = null;
-        KsSourceRecord? relay = null;
-        Vector2 relayOrigin = default;
-
-        foreach (var source in record.Sources.Values)
-        {
-            if (source.Quality != KsPositionQuality.Bearing)
-                continue;
-
-            if (pinned != null && source.SourceGridNet != pinned)
-                continue;
-
-            if (source.SourceGridNet == gridNet)
-            {
-                if (own == null || source.LastSeen > own.LastSeen)
-                    own = source;
-
-                continue;
-            }
-
-            if (own != null
-                || relay != null
-                    && (source.Hops > relay.Hops || source.Hops == relay.Hops && source.LastSeen <= relay.LastSeen))
-                continue;
-
-            // The apex of a relayed strobe is the position WE know for the measuring
-            // ally (its datalink self-report), never the ally's true measured origin:
-            // our record of the ally may be staler than its relayed bearing, and
-            // anchoring the wedge at the fresher truth would hand the viewer the ally's
-            // real position. The same rule demands the ally's own EFFECTIVE quality be
-            // Exact: every pool record holds the truth, so an ally we merely bearing-know
-            // (say, our ELINT hearing an announce-nothing relay ship's radar) has an
-            // accurate WorldPosition its own contact state deliberately withholds, and
-            // anchoring there would leak it. No revealable ally position, no strobe.
-            if (!TryGetEntity(source.SourceGridNet, out var sourceGrid)
-                || !pool.Contacts.TryGetValue(sourceGrid.Value, out var allyRecord)
-                || IsTombstoned(allyRecord)
-                || allyRecord.MapId != viewMapId
-                || EffectiveQuality(allyRecord, curTime) != KsPositionQuality.Exact)
-                continue;
-
-            relay = source;
-            relayOrigin = allyRecord.WorldPosition;
-        }
-
-        if (own != null)
-        {
-            record.StrobeGrid = own.SourceGridNet;
-            chosen = own;
-            return new KsBearingLine(own.SourceGridNet, own.BearingOrigin, own.Bearing, own.BearingAccuracy, QuantizeSignal(own.SignalStrength), own.LastSeen);
-        }
-
-        if (relay != null)
-        {
-            record.StrobeGrid = relay.SourceGridNet;
-            chosen = relay;
-            return new KsBearingLine(relay.SourceGridNet, relayOrigin, relay.Bearing, relay.BearingAccuracy, QuantizeSignal(relay.SignalStrength), relay.LastSeen);
-        }
-
-        // No strobe, but any existing pin stays: releasing it here would let the next
-        // snapshot re-anchor at a different grid, the two-centreline reconstruction the
-        // pin exists to prevent.
-        return null;
-    }
-
-    /// <summary>
-    ///     The heard-emission strength shipped alongside an Exact fix: the freshest
-    ///         emitter-class source, own sensors preferred, mirroring the strobe's
-    ///         own-over-relay policy. Needs none of <see cref="CollapseBearing"/>'s
-    ///         ally-position gating because only the scalar ships - nothing
-    ///         positional rides along.
-    /// </summary>
-    private static float? PickHeardSignal(KsContactRecord record)
-    {
-        KsSourceRecord? best = null;
-
-        foreach (var source in record.Sources.Values)
-        {
-            if (!IsEmitterClass(source.Type))
-                continue;
-
-            if (best == null
-                || source.Hops < best.Hops
-                || source.Hops == best.Hops && source.LastSeen > best.LastSeen)
-                best = source;
-        }
-
-        return best == null ? null : QuantizeSignal(best.SignalStrength);
     }
 
     private static List<KsContactSource> BuildSources(KsContactRecord record)
