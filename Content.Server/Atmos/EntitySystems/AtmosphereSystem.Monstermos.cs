@@ -657,7 +657,7 @@ namespace Content.Server.Atmos.EntitySystems
                     FinalizeEqNeighbors(ent, tile, transferDirections);
 
                 otherTile.MonstermosInfo[i.ToOppositeDir()] = 0;
-                Merge(otherTile.Air, tile.Air.Remove(amount));
+                KsMoveTileAir(tile, otherTile, amount); // KS14: Merge(otherTile.Air, tile.Air.Remove(amount)) -> KsMoveTileAir, reuses the vapor table
                 InvalidateVisuals(ent, tile);
                 InvalidateVisuals(ent, otherTile);
                 ConsiderPressureDifference(ent, tile, direction, amount);

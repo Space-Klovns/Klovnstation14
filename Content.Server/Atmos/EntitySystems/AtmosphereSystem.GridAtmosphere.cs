@@ -321,6 +321,8 @@ public sealed partial class AtmosphereSystem
             Merge(adj.Air, mix);
         }
 
+        tile.Air.Fluid = null; // KS14: the neighbours got all their vapor back above, so this is a copy
+
         // New temperature is the arithmetic mean of the sum of the adjacent temperatures...
         tile.Air.Temperature = totalTemperature / count;
     }

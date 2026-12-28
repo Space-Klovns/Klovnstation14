@@ -17,16 +17,19 @@ Upstream pipes carry only gas. Fluidmos lets a `GasMixture` carry reagents too, 
 mixture. The reagents move with the gas through every existing device. They boil and condense against a real
 vapor-pressure curve, freeze and melt at their melting point, and take or give heat when they do. When they reach open
 air they leave as puddles (liquid), ice sheets (solid), their linked gas (vapor of a linked reagent) or smoke (vapor of
-an unlinked one). **Tile air never holds fluid.** Puddles are the tile's liquid.
+an unlinked one). **Tile air holds vapor, never liquid or solid.** Puddles are the
+tile's liquid. Nothing in play puts unlinked vapor into tile air yet: devices still let it out as smoke, and only the
+`ksaddvapor` command makes any.
 
 ## Design rules
 
 These decide most "why is it like this" questions. Keep them when changing anything.
 
-- **Tiles pay nothing, dry pipes pay nothing.** `GasMixture.Fluid` is null unless the mixture holds reagents, and a
-  dry mixture costs one null check. Tile mixtures can never hold fluid at all (below).
+- **Dry tiles pay nothing, dry pipes pay nothing.** `GasMixture.Fluid` is null unless the mixture holds reagents, and a
+  dry mixture costs one null check.
 - **No prototype lookups on the hot path.** Reagent properties are resolved once into a table
-  (`KsFluidmosPropertiesSystem`), and every constant is a `const` in `KsFluidmos.cs`, not a cvar.
+  (`KsFluidmosPropertiesSystem`), and every constant is a `const` in `KsFluidmos.cs`, not a cvar. The three
+  cvars of vapor in tile air are the exception.
 - **One explicit step per update.** The phase step never iterates or recurses within a tick. Every rate is capped so
   it can't overshoot equilibrium, and a single step's latent heat may move the temperature by at most
   `KsFluidmos.MaxPhaseDeltaT`.
@@ -50,16 +53,16 @@ These decide most "why is it like this" questions. Keep them when changing anyth
 
 ### Which mixtures hold fluid
 
-`GasMixture.FluidCapable` is **opt-in**, because tile mixtures are reassigned in too many places for an opt-out to be
-safe. It is set by the owner and is not saved, so the owner sets it again on every load:
+Any mixture that isn't immutable takes unlinked vapor. Liquid and solid need `GasMixture.FluidCapable`, which is
+**opt-in**, because tile mixtures are reassigned in too many places for an opt-out to be safe. It is set by the owner and is not saved, so the owner sets it again on every load:
 
 - pipe nets, in `PipeNet.cs` (a `KS14 start` block);
 - canisters, portable scrubbers and gas tanks, in `KsFluidmosCapabilitySystem`.
 
 Packets split off a capable mixture inherit the flag, and so does `GasMixture.CopyFrom`. Immutable mixtures never hold
-fluid. `SharedAtmosphereSystem.Klovn.Fluidmos.cs` has the fluid half of `Merge`: merging fluid into a mixture that
-can't hold it asserts in Debug, logs, and drops the fluid. Reaching that means some route from a device to a tile
-didn't detach the fluid first, which is a bug.
+fluid. `SharedAtmosphereSystem.Klovn.Fluidmos.cs` has the fluid half of `Merge`: merging liquid or solid into a
+mixture that can't hold it, or anything into an immutable one, asserts in Debug, logs, and drops the fluid. Reaching that
+means some route from a device to a tile didn't detach the fluid first, which is a bug.
 
 An internals draw is the one packet that keeps fluid, and only its vapor. `GasTankSystem.RemoveAirOutput` draws with
 `includeLiquid: false`, so liquid (and solids, which never move) stay in the tank and don't count in the draw's
@@ -250,8 +253,8 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded, a condenser condensed at exactly ambient, and
   the chain's pressure drop re-boiled its liquid before the valve.
 
-Every upstream device that touches this carries a `KS14` marker. To find them all, grep for `.Fluid`, `FluidCapable`,
-`KsLiquidFlowSystem` and `KsFluidmosTileSystem` outside `_KS14/Fluidmos/`.
+Every upstream device that touches this carries a `KS14` marker. *Merging upstream*, below, lists them
+all.
 
 ### The fluid devices
 
@@ -273,8 +276,8 @@ the RPD and the pipe layer.
 
 > Whatever leaves a pipe for the room keeps its phase.
 
-Every route from a pipe to a tile goes through `KsFluidmosTileSystem`. **Nothing else may hand fluid to a tile
-mixture.**
+Every route from a pipe to a tile goes through `KsFluidmosTileSystem`. **Nothing else may hand a device's fluid to a
+tile mixture.**
 
 - **`ReleaseToTile(deviceUid, released)`** detaches `released.Fluid`, merges the gas into the tile as usual, and
   splits the fluid:
@@ -318,9 +321,32 @@ such as plasma gas, is ordinary atmos, so a hot plasma line doesn't blow up.
 A sealed net of hot liquid fuel boils, and the latent heat can pull it back below its cook-off point. It has to be
 kept hot to go off.
 
+## Vapor in tile air
+
+Unlinked vapor in a tile sits in the `KsFluidMixture` of the tile's `GasMixture`. Whatever moves a whole mixture carries it
+along: Monstermos, excited groups evening out, breaches, lockers, disposals, breathing, map saves. Only LINDA doesn't,
+since it shares gas by gas and lets air of even gas sleep, however uneven its vapor. So vapor has a pass of its own.
+
+- **`KsTileVaporSystem`** runs after LINDA in the active tiles stage, once per atmos cycle and grid, within atmos's time
+  budget. Each reagent moves between two tiles by its own difference over the number of neighbours plus one, and takes
+  its heat along.
+- **The awake list** (`KsTileVaporComponent`, on the grid) holds the tiles that share. A tile holding vapor is added
+  while LINDA has it active and at the moment LINDA lets go of it, so vapor put into calm air doesn't freeze in place. It
+  leaves the list once it is even with its neighbours. A grid without vapor never gets the component.
+- **A pair shares once per cycle**: `TileAtmosphere.KsVaporCycle` is the cycle the tile last shared in.
+- **Fronts.** Less than `klovn.atmos.tile_vapor_minimum_moles` doesn't start a reagent on a tile without it, so clouds end
+  instead of thinning out over the station. Traces of that size can stay behind anywhere, except beside space.
+- **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
+  keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
+- **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind.
+  Switched on again, every tile holding vapor wakes.
+
+`ksaddvapor <reagent> <units>` puts vapor into the air of the tile you stand on. It refuses linked reagents, whose vapor
+has to be the gas.
+
 ## Puddles and ice: the tile's fluid
 
-Tile air holds only gas. Liquid on a tile is a puddle and solid is an ice sheet. Both exchange with the air through tile
+Tile air holds only gas and vapor. Liquid on a tile is a puddle and solid is an ice sheet. Both exchange with the air through tile
 effects and reactions, not through `KsFluidMixture`.
 
 | Guidebook | Mechanism | File |
@@ -509,6 +535,124 @@ layout on an uninitialised map and saved it, and is the reference for the settin
 - **A pump doesn't limit feed**: a net just holds more until the same flow passes. The fluid port's `rate` does.
 - **Crude chills itself as it flashes**, and wax will freeze in the feed line without a preheater.
 
+## Merging upstream
+
+Every file of upstream or another fork that Fluidmos edits. After a merge, go down the files it touched and check that each
+`KS14` marker is still there and still does what the table says. Then build, and run the `_KS14.Fluidmos`, `KsPumpHeatTests`,
+`KsTransferThermoTests` and `ExtinguishEnergyConservationTest` tests.
+
+**Test that notices** names the test class that failed when the line was taken out. With a *, the message names the file and
+the lost line too; the others only show the broken behaviour.
+
+- "by reading": the test covers it, but the line was never taken out to see.
+- "none": the line was taken out and nothing failed, or no test touches the code. A merge can drop it silently, so check it
+  by eye.
+- "none known", or a part of the second column that isn't mentioned: nobody has tried.
+
+To list the files again (the reagents aside), run this. A few classes elsewhere have an `InitialiseKlovn` of their own.
+
+```sh
+git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsRemoveAllGas|KsRemoveGasShare|KsGasAndVapor|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
+  -- 'Content.*' Resources/Prototypes ':!*_KS14/*' ':!*Klovn*' ':!*_KsModule*' ':!*.Ks.*' ':!Content.IntegrationTests/*'
+```
+
+Fires (`SparkPuddle` in `ExplosionSystem.Processing.cs`) and the heat that smoke and sprays trade with puddles
+(`SmokeSystem.cs`, `VaporSystem.cs`, `SpillIfPuddlePresentTileReaction.cs`) are features of their own, and not listed.
+
+Air and mixtures:
+
+| File | What ours does there | If it is lost | Test that notices | When upstream changes it, look for |
+| --- | --- | --- | --- | --- |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Processing.cs` | `ProcessActiveTiles` ends in `KsProcessTileVapor(ent)` | Vapor in tile air never spreads | `KsTileVaporTests`* | A new last line or an early return in `ProcessActiveTiles`; the call has to be reached whenever the stage finishes |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.LINDA.cs` | `RemoveActiveTile` calls `KsWakeTileVapor` | A cloud put into calm air freezes in place | `KsTileVaporTests`* | Another way for a tile to leave `ActiveTiles`; LINDA starting to share `Fluid` |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Monstermos.cs` | `FinalizeEq` moves air with `KsMoveTileAir` | A vapor table per packet of wind, and vapor on a sleeping tile stays asleep | `KsTileVaporTests`* | Other `Merge(x, y.Remove(n))` between tiles |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor | Opening a door copies its neighbours' vapor | `KsTileVaporTests`* | Upstream no longer giving the same packet to both sides: then remove our line |
+| `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`), `KsFluidMixtureTests` (the rest, by reading). Equality: none | Any new member that copies, scales, compares or empties `Moles` |
+| `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Gases.cs` | `Merge` and heat capacity count fluid; the pressure helpers count vapor and `FreeVolume`; `RemoveVolumeAtPressure` can leave liquid | Merging destroys fluid and its heat; transfers overshoot or stall in wet pipes | `KsFluidMixtureTests` (by reading), `KsFluidPressureTransferTests` (the helpers) | A new merge, heat capacity or pressure helper that reads `TotalMoles` and `Volume` |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` pays compression work | Split pipe nets lose fluid; valves dump it into tile air | `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release) | New arguments or early returns in these methods |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.API.cs` | `MergeContainingMixture`, `MergeTileMixture` call `ReleaseToTile` | Whatever merges a device's liquid through them asserts and loses it | none | New merge helpers that end in tile air |
+| `Content.Server/NodeContainer/NodeGroups/PipeNet.cs` | Pipe nets are `FluidCapable` | No pipe holds liquid | `KsFluidmosDeviceTests` (by reading) | A new place that assigns or makes `Air` |
+
+Devices:
+
+| File | What ours does there | If it is lost | Test that notices | When upstream changes it, look for |
+| --- | --- | --- | --- | --- |
+| `Content.Server/Atmos/EntitySystems/HeatExchangerSystem.cs` | Flow by `FreeVolume` and `KsRemoveGasShare`; `KsExchangePhases` | Radiators don't boil, condense or sweep liquid | `KsRadiatorFluidTests`. `FreeVolume`: none | The flow or radiation formula |
+| `Content.Server/Atmos/EntitySystems/GasTankSystem.cs` | A leak throttles and releases to the tile; breaths leave the liquid | A leaking tank drops its fluid; breaths take liquid | `KsInternalsVaporTests` (breaths). The leak: none | New ways to take air out of a tank |
+| `Content.Server/Atmos/EntitySystems/GasAnalyzerSystem.cs` | Sends the fluid list and solvent strength | The analyzer shows no liquid | none | `GasMixEntry` being built elsewhere |
+| `Content.Server/Atmos/Piping/EntitySystems/AtmosUnsafeUnanchorSystem.cs` | The buffer is `FluidCapable`, throttled and released to the tile | Unwrenching or breaking a wet pipe loses its fluid | `KsFluidmosDeviceTests` (the release) | The buffer's merge |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressurePumpSystem.cs` | `TransferMoles`, `FreeVolume`, pump work | Pure liquid doesn't pump, a wet outlet overfills, pumping makes no heat | `KsFluidmosMixerTests` (`FreeVolume`). Pump work: none | The moles formula |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasVolumePumpSystem.cs` | Pump work, `TransferMoles`, leaks to the tile | Pumping makes no heat; an overclocked pump's leak loses fluid | `KsPumpHeatTests`, `KsFluidmosCycleTests` (pump work). The leak: none | The leak branch |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPassiveGateSystem.cs` | Throttling, and liquid by the orifice law | Liquid rides with the gas | `KsTransferThermoTests` | How the transfer is worked out |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressureRegulatorSystem.cs` | Vapor counted, throttling, liquid by the orifice law | A net packed with liquid or vapor never relieves | `KsTransferThermoTests` (liquid), `KsFluidmosDeviceConservationTests` (vapor). Throttling: none known | Threshold logic |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasRecyclerSystem.cs` | Throttling | No cooling across it | none | The removal call |
+| `Content.Server/Atmos/Piping/Binary/Components/GasPassiveGateComponent.cs` | `KsLiquidConductance` | Doesn't compile | the build | Fields moving to shared |
+| `Content.Shared/Atmos/Piping/Binary/Components/GasPressureRegulatorComponent.cs` | `KsLiquidConductance` | Doesn't compile | the build | As above |
+| `Content.Server/Atmos/Piping/Trinary/Components/PressureControlledValveComponent.cs` | `KsLiquidConductance` | Doesn't compile | the build | As above |
+| `Content.Server/Atmos/Piping/Trinary/EntitySystems/PressureControlledValveSystem.cs` | Throttling, and liquid by the orifice law | Liquid doesn't cross, or rides with the gas | none | How the transfer is worked out |
+| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasFilterSystem.cs` | Pump work on both outlets | Filtering makes no heat | none | The two merges |
+| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs` | Gas and vapor moles, `KsRemoveGasShare`, `FreeVolume`, pump work | Wrong ratios with vapor, and a flooded outlet overfills | `KsFluidmosMixerTests`. Pump work: none known | The ratio formula |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs` | `FreeVolume`; releases to the tile; siphoning absorbs puddles; compression heat | Vents lose liquid; siphons leave puddles and overfill | `KsFluidmosMixerTests` (`FreeVolume`). The release and the siphoned puddle: none | The release and siphon branches |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentScrubberSystem.cs` | `Scrub` gives up by `TransferMoles`; draws in smoke; compression heat | Vapor without gas is thrown away; smoke stays | `KsTileVaporDeviceTests`* (`TransferMoles`). The rest: none | `Scrub` returning early after it removed air |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasPassiveVentSystem.cs` | `KsReleaseLiquid`, by the orifice law; releases to the tile; `KsRemoveAllGas` leaves the room its vapor | Liquid stays in or pours out; the room's vapor turns to smoke | `KsFluidmosDeviceTests` (the liquid), `KsTileVaporDeviceTests`* (`KsRemoveAllGas`) | The merge of pipe and room |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasOutletInjectorSystem.cs` | Releases to the tile; compression heat | The injector loses its fluid | `KsFluidmosDeviceTests` (the release). Heat: none | The merge |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasCondenserSystem.cs` | Takes gas only and gives back what it can't convert | It eats vapor and gas | `KsFluidmosDeviceConservationTests` (vapor). The gas put back: none known | The conversion |
+| `Content.Server/Atmos/Piping/Unary/EntitySystems/GasCanisterSystem.cs` | Both valves release to the tile; docking keeps fluid (`KsTakeFluidFor`, `KsReturnFluid`) | Canisters lose fluid | `KsFluidmosDeviceConservationTests` | The two valve branches, or `MixContainerWithPipeNet` |
+| `Content.Server/Atmos/Piping/Unary/Components/GasVentScrubberComponent.cs` | `KsScrubAerosols` | Doesn't compile | the build | Fields moving to shared |
+| `Content.Server/Atmos/Portable/PortableScrubberSystem.cs` | Draws in smoke, releases to the tile when broken | Smoke stays; a broken scrubber loses its fluid | none | `Scrub` and the destruction handler |
+| `Content.Server/Atmos/Portable/PortableScrubberComponent.cs` | `KsScrubAerosols` | Doesn't compile | the build | Fields moving to shared |
+| `Content.Server/PneumaticCannon/PneumaticCannonSystem.cs` | Releases to the tile | A shot loses the tank's fluid | none | The merge |
+| `Content.Server/Power/Generation/Teg/TegSystem.cs` | Gas and vapor moles, `FreeVolume`, `KsRemoveGasShare` | The TEG misreads wet loops | `KsFluidmosTegTests` | The flow formula |
+| `Content.Server/Power/Generator/GasPowerReceiverSystem.cs` | Merges only its own packet, through `MergeIntoAir` | It eats fluid | `KsFluidmosDeviceConservationTests` | The merge |
+| `Content.Server/Movement/Systems/JetpackSystem.cs` | Counts vapor, leaves liquid | A jetpack cuts out on vapor and burns its liquid | `KsFluidmosDeviceConservationTests` | The fuel check |
+| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/NuclearReactorSystem.cs` | `FluidCapable` coolant, counted by `TransferMoles`; spills in a meltdown | The reactor loses its coolant | `KsFluidmosDeviceConservationTests` (the spill) | New places that make `AirContents` |
+| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/ReactorPartSystem.cs` | `MergeIntoAir`, with or without tile air; `TransferMoles` | A melted part loses its coolant | `KsFluidmosDeviceConservationTests` (the merge) | As above |
+| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/TurbineSystem.cs` | `MergeIntoAir` | A ruined turbine loses its inlet | `KsFluidmosDeviceConservationTests` | The dump branch |
+
+Breathing, puddles, reagents and interface:
+
+| File | What ours does there | If it is lost | Test that notices | When upstream changes it, look for |
+| --- | --- | --- | --- | --- |
+| `Content.Server/Body/Systems/RespiratorSystem.cs` | Unlinked vapor goes to the lungs, and what they don't pass on to the blood | Breathed vapor vanishes | `KsInternalsVaporTests` | Inhaling moving to another event |
+| `Content.Shared/Body/Systems/LungSystem.cs` | `KsAddUnlinkedVaporAsReagents` | Vapor can't be judged toxic | `KsInternalsVaporTests` | `GasToReagent` changing |
+| `Content.Shared/Fluids/SharedPuddleSystem.Evaporation.cs` | Skips reagents that evaporate through Fluidmos | Those puddles dry a second time, out of nothing | `KsCondensationTests` (what condenses dries up) | The per-reagent loop |
+| `Content.Shared/Fluids/SharedPuddleSystem.cs` | `KsOnReagentsReloaded`, twice: which reagents have tile effects | Puddles never boil, evaporate or freeze | `KsSmallPuddleDryingTests`, but only if both calls go | The prototype reload handler |
+| `Content.Server/Fluids/EntitySystems/PuddleSystem.cs` | `InitialiseKlovn`: the puddle tile cache and tile effects | Spills and condensate find no puddle | `KsFluidmosDeviceTests`, `KsCondensationTests` and many more | `Initialize`; other ways to make a puddle |
+| `Content.Server/Chemistry/TileReactions/ExtinguishTileReaction.cs` | Water boils off with its latent heat, by kelvin | Extinguishing destroys heat | `ExtinguishEnergyConservationTest` | The heat formula |
+| `Content.Shared/Chemistry/Reagent/ReagentPrototype.cs` | `boilingPoint` and `meltingPoint` documented as kelvin | Someone enters Celsius | none | Upstream using the fields itself |
+| `Resources/Prototypes/Reagents/**.yml` | `boilingPoint` and `meltingPoint` in kelvin | Reagents boil or freeze at the wrong temperature | none | New reagents with either field: upstream writes Celsius |
+| `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
+| `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
+| `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
+| `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
+| `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
+| `Content.Client/Atmos/UI/GasVolumePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
+| `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml` | The containers for pipe reactions | Doesn't compile | the build | The card's sections |
+| `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml.cs` | Calls `KsGenerateFluidReactions` | Cards don't show pipe reactions | `KsFluidGuidebookTests` | The order the sections are filled in |
+| `Resources/Prototypes/Guidebook/engineering.yml` | Links the Fluidmos pages | The pages can't be reached | none | The Atmospherics entry's children |
+| `Resources/Prototypes/_StarLight/Entities/Objects/Tools/tools.yml` | The RPD builds the Fluidmos devices | They can't be built | none | The tool's recipe list |
+
+Our own code sits next to upstream's in these `partial` files, which never conflict but stop compiling when upstream renames
+what they use:
+
+- `Content.Client/Guidebook/Controls/GuideReagentEmbed.Klovn.FluidReactions.cs`
+- `Content.Client/Guidebook/Controls/GuideReagentReaction.Klovn.Fluid.cs`
+- `Content.Server/Atmos/Components/HeatExchangerComponent.Klovn.Fluidmos.cs`
+- `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Klovn.Fluidmos.cs`
+- `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Klovn.Vapor.cs`
+- `Content.Server/Atmos/EntitySystems/HeatExchangerSystem.Klovn.Fluidmos.cs`
+- `Content.Server/Atmos/Piping/Unary/EntitySystems/GasCanisterSystem.Klovn.Fluidmos.cs`
+- `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.AirHeatExchange.cs`
+- `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.Conduction.cs`
+- `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Klovn.Fluidmos.cs`
+- `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs`
+- `Content.Shared/Atmos/Prototypes/GasPrototype.Klovn.Thermo.cs`
+- `Content.Shared/Atmos/TileAtmosphere.Klovn.Vapor.cs`
+- `Content.Shared/Body/Systems/LungSystem.Klovn.Fluidmos.cs`
+- `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs`
+- `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Separation.cs`
+- `Content.Shared/Fluids/SharedPuddleSystem.Klovn.Fluidmos.cs`
+
 ## Testing
 
 Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
@@ -518,10 +662,11 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsPhaseMathTests`, `KsFluidMixtureTests` | The curve and the data type |
 | `KsFluidmosPhaseTests` | Boiling, condensing, freezing, flash, triple point, critical temperature |
 | `KsCondensationTests`, `KsPuddlePhaseTests`, `KsIceSheetTests` | The tile side |
+| `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
 | `KsFluidmosCycleTests` | Whole refrigeration loops: ammonia, N2O in space, a Linde nitrogen liquefier, the loop's energy balance |
-| `KsCanisterFillTests`, `KsFluidmosRpdTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |
+| `KsCanisterFillTests`, `Atmos/KsRpdPipeLayerTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |
 | `KsSupercriticalTests` | Supercritical extraction, drop-out, selectivity, the wall, the analyzer readouts, the guidebook calculator |
 | `KsFluidGuidebookTests` | Pipe reactions on reagent cards and the Oil Refining page |
 | `Atmos/KsAirHeatExchangeTests`, `Atmos/KsPumpHeatTests` | Heat with the air; pump recovery, load and APC safety |

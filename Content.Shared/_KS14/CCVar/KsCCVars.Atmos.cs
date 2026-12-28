@@ -167,4 +167,25 @@ public sealed partial class KsCCVars
     [CVarControl(AdminFlags.Fun)]
     public static readonly CVarDef<float> AtmosPipeCookOffSpillFraction =
         CVarDef.Create("klovn.atmos.pipe_cookoff_spill_fraction", 0.3f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Whether reagent vapor in tile air spreads between tiles by itself. A kill switch: off, it stays where it is or
+    ///         goes with the wind, and costs nothing.
+    /// </summary>
+    [CVarControl(AdminFlags.Server)]
+    public static readonly CVarDef<bool> AtmosTileVapor =
+        CVarDef.Create("klovn.atmos.tile_vapor", true, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Least vapor, in moles, that spreads onto a tile without any of its reagent, and least difference between two tiles
+    ///         that keeps them spreading. Higher makes clouds smaller and cheaper.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosTileVaporMinimumMoles =
+        CVarDef.Create("klovn.atmos.tile_vapor_minimum_moles", 0.001f, CVar.SERVERONLY);
+
+    /// <summary>
+    ///     Difference between two tiles' vapor, as a share of what both hold, under which they stop spreading.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosTileVaporSettledRatio =
+        CVarDef.Create("klovn.atmos.tile_vapor_settled_ratio", 0.01f, CVar.SERVERONLY);
 }
