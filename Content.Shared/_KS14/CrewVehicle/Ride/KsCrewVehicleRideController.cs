@@ -13,6 +13,7 @@ namespace Content.Shared._KS14.CrewVehicle.Ride;
 public sealed partial class KsCrewVehicleRideController : VirtualController
 {
     [Dependency] private KsCrewVehicleRideSystem _rideSystem = default!;
+    [Dependency] private KsCrewVehicleRideThrowSystem _rideThrowSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
     public override void UpdateBeforeSolve(bool prediction, float frameTime)
@@ -47,6 +48,8 @@ public sealed partial class KsCrewVehicleRideController : VirtualController
     {
         base.UpdateAfterSolve(prediction, frameTime);
 
-        _rideSystem.ProcessDeferred();
+        // Those thrown off are no longer riders by the time those who walked off are gone through.
+        _rideThrowSystem.ProcessThrows();
+        _rideSystem.ProcessWalkedOff();
     }
 }

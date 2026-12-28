@@ -264,8 +264,8 @@ Resolution order in `ResolveShove`:
 for as long as it lasts, through the stock `SharedJitteringSystem.DoJitter` (`StaggerJitterAmplitude` and
 `StaggerJitterFrequency` on `ComplexShove`; amplitude 0 shows nothing).
 
-`KnockIntoObstacle` and `KnockIntoWall` are public and take the popups to show, so anything that sends someone
-flying (a thrown grab victim, below) knocks them over the same way.
+`KnockIntoObstacle` and `KnockIntoWall` (`KsShoveObstacleSystem`) are public and take the popups to show, so anything
+that sends someone flying (a thrown grab victim, below) knocks them over the same way.
 
 `KsShovedEvent` reports the outcome afterwards. Shoves do **no stamina damage**: the stamina handler for
 `DisarmedEvent` in `SharedStaminaSystem` is commented out with a `KS14` marker.
@@ -416,7 +416,7 @@ is predicted, call it on the client too. A grabber's `KsGrabber.ThrowSlam` names
 `KsGrabSystem.ThrowBody` passes it on, so a thrower without a `KsGrabber` leaves the victim to land as any thrown
 thing does.
 
-The first `ThrowDoHitEvent` on someone marked calls `ComplexShoveSystem.KnockIntoObstacle` for an obstacle (a
+The first `ThrowDoHitEvent` on someone marked calls `KsShoveObstacleSystem.KnockIntoObstacle` for an obstacle (a
 person, a table) or `KnockIntoWall` for any static body. The marker goes on that hit, on `LandEvent` or on
 `StopThrowEvent`. Mobs don't collide with each other (`MobMask` lacks `MobLayer`), but a thrown entity gets the
 non-hard throwing fixture, which hits people's hard fixtures, so this works for people too. Being non-hard, that

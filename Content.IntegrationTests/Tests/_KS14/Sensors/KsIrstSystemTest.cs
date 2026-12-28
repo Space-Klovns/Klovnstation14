@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Shuttles.BUIStates;

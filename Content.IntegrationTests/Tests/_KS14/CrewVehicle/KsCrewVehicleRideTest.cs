@@ -16,6 +16,8 @@ using Content.Shared.Climbing.Systems;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Physics;
 using Content.Shared.Verbs;
@@ -739,6 +741,28 @@ public sealed class KsCrewVehicleRideTest : KsCrewVehicleDriveTestBase
         await Server.WaitAssertion(() =>
             Assert.That(SEntMan.System<KsCrewVehicleEntrySystem>().TryStartEnter(SEntity<KsCrewVehicleInteriorComponent>(hull), rider),
                 Is.True, "control: off the hull, at the doorway, it can get in"));
+    }
+
+    /// <summary>
+    ///     A rider can't pull the hull it stands on. Control: off it, beside it, it can.
+    /// </summary>
+    [Test]
+    public async Task RidersCantPullTheirHull()
+    {
+        var scene = await SpawnHullAsync(Vector2.Zero, _rideHull);
+        var hull = scene.Hull;
+        var rider = await MountedRiderAsync(hull, new Vector2(1.3f, 0f));
+
+        await Server.WaitAssertion(() =>
+        {
+            SEntMan.EnsureComponent<PullableComponent>(hull);
+            Assert.That(SEntMan.System<PullingSystem>().TryStartPull(rider, hull), Is.False, "a rider pulls the hull under it");
+            Assert.That(RideSystem.TryClimbDown(SEntity<KsCrewVehicleRiderComponent>(rider)), Is.True, "precondition: climbs down");
+        });
+        await RunTicks(2);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<PullingSystem>().TryStartPull(rider, hull), Is.True, "control: off the hull, it can pull it"));
     }
 
     /// <summary>
