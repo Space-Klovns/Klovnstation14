@@ -58,9 +58,9 @@ public sealed partial class KsConstantVelocityComponent : Component
 
     /// <summary>
     ///     The body type to restore when <see cref="LockPosition"/> is turned off or this component is removed. Null
-    ///         while nothing is locked.
+    ///         while nothing is locked. Saved, as the body type it was changed to is.
     /// </summary>
-    [ViewVariables]
+    [DataField]
     public BodyType? OriginalBodyType;
 
     /// <summary>
@@ -77,14 +77,16 @@ public sealed partial class KsConstantVelocityComponent : Component
     public bool AppliedCanCollide = true;
 
     /// <summary>
-    ///     Linear damping the body had before this component was added, restored when it is removed.
+    ///     Linear damping the body had before this component was added, restored when it is removed. Null until its map is
+    ///         initialised. Saved, as the zero it was changed to is.
     /// </summary>
-    [ViewVariables]
-    public float OriginalLinearDamping;
+    [DataField]
+    public float? OriginalLinearDamping;
 
     /// <summary>
-    ///     Angular damping the body had before this component was added, restored when it is removed.
+    ///     Angular damping the body had before this component was added, restored when it is removed. As
+    ///         <see cref="OriginalLinearDamping"/>.
     /// </summary>
-    [ViewVariables]
-    public float OriginalAngularDamping;
+    [DataField]
+    public float? OriginalAngularDamping;
 }

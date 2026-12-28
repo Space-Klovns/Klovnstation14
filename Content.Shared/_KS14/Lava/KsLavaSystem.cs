@@ -3,16 +3,15 @@ using Content.Shared.Chat;
 using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Damage.Systems;
-using Content.Shared.GameTicking;
 using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Stunnable;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Events;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Shared._KS14.Lava;
 
@@ -24,12 +23,15 @@ public sealed partial class KsLavaSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private IRobustRandom _robustRandom = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private SharedStunSystem _stunSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedChatSystem _chatSystem = default!;
     [Dependency] private KsItemBurningSystem _itemBurningSystem = default!;
+    [Dependency] private EntityQuery<KsLavaComponent> _lavaQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
     [Dependency] private EntityQuery<ItemComponent> _itemQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
@@ -39,20 +41,8 @@ public sealed partial class KsLavaSystem : EntitySystem
     /// </summary>
     public const string ItemFixtureId = "ksItemFixture";
 
-    /// <summary>
-    ///     List of occupied lava tiles on each grid or whatever.
-    /// </summary>
-    private readonly Dictionary<EntityUid, HashSet<Vector2i>> _lavaMap = [];
-
     // tbh if i really tryharded, this wouldnt be necessary either
     private static readonly Vector2i[] ValidDirections = [Vector2i.Up, Vector2i.UpLeft, Vector2i.UpRight, Vector2i.Left, Vector2i.Right, Vector2i.Down, Vector2i.DownLeft, Vector2i.DownRight];
-
-    public override void Initialize()
-    {
-        base.Initialize();
-
-        SubscribeLocalEvent<RoundRestartCleanupEvent>((_) => _lavaMap.Clear());
-    }
 
     public override void Update(float frameTime)
     {
@@ -134,53 +124,34 @@ public sealed partial class KsLavaSystem : EntitySystem
             _chatSystem.TryEmoteWithChat(args.Tripper, "Scream"); // yes i know
     }
 
-    [SubscribeLocalEvent]
-    private void OnEntParentChanged(Entity<KsLavaComponent> entity, ref EntParentChangedMessage args)
-    {
-        var transformComponent = args.Transform;
-        var newGridUid = transformComponent.GridUid;
-
-        if (entity.Comp.LocalGridUid is { } oldGridUid &&
-            newGridUid != oldGridUid &&
-            _lavaMap.TryGetValue(oldGridUid, out var oldLocalMap))
-        {
-            oldLocalMap.Remove(entity.Comp.LocalTile);
-
-            entity.Comp.LocalGridUid = null;
-            Dirty(entity);
-
-            if (oldLocalMap.Count == 0)
-                _lavaMap.Remove(oldGridUid);
-        }
-
-        if (_transformSystem.TryGetGridTilePosition((entity.Owner, transformComponent), out var tilePos))
-        {
-            var localMap = _lavaMap.GetOrNew(newGridUid!.Value);
-            if (!localMap.Add(tilePos))
-                return;
-
-            entity.Comp.LocalGridUid = newGridUid;
-            entity.Comp.LocalTile = tilePos;
-            Dirty(entity);
-        }
-    }
-
     /// <returns>True if the lava is surrounded on all sides by more lava, false otherwise (when the lava is an edge).</returns>
     public bool IsSurrounded(Entity<KsLavaComponent> entity)
     {
-        if (entity.Comp.LocalGridUid is not { } gridUid ||
-            !_lavaMap.TryGetValue(gridUid, out var localMap))
+        var transformComponent = Transform(entity.Owner);
+        if (transformComponent.GridUid is not { } gridUid ||
+            !_mapGridQuery.TryComp(gridUid, out var mapGridComponent) ||
+            !_transformSystem.TryGetGridTilePosition((entity.Owner, transformComponent), out var tile))
             return false;
 
         foreach (var direction in ValidDirections)
         {
-            if (localMap.Contains(entity.Comp.LocalTile + direction))
-                continue;
-
             // End early and return false, as this direction is empty
-            return false;
+            if (!HasLava((gridUid, mapGridComponent), tile + direction))
+                return false;
         }
 
         return true;
+    }
+
+    private bool HasLava(Entity<MapGridComponent> grid, Vector2i tile)
+    {
+        var anchoredEnumerator = _mapSystem.GetAnchoredEntitiesEnumerator(grid.Owner, grid.Comp, tile);
+        while (anchoredEnumerator.MoveNext(out var anchoredUid))
+        {
+            if (_lavaQuery.HasComp(anchoredUid.Value))
+                return true;
+        }
+
+        return false;
     }
 }

@@ -107,7 +107,7 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
 
             DirtyUI(uid, mixer);
             UpdateAppearance(uid, mixer);
-            _userInterfaceSystem.CloseUi(uid, GasFilterUiKey.Key);
+            _userInterfaceSystem.CloseUi(uid, MolarMixerUiKey.Key);
         }
 
         [SubscribeLocalEvent]

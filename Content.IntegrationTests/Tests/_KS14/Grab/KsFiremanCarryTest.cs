@@ -1,10 +1,12 @@
 #nullable enable
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Gravity;
 using Content.Shared._KS14.Carrying;
 using Content.Shared._KS14.Grab;
+using Content.Shared._KS14.Throwing;
 using Content.Shared._Trauma.Hands;
 using Content.Shared.Alert;
 using Content.Shared.Buckle;
@@ -46,6 +48,7 @@ public sealed class KsFiremanCarryTest : GameTest
     public override PoolSettings PoolSettings => new() { Dirty = true };
 
     private static readonly EntProtoId Bed = "Bed";
+    private static readonly EntProtoId Crate = "CrateGeneric";
 
     private async Task<(EntityUid Carrier, EntityUid Victim)> SetUp(bool grab, bool prone, bool pull = true)
     {
@@ -164,6 +167,48 @@ public sealed class KsFiremanCarryTest : GameTest
             Assert.That(hands.EnumerateHeld(carrierUid).Count(held =>
                 SEntMan.TryGetComponent<VirtualItemComponent>(held, out var virtualItem) && virtualItem.BlockingEntity == victimUid),
                 Is.EqualTo(handsNeeded), "The carry must take the hands it needs.");
+        });
+    }
+
+    /// <summary>
+    ///     Someone lifted while dragging something along lets go of it: they can't drag anything from up there.
+    /// </summary>
+    [Test]
+    public async Task LiftedLetsGoOfWhatTheyWerePulling()
+    {
+        var (carrierUid, victimUid) = await SetUp(grab: false, prone: true, pull: false);
+
+        await Server.WaitAssertion(() =>
+        {
+            var crateUid = SEntMan.SpawnAttachedTo(Crate, new EntityCoordinates(SEntMan.GetComponent<TransformComponent>(victimUid).ParentUid, 2.5f, 0.5f));
+            SEntMan.System<PullingSystem>().TryStartPull(victimUid, crateUid);
+            Assert.That(SEntMan.GetComponent<PullerComponent>(victimUid).Pulling, Is.EqualTo(crateUid), "precondition: they pull a crate");
+        });
+
+        await Lift(carrierUid, victimUid);
+
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.GetComponent<PullerComponent>(victimUid).Pulling, Is.Null, "someone on a back must not still be pulling"));
+    }
+
+    /// <summary>
+    ///     A blast takes someone off the back they're on and sends them flying.
+    /// </summary>
+    [Test]
+    public async Task MobThrowTakesThemOffTheBack()
+    {
+        var (carrierUid, victimUid) = await SetUp(grab: false, prone: true, pull: false);
+        await Lift(carrierUid, victimUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var force = SEntMan.GetComponent<KsThrowableMobComponent>(victimUid).MinThrowForce * 2f;
+            Assert.That(SEntMan.System<KsMobThrowSystem>().TryThrowMob(victimUid, Vector2.UnitX, force, out _), "the mob must be thrown");
+            Assert.That(IsCarried(carrierUid, victimUid), Is.False, "someone thrown must not stay on the back");
+
+            var physicsComponent = SEntMan.GetComponent<PhysicsComponent>(victimUid);
+            Assert.That(physicsComponent.CanCollide, "and collide again");
+            Assert.That(physicsComponent.LinearVelocity.X, Is.GreaterThan(0f), "and fly");
         });
     }
 
