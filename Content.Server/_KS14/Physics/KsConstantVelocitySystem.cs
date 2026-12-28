@@ -26,8 +26,11 @@ public sealed partial class KsConstantVelocitySystem : VirtualController
         base.Initialize();
     }
 
+    /// <summary>
+    ///     On map init, not startup: a saved map that has run already comes back with zero damping, and its originals.
+    /// </summary>
     [SubscribeLocalEvent]
-    private void OnStartup(Entity<KsConstantVelocityComponent> entity, ref ComponentStartup args)
+    private void OnMapInit(Entity<KsConstantVelocityComponent> entity, ref MapInitEvent args)
     {
         if (!TryComp<PhysicsComponent>(entity, out var physicsComponent))
             return;
@@ -44,8 +47,11 @@ public sealed partial class KsConstantVelocitySystem : VirtualController
             return;
 
         RestoreBodyType((entity.Owner, entity.Comp, physicsComponent));
-        PhysicsSystem.SetLinearDamping(entity, physicsComponent, entity.Comp.OriginalLinearDamping);
-        PhysicsSystem.SetAngularDamping(entity, physicsComponent, entity.Comp.OriginalAngularDamping);
+        if (entity.Comp.OriginalLinearDamping is { } originalLinearDamping)
+            PhysicsSystem.SetLinearDamping(entity, physicsComponent, originalLinearDamping);
+
+        if (entity.Comp.OriginalAngularDamping is { } originalAngularDamping)
+            PhysicsSystem.SetAngularDamping(entity, physicsComponent, originalAngularDamping);
 
         // Contacts that were filtered out while collision was off have to be found again.
         if (!entity.Comp.AppliedCanCollide)
