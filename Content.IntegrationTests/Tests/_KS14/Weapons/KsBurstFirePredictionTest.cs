@@ -8,6 +8,7 @@ using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -175,7 +176,9 @@ public sealed class KsBurstFirePredictionTest : InteractionTest
     }
 
     [Test]
-    public async Task ADroppedGunDoesNotFinishItsBurst()
+    [TestCase(false)]
+    [TestCase(true, Description = "Into something on the shooter, such as a pocket, so it stays with them")]
+    public async Task AGunLetGoOfDoesNotFinishItsBurst(bool putAway)
     {
         var gunUid = SEntMan.GetEntity(await PlaceInHands(TestBurstGun));
         await SetCombatMode(true);
@@ -190,8 +193,14 @@ public sealed class KsBurstFirePredictionTest : InteractionTest
         });
 
         var ammoLeft = SGun.GetAmmoCount(gunUid);
-        await Server.WaitAssertion(() => Assert.That(HandSys.TryDrop(SPlayer, gunUid), Is.True));
+        await Server.WaitAssertion(() =>
+        {
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(putAway
+                ? containerSystem.Insert(gunUid, containerSystem.EnsureContainer<Container>(SPlayer, "ks_test_pocket"))
+                : HandSys.TryDrop(SPlayer, gunUid), Is.True);
+        });
         await RunSeconds(2f);
-        Assert.That(SGun.GetAmmoCount(gunUid), Is.EqualTo(ammoLeft), "the gun went on firing from the floor");
+        Assert.That(SGun.GetAmmoCount(gunUid), Is.EqualTo(ammoLeft), "the gun went on firing by itself");
     }
 }

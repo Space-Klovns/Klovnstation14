@@ -64,6 +64,13 @@ public sealed partial class KsDamageRampSystem : EntitySystem
     }
 
     [SubscribeLocalEvent]
+    private void OnProjectileShotBegins(Entity<KsDamageRampShotComponent> entity, ref KsProjectileShotBeginsEvent args)
+    {
+        // Whoever fires it now may have no such perk.
+        RemComp(entity.Owner, entity.Comp);
+    }
+
+    [SubscribeLocalEvent]
     private void OnFired(Entity<KsDamageRampAbilityComponent> entity, ref KsShooterFiredGunEvent args)
     {
         var multiplier = GetMultiplier(entity.Comp);

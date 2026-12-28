@@ -12,18 +12,13 @@ public sealed partial class KsShotDamageSystem : EntitySystem
     [Dependency] private EntityQuery<KsShotDamageComponent> _shotDamageQuery = default!;
     [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
 
-    /// <summary>
-    ///     Takes off whatever an earlier shot of this projectile changed about its damage.
-    /// </summary>
-    public void BeginShot(EntityUid projectileUid)
+    [SubscribeLocalEvent]
+    private void OnProjectileShotBegins(Entity<KsShotDamageComponent> entity, ref KsProjectileShotBeginsEvent args)
     {
-        if (!_shotDamageQuery.TryComp(projectileUid, out var shotDamageComponent))
-            return;
+        if (_projectileQuery.TryComp(entity.Owner, out var projectileComponent))
+            projectileComponent.Damage = entity.Comp.UnmodifiedDamage;
 
-        if (_projectileQuery.TryComp(projectileUid, out var projectileComponent))
-            projectileComponent.Damage = shotDamageComponent.UnmodifiedDamage;
-
-        RemComp(projectileUid, shotDamageComponent);
+        RemComp(entity.Owner, entity.Comp);
     }
 
     /// <summary>

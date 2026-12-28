@@ -640,6 +640,25 @@ public sealed class KsPerkDamageTest : GameTest
         Assert.That(TotalDamage(targetUid), Is.EqualTo(damage * (1f + bonus.MaxBonus)), "a point-blank hit should get the whole bonus");
     }
 
+    /// <summary>
+    ///     An arrow fired by someone without the perk gets nothing from whoever fired it before.
+    /// </summary>
+    [Test]
+    public async Task ARefiredArrowForgetsWhoFiredItBefore()
+    {
+        var scene = await SetUp(_closePerk, _bow);
+        var server = Pair.Server;
+        EntityUid arrowUid = default;
+        await server.WaitPost(() => arrowUid = server.EntMan.SpawnAtPosition(_arrow, new EntityCoordinates(scene.Map.Grid, 0.5f, 0.5f)));
+
+        await FireArrow(scene, arrowUid);
+        Assert.That(server.EntMan.HasComponent<KsPerkShotOriginComponent>(arrowUid), Is.True, "precondition: the perk marks its shots");
+
+        await server.WaitPost(() => server.EntMan.RemoveComponent<KsCloseRangeBonusAbilityComponent>(scene.ShooterUid));
+        await FireArrow(scene, arrowUid);
+        Assert.That(server.EntMan.HasComponent<KsPerkShotOriginComponent>(arrowUid), Is.False);
+    }
+
     private FixedPoint2 ArrowDamage()
     {
         Pair.Server.ProtoMan.Index(_arrow).TryGetComponent<ProjectileComponent>(out var projectile, Pair.Server.EntMan.ComponentFactory);

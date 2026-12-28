@@ -30,6 +30,7 @@ public sealed class KsGunExecutionTest : InteractionTest
 
     private const string Crusher = "KsGunExecutionTestCrusher";
 
+    private const string ForcedLaser = "KsGunExecutionTestForcedLaser";
     private const string CaselessGun = "KsGunExecutionTestCaselessGun";
     private const string CaselessCartridge = "KsGunExecutionTestCaselessCartridge";
 
@@ -54,6 +55,20 @@ public sealed class KsGunExecutionTest : InteractionTest
   - type: Gun
     gunExecutionTime: 1
   - type: GunExecutionWhitelist
+  - type: UnrestrictedExecution
+  - type: Battery
+    maxCharge: 500
+    startingCharge: 500
+  - type: BatteryAmmoProvider
+    proto: {Ray}
+    fireCost: 100
+
+- type: entity
+  parent: BaseItem
+  id: {ForcedLaser}
+  components:
+  - type: Gun
+    gunExecutionTime: 1
   - type: UnrestrictedExecution
   - type: Battery
     maxCharge: 500
@@ -125,6 +140,22 @@ public sealed class KsGunExecutionTest : InteractionTest
             Assert.That(SEntMan.System<MobStateSystem>().IsDead(victimUid), Is.True, "the victim survived");
             Assert.That(SGun.GetAmmoCount(weaponUid), Is.EqualTo(Shots - 1), "it should cost one shot");
             Assert.That(SEntMan.Count<HitscanAmmoComponent>(), Is.Zero, "the shot was left in the world");
+        });
+    }
+
+    /// <summary>
+    ///     A gun that offers no execution of its own can still be made to carry one out.
+    /// </summary>
+    [Test]
+    public async Task AGunMadeToExecuteFires()
+    {
+        var (weaponUid, victimUid) = await StartExecution(ForcedLaser);
+        await AwaitDoAfters();
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.System<MobStateSystem>().IsDead(victimUid), Is.True, "the victim survived");
+            Assert.That(SGun.GetAmmoCount(weaponUid), Is.EqualTo(Shots - 1), "it should cost one shot");
         });
     }
 

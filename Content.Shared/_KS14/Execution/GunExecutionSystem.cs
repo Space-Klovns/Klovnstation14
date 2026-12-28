@@ -148,8 +148,8 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
             || args.Cancelled
             || args.Used == null
             || args.Target == null
-            // Something that also shoots (a crusher) can be executing by hand.
-            || !HasComp<GunExecutionWhitelistComponent>(uid))
+            // Something that also shoots (a crusher) is executing by hand. Any other gun may be made to execute.
+            || HasComp<ExecutionComponent>(uid) && !HasComp<GunExecutionWhitelistComponent>(uid))
             return;
 
         var attacker = args.User;
