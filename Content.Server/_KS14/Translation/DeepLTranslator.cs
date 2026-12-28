@@ -153,8 +153,11 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
             catch (NotFoundException) when (options.GlossaryId != null)
             {
                 // Deleted under us, as another server on the same account does when it starts: go on without it.
-                key.GlossaryId = null;
-                attempt--; // the same key again, once: it has no glossary now
+                // Unless a rebuild has put a new one in its place meanwhile.
+                if (key.GlossaryId == options.GlossaryId)
+                    key.GlossaryId = null;
+
+                attempt--; // the same key again: it has another glossary now, or none
             }
             catch (DeepLException)
             {

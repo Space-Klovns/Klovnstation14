@@ -13,7 +13,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Client._KS14.Integrity;
 
 /// <summary>
-///     What an unmodified client looks like. Every value is pinned by <c>KsIntegrityExchangeTest</c> (a pooled client)
+///     What an unmodified client looks like. Every value but <see cref="StackRoots"/> is pinned by <c>KsIntegrityExchangeTest</c> (a pooled client)
 ///         or <c>KsIntegrityProbeTest</c> (the engine's files on disk), which fail first when an engine bump changes one.
 ///         Run both after every RobustToolbox bump.
 /// </summary>

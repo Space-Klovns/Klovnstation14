@@ -405,7 +405,7 @@ public sealed partial class TacticalPositionOperator : HTNOperator, IHtnConditio
         ///         shooting it.
         /// </summary>
         public float Crossfire;
-        public Vector2 CrossfireTargetPosition;
+        public MapCoordinates CrossfireTargetCoordinates;
         public readonly List<Vector2> CrossfireDirections = new();
         public readonly HashSet<EntityUid> CrossfireSquadmates = new();
     }

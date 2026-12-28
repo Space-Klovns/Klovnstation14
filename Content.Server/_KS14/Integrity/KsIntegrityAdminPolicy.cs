@@ -113,7 +113,8 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
     }
 
     /// <summary>
-    ///     Alerts are held for up to a second, and until the admin rank is known. Whoever leaves meanwhile is still told of.
+    ///     Alerts are held for up to a second, and until the admin rank is known. Whoever leaves meanwhile is still told of, or
+    ///         logged if it was not known yet whether to.
     /// </summary>
     private void AnnounceBeforeLeaving(ICommonSession session, PlayerRecord record)
     {
@@ -130,7 +131,7 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
             return;
         }
 
-        _sawmill.Info("{User} ({UserId}) left before admins could be told of: {Evidence}",
+        _sawmill.Warning("{User} ({UserId}) left before admins could be told of: {Evidence}",
             session.Name,
             session.UserId,
             string.Join(", ", record.PendingEvidence));
