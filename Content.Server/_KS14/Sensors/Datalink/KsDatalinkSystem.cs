@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Power.EntitySystems;
 using Robust.Shared.Map;
@@ -8,7 +9,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Utility;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Datalink;
 
 /// <summary>
 ///     The network between grids: each tick, what every transmitter sends and which receivers hear it. The machines

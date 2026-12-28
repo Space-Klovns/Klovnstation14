@@ -3,7 +3,7 @@ using System.Numerics;
 using Content.Shared._KS14.Sensors;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     Ages what each grid knows: lets live tracks decay to memories, forgets sources too old to matter, and hides

@@ -7,7 +7,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Shared line-of-sight and coverage machinery for occlusion-aware sensors (visual

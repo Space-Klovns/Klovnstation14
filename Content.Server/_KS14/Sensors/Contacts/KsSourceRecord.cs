@@ -3,7 +3,7 @@ using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     What one origin sensor knows about a contact. Immutable once created (clone-with

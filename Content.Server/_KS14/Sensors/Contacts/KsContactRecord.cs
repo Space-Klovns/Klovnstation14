@@ -4,7 +4,7 @@ using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>Server-side record of one known contact; positional data always holds the freshest knowledge across all sources.</summary>
 public sealed class KsContactRecord

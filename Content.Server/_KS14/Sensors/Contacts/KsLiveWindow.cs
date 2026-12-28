@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     How recently something must have been seen to count as tracked now, rather than remembered. Relayed knowledge

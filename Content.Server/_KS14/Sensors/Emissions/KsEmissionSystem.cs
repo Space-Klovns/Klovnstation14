@@ -1,11 +1,13 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Power.EntitySystems;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Emissions;
 
 /// <summary>
 ///     The active emitters, radars and jammers: their switches, which of them emit this tick, and which radars are jammed

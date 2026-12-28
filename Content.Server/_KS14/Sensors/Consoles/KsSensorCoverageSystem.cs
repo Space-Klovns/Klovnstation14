@@ -1,9 +1,11 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Datalink;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Consoles;
 
 /// <summary>
 ///     What a grid's consoles draw of the area covered: the fans of its own sensors, the slices of its jammers, and those

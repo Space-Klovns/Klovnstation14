@@ -2,7 +2,7 @@ using System.Numerics;
 using Content.Shared._KS14.Sensors;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     Everything a grid knows through the sensor framework: its own sensors plus

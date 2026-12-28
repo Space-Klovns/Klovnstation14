@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     Which of a record's sources are kept. Ancient ones aren't, except the freshest, for attribution,

@@ -4,7 +4,7 @@ using Content.Shared.Shuttles.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Answers sensor sweeps and coverage requests for <see cref="KsVisualSearchComponent"/>.

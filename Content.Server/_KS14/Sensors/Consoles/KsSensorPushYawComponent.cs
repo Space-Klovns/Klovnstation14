@@ -1,4 +1,4 @@
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Consoles;
 
 /// <summary>
 ///     On a grid whose consoles have been sent coverage fans: its world yaw as of then, so the tick can force a push when

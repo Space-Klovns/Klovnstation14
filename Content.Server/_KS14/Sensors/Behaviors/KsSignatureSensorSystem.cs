@@ -3,7 +3,7 @@ using Content.Shared._KS14.Sensors;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     How well a sensor picks up a grid by the strength of its signature ("Model B"): one below the floor is never

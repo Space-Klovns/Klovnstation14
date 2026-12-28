@@ -4,7 +4,7 @@ using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Emissions;
 
 /// <summary>One active radar emission this tick: an emitting, operational radar.</summary>
 /// <param name="ConeReach">ConeRangeFactor * MaxRange: how far the cone (and thus ELINT audibility) reaches.</param>

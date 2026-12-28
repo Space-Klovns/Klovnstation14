@@ -1,12 +1,15 @@
 using Content.Server.Shuttles.Components;
 using Content.Server.Shuttles.Systems;
+using Content.Server._KS14.Sensors.Behaviors;
+using Content.Server._KS14.Sensors.Contacts;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Power;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
 using Robust.Server.GameObjects;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Consoles;
 
 /// <summary>
 ///     The consoles that show a grid's sensor picture: the buttons on them, when they are sent a new one, and what

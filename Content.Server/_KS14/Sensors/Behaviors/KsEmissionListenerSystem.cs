@@ -1,11 +1,12 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Shared shape of the passive emission listeners (ELINT, RWR): sensors that

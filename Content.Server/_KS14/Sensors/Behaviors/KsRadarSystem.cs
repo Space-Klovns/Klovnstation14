@@ -1,7 +1,8 @@
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Robust.Shared.Map;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Answers sensor sweeps and coverage requests for <see cref="KsRadarComponent"/>.

@@ -1,8 +1,10 @@
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.Prototypes;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Answers sensor sweeps for <see cref="KsElintComponent"/>. ELINT is a passive

@@ -8,7 +8,7 @@ using Robust.Server.GameObjects;
 using Robust.Shared.Configuration;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Datalink;
 
 /// <summary>
 ///     Machine plumbing for datalink transmitters and receivers: BUI wiring,

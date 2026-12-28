@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
@@ -7,7 +9,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Contacts;
 
 /// <summary>
 ///     Turns what a grid knows into what its consoles may show. The pool holds the truth, so this is where whatever the

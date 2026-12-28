@@ -1,4 +1,6 @@
 using System.Numerics;
+using Content.Server._KS14.Sensors.Consoles;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Shuttles.BUIStates;

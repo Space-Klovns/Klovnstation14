@@ -1,6 +1,6 @@
 using Content.Shared._KS14.Sensors;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Behaviors;
 
 /// <summary>
 ///     Answers sensor sweeps for <see cref="KsRwrComponent"/>. The RWR is the
