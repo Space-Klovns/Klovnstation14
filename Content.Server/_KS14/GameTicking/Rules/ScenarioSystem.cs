@@ -320,7 +320,8 @@ public sealed partial class ScenarioSystem : GameRuleSystem<ScenarioRuleComponen
         var query = EntityQuery<ScenarioFactionMemberComponent, MobStateComponent>();
         foreach (var (memberComponent, mobStateComponent) in query)
         {
-            if (mobStateComponent.CurrentState == MobState.Dead)
+            // One being deleted, or leaving its side, is still found by the query.
+            if (mobStateComponent.CurrentState == MobState.Dead || memberComponent.LifeStage > ComponentLifeStage.Running)
                 continue;
 
             livingMembers++;
