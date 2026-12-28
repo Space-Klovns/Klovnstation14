@@ -532,6 +532,41 @@ public sealed class KsFieldCommanderRuleTest : GameTest
     /// <summary>
     ///     The round end summary says how far the defence got.
     /// </summary>
+    /// <summary>
+    ///     Endless mode started by hand while the vote on it runs settles it: the vote then failing ends nothing.
+    /// </summary>
+    [Test]
+    public async Task EndlessStartedDuringItsVoteOutlivesTheVoteFailing()
+    {
+        var server = Pair.Server;
+        var (_, _, outsideDefender, _) = await SetUpOutpost();
+        EntityUid commanderUid = default;
+        ScenarioRuleComponent? scenarioComponent = null;
+
+        await server.WaitPost(() =>
+        {
+            (var scenarioUid, commanderUid) = KsFieldCommanderTestHelpers.StartRules(server, _uplinkVoteRule);
+            scenarioComponent = server.EntMan.GetComponent<ScenarioRuleComponent>(scenarioUid);
+        });
+        await Pair.RunTicksSync(5);
+        await server.WaitPost(() => server.System<TriggerSystem>().Trigger(
+            server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid).UplinkUid!.Value, outsideDefender, key: "win"));
+        await Pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var commanderComponent = server.EntMan.GetComponent<KsFieldCommanderRuleComponent>(commanderUid);
+            Assert.That(commanderComponent.EndlessVoteRunning, Is.True, "precondition: the vote runs");
+            server.System<KsFieldCommanderRuleSystem>().StartEndless((commanderUid, commanderComponent));
+
+            foreach (var vote in server.ResolveDependency<Content.Server.Voting.Managers.IVoteManager>().ActiveVotes.ToList())
+                vote.Cancel();
+
+            Assert.That(scenarioComponent!.PendingObjectiveFactions, Does.Contain(Syndicate), "the vote must not let go of the round endless mode holds open");
+            Assert.That(scenarioComponent.WinType, Is.Not.EqualTo(ScenarioWinType.Objective), "nor end it");
+        });
+    }
+
     [Test]
     public async Task RoundEndTextGivesTheWave()
     {
