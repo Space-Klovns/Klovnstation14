@@ -4286,3 +4286,77 @@ Entries:
       message: The thumbs-up of someone sinking in lava is shown in your own language.
   id: 354
   time: '2026-12-28T13:21:11.0000000+00:00'
+- author: FrauzJ
+  changes:
+    - type: Add
+      message: >-
+        Crowbars, jaws of life and the fire axe pry unpowered doors and floor
+        tiles instantly. Screwdrivers and power drills work instantly.
+    - type: Add
+      message: >-
+        Hold a door open with a crowbar or jaws of life using the "Hold open"
+        verb.
+    - type: Add
+      message: >-
+        Long tool uses, like prying a powered airlock, now play a sound as they
+        start.
+    - type: Add
+      message: >-
+        Engineering and syndicate hardsuit helmets protect against flashes and
+        welding.
+    - type: Tweak
+      message: >-
+        The wire panel now looks and works like the classic panel: click wires
+        to cut or mend, click contacts to pulse, with animated cuts and status
+        lights.
+    - type: Tweak
+      message: >-
+        Extinguishers take off fire by how much lands on you instead of putting
+        you out at once. Wading into water still puts you out. Burning heats you
+        much more slowly.
+    - type: Tweak
+      message: Mobs on fire use new fire sprites.
+    - type: Fix
+      message: Chemical fires no longer flicker.
+    - type: Fix
+      message: Explosions no longer fling loose items across the room at absurd speed.
+    - type: Tweak
+      message: The syndicate minibomb gibs whoever is right on top of it.
+    - type: Add
+      message: >-
+        Added the surplus frag grenade to the uplink, a cheap frag with a tiny
+        blast.
+    - type: Tweak
+      message: Fireman-carried people are drawn over the carrier's shoulders.
+    - type: Add
+      message: >-
+        Picking items up now has a smoother animation, and bags squish when
+        used. The squish can be turned down or off in the options.
+    - type: Add
+      message: The head of security's locker has a telescopic shield.
+    - type: Tweak
+      message: >-
+        Body temperature now changes much more slowly, and the temperatures that
+        hurt you have changed.
+    - type: Tweak
+      message: Clothing temperature protection has been reworked.
+    - type: Tweak
+      message: >-
+        Cryoxadone, Aloxadone and the other cryo medicines work below freezing,
+        and some warm the patient, so keep the cryo pod cold.
+    - type: Tweak
+      message: Aloxadone heals burns faster.
+    - type: Add
+      message: Ice crust turns into water when heat destroys it.
+    - type: Fix
+      message: Leporazine warms cold people properly.
+    - type: Fix
+      message: Dead people can be ejected from the cryo pod.
+    - type: Fix
+      message: Windows can be resized without sliding around.
+    - type: Add
+      message: >-
+        Added the AR2 pulse rifle to the traitor uplink, with rechargeable pulse
+        mags sold separately.
+  id: 355
+  time: '2026-12-28T15:57:26.0000000+00:00'
