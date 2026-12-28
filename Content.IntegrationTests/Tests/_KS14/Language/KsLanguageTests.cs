@@ -561,6 +561,52 @@ public sealed class KsLanguageTests : GameTest
         });
     }
 
+    /// <summary>
+    ///     What a player types is text, whatever the jammer leaves of it.
+    /// </summary>
+    [Test]
+    public async Task AGarbledMessageStaysText()
+    {
+        const string message = "[[ ] \\ [/color] [bold";
+        const string scrambled = "[honk \\";
+        var map = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var jammer = SEntMan.SpawnEntity(null, map.GridCoords);
+            var jam = SEntMan.AddComponent<RadioJammerComponent>(jammer);
+            jam.OnlyGarbleReceivedMessages = true;
+            jam.GarbleStrength = 0f; // every character survives
+            jam.SelectedPowerLevel = 0;
+            jam.Settings = new[]
+            {
+                new RadioJammerComponent.RadioJamSetting { Wattage = 1f, Range = 10f, Message = "x", Name = "x" },
+            };
+            SEntMan.AddComponent<ActiveRadioJammerComponent>(jammer);
+
+            var receiver = SEntMan.SpawnEntity(null, map.GridCoords);
+            var chatMsg = new MsgChatMessage
+            {
+                Message = new ChatMessage(ChatChannel.Radio, message, "wrapped", NetEntity.Invalid, null),
+            };
+            var attemptEv = new RadioReceiveAttemptEvent(SProtoMan.Index(CommonChannel), receiver, receiver, chatMsg, scrambled);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref attemptEv);
+
+            AssertShows(attemptEv.NewChatMessage, message);
+            AssertShows(attemptEv.KsNewObfuscatedChatMessage, scrambled);
+        });
+
+        return;
+
+        static void AssertShows(MsgChatMessage? chatMessage, string text)
+        {
+            Assert.That(chatMessage, Is.Not.Null, "a garble jammer must substitute the broadcast");
+            Assert.That(FormattedMessage.TryFromMarkup(chatMessage!.Message.WrappedMessage, out var line), Is.True,
+                "the garbled text must not be read as markup");
+            Assert.That(line!.ToString(), Does.Contain(text), "the listener must see the characters as they were sent");
+        }
+    }
+
     [Test]
     public async Task LanguageTraitSpecialsCompose()
     {
