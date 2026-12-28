@@ -262,7 +262,11 @@
   - type: RequiresOrganToSee
     category: Eyes
   - type: DismembermentByDamage
-    accumulatedDamageThreshold: 180
+    accumulatedDamageThreshold: 300 # over what kills, so nobody loses a limb just by being shot dead
+    accumulatedWeakening:
+      start: 450
+      end: 900
+      minimumMultiplier: 0.15
     deltaDamageThreshold: 10.5
     damageTypes:
     - Piercing

@@ -70,6 +70,8 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
             args.Verbs.Add(new UtilityVerb
             {
                 Category = VerbCategory.KsDismember,
+                KsCategoryIconEntity = GetNetEntity(entity.Owner),
+                TextStyleClass = Verb.DefaultTextStyleClass,
                 Text = Loc.GetString("ks-dismember-verb-text", ("part", Loc.GetString(part.Name, ("case", "nominative")))),
                 Message = Loc.GetString(allowed ? "ks-dismember-verb-message" : "ks-dismember-verb-message-incapacitated"),
                 Disabled = !allowed,

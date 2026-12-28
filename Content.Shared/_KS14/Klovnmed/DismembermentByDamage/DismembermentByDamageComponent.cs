@@ -26,7 +26,7 @@ public sealed partial class DismembermentByDamageComponent : Component
 
     /// <summary>
     ///     Accumulated damage threshold for something to ever happen, on a body that isn't
-    ///         <see cref="WeakeningStart">weakened</see>.
+    ///         <see cref="AccumulatedWeakening">weakened</see>.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
@@ -45,25 +45,18 @@ public sealed partial class DismembermentByDamageComponent : Component
     public HashSet<ProtoId<DamageTypePrototype>> WeakeningDamageTypes = new() { "Blunt", "Slash", "Piercing", "Heat" };
 
     /// <summary>
-    ///     How much weakening damage the body takes before dismemberment thresholds start to fall.
+    ///     How any threshold of this body falls with its damage, other than <see cref="AccumulatedDamageThreshold"/>.
     /// </summary>
+    /// <seealso cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>
     [DataField]
-    [ViewVariables(VVAccess.ReadWrite)]
-    public float WeakeningStart = 200f;
+    public KsDismembermentWeakening Weakening = new();
 
     /// <summary>
-    ///     The weakening damage at which thresholds reach <see cref="MinimumThresholdMultiplier"/>, and fall no further.
+    ///     How <see cref="AccumulatedDamageThreshold"/> falls with the body's damage. Apart from the others, as losing a
+    ///         limb to ordinary hits should take far more than losing one that is being hacked at.
     /// </summary>
     [DataField]
-    [ViewVariables(VVAccess.ReadWrite)]
-    public float WeakeningEnd = 400f;
-
-    /// <summary>
-    ///     What a fully weakened body's dismemberment thresholds are multiplied by.
-    /// </summary>
-    [DataField]
-    [ViewVariables(VVAccess.ReadWrite)]
-    public float MinimumThresholdMultiplier = 0.25f;
+    public KsDismembermentWeakening AccumulatedWeakening = new();
 
     public float LastAccumulatedDamage = 0f;
 

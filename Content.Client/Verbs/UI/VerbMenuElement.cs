@@ -42,6 +42,7 @@ namespace Content.Client.Verbs.UI
             };
             Disabled = verb.Disabled;
             Verb = verb;
+            KsShowDisabled(); // KS14
 
             Label.SetOnlyStyleClass(verb.TextStyleClass);
 

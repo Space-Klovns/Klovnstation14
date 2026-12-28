@@ -67,7 +67,7 @@ public sealed partial class DismembermentByDamageSystem : EntitySystem
 
     private void TryFuckUp(Entity<DismembermentByDamageComponent> entity, EntityUid? origin = null)
     {
-        if (entity.Comp.LastAccumulatedDamage < entity.Comp.AccumulatedDamageThreshold * GetThresholdMultiplier(entity.AsNullable()) ||
+        if (entity.Comp.LastAccumulatedDamage < entity.Comp.AccumulatedDamageThreshold * entity.Comp.AccumulatedWeakening.Evaluate(GetWeakeningDamage(entity.AsNullable())) ||
             !TryComp<BodyComponent>(entity, out var bodyComponent))
             return;
 
@@ -104,30 +104,16 @@ public sealed partial class DismembermentByDamageSystem : EntitySystem
     }
 
     /// <summary>
-    ///     What to multiply any dismemberment threshold of this body by: 1 until it has taken
-    ///         <see cref="DismembermentByDamageComponent.WeakeningStart"/>, then falling along a curve, fastest at first,
-    ///         to <see cref="DismembermentByDamageComponent.MinimumThresholdMultiplier"/>. Always 1 for a body without the
-    ///         component.
+    ///     What to multiply a dismemberment threshold of this body by, for how damaged it is
+    ///         (<see cref="DismembermentByDamageComponent.Weakening"/>). Always 1 for a body without the component. Not for
+    ///         limbs lost to accumulated damage, which have a curve of their own.
     /// </summary>
     public float GetThresholdMultiplier(Entity<DismembermentByDamageComponent?> entity)
     {
         if (!_dismembermentByDamageQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return 1f;
 
-        return EvaluateThresholdMultiplier(entity.Comp, GetWeakeningDamage(entity));
-    }
-
-    /// <inheritdoc cref="GetThresholdMultiplier"/>
-    public static float EvaluateThresholdMultiplier(DismembermentByDamageComponent component, float weakeningDamage)
-    {
-        if (weakeningDamage <= component.WeakeningStart)
-            return 1f;
-
-        if (weakeningDamage >= component.WeakeningEnd)
-            return component.MinimumThresholdMultiplier;
-
-        var remaining = (component.WeakeningEnd - weakeningDamage) / (component.WeakeningEnd - component.WeakeningStart);
-        return MathHelper.Lerp(component.MinimumThresholdMultiplier, 1f, remaining * remaining);
+        return entity.Comp.Weakening.Evaluate(GetWeakeningDamage(entity));
     }
 
     /// <returns>How much of the damage on the body is of a type that weakens it, 0 without the component.</returns>

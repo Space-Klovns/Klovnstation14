@@ -188,6 +188,7 @@ namespace Content.Client.Verbs.UI
 
             var style = verbsInCategory.FirstOrDefault()?.TextStyleClass ?? Verb.DefaultTextStyleClass;
             var element = new VerbMenuElement(category, style);
+            KsSetCategoryIcon(element, verbsInCategory); // KS14
             _context.AddElement(popup, element);
 
             // Create the pop-up that appears when hovering over this element

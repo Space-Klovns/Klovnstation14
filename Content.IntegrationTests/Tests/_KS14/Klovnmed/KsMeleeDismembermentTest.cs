@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Content.Client.Verbs.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Klovnmed.DismembermentByDamage;
 using Content.Shared._KS14.Klovnmed.MeleeDismemberment;
@@ -15,8 +16,10 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
@@ -131,7 +134,10 @@ public sealed class KsMeleeDismembermentTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var parts = CEntMan.GetComponent<KsMeleeDismemberableComponent>(clientVictim).Parts;
-            Assert.That(DismemberVerbs(CEntMan, clientUser, clientVictim), Has.Count.EqualTo(parts.Count), "the client offers every part");
+            var verbs = DismemberVerbs(CEntMan, clientUser, clientVictim);
+            Assert.That(verbs, Has.Count.EqualTo(parts.Count), "the client offers every part");
+            Assert.That(verbs.Select(verb => verb.KsCategoryIconEntity), Is.All.EqualTo(SEntMan.GetNetEntity(_weaponUid)), "the group shows the weapon");
+            Assert.That(verbs.Select(verb => verb.TextStyleClass), Is.All.EqualTo(Verb.DefaultTextStyleClass), "their text is plain");
         });
 
         await Server.WaitAssertion(() =>
@@ -182,9 +188,9 @@ public sealed class KsMeleeDismembermentTest : GameTest
 
             // Between the fully weakened threshold and the fresh one, less what recovers during the swing.
             var organUid = Organs(_victimUid)[category].Owner;
-            SEntMan.System<DamageableSystem>().ChangeDamage(organUid, Damage("Slash", part.Threshold * (1f + byDamageComponent.MinimumThresholdMultiplier) / 2f), ignoreResistances: true);
+            SEntMan.System<DamageableSystem>().ChangeDamage(organUid, Damage("Slash", part.Threshold * (1f + byDamageComponent.Weakening.MinimumMultiplier) / 2f), ignoreResistances: true);
 
-            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, Damage("Heat", byDamageComponent.WeakeningEnd), ignoreResistances: true);
+            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, Damage("Heat", byDamageComponent.Weakening.End), ignoreResistances: true);
             Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(_userUid, _victimUid, _weaponUid, category), "it starts");
         });
 
@@ -262,6 +268,24 @@ public sealed class KsMeleeDismembermentTest : GameTest
             Assert.That(DismemberVerbs(SEntMan, _userUid, _victimUid).Any(verb => verb.Disabled), Is.False);
             Assert.That(system.TryStartDismembering(_userUid, _victimUid, _weaponUid, Head), "someone in crit doesn't");
         });
+    }
+
+    /// <summary>
+    ///     A verb that can't be used is told apart in the menu by its text.
+    /// </summary>
+    [Test]
+    public async Task ADisabledVerbLooksDisabled()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(LabelOf(new UtilityVerb { Text = "a", Disabled = true }).Modulate, Is.EqualTo(VerbMenuElement.KsDisabledModulate));
+            Assert.That(LabelOf(new UtilityVerb { Text = "a" }).Modulate, Is.EqualTo(Color.White));
+        });
+
+        RichTextLabel LabelOf(Verb verb)
+        {
+            return new VerbMenuElement(verb).Children.First().Children.OfType<RichTextLabel>().Single();
+        }
     }
 
     [Test]

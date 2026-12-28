@@ -7,6 +7,8 @@ using Content.Shared.Body;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -66,15 +68,15 @@ public sealed class KsDismembermentByDamageTest : GameTest
 
             // Weakens, without building up towards a dismemberment itself.
             var weakening = new DamageSpecifier();
-            weakening.DamageDict[component.WeakeningDamageTypes.Except(component.DamageTypes).First()] = FixedPoint2.New(component.WeakeningEnd);
+            weakening.DamageDict[component.WeakeningDamageTypes.Except(component.DamageTypes).First()] = FixedPoint2.New(component.AccumulatedWeakening.End);
             damageableSystem.ChangeDamage(weakenedUid, weakening, ignoreResistances: true);
             Assert.That(LimbCount(weakenedUid, component), Is.EqualTo(limbs), "precondition: weakening the body takes nothing off");
-            Assert.That(dismembermentSystem.GetThresholdMultiplier(weakenedUid), Is.EqualTo(component.MinimumThresholdMultiplier));
+            Assert.That(dismembermentSystem.GetWeakeningDamage(weakenedUid), Is.GreaterThanOrEqualTo(component.AccumulatedWeakening.End), "precondition: it is fully weakened");
 
             foreach (var type in component.DamageTypes)
             {
                 var hit = new DamageSpecifier();
-                hit.DamageDict[type] = FixedPoint2.New(component.AccumulatedDamageThreshold * (1f + component.MinimumThresholdMultiplier) / 2f);
+                hit.DamageDict[type] = FixedPoint2.New(component.AccumulatedDamageThreshold * (1f + component.AccumulatedWeakening.MinimumMultiplier) / 2f);
 
                 var hitFreshUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
                 damageableSystem.ChangeDamage(hitFreshUid, hit, ignoreResistances: true);
@@ -82,7 +84,7 @@ public sealed class KsDismembermentByDamageTest : GameTest
             }
 
             var weakenedHit = new DamageSpecifier();
-            weakenedHit.DamageDict[component.DamageTypes.Last()] = FixedPoint2.New(component.AccumulatedDamageThreshold * (1f + component.MinimumThresholdMultiplier) / 2f);
+            weakenedHit.DamageDict[component.DamageTypes.Last()] = FixedPoint2.New(component.AccumulatedDamageThreshold * (1f + component.AccumulatedWeakening.MinimumMultiplier) / 2f);
             damageableSystem.ChangeDamage(weakenedUid, weakenedHit, ignoreResistances: true);
             Assert.That(LimbCount(weakenedUid, component), Is.LessThan(limbs), "the same hit left a weakened body whole");
         });
@@ -94,21 +96,48 @@ public sealed class KsDismembermentByDamageTest : GameTest
     [Test]
     public void ThresholdFallsAlongACurve()
     {
-        var component = new DismembermentByDamageComponent();
-        var previous = DismembermentByDamageSystem.EvaluateThresholdMultiplier(component, component.WeakeningStart);
+        var weakening = new KsDismembermentWeakening();
+        var previous = weakening.Evaluate(weakening.Start);
         Assert.That(previous, Is.EqualTo(1f));
 
         const int steps = 20;
         for (var i = 1; i <= steps; i++)
         {
-            var damage = component.WeakeningStart + (component.WeakeningEnd - component.WeakeningStart) * i / steps;
-            var multiplier = DismembermentByDamageSystem.EvaluateThresholdMultiplier(component, damage);
+            var damage = weakening.Start + (weakening.End - weakening.Start) * i / steps;
+            var multiplier = weakening.Evaluate(damage);
             Assert.That(multiplier, Is.LessThan(previous), $"at {damage} damage");
             previous = multiplier;
         }
 
-        Assert.That(previous, Is.EqualTo(component.MinimumThresholdMultiplier));
-        Assert.That(DismembermentByDamageSystem.EvaluateThresholdMultiplier(component, component.WeakeningEnd * 2f), Is.EqualTo(previous));
+        Assert.That(previous, Is.EqualTo(weakening.MinimumMultiplier));
+        Assert.That(weakening.Evaluate(weakening.End * 2f), Is.EqualTo(previous));
+    }
+
+    /// <summary>
+    ///     However fast the bullets come, someone unarmoured is dead well before they lose a limb to them.
+    /// </summary>
+    [Test]
+    public async Task BeingShotDeadCostsNoLimb()
+    {
+        var testMap = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var victimUid = SEntMan.SpawnEntity(Human, testMap.GridCoords);
+            var component = SEntMan.GetComponent<DismembermentByDamageComponent>(victimUid);
+            var limbs = LimbCount(victimUid, component);
+            var lethalDamage = (float)SEntMan.System<MobThresholdSystem>().GetThresholdForState(victimUid, MobState.Dead);
+
+            // All in one tick, so nothing decays; each hit is one that counts. A quarter over, as nobody stops on the last bullet.
+            var bullet = new DamageSpecifier();
+            bullet.DamageDict["Piercing"] = FixedPoint2.New(component.DeltaDamageThreshold + 5f);
+            for (var dealt = 0f; dealt < lethalDamage * 1.25f; dealt += component.DeltaDamageThreshold + 5f)
+            {
+                SEntMan.System<DamageableSystem>().ChangeDamage(victimUid, bullet, ignoreResistances: true);
+            }
+
+            Assert.That(SEntMan.System<MobStateSystem>().IsDead(victimUid), "precondition: it kills");
+            Assert.That(LimbCount(victimUid, component), Is.EqualTo(limbs), "it took a limb off too");
+        });
     }
 
     private int LimbCount(EntityUid uid, DismembermentByDamageComponent component)
