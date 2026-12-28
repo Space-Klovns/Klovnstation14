@@ -247,6 +247,9 @@ public sealed partial class NukeSystem : EntitySystem
 
     private void OnKeypadButtonPressed(EntityUid uid, NukeComponent component, NukeKeypadMessage args)
     {
+        if (args.Value is < 0 or > 9) // KS14: added, the code only has room for one digit a press
+            return; // KS14
+
         PlayNukeKeypadSound(uid, args.Value, component);
 
         if (component.Status != NukeStatus.AWAIT_CODE)
