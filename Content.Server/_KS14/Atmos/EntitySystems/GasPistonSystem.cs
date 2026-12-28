@@ -171,10 +171,10 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             _damageableSystem.ChangeDamage(collidingUid, damage, origin: entity.Owner);
             _throwingSystem.TryThrow(collidingUid, throwVector, baseThrowSpeed: throwForce, user: entity.Owner, predicted: false);
 
-            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damageto {ToPrettyString(entity.Owner):target} via piston, power-scale: {fraction}x");
+            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damage to {ToPrettyString(collidingUid):target} via piston, power-scale: {fraction}x");
         }
 
-        if (entity.Comp.CollidingUids.Count == 0 &&
+        if (entity.Comp.CollidingUids.Count > 0 &&
             totalDamage >= 10)
             _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):gas-piston} pushed and damaged {entity.Comp.CollidingUids.Count} entities, power-scale: {fraction}x");
 
