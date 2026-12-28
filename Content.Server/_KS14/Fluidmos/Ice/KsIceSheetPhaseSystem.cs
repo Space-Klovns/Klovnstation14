@@ -41,7 +41,8 @@ public sealed partial class KsIceSheetPhaseSystem : EntitySystem
 
         var transformComponent = Transform(sheet);
         var coordinates = transformComponent.Coordinates;
-        var melted = new Solution();
+        // Made on the first reagent that melts, as most passes melt none.
+        Solution? melted = null;
         var changed = false;
 
         // One walk for both, as each changes the temperature the next reagent sees.
@@ -51,16 +52,18 @@ public sealed partial class KsIceSheetPhaseSystem : EntitySystem
             if (!_propertiesSystem.TryGetProperties(reagent.Prototype, out var properties))
                 continue;
 
-            var heatCapacity = solution.GetHeatCapacity(ProtoMan);
-            var temperature = solution.Temperature;
+            var melts = properties.Freezable && properties.FusionHeat > 0f && solution.Temperature > properties.MeltingPoint;
+            if (!melts && !(properties.Linked && properties.Volatile))
+                continue;
 
-            if (properties.Freezable && properties.FusionHeat > 0f && temperature > properties.MeltingPoint)
-                changed |= MeltReagent(solution, reagent, (float)quantity, properties, heatCapacity, melted);
-            else if (properties.Linked && properties.Volatile)
+            var heatCapacity = solution.GetHeatCapacity(ProtoMan);
+            if (melts)
+                changed |= MeltReagent(solution, reagent, (float)quantity, properties, heatCapacity, ref melted);
+            else
                 changed |= SublimeReagent(solution, reagent, (float)quantity, properties, gridUid, indices, deltaTime, referenceVolume, heatCapacity);
         }
 
-        if (melted.Volume > FixedPoint2.Zero)
+        if (melted != null && melted.Volume > FixedPoint2.Zero)
         {
             melted.Temperature = solution.Temperature;
             _puddleSystem.TrySpillAt(coordinates, melted, out _, sound: false);
@@ -112,7 +115,7 @@ public sealed partial class KsIceSheetPhaseSystem : EntitySystem
     /// </summary>
     /// <returns>Whether any melted.</returns>
     private bool MeltReagent(Solution solution, ReagentId reagent, float quantity, KsFluidReagentProperties properties,
-        float heatCapacity, Solution melted)
+        float heatCapacity, ref Solution? melted)
     {
         var temperature = solution.Temperature;
         var specificHeat = properties.SpecificHeat;
@@ -124,6 +127,7 @@ public sealed partial class KsIceSheetPhaseSystem : EntitySystem
             return false;
 
         var removed = (float)solution.RemoveReagent(reagent, FixedPoint2.New(units));
+        melted ??= new Solution();
         melted.AddReagent(reagent, FixedPoint2.New(removed));
         SetTemperatureAfterRemoving(solution, heatCapacity, temperature,
             removed * (specificHeat * properties.MeltingPoint + properties.FusionHeat), removed * specificHeat);
