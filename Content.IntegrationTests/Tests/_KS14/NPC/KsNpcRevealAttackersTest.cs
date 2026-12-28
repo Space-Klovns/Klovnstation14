@@ -192,6 +192,32 @@ public sealed class KsNpcRevealAttackersTest : GameTest
     }
 
     /// <summary>
+    ///     One that leaves the map while it is known is lost where it was, not followed onto the other map.
+    /// </summary>
+    [Test]
+    public async Task TestShooterThatLeavesTheMapIsLost()
+    {
+        var scene = await SetUpScene(_revealingMob);
+        var perceptionSystem = scene.EntManager.System<NpcPerceptionSystem>();
+        var otherMap = await Pair.CreateTestMap();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Shoot(scene);
+            Assert.That(perceptionSystem.IsVisible(scene.ObserverUid, scene.AttackerUid), "precondition: shot, it knows who by");
+
+            var transformSystem = scene.EntManager.System<SharedTransformSystem>();
+            var observerMap = transformSystem.GetMapId(scene.ObserverUid);
+            transformSystem.SetCoordinates(scene.AttackerUid, new EntityCoordinates(otherMap.MapUid, Vector2.Zero));
+            perceptionSystem.UpdateNow(scene.ObserverUid);
+
+            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.AttackerUid, out var contact), "it was forgotten at once");
+            Assert.That(contact.State, Is.EqualTo(NpcContactState.Lost), "it is still tracked on another map");
+            Assert.That(transformSystem.GetMapId(contact.LastKnownCoordinates), Is.EqualTo(observerMap));
+        });
+    }
+
+    /// <summary>
     ///     A target that was gibbed is none: the shooter takes its place, and with it the sight the NPC fights with.
     /// </summary>
     [Test]

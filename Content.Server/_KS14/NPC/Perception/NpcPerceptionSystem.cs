@@ -221,7 +221,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
         }
 
         // Shot by it a moment ago: it is known wherever it is. See NpcPerceptionSystem.Reveal.cs.
-        if (hasContact && contact.RevealedUntil > now)
+        if (hasContact && contact.RevealedUntil > now && Transform(targetUid).MapID == observerMapCoordinates.MapId)
             return UpdateRevealed(entity, targetUid, contact, now);
 
         var isCandidate = _candidates.Contains(targetUid);

@@ -115,7 +115,7 @@ public sealed partial class NpcPerceptionSystem
     }
 
     /// <summary>
-    ///     A revealed contact's update: still known where it is now, wherever that is, until the reveal runs out.
+    ///     A revealed contact's update: still known where it is now, wherever that is, until the reveal runs out or it leaves the map.
     /// </summary>
     private ContactOutcome UpdateRevealed(Entity<NpcPerceptionComponent> entity,
         EntityUid targetUid,
