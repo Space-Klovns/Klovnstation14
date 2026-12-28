@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
@@ -8,6 +9,7 @@ using Content.Shared._KS14.Extraction.Response;
 using Content.Shared.Localizations;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
+using Robust.Shared.Configuration;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -22,6 +24,7 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 /// </summary>
 public sealed partial class KsRaidExfilHudSystem : EntitySystem
 {
+    [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
@@ -42,6 +45,14 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
     private List<KsRaidExfilRow> _rows = new();
     private bool _rowsStale = true;
     private int _revision;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // The same rows in another language: nothing changed that the panel should open for.
+        Subs.CVar(_configurationManager, KsCCVars.ClientLocale, _ => _rowsStale = true);
+    }
 
     /// <summary>
     ///     The state of the panel, or false where the local player is not in a raid.
@@ -120,22 +131,12 @@ public sealed partial class KsRaidExfilHudSystem : EntitySystem
         {
             KsRaidExfilStatus.Available => Loc.GetString(AvailableMessage),
             KsRaidExfilStatus.Ready => Loc.GetString(ReadyMessage),
-            KsRaidExfilStatus.Conditional => GetCondition(prototype) ?? Loc.GetString(ConditionalMessage),
+            KsRaidExfilStatus.Conditional => Loc.GetString(entry.Condition ?? ConditionalMessage),
             KsRaidExfilStatus.Closed => Loc.GetString(ClosedMessage),
             _ => Loc.GetString(UnknownStatusMessage),
         };
 
         return new KsRaidExfilRow(number, name, status, entry.Status, entry.Position);
-    }
-
-    /// <summary>
-    ///     What the kind of point asks, in words, from its prototype; null for one that asks nothing.
-    /// </summary>
-    private string? GetCondition(EntityPrototype prototype)
-    {
-        return prototype.TryComp<KsExtractionPointComponent>(out var pointComponent, Factory) && pointComponent.Condition is { } condition
-            ? Loc.GetString(condition)
-            : null;
     }
 }
 

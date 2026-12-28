@@ -139,6 +139,19 @@ public sealed class KsRaidExfilHudPlacementTest : GameTest
             Assert.That(panel.Position.X + panel.Size.X, Is.InRange(480f, 500f), "still next to the chat");
         });
 
+        // What opens below the bar pushes it on down.
+        var vote = default(Control)!;
+        await Client.WaitPost(() =>
+        {
+            vote = new Control { SetSize = new Vector2(300f, 120f) };
+            parent.AddChild(vote);
+            LayoutContainer.SetPosition(vote, new Vector2(0f, 74f));
+        });
+        await Pair.RunTicksSync(5);
+        await Client.WaitPost(() => panel.Place(chat, chat, topBar, clearOfNext: vote));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(panel.Position.Y, Is.GreaterThanOrEqualTo(194f), "a vote below the bar: below that"));
+
         await PlaceWithChatAt(1000f);
         await Client.WaitAssertion(() => Assert.That(panel.Position.Y, Is.EqualTo(10f).Within(1f), "room again: back up"));
 

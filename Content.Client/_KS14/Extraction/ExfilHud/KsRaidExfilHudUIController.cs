@@ -32,6 +32,7 @@ public sealed partial class KsRaidExfilHudUIController : UIController
     private Control? _leftOf;
     private Control? _levelWith;
     private Control? _clearOf;
+    private Control? _votes;
 
     public override void Initialize()
     {
@@ -64,6 +65,9 @@ public sealed partial class KsRaidExfilHudUIController : UIController
             _clearOf = topBar;
         }
 
+        // Votes open below whatever has the left of the screen.
+        _votes = screen.FindControl<Control>("VoteMenu");
+
         _driver = new FrameDriver(this);
         container.AddChild(_driver);
         _control = new KsRaidExfilHudControl();
@@ -79,6 +83,7 @@ public sealed partial class KsRaidExfilHudUIController : UIController
         _leftOf = null;
         _levelWith = null;
         _clearOf = null;
+        _votes = null;
     }
 
     private void UpdatePanel(float frameTime)
@@ -92,7 +97,7 @@ public sealed partial class KsRaidExfilHudUIController : UIController
 
         _control.Apply(view, MathF.Min(frameTime, LongestFrameTime));
         if (_control.Visible && _levelWith != null)
-            _control.Place(_leftOf, _levelWith, _clearOf);
+            _control.Place(_leftOf, _levelWith, _clearOf, clearOfNext: _votes);
     }
 
     /// <summary>

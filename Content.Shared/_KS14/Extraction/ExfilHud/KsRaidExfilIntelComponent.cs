@@ -78,11 +78,14 @@ public enum KsRaidExfilStatus : byte
 /// </param>
 /// <param name="Point">
 ///     What kind of point it is (of several, the one the exit goes by), null until <see cref="KsRaidExfilStatus.Unknown"/> is no longer true. The panel reads
-///         its name, and what it asks, off the prototype.
+///         its name off the prototype.
 /// </param>
 /// <param name="Position">
 ///     Where it is on the raid map, null for as long as <paramref name="Point"/> is: where the exits not found yet are is
 ///         for the player to find out. Points are anchored to a grid that is pinned, so this doesn't change.
 /// </param>
+/// <param name="Condition">
+///     What it asks, while it is <see cref="KsRaidExfilStatus.Conditional"/>: of several points, the one that status is from.
+/// </param>
 [Serializable, NetSerializable]
-public readonly record struct KsRaidExfilEntry(int Number, EntProtoId? Point, KsRaidExfilStatus Status, Vector2? Position);
+public readonly record struct KsRaidExfilEntry(int Number, EntProtoId? Point, KsRaidExfilStatus Status, Vector2? Position, LocId? Condition = null);

@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -61,21 +62,37 @@ public sealed class KsRaidExfilHudRowGapTest : GameTest
                 var lines = Descendants(panel)
                     .OfType<PanelContainer>()
                     .Where(control => control.PanelOverride is KsRaidExfilRowBox && control.GlobalPixelPosition.X == panel.GlobalPixelPosition.X)
-                    .Select(control => (UIBox2)control.GlobalPixelRect)
-                    
-                    .OrderBy(line => line.Top)
+                    .Where(control => ((KsRaidExfilRowBox)control.PanelOverride!).BackgroundColor.A > 0f)
+                    .Select(control => (Laid: (UIBox2)control.GlobalPixelRect, PaintedTo: GetPaintedTo(control)))
+                    .OrderBy(line => line.Laid.Top)
                     .ToList();
                 Assert.That(lines, Has.Count.EqualTo(rows.Count + 3), "precondition: the bar, the alert with what is behind it, and every row");
 
+                // The alert is over what is behind it, so what counts is how far down any line so far reaches.
                 for (var i = 1; i < lines.Count; i++)
                 {
-                    Assert.That(KsRaidExfilRowBox.GetPainted(lines[i - 1]).Bottom, Is.GreaterThanOrEqualTo(lines[i].Top),
+                    Assert.That(lines.Take(i).Max(line => line.PaintedTo), Is.GreaterThanOrEqualTo(lines[i].Laid.Top),
                         $"at scale {scale}, line {i} is painted down to the next: {string.Join(", ", lines)}");
                 }
             });
         }
 
         await Client.WaitPost(() => parent.Orphan());
+    }
+
+    /// <summary>
+    ///     How far down a line's box shows, after what any control it is in clips.
+    /// </summary>
+    private static float GetPaintedTo(Control line)
+    {
+        var bottom = KsRaidExfilRowBox.GetPainted(line.GlobalPixelRect).Bottom;
+        for (var parent = line.Parent; parent != null; parent = parent.Parent)
+        {
+            if (parent.RectClipContent)
+                bottom = MathF.Min(bottom, parent.GlobalPixelRect.Bottom);
+        }
+
+        return bottom;
     }
 
     private static IEnumerable<Control> Descendants(Control control)

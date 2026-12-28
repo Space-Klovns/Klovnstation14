@@ -66,7 +66,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private readonly KsRaidExfilHudFolding _folding = new();
     private readonly KsRaidExfilRowFlashes _flashes = new();
     private readonly Label _timerLabel = new() { FontColorOverride = Color.White, HorizontalAlignment = HAlignment.Center };
-    private readonly Label _barLabel = new() { Text = Loc.GetString("ks-exfil-hud-header"), FontColorOverride = Color.Black };
+    private readonly Label _barLabel = new() { FontColorOverride = Color.Black };
     private readonly KsRaidExfilRowBox _timerBackground = new() { BackgroundColor = TimerColor, TopRight = true };
     private readonly KsRaidExfilRowBox _barBackground = new() { BackgroundColor = BarColor, TopLeft = true };
     private readonly PanelContainer _timerBox = new();
@@ -77,7 +77,8 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private readonly KsRaidExfilRowBox _alertBox = new();
     private readonly PanelContainer _alert = new();
     private readonly KsFoldControl _alertFold = new() { Orientation = LayoutOrientation.Horizontal, HorizontalAlignment = HAlignment.Right };
-    private readonly KsFoldControl _alertLine = new() { Orientation = LayoutOrientation.Vertical, Visible = false };
+    private readonly KsFoldControl _alertLine = new() { Orientation = LayoutOrientation.Vertical };
+    private readonly PanelContainer _alertPanel = new() { Visible = false };
     private readonly BoxContainer _header = new() { Orientation = LayoutOrientation.Horizontal, SeparationOverride = 0 };
     private readonly BoxContainer _rows = new() { Orientation = LayoutOrientation.Vertical, SeparationOverride = 0 };
     private readonly KsFoldControl _barFold = new() { Orientation = LayoutOrientation.Horizontal, Visible = false };
@@ -87,6 +88,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private Fonts _fonts = default!;
     private bool _showTimer = true;
     private int _shownRevision = -1;
+    private int? _shownTime;
     private float _openness;
     private float _openWidth = OpenWidth;
     private float _alertOpenness;
@@ -105,9 +107,9 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     /// <summary>
     ///     How far the damping override's alert is folded out, from 0 to 1.
     /// </summary>
-    public float AlertShare => _alertLine.Visible ? _alertFold.Share : 0f;
+    public float AlertShare => _alertPanel.Visible ? _alertFold.Share : 0f;
 
-    public string? AlertText => _alertLine.Visible ? _alertLabel.Text : null;
+    public string? AlertText => _alertPanel.Visible ? _alertLabel.Text : null;
 
     public bool IsOpen => _folding.IsOpen(_gameTiming.RealTime);
 
@@ -118,7 +120,6 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         Orientation = LayoutOrientation.Vertical;
         SeparationOverride = 0;
         MouseFilter = MouseFilterMode.Stop;
-        ToolTip = Loc.GetString("ks-exfil-hud-tooltip");
         HorizontalAlignment = HAlignment.Right;
         VerticalAlignment = VAlignment.Top;
 
@@ -143,12 +144,12 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         _alert.PanelOverride = _alertBox;
         _alert.AddChild(MakeBarContents(_alertIcon, _alertLabel));
         _alertFold.AddChild(_alert);
-        _alertLine.AddChild(new PanelContainer
-        {
-            PanelOverride = _alertBackdrop,
-            Children = { _alertFold },
-        });
-        AddChild(_alertLine);
+        _alertLine.AddChild(_alertFold);
+
+        // Around what clips, or the pixel its box is drawn past the line would be clipped too.
+        _alertPanel.PanelOverride = _alertBackdrop;
+        _alertPanel.AddChild(_alertLine);
+        AddChild(_alertPanel);
 
         _rowsFold.AddChild(_rows);
         AddChild(_rowsFold);
@@ -187,18 +188,34 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         base.EnteredTree();
         _configurationManager.OnValueChanged(KsCCVars.LobbyFont, OnFontChanged, invokeImmediately: true);
         _configurationManager.OnValueChanged(KsCCVars.ExtractionHudPulseTimer, OnTimerSettingChanged, invokeImmediately: true);
+        _configurationManager.OnValueChanged(KsCCVars.ClientLocale, OnLocaleChanged, invokeImmediately: true);
     }
 
     protected override void ExitedTree()
     {
         _configurationManager.UnsubValueChanged(KsCCVars.LobbyFont, OnFontChanged);
         _configurationManager.UnsubValueChanged(KsCCVars.ExtractionHudPulseTimer, OnTimerSettingChanged);
+        _configurationManager.UnsubValueChanged(KsCCVars.ClientLocale, OnLocaleChanged);
         base.ExitedTree();
     }
 
     private void OnTimerSettingChanged(bool shown)
     {
         _showTimer = shown;
+        _timerBox.MinWidth = 0f;
+    }
+
+    /// <summary>
+    ///     Says everything again, in the new language.
+    /// </summary>
+    private void OnLocaleChanged(string locale)
+    {
+        ToolTip = Loc.GetString("ks-exfil-hud-tooltip");
+        _barLabel.Text = Loc.GetString("ks-exfil-hud-header");
+        UpdateAlertText();
+        _shownTime = null;
+        _timerBox.MinWidth = 0f;
+        _shownRevision = -1;
     }
 
     /// <summary>
@@ -257,7 +274,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             _rowsFold.Visible = false;
             _alertOpenness = 0f;
             _alertStage = KsRaidResonatorControlStage.Idle;
-            _alertLine.Visible = false;
+            _alertPanel.Visible = false;
             _shownRevision = -1;
             _flashes.Clear();
             return;
@@ -275,7 +292,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
         // As wide as it has been: the time mustn't change width with its digits.
         _timerBox.Measure(Vector2Helpers.Infinity);
-        _timerBox.MinWidth = MathF.Max(_timerBox.MinWidth, _timerBox.DesiredSize.X);
+        SetMinWidth(_timerBox, MathF.Max(_timerBox.MinWidth, _timerBox.DesiredSize.X));
 
         var step = UnfoldSpeed * frameTime;
         UpdateAlertStage(shown.OverrideStage, step);
@@ -283,7 +300,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         // All the lines of the open panel are as wide as the widest needs.
         var alertWidth = _alertStage == KsRaidResonatorControlStage.Idle ? 0f : GetContentsWidth(_alert);
         _openWidth = MathF.Max(MathF.Max(OpenWidth, alertWidth), GetContentsWidth(_bar) + _timerBox.MinWidth);
-        _bar.MinWidth = _openWidth - _timerBox.MinWidth;
+        SetMinWidth(_bar, _openWidth - _timerBox.MinWidth);
 
         var target = _folding.IsOpen(now) ? 1f : 0f;
         _openness = Math.Clamp(target, _openness - step, _openness + step);
@@ -294,7 +311,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         _barFold.Visible = _barFold.Share > 0f;
 
         // As wide as it needs, or as the line above it has come to be.
-        _alert.MinWidth = MathF.Max(alertWidth, _timerBox.MinWidth + _bar.MinWidth * _barFold.Share);
+        SetMinWidth(_alert, MathF.Max(alertWidth, _timerBox.MinWidth + _bar.MinWidth * _barFold.Share));
 
         var wasShown = _rowsFold.Visible;
         _rowsFold.Visible = _rowsFold.Share > 0f;
@@ -303,7 +320,10 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         _alertBackdrop.BackgroundColor = _rowsFold.Visible ? RowAlternateColor : Color.Black.WithAlpha(0f);
 
         // Folded, the time keeps its own width above an alert that is wider.
-        _header.HorizontalAlignment = _rowsFold.Visible ? HAlignment.Stretch : HAlignment.Right;
+        var headerAlignment = _rowsFold.Visible ? HAlignment.Stretch : HAlignment.Right;
+        if (_header.HorizontalAlignment != headerAlignment)
+            _header.HorizontalAlignment = headerAlignment;
+
         UpdateCorners();
         if (!_rowsFold.Visible)
             return;
@@ -322,10 +342,10 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     ///     Puts the panel's top right corner left of <paramref name="leftOf"/> (or at the right edge of its parent, for
     ///         null), level with the top of <paramref name="levelWith"/>. Where there is no room beside
     ///         <paramref name="clearOf"/>, which has the left of the screen, for all of it opened, it goes below that
-    ///         instead, folded or not, so it doesn't jump as it opens. Called every frame, as any of them may move without
+    ///         instead, folded or not, so it doesn't jump as it opens; and likewise for <paramref name="clearOfNext"/>, which is lower. Called every frame, as any of them may move without
     ///         an event to say so; does nothing while they stay put.
     /// </summary>
-    public void Place(Control? leftOf, Control levelWith, Control? clearOf)
+    public void Place(Control? leftOf, Control levelWith, Control? clearOf, Control? clearOfNext = null)
     {
         if (Parent is not { } parent)
             return;
@@ -334,12 +354,8 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         var right = (leftOf == null ? parent.Size.X : leftOf.GlobalPosition.X - origin.X) - Gap;
         var top = levelWith.GlobalPosition.Y - origin.Y;
 
-        if (clearOf is { VisibleInTree: true, Size: { X: > 0f, Y: > 0f } })
-        {
-            var clearEnd = clearOf.GlobalPosition + clearOf.Size - origin;
-            if (right - _openWidth < clearEnd.X + Gap && top < clearEnd.Y + Gap)
-                top = clearEnd.Y + Gap;
-        }
+        top = GetTopClearOf(clearOf, origin, right, top);
+        top = GetTopClearOf(clearOfNext, origin, right, top);
 
         // From the parent's right edge, so that a resized window moves the panel with it at once.
         var marginRight = right - parent.Size.X;
@@ -353,6 +369,24 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         LayoutContainer.SetMarginRight(this, marginRight);
         LayoutContainer.SetMarginTop(this, top);
         LayoutContainer.SetMarginBottom(this, top);
+    }
+
+    private float GetTopClearOf(Control? obstacle, Vector2 origin, float right, float top)
+    {
+        if (obstacle is not { VisibleInTree: true, Size: { X: > 0f, Y: > 0f } })
+            return top;
+
+        var end = obstacle.GlobalPosition + obstacle.Size - origin;
+        return right - _openWidth < end.X + Gap && top < end.Y + Gap ? end.Y + Gap : top;
+    }
+
+    /// <summary>
+    ///     Only when it differs: setting it lays the control out again even to what it was, and this is asked every frame.
+    /// </summary>
+    private static void SetMinWidth(Control control, float width)
+    {
+        if (control.MinWidth != width)
+            control.MinWidth = width;
     }
 
     private static float Ease(float progress)
@@ -381,7 +415,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             _alertBox.BackgroundColor = isActive ? OverrideActiveColor : OverrideRequestedColor;
             _alertIcon.IconColor = isActive ? Color.White : Color.Black;
             _alertLabel.FontColorOverride = _alertIcon.IconColor;
-            _alertLabel.Text = Loc.GetString(isActive ? "ks-exfil-hud-override-active" : "ks-exfil-hud-override-requested");
+            UpdateAlertText();
         }
 
         // Twice the panel's speed, which is that of its bar alone.
@@ -391,7 +425,14 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         // The line makes its room in the first quarter, so rows below it slide rather than jump.
         _alertFold.Share = Ease(_alertOpenness);
         _alertLine.Share = Ease(_alertOpenness * 4f);
-        _alertLine.Visible = _alertOpenness > 0f;
+        _alertPanel.Visible = _alertOpenness > 0f;
+    }
+
+    private void UpdateAlertText()
+    {
+        _alertLabel.Text = Loc.GetString(_alertStage == KsRaidResonatorControlStage.Running
+            ? "ks-exfil-hud-override-active"
+            : "ks-exfil-hud-override-requested");
     }
 
     /// <summary>
@@ -401,7 +442,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private void UpdateCorners()
     {
         var isBarShown = _barFold.Visible;
-        var isLast = !_alertLine.Visible && !_rowsFold.Visible;
+        var isLast = !_alertPanel.Visible && !_rowsFold.Visible;
         _barBackground.BottomLeft = isLast;
         _timerBackground.TopLeft = !isBarShown;
         _timerBackground.BottomLeft = isLast && !isBarShown;
@@ -423,23 +464,37 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
     private void UpdateTimer(KsRaidExfilHudView view)
     {
+        // The text is made again only when it changes, as a label is laid out again whenever it is given one.
+        const int purging = -1;
+        const int noTimer = -2;
+
+        var time = noTimer;
         if (_showTimer && view.Purging)
+            time = purging;
+        else if (_showTimer && view.PulseRemaining is { } remaining)
+            time = Math.Max((int)Math.Ceiling(remaining.TotalSeconds), 0);
+
+        if (_shownTime == time)
+            return;
+
+        _shownTime = time;
+        if (time == purging)
         {
             _timerLabel.Text = Loc.GetString("ks-exfil-hud-purging");
             _timerLabel.FontColorOverride = KsTguiPalettes.Bad;
             return;
         }
 
-        if (!_showTimer || view.PulseRemaining is not { } remaining)
+        if (time == noTimer)
         {
             _timerLabel.Text = Loc.GetString("ks-exfil-hud-tab");
             _timerLabel.FontColorOverride = Color.White;
             return;
         }
 
-        var (minutes, seconds) = KsRaidTime.SplitTime(remaining);
+        var (minutes, seconds) = KsRaidTime.SplitTime(TimeSpan.FromSeconds(time));
         _timerLabel.Text = Loc.GetString("ks-exfil-hud-pulse", ("time", $"{minutes:D2}:{seconds:D2}"));
-        _timerLabel.FontColorOverride = remaining < TimeSpan.FromMinutes(1) ? KsTguiPalettes.Bad : Color.White;
+        _timerLabel.FontColorOverride = time < 60 ? KsTguiPalettes.Bad : Color.White;
     }
 
     private void Populate(IReadOnlyList<KsRaidExfilRow> rows)
@@ -553,7 +608,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             var color = isNearest ? UsableColor : NumberColor;
             var backgroundColor = isNearest ? NearestRowColor : GetRowColor(index);
             controls.Number.FontColorOverride = StatusNumberColor(view.Rows[index].State);
-            controls.SideCell.MinWidth = _timerBox.MinWidth;
+            SetMinWidth(controls.SideCell, _timerBox.MinWidth);
             controls.Distance.FontColorOverride = color;
             controls.Arrow.Color = color;
 

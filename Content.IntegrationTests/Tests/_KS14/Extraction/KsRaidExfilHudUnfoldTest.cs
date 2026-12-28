@@ -1,5 +1,7 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using Content.Client._KS14.Tgui.Controls;
 using System.Linq;
 using System.Numerics;
 using Content.Client._KS14.Extraction.ExfilHud;
@@ -194,6 +196,101 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
     }
 
     /// <summary>
+    ///     A panel that shows what it showed last frame is not laid out again.
+    /// </summary>
+    [Test]
+    public async Task IdlePanelIsNotLaidOutAgain([Values] bool isOpen)
+    {
+        LayoutContainer parent = default!;
+        KsRaidExfilHudControl panel = default!;
+        KsRaidExfilRow[] rows = [new("01", "exit", "status", KsRaidExfilStatus.Available, new Vector2(3f, 0f))];
+        var view = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, TimeSpan.FromSeconds(90.5), false, KsRaidResonatorControlStage.Running);
+
+        await Client.WaitPost(() =>
+        {
+            parent = new LayoutContainer { SetSize = new Vector2(1200f, 700f) };
+            panel = new KsRaidExfilHudControl();
+            parent.AddChild(panel);
+            Client.ResolveDependency<IUserInterfaceManager>().StateRoot.AddChild(parent);
+            panel.Apply(view, 0f);
+            if (!isOpen)
+                panel.Toggle();
+        });
+
+        for (var i = 0; i < 6; i++)
+        {
+            await Client.WaitPost(() => panel.Apply(view, 1f));
+            await Pair.RunTicksSync(2);
+        }
+
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.RowsShare, Is.EqualTo(isOpen ? 1f : 0f), "precondition: open or folded");
+            var laidOut = Descendants(panel).Prepend(panel).Where(control => control.VisibleInTree).ToList();
+            Assert.That(laidOut.All(control => control.IsMeasureValid && control.IsArrangeValid), Is.True, "precondition: settled");
+
+            // A little later in the same second.
+            panel.Apply(view with { PulseRemaining = TimeSpan.FromSeconds(90.4) }, 0.01f);
+            Assert.That(laidOut.Where(control => !control.IsMeasureValid || !control.IsArrangeValid), Is.Empty);
+
+            panel.Apply(view with { PulseRemaining = TimeSpan.FromSeconds(89.9) }, 0.01f);
+            Assert.That(laidOut.Where(control => !control.IsMeasureValid), Is.Not.Empty, "the next second is shown");
+            parent.Orphan();
+        });
+    }
+
+    /// <summary>
+    ///     A player who changes the game's language has the whole panel in it, without it opening for that.
+    /// </summary>
+    [Test]
+    public async Task FollowsTheLanguage()
+    {
+        LayoutContainer parent = default!;
+        KsRaidExfilHudControl panel = default!;
+        var view = new KsRaidExfilHudView([], 1, new EntityUid(7), Vector2.Zero, Angle.Zero, null, false, KsRaidResonatorControlStage.Running);
+
+        // On the client's thread, as everything that shows text is told at once.
+        var configurationManager = Client.ResolveDependency<IConfigurationManager>();
+        var previousLocale = configurationManager.GetCVar(KsCCVars.ClientLocale);
+
+        string[] GetTexts() => Descendants(panel).OfType<Label>().Where(label => label is not KsTguiIcon).Select(label => label.Text!).ToArray();
+
+        await Client.WaitPost(() =>
+        {
+            configurationManager.SetCVar(KsCCVars.ClientLocale, "en-US");
+            parent = new LayoutContainer { SetSize = new Vector2(1200f, 700f) };
+            panel = new KsRaidExfilHudControl();
+            parent.AddChild(panel);
+            Client.ResolveDependency<IUserInterfaceManager>().StateRoot.AddChild(parent);
+            panel.Apply(view, 1f);
+            panel.Toggle();
+            panel.Apply(view, 1f);
+        });
+
+        await Client.WaitAssertion(() =>
+        {
+            try
+            {
+                var english = GetTexts();
+                Assert.That(english, Has.Length.EqualTo(3), "precondition: the bar, the time and the alert");
+
+                configurationManager.SetCVar(KsCCVars.ClientLocale, "ru-RU");
+                panel.Apply(view, 1f);
+                var russian = GetTexts();
+                for (var i = 0; i < english.Length; i++)
+                    Assert.That(russian[i], Is.Not.EqualTo(english[i]), "in the new language");
+
+                Assert.That(panel.IsOpen, Is.False, "and still folded");
+            }
+            finally
+            {
+                parent.Orphan();
+                configurationManager.SetCVar(KsCCVars.ClientLocale, previousLocale);
+            }
+        });
+    }
+
+    /// <summary>
     ///     The names line up, whatever the width of the digits before them, in every font the panel can be in.
     /// </summary>
     [Test]
@@ -228,10 +325,10 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
         await Client.WaitAssertion(() =>
         {
             var starts = Descendants(panel).OfType<KsMarqueeLabel>().Select(name => name.GlobalPosition.X).ToList();
-            Assert.That(starts, Has.Count.EqualTo(rows.Count), "precondition: a name in every row");
-            Assert.That(starts, Is.All.EqualTo(starts[0]).Within(0.01f));
             parent.Orphan();
             configurationManager.SetCVar(KsCCVars.LobbyFont, previousFont);
+            Assert.That(starts, Has.Count.EqualTo(rows.Count), "precondition: a name in every row");
+            Assert.That(starts, Is.All.EqualTo(starts[0]).Within(0.01f));
         });
     }
 

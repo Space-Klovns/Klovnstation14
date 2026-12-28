@@ -15,6 +15,7 @@ using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
 using Content.Shared._KS14.Extraction.Exits;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
@@ -90,6 +91,9 @@ public sealed class KsRaidExfilIntelTest : GameTest
 - type: entity
   parent: KsTestExfilHudPodBay
   id: KsTestExfilHudPodBayMain
+  components:
+  - type: KsExtractionPoint
+    condition: ks-extraction-condition-toll
 ";
 
     private readonly EntProtoId _podBay = "KsTestExfilHudPodBay";
@@ -393,9 +397,20 @@ public sealed class KsRaidExfilIntelTest : GameTest
 
         await Spend(bays[1]);
         await AssertRow(KsRaidExfilStatus.Conditional, "the one left has no power");
+        Assert.That(ServerEntries(_watcherUid).Single(entry => entry.Point == _mainPodBay).Condition, Is.EqualTo((LocId)"ks-extraction-condition-power"),
+            "it asks what the point left asks, not the main one that has gone");
 
         await Spend(bays[0]);
         await AssertRow(KsRaidExfilStatus.Closed, "all gone");
+
+        // Far from all of them, and the main one deleted.
+        await Server.WaitPost(() =>
+        {
+            Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[0]).Coordinates);
+            SEntMan.DeleteEntity(mainUid);
+        });
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+        Assert.That(ServerEntries(_watcherUid).Count(entry => entry.Point == _podBay), Is.EqualTo(1), "still found, by the points it has left");
     }
 
     [Test]

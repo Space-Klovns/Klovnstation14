@@ -104,6 +104,7 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
 
             var main = _points[index];
             var status = KsRaidExfilStatus.Closed;
+            LocId? condition = null;
             var isDiscovered = false;
             for (var memberIndex = index; memberIndex < _points.Count; memberIndex++)
             {
@@ -117,7 +118,10 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
                 // As good as its best point: the statuses are listed from best to worst.
                 var memberStatus = GetStatus((member.Uid, member.Component), bodyUid);
                 if (memberStatus < status)
+                {
                     status = memberStatus;
+                    condition = memberStatus == KsRaidExfilStatus.Conditional ? member.Component.Condition : null;
+                }
 
                 if (member.Uid == member.MainUid)
                     main = member;
@@ -130,13 +134,18 @@ public sealed partial class KsRaidExfilIntelSystem : KsSharedRaidExfilIntelSyste
                 continue;
             }
 
-            intelComponent.Discovered.Add(main.Uid);
+            // All of them: it stays found if one of its points is gone.
+            for (var memberIndex = index; memberIndex < _points.Count; memberIndex++)
+            {
+                if (_points[memberIndex].MainUid == main.MainUid)
+                    intelComponent.Discovered.Add(_points[memberIndex].Uid);
+            }
 
             EntProtoId? pointPrototype = null;
             if (MetaData(main.Uid).EntityPrototype is { } prototype)
                 pointPrototype = new EntProtoId(prototype.ID);
 
-            _entries.Add(new KsRaidExfilEntry(number, pointPrototype, status, _transformSystem.GetWorldPosition(main.Transform)));
+            _entries.Add(new KsRaidExfilEntry(number, pointPrototype, status, _transformSystem.GetWorldPosition(main.Transform), condition));
         }
 
         SetEntries((bodyUid, intelComponent), _entries);
