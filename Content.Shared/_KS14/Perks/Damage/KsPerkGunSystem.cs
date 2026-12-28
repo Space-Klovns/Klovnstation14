@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Weapons.Hitscan;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Projectiles;
 using Content.Shared.Mobs.Systems;
@@ -84,18 +85,22 @@ public sealed partial class KsPerkGunSystem : EntitySystem
 
     /// <summary>
     ///     Remembers where a projectile was fired from, so its hit raises <see cref="KsModifyPerkShotRangeDamageEvent"/>
-    ///         on the shooter with the distance it flew. Stamping it twice changes nothing.
+    ///         on the shooter with the distance it flew. A projectile fired again counts from its last shot.
     /// </summary>
     public void StampOrigin(EntityUid projectileUid, EntityUid shooterUid)
     {
-        if (HasComp<KsPerkShotOriginComponent>(projectileUid))
-            return;
-
-        var originComponent = AddComp<KsPerkShotOriginComponent>(projectileUid);
+        var originComponent = EnsureComp<KsPerkShotOriginComponent>(projectileUid);
         var origin = _transformSystem.GetMapCoordinates(projectileUid);
         originComponent.Shooter = shooterUid;
         originComponent.OriginMap = origin.MapId;
         originComponent.OriginPosition = origin.Position;
+    }
+
+    [SubscribeLocalEvent]
+    private void OnProjectileShotBegins(Entity<KsPerkShotOriginComponent> entity, ref KsProjectileShotBeginsEvent args)
+    {
+        // Whoever fires it now may have no such perk.
+        RemComp(entity.Owner, entity.Comp);
     }
 
     /// <summary>

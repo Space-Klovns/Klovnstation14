@@ -1,4 +1,5 @@
 #nullable enable
+using Robust.Shared.Containers;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
@@ -345,5 +346,34 @@ public sealed class KsLagCompGhostExpiryTest : GameTest
         var bounds = SEntMan.GetComponent<FixturesComponent>(uid).Fixtures[fixtureId].Shape
             .ComputeAABB(new Transform(Vector2.Zero, 0f), 0);
         return Vector2.Max(Vector2.Abs(bounds.BottomLeft), Vector2.Abs(bounds.TopRight)).Length();
+    }
+
+    /// <summary>
+    ///     Where the target was, there is still a ghost of it; but nothing reaches it where it went.
+    /// </summary>
+    [Test]
+    public async Task ATargetThatWentIntoAContainerIsNotHit()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid targetUid = default;
+
+        await Server.WaitAssertion(() =>
+        {
+            var targetCoordinates = new MapCoordinates(new Vector2(0f, 10f), testMap.MapId);
+            targetUid = SEntMan.Spawn(_target, targetCoordinates);
+            var shooterUid = SEntMan.Spawn(_shooter, new MapCoordinates(new Vector2(20f, 20f), testMap.MapId));
+            var roundUid = SEntMan.Spawn(_round, new MapCoordinates(new Vector2(0f, 5f), testMap.MapId));
+            SEntMan.System<SharedGunSystem>().ShootProjectile(roundUid, new Vector2(0f, 1f), Vector2.Zero, gunUid: null, user: shooterUid, speed: 10f);
+            SEntMan.System<LagCompProjectileSystem>().CompensateProjectile(roundUid, shooterUid, TimeSpan.FromMilliseconds(200));
+            Assert.That(SEntMan.GetComponent<LagCompensatingProjectileComponent>(roundUid).Ghosts, Has.Count.EqualTo(1), "precondition: the target has a ghost");
+
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            var hideoutUid = SEntMan.Spawn(_shooter, targetCoordinates);
+            Assert.That(containerSystem.Insert(targetUid, containerSystem.EnsureContainer<Container>(hideoutUid, "hideout")), Is.True);
+        });
+
+        await Pair.RunSeconds(2f);
+        await Server.WaitAssertion(() =>
+            Assert.That(SEntMan.System<DamageableSystem>().GetTotalDamage(targetUid), Is.EqualTo(FixedPoint2.Zero)));
     }
 }

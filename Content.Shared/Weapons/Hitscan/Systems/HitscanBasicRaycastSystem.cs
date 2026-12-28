@@ -51,7 +51,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
 
         // KS14 start: the server takes a lagging player's shot against where they saw each mob, not where it is now
         var ksLag = TimeSpan.Zero;
-        if (_net.IsServer && args.Shooter is { } ksShooterUid)
+        if (_net.IsServer && !args.KsReflected && args.Shooter is { } ksShooterUid)
         {
             var ksResultsEv = new _KS14.Weapons.Hitscan.KsModifyHitscanRaycastResultsEvent(
                 ksShooterUid,
@@ -88,7 +88,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
         // Do visuals without an event. They should always happen and putting it on the attempt event is weird!
         // If more stuff gets added here, it should probably be turned into an event.
         // Trauma - passed Shooter, no i will turn this into an event
-        FireEffects(args.FromCoordinates, distanceTried, args.ShotDirection.ToAngle(), ent.Owner, args.Shooter);
+        FireEffects(args.FromCoordinates, distanceTried, args.ShotDirection.ToAngle(), ent.Owner, args.KsPredictingUser /* KS14: Shooter -> KsPredictingUser */);
 
         // Admin logging
         if (result?.HitEntity != null)
@@ -103,6 +103,7 @@ public sealed partial class HitscanBasicRaycastSystem : EntitySystem
             ShotDirection = args.ShotDirection,
             Gun = args.Gun,
             Shooter = args.Shooter,
+            KsPredictingUser = args.KsPredictingUser, // KS14
             HitEntity = result?.HitEntity,
             HitCoordinates = result is { } hit ? new MapCoordinates(hit.HitPos, mapCords.MapId) : null, // KS14
         };

@@ -99,6 +99,36 @@ public sealed class KsTguiChatTest : GameTest
     }
 
     /// <summary>
+    ///     The history outlives the box, so a line that throws would cut off everything after it each time the box is refilled.
+    /// </summary>
+    [Test]
+    public async Task ALineWithBrokenMarkupDoesNotStopTheOnesAfterIt([Values] bool tgui)
+    {
+        await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
+
+        await Client.WaitAssertion(() =>
+        {
+            var ui = Client.Resolve<IUserInterfaceManager>();
+            var controller = ui.GetUIController<ChatUIController>();
+            var box = AddBox(ui.WindowRoot);
+            box.KsSetTguiMode(tgui);
+            box.Repopulate();
+            var before = box.KsEntryCount;
+
+            Assert.DoesNotThrow(() =>
+            {
+                controller.ProcessChatMessage(Message(ChatChannel.Local, "ks broken [[[ line"), speechBubble: false);
+                controller.ProcessChatMessage(Message(ChatChannel.Local, "ks line after it"), speechBubble: false);
+                box.Repopulate();
+            }, "a line with broken markup must still be shown");
+            Assert.That(box.KsEntryCount, Is.EqualTo(before + 2), "both lines must be there after refilling the box");
+
+            controller.History.RemoveRange(controller.History.Count - 2, 2);
+            box.Dispose();
+        });
+    }
+
+    /// <summary>
     ///     A box thrown away, disposed or in a chat window that is closed, is let go of by the controller, which lives on.
     ///         It got every message before, and adding one to a disposed box throws.
     /// </summary>

@@ -249,10 +249,12 @@ namespace Content.Server.Construction
             if (ev is ConstructionInteractDoAfterEvent interactDoAfter)
             {
                 if (interactDoAfter.Cancelled)
-                {
-                    construction.EdgeIndex = null; // KS14: Null edgeindex if cancelled doafter
                     return HandleResult.False;
-                }
+
+                // KS14 start: it only finishes the step it was started for
+                if (interactDoAfter.KsStartedStep is { } ksStartedStep && ksStartedStep != step)
+                    return HandleResult.False;
+                // KS14 end
 
                 ev = new InteractUsingEvent(
                     interactDoAfter.User,
@@ -303,7 +305,7 @@ namespace Content.Server.Construction
                         // If we still haven't completed this step's DoAfter...
                         if (doAfterState == DoAfterState.None && insertStep.DoAfter > 0)
                         {
-                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing);
+                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing) { KsStartedStep = step } /* KS14: added the step */;
 
                             var doAfterEventArgs = new DoAfterArgs(EntityManager, interactUsing.User, step.DoAfter, doAfterEv, uid, uid, interactUsing.Used)
                             {
@@ -597,6 +599,14 @@ namespace Content.Server.Construction
         ///          in which case they will also be set as handled.</remarks>
         private void EnqueueEvent(EntityUid uid, ConstructionComponent construction, object args)
         {
+            // KS14 start: a cancelled do-after is never enqueued, so what it leaves behind is handled here
+            if (args is ConstructionInteractDoAfterEvent { Cancelled: true } ksCancelled)
+            {
+                KsLeaveUnbegunEdge((uid, construction), ksCancelled.KsStartedStep);
+                return;
+            }
+            // KS14 end
+
             // For handled events, we will check if the event leads to a valid construction interaction.
             // If it does, we mark the event as handled and then enqueue it as normal.
             if (args is HandledEntityEventArgs handled)

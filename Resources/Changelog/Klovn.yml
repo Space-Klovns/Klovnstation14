@@ -4230,3 +4230,31 @@ Entries:
         leaves the round unable to end.
   id: 351
   time: '2026-12-28T06:39:05.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Interrupting a later step of a construction no longer loses the
+        materials already put in.
+    - type: Fix
+      message: Laser and other beam guns can be used for executions.
+    - type: Fix
+      message: >-
+        Everyone nearby sees and hears shots being reflected, and reflected
+        beams are visible to whoever reflected them.
+    - type: Fix
+      message: >-
+        Reused arrows and syringes no longer keep the damage bonuses of earlier
+        shots.
+    - type: Fix
+      message: Dropping or putting away a gun ends the burst it was firing.
+    - type: Fix
+      message: >-
+        Bodies converted by the Flood drop what was inside them instead of
+        destroying it.
+    - type: Fix
+      message: Garbled radio messages can no longer break the chat window.
+    - type: Fix
+      message: The ChemMaster keeps the temperature of what it transfers.
+  id: 352
+  time: '2026-12-28T09:11:58.0000000+00:00'

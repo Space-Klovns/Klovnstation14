@@ -44,6 +44,8 @@ public sealed class KsPerkDamageTest : GameTest
     private readonly EntProtoId _magazine = "KsTestPerkDmgMagazine";
     private readonly EntProtoId _laser = "KsTestPerkDmgLaserGun";
     private readonly EntProtoId _rechargingLaser = "KsTestPerkDmgRechargingLaserGun";
+    private readonly EntProtoId _bow = "KsTestPerkDmgBow";
+    private readonly EntProtoId _arrow = "KsTestPerkDmgArrow";
     private readonly EntProtoId _shotgun = "KsTestPerkDmgShotgun";
     private readonly EntProtoId _bullet = "KsTestPerkDmgBullet";
     private readonly ProtoId<KsPerkPrototype> _rampPerk = "KsTestPerkDmgRamp";
@@ -253,6 +255,32 @@ public sealed class KsPerkDamageTest : GameTest
   - type: RechargeBasicEntityAmmo
     rechargeCooldown: 0.1
     rechargeSound: null
+
+# Its own ammo, as an arrow is: what is fired is what was loaded, and it outlives its shot.
+- type: entity
+  parent: KsTestPerkDmgBullet
+  id: KsTestPerkDmgArrow
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Ammo
+  - type: Projectile
+    deleteOnCollide: false
+    damage:
+      types:
+        Piercing: 10
+
+- type: entity
+  parent: KsTestPerkDmgShotgun
+  id: KsTestPerkDmgBow
+  components:
+  - type: KsGunDamageMultiplier
+    multiplier: 1.5
+  - type: BallisticAmmoProvider
+    proto: null
+    capacity: 1
+    whitelist:
+      components:
+      - Ammo
 
 # A shell of several pellets, all flying straight.
 - type: entity
@@ -565,6 +593,100 @@ public sealed class KsPerkDamageTest : GameTest
         var farUid = await SpawnTarget(scene, 0.5f + bonus.NoBonusRange + 2f);
         await Fire(scene, new Vector2(0.5f + bonus.NoBonusRange + 2f, 0.5f));
         Assert.That(TotalDamage(farUid), Is.EqualTo(baseDamage), "a hit past the far range should get none");
+    }
+
+    /// <summary>
+    ///     An arrow is picked up and fired again: each shot's damage is its own.
+    /// </summary>
+    [Test]
+    public async Task ARefiredArrowIsNotScaledTwice()
+    {
+        var scene = await SetUp(null, _bow);
+        EntityUid arrowUid = default;
+        await Pair.Server.WaitPost(() => arrowUid = Pair.Server.EntMan.SpawnAtPosition(_arrow, new EntityCoordinates(scene.Map.Grid, 0.5f, 0.5f)));
+
+        var damages = new List<FixedPoint2>();
+        for (var i = 0; i < 3; i++)
+        {
+            await FireArrow(scene, arrowUid);
+            damages.Add(Pair.Server.EntMan.GetComponent<ProjectileComponent>(arrowUid).Damage.GetTotal());
+        }
+
+        Assert.That(damages[0], Is.GreaterThan(ArrowDamage()), "the bow's multiplier should apply");
+        Assert.That(damages, Is.All.EqualTo(damages[0]), "a shot must not add to what the one before it left on the arrow");
+    }
+
+    /// <summary>
+    ///     How far a refired arrow flew is counted from its last shot.
+    /// </summary>
+    [Test]
+    public async Task CloseRangeBonusCountsFromAnArrowsLastShot()
+    {
+        var scene = await SetUp(_closePerk, _bow);
+        var server = Pair.Server;
+        var bonus = server.EntMan.GetComponent<KsCloseRangeBonusAbilityComponent>(scene.ShooterUid);
+        EntityUid arrowUid = default;
+        await server.WaitPost(() => arrowUid = server.EntMan.SpawnAtPosition(_arrow, new EntityCoordinates(scene.Map.Grid, 0.5f, 0.5f)));
+
+        await FireArrow(scene, arrowUid);
+
+        var newX = 0.5f + bonus.NoBonusRange + 3f;
+        await server.WaitPost(() =>
+            server.System<SharedTransformSystem>().SetCoordinates(scene.ShooterUid, new EntityCoordinates(scene.Map.Grid, newX, 0.5f)));
+        var targetUid = await SpawnTarget(scene, newX + 1f);
+        await FireArrow(scene, arrowUid);
+
+        var damage = server.EntMan.GetComponent<ProjectileComponent>(arrowUid).Damage.GetTotal();
+        Assert.That(TotalDamage(targetUid), Is.EqualTo(damage * (1f + bonus.MaxBonus)), "a point-blank hit should get the whole bonus");
+    }
+
+    /// <summary>
+    ///     An arrow fired by someone without the perk gets nothing from whoever fired it before.
+    /// </summary>
+    [Test]
+    public async Task ARefiredArrowForgetsWhoFiredItBefore()
+    {
+        var scene = await SetUp(_closePerk, _bow);
+        var server = Pair.Server;
+        EntityUid arrowUid = default;
+        await server.WaitPost(() => arrowUid = server.EntMan.SpawnAtPosition(_arrow, new EntityCoordinates(scene.Map.Grid, 0.5f, 0.5f)));
+
+        await FireArrow(scene, arrowUid);
+        Assert.That(server.EntMan.HasComponent<KsPerkShotOriginComponent>(arrowUid), Is.True, "precondition: the perk marks its shots");
+
+        await server.WaitPost(() => server.EntMan.RemoveComponent<KsCloseRangeBonusAbilityComponent>(scene.ShooterUid));
+        await FireArrow(scene, arrowUid);
+        Assert.That(server.EntMan.HasComponent<KsPerkShotOriginComponent>(arrowUid), Is.False);
+    }
+
+    private FixedPoint2 ArrowDamage()
+    {
+        Pair.Server.ProtoMan.Index(_arrow).TryGetComponent<ProjectileComponent>(out var projectile, Pair.Server.EntMan.ComponentFactory);
+        return projectile!.Damage.GetTotal();
+    }
+
+    /// <summary>
+    ///     Loads an arrow lying anywhere, as picking it up and nocking it again does, and fires it to the east.
+    /// </summary>
+    private async Task FireArrow(Scene scene, EntityUid arrowUid)
+    {
+        var server = Pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var projectileComponent = server.EntMan.GetComponent<ProjectileComponent>(arrowUid);
+#pragma warning disable RA0002 // What pulling an embedded one out does.
+            projectileComponent.ProjectileSpent = false;
+#pragma warning restore RA0002
+
+            var gunSystem = server.System<SharedGunSystem>();
+            var provider = new Entity<BallisticAmmoProviderComponent>(scene.GunUid, server.EntMan.GetComponent<BallisticAmmoProviderComponent>(scene.GunUid));
+            Assert.That(gunSystem.TryBallisticInsert(provider, arrowUid, null, suppressInsertionSound: true), "the arrow should be loaded");
+
+            var gun = new Entity<GunComponent>(scene.GunUid, server.EntMan.GetComponent<GunComponent>(scene.GunUid));
+            var target = server.EntMan.GetComponent<TransformComponent>(scene.ShooterUid).Coordinates.Offset(new Vector2(5f, 0f));
+            Assert.That(gunSystem.AttemptShoot(scene.ShooterUid, gun, target), "the bow failed to fire");
+        });
+        await Pair.RunTicksSync(10);
     }
 
     [Test]

@@ -167,7 +167,7 @@ public sealed class KsScenarioWinnerTest : GameTest
     ///         faction-based check must not leak into the other scenarios.
     /// </summary>
     [Test]
-    public async Task DeathsEndTheRoundOnlyWithOneMemberLeft()
+    public async Task DeathsEndTheRoundOnlyWithOneMemberLeft([Values] bool deleted)
     {
         var server = Pair.Server;
         var map = await Pair.CreateTestMap();
@@ -189,7 +189,13 @@ public sealed class KsScenarioWinnerTest : GameTest
             Assert.That(rule.WinningFactionId, Is.Null,
                 "two members are still alive, so the round goes on, though both are Nanotrasen"));
 
-        await server.WaitPost(() => server.System<MobStateSystem>().ChangeMobState(firstNanotrasen, MobState.Dead));
+        await server.WaitPost(() =>
+        {
+            if (deleted)
+                server.EntMan.DeleteEntity(firstNanotrasen);
+            else
+                server.System<MobStateSystem>().ChangeMobState(firstNanotrasen, MobState.Dead);
+        });
 
         await server.WaitAssertion(() =>
             Assert.That(rule.WinningFactionId, Is.EqualTo(Nanotrasen), "the last one standing wins it"));
