@@ -34,6 +34,8 @@ public sealed class KsGasGrenadeCompressorUiTest : GameTest
         {
             var userInterfaceSystem = SEntMan.System<UserInterfaceSystem>();
             var userUid = ServerSession!.AttachedEntity!.Value;
+            // The engine asserts that whoever opens a window is in range of it.
+            SEntMan.System<SharedTransformSystem>().SetCoordinates(userUid, new EntityCoordinates(map.Grid, 0.5f, 0.5f));
             userInterfaceSystem.OpenUi(compressorUid, GasGrenadeCompressorUiKey.Key, userUid);
 
             Assert.That(userInterfaceSystem.TryGetUiState<GasGrenadeCompressorBoundUserInterfaceState>(
