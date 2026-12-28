@@ -317,20 +317,7 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
 
         if (velocity == 0f)
         {
-            // Nothing is left to move it: no speed of its own, and no gravity here to lend it any. Ending the
-            //      transit matters because a transiting entity is knocked down, cannot move itself and collides
-            //      with nothing - a weightless entity resting against a ceiling would be stuck like that for
-            //      good. The pending marker is what starts it falling again if gravity ever comes back.
-            if (!hasGravity)
-            {
-                EnsureComp<KsPendingZLevelTransitComponent>(uid);
-                RemComp<KsZLevelTransitComponent>(uid);
-                return;
-            }
-
-            // Momentarily stationary at the top of an arc. Written back rather than dropped, so the next tick
-            //      integrates from this zero instead of from the speed gravity just cancelled out.
-            SetTransit((uid, transitComponent), transitComponent.Height, velocity);
+            SettleWithoutMotion((uid, transitComponent), hasGravity);
             return;
         }
 
@@ -341,81 +328,136 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
         // Something may be occupying part of this z-level's gap - an elevator crossing it sits on a map of
         //      its own - and a floor plane is the only surface the fall itself knows about.
         if (height < transitComponent.Height &&
-            TryLandOnObstruction((uid, transitComponent, transformComponent), zLevelEntity.Value, height, velocity))
+            TryLandOnObstruction(entity, zLevelEntity.Value, height, velocity))
             return;
-
-        if (height > 0f && height < 1f)
-        {
-            SetTransit((uid, transitComponent), height, velocity);
-            return;
-        }
 
         // Crossing is predicted, so a fall never stalls at a z-level boundary waiting on the server. That only
         //      works because the whole stack is replicated to the client and rebuilt as one object, so a
         //      slice's neighbours mean the same thing on both sides.
         for (var crossing = 0; crossing < MaxCrossingsPerTick && (height <= 0f || height >= 1f); crossing++)
         {
-            var rising = height >= 1f;
-            var worldPosition = _transformSystem.GetWorldPosition(transformComponent);
-
-            // Slices rather than z-levels, because the airspace above a z-level is divided between whatever
-            //      is crossing it - so the thing below a faller may be the roof of a moving platform rather
-            //      than the floor.
-            var hasTarget = _zLevelSystem.TryGetAdjacentFallSlice(zLevelEntity!.Value, rising, out var target);
-
-            // A stack is rebuilt wholesale from network state, so a member can briefly be an entity that is not
-            //      a map at all. Treating that as "nothing that way" stops the transit against it for a frame,
-            //      which the next state fixes; asking for the component outright would throw out of Update.
-            MapComponent? targetMapComponent = null;
-            if (hasTarget && !_mapQuery.TryGetComponent(target!.Value.Owner, out targetMapComponent))
-                hasTarget = false;
-
-            // The floor plane being crossed always belongs to the lower of the two slices: our own floor on
-            //      the way down, and the one above's floor — our ceiling — on the way up.
-            var crossedMapId = rising
-                ? targetMapComponent?.MapId ?? MapId.Nullspace
-                : transformComponent.MapID;
-
-            // Nothing that way counts as solid, so the bottom of a stack is a floor and the top is a ceiling.
-            if (!hasTarget || targetMapComponent is null ||
-                _zLevelSystem.IsFloorSolidAt(crossedMapId, worldPosition))
-            {
-                Impact((uid, transitComponent), rising, velocity);
-                return;
-            }
-
-            var oldZLevelEntity = zLevelEntity.Value;
-            var overshoot = (rising ? height - 1f : height) * GetDepth(oldZLevelEntity);
-
-            // Where the boundary just crossed sits in the slice being entered. Ordinarily its very top or
-            //      bottom, but dropping off a platform onto the z-level it is anchored to leaves the faller
-            //      part way up that z-level's airspace rather than at the top of it.
-            var entryHeight = rising ? 0f : 1f;
-            if (!rising && _zLevelSystem.GetSlicePlaneAltitude(target!.Value.Owner) <= 0f)
-            {
-                var departedAltitude = _zLevelSystem.GetSlicePlaneAltitude(oldZLevelEntity.Owner);
-                if (departedAltitude > 0f)
-                    entryHeight = Math.Clamp(departedAltitude / GetDepth(target.Value), 0f, 1f);
-            }
-
-            zLevelEntity = target!.Value;
-
-            _transformSystem.SetMapCoordinates(
-                uid,
-                new MapCoordinates(worldPosition, targetMapComponent.MapId)
-            );
-
-            // Renormalise into the new slice's own Depth, keeping the sub-tick overshoot.
-            height = entryHeight + overshoot / GetDepth(target.Value);
-
-            var changedEvent = new KsZLevelChangedEvent(oldZLevelEntity.Owner, target.Value.Owner, rising);
-            RaiseLocalEvent(uid, ref changedEvent);
-
-            if (TerminatingOrDeleted(uid))
+            if (!TryCrossSlice(entity, ref zLevelEntity, ref height, velocity))
                 return;
         }
 
         SetTransit((uid, transitComponent), Math.Clamp(height, 0f, 1f), velocity);
+    }
+
+    /// <summary>
+    ///     What becomes of a transit with no speed left: it ends if there is no gravity to start it moving again.
+    /// </summary>
+    private void SettleWithoutMotion(Entity<KsZLevelTransitComponent> entity, bool hasGravity)
+    {
+        // Nothing is left to move it: no speed of its own, and no gravity here to lend it any. Ending the
+        //      transit matters because a transiting entity is knocked down, cannot move itself and collides
+        //      with nothing - a weightless entity resting against a ceiling would be stuck like that for
+        //      good. The pending marker is what starts it falling again if gravity ever comes back.
+        if (!hasGravity)
+        {
+            EnsureComp<KsPendingZLevelTransitComponent>(entity.Owner);
+            RemComp<KsZLevelTransitComponent>(entity.Owner);
+            return;
+        }
+
+        // Momentarily stationary at the top of an arc. Written back rather than dropped, so the next tick
+        //      integrates from this zero instead of from the speed gravity just cancelled out.
+        SetTransit(entity, entity.Comp.Height, velocity: 0f);
+    }
+
+    /// <summary>
+    ///     Takes an entity whose height has run past its slice over the boundary into the next one, or stops it
+    ///         against whatever solid is there.
+    /// </summary>
+    /// <param name="zLevelEntity">The slice it is in, replaced by the one it enters.</param>
+    /// <param name="height">Its height in that slice, replaced by its height in the one it enters.</param>
+    /// <returns>Whether it crossed and is still travelling.</returns>
+    private bool TryCrossSlice(
+        Entity<KsZLevelTransitComponent, TransformComponent> entity,
+        ref Entity<KsZLevelComponent>? zLevelEntity,
+        ref float height,
+        float velocity)
+    {
+        var rising = height >= 1f;
+        var worldPosition = _transformSystem.GetWorldPosition(entity.Comp2);
+
+        if (!TryGetOpenSlice(zLevelEntity!.Value, entity.Comp2.MapID, worldPosition, rising, out var targetEntity))
+        {
+            Impact((entity.Owner, entity.Comp1), rising, velocity);
+            return false;
+        }
+
+        var (targetUid, targetZLevelComponent, targetMapComponent) = targetEntity;
+        var oldZLevelEntity = zLevelEntity.Value;
+        var overshoot = (rising ? height - 1f : height) * GetDepth(oldZLevelEntity);
+        var entryHeight = GetEntryHeight(oldZLevelEntity.Owner, (targetUid, targetZLevelComponent), rising);
+
+        zLevelEntity = (targetUid, targetZLevelComponent);
+
+        _transformSystem.SetMapCoordinates(
+            entity.Owner,
+            new MapCoordinates(worldPosition, targetMapComponent.MapId)
+        );
+
+        // Renormalise into the new slice's own Depth, keeping the sub-tick overshoot.
+        height = entryHeight + overshoot / GetDepth((targetUid, targetZLevelComponent));
+
+        var changedEvent = new KsZLevelChangedEvent(oldZLevelEntity.Owner, targetUid, rising);
+        RaiseLocalEvent(entity.Owner, ref changedEvent);
+
+        return !TerminatingOrDeleted(entity.Owner);
+    }
+
+    /// <summary>
+    ///     The slice above or below this one, if there is one and no floor in between at this position.
+    /// </summary>
+    private bool TryGetOpenSlice(
+        Entity<KsZLevelComponent> zLevelEntity,
+        MapId mapId,
+        Vector2 worldPosition,
+        bool rising,
+        out Entity<KsZLevelComponent, MapComponent> targetEntity)
+    {
+        targetEntity = default;
+
+        // Slices rather than z-levels, because the airspace above a z-level is divided between whatever
+        //      is crossing it - so the thing below a faller may be the roof of a moving platform rather
+        //      than the floor.
+        // A stack is rebuilt wholesale from network state, so a member can briefly be an entity that is not
+        //      a map at all. Treating that as "nothing that way" stops the transit against it for a frame,
+        //      which the next state fixes; asking for the component outright would throw out of Update.
+        // Nothing that way counts as solid, so the bottom of a stack is a floor and the top is a ceiling.
+        if (!_zLevelSystem.TryGetAdjacentFallSlice(zLevelEntity, rising, out var target) ||
+            !_mapQuery.TryGetComponent(target.Value.Owner, out var targetMapComponent))
+            return false;
+
+        // The floor plane being crossed always belongs to the lower of the two slices: our own floor on
+        //      the way down, and the one above's floor — our ceiling — on the way up.
+        if (_zLevelSystem.IsFloorSolidAt(rising ? targetMapComponent.MapId : mapId, worldPosition))
+            return false;
+
+        targetEntity = (target.Value.Owner, target.Value.Comp, targetMapComponent);
+        return true;
+    }
+
+    /// <summary>
+    ///     Where the boundary just crossed sits in the slice being entered, as a height in it.
+    /// </summary>
+    /// <remarks>
+    ///     Ordinarily its very top or bottom, but dropping off a platform onto the z-level it is anchored to
+    ///         leaves the faller part way up that z-level's airspace rather than at the top of it.
+    /// </remarks>
+    private float GetEntryHeight(EntityUid departedUid, Entity<KsZLevelComponent> targetEntity, bool rising)
+    {
+        if (rising)
+            return 0f;
+
+        if (_zLevelSystem.GetSlicePlaneAltitude(targetEntity.Owner) > 0f)
+            return 1f;
+
+        var departedAltitude = _zLevelSystem.GetSlicePlaneAltitude(departedUid);
+        return departedAltitude > 0f
+            ? Math.Clamp(departedAltitude / GetDepth(targetEntity), 0f, 1f)
+            : 1f;
     }
 
     /// <summary>
