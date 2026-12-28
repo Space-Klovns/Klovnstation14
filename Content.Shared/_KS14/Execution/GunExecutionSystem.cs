@@ -196,14 +196,6 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
         // If the TakeAmmoEvent returns an entity, we raise the event on that entity. If not (e.g. for battery weapons) we raise it on the gun
         RaiseLocalEvent(ammoUid ?? weapon, ref gunExecutedEvent);
 
-        var damage = gunExecutedEvent.Damage;
-        if (damage == null || damage.GetTotal() < MinimumValidDamage)
-        {
-            _execution.ShowExecutionInternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon, predict: true);
-            _execution.ShowExecutionExternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon);
-            return;
-        }
-
         // Check if the execution was cancelled by one of the ammo systems for whatever reason
         if (gunExecutedEvent.Cancelled)
         {
@@ -211,6 +203,14 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
             var reason = gunExecutedEvent.FailureReason ?? "execution-popup-gun-empty";
             _execution.ShowExecutionInternalPopup(reason, attacker, victim, weapon, predict: true);
             _execution.ShowExecutionExternalPopup(reason, attacker, victim, weapon);
+            return;
+        }
+
+        var damage = gunExecutedEvent.Damage;
+        if (damage == null || damage.GetTotal() < MinimumValidDamage)
+        {
+            _execution.ShowExecutionInternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon, predict: true);
+            _execution.ShowExecutionExternalPopup("execution-popup-gun-weak-ammo", attacker, victim, weapon);
             return;
         }
 
