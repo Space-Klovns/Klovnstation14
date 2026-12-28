@@ -262,11 +262,10 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         var maxLatentMoles = latentHeat > 0f
             ? step.HeatCapacity * KsFluidmos.MaxPhaseDeltaT / latentHeat * molesPerUnit
             : float.PositiveInfinity;
-        float moles;
-
         // A supercritical gas around it dissolves it, raising the vapor it holds in equilibrium. Not boiling: the bubble
         //     point and the flash are left as they were, so it dissolves at the Hertz–Knudsen rate.
         var enhancement = step.SolventDensity > 1f ? MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, step.SolventDensity, temperature)) : 1f;
+        float moles;
 
         if (temperature < properties.MinActiveTemperature && enhancement <= 1f)
         {
@@ -290,40 +289,65 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
                 return;
 
             // The liquid boils as a whole, at its bubble point: a single reagent's own boiling point at this pressure.
-            var flashPoint = step.BubbleTemperature;
-            if (!fromSolid && gap > 0f && temperature > flashPoint && amount.Liquid > 0f)
-            {
-                // Flash: limited by energy, down to the bubble point at this pressure, and by equilibrium. The energy
-                //     is shared by what each reagent adds to the vapor pressure, so no reagent gets it for being first.
-                var weight = moleFraction * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, step.StartTemperature);
-                var flashShare = step.FlashWeight > 0f ? MathF.Min(weight / step.FlashWeight, 1f) : 1f;
-                step.FlashWeight -= weight;
-
-                var units = KsPhaseMath.UnitsToReach(step.HeatCapacity, temperature, flashPoint, latentHeat, heatCapacityChange);
-                moles = MathF.Min(MathF.Max(units, 0f) * flashShare * molesPerUnit, gap);
-            }
-            else
-            {
-                var partialPressure = vaporMoles * Atmospherics.R * temperature / step.FreeVolume;
-                var flux = KsPhaseMath.HertzKnudsenFlux(
-                    KsFluidmos.HertzKnudsenAlpha,
-                    moleFraction * saturationPressure * enhancement - partialPressure,
-                    properties.InverseSqrtTwoPiMR,
-                    temperature);
-                moles = flux * step.InterfaceArea * step.DeltaTime;
-
-                // Never overshoot equilibrium, nor move more latent heat than the step allows.
-                moles = gap >= 0f ? MathF.Min(moles, gap) : MathF.Max(moles, gap);
-                moles = Math.Clamp(moles, -maxLatentMoles, maxLatentMoles);
-            }
+            moles = !fromSolid && gap > 0f && temperature > step.BubbleTemperature && amount.Liquid > 0f
+                ? FlashMoles(ref step, properties, moleFraction, latentHeat, heatCapacityChange, gap)
+                : DiffuseMoles(step, properties, vaporMoles, moleFraction * saturationPressure * enhancement, gap, maxLatentMoles);
         }
 
         moles = Math.Clamp(moles, -vaporMoles, sourceUnits * molesPerUnit);
         if (moles == 0f || !float.IsFinite(moles))
             return;
 
-        var changedUnits = moles / molesPerUnit;
-        step.Temperature = KsPhaseMath.TemperatureAfter(step.HeatCapacity, temperature, changedUnits, latentHeat, heatCapacityChange);
+        ApplyVaporisation(mixture, ref step, properties, ref amount, moles, latentHeat, heatCapacityChange, fromSolid);
+    }
+
+    /// <summary>
+    ///     Moles a boiling liquid flashes off: limited by energy, down to the bubble point at this pressure, and by
+    ///         equilibrium. The energy is shared by what each reagent adds to the vapor pressure, so no reagent gets it
+    ///         for being first.
+    /// </summary>
+    /// <param name="gap">Moles short of equilibrium.</param>
+    private static float FlashMoles(ref PhaseStep step, KsFluidReagentProperties properties, float moleFraction, float latentHeat,
+        float heatCapacityChange, float gap)
+    {
+        var weight = moleFraction * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, step.StartTemperature);
+        var flashShare = step.FlashWeight > 0f ? MathF.Min(weight / step.FlashWeight, 1f) : 1f;
+        step.FlashWeight -= weight;
+
+        var units = KsPhaseMath.UnitsToReach(step.HeatCapacity, step.Temperature, step.BubbleTemperature, latentHeat, heatCapacityChange);
+        return MathF.Min(MathF.Max(units, 0f) * flashShare * properties.MolesPerUnit, gap);
+    }
+
+    /// <summary>
+    ///     Moles evaporating (negative: condensing) over the step at the Hertz–Knudsen rate.
+    /// </summary>
+    /// <param name="vaporPressure">The pressure its vapor would be at in equilibrium.</param>
+    /// <param name="gap">Moles short of equilibrium; negative past it.</param>
+    private static float DiffuseMoles(in PhaseStep step, KsFluidReagentProperties properties, float vaporMoles, float vaporPressure,
+        float gap, float maxLatentMoles)
+    {
+        var temperature = step.Temperature;
+        var partialPressure = vaporMoles * Atmospherics.R * temperature / step.FreeVolume;
+        var flux = KsPhaseMath.HertzKnudsenFlux(
+            KsFluidmos.HertzKnudsenAlpha,
+            vaporPressure - partialPressure,
+            properties.InverseSqrtTwoPiMR,
+            temperature);
+        var moles = flux * step.InterfaceArea * step.DeltaTime;
+
+        // Never overshoot equilibrium, nor move more latent heat than the step allows.
+        moles = gap >= 0f ? MathF.Min(moles, gap) : MathF.Max(moles, gap);
+        return Math.Clamp(moles, -maxLatentMoles, maxLatentMoles);
+    }
+
+    /// <summary>
+    ///     Moves <paramref name="moles"/> into the vapor (negative: out of it), with the latent heat.
+    /// </summary>
+    private static void ApplyVaporisation(GasMixture mixture, ref PhaseStep step, KsFluidReagentProperties properties,
+        ref KsFluidAmount amount, float moles, float latentHeat, float heatCapacityChange, bool fromSolid)
+    {
+        var changedUnits = moles / properties.MolesPerUnit;
+        step.Temperature = KsPhaseMath.TemperatureAfter(step.HeatCapacity, step.Temperature, changedUnits, latentHeat, heatCapacityChange);
         step.HeatCapacity += changedUnits * heatCapacityChange;
 
         if (fromSolid)
