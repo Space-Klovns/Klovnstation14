@@ -72,10 +72,11 @@ public sealed class KsRainbowPopupControl : Control
         var total = handle.GetDimensions(_font, text, scale);
         var lineHeight = _font.GetLineHeight(UIScale);
         var position = new Vector2(PixelWidth / 2f - total.X / 2f, PixelHeight * 0.25f - total.Y / 2f + row * lineHeight);
-        for (var index = 0; index < text.Length; index++)
+        var index = 0;
+        foreach (var rune in text.EnumerateRunes()) // not chars, which are only halves of an emoji
         {
-            var letter = text[index].ToString();
-            var hue = (seconds / HueSeconds - index * HueStep) % 1f;
+            var letter = rune.ToString();
+            var hue = (seconds / HueSeconds - index++ * HueStep) % 1f;
             if (hue < 0f)
                 hue += 1f;
 
