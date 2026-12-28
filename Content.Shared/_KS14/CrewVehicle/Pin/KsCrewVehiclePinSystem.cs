@@ -382,14 +382,6 @@ public sealed partial class KsCrewVehiclePinSystem : EntitySystem
     /// </summary>
     public bool TryGetFootprint(Entity<KsCrewVehiclePinComponent> hull, out Box2 bounds)
     {
-        if (_fixturesQuery.TryComp(hull.Owner, out var fixtures) &&
-            fixtures.Fixtures.TryGetValue(hull.Comp.Fixture, out var fixture))
-        {
-            bounds = fixture.Shape.ComputeAABB(new Robust.Shared.Physics.Transform(Vector2.Zero, 0f), 0);
-            return true;
-        }
-
-        bounds = default;
-        return false;
+        return KsCrewVehicleHullFrame.TryGetFixtureBounds(_fixturesQuery.CompOrNull(hull.Owner), hull.Comp.Fixture, out bounds);
     }
 }

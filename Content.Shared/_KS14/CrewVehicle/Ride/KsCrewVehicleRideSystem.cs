@@ -567,15 +567,7 @@ public sealed partial class KsCrewVehicleRideSystem : EntitySystem
     /// </summary>
     public bool TryGetDeck(Entity<KsCrewVehicleRideableComponent> hull, out Box2 deck)
     {
-        deck = default;
-        if (!_fixturesQuery.TryComp(hull, out var fixturesComponent) ||
-            !fixturesComponent.Fixtures.TryGetValue(hull.Comp.Fixture, out var fixture))
-        {
-            return false;
-        }
-
-        deck = fixture.Shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
-        return true;
+        return KsCrewVehicleHullFrame.TryGetFixtureBounds(_fixturesQuery.CompOrNull(hull.Owner), hull.Comp.Fixture, out deck);
     }
 
     private static Box2 Shrink(Box2 box, float inset)
