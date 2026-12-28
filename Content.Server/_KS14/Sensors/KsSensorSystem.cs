@@ -80,21 +80,10 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     /// </summary>
     private readonly Dictionary<EntityUid, HashSet<EntityUid>> _coverageLinks = new();
 
-    /// <summary>Last tick's links: forming/dying links redraw the picture while mutating no pool, and a receiver losing its LAST ally needs one push to clear the cone.</summary>
-    private readonly Dictionary<EntityUid, HashSet<EntityUid>> _lastCoverageLinks = new();
-
     /// <summary>
-    ///     Relaying allies' poses as of the last change-mark: relayed cones are
-    ///         console-frame snapshots, so a moving ally must re-push its receivers.
-    ///         Measured against the last MARK so a slow drift still accumulates.
+    ///     Last tick's grids with <see cref="_coverageLinks"/>. One that lost them all needs a last push to clear the cones.
     /// </summary>
-    private readonly Dictionary<EntityUid, (Vector2 Pos, Angle Yaw)> _lastLinkPose = new();
-
-    private readonly HashSet<EntityUid> _linkSourceScratch = new();
-    private readonly List<EntityUid> _poseEvictScratch = new();
-
-    /// <summary>Squared metres of ally drift that forces a receiver push; a parked grid moves exactly zero.</summary>
-    private const float LinkMoveEpsilonSq = 0.01f * 0.01f;
+    private readonly HashSet<EntityUid> _prevLinkedGrids = new();
 
     /// <summary>
     ///     Per-tick cache of computed sensor coverage regions, so several
@@ -234,7 +223,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         RunDatalink(curTime);
         // Outside RunDatalink: its no-transmitters early return must still let a
         // dead network push its receivers one last clear.
-        MarkCoverageLinkChanges();
+        MarkLostCoverageLinks();
         _contactExpiry.Expire(curTime);
 
         // Push fresh pictures to whoever is watching, but only if anything actually
@@ -562,8 +551,14 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                 // the network, and its coverage cones would hand that exact position
                 // (apex = the mount) plus facing to every listener, so cones relay only
                 // when the transmitter announces itself too.
-                if (tx.Comp.RelayContacts && tx.Comp.AnnounceSelf)
-                    _coverageLinks.GetOrNew(rxGrid).Add(tx.Grid);
+                if (!tx.Comp.RelayContacts || !tx.Comp.AnnounceSelf)
+                    continue;
+
+                _coverageLinks.GetOrNew(rxGrid).Add(tx.Grid);
+
+                // The cones are drawn in the receiver's frame, so they move whenever the ally does. Its position report
+                // has marked the pool already, but not one that may travel no hops.
+                _contactPools.MarkChanged(rxGrid);
             }
 
             if (heard > 0)
@@ -571,64 +566,16 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         }
     }
 
-    /// <summary>
-    ///     Marks receiver pools changed for network-picture changes no pool records;
-    ///         replaces blanket-pushing every console while any link existed anywhere.
-    /// </summary>
-    private void MarkCoverageLinkChanges()
+    private void MarkLostCoverageLinks()
     {
-        foreach (var (rxGrid, allies) in _coverageLinks)
+        foreach (var gridUid in _prevLinkedGrids)
         {
-            if (!_lastCoverageLinks.TryGetValue(rxGrid, out var old) || !old.SetEquals(allies))
-                _contactPools.MarkChanged(rxGrid);
+            if (!_coverageLinks.ContainsKey(gridUid))
+                _contactPools.MarkChanged(gridUid);
         }
 
-        foreach (var rxGrid in _lastCoverageLinks.Keys)
-        {
-            if (!_coverageLinks.ContainsKey(rxGrid))
-                _contactPools.MarkChanged(rxGrid);
-        }
-
-        _lastCoverageLinks.Clear();
-        _linkSourceScratch.Clear();
-        foreach (var (rxGrid, allies) in _coverageLinks)
-        {
-            _lastCoverageLinks[rxGrid] = new HashSet<EntityUid>(allies);
-            _linkSourceScratch.UnionWith(allies);
-        }
-
-        // Drop dead sources' bases so a returning ally starts fresh.
-        _poseEvictScratch.Clear();
-        foreach (var txGrid in _lastLinkPose.Keys)
-        {
-            if (!_linkSourceScratch.Contains(txGrid))
-                _poseEvictScratch.Add(txGrid);
-        }
-
-        foreach (var txGrid in _poseEvictScratch)
-            _lastLinkPose.Remove(txGrid);
-
-        foreach (var txGrid in _linkSourceScratch)
-        {
-            var (pos, rot) = _transform.GetWorldPositionRotation(txGrid);
-            if (_lastLinkPose.TryGetValue(txGrid, out var last))
-            {
-                if ((pos - last.Pos).LengthSquared() < LinkMoveEpsilonSq
-                    && Math.Abs(Angle.ShortestDistance(last.Yaw, rot).Theta) < YawPushEpsilon)
-                {
-                    continue;
-                }
-
-                foreach (var (rxGrid, allies) in _coverageLinks)
-                {
-                    if (allies.Contains(txGrid))
-                        _contactPools.MarkChanged(rxGrid);
-                }
-            }
-            // A NEW source needs no mark (the link diff above covered it), only a base.
-
-            _lastLinkPose[txGrid] = (pos, rot);
-        }
+        _prevLinkedGrids.Clear();
+        _prevLinkedGrids.UnionWith(_coverageLinks.Keys);
     }
 
     /// <summary>
