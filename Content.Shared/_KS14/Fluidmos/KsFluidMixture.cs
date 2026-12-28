@@ -129,6 +129,9 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public float GetVaporHeatCapacity(KsFluidmosPropertiesSystem propertiesSystem)
     {
+        if (VaporMoles == 0f)
+            return 0f;
+
         var heatCapacity = 0f;
         foreach (var (key, amount) in Reagents)
         {
