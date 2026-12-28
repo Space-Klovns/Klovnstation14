@@ -216,19 +216,19 @@ internal sealed class KsPlanetRecipe
     /// </summary>
     private static (int Cell, float Chance) GetMarkerDensity(BiomeMarkerLayerPrototype layer)
     {
-            // The same density as the biome's marker layers, per Size x Size area one group per Radius x Radius, capped;
+        // The same density as the biome's marker layers, per Size x Size area one group per Radius x Radius, capped;
         //      dealt out as a chance per cell. Cells are the largest power of two up to the radius, so that they
         //      tile a region exactly.
-    var radius = Math.Max(1f, layer.Radius);
-    var perArea = Math.Min(layer.MaxCount, (int) ((layer.Size - radius) * (layer.Size - radius) / (radius * radius)));
-    var cell = 1;
+        var radius = Math.Max(1f, layer.Radius);
+        var perArea = Math.Min(layer.MaxCount, (int) ((layer.Size - radius) * (layer.Size - radius) / (radius * radius)));
+        var cell = 1;
 
         while (cell * 2 <= radius && cell * 2 <= KsPlanetRegion.Size)
         {
             cell *= 2;
         }
 
-    var chance = Math.Min(1f, perArea * (float) (cell * cell) / (layer.Size * layer.Size));
+        var chance = Math.Min(1f, perArea * (float) (cell * cell) / (layer.Size * layer.Size));
 
         return (cell, chance);
     }
