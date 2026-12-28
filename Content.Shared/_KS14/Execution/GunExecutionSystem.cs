@@ -123,6 +123,7 @@ public sealed partial class SharedGunExecutionSystem : EntitySystem
                 BreakOnMove = true,
                 BreakOnDamage = true,
                 NeedHand = true,
+                Broadcast = true, // For KsActiveExecutionSystem, should the weapon be gone.
             };
 
         var executionComponent = EnsureComp<KsActiveExecutionComponent>(attacker);

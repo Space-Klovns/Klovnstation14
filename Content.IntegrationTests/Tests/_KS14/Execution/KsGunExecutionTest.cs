@@ -64,6 +64,18 @@ public sealed class KsGunExecutionTest : InteractionTest
         });
     }
 
+    /// <summary>
+    ///     Otherwise they could never execute anyone again.
+    /// </summary>
+    [Test]
+    public async Task LosingTheWeaponEndsTheExecution()
+    {
+        var (weaponUid, _) = await StartExecution(Laser);
+        await Server.WaitPost(() => SEntMan.DeleteEntity(weaponUid));
+        await RunSeconds(2);
+        Assert.That(SEntMan.HasComponent<KsActiveExecutionComponent>(SPlayer), Is.False, "the attacker is still taken to be executing");
+    }
+
     private async Task<(EntityUid WeaponUid, EntityUid VictimUid)> StartExecution(string weapon)
     {
         await SpawnTarget(Victim);
