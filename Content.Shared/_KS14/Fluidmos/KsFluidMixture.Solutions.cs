@@ -1,0 +1,117 @@
+using Content.Shared.Chemistry.Components;
+using Content.Shared.FixedPoint;
+
+namespace Content.Shared._KS14.Fluidmos;
+
+/// <content>
+///     Moving reagents between a mixture and a <see cref="Solution"/>.
+/// </content>
+public sealed partial class KsFluidMixture
+{
+    /// <summary>
+    ///     Adds a solution's reagents as liquid. The caller merges the temperature.
+    /// </summary>
+    public void AddSolution(Solution solution)
+    {
+        foreach (var reagentQuantity in solution.Contents)
+        {
+            AddLiquid(KsFluidReagentKey.From(reagentQuantity.Reagent), (float)reagentQuantity.Quantity);
+        }
+    }
+
+    /// <summary>
+    ///     Takes up to <paramref name="units"/> of liquid, spread across the reagents in proportion, as a solution. What
+    ///         <see cref="FixedPoint2"/> truncates stays in the mixture. The caller sets the temperature.
+    /// </summary>
+    public Solution TakeLiquidAsSolution(float units)
+    {
+        var liquidUnits = LiquidUnits;
+        if (units <= 0f || liquidUnits <= 0f)
+            return new Solution();
+
+        return TakeAsSolution(SolutionPhase.Liquid, MathF.Min(units / liquidUnits, 1f));
+    }
+
+    /// <summary>
+    ///     Takes all the solid as a solution. The caller sets the temperature.
+    /// </summary>
+    public Solution TakeSolidAsSolution()
+    {
+        return TakeAsSolution(SolutionPhase.Solid, 1f);
+    }
+
+    /// <summary>
+    ///     Takes up to <paramref name="moles"/> of unlinked vapor, in proportion, as a solution of the units it came from.
+    /// </summary>
+    public Solution TakeVaporAsSolution(float moles, KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var vaporMoles = VaporMoles;
+        if (moles <= 0f || vaporMoles <= 0f)
+            return new Solution();
+
+        return TakeAsSolution(SolutionPhase.Vapor, MathF.Min(moles / vaporMoles, 1f), propertiesSystem);
+    }
+
+    /// <summary>
+    ///     Takes <paramref name="ratio"/> of every reagent's <paramref name="phase"/> as a solution, in units.
+    /// </summary>
+    /// <param name="propertiesSystem">What turns vapor's moles into units; needed for vapor only.</param>
+    private Solution TakeAsSolution(SolutionPhase phase, float ratio, KsFluidmosPropertiesSystem? propertiesSystem = null)
+    {
+        var solution = new Solution();
+        for (var i = Reagents.Count - 1; i >= 0; i--)
+        {
+            var key = Reagents.GetKey(i);
+            var amount = Reagents.GetAmount(i);
+            var held = phase switch
+            {
+                SolutionPhase.Solid => amount.Solid,
+                SolutionPhase.Liquid => amount.Liquid,
+                _ => amount.Vapor,
+            };
+            if (held <= 0f)
+                continue;
+
+            // Solid and liquid are kept in units already.
+            var perUnit = phase == SolutionPhase.Vapor ? propertiesSystem!.GetMolesPerUnit(key.Prototype) : 1f;
+            var quantity = FixedPoint2.New(held * ratio / perUnit);
+            if (quantity <= FixedPoint2.Zero)
+                continue;
+
+            solution.AddReagent(key.ToReagentId(), quantity);
+            var remainder = KsFluidAmount.Remainder(held, (float)quantity * perUnit);
+            switch (phase)
+            {
+                case SolutionPhase.Solid:
+                    amount.Solid = remainder;
+                    break;
+                case SolutionPhase.Liquid:
+                    amount.Liquid = remainder;
+                    break;
+                default:
+                    amount.Vapor = remainder;
+                    break;
+            }
+
+            Reagents.Set(key, amount, keepTraces: true);
+        }
+
+        return solution;
+    }
+
+    /// <summary>
+    ///     All the unlinked vapor, in proportion, as a solution of the units it came from, without changing the mixture.
+    ///         "Get" does not mutate, unlike <see cref="TakeVaporAsSolution"/>.
+    /// </summary>
+    public Solution GetVaporAsSolution(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        return Clone().TakeVaporAsSolution(VaporMoles, propertiesSystem);
+    }
+
+    private enum SolutionPhase : byte
+    {
+        Solid,
+        Liquid,
+        Vapor,
+    }
+}

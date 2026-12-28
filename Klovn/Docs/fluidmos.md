@@ -40,7 +40,7 @@ These decide most "why is it like this" questions. Keep them when changing anyth
 
 | Type | File | What it is |
 | --- | --- | --- |
-| `KsFluidMixture` | `Content.Shared/_KS14/Fluidmos/KsFluidMixture.cs` | The reagents a mixture carries, keyed by `KsFluidReagentKey`. Caches its heat capacity and phase-step state. |
+| `KsFluidMixture` | `Content.Shared/_KS14/Fluidmos/KsFluidMixture.cs` | The reagents a mixture carries, keyed by `KsFluidReagentKey`. Caches its heat capacity and phase-step state. `.Solutions.cs` moves them to and from solutions, `.Reactions.cs` holds what pipe reactions keep on it. |
 | `KsFluidAmount` | `KsFluidAmount.cs` | One reagent's `Solid` (u), `Liquid` (u) and `Vapor` (mol). |
 | `KsFluidReagentKey` | `KsFluidReagentKey.cs` | Prototype id plus reagent data, so blood keeps its DNA through a pipe. |
 | `GasMixture` partial | `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs` | `Fluid`, `FluidCapable`, `FreeVolume`, `TransferMoles`, the fluid-aware pressure. |
