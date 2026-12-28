@@ -107,6 +107,21 @@ public sealed partial class KsContactPoolSystem : EntitySystem
         pool.Changed = true;
     }
 
+    /// <summary>
+    ///     Ties the contact's bearing strobe to the grid it has just been shown from.
+    /// </summary>
+    /// <seealso cref="KsContactRecord.StrobeGrid"/>
+    public void PinStrobe(KsContactRecord record, NetEntity measuringGrid)
+    {
+        record.StrobeGrid = measuringGrid;
+    }
+
+    /// <inheritdoc cref="PinStrobe"/>
+    public void ReleaseStrobe(KsContactRecord record)
+    {
+        record.StrobeGrid = null;
+    }
+
     #region Own sensors
 
     /// <summary>

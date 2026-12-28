@@ -16,7 +16,7 @@ namespace Content.Server._KS14.Sensors;
 public sealed partial class KsSensorConsoleSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
-    [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsContactPictureSystem _pictures = default!;
     [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsElintSystem _elint = default!;
 
@@ -66,7 +66,7 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
         // applies). Anything else would let a modified client probe records the roster
         // hides and read their existence, or a hidden ship's escaped-vs-destroyed fate,
         // off the observable focus state.
-        if (!_sensors.CanFocusContact(gridUid, target.Value))
+        if (!_pictures.CanFocusContact(gridUid, target.Value))
             return;
 
         _elint.SetGridFocus(gridUid, target.Value);

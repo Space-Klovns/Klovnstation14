@@ -99,7 +99,7 @@ public record struct KsSensorPointVisibleEvent(Entity<KsSensorComponent> Sensor,
 
 /// <summary>
 ///     Broadcast-raised by console state builders to fetch the contact snapshot for a
-///         grid. Answered by <see cref="KsSensorSystem"/>.
+///         grid. Answered by <see cref="KsContactPictureSystem"/>.
 ///     <see cref="Contacts"/> stays null when the grid has no pool (no sensor coverage);
 ///         <see cref="Regions"/> stays null when it has no drawable sensor coverage.
 /// </summary>
