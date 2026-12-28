@@ -176,7 +176,14 @@ public sealed class KsTileVaporReleaseTests : KsTileVaporTestBase
             air.Fluid = new KsFluidMixture();
             air.Fluid.SetAmount(Ethanol, new KsFluidAmount(0f, 0f, moles));
         });
-        await RunSeconds(10f);
+
+        // Until enough is out and some of it condensed, however fast injectors and condensation are tuned to be.
+        var done = false;
+        for (var i = 0; i < 30 && !done; i++)
+        {
+            await RunSeconds(2f);
+            await server.WaitPost(() => done = Total(room, Ethanol) > moles * 0.1 && Condensed(injectorUid, Ethanol) > moles * 0.01);
+        }
 
         await server.WaitAssertion(() =>
         {

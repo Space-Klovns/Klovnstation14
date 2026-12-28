@@ -22,7 +22,8 @@ public sealed partial class RespiratorSystem
     /// </remarks>
     private void KsBreatheInVapor(EntityUid uid, GasMixture surroundings, GasMixture breath, float breathVolume)
     {
-        if (breath.Fluid == null || surroundings.Volume <= breathVolume)
+        // The plain share of thin vapor is too little to be moved, so the breath may have none yet.
+        if (breath.Fluid == null && surroundings.Fluid == null || surroundings.Volume <= breathVolume)
             return;
 
         // The breath took its plain share, and that has to fit as well.
@@ -32,7 +33,8 @@ public sealed partial class RespiratorSystem
             return;
 
         var plainShare = breathVolume / surroundings.Volume;
-        var share = Math.Clamp(plainShare * _configurationManager.GetCVar(KsCCVars.AtmosVaporBreathMultiplier), plainShare, 1f);
+        var multiplier = KsCCVars.AtmosVaporBreathMultiplier.KsFiniteOrDefault(_configurationManager.GetCVar(KsCCVars.AtmosVaporBreathMultiplier));
+        var share = Math.Clamp(plainShare * multiplier, plainShare, 1f);
         surroundings.KsMoveVaporTo(breath, MathF.Min(share, KsGetRoomForVapor(uid, breath) / units));
     }
 

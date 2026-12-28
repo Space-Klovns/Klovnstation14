@@ -137,6 +137,43 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
     }
 
     /// <summary>
+    ///     A breath's plain share of thin vapor is less than vapor is ever moved in, which mustn't keep it from being breathed.
+    /// </summary>
+    [Test]
+    public async Task ThinVaporIsBreathedToo()
+    {
+        const float thinUnits = 0.01f;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, 2000f);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            Add(room, Middle, Ethanol, thinUnits * MolesPerUnit);
+            Pair.Server.System<RespiratorSystem>().Inhale(humanUid);
+            Assert.That(BreathedIn(humanUid), Is.GreaterThan(thinUnits * 0.1f), "Nobody breathes in thin vapor.");
+        });
+    }
+
+    [Test]
+    public async Task AMultiplierThatIsNoNumberIsIgnored([Values(float.NaN, float.PositiveInfinity)] float multiplier)
+    {
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporBreathMultiplier, multiplier);
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var humanUid = SpawnHuman(room.Owner);
+            Add(room, Middle, Ethanol, ThickUnits * MolesPerUnit);
+            Pair.Server.System<RespiratorSystem>().Inhale(humanUid);
+            var breathed = BreathedIn(humanUid);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(breathed, Is.GreaterThan(0f), "Nothing was breathed in.");
+                Assert.That(Moles(Air(room, Middle), Ethanol) / MolesPerUnit + breathed, Is.EqualTo(ThickUnits).Within(0.001f), "Breathing spoiled the air.");
+            }
+        });
+    }
+
+    /// <summary>
     ///     Breath after breath of a cloud gives less, as the air runs out of it.
     /// </summary>
     [Test]
@@ -217,7 +254,7 @@ public sealed class KsTileVaporBreathingTests : KsTileVaporTestBase
     ///     What neither lungs nor blood have room for isn't lost, from the air or from a tank.
     /// </summary>
     [Test]
-    public async Task BreathingFumesWithoutRoomForThemLosesNone([Values] bool tank, [Values(0f, 10f)] float bloodRoom)
+    public async Task BreathingFumesWithoutRoomForThemLosesNone([Values] bool tank, [Values(0f, 1f)] float bloodRoom)
     {
         // Lungs pass a little on by themselves, and overfill the blood by a hair with it.
         const float tolerance = 0.05f;

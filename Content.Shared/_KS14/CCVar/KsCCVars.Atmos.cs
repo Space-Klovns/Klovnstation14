@@ -228,7 +228,7 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.vapor_haze_half_units", 5f, CVar.SERVERONLY);
 
     /// <summary>
-    ///     Seconds between updates of the haze, up to 60, each sent only to players near what changed. Clients fade over the same time.
+    ///     Seconds between updates of the haze, up to 60, each sent only to players near what changed. Clients fade over the same time, within 0.1 to 2.
     /// </summary>
     public static readonly CVarDef<float> AtmosVaporHazeInterval =
         CVarDef.Create("klovn.atmos.vapor_haze_interval", 0.5f, CVar.SERVER | CVar.REPLICATED);

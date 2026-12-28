@@ -75,7 +75,8 @@ proportion, so thick vapor would choke somebody on good air. Later breaths take 
 in `Pending` is lost if the lung is deleted. If the breath holds liquid, the fluid is left on the gas for the merge guard to
 report instead of being deleted. After the lungs have metabolized, `LungSystem.KsPassInhaledVaporToBloodstream` moves
 what is left of the vapor that breath added (lungs only pass on 0.25u per reagent per breath, and exhaling clears the
-lung solution) to the body's bloodstream. What the blood has no room for goes back to `Pending`, so nothing is deleted.
+lung solution) to the body's bloodstream. What the blood has no room for goes back to `Pending`, so none of it is deleted. The 0.25u lungs pass on
+by themselves is upstream's, and is still lost when the blood is full.
 
 **Scale.** Unlinked vapor becomes reagent in physical units, 1u = 1g, so a mole is its molar mass in units (about 46u
 for ethanol). A mole of linked gas becomes `BreathMolesToReagentMultiplier` = 1144u. The same moles of unlinked vapor
