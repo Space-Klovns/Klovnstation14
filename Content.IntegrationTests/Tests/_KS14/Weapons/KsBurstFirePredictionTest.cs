@@ -173,4 +173,25 @@ public sealed class KsBurstFirePredictionTest : InteractionTest
                 $"a round of the player's burst ({bulletUid}) is not marked as their own prediction");
         }
     }
+
+    [Test]
+    public async Task ADroppedGunDoesNotFinishItsBurst()
+    {
+        var gunUid = SEntMan.GetEntity(await PlaceInHands(TestBurstGun));
+        await SetCombatMode(true);
+        await RunSeconds(2f); // the pickup cooldown
+
+        await Server.WaitAssertion(() =>
+        {
+            var gunComponent = SEntMan.GetComponent<GunComponent>(gunUid);
+            var target = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(new Vector2(40f, 0f));
+            Assert.That(SGun.AttemptShoot(SPlayer, (gunUid, gunComponent), target), Is.True);
+            Assert.That(gunComponent.BurstActivated, Is.True, "precondition: more of the burst is to come");
+        });
+
+        var ammoLeft = SGun.GetAmmoCount(gunUid);
+        await Server.WaitAssertion(() => Assert.That(HandSys.TryDrop(SPlayer, gunUid), Is.True));
+        await RunSeconds(2f);
+        Assert.That(SGun.GetAmmoCount(gunUid), Is.EqualTo(ammoLeft), "the gun went on firing from the floor");
+    }
 }
