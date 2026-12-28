@@ -90,7 +90,7 @@ public sealed partial class NpcPerceptionSystem
         // With no target yet its sight is the short one: take the one it fights with, or a hit from beyond the first
         //      would be known of and not answered.
         if (_htnQuery.TryComp(entity.Owner, out var htnComponent) &&
-            !htnComponent.Blackboard.ContainsKey("Target"))
+            !htnComponent.Blackboard.ContainsKey("Target", EntityManager))
             htnComponent.Blackboard.SetValue("Target", attackerUid);
 
         if (!wasEngaged)

@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.KillCredit;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Damage;
@@ -187,6 +188,28 @@ public sealed class KsNpcRevealAttackersTest : GameTest
             Shoot(scene);
 
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.AttackerUid, out _), Is.False);
+        });
+    }
+
+    /// <summary>
+    ///     A target that was gibbed is none: the shooter takes its place, and with it the sight the NPC fights with.
+    /// </summary>
+    [Test]
+    public async Task TestShooterReplacesADeletedTarget()
+    {
+        var scene = await SetUpScene(_revealingMob);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var blackboard = scene.EntManager.GetComponent<HTNComponent>(scene.ObserverUid).Blackboard;
+            var gone = scene.EntManager.SpawnEntity(null, MapCoordinates.Nullspace);
+            blackboard.SetValue("Target", gone);
+            scene.EntManager.DeleteEntity(gone);
+
+            Shoot(scene);
+
+            Assert.That(blackboard.TryGetValue<EntityUid>("Target", out var target, scene.EntManager), "the deleted target was kept");
+            Assert.That(target, Is.EqualTo(scene.AttackerUid));
         });
     }
 
