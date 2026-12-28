@@ -31,6 +31,16 @@ public sealed partial class ConstructionSystem
     }
 
     /// <summary>
+    ///     Lets go of an edge entered by a first step that was then cancelled, so that the node's other edges can be taken
+    ///         again. An edge with a step done keeps its place: what that step used up is not given back.
+    /// </summary>
+    private static void KsLeaveUnbegunEdge(ConstructionComponent component)
+    {
+        if (component.StepIndex == 0)
+            component.EdgeIndex = null;
+    }
+
+    /// <summary>
     ///     Announces the entity's new node, after that node's actions ran. An action may have moved the entity on to
     ///         another node (<see cref="_KS14.Construction.Completions.SetNode"/>), which was then announced already:
     ///         announcing this one too would leave everyone listening on a node the entity has left.
