@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Meters;
 using Content.Server.NPC.HTN;
+using Content.Server.NPC.Systems;
 using Content.Server._KS14.NPC.Pinning;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Hands.EntitySystems;
@@ -123,6 +124,11 @@ public sealed class KsRaidScavengerCombatTest : GameTest
     /// </summary>
     private const int PinnedHiddenStreak = 15;
 
+    /// <summary>
+    ///     Set by a scavenger that ducks, to when it may again.
+    /// </summary>
+    private const string DuckDueAtKey = "PinnedCoverDueAt";
+
     [Test]
     public async Task TestPinnedScavengerDucksOutOfSightAndStaysOut()
     {
@@ -153,8 +159,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                 scavengers[row] = SpawnScavenger(gridUid, 5.5f, rowY + 0.5f);
 
                 // In company: one always on its own is defensive and takes cover with a shot, not out of sight (KsNpcSoloSystem).
-                //      Behind the wall, out of sight of the hostile: one that shot at it too would take its fire turn off the other's.
-                SpawnScavenger(gridUid, 9.5f, rowY + 5.5f);
+                //      Behind the wall and asleep: awake, it may wander into the doorway and shoot, and the other then ducks to
+                //      wait for its fire turn.
+                var companionUid = SpawnScavenger(gridUid, 9.5f, rowY + 5.5f);
+                entManager.System<NPCSystem>().SleepNPC(companionUid);
             }
         });
 
@@ -165,8 +173,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
         var hiddenSamples = 0;
         var hiddenStreak = 0;
         var longestHiddenStreak = 0;
-        var controlHiddenStreak = 0;
-        var controlLongestHiddenStreak = 0;
+        var ducked = false;
+        var controlDucked = false;
 
         // The hostile of row 0 fires at its scavenger, a round every few ticks, for about two seconds, then stops; sampled
         //      after that too, to see whether it stays out of sight.
@@ -198,17 +206,10 @@ public sealed class KsRaidScavengerCombatTest : GameTest
                     hiddenStreak = 0;
                 }
 
-                // The control fights as ever, and may step out of a straight line for a moment as it does: what it must not do
-                //      is wait out of sight, as the pinned one does.
-                if (!InSight(scavengers[1], hostiles[1]))
-                {
-                    controlHiddenStreak++;
-                    controlLongestHiddenStreak = System.Math.Max(controlLongestHiddenStreak, controlHiddenStreak);
-                }
-                else
-                {
-                    controlHiddenStreak = 0;
-                }
+                // The control fights as ever, and may back out through the doorway as it does, then hold there a while for having
+                //      lost sight of the hostile. So it is whether it ducks that is asked of it, not whether it's in sight.
+                ducked |= entManager.GetComponent<HTNComponent>(scavengers[0]).Blackboard.ContainsKey(DuckDueAtKey);
+                controlDucked |= entManager.GetComponent<HTNComponent>(scavengers[1]).Blackboard.ContainsKey(DuckDueAtKey);
             });
         }
 
@@ -219,8 +220,8 @@ public sealed class KsRaidScavengerCombatTest : GameTest
             Assert.That(hiddenSamples, Is.GreaterThan(0), "the pinned scavenger should have got out of its shooter's sight");
             // A sample is four ticks: the scavenger waits in cover for seconds, not a flicker round a corner.
             Assert.That(longestHiddenStreak, Is.GreaterThanOrEqualTo(PinnedHiddenStreak), "and stayed out of sight for a while");
-            Assert.That(controlLongestHiddenStreak, Is.LessThan(PinnedHiddenStreak),
-                "the control scavenger should never have stayed out of its shooter's sight");
+            Assert.That(ducked, "by ducking");
+            Assert.That(controlDucked, Is.False, "the control scavenger should never have ducked");
         });
     }
 
