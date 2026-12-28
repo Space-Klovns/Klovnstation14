@@ -42,6 +42,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     [Dependency] private RadarConsoleSystem _radarConsole = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
+    [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsContactPoolSystem _contactPools = default!;
     [Dependency] private KsContactExpirySystem _contactExpiry = default!;
 
@@ -226,8 +227,8 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         _fanCache.Clear();
 
         // Must precede every sweep: ELINT reads the registry, and jamming has to suppress
-        // a radar's detections on the same tick it lands (see KsSensorSystem.Emissions.cs).
-        RebuildEmissions();
+        // a radar's detections on the same tick it lands.
+        _emissions.Rebuild();
 
         RunSweeps(curTime);
         RunDatalink(curTime);
@@ -455,7 +456,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
                || mixture.Temperature <= maxTemperature;
     }
 
-    private bool IsExternallyMounted(EntityUid uid, TransformComponent xform)
+    public bool IsExternallyMounted(EntityUid uid, TransformComponent xform)
     {
         if (!xform.Anchored || xform.GridUid is not { } gridUid || !_gridQuery.TryGetComponent(gridUid, out var grid))
             return false;
@@ -768,15 +769,15 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
         ev.Regions = BuildSensorRegions(gridUid);
 
-        ev.Jammed = IsGridJammed(gridUid);
-        (ev.HasRadar, ev.RadarActive) = GridRadarState(gridUid);
-        (ev.HasJammer, ev.JammerActive) = GridJammerState(gridUid);
-        ev.HasElint = GridHasElint(gridUid);
-        ev.HasRwr = GridHasRwr(gridUid);
+        ev.Jammed = _emissions.IsGridJammed(gridUid);
+        (ev.HasRadar, ev.RadarActive) = _emissions.GridRadarState(gridUid);
+        (ev.HasJammer, ev.JammerActive) = _emissions.GridJammerState(gridUid);
+        ev.HasElint = _emissions.GridHasElint(gridUid);
+        ev.HasRwr = _emissions.GridHasRwr(gridUid);
 
         // Emission truth, not the toggles: an unpowered radar left switched on
         // reports RadarActive without actually deafening the ELINT.
-        ev.ElintDeaf = ev.HasElint && IsGridEmitting(gridUid);
+        ev.ElintDeaf = ev.HasElint && _emissions.IsGridEmitting(gridUid);
     }
 
     /// <summary>
@@ -940,6 +941,93 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         }
 
         return regions;
+    }
+
+    /// <summary>
+    ///     Appends the operational jammer cones of <paramref name="gridUid"/> to
+    ///         <paramref name="regions"/>, so the jammer's own console can aim its slice.
+    ///         Unlike a sensor fan this is a plain directional pie slice with no occlusion:
+    ///         jamming ignores line of sight, so the drawn cone does too. As with
+    ///         <c>CollectSensorFans</c>, the transform and filing grid belong to the
+    ///         CONSOLE, so a datalinked ally's slice (<paramref name="relayed"/>) still
+    ///         arrives console-grid-local.
+    /// </summary>
+    private List<KsSensorRegionState>? BuildJammerRegions(EntityUid gridUid, NetEntity gridNet, Matrix3x2 invMatrix, bool relayed, List<KsSensorRegionState>? regions)
+    {
+        // A suppressed jammer emits nothing, so drawing its wedge would show the crew a
+        // coverage area they do not have.
+        if (_emissions.IsGridJammerSuppressed(gridUid))
+            return regions;
+
+        var query = EntityQueryEnumerator<KsJammerComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var jammer, out var xform))
+        {
+            if (xform.GridUid != gridUid || !jammer.ShowCoverage)
+                continue;
+
+            if (!_emissions.IsJammerOperational((uid, jammer, xform)))
+                continue;
+
+            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
+            {
+                fan = (_timing.CurTick, BuildJammerCone((uid, jammer), xform), true);
+                _fanCache[uid] = fan;
+            }
+
+            if (fan.World is not { Count: > 2 } world)
+                continue;
+
+            var local = new List<Vector2>(world.Count);
+            foreach (var p in world)
+                local.Add(Vector2.Transform(p, invMatrix));
+
+            regions ??= new();
+            regions.Add(new KsSensorRegionState
+            {
+                Grid = gridNet,
+                Sensor = GetNetEntity(uid),
+                Type = KsSensorType.Jammer,
+                Emitting = true,
+                Relayed = relayed,
+                Points = local,
+            });
+        }
+
+        return regions;
+    }
+
+    /// <summary>
+    ///     A jammer's pie-slice cone in world space: apex at the mount, an arc of radius
+    ///         <see cref="KsJammerComponent.JammingPower"/> spanning
+    ///         [facing - HalfAngle, facing + HalfAngle] about the mount's rotation.
+    ///     The apex is duplicated at index 0/1 and repeated at the end so the client's
+    ///         boundary LineStrip (which skips index 0) traces apex -> arc -> apex, i.e.
+    ///         both radial edges close the slice, while the triangle-fan fill still uses
+    ///         index 0 as its centre.
+    /// </summary>
+    private List<Vector2>? BuildJammerCone(Entity<KsJammerComponent> jammer, TransformComponent xform)
+    {
+        if (xform.MapID == MapId.Nullspace)
+            return null;
+
+        var origin = _transform.GetWorldPosition(xform);
+        var facing = _transform.GetWorldRotation(xform).Theta;
+        var half = jammer.Comp.HalfAngle * Math.PI / 180.0;
+        var reach = jammer.Comp.JammingPower;
+        var rays = Math.Clamp(jammer.Comp.CoverageRays, 4, 360);
+
+        // apex (fan centre) + apex (boundary start), then the arc, then apex (close).
+        var points = new List<Vector2>(rays + 4) { origin, origin };
+
+        for (var i = 0; i <= rays; i++)
+        {
+            var theta = facing - half + 2.0 * half * i / rays;
+            var dir = new Vector2(MathF.Cos((float) theta), MathF.Sin((float) theta));
+            points.Add(origin + dir * reach);
+        }
+
+        points.Add(origin);
+        return points;
     }
 
     private List<KsSensorContactState> GetContactStates(EntityUid gridUid, KsSensorContactPoolComponent pool)

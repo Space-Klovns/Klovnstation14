@@ -9,7 +9,7 @@ namespace Content.Server._KS14.Sensors;
 ///     Answers sensor sweeps for <see cref="KsElintComponent"/>. ELINT is a passive
 ///         listener: it emits nothing and detects no grids by their own signature. It
 ///         reads the active-emission registry
-///         (<see cref="KsSensorSystem.RadarEmissions"/> / JammerEmissions) and, for each
+///         (<see cref="KsEmissionSystem.RadarEmissions"/> / JammerEmissions) and, for each
 ///         emitter cone it sits inside, produces a contact of the emitting grid: an
 ///         orange radar return, or a magenta jammer return. The detection carries the
 ///         emitter's true position (the pool needs the truth for dedup, ghost pruning
@@ -29,6 +29,7 @@ namespace Content.Server._KS14.Sensors;
 /// </summary>
 public sealed partial class KsElintSystem : KsEmissionListenerSystem
 {
+    [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsSensorSystem _sensors = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
 
@@ -62,7 +63,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             return;
 
         // Self-blind: any active emitter (radar OR jammer) on our own grid drowns the ELINT.
-        if (_sensors.IsGridEmitting(ownGrid))
+        if (_emissions.IsGridEmitting(ownGrid))
             return;
 
         if (!GridQuery.TryGetComponent(ownGrid, out var ownGridComp)
@@ -79,7 +80,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
         // Radar emitters. Heard when our grid is within the cone reach scaled by
         // sensitivity AND has a clear line of sight from the emitter (a radar beam is
         // occluded by terrain, so an ELINT in the emitter's shadow is deaf to it).
-        foreach (var radar in _sensors.RadarEmissions)
+        foreach (var radar in _emissions.RadarEmissions)
         {
             if (radar.MapId != mapId || radar.Grid == ownGrid)
                 continue;
@@ -104,7 +105,7 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
         // scaled by sensitivity, with NO line of sight test: jamming is a loud broadband
         // emission that penetrates terrain, so ELINT hears a jammer through walls (a
         // deliberate asymmetry to radar). Classified as a jammer return, not a radar one.
-        foreach (var jammer in _sensors.JammerEmissions)
+        foreach (var jammer in _emissions.JammerEmissions)
         {
             if (jammer.MapId != mapId || jammer.Grid == ownGrid)
                 continue;
@@ -197,5 +198,4 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             };
         }
     }
-
 }

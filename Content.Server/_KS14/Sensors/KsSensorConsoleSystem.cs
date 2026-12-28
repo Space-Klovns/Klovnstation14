@@ -17,6 +17,7 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
 {
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsElintSystem _elint = default!;
 
     public override void Initialize()
@@ -46,13 +47,13 @@ public sealed partial class KsSensorConsoleSystem : EntitySystem
     private void OnToggleRadar(Entity<KsSensorConsoleComponent> ent, ref KsToggleRadarMessage args)
     {
         if (Transform(ent.Owner).GridUid is { } gridUid)
-            _sensors.ToggleGridRadar(gridUid);
+            _emissions.ToggleGridRadar(gridUid);
     }
 
     private void OnToggleJammer(Entity<KsSensorConsoleComponent> ent, ref KsToggleJammerMessage args)
     {
         if (Transform(ent.Owner).GridUid is { } gridUid)
-            _sensors.ToggleGridJammer(gridUid);
+            _emissions.ToggleGridJammer(gridUid);
     }
 
     private void OnElintFocus(Entity<KsSensorConsoleComponent> ent, ref KsElintFocusMessage args)

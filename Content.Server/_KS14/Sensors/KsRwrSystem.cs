@@ -20,7 +20,7 @@ namespace Content.Server._KS14.Sensors;
 /// </summary>
 public sealed partial class KsRwrSystem : KsEmissionListenerSystem
 {
-    [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsEmissionSystem _emissions = default!;
 
     [SubscribeLocalEvent]
     private void OnSweep(Entity<KsRwrComponent> ent, ref KsSensorSweepEvent args)
@@ -41,7 +41,7 @@ public sealed partial class KsRwrSystem : KsEmissionListenerSystem
         // Radar emitters. Heard exactly when they illuminate us: our grid inside the
         // cone's full reach with a clear line of sight from the emitter (the same beam
         // geometry the ELINT uses; a hull in the radar's shadow is not being painted).
-        foreach (var radar in _sensors.RadarEmissions)
+        foreach (var radar in _emissions.RadarEmissions)
         {
             if (radar.MapId != mapId || radar.Grid == ownGrid)
                 continue;
@@ -57,7 +57,7 @@ public sealed partial class KsRwrSystem : KsEmissionListenerSystem
         // line of sight test (the same loud-broadband asymmetry as ELINT's jammer
         // path). Classified as a jammer return so the Rwr tier never strips the
         // magenta jammer classification off a co-tracked contact.
-        foreach (var jammer in _sensors.JammerEmissions)
+        foreach (var jammer in _emissions.JammerEmissions)
         {
             if (jammer.MapId != mapId || jammer.Grid == ownGrid)
                 continue;

@@ -643,7 +643,7 @@ public sealed class KsRadarSystemTest : GameTest
         var updateIntervalSeconds = cfg.GetCVar(KsCCVars.SensorsUpdateInterval);
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -724,7 +724,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -776,7 +776,7 @@ public sealed class KsRadarSystemTest : GameTest
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
         var uiSystem = entManager.System<SharedUserInterfaceSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -837,7 +837,7 @@ public sealed class KsRadarSystemTest : GameTest
     /// <summary>
     ///     Switching a grid's jammer off stops it jamming (an enemy radar in its slice
     ///         springs back), switching it on resumes, and
-    ///         <see cref="KsSensorSystem.GridJammerState"/> reports presence and on/off
+    ///         <see cref="KsEmissionSystem.GridJammerState"/> reports presence and on/off
     ///         state throughout, which is what drives the console button.
     /// </summary>
     [Test]
@@ -847,7 +847,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -912,7 +912,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -983,7 +983,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -1037,7 +1037,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -1405,7 +1405,7 @@ public sealed class KsRadarSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -1468,7 +1468,7 @@ public sealed class KsRadarSystemTest : GameTest
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
         var uiSystem = entManager.System<SharedUserInterfaceSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
@@ -1611,7 +1611,7 @@ public sealed class KsRadarSystemTest : GameTest
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
         var uiSystem = entManager.System<SharedUserInterfaceSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 

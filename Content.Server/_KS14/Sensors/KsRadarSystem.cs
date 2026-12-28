@@ -28,7 +28,7 @@ namespace Content.Server._KS14.Sensors;
 public sealed partial class KsRadarSystem : KsLosSensorSystem
 {
     [Dependency] private KsSensorIntelSystem _intel = default!;
-    [Dependency] private KsSensorSystem _sensors = default!;
+    [Dependency] private KsEmissionSystem _emissions = default!;
 
     /// <summary>
     ///     Scratch, rebuilt per sweep/cone: grids too radar-faint for this sensor to
@@ -80,13 +80,13 @@ public sealed partial class KsRadarSystem : KsLosSensorSystem
         // jammer (magenta), then goes dark. Radar-exclusive tracks it was feeding
         // decay to ghosts via the normal expiry; anything IRST/visual/datalink also
         // holds stays live on those sources.
-        // Checked before any sweep work: jamming is resolved in RebuildEmissions at
+        // Checked before any sweep work: jamming is resolved at
         // the top of the tick, so the broadphase, the RCS crawl and a fan of occluder
         // raycasts would be paid for only to discard the results.
-        if (_sensors.IsRadarJammed(args.Sensor))
+        if (_emissions.IsRadarJammed(args.Sensor))
         {
-            if (ent.Comp.HomeOnJam && _sensors.TryGetNewlyJammed(args.Sensor, out var jam))
-                args.Detections.Add(_sensors.BuildHomeOnJamDetection(jam));
+            if (ent.Comp.HomeOnJam && _emissions.TryGetNewlyJammed(args.Sensor, out var jam))
+                args.Detections.Add(_emissions.BuildHomeOnJamDetection(jam));
             return;
         }
 

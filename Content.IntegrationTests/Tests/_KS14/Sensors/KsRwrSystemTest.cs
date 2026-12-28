@@ -202,7 +202,7 @@ public sealed class KsRwrSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 
