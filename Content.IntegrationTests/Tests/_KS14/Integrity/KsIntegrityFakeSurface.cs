@@ -7,6 +7,7 @@ using System.Reflection;
 using Content.Client._KS14.Integrity;
 using Robust.Client.Graphics;
 using Robust.Client.UserInterface;
+using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Utility;
 
@@ -33,6 +34,7 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
     private readonly List<Assembly> _assemblies;
     private readonly ImmutableArray<Type> _allTypes;
     private readonly string _userDataRoot;
+    private readonly IWritableDirProvider _userData;
     private readonly ProxyVfs _proxyVfs = new();
 
     /// <summary>
@@ -80,7 +82,11 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
         _assemblies = new List<Assembly> { _contentClient, typeof(Content.Shared._KS14.Integrity.KsIntegrityFinding).Assembly };
         _allTypes = _contentClient.GetTypes().ToImmutableArray();
         _userDataRoot = Path.Combine(Path.GetTempPath(), "ks_integrity_test_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_userDataRoot);
+        var rootDirectory = Directory.CreateDirectory(_userDataRoot);
+
+        // The engine's own, so that a bump which changes what it does, or what it is called, shows here.
+        var providerType = typeof(IWritableDirProvider).Assembly.GetType(KsIntegritySurface.DiskProviderTypeName, throwOnError: true);
+        _userData = (IWritableDirProvider)Activator.CreateInstance(providerType!, rootDirectory, /* hideRootDir: */ true);
     }
 
     public void Dispose()
@@ -227,19 +233,9 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
 
     public bool UserDataIsDiskBacked => true;
 
-    // What the engine's WritableDirProvider does, call for call.
-    private string FullPath(ResPath path)
-    {
-        return Path.Combine(_userDataRoot, path.ToString().TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-    }
-
     public bool UserDataExists(ResPath path)
     {
-        if (VirtualUserData)
-            return _proxyVfs.Exists(Relative(path));
-
-        var fullPath = FullPath(path);
-        return Directory.Exists(fullPath) || File.Exists(fullPath);
+        return VirtualUserData ? _proxyVfs.Exists(Relative(path)) : _userData.Exists(path);
     }
 
     public void UserDataCreateDirectory(ResPath path)
@@ -247,29 +243,22 @@ internal sealed class KsIntegrityFakeSurface : IKsIntegritySurface, IDisposable
         if (VirtualUserData)
             _proxyVfs.CreateDirectory(Relative(path));
         else
-            Directory.CreateDirectory(FullPath(path));
+            _userData.CreateDir(path);
     }
 
     public void UserDataDelete(ResPath path)
     {
         if (VirtualUserData)
-        {
             _proxyVfs.Delete(Relative(path));
-            return;
-        }
-
-        var fullPath = FullPath(path);
-        if (Directory.Exists(fullPath))
-            Directory.Delete(fullPath, true);
-        else if (File.Exists(fullPath))
-            File.Delete(fullPath);
+        else
+            _userData.Delete(path);
     }
 
     public Stream UserDataOpen(ResPath path, FileMode fileMode, FileAccess access, FileShare share)
     {
         return VirtualUserData
             ? _proxyVfs.Open(Relative(path), fileMode, access)
-            : File.Open(FullPath(path), fileMode, access, share);
+            : _userData.Open(path, fileMode, access, share);
     }
 
     private static string Relative(ResPath path)

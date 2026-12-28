@@ -13,8 +13,9 @@ using Robust.Shared.Prototypes;
 namespace Content.Client._KS14.Integrity;
 
 /// <summary>
-///     What an unmodified client looks like. Every value is pinned by <c>KsIntegrityCleanClientTest</c>, which
-///         fails first when an engine bump changes one. Run it after every RobustToolbox bump.
+///     What an unmodified client looks like. Every value is pinned by <c>KsIntegrityExchangeTest</c> (a pooled client)
+///         or <c>KsIntegrityProbeTest</c> (the engine's files on disk), which fail first when an engine bump changes one.
+///         Run both after every RobustToolbox bump.
 /// </summary>
 internal static class KsIntegrityBaseline
 {
