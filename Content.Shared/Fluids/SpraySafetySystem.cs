@@ -23,7 +23,7 @@ public sealed partial class SpraySafetySystem : EntitySystem
     {
         var (uid, comp) = ent;
         if (uid == args.To && !_toggle.IsActivated(uid))
-            args.Cancel(Loc.GetString(comp.Popup));
+            args.Cancel(Content.Shared._KS14.PopupLocalization.KsPopupMessage.Create /* KS14: localize popups on the recipient */(comp.Popup));
     }
 
     private void OnTransferred(Entity<SpraySafetyComponent> ent, ref SolutionTransferredEvent args)
@@ -37,6 +37,6 @@ public sealed partial class SpraySafetySystem : EntitySystem
             return;
 
         args.Cancel();
-        args.CancelPopupMessage = Loc.GetString(ent.Comp.Popup);
+        args.CancelPopupMessage = /* KS14: Loc.GetString(ent.Comp.Popup) -> the id, SharedSpraySystem localizes it on the recipient */ ent.Comp.Popup;
     }
 }

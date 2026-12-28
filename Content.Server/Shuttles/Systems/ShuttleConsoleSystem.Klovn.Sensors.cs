@@ -8,16 +8,21 @@ namespace Content.Server.Shuttles.Systems;
 // KS14
 public sealed partial class ShuttleConsoleSystem
 {
-    /// <summary>Called by KsSensorSystem on the sensor tick.</summary>
-    public void KsRefreshSensorConsoles()
+    /// <summary>
+    ///     Called on the sensor tick for the grids whose picture changed, or with null for all of them.
+    /// </summary>
+    public void KsRefreshSensorConsoles(HashSet<EntityUid>? gridUids)
     {
         DockingInterfaceState? dockState = null;
 
         // Marker-gated: vanilla shuttle and cargo consoles keep updating on the normal
         // upstream cadence. Only fork consoles need a push when the contact picture changes.
-        var query = AllEntityQuery<KsSensorConsoleComponent, ShuttleConsoleComponent>();
-        while (query.MoveNext(out var uid, out _, out _))
+        var query = AllEntityQuery<KsSensorConsoleComponent, ShuttleConsoleComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out _, out _, out var xform))
         {
+            if (gridUids != null && (xform.GridUid is not { } gridUid || !gridUids.Contains(gridUid)))
+                continue;
+
             if (!_ui.IsUiOpen(uid, ShuttleConsoleUiKey.Key))
                 continue;
 

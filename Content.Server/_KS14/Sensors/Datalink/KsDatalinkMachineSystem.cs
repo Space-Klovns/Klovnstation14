@@ -8,20 +8,20 @@ using Robust.Server.GameObjects;
 using Robust.Shared.Configuration;
 using Robust.Shared.Timing;
 
-namespace Content.Server._KS14.Sensors;
+namespace Content.Server._KS14.Sensors.Datalink;
 
 /// <summary>
 ///     Machine plumbing for datalink transmitters and receivers: BUI wiring,
 ///         APC load scaling and periodic UI refresh. The broadcast/ingest logic
-///         (who hears whom) lives in <see cref="KsSensorSystem"/>.
+///         (who hears whom) lives in <see cref="KsDatalinkSystem"/>.
 /// </summary>
-public sealed partial class KsDatalinkSystem : KsSharedDatalinkSystem
+public sealed partial class KsDatalinkMachineSystem : KsSharedDatalinkSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private UserInterfaceSystem _ui = default!;
     [Dependency] private SharedPowerReceiverSystem _power = default!;
-    [Dependency] private KsSensorSystem _sensor = default!;
+    [Dependency] private KsDatalinkSystem _datalinks = default!;
 
     /// <summary>
     ///     UI refresh cadence for open datalink windows, sharing the sensor tick
@@ -184,7 +184,7 @@ public sealed partial class KsDatalinkSystem : KsSharedDatalinkSystem
             entity.Comp.Enabled,
             _power.IsPowered(entity.Owner),
             entity.Comp.Frequency,
-            _sensor.GetHeardCount(entity.Owner));
+            _datalinks.GetHeardCount(entity.Owner));
 
         _ui.SetUiState(entity.Owner, KsDatalinkReceiverUiKey.Key, state);
     }

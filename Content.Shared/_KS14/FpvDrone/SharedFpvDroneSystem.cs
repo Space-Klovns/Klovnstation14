@@ -147,37 +147,10 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             return;
         }
 
-        // if the drone is being held in any hand then try to drop it
-        if (_containerSystem.TryGetContainingContainer(entity.Owner, out var container) &&
-            TryComp<HandsComponent>(container.Owner, out var handsComponent))
-        {
-            foreach (var handId in _handsSystem.EnumerateHands((container.Owner, handsComponent)))
-            {
-                var heldItem = _handsSystem.GetHeldItem((container.Owner, handsComponent), handId);
-                if (heldItem != entity.Owner)
-                    continue;
+        DropFromHands(entity.Owner);
 
-                _handsSystem.TryDrop(container.Owner, handId, checkActionBlocker: false);
-            }
-        }
-
-        _physicsSystem.SetBodyStatus(entity.Owner, physicsComponent, BodyStatus.InAir);
         _moverController.SetRelay(args.ControllerEntity.Comp.UserUid!.Value, entity.Owner);
-
-        if (_netManager.IsServer)
-            entity.Comp.AudioUid ??= _audioSystem.PlayPvs(entity.Comp.AudioSpecifier, entity.Owner)?.Entity;
-
-        if (TryComp<FlyBySoundComponent>(entity.Owner, out var flyBySoundComponent))
-        {
-            flyBySoundComponent.Prob = entity.Comp.FlybySoundProbability;
-            Dirty(entity.Owner, flyBySoundComponent);
-        }
-
-        _powerCellSystem.SetDrawEnabled(entity.Owner, true);
-        if (TryComp<PowerCellSlotComponent>(entity.Owner, out var powerCellSlotComponent))
-            _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, true);
-
-        _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, true);
+        SetFlying((entity.Owner, entity.Comp, physicsComponent), true);
         DisconnectFeed(args.ControllerEntity.Owner);
         UpdateFpvSurveillance(entity);
     }
@@ -200,29 +173,66 @@ public abstract partial class SharedFpvDroneSystem : EntitySystem
             return;
         }
 
-        _physicsSystem.SetBodyStatus(entity.Owner, physicsComponent, BodyStatus.OnGround);
-
         // Clean up relay components
         if (args.ControllerEntity.Comp.UserUid is { } userUid &&
             !Deleted(userUid))
-            RemCompDeferred<RelayInputMoverComponent>(args.ControllerEntity.Comp.UserUid!.Value);
+            RemCompDeferred<RelayInputMoverComponent>(userUid);
 
         RemCompDeferred<MovementRelayTargetComponent>(entity.Owner);
 
-        QueueDel(entity.Comp.AudioUid);
-        entity.Comp.AudioUid = null;
+        SetFlying((entity.Owner, entity.Comp, physicsComponent), false);
+        DisconnectFeed(args.ControllerEntity.Owner);
+    }
 
-        if (TryComp<FlyBySoundComponent>(entity.Owner, out var flyBySoundComponent))
+    /// <summary>
+    ///     Everything about the drone itself that flying switches on, and landing off again.
+    /// </summary>
+    private void SetFlying(Entity<FpvDroneComponent, PhysicsComponent> drone, bool flying)
+    {
+        _physicsSystem.SetBodyStatus(drone.Owner, drone.Comp2, flying ? BodyStatus.InAir : BodyStatus.OnGround);
+        SetFlightSound((drone.Owner, drone.Comp1), flying);
+
+        if (TryComp<FlyBySoundComponent>(drone.Owner, out var flyBySoundComponent))
         {
-            flyBySoundComponent.Prob = 0f;
-            Dirty(entity.Owner, flyBySoundComponent);
+            flyBySoundComponent.Prob = flying ? drone.Comp1.FlybySoundProbability : 0f;
+            Dirty(drone.Owner, flyBySoundComponent);
         }
 
-        _powerCellSystem.SetDrawEnabled(entity.Owner, false);
-        if (TryComp<PowerCellSlotComponent>(entity.Owner, out var powerCellSlotComponent))
-            _itemSlotsSystem.SetLock(entity.Owner, powerCellSlotComponent.CellSlotId, false);
+        _powerCellSystem.SetDrawEnabled(drone.Owner, flying);
+        if (TryComp<PowerCellSlotComponent>(drone.Owner, out var powerCellSlotComponent))
+            _itemSlotsSystem.SetLock(drone.Owner, powerCellSlotComponent.CellSlotId, flying);
 
-        _appearanceSystem.SetData(entity.Owner, FpvDroneVisuals.Active, false);
-        DisconnectFeed(args.ControllerEntity.Owner);
+        _appearanceSystem.SetData(drone.Owner, FpvDroneVisuals.Active, flying);
+    }
+
+    private void SetFlightSound(Entity<FpvDroneComponent> drone, bool playing)
+    {
+        if (!playing)
+        {
+            QueueDel(drone.Comp.AudioUid);
+            drone.Comp.AudioUid = null;
+        }
+        else if (_netManager.IsServer)
+        {
+            drone.Comp.AudioUid ??= _audioSystem.PlayPvs(drone.Comp.AudioSpecifier, drone.Owner)?.Entity;
+        }
+    }
+
+    /// <summary>
+    ///     Drops the drone out of whichever hand holds it, if any does.
+    /// </summary>
+    private void DropFromHands(EntityUid droneUid)
+    {
+        if (!_containerSystem.TryGetContainingContainer(droneUid, out var container) ||
+            !TryComp<HandsComponent>(container.Owner, out var handsComponent))
+        {
+            return;
+        }
+
+        foreach (var handId in _handsSystem.EnumerateHands((container.Owner, handsComponent)))
+        {
+            if (_handsSystem.GetHeldItem((container.Owner, handsComponent), handId) == droneUid)
+                _handsSystem.TryDrop(container.Owner, handId, checkActionBlocker: false);
+        }
     }
 }
