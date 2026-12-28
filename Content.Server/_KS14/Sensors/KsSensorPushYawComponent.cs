@@ -6,7 +6,7 @@ namespace Content.Server._KS14.Sensors;
 ///         in a quiet sector a yawing ship would otherwise keep drawing its hull-shadow notches at their old bearing.
 /// </summary>
 [RegisterComponent, UnsavedComponent]
-[Access(typeof(KsSensorSystem))]
+[Access(typeof(KsSensorCoverageSystem))]
 public sealed partial class KsSensorPushYawComponent : Component
 {
     /// <summary>

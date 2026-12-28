@@ -44,6 +44,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private KsDatalinkSystem _datalinks = default!;
     [Dependency] private KsEmissionSystem _emissions = default!;
+    [Dependency] private KsSensorCoverageSystem _coverage = default!;
     [Dependency] private KsContactPoolSystem _contactPools = default!;
     [Dependency] private KsContactExpirySystem _contactExpiry = default!;
 
@@ -70,35 +71,13 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
     private bool _forceConsolePush;
 
     /// <summary>
-    ///     Per-tick cache of computed sensor coverage regions, so several
-    ///         consoles on one grid share the (occluder-ray) work each push.
-    /// </summary>
-    private readonly Dictionary<EntityUid, (GameTick Tick, List<KsSensorRegionState>? Regions)> _regionCache = new();
-
-    /// <summary>
-    ///     Per-tick cache of each sensor's (or jammer's) WORLD-space coverage fan,
-    ///         keyed by the mount entity. A relay network would otherwise recompute
-    ///         the same occluder-raycast fan once per receiving console grid; the
-    ///         region cache above can't help there because each receiver files the
-    ///         points in its own local frame. Good for one tick only, as a console opened
-    ///         between sensor ticks would otherwise get the fan where the ship was.
-    /// </summary>
-    private readonly Dictionary<EntityUid, (GameTick Tick, List<Vector2>? World, bool Emitting)> _fanCache = new();
-
-    private readonly List<EntityUid> _yawScratch = new();
-
-    /// <summary>
     ///     The contacts each grid's consoles have been built, during a push; null outside one.
     /// </summary>
     private Dictionary<EntityUid, List<KsSensorContactState>>? _pushContacts;
     private readonly Dictionary<EntityUid, List<KsSensorContactState>> _pushContactsBuffer = new();
 
-    /// <summary>Yaw delta (radians, ~0.06 degrees) past which a watched grid's rotation forces a push. Measured against the LAST PUSH, so a slow roll still accumulates into one.</summary>
-    private const double YawPushEpsilon = 0.001;
-
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
-    [Dependency] private EntityQuery<KsSensorPushYawComponent> _pushYawQuery = default!;
 
     public override void Initialize()
     {
@@ -193,11 +172,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
         // Hitch-safe: never tries to catch up missed ticks.
         _nextTick = curTime + _updateInterval;
 
-        // Drop last tick's coverage caches so they can never accumulate entries for
-        // grids/sensors since deleted. They only need to dedupe region builds across
-        // the consoles pushed within a single tick.
-        _regionCache.Clear();
-        _fanCache.Clear();
+        _coverage.ClearCaches();
 
         // Must precede every sweep: ELINT reads the registry, and jamming has to suppress
         // a radar's detections on the same tick it lands.
@@ -222,7 +197,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
 
         // See KsSensorPushYawComponent: a watched hull turning is a frame change the client
         // cannot reconstruct itself.
-        anyChanged |= WatchedGridYawed();
+        anyChanged |= _coverage.WatchedGridYawed();
 
         if (anyChanged)
         {
@@ -467,7 +442,7 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             }
         }
 
-        ev.Regions = BuildSensorRegions(gridUid);
+        ev.Regions = _coverage.GetRegions(gridUid);
 
         ev.Jammed = _emissions.IsGridJammed(gridUid);
         (ev.HasRadar, ev.RadarActive) = _emissions.GridRadarState(gridUid);
@@ -513,221 +488,6 @@ public sealed partial class KsSensorSystem : KsSharedSensorSystem
             states.Add(new KsLifeSignState(null, pos));
 
         return states.Count > 0 ? states : null;
-    }
-
-    /// <summary>
-    ///     Collects the drawable coverage fans of every operational sensor on the grid,
-    ///         converted to grid-local points so the client redraws them smoothly as the
-    ///         ship moves. Cached per tick so several consoles on one grid don't each pay
-    ///         for the occluder ray casts.
-    /// </summary>
-    private List<KsSensorRegionState>? BuildSensorRegions(EntityUid gridUid)
-    {
-        if (_regionCache.TryGetValue(gridUid, out var cached) && cached.Tick == _timing.CurTick)
-            return cached.Regions;
-
-        List<KsSensorRegionState>? regions = null;
-        var invMatrix = _transform.GetInvWorldMatrix(gridUid);
-        var gridNet = GetNetEntity(gridUid);
-
-        regions = CollectSensorFans(gridUid, gridNet, invMatrix, relayed: false, regions);
-        regions = BuildJammerRegions(gridUid, gridNet, invMatrix, relayed: false, regions);
-
-        // Datalinked allies' coverage, for the sector map's network picture. The apexes
-        // go through the SAME console-grid inverse matrix, so relayed cones arrive
-        // framed against the console grid like own ones: the ally's grid can be beyond
-        // PVS, where the client could never resolve its transform itself. Between
-        // pushes a relayed apex therefore rides the console grid, not the ally, which
-        // is acceptable at the sensor-tick cadence (the same freeze contacts have).
-        if (_datalinks.TryGetCoverageAllies(gridUid, out var allies))
-        {
-            var mapId = Transform(gridUid).MapID;
-
-            foreach (var ally in allies)
-            {
-                if (TerminatingOrDeleted(ally) || Transform(ally).MapID != mapId)
-                    continue;
-
-                regions = CollectSensorFans(ally, gridNet, invMatrix, relayed: true, regions);
-                regions = BuildJammerRegions(ally, gridNet, invMatrix, relayed: true, regions);
-            }
-        }
-
-        _regionCache[gridUid] = (_timing.CurTick, regions);
-        EnsureComp<KsSensorPushYawComponent>(gridUid).Yaw = _transform.GetWorldRotation(gridUid).Theta;
-        return regions;
-    }
-
-    /// <summary>
-    ///     Whether any grid watched at its last region build has yawed past
-    ///         <see cref="YawPushEpsilon"/> since. Every checked-off entry is dropped:
-    ///         a still-watched grid is re-recorded by the push this forces, and a
-    ///         no-longer-watched one stops forcing traffic after this one shot.
-    /// </summary>
-    private bool WatchedGridYawed()
-    {
-        var yawed = false;
-        _yawScratch.Clear();
-
-        var watchedQuery = AllEntityQuery<KsSensorPushYawComponent>();
-        while (watchedQuery.MoveNext(out var grid, out var pushYawComponent))
-        {
-            var rotation = _transform.GetWorldRotation(grid);
-            if (Math.Abs(Angle.ShortestDistance(new Angle(pushYawComponent.Yaw), rotation).Theta) > YawPushEpsilon)
-            {
-                yawed = true;
-                _yawScratch.Add(grid);
-            }
-        }
-
-        foreach (var grid in _yawScratch)
-            RemComp<KsSensorPushYawComponent>(grid);
-
-        return yawed;
-    }
-
-    /// <summary>
-    ///     Appends the coverage fans of every operational, coverage-showing sensor on
-    ///         <paramref name="sourceGrid"/>, with points transformed by
-    ///         <paramref name="invMatrix"/> (the CONSOLE grid's inverse world matrix)
-    ///         and filed against <paramref name="fileAs"/> (the console's grid). For
-    ///         the console's own grid the two coincide; for a datalinked ally only the
-    ///         sweep source differs and <paramref name="relayed"/> marks the cone.
-    /// </summary>
-    private List<KsSensorRegionState>? CollectSensorFans(EntityUid sourceGrid, NetEntity fileAs, Matrix3x2 invMatrix, bool relayed, List<KsSensorRegionState>? regions)
-    {
-        var query = EntityQueryEnumerator<KsSensorComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var sensor, out var xform))
-        {
-            if (xform.GridUid != sourceGrid || !sensor.ShowCoverage)
-                continue;
-
-            if (!IsSensorOperational((uid, sensor, xform)))
-                continue;
-
-            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
-            {
-                var ev = new KsSensorCoverageEvent((uid, sensor));
-                RaiseLocalEvent(uid, ref ev);
-                fan = (_timing.CurTick, ev.WorldPoints, ev.Emitting);
-                _fanCache[uid] = fan;
-            }
-
-            if (fan.World is not { Count: > 1 } world)
-                continue;
-
-            // Apex grid-local so the fan rides the ship; the boundary as world-oriented
-            // offsets from the apex, because the rays are cast at world-fixed angles:
-            // a spinning ship must not carry its occlusion notches around with the
-            // hull. The client recombines them against its live transforms each frame.
-            var points = new List<Vector2>(world.Count) { Vector2.Transform(world[0], invMatrix) };
-            for (var i = 1; i < world.Count; i++)
-                points.Add(world[i] - world[0]);
-
-            regions ??= new();
-            regions.Add(new KsSensorRegionState
-            {
-                Grid = fileAs,
-                Sensor = GetNetEntity(uid),
-                Type = sensor.Type,
-                // An actively-emitting behavior marks its cone on the coverage event
-                // (radar: on == emitting), so the "you are lit up" pulse rides the
-                // behavior component rather than the classification enum.
-                Emitting = fan.Emitting,
-                Relayed = relayed,
-                WorldOffsets = true,
-                Points = points,
-            });
-        }
-
-        return regions;
-    }
-
-    /// <summary>
-    ///     Appends the operational jammer cones of <paramref name="gridUid"/> to
-    ///         <paramref name="regions"/>, so the jammer's own console can aim its slice.
-    ///         Unlike a sensor fan this is a plain directional pie slice with no occlusion:
-    ///         jamming ignores line of sight, so the drawn cone does too. As with
-    ///         <c>CollectSensorFans</c>, the transform and filing grid belong to the
-    ///         CONSOLE, so a datalinked ally's slice (<paramref name="relayed"/>) still
-    ///         arrives console-grid-local.
-    /// </summary>
-    private List<KsSensorRegionState>? BuildJammerRegions(EntityUid gridUid, NetEntity gridNet, Matrix3x2 invMatrix, bool relayed, List<KsSensorRegionState>? regions)
-    {
-        // A suppressed jammer emits nothing, so drawing its wedge would show the crew a
-        // coverage area they do not have.
-        if (_emissions.IsGridJammerSuppressed(gridUid))
-            return regions;
-
-        var query = EntityQueryEnumerator<KsJammerComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var jammer, out var xform))
-        {
-            if (xform.GridUid != gridUid || !jammer.ShowCoverage)
-                continue;
-
-            if (!_emissions.IsJammerOperational((uid, jammer, xform)))
-                continue;
-
-            if (!_fanCache.TryGetValue(uid, out var fan) || fan.Tick != _timing.CurTick)
-            {
-                fan = (_timing.CurTick, BuildJammerCone((uid, jammer), xform), true);
-                _fanCache[uid] = fan;
-            }
-
-            if (fan.World is not { Count: > 2 } world)
-                continue;
-
-            var local = new List<Vector2>(world.Count);
-            foreach (var p in world)
-                local.Add(Vector2.Transform(p, invMatrix));
-
-            regions ??= new();
-            regions.Add(new KsSensorRegionState
-            {
-                Grid = gridNet,
-                Sensor = GetNetEntity(uid),
-                Type = KsSensorType.Jammer,
-                Emitting = true,
-                Relayed = relayed,
-                Points = local,
-            });
-        }
-
-        return regions;
-    }
-
-    /// <summary>
-    ///     A jammer's pie-slice cone in world space: apex at the mount, an arc of radius
-    ///         <see cref="KsJammerComponent.JammingPower"/> spanning
-    ///         [facing - HalfAngle, facing + HalfAngle] about the mount's rotation.
-    ///     The apex is duplicated at index 0/1 and repeated at the end so the client's
-    ///         boundary LineStrip (which skips index 0) traces apex -> arc -> apex, i.e.
-    ///         both radial edges close the slice, while the triangle-fan fill still uses
-    ///         index 0 as its centre.
-    /// </summary>
-    private List<Vector2>? BuildJammerCone(Entity<KsJammerComponent> jammer, TransformComponent xform)
-    {
-        if (xform.MapID == MapId.Nullspace)
-            return null;
-
-        var origin = _transform.GetWorldPosition(xform);
-        var facing = _transform.GetWorldRotation(xform).Theta;
-        var half = jammer.Comp.HalfAngle * Math.PI / 180.0;
-        var reach = jammer.Comp.JammingPower;
-        var rays = Math.Clamp(jammer.Comp.CoverageRays, 4, 360);
-
-        // apex (fan centre) + apex (boundary start), then the arc, then apex (close).
-        var points = new List<Vector2>(rays + 4) { origin, origin };
-
-        for (var i = 0; i <= rays; i++)
-        {
-            var theta = facing - half + 2.0 * half * i / rays;
-            var dir = new Vector2(MathF.Cos((float) theta), MathF.Sin((float) theta));
-            points.Add(origin + dir * reach);
-        }
-
-        points.Add(origin);
-        return points;
     }
 
     private List<KsSensorContactState> GetContactStates(EntityUid gridUid, KsSensorContactPoolComponent pool)
