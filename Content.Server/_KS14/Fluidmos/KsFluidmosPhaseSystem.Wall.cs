@@ -55,21 +55,10 @@ public sealed partial class KsFluidmosPhaseSystem
             fluid = packet.Fluid = new KsFluidMixture();
         }
 
-        _liquidMixtureSystem.Gather(packet, fluid);
-
-        var entries = _liquidMixtureSystem.Entries;
-        var entryCount = entries.Count;
-        var amounts = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc KsFluidAmount[entryCount] : new KsFluidAmount[entryCount];
-        for (var i = 0; i < entryCount; i++)
-        {
-            fluid.TryGetAmount(entries[i].Key, out amounts[i]);
-        }
+        var entries = _liquidMixtureSystem.Gather(packet, fluid);
 
         // Each reagent's activity in the packet's liquid, as it came to the wall.
-        var activities = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var freezingGammas = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var phaseMoles = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        _liquidMixtureSystem.ComputeActivities(amounts, activities, freezingGammas, phaseMoles, temperature);
+        _liquidMixtureSystem.ComputeActivities(entries, temperature);
 
         var vaporTotal = packet.TotalMoles + fluid.VaporMoles;
         var heatOut = 0f;
@@ -79,19 +68,20 @@ public sealed partial class KsFluidmosPhaseSystem
             ? _gasThermoSystem.ReducedSolventDensity(packet, temperature, linePressure / (vaporTotal * Atmospherics.R * temperature))
             : 0f;
 
-        for (var i = 0; i < entries.Count; i++)
+        foreach (ref var entry in entries)
         {
-            var (key, properties) = entries[i];
+            var key = entry.Key;
+            var properties = entry.Properties;
             if (!properties.Volatile)
                 continue;
 
-            fluid.TryGetAmount(key, out var amount);
+            var amount = entry.Amount;
             var molesPerUnit = properties.MolesPerUnit;
             var vaporMoles = properties.Linked ? packet.GetMoles(properties.GasIndex) : amount.Vapor;
             if (amount.Liquid <= 0f && vaporMoles <= 0f)
                 continue;
 
-            var activity = amount.Liquid > 0f ? activities[i] : 1f;
+            var activity = amount.Liquid > 0f ? entry.Activity : 1f;
             // Raised by a supercritical solvent, which holds what it dissolved past a cold wall too.
             if (solventDensity > 1f)
                 activity *= MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, solventDensity, temperature));

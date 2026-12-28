@@ -106,51 +106,37 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
             : FirstStepSeconds;
         fluid.LastPhaseTime = now;
 
-        _liquidMixtureSystem.Gather(mixture, fluid);
+        var entries = _liquidMixtureSystem.Gather(mixture, fluid);
 
         var heatCapacity = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
         var freeVolume = mixture.FreeVolume;
         var interfaceArea = mixture.Volume * KsFluidmos.PipeInterfaceAreaPerLiter;
 
-        // Each entry's amounts, read once. A mixture holds a handful of reagents, so this lives on the stack.
-        var entries = _liquidMixtureSystem.Entries;
-        var entryCount = entries.Count;
-        var amounts = entryCount <= KsLiquidMixtureSystem.MaxStackEntries
-            ? stackalloc KsFluidAmount[entryCount]
-            : new KsFluidAmount[entryCount];
-
-        for (var i = 0; i < entryCount; i++)
-        {
-            fluid.TryGetAmount(entries[i].Key, out amounts[i]);
-        }
-
         // Each reagent's activity in its liquid (Raoult's mole fraction, times its activity coefficient when it mixes
         //     non-ideally), and the bubble point the liquid flashes down to if it is boiling.
-        var activities = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var freezingGammas = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        var phaseMoles = entryCount <= KsLiquidMixtureSystem.MaxStackEntries ? stackalloc float[entryCount] : new float[entryCount];
-        _liquidMixtureSystem.ComputeActivities(amounts, activities, freezingGammas, phaseMoles, temperature);
-        var bubbleTemperature = _liquidMixtureSystem.BubbleTemperature(amounts, activities, temperature, pressure, out var flashWeight);
+        _liquidMixtureSystem.ComputeActivities(entries, temperature);
+        var bubbleTemperature = _liquidMixtureSystem.BubbleTemperature(entries, temperature, pressure, out var flashWeight);
 
         var unitsMoved = 0f;
         var solventDensity = freeVolume > 0f ? _gasThermoSystem.ReducedSolventDensity(mixture, temperature, 1f / freeVolume) : 0f;
         var step = new PhaseStep(heatCapacity, temperature, pressure, freeVolume, interfaceArea, deltaTime, bubbleTemperature, flashWeight, solventDensity);
 
-        for (var i = 0; i < entryCount; i++)
+        for (var i = 0; i < entries.Length; i++)
         {
-            var (key, properties) = entries[i];
-            ref var amount = ref amounts[i];
+            ref var entry = ref entries[i];
+            var properties = entry.Properties;
+            ref var amount = ref entry.Amount;
             var before = amount;
 
             // What is dissolved in it lowers where it freezes; worked out from before this step moved anything.
             var meltingPoint = properties.Freezable
-                ? KsLiquidMixtureSystem.EffectiveMeltingPoint(properties, before, freezingGammas[i], phaseMoles[i])
+                ? KsLiquidMixtureSystem.EffectiveMeltingPoint(entry)
                 : properties.MeltingPoint;
 
-            var belowTriplePoint = IsBelowTriplePoint(properties, step.Pressure, amount.Liquid > 0f ? activities[i] : 1f, meltingPoint);
+            var belowTriplePoint = IsBelowTriplePoint(properties, step.Pressure, amount.Liquid > 0f ? entry.Activity : 1f, meltingPoint);
 
             if (properties.Volatile)
-                Vaporise(mixture, ref step, properties, ref amount, activities[i], belowTriplePoint);
+                Vaporise(mixture, ref step, properties, ref amount, entry.Activity, belowTriplePoint);
 
             if (properties.Freezable)
                 Freeze(ref step, properties, ref amount, meltingPoint, belowTriplePoint);
@@ -161,7 +147,7 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
                 continue;
 
             unitsMoved += moved;
-            fluid.SetAmount(key, amount);
+            fluid.SetAmount(entry.Key, amount);
         }
 
         mixture.Temperature = step.Temperature;

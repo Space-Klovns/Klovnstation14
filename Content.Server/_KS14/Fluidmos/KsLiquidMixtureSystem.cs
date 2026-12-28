@@ -8,17 +8,12 @@ namespace Content.Server._KS14.Fluidmos;
 ///         activity in its liquid, where that liquid boils and where its solids melt.
 /// </summary>
 /// <remarks>
-///     <see cref="Gather"/> fills a list the other calls read, so a caller gathers before it asks, and nothing gathers
-///         again while it is still stepping.
+///     <see cref="Gather"/> hands out this system's own scratch, which the other calls fill and read, so nothing gathers
+///         again while a caller is still stepping.
 /// </remarks>
 public sealed partial class KsLiquidMixtureSystem : EntitySystem
 {
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
-
-    /// <summary>
-    ///     Most entries whose amounts a step keeps on the stack; more than this goes to the heap.
-    /// </summary>
-    public const int MaxStackEntries = 32;
 
     /// <summary>
     ///     Least activity <see cref="EffectiveMeltingPoint"/> uses, so a trace of a reagent is not depressed without
@@ -26,7 +21,16 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     /// </summary>
     private const float MinFreezingActivity = 0.1f;
 
-    private readonly List<(KsFluidReagentKey Key, KsFluidReagentProperties Properties)> _entries = new();
+    /// <summary>
+    ///     The gathered entries, and what the activity and bubble point sums need one of per entry. Kept between steps and
+    ///         grown to the most entries seen, as a step is not re-entrant.
+    /// </summary>
+    private KsPhaseEntry[] _entryScratch = [];
+
+    private float[] _molesScratch = [];
+    private float[] _liquidActivityScratch = [];
+    private float[] _entropyScratch = [];
+    private float[] _boilingPointScratch = [];
 
     /// <summary>
     ///     Pairwise Margules parameters and miscibility for one step, kept between steps: refinery pipes hold enough
@@ -37,25 +41,23 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     private bool[] _miscibleScratch = [];
 
     /// <summary>
-    ///     What the last <see cref="Gather"/> found.
+    ///     The volatile reagents to step, with their amounts: every entry, plus each linked gas present with no entry of
+    ///         its own.
     /// </summary>
-    public IReadOnlyList<(KsFluidReagentKey Key, KsFluidReagentProperties Properties)> Entries => _entries;
-
-    /// <summary>
-    ///     The volatile reagents to step: every entry, plus each linked gas present with no entry of its own.
-    /// </summary>
-    public void Gather(GasMixture mixture, KsFluidMixture fluid)
+    /// <returns>The entries, good until the next call.</returns>
+    public Span<KsPhaseEntry> Gather(GasMixture mixture, KsFluidMixture fluid)
     {
-        _entries.Clear();
+        var byGas = _propertiesSystem.ByGas;
+        EnsureScratch(fluid.Reagents.Count + byGas.Length);
+        var count = 0;
 
         for (var i = 0; i < fluid.Reagents.Count; i++)
         {
             var key = fluid.Reagents.GetKey(i);
             if (_propertiesSystem.TryGetProperties(key.Prototype, out var properties))
-                _entries.Add((key, properties));
+                _entryScratch[count++] = new KsPhaseEntry(key, properties, fluid.Reagents.GetAmount(i));
         }
 
-        var byGas = _propertiesSystem.ByGas;
         for (var gas = 0; gas < byGas.Length; gas++)
         {
             if (byGas[gas] is not { } properties || mixture.GetMoles(gas) <= KsFluidmos.MinVaporMoles)
@@ -63,8 +65,22 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
 
             var key = new KsFluidReagentKey(properties.Id, null);
             if (!fluid.Reagents.ContainsKey(key))
-                _entries.Add((key, properties));
+                _entryScratch[count++] = new KsPhaseEntry(key, properties, default);
         }
+
+        return _entryScratch.AsSpan(0, count);
+    }
+
+    private void EnsureScratch(int count)
+    {
+        if (_entryScratch.Length >= count)
+            return;
+
+        _entryScratch = new KsPhaseEntry[count];
+        _molesScratch = new float[count];
+        _liquidActivityScratch = new float[count];
+        _entropyScratch = new float[count];
+        _boilingPointScratch = new float[count];
     }
 
     /// <summary>
@@ -100,9 +116,9 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Fills <paramref name="activities"/> with each entry's liquid activity, <c>x γ</c>: its share of the moles of the
-    ///         liquid phase it is in, times its two-suffix Margules activity coefficient. An entry with no liquid gets 1,
-    ///         being its own phase.
+    ///     Fills each entry's <see cref="KsPhaseEntry.Activity"/> with its liquid activity, <c>x γ</c>: its share of the
+    ///         moles of the liquid phase it is in, times its two-suffix Margules activity coefficient. An entry with no
+    ///         liquid gets 1, being its own phase.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -115,64 +131,48 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     ///             full vapor pressure; a reagent in no family dissolves in every phase.
     ///     </para>
     /// </remarks>
-    /// <param name="freezingGammas">
-    ///     Each entry's activity coefficient with its own solid counted as melted, as <see cref="EffectiveMeltingPoint"/>
-    ///         counts it, and at infinite dilution for one with neither.
-    /// </param>
-    /// <param name="phaseMoles">Moles of liquid in the phase each entry would dissolve in, its own included.</param>
-    public void ComputeActivities(
-        ReadOnlySpan<KsFluidAmount> amounts,
-        Span<float> activities,
-        Span<float> freezingGammas,
-        Span<float> phaseMoles,
-        float temperature)
+    public void ComputeActivities(Span<KsPhaseEntry> entries, float temperature)
     {
-        var count = _entries.Count;
-        var moles = count <= MaxStackEntries ? stackalloc float[count] : new float[count];
+        var moles = _molesScratch.AsSpan(0, entries.Length);
 
         var totalMoles = 0f;
         var anyInteractions = false;
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < entries.Length; i++)
         {
-            moles[i] = amounts[i].Liquid * _entries[i].Properties.MolesPerUnit;
+            moles[i] = entries[i].Amount.Liquid * entries[i].Properties.MolesPerUnit;
             totalMoles += moles[i];
-            anyInteractions |= moles[i] > 0f && _entries[i].Properties.HasInteractions;
+            anyInteractions |= moles[i] > 0f && entries[i].Properties.HasInteractions;
         }
 
         if (!anyInteractions)
         {
-            FillIdealActivities(moles, totalMoles, activities, freezingGammas, phaseMoles);
+            FillIdealActivities(entries, moles, totalMoles);
             return;
         }
 
-        FillPairTables(temperature);
-        FillInteractingActivities(amounts, moles, activities, freezingGammas, phaseMoles);
+        FillPairTables(entries, temperature);
+        FillInteractingActivities(entries, moles);
     }
 
     /// <summary>
     ///     Raoult's mole fraction over all the liquid, for when nothing in it mixes non-ideally.
     /// </summary>
-    private static void FillIdealActivities(
-        ReadOnlySpan<float> moles,
-        float totalMoles,
-        Span<float> activities,
-        Span<float> freezingGammas,
-        Span<float> phaseMoles)
+    private static void FillIdealActivities(Span<KsPhaseEntry> entries, ReadOnlySpan<float> moles, float totalMoles)
     {
-        for (var i = 0; i < moles.Length; i++)
+        for (var i = 0; i < entries.Length; i++)
         {
-            activities[i] = moles[i] > 0f && totalMoles > 0f ? moles[i] / totalMoles : 1f;
-            freezingGammas[i] = 1f;
-            phaseMoles[i] = totalMoles;
+            entries[i].Activity = moles[i] > 0f && totalMoles > 0f ? moles[i] / totalMoles : 1f;
+            entries[i].FreezingGamma = 1f;
+            entries[i].PhaseMoles = totalMoles;
         }
     }
 
     /// <summary>
     ///     Looks up each pair's Margules parameter and miscibility once for the step, into the scratch tables.
     /// </summary>
-    private void FillPairTables(float temperature)
+    private void FillPairTables(ReadOnlySpan<KsPhaseEntry> entries, float temperature)
     {
-        var count = _entries.Count;
+        var count = entries.Length;
         if (_margulesScratch.Length < count * count)
         {
             _margulesScratch = new float[count * count];
@@ -189,8 +189,8 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
             // The table is symmetric, so each pair is looked up once.
             for (var j = i + 1; j < count; j++)
             {
-                var first = _entries[i].Properties;
-                var second = _entries[j].Properties;
+                var first = entries[i].Properties;
+                var second = entries[j].Properties;
                 margules[i * count + j] = margules[j * count + i] = KsPhaseMath.MargulesAt(_propertiesSystem.Interaction(first, second), temperature);
                 miscible[i * count + j] = miscible[j * count + i] = !_propertiesSystem.Immiscible(first, second);
             }
@@ -200,14 +200,9 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     /// <summary>
     ///     Activities within each liquid phase, from the tables <see cref="FillPairTables"/> filled.
     /// </summary>
-    private void FillInteractingActivities(
-        ReadOnlySpan<KsFluidAmount> amounts,
-        Span<float> moles,
-        Span<float> activities,
-        Span<float> freezingGammas,
-        Span<float> phaseMoles)
+    private void FillInteractingActivities(Span<KsPhaseEntry> entries, Span<float> moles)
     {
-        var count = _entries.Count;
+        var count = entries.Length;
         var margules = _margulesScratch.AsSpan(0, count * count);
         var miscible = _miscibleScratch.AsSpan(0, count * count);
 
@@ -220,26 +215,26 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
                     phase += moles[j];
             }
 
-            phaseMoles[i] = phase;
+            entries[i].PhaseMoles = phase;
             if (phase <= 0f)
             {
-                activities[i] = 1f;
-                freezingGammas[i] = 1f;
+                entries[i].Activity = 1f;
+                entries[i].FreezingGamma = 1f;
                 continue;
             }
 
             var gamma = ActivityCoefficient(i, moles, margules, miscible, phase);
-            activities[i] = moles[i] > 0f ? moles[i] / phase * gamma : 1f;
-            freezingGammas[i] = gamma;
+            entries[i].Activity = moles[i] > 0f ? moles[i] / phase * gamma : 1f;
+            entries[i].FreezingGamma = gamma;
 
             // Its solid counts as melted here, as it does for the mole fraction that goes with this. Otherwise the
             //     coefficient would rise as a reagent froze out, and freezing would raise its own freezing point.
-            var solidMoles = amounts[i].Solid * _entries[i].Properties.MolesPerUnit;
+            var solidMoles = entries[i].Amount.Solid * entries[i].Properties.MolesPerUnit;
             if (solidMoles > 0f)
             {
                 var liquidMoles = moles[i];
                 moles[i] = liquidMoles + solidMoles;
-                freezingGammas[i] = ActivityCoefficient(i, moles, margules, miscible, phase + solidMoles);
+                entries[i].FreezingGamma = ActivityCoefficient(i, moles, margules, miscible, phase + solidMoles);
                 moles[i] = liquidMoles;
             }
         }
@@ -283,26 +278,32 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     ///         bubble point; a minimum-boiling azeotrope or an oil-and-water mixture boils below either of its parts.
     /// </remarks>
     /// <param name="flashWeight">The sum the flash's energy is shared out by: each reagent's activity times its saturation pressure.</param>
-    public float BubbleTemperature(ReadOnlySpan<KsFluidAmount> amounts, ReadOnlySpan<float> activities, float temperature, float pressure, out float flashWeight)
+    public float BubbleTemperature(ReadOnlySpan<KsPhaseEntry> entries, float temperature, float pressure, out float flashWeight)
     {
-        var count = _entries.Count;
-        var liquidActivities = count <= MaxStackEntries ? stackalloc float[count] : new float[count];
-        var entropies = count <= MaxStackEntries ? stackalloc float[count] : new float[count];
-        var boilingPoints = count <= MaxStackEntries ? stackalloc float[count] : new float[count];
+        var count = entries.Length;
+        var liquidActivities = _liquidActivityScratch.AsSpan(0, count);
+        var entropies = _entropyScratch.AsSpan(0, count);
+        var boilingPoints = _boilingPointScratch.AsSpan(0, count);
+
+        // An entry that doesn't boil takes no part in the sum, so it reads as nothing.
+        liquidActivities.Clear();
+        entropies.Clear();
+        boilingPoints.Clear();
 
         var sum = 0f;
         var boilingCount = 0;
         var single = -1;
         for (var i = 0; i < count; i++)
         {
-            var properties = _entries[i].Properties;
-            if (!properties.Volatile || amounts[i].Liquid <= 0f)
+            var properties = entries[i].Properties;
+            if (!properties.Volatile || entries[i].Amount.Liquid <= 0f)
                 continue;
 
-            liquidActivities[i] = activities[i];
+            var activity = entries[i].Activity;
+            liquidActivities[i] = activity;
             entropies[i] = properties.VaporizationEntropy;
             boilingPoints[i] = properties.BoilingPoint;
-            sum += activities[i] * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
+            sum += activity * KsPhaseMath.SaturationPressure(properties.VaporizationEntropy, properties.BoilingPoint, temperature);
             boilingCount++;
             single = i;
         }
@@ -314,8 +315,8 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
         // With one volatile reagent, its activity times its saturation pressure is the whole of the vapor pressure.
         if (boilingCount == 1)
         {
-            var properties = _entries[single].Properties;
-            return KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, pressure / activities[single]);
+            var properties = entries[single].Properties;
+            return KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, pressure / entries[single].Activity);
         }
 
         return KsPhaseMath.BubbleTemperature(liquidActivities, entropies, boilingPoints, pressure, temperature);
@@ -331,15 +332,17 @@ public sealed partial class KsLiquidMixtureSystem : EntitySystem
     ///         only as far as the heat and the depression allow, not all at once; and it never falls below
     ///         <see cref="MinFreezingActivity"/>.
     /// </remarks>
-    public static float EffectiveMeltingPoint(KsFluidReagentProperties properties, KsFluidAmount amount, float gamma, float phaseMoles)
+    public static float EffectiveMeltingPoint(in KsPhaseEntry entry)
     {
+        var properties = entry.Properties;
+        var amount = entry.Amount;
         var molesPerUnit = properties.MolesPerUnit;
         var ownMoles = (amount.Liquid + amount.Solid) * molesPerUnit;
-        var solutionMoles = phaseMoles + amount.Solid * molesPerUnit;
+        var solutionMoles = entry.PhaseMoles + amount.Solid * molesPerUnit;
         if (ownMoles <= 0f || solutionMoles <= 0f || properties.FusionEntropy <= 0f)
             return properties.MeltingPoint;
 
-        var activity = Math.Clamp(ownMoles / solutionMoles * gamma, MinFreezingActivity, 1f);
+        var activity = Math.Clamp(ownMoles / solutionMoles * entry.FreezingGamma, MinFreezingActivity, 1f);
         if (activity >= 1f)
             return properties.MeltingPoint;
 
