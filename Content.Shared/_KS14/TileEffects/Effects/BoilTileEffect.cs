@@ -406,7 +406,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
     /// </summary>
     /// <param name="Air">The tile's air, or null where it has none.</param>
     /// <param name="Available">Units of the reagent no earlier effect has claimed.</param>
-    /// <param name="MaxUnits">The most this run may boil.</param>
+    /// <param name="MaxUnits">The most this run may boil. What evaporates is limited by <paramref name="Available"/> instead.</param>
     /// <param name="HeatCapacity">The solution's, without what earlier effects claimed.</param>
     private readonly record struct BoilState(
         TileRef TileRef,

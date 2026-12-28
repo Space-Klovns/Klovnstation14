@@ -4,7 +4,7 @@ namespace Content.Shared._KS14.Fluidmos;
 
 /// <summary>
 ///     The reagents in a <see cref="KsFluidMixture"/>: a small map from <see cref="KsFluidReagentKey"/> to
-///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation.
+///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation, except for <see cref="SetWithoutRecount"/> until <see cref="Recount"/>.
 /// </summary>
 /// <remarks>
 ///     <para>

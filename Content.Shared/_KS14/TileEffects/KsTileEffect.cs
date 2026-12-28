@@ -70,7 +70,7 @@ public abstract partial class KsTileEffect
     /// </summary>
     /// <param name="heatCapacity">The solution's, without what is claimed.</param>
     /// <param name="available">Units of the reagent.</param>
-    /// <returns>Whether there is any of either.</returns>
+    /// <returns>Whether there is some of both.</returns>
     protected static bool TryGetUnclaimed(
         in KsTileEffectContext context,
         IPrototypeManager prototypeManager,
