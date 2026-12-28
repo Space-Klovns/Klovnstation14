@@ -179,7 +179,7 @@ public sealed class KsAdminMenuBansTabTest : KsAdminMenuTestBase
         var banId = await AddBan(account.Id, $"not to pardon {_tag}");
 
         var system = Client.EntMan.System<KsAdminMenuSystem>();
-        await Client.WaitPost(() => system.RequestPardon(banId, new KsAdminBanQueryParams(null, null, KsAdminBanStatusFilter.All, 0)));
+        await Client.WaitPost(() => system.RequestPardon(banId));
         await Pair.RunTicksSync(60);
 
         Assert.That((await _db.GetBanAsync(banId))!.Unban, Is.Null, "a pardon needs the Ban flag, whatever the client sends");

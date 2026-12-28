@@ -23,8 +23,7 @@ public sealed partial class TacticalPositionOperator
             return;
 
         _plan.Crossfire = tactics.Crossfire;
-        var targetMapCoordinates = _transformSystem.GetMapCoordinates(targetUid);
-        _plan.CrossfireTargetPosition = targetMapCoordinates.Position;
+        _plan.CrossfireTargetCoordinates = _transformSystem.GetMapCoordinates(targetUid);
 
         _plan.CrossfireSquadmates.Clear();
         _npcSquadSystem.GetSquadmates(owner, _plan.CrossfireSquadmates);
@@ -36,9 +35,9 @@ public sealed partial class TacticalPositionOperator
                 continue;
 
             var squadmateMapCoordinates = _transformSystem.GetMapCoordinates(squadmateUid);
-            var direction = squadmateMapCoordinates.Position - _plan.CrossfireTargetPosition;
+            var direction = _planetWrapSystem.Delta(_plan.CrossfireTargetCoordinates, squadmateMapCoordinates);
 
-            if (squadmateMapCoordinates.MapId == targetMapCoordinates.MapId && direction.LengthSquared() > 0f)
+            if (squadmateMapCoordinates.MapId == _plan.CrossfireTargetCoordinates.MapId && direction.LengthSquared() > 0f)
                 _plan.CrossfireDirections.Add(Vector2.Normalize(direction));
         }
     }
@@ -50,7 +49,7 @@ public sealed partial class TacticalPositionOperator
     /// </summary>
     private float GetCrossfireFactor(MapCoordinates candidate)
     {
-        var direction = candidate.Position - _plan.CrossfireTargetPosition;
+        var direction = _planetWrapSystem.Delta(_plan.CrossfireTargetCoordinates, candidate);
         if (direction.LengthSquared() <= 0f)
             return 1f - _plan.Crossfire;
 

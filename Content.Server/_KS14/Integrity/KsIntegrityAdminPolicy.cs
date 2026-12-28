@@ -101,6 +101,7 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
                 if (!_records.TryGetValue(args.Session.UserId, out var record))
                     break;
 
+                AnnounceBeforeLeaving(args.Session, record);
                 record.InGameSince = null;
                 record.Answered = false;
                 record.Unanswered = 0;
@@ -109,6 +110,31 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
                     _records.Remove(args.Session.UserId);
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Alerts are held for up to a second, and until the admin rank is known. Whoever leaves meanwhile is still told of, or
+    ///         logged if it was not known yet whether to.
+    /// </summary>
+    private void AnnounceBeforeLeaving(ICommonSession session, PlayerRecord record)
+    {
+        if (record.PendingEvidence.Count == 0)
+            return;
+
+        // The last status too, as the admin manager may already have let go of the session.
+        var exempt = record.LastStatus == KsIntegrityStatus.Exempt || IsExempt(session);
+        if (IsReady(session) && !exempt)
+        {
+            SendAlert(session, record.PendingSeverity, record.PendingEvidence);
+            record.PendingEvidence.Clear();
+            record.PendingSeverity = default;
+            return;
+        }
+
+        _sawmill.Warning("{User} ({UserId}) left before admins could be told of: {Evidence}",
+            session.Name,
+            session.UserId,
+            string.Join(", ", record.PendingEvidence));
     }
 
     private PlayerRecord EnsureRecord(NetUserId userId)
@@ -317,7 +343,9 @@ internal sealed partial class KsIntegrityAdminPolicy : IKsIntegrityPolicy
             source: default,
             hideChat: false,
             recordReplay: true,
-            _adminManager.ActiveAdmins.Select(admin => admin.Channel),
+            _adminManager.ActiveAdmins
+                .Where(admin => admin.Status != SessionStatus.Disconnected) // the player may be one, on the way out
+                .Select(admin => admin.Channel),
             colorOverride: color,
             audioPath: string.IsNullOrWhiteSpace(sound) ? null : sound,
             audioVolume: _configurationManager.GetCVar(KsCCVars.IntegrityAlertVolume));

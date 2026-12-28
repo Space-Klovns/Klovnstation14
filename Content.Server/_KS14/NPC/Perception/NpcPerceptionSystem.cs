@@ -221,7 +221,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
         }
 
         // Shot by it a moment ago: it is known wherever it is. See NpcPerceptionSystem.Reveal.cs.
-        if (hasContact && contact.RevealedUntil > now)
+        if (hasContact && contact.RevealedUntil > now && Transform(targetUid).MapID == observerMapCoordinates.MapId)
             return UpdateRevealed(entity, targetUid, contact, now);
 
         var isCandidate = _candidates.Contains(targetUid);
@@ -230,6 +230,13 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
         //      seen or not, as there is nobody left in it to hunt.
         if (hasContact && !isCandidate && IsUnaligned(entity.Owner, targetUid))
             return Forget(entity, targetUid) ? ContactOutcome.Replan : ContactOutcome.None;
+
+        // No longer a foe, and out of sight: nothing to hunt.
+        if (hasContact && !isCandidate && IsFoeNoLonger(entity.Owner, targetUid, contact))
+        {
+            Forget(entity, targetUid);
+            return ContactOutcome.Replan;
+        }
 
         var conspicuous = false;
         var targetVelocity = System.Numerics.Vector2.Zero;
@@ -284,6 +291,18 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
     {
         return _factionMemberQuery.TryComp(targetUid, out var memberComponent) &&
             memberComponent.Factions.Count == 0 &&
+            !_npcFactionSystem.IsEntityHostile(observerUid, targetUid);
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="contact"/> is of someone the NPC lost sight of as a hostile, and who is none any more:
+    ///         retaliation wore off. Not one it was only told of, who is its squadmate's foe, nor one known by its fire, who need
+    ///         never have been a hostile (<see cref="GetRevealedAttacker"/>).
+    /// </summary>
+    private bool IsFoeNoLonger(EntityUid observerUid, EntityUid targetUid, NpcContact contact)
+    {
+        return contact.State is NpcContactState.Lost or NpcContactState.Concealed or NpcContactState.Suspected &&
+            contact.RevealedUntil == default &&
             !_npcFactionSystem.IsEntityHostile(observerUid, targetUid);
     }
 
@@ -467,9 +486,7 @@ public sealed partial class NpcPerceptionSystem : EntitySystem
                 observer.Comp.KnownDead.ContainsKey(targetUid))
                 continue;
 
-            var targetMapCoordinates = _transformSystem.GetMapCoordinates(targetUid);
-            if (targetMapCoordinates.MapId == observerMapCoordinates.MapId &&
-                (targetMapCoordinates.Position - observerMapCoordinates.Position).LengthSquared() <= range * range)
+            if (_planetWrapSystem.InRange(observerMapCoordinates, _transformSystem.GetMapCoordinates(targetUid), range))
                 return true;
         }
 

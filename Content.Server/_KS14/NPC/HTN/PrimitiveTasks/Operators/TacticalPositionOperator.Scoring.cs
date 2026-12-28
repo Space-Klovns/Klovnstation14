@@ -88,7 +88,7 @@ public sealed partial class TacticalPositionOperator
     {
         var score = 1f;
 
-        if (!candidate.Coordinates.TryDistance(_entityManager, _transformSystem, reference, out var distance))
+        if (!_planetWrapSystem.TryDistance(candidate.Coordinates, reference, out var distance))
             return 0f;
 
         if (walk is { } walked)
@@ -108,7 +108,7 @@ public sealed partial class TacticalPositionOperator
 
         // Cheap, and it rules spots out before line of sight and exposure are paid for.
         if (_plan.ScoreRangeBand &&
-            !TryApply(ref score, GetRangeBandFactor((candidateMapCoordinates.Position - _plan.RangeBandReference.Position).Length()), considerationCount))
+            !TryApply(ref score, GetRangeBandFactor(_planetWrapSystem.Delta(candidateMapCoordinates, _plan.RangeBandReference).Length()), considerationCount))
             return 0f;
 
         if (_plan.LosReference is { } losMapCoordinates &&

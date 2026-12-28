@@ -1,0 +1,5 @@
+# the language traits: a clone speaks what the original does
+- type: !PartialOnly cloningSettings
+  id: TraitsMental
+  components:
+  - KsLanguageKnowledge

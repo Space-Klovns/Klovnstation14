@@ -95,10 +95,10 @@ public sealed partial class TacticalPositionOperator
     /// </summary>
     private float EvaluateFov(EntityUid owner, EntityCoordinates candidate, EntityCoordinates reference, float angleDegrees)
     {
-        var ownerPosition = _transformSystem.GetWorldPosition(owner);
-        var candidatePosition = _transformSystem.ToWorldPosition(candidate);
-        var referencePosition = _transformSystem.ToWorldPosition(reference);
+        var ownerCoordinates = _transformSystem.GetMapCoordinates(owner);
+        var candidatePosition = _planetWrapSystem.NearestImage(ownerCoordinates, _transformSystem.ToMapCoordinates(candidate)).Position;
+        var referencePosition = _planetWrapSystem.NearestImage(ownerCoordinates, _transformSystem.ToMapCoordinates(reference)).Position;
 
-        return NpcCoordinates.IsInCone(ownerPosition, candidatePosition, referencePosition, angleDegrees) ? 1f : 0f;
+        return NpcCoordinates.IsInCone(ownerCoordinates.Position, candidatePosition, referencePosition, angleDegrees) ? 1f : 0f;
     }
 }
