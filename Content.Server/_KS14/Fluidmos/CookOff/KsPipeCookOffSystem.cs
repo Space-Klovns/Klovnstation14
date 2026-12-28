@@ -5,7 +5,6 @@ using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
-using Content.Shared.Chemistry.Reagent;
 using Content.Shared.Jittering;
 using Content.Shared.NodeContainer;
 using Content.Shared.Popups;
@@ -18,7 +17,7 @@ namespace Content.Server._KS14.Fluidmos.CookOff;
 
 /// <summary>
 ///     Pipe nets holding explosive fluid hotter than it cooks off at
-///         (<see cref="ReagentPrototype.KsCookOffTemperature"/>) rattle and groan, bends first as the weakest link, then
+///         (<see cref="Content.Shared.Chemistry.Reagent.ReagentPrototype.KsCookOffTemperature"/>) rattle and groan, bends first as the weakest link, then
 ///         burst in a chain (<see cref="KsPipeRuptureSystem"/>): the first bend, then the rest in order of distance from
 ///         it, each spraying burning fluid and exploding.
 /// </summary>
@@ -297,12 +296,12 @@ public sealed partial class KsPipeCookOffSystem : EntitySystem
         float? cookOffTemperature = null;
         foreach (var (key, amount) in fluid.Reagents)
         {
-            if (!ProtoMan.TryIndex(key.Prototype, out var reagentPrototype) ||
-                reagentPrototype.KsExplosivePower <= 0f ||
-                reagentPrototype.KsCookOffTemperature is not { } temperature)
+            if (!_propertiesSystem.TryGetProperties(key.Prototype, out var properties) ||
+                properties.ExplosivePower <= 0f ||
+                properties.CookOffTemperature is not { } temperature)
                 continue;
 
-            power += Units(key, amount) * reagentPrototype.KsExplosivePower;
+            power += Units(amount, properties) * properties.ExplosivePower;
             cookOffTemperature = cookOffTemperature is { } lowest ? MathF.Min(lowest, temperature) : temperature;
         }
 
@@ -312,10 +311,10 @@ public sealed partial class KsPipeCookOffSystem : EntitySystem
     /// <summary>
     ///     Every phase of one reagent, in units.
     /// </summary>
-    public float Units(KsFluidReagentKey key, KsFluidAmount amount)
+    public static float Units(KsFluidAmount amount, KsFluidReagentProperties properties)
     {
         var units = amount.Liquid + amount.Solid;
-        if (amount.Vapor > 0f && _propertiesSystem.TryGetProperties(key.Prototype, out var properties) && properties.MolesPerUnit > 0f)
+        if (amount.Vapor > 0f && properties.MolesPerUnit > 0f)
             units += amount.Vapor / properties.MolesPerUnit;
 
         return units;

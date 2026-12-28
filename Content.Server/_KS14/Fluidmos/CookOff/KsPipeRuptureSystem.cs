@@ -22,8 +22,8 @@ public sealed partial class KsPipeRuptureSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IGameTiming _gameTiming = default!;
+    [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
     [Dependency] private KsFluidmosTileSystem _tileSystem = default!;
-    [Dependency] private KsPipeCookOffSystem _cookOffSystem = default!;
     [Dependency] private KsSolutionExplosionSystem _solutionExplosionSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private SharedDestructibleSystem _destructibleSystem = default!;
@@ -153,11 +153,11 @@ public sealed partial class KsPipeRuptureSystem : EntitySystem
         _explosiveKeys.Clear();
         foreach (var (key, amount) in fluid.Reagents)
         {
-            if (!ProtoMan.TryIndex(key.Prototype, out var reagentPrototype) || reagentPrototype.KsExplosivePower <= 0f)
+            if (!_propertiesSystem.TryGetProperties(key.Prototype, out var properties) || properties.ExplosivePower <= 0f)
                 continue;
 
             _explosiveKeys.Add(key);
-            spill.AddLiquid(key, _cookOffSystem.Units(key, amount) * _spillFraction);
+            spill.AddLiquid(key, KsPipeCookOffSystem.Units(amount, properties) * _spillFraction);
         }
 
         foreach (var key in _explosiveKeys)
