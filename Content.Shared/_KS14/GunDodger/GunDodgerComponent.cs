@@ -20,7 +20,8 @@ public sealed partial class GunDodgerComponent : Component
 
     /// <summary>
     ///     Chance, from 0 to 1, of dodging a given shot. Rolled once per shot, from the dodger and the tick, so the
-    ///         client and server agree on it. At 1, every projectile passes through, dodge window or not.
+    ///         client and server agree on it. At 1, every projectile but another gundodger's passes through, dodge window
+    ///         or not.
     /// </summary>
     [DataField, AutoNetworkedField, ViewVariables(VVAccess.ReadWrite)]
     public float DodgeChance = 1f;
