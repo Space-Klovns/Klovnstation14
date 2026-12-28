@@ -4168,3 +4168,9 @@ Entries:
         says what went wrong.
   id: 346
   time: '2026-12-28T00:47:12.0000000+00:00'
+- author: TheRealSlimRedwoods
+  changes:
+    - type: Tweak
+      message: changed the medHUD icons.
+  id: 347
+  time: '2026-12-28T02:32:18.0000000+00:00'
