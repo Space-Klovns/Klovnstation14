@@ -4186,3 +4186,11 @@ Entries:
       message: An open guidebook now follows a change of language.
   id: 348
   time: '2026-12-28T04:13:59.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        NPCs in a gunfight no longer back or sidestep off the edge of the
+        station into space.
+  id: 349
+  time: '2026-12-28T04:30:25.0000000+00:00'
