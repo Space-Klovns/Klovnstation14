@@ -1,5 +1,4 @@
 using Content.Shared._KS14.Sensors;
-using Robust.Shared.Map;
 
 namespace Content.Server._KS14.Sensors;
 
@@ -20,53 +19,23 @@ namespace Content.Server._KS14.Sensors;
 /// </summary>
 public sealed partial class KsRwrSystem : KsEmissionListenerSystem
 {
-    [Dependency] private KsEmissionSystem _emissions = default!;
-
     [SubscribeLocalEvent]
     private void OnSweep(Entity<KsRwrComponent> ent, ref KsSensorSweepEvent args)
     {
-        var xform = Transform(args.Sensor);
-        if (xform.MapID == MapId.Nullspace || xform.GridUid is not { } ownGrid)
+        if (!TryGetListener(args.Sensor, out var listener))
             return;
 
-        if (!GridQuery.TryGetComponent(ownGrid, out var ownGridComp)
-            || !PhysicsQuery.TryGetComponent(ownGrid, out var ownPhysics))
-            return;
-
-        var mapId = xform.MapID;
-        var (ownPos, ownRot) = XformSystem.GetWorldPositionRotation(ownGrid);
-        var ownCom = ownPos + ownRot.RotateVec(ownPhysics.LocalCenter);
-        var sensorPos = XformSystem.GetWorldPosition(xform);
-
-        // Radar emitters. Heard exactly when they illuminate us: our grid inside the
-        // cone's full reach with a clear line of sight from the emitter (the same beam
-        // geometry the ELINT uses; a hull in the radar's shadow is not being painted).
-        foreach (var radar in _emissions.RadarEmissions)
+        // Heard exactly when they illuminate us, so out to the full reach.
+        foreach (var radar in Emissions.RadarEmissions)
         {
-            if (radar.MapId != mapId || radar.Grid == ownGrid)
-                continue;
-
-            if (!IsAnyPartVisible(mapId, radar.Pos, radar.ConeReach, ownGrid, ownGridComp.LocalAABB, ownPos, ownRot))
-                continue;
-
-            args.Detections.Add(BuildEmitterDetection(radar.Grid, intel: null, typeOverride: null,
-                radar.Band, radar.Pattern, SignalStrength(sensorPos, radar.Pos, radar.ConeReach)));
+            if (Hears(listener, radar, reachFraction: 1f))
+                args.Detections.Add(BuildDetection(listener, radar));
         }
 
-        // Jammer emitters. Heard when the jam slice covers our centre of mass, with NO
-        // line of sight test (the same loud-broadband asymmetry as ELINT's jammer
-        // path). Classified as a jammer return so the Rwr tier never strips the
-        // magenta jammer classification off a co-tracked contact.
-        foreach (var jammer in _emissions.JammerEmissions)
+        foreach (var jammer in Emissions.JammerEmissions)
         {
-            if (jammer.MapId != mapId || jammer.Grid == ownGrid)
-                continue;
-
-            if (!jammer.Contains(ownCom, jammer.Power))
-                continue;
-
-            args.Detections.Add(BuildEmitterDetection(jammer.Grid, intel: null, typeOverride: KsSensorType.Jammer,
-                jammer.Band, jammer.Pattern, SignalStrength(sensorPos, jammer.Pos, jammer.Power)));
+            if (Hears(listener, jammer, reachFraction: 1f))
+                args.Detections.Add(BuildDetection(listener, jammer));
         }
     }
 }

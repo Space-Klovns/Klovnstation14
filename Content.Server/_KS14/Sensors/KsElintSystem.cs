@@ -1,6 +1,5 @@
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
-using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Sensors;
@@ -29,7 +28,6 @@ namespace Content.Server._KS14.Sensors;
 /// </summary>
 public sealed partial class KsElintSystem : KsEmissionListenerSystem
 {
-    [Dependency] private KsEmissionSystem _emissions = default!;
     [Dependency] private KsSensorSystem _sensors = default!;
     [Dependency] private KsSensorConsoleSystem _consoles = default!;
     [Dependency] private KsSensorIntelSystem _intel = default!;
@@ -59,69 +57,45 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
     [SubscribeLocalEvent]
     private void OnSweep(Entity<KsElintComponent> ent, ref KsSensorSweepEvent args)
     {
-        var xform = Transform(args.Sensor);
-        if (xform.MapID == MapId.Nullspace || xform.GridUid is not { } ownGrid)
-            return;
-
         // Self-blind: any active emitter (radar OR jammer) on our own grid drowns the ELINT.
-        if (_emissions.IsGridEmitting(ownGrid))
+        if (!TryGetListener(args.Sensor, out var listener) || Emissions.IsGridEmitting(listener.Grid))
             return;
 
-        if (!GridQuery.TryGetComponent(ownGrid, out var ownGridComp)
-            || !PhysicsQuery.TryGetComponent(ownGrid, out var ownPhysics))
-            return;
-
-        var mapId = xform.MapID;
-        var (ownPos, ownRot) = XformSystem.GetWorldPositionRotation(ownGrid);
-        var ownCom = ownPos + ownRot.RotateVec(ownPhysics.LocalCenter);
-        var sensorPos = XformSystem.GetWorldPosition(xform);
-        var ignore = Math.Clamp(ent.Comp.IgnoreFraction, 0f, 0.99f);
+        var sensitivity = 1f - Math.Clamp(ent.Comp.IgnoreFraction, 0f, 0.99f);
         var focusHeard = false;
 
-        // Radar emitters. Heard when our grid is within the cone reach scaled by
-        // sensitivity AND has a clear line of sight from the emitter (a radar beam is
-        // occluded by terrain, so an ELINT in the emitter's shadow is deaf to it).
-        foreach (var radar in _emissions.RadarEmissions)
+        foreach (var radar in Emissions.RadarEmissions)
         {
-            if (radar.MapId != mapId || radar.Grid == ownGrid)
+            if (!Hears(listener, radar, sensitivity))
                 continue;
-
-            var effReach = radar.ConeReach * (1f - ignore);
-            if (!IsAnyPartVisible(mapId, radar.Pos, effReach, ownGrid, ownGridComp.LocalAABB, ownPos, ownRot))
-                continue;
-
-            // The emitter's own detection range measures the emitting sensor rather than
-            // the target grid, so the grid-metric evaluator cannot produce it; it still
-            // goes through the prototype's formatting and the sensor's declared intel list.
-            Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel = null;
-            if (_intel.EvaluateDeclaredMetric(args.Sensor.Comp.Intel, KsSensorMetric.EmitterRange, radar.MaxRange) is { } readout)
-                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout> { [readout.Id] = readout.Value };
 
             focusHeard |= radar.Grid == ent.Comp.FocusTarget;
-            args.Detections.Add(BuildEmitterDetection(radar.Grid, intel, typeOverride: null,
-                radar.Band, radar.Pattern, SignalStrength(sensorPos, radar.Pos, radar.ConeReach)));
+            args.Detections.Add(BuildDetection(listener, radar, EvaluateRange(args.Sensor, radar)));
         }
 
-        // Jammer emitters. Heard when our grid's centre of mass is inside the jam slice
-        // scaled by sensitivity, with NO line of sight test: jamming is a loud broadband
-        // emission that penetrates terrain, so ELINT hears a jammer through walls (a
-        // deliberate asymmetry to radar). Classified as a jammer return, not a radar one.
-        foreach (var jammer in _emissions.JammerEmissions)
+        foreach (var jammer in Emissions.JammerEmissions)
         {
-            if (jammer.MapId != mapId || jammer.Grid == ownGrid)
-                continue;
-
-            var effReach = jammer.Power * (1f - ignore);
-            if (!jammer.Contains(ownCom, effReach))
+            if (!Hears(listener, jammer, sensitivity))
                 continue;
 
             focusHeard |= jammer.Grid == ent.Comp.FocusTarget;
-            args.Detections.Add(BuildEmitterDetection(jammer.Grid, intel: null, typeOverride: KsSensorType.Jammer,
-                jammer.Band, jammer.Pattern, SignalStrength(sensorPos, jammer.Pos, jammer.Power)));
+            args.Detections.Add(BuildDetection(listener, jammer));
         }
 
         if (focusHeard)
-            AdvanceFocus(ent, args.Detections);
+            AnalyseFocus(ent, args.Detections);
+    }
+
+    /// <summary>
+    ///     The emitter's own detection range measures the emitting sensor rather than
+    ///         the target grid, so the grid-metric evaluator cannot produce it; it still
+    ///         goes through the prototype's formatting and the sensor's declared intel list.
+    /// </summary>
+    private Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? EvaluateRange(KsSensorComponent sensor, KsRadarEmission radar)
+    {
+        return _intel.EvaluateDeclaredMetric(sensor.Intel, KsSensorMetric.EmitterRange, radar.MaxRange) is { } readout
+            ? new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout> { [readout.Id] = readout.Value }
+            : null;
     }
 
     /// <summary>
@@ -131,47 +105,15 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
     ///         detections (sticky, so it survives track loss), and at 100% the
     ///         detections upgrade to an Exact fix for as long as the track is maintained.
     /// </summary>
-    private void AdvanceFocus(Entity<KsElintComponent> ent, List<KsSensorDetection> detections)
+    private void AnalyseFocus(Entity<KsElintComponent> ent, List<KsSensorDetection> detections)
     {
-        var comp = ent.Comp;
-        if (comp.FocusTarget is not { } focus)
+        if (ent.Comp.FocusTarget is not { } focus)
             return;
 
-        var step = (float) (_sensors.UpdateInterval.TotalSeconds / Math.Max(1d, comp.AnalysisTime.TotalSeconds));
-        var advanced = Math.Min(1f, comp.FocusProgress + step);
+        AdvanceFocus(ent);
 
-        // Progress lives on this component, not in any contact pool, so the
-        // change-gated console push must be forced for the ANALYSIS % to count up.
-        // Only while it actually moves: a completed analysis held on a live track
-        // would otherwise re-push every console every tick forever.
-        if (advanced != comp.FocusProgress)
-        {
-            comp.FocusProgress = advanced;
-            _consoles.ForceConsolePush();
-        }
-
-        Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? stageIntel = null;
-        if (comp.AnalysisStages.Count > 0
-            && PhysicsQuery.TryGetComponent(focus, out var physics)
-            && GridQuery.TryGetComponent(focus, out var grid))
-        {
-            List<ProtoId<KsSensorIntelPrototype>>? unlocked = null;
-            foreach (var stage in comp.AnalysisStages)
-            {
-                if (comp.FocusProgress < stage.Progress)
-                    continue;
-
-                unlocked ??= new List<ProtoId<KsSensorIntelPrototype>>();
-                unlocked.AddRange(stage.Unlocks);
-            }
-
-            if (unlocked != null)
-                stageIntel = _intel.Evaluate(unlocked, focus, physics, grid);
-        }
-
-        var exact = comp.FocusProgress >= 1f;
-        if (stageIntel == null && !exact)
-            return;
+        var stageIntel = EvaluateUnlockedStages(ent.Comp, focus);
+        var exact = ent.Comp.FocusProgress >= 1f;
 
         for (var i = 0; i < detections.Count; i++)
         {
@@ -179,24 +121,63 @@ public sealed partial class KsElintSystem : KsEmissionListenerSystem
             if (detection.TargetGrid != focus)
                 continue;
 
-            var intel = detection.Intel;
-            if (stageIntel != null && intel == null)
-            {
-                intel = stageIntel;
-            }
-            else if (stageIntel != null)
-            {
-                // Copy-and-merge: source records treat detection intel as immutable.
-                intel = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>(intel!);
-                foreach (var (key, value) in stageIntel)
-                    intel[key] = value;
-            }
-
             detections[i] = detection with
             {
-                Intel = intel,
+                Intel = MergeIntel(detection.Intel, stageIntel),
                 QualityOverride = exact ? KsPositionQuality.Exact : detection.QualityOverride,
             };
         }
+    }
+
+    private void AdvanceFocus(Entity<KsElintComponent> ent)
+    {
+        var step = (float)(_sensors.UpdateInterval.TotalSeconds / Math.Max(1d, ent.Comp.AnalysisTime.TotalSeconds));
+        var advanced = Math.Min(1f, ent.Comp.FocusProgress + step);
+
+        // Only while it actually moves: a completed analysis held on a live track
+        // would otherwise re-push every console every tick forever.
+        if (advanced == ent.Comp.FocusProgress)
+            return;
+
+        ent.Comp.FocusProgress = advanced;
+
+        // Progress lives on this component, not in any contact pool, so the
+        // change-gated console push must be forced for the ANALYSIS % to count up.
+        _consoles.ForceConsolePush();
+    }
+
+    private Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? EvaluateUnlockedStages(KsElintComponent component, EntityUid focus)
+    {
+        if (!PhysicsQuery.TryGetComponent(focus, out var physics) || !GridQuery.TryGetComponent(focus, out var grid))
+            return null;
+
+        List<ProtoId<KsSensorIntelPrototype>>? unlocked = null;
+        foreach (var stage in component.AnalysisStages)
+        {
+            if (component.FocusProgress < stage.Progress)
+                continue;
+
+            unlocked ??= new List<ProtoId<KsSensorIntelPrototype>>();
+            unlocked.AddRange(stage.Unlocks);
+        }
+
+        return unlocked == null ? null : _intel.Evaluate(unlocked, focus, physics, grid);
+    }
+
+    /// <summary>
+    ///     Into a copy: source records treat detection intel as immutable.
+    /// </summary>
+    private static Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? MergeIntel(
+        Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? intel,
+        Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>? added)
+    {
+        if (intel == null || added == null)
+            return intel ?? added;
+
+        var merged = new Dictionary<ProtoId<KsSensorIntelPrototype>, KsIntelReadout>(intel);
+        foreach (var (key, value) in added)
+            merged[key] = value;
+
+        return merged;
     }
 }
