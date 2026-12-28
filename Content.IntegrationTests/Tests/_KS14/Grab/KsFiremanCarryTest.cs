@@ -191,6 +191,26 @@ public sealed class KsFiremanCarryTest : GameTest
             Assert.That(SEntMan.GetComponent<PullerComponent>(victimUid).Pulling, Is.Null, "someone on a back must not still be pulling"));
     }
 
+    /// <summary>
+    ///     A blast takes someone off the back they're on and sends them flying.
+    /// </summary>
+    [Test]
+    public async Task MobThrowTakesThemOffTheBack()
+    {
+        var (carrierUid, victimUid) = await SetUp(grab: false, prone: true, pull: false);
+        await Lift(carrierUid, victimUid);
+
+        await Server.WaitAssertion(() =>
+        {
+            var force = SEntMan.GetComponent<KsThrowableMobComponent>(victimUid).MinThrowForce * 2f;
+            Assert.That(SEntMan.System<KsMobThrowSystem>().TryThrowMob(victimUid, Vector2.UnitX, force, out _), "the mob must be thrown");
+            Assert.That(IsCarried(carrierUid, victimUid), Is.False, "someone thrown must not stay on the back");
+
+            var physicsComponent = SEntMan.GetComponent<PhysicsComponent>(victimUid);
+            Assert.That(physicsComponent.CanCollide, "and collide again");
+            Assert.That(physicsComponent.LinearVelocity.X, Is.GreaterThan(0f), "and fly");
+        });
+    }
 
     /// <summary>
     ///     A lift under way is called off as soon as it stops being possible, not left to run out and then fail.

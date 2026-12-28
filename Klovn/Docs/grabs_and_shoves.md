@@ -144,8 +144,8 @@ It ends when the carrier:
 - falls over or enters a container
 - is deleted (the carried person is put down first, so a gib doesn't take them along)
 
-It also ends when the carried person wriggles free, which takes 2 s and starts from their alert, a move key or the
-resist button. Carried NPCs wriggle by themselves. Nobody in crit, asleep or stunned can wriggle, and a wriggle under way
+It also ends when a blast throws the carried person, or when they wriggle free, which takes 2 s and starts from their
+alert, a move key or the resist button. Carried NPCs wriggle by themselves. Nobody in crit, asleep or stunned can wriggle, and a wriggle under way
 stops if they go down.
 
 tgstation also has piggyback rides, carry traits and carrying someone onto a table. None are ported.
@@ -433,8 +433,9 @@ nowhere, and loose things are hard bodies that the collision itself already push
 is data on the component: `MinThrowForce` (below it the mob stays put), `SpeedPerForce` and `MaxSpeed`,
 `DistancePerForce` and `MaxDistance`, `KnockdownTime` and `Slam`. The force is the explosion's own throw force on the
 mob's tile, ten times the square root of the intensity there, and is zero wherever the explosion throws nothing: a
-large explosion (over `explosion.throw_limit` tiles) throws only at its rim. A buckled mob is left alone, and a pull
-on the mob is broken first. The throw is not predicted: a blast is the server's. A throw adds to the speed the mob
+large explosion (over `explosion.throw_limit` tiles) throws only at its rim. A buckled mob is left alone. A pull on the
+mob is broken first, and someone carried comes off the back they are on (`KsBeforeMobThrownEvent`).
+The throw is not predicted: a blast is the server's. A throw adds to the speed the mob
 already has, so after it the mob's speed is cut back to `MaxSpeed`: blasts in quick succession don't add up past it.
 
 **What a grab and a carry refuse.** A pacifist (`PacifiedComponent`) can hold someone by the neck, but can't
@@ -566,6 +567,7 @@ removes it or deletes either side cleans up the same way. Triggers:
 - the carrier is downed, inserted into a container or removed
 - the carried is inserted into a container, or moved off the carrier in any other way, as by a teleport or being buckled
   (`EntParentChangedMessage`)
+- the carried is thrown by `KsMobThrowSystem` (`KsBeforeMobThrownEvent`)
 - an escape do-after started from the `KsCarried` alert, a move key or the resist button (`KsResistAttemptEvent`).
   `CanWriggle` refuses it to anyone incapacitated (crit, dead), asleep or stunned, and the do-after's `ExtraCheck`
   cancels a wriggle under way when they go down. `RequireCanInteract` is off because someone carried is knocked down;
@@ -636,7 +638,7 @@ NPC toggles go through `SetInCombatMode` and make no sound.
 - `Tests/_KS14/Grab/KsGrabTest.cs`: the ladder through `TogglePull`, hand use, resists with rigged test stages
   (escape chance 0 and 1), release, throw.
 - `Tests/_KS14/Grab/KsFiremanCarryTest.cs`: lift, requirements, put down, wriggle free, carrier deleted, the
-  victim's own pull.
+  victim's own pull, a carried mob thrown by a blast.
 - `Tests/_KS14/Grab/KsThrowModeTest.cs`: a real client sends the throw request, in and out of throw mode.
 - `Tests/_KS14/Storage/KsEntityStorageCatchTest.cs`: an open closet catches a thrown or shoved person and shuts; a
   closed one doesn't (a shove into it knocks down), and an open one lets a thrown item be.

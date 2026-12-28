@@ -3,6 +3,7 @@ using Content.Shared._KS14.Grab;
 using Content.Shared._KS14.KsPopup;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared._KS14.Resist;
+using Content.Shared._KS14.Throwing;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Alert;
@@ -575,6 +576,15 @@ public sealed partial class KsFiremanCarrySystem : EntitySystem
         PopupCarry(carrier, expected.Carried, user: carrier, ThrowPopups);
         _adminLogger.Add(LogType.Action, LogImpact.Medium,
             $"{ToPrettyString(carrier):user} threw {ToPrettyString(expected.Carried):target} off their back");
+    }
+
+    /// <summary>
+    ///     A blast, or whatever else sends a mob flying, takes them off the back they're on.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnCarriedKsBeforeMobThrown(Entity<KsBeingCarriedComponent> carried, ref KsBeforeMobThrownEvent args)
+    {
+        StopCarrying(carried);
     }
 
     /// <summary>
