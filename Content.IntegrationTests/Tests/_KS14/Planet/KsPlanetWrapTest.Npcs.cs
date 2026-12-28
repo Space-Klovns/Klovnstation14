@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.NPC;
@@ -70,6 +71,40 @@ public sealed partial class KsPlanetWrapTest
             Assert.That(lineOfFireSystem.HasLineOfFire(shooter, vehicle, 8f), "a line of fire to it, six tiles off");
             Assert.That(lineOfFireSystem.InSight(shooter, vehicle, 8f, lineOfFireSystem.IsMob), "in sight, six tiles off");
             Assert.That(lineOfFireSystem.HasLineOfFire(shooter, vehicle, 2f), Is.False, "not within two");
+        });
+    }
+
+    /// <summary>
+    ///     A teammate covers a threat across the seam: its line runs over the seam, not the long way across the planet.
+    /// </summary>
+    [Test]
+    public async Task FireLanesRunAcrossTheSeam()
+    {
+        await OverrideCVar(Side.Server, KsCCVars.NpcSquadFireLanes, true);
+        var (planet, mapId, _) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, Edge - 6f));
+        EntityUid owner = default, teammate = default;
+
+        await Server.WaitPost(() =>
+        {
+            owner = SEntMan.SpawnEntity(SyndicateMob, new EntityCoordinates(planet, new Vector2(3.5f, Edge - 4.5f)));
+            teammate = SEntMan.SpawnEntity(SyndicateMob, new EntityCoordinates(planet, new Vector2(0.5f, Edge - 4.5f)));
+        });
+        await RunSecondsAsync(3f);
+
+        await Server.WaitAssertion(() =>
+        {
+            var squadSystem = Server.System<NpcSquadSystem>();
+            Assert.That(squadSystem.TryGetSquad(owner, out var squad) &&
+                squadSystem.TryGetSquad(teammate, out var teammateSquad) && squad.Value.Owner == teammateSquad.Value.Owner, "precondition: they share a squad");
+            squadSystem.ReportThreat(owner, new EntityCoordinates(planet, new Vector2(0.5f, -Edge + 8.5f)));
+
+            var threat = new MapCoordinates(0.5f, -Edge + 8.5f, mapId);
+            float Penalty(float y, MapCoordinates? aim) => Server.System<NpcSquadFireLaneSystem>().GetFireLanePenalty(owner, new MapCoordinates(0.5f, y, mapId), aim);
+
+            using var scope = Assert.EnterMultipleScope();
+            Assert.That(Penalty(-Edge + 2.5f, null), Is.LessThan(1f), "over the seam, in the teammate's line");
+            Assert.That(Penalty(Edge - 9.5f, null), Is.EqualTo(1f), "behind the teammate, out of its line");
+            Assert.That(Penalty(Edge - 9.5f, threat), Is.LessThan(1f), "but aiming at the threat from there is through the teammate");
         });
     }
 
