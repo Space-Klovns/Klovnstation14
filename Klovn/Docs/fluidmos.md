@@ -329,7 +329,7 @@ effects and reactions, not through `KsFluidMixture`.
 | In vacuum they boil away | `BoilTileEffect`: boil above the boiling point at the tile's partial pressure, evaporate below it, capped at the dew point | `Content.Shared/_KS14/TileEffects/Effects/BoilTileEffect.cs` |
 | Humid air on a cold floor condenses into a puddle | `KsCondensationReaction`, a gas reaction per linked gas, past saturation by `SupersaturationMargin` so puddle and air don't trade the same vapor; `maximumTemperature` is Tc | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs`, `reactions.yml` |
 | A puddle on a freezing floor turns into ice | `FreezeTileEffect`, an energy-limited plateau, into one `KsIceSheet` per tile | `FreezeTileEffect.cs` |
-| Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetSystem`: exchanges heat with its air and its puddle, melts into the puddle, sublimes into the air capped at the frost point | `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs` |
+| Ice melts back when warm; in vacuum it sublimes without melting | `KsIceSheetHeatSystem` exchanges heat with its air and its puddle; `KsIceSheetPhaseSystem` melts into the puddle and sublimes into the air capped at the frost point; `KsIceSheetSystem` holds the sheets | `Content.Server/_KS14/Fluidmos/Ice/` |
 | Cold liquid boils off into its gas | `KsVaporizeTileReaction` (sprays, e.g. the CO2 extinguisher) and `BoilTileEffect` | `Content.Server/_KS14/TileEffects/KsVaporizeTileReaction.cs` |
 
 **Small puddles.** A solution can't lose less than 0.01u, and a puddle under about 2.7u of water evaporates less than that

@@ -1073,7 +1073,7 @@ Commit per phase. Phases 0 and 4 change existing gameplay; say so in their commi
 | `Content.Server/_KS14/Fluidmos/KsFluidmosPhaseSystem.cs` | Phase step |
 | `Content.Server/_KS14/Fluidmos/KsFluidmosTileSystem.cs`, `KsFluidmosTileBufferComponent.cs` | Device ↔ tile |
 | `Content.Server/_KS14/Fluidmos/KsCondensationReaction.cs` | Tile → puddle |
-| `Content.Server/_KS14/Fluidmos/Ice/KsIceSheetSystem.cs`, `KsIceSheetComponent.cs` | Ice |
+| `Content.Server/_KS14/Fluidmos/Ice/`: `KsIceSheetSystem.cs`, `KsIceSheetHeatSystem.cs`, `KsIceSheetPhaseSystem.cs`; `KsIceSheetComponent.cs` in Shared | Ice |
 | `Content.Server/_KS14/Fluidmos/Devices/` | Fluid port, phase separator, expansion valve: systems and components |
 | `Content.Shared/_KS14/Fluidmos/Devices/` | Their shared components and UI messages |
 | `Content.Client/_KS14/Fluidmos/` | Device windows, and the fluid lists for the canister and analyzer |

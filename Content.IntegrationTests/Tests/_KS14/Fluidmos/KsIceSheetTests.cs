@@ -135,7 +135,7 @@ public sealed class KsIceSheetTests : GameTest
     /// </summary>
     private void StepIce()
     {
-        Pair.Server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
+        Pair.Server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
     }
 
     [Test]
@@ -254,7 +254,7 @@ public sealed class KsIceSheetTests : GameTest
         await server.WaitAssertion(() =>
         {
             // Conductive enough that either contact alone would bring the sheet all the way within the step.
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 1000f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 1000f, referenceVolume: KsFluidmos.PuddleReferenceVolume);
             var temperature = IceSolution(testMap, out _).Temperature;
 
             using (Assert.EnterMultipleScope())
