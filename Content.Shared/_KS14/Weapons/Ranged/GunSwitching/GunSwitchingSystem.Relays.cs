@@ -29,7 +29,7 @@ public sealed partial class GunSwitchingSystem
         DebugTools.Assert(ReferenceEquals(args.Verbs, relayedArgs.Verbs), "Passed set of Verbs is not the same object as the relayed set of Verbs; they are expected to be. FIX THIS");
     }
 
-    [SubscribeLocalEvent]
+    [SubscribeLocalEvent(before: [typeof(SharedGunSystem)])]
     private void OnAfterInteract(Entity<GunSwitchingComponent> entity, ref AfterInteractEvent args)
     {
         if (args.Handled ||
