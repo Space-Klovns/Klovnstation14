@@ -45,14 +45,14 @@ public sealed partial class DismembermentByDamageComponent : Component
     public HashSet<ProtoId<DamageTypePrototype>> WeakeningDamageTypes = new() { "Blunt", "Slash", "Piercing", "Heat" };
 
     /// <summary>
-    ///     How any threshold of this body falls with its damage, other than <see cref="AccumulatedDamageThreshold"/>.
+    ///     How the thresholds for hacking a chosen part off this body fall with its damage.
     /// </summary>
     /// <seealso cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>
     [DataField]
     public KsDismembermentWeakening Weakening = new();
 
     /// <summary>
-    ///     How <see cref="AccumulatedDamageThreshold"/> falls with the body's damage. Apart from the others, as losing a
+    ///     How <see cref="AccumulatedDamageThreshold"/> falls with the body's damage. Apart from the other, as losing a
     ///         limb to ordinary hits should take far more than losing one that is being hacked at.
     /// </summary>
     [DataField]

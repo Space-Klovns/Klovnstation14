@@ -22,12 +22,12 @@ public sealed partial class DismembermentByDamageSystem : EntitySystem
     [Dependency] private EntityQuery<DismembermentByDamageComponent> _dismembermentByDamageQuery = default!;
 
     /// <summary>
-    ///     How much of the damage accumulated is lost every second.
+    ///     What part of the damage accumulated is left after a second.
     /// </summary>
     public const float DecayCoefficient = 0.65f;
 
     /// <summary>
-    ///     How much of the damage accumulated is lost every second.
+    ///     How long after losing a limb a body can't lose another.
     /// </summary>
     public static readonly TimeSpan FuckupCooldown = TimeSpan.FromSeconds(1);
 
@@ -104,7 +104,7 @@ public sealed partial class DismembermentByDamageSystem : EntitySystem
     }
 
     /// <summary>
-    ///     What to multiply a dismemberment threshold of this body by, for how damaged it is
+    ///     What to multiply the threshold for hacking a part off this body by, for how damaged it is
     ///         (<see cref="DismembermentByDamageComponent.Weakening"/>). Always 1 for a body without the component. Not for
     ///         limbs lost to accumulated damage, which have a curve of their own.
     /// </summary>

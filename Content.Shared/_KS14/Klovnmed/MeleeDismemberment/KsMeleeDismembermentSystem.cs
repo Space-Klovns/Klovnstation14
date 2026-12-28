@@ -15,6 +15,8 @@ using Content.Shared.Kitchen.Components;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Melee.Components;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
@@ -25,7 +27,7 @@ namespace Content.Shared._KS14.Klovnmed.MeleeDismemberment;
 ///         attack, and what it deals to the body is also done to the part, which comes off once it has taken enough.
 /// </summary>
 /// <remarks>
-///     How much is enough falls with the body's damage, as for any other dismemberment by damage
+///     How much is enough falls with the body's damage, on a curve of its own
 ///         (<see cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>). The part's own damage is ordinary damage, so
 ///         any it already had counts. Nothing else that hurts a body hurts its parts: that is a balance decision.
 /// </remarks>
@@ -41,6 +43,7 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
     [Dependency] private SharedMeleeWeaponSystem _meleeWeaponSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
+    [Dependency] private EntityQuery<DoAfterComponent> _doAfterQuery = default!;
     [Dependency] private EntityQuery<KsMeleeDismemberableComponent> _dismemberableQuery = default!;
     [Dependency] private EntityQuery<KsItemLimbComponent> _itemLimbQuery = default!;
     [Dependency] private EntityQuery<MeleeWeaponComponent> _meleeWeaponQuery = default!;
@@ -95,6 +98,8 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
         if (attackRate <= 0f)
             return false;
 
+        CancelOtherParts(userUid, category);
+
         var doAfterArgs = new DoAfterArgs(EntityManager, userUid, victimEntity.Comp.SwingDelay / attackRate, new KsMeleeDismemberDoAfterEvent(category), weaponUid, target: victimEntity.Owner, used: weaponUid)
         {
             BreakOnMove = true,
@@ -107,6 +112,23 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
 
         PopupAbout("ks-dismember-start", userUid, victimEntity.Owner, part);
         return true;
+    }
+
+    /// <summary>
+    ///     Stops the user hacking at any other part, so that picking a new one switches to it. The do-afters count as
+    ///         duplicates whatever the part, so otherwise the new one would only stop the old. Picking the same part again
+    ///         is left to do that.
+    /// </summary>
+    private void CancelOtherParts(EntityUid userUid, ProtoId<OrganCategoryPrototype> category)
+    {
+        if (!_doAfterQuery.TryComp(userUid, out var doAfterComponent))
+            return;
+
+        foreach (var doAfter in doAfterComponent.DoAfters.Values)
+        {
+            if (doAfter.Args.Event is KsMeleeDismemberDoAfterEvent dismemberEvent && dismemberEvent.Category != category)
+                _doAfterSystem.Cancel(doAfter.Id, doAfterComponent);
+        }
     }
 
     [SubscribeLocalEvent]
@@ -183,6 +205,10 @@ public sealed partial class KsMeleeDismembermentSystem : EntitySystem
     {
         if (!_meleeWeaponQuery.TryComp(weaponUid, out var meleeWeaponComponent) ||
             !HasComp<CombatModeComponent>(userUid))
+            return false;
+
+        // The attack itself would only refuse at the end of the swing.
+        if (HasComp<MeleeRequiresWieldComponent>(weaponUid) && TryComp<WieldableComponent>(weaponUid, out var wieldableComponent) && !wieldableComponent.Wielded)
             return false;
 
         var weaponDamage = _dismembermentByDamageSystem.SumWeakeningDamage(

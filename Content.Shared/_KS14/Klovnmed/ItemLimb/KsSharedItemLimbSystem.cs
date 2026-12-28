@@ -238,7 +238,8 @@ public abstract partial class KsSharedItemLimbSystem : EntitySystem
         }
 
         // Takes damage as any organ does. An item that already could keeps its own, and doesn't heal.
-        if (!HasComp<DamageableComponent>(itemUid))
+        // One left from having been a limb earlier this tick is still stored, but shut down.
+        if (!TryComp<DamageableComponent>(itemUid, out var damageableComponent) || damageableComponent.LifeStage > ComponentLifeStage.Running)
         {
             itemLimbComponent.MadeDamageable = true;
             EnsureComp<InjurableComponent>(itemUid);

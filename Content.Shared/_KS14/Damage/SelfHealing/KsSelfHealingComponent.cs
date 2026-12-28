@@ -12,5 +12,5 @@ public sealed partial class KsSelfHealingComponent : Component
     ///     Total damage healed every second, split evenly between the types there are.
     /// </summary>
     [DataField]
-    public FixedPoint2 HealPerSecond = 0.5;
+    public FixedPoint2 HealPerSecond = FixedPoint2.New(0.5f);
 }

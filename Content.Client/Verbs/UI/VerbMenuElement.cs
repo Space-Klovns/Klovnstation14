@@ -42,7 +42,7 @@ namespace Content.Client.Verbs.UI
             };
             Disabled = verb.Disabled;
             Verb = verb;
-            KsShowDisabled(); // KS14
+            KsShowDisabled(); // KS14: fade it
 
             Label.SetOnlyStyleClass(verb.TextStyleClass);
 
@@ -65,6 +65,7 @@ namespace Content.Client.Verbs.UI
                     SetSize = new Vector2(ElementHeight, ElementHeight),
                 };
                 spriteView.SetEntity(entManager.GetEntity(verb.IconEntity.Value));
+                spriteView.Modulate = Icon.Modulate; // KS14: a sprite view ignores its parent's modulate
 
                 Icon.AddChild(spriteView);
                 return;

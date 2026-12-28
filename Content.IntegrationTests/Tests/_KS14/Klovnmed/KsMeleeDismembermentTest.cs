@@ -6,16 +6,23 @@ using Content.Client.Verbs.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.Klovnmed.DismembermentByDamage;
 using Content.Shared._KS14.Klovnmed.MeleeDismemberment;
+using Content.Shared.Administration.Systems;
 using Content.Shared.Body;
 using Content.Shared.CombatMode;
+using Content.Shared.CombatMode.Pacification;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.DoAfter;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Verbs;
 using Content.Shared.Weapons.Melee;
+using Content.Shared.Wieldable;
+using Robust.Client.GameObjects;
+using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -64,14 +71,23 @@ public sealed class KsMeleeDismembermentTest : GameTest
     damage:
       types:
         Slash: 10
+
+- type: entity
+  id: KsTestDismemberWieldedBlade
+  parent: KsTestDismemberBlade
+  components:
+  - type: Wieldable
+  - type: MeleeRequiresWield
 ";
 
     private static readonly EntProtoId Human = "MobHuman";
     private static readonly ProtoId<OrganCategoryPrototype> Head = "Head";
+    private static readonly ProtoId<DamageTypePrototype> Slash = "Slash";
+    private static readonly ProtoId<DamageTypePrototype> Heat = "Heat";
 
     private readonly EntProtoId _blade = "KsTestDismemberBlade";
     private readonly EntProtoId _weakBlade = "KsTestDismemberWeakBlade";
-
+    private readonly EntProtoId _wieldedBlade = "KsTestDismemberWieldedBlade";
     private readonly EntProtoId _fastBlade = "KsTestDismemberFastBlade";
 
     private EntityUid _userUid;
@@ -113,7 +129,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
             .MinBy(pair => pair.Value.Threshold).Key;
     }
 
-    private static DamageSpecifier Damage(string type, float amount)
+    private static DamageSpecifier Damage(ProtoId<DamageTypePrototype> type, float amount)
     {
         var damage = new DamageSpecifier();
         damage.DamageDict[type] = FixedPoint2.New(amount);
@@ -128,13 +144,13 @@ public sealed class KsMeleeDismembermentTest : GameTest
         ProtoId<OrganCategoryPrototype> category = default;
         var before = 0;
         EntityUid limbUid = default;
-        var clientUser = Pair.ToClientUid(_userUid);
-        var clientVictim = Pair.ToClientUid(_victimUid);
+        var clientUserUid = Pair.ToClientUid(_userUid);
+        var clientVictimUid = Pair.ToClientUid(_victimUid);
 
         await Client.WaitAssertion(() =>
         {
-            var parts = CEntMan.GetComponent<KsMeleeDismemberableComponent>(clientVictim).Parts;
-            var verbs = DismemberVerbs(CEntMan, clientUser, clientVictim);
+            var parts = CEntMan.GetComponent<KsMeleeDismemberableComponent>(clientVictimUid).Parts;
+            var verbs = DismemberVerbs(CEntMan, clientUserUid, clientVictimUid);
             Assert.That(verbs, Has.Count.EqualTo(parts.Count), "the client offers every part");
             Assert.That(verbs.Select(verb => verb.KsCategoryIconEntity), Is.All.EqualTo(SEntMan.GetNetEntity(_weaponUid)), "the group shows the weapon");
             Assert.That(verbs.Select(verb => verb.TextStyleClass), Is.All.EqualTo(Verb.DefaultTextStyleClass), "their text is plain");
@@ -168,7 +184,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
 
         await Pair.RunTicksSync(30);
         await Client.WaitAssertion(() =>
-            Assert.That(CEntMan.GetComponent<BodyComponent>(clientVictim).PresentOrganCategories, Does.Not.ContainKey(category), "the client sees it gone"));
+            Assert.That(CEntMan.GetComponent<BodyComponent>(clientVictimUid).PresentOrganCategories, Does.Not.ContainKey(category), "the client sees it gone"));
     }
 
     /// <summary>
@@ -188,9 +204,9 @@ public sealed class KsMeleeDismembermentTest : GameTest
 
             // Between the fully weakened threshold and the fresh one, less what recovers during the swing.
             var organUid = Organs(_victimUid)[category].Owner;
-            SEntMan.System<DamageableSystem>().ChangeDamage(organUid, Damage("Slash", part.Threshold * (1f + byDamageComponent.Weakening.MinimumMultiplier) / 2f), ignoreResistances: true);
+            SEntMan.System<DamageableSystem>().ChangeDamage(organUid, Damage(Slash, part.Threshold * (1f + byDamageComponent.Weakening.MinimumMultiplier) / 2f), ignoreResistances: true);
 
-            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, Damage("Heat", byDamageComponent.Weakening.End), ignoreResistances: true);
+            SEntMan.System<DamageableSystem>().ChangeDamage(_victimUid, Damage(Heat, byDamageComponent.Weakening.End), ignoreResistances: true);
             Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(_userUid, _victimUid, _weaponUid, category), "it starts");
         });
 
@@ -218,7 +234,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
         await Pair.RunTicksSync((int)(swingDelay.TotalSeconds * 1.2 * SGameTiming.TickRate));
         await Server.WaitAssertion(() =>
             // The blade's own type only, as the airless test map hurts them too.
-            Assert.That((float)SEntMan.System<DamageableSystem>().GetAllDamage(_victimUid).DamageDict["Slash"], Is.GreaterThan(hitDamage * 2f), "it swung no faster than a slow weapon"));
+            Assert.That((float)SEntMan.System<DamageableSystem>().GetAllDamage(_victimUid).DamageDict[Slash], Is.GreaterThan(hitDamage * 2f), "it swung no faster than a slow weapon"));
     }
 
     /// <summary>
@@ -243,7 +259,7 @@ public sealed class KsMeleeDismembermentTest : GameTest
         {
             Attack(looseUid);
             var damageableSystem = SEntMan.System<DamageableSystem>();
-            Assert.That(damageableSystem.GetAllDamage(_victimUid).DamageDict["Slash"], Is.GreaterThan(FixedPoint2.Zero), "precondition: the body was hit");
+            Assert.That(damageableSystem.GetAllDamage(_victimUid).DamageDict[Slash], Is.GreaterThan(FixedPoint2.Zero), "precondition: the body was hit");
             Assert.That(Organs(_victimUid).Values.All(organ => damageableSystem.GetTotalDamage(organ.Owner) == 0), "hitting a body hurt its parts");
             Assert.That(damageableSystem.GetTotalDamage(looseUid), Is.GreaterThan(FixedPoint2.Zero), "hitting a loose part did nothing to it");
         });
@@ -280,7 +296,19 @@ public sealed class KsMeleeDismembermentTest : GameTest
         {
             Assert.That(LabelOf(new UtilityVerb { Text = "a", Disabled = true }).Modulate, Is.EqualTo(VerbMenuElement.KsDisabledModulate));
             Assert.That(LabelOf(new UtilityVerb { Text = "a" }).Modulate, Is.EqualTo(Color.White));
+
+            // A sprite view isn't faded by the icon it is in, so it has to be itself.
+            var iconUid = CEntMan.SpawnEntity(null, MapCoordinates.Nullspace);
+            CEntMan.EnsureComponent<SpriteComponent>(iconUid);
+            var element = new VerbMenuElement(new UtilityVerb { Text = "a", Disabled = true, IconEntity = CEntMan.GetNetEntity(iconUid) });
+            Assert.That(Descendants(element).OfType<SpriteView>().Single(view => view.Entity?.Owner == iconUid).Modulate, Is.EqualTo(VerbMenuElement.KsDisabledModulate));
+            CEntMan.DeleteEntity(iconUid);
         });
+
+        IEnumerable<Control> Descendants(Control control)
+        {
+            return control.Children.SelectMany(child => Descendants(child).Prepend(child));
+        }
 
         RichTextLabel LabelOf(Verb verb)
         {
@@ -296,6 +324,78 @@ public sealed class KsMeleeDismembermentTest : GameTest
         {
             Assert.That(DismemberVerbs(SEntMan, _userUid, _victimUid), Is.Empty);
             Assert.That(SEntMan.System<KsMeleeDismembermentSystem>().TryStartDismembering(_userUid, _victimUid, _weaponUid, CheapestLimb()), Is.False);
+        });
+    }
+
+    /// <summary>
+    ///     Picking another part goes on with that one; picking the same one again stops.
+    /// </summary>
+    [Test]
+    public async Task PickingAnotherPartSwitchesToIt()
+    {
+        await SetUpFight(_blade);
+        await Server.WaitAssertion(() =>
+        {
+            var parts = SEntMan.GetComponent<KsMeleeDismemberableComponent>(_victimUid).Parts
+                .Where(pair => !pair.Value.RequiresIncapacitated).Select(pair => pair.Key).ToList();
+            var system = SEntMan.System<KsMeleeDismembermentSystem>();
+
+            Assert.That(system.TryStartDismembering(_userUid, _victimUid, _weaponUid, parts[0]), "it starts");
+            Assert.That(system.TryStartDismembering(_userUid, _victimUid, _weaponUid, parts[1]), "it switches");
+            Assert.That(Running(), Is.EqualTo(new[] { parts[1] }), "only the new part is being hacked at");
+            Assert.That(system.TryStartDismembering(_userUid, _victimUid, _weaponUid, parts[1]), Is.False);
+            Assert.That(Running(), Is.Empty, "picking the same part again stops");
+        });
+
+        ProtoId<OrganCategoryPrototype>[] Running()
+        {
+            return SEntMan.GetComponent<DoAfterComponent>(_userUid).DoAfters.Values
+                .Where(doAfter => !doAfter.Cancelled)
+                .Select(doAfter => ((KsMeleeDismemberDoAfterEvent)doAfter.Args.Event).Category)
+                .ToArray();
+        }
+    }
+
+    [Test]
+    public async Task AWeaponThatNeedsWieldingIsOfferedOnceWielded()
+    {
+        await SetUpFight(_wieldedBlade);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(DismemberVerbs(SEntMan, _userUid, _victimUid), Is.Empty, "it can't attack yet");
+            Assert.That(SEntMan.System<SharedWieldableSystem>().TryWield(_weaponUid, _userUid), "precondition: it is wielded");
+            Assert.That(DismemberVerbs(SEntMan, _userUid, _victimUid), Is.Not.Empty);
+        });
+    }
+
+    /// <summary>
+    ///     A pacifist isn't offered it, nor told off for opening the menu.
+    /// </summary>
+    [Test]
+    public async Task APacifistIsLeftAlone()
+    {
+        await SetUpFight(_blade);
+        await Server.WaitAssertion(() =>
+        {
+            var pacifiedComponent = SEntMan.EnsureComponent<PacifiedComponent>(_userUid);
+            Assert.That(DismemberVerbs(SEntMan, _userUid, _victimUid), Is.Empty);
+            Assert.That(pacifiedComponent.NextPopupTime, Is.Null, "a popup was shown for only asking");
+        });
+    }
+
+    [Test]
+    public async Task RejuvenatingABodyHealsItsParts()
+    {
+        await SetUpFight(_blade);
+        await Server.WaitAssertion(() =>
+        {
+            var organUid = Organs(_victimUid)[CheapestLimb()].Owner;
+            var damageableSystem = SEntMan.System<DamageableSystem>();
+            damageableSystem.ChangeDamage(organUid, Damage(Slash, 10f), ignoreResistances: true);
+            Assert.That(damageableSystem.GetTotalDamage(organUid), Is.GreaterThan(FixedPoint2.Zero), "precondition: it is hurt");
+
+            SEntMan.System<RejuvenateSystem>().PerformRejuvenate(_victimUid);
+            Assert.That(damageableSystem.GetTotalDamage(organUid), Is.EqualTo(FixedPoint2.Zero));
         });
     }
 

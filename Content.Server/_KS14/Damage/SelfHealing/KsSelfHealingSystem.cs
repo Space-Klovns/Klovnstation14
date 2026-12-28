@@ -22,7 +22,21 @@ public sealed partial class KsSelfHealingSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnDamageChanged(EntityUid uid, KsSelfHealingComponent component, DamageChangedEvent args)
     {
-        if (_damageableSystem.GetPositiveDamage((uid, args.Damageable)).Empty)
+        UpdateActive((uid, args.Damageable));
+    }
+
+    // Something can start out hurt, or be given this while it is.
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<KsSelfHealingComponent> entity, ref MapInitEvent args)
+    {
+        if (TryComp<DamageableComponent>(entity, out var damageableComponent))
+            UpdateActive((entity, damageableComponent));
+    }
+
+    private void UpdateActive(Entity<DamageableComponent> entity)
+    {
+        var uid = entity.Owner;
+        if (_damageableSystem.GetPositiveDamage(entity).Empty)
         {
             RemCompDeferred<KsActiveSelfHealingComponent>(uid);
             return;

@@ -2,7 +2,9 @@
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Damage.SelfHealing;
+using Content.Shared._KS14.Damage.SelfHealing;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameObjects;
@@ -31,6 +33,9 @@ public sealed class KsSelfHealingTest : GameTest
   - type: KsSelfHealing
     healPerSecond: 4
 ";
+
+    private static readonly ProtoId<DamageTypePrototype> Slash = "Slash";
+    private static readonly ProtoId<DamageTypePrototype> Heat = "Heat";
 
     private readonly EntProtoId _notHealing = "KsTestNotSelfHealing";
     private readonly EntProtoId _healing = "KsTestSelfHealing";
@@ -69,11 +74,30 @@ public sealed class KsSelfHealingTest : GameTest
         await Server.WaitAssertion(() => Assert.That(Total(healingUid), Is.EqualTo(FixedPoint2.New(16)), "it should heal again when hurt again"));
     }
 
+    /// <summary>
+    ///     Given it while already hurt, something heals without having to be hurt again.
+    /// </summary>
+    [Test]
+    public async Task HealsWhatWasAlreadyHurt()
+    {
+        var testMap = await Pair.CreateTestMap();
+        EntityUid uid = default;
+        await Server.WaitPost(() =>
+        {
+            uid = SEntMan.SpawnEntity(_notHealing, testMap.GridCoords);
+            Hurt(uid);
+            SEntMan.AddComponent<KsSelfHealingComponent>(uid);
+        });
+
+        await RunSeconds(2.5f);
+        await Server.WaitAssertion(() => Assert.That(Total(uid), Is.LessThan(FixedPoint2.New(20)), "it never started healing"));
+    }
+
     private void Hurt(EntityUid uid)
     {
         var damage = new DamageSpecifier();
-        damage.DamageDict["Slash"] = 5;
-        damage.DamageDict["Heat"] = 15;
+        damage.DamageDict[Slash] = 5;
+        damage.DamageDict[Heat] = 15;
         SEntMan.System<DamageableSystem>().ChangeDamage(uid, damage, ignoreResistances: true);
     }
 
