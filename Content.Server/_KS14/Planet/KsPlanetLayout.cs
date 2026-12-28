@@ -85,6 +85,11 @@ public sealed class KsPlanetTerrain
     }
 
     /// <summary>
+    ///     Width and height in tiles, centred on the map origin.
+    /// </summary>
+    public Vector2i Size => new(Width, Height);
+
+    /// <summary>
     ///     World tiles the planet covers.
     /// </summary>
     public Box2i Bounds => new(Origin, Origin + new Vector2i(Width, Height));

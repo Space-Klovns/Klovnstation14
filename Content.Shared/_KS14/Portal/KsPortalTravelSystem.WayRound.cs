@@ -215,7 +215,7 @@ public sealed partial class KsPortalTravelSystem
 
     private bool LeadsToOtherMap(EntityUid portalUid, EntityUid? mapUid)
     {
-        return CarriesTravellers(portalUid) &&
+        return _portalViewSystem.CarriesTravellers(portalUid) &&
                _linkedEntitySystem.GetLink(portalUid, out var destinationUid) &&
                EntityManager.TransformQuery.TryComp(destinationUid, out var destinationTransform) &&
                destinationTransform.MapUid != mapUid;

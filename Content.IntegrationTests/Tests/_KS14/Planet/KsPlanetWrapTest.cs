@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Planet;
+using Content.Server._KS14.Planet.Seams;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Planet;
 using Content.Shared.Movement.Components;

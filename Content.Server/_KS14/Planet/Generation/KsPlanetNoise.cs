@@ -1,7 +1,7 @@
 using Robust.Shared.Noise;
 using Robust.Shared.Serialization.Manager;
 
-namespace Content.Server._KS14.Planet;
+namespace Content.Server._KS14.Planet.Generation;
 
 /// <summary>
 ///     A planet's own copy of a noise, seeded for it, sampled by array index. Near the edges of a wrapping planet it

@@ -1,10 +1,10 @@
-namespace Content.Server._KS14.Planet;
+namespace Content.Server._KS14.Planet.Seams;
 
 /// <summary>
 ///     An eye past an edge of a wrapping planet, kept for a player near that edge so that PVS sends them what lies
 ///         across the seam. Lives outside the planet's bounds on purpose, so it is never put back like a stray.
 /// </summary>
-[RegisterComponent, Access(typeof(KsPlanetSystem))]
+[RegisterComponent, Access(typeof(KsPlanetMirrorEyeSystem))]
 public sealed partial class KsPlanetMirrorEyeComponent : Component
 {
     /// <summary>
