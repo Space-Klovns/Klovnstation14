@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Content.Server._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.CrewVehicle;
 using Content.Shared._KS14.CrewVehicle.Interior;
 using Content.Shared._KS14.CrewVehicle.PassThrough;
@@ -34,13 +35,13 @@ namespace Content.Server._KS14.CrewVehicle.PassThrough;
 /// </remarks>
 public sealed partial class KsCrewVehiclePassThroughSystem : KsSharedCrewVehiclePassThroughSystem
 {
+    [Dependency] private KsCrewVehicleInteriorSystem _interiorSystem = default!;
     [Dependency] private KsRiderProjectileSystem _riderProjectileSystem = default!;
     [Dependency] private PredictedProjectileSystem _predictedProjectileSystem = default!;
     [Dependency] private SharedGunSystem _gunSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
-    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default!;
     [Dependency] private EntityQuery<KsCrewVehicleInteriorPartComponent> _interiorPartQuery = default!;
@@ -126,23 +127,12 @@ public sealed partial class KsCrewVehiclePassThroughSystem : KsSharedCrewVehicle
     /// <summary>
     ///     The vehicle's loaded interior grid, if it has been loaded; never loads it.
     /// </summary>
-    private bool TryGetInteriorGrid(Entity<KsCrewVehicleInteriorComponent> hull, [NotNullWhen(true)] out EntityUid? gridUid)
+    private bool TryGetLoadedInterior(Entity<KsCrewVehicleInteriorComponent> hull, [NotNullWhen(true)] out Entity<MapGridComponent>? grid)
     {
-        gridUid = null;
-        if (hull.Comp.InteriorMap is not { } mapUid || TerminatingOrDeleted(mapUid))
-            return false;
-
-        var children = Transform(mapUid).ChildEnumerator;
-        while (children.MoveNext(out var childUid))
-        {
-            if (!_gridQuery.HasComp(childUid))
-                continue;
-
-            gridUid = childUid;
-            return true;
-        }
-
-        return false;
+        grid = null;
+        return hull.Comp.InteriorMap is { } mapUid &&
+               !TerminatingOrDeleted(mapUid) &&
+               _interiorSystem.TryGetInteriorGrid(mapUid, out grid);
     }
 
     /// <summary>
@@ -197,31 +187,33 @@ public sealed partial class KsCrewVehiclePassThroughSystem : KsSharedCrewVehicle
             KsCrewVehicleHullFrame.WorldToHull(hullPosition, hullRotation, point.Position),
             hullDirection);
 
-        if (!TryGetInteriorGrid(hull, out var gridUid) || !_gridQuery.TryComp(gridUid, out var gridComponent))
+        if (!TryGetLoadedInterior(hull, out var loadedGrid))
         {
             // Nobody has been inside: an empty cabin, which it crosses at once to the far side.
             PassEmptyCabin(roundUid, hull, hullBox, hullEntry, hullDirection, speed);
             return;
         }
 
+        var grid = loadedGrid.Value;
+
         // Where it reaches the crew compartment, past the armour or machinery between it and the hull's outline.
         var compartment = GetCompartment(interiorComponent, hullBox);
         var compartmentEntry = KsCrewVehiclePassThroughFrame.GetEntry(compartment, hullEntry, hullDirection);
-        var cabin = GetCabinBounds(hull, (gridUid.Value, gridComponent));
+        var cabin = GetCabinBounds(hull, grid);
         var cabinRotation = KsCrewVehicleHullFrame.GetCabinRotation(interiorComponent.CabinFront);
         var direction = KsCrewVehiclePassThroughFrame.HullDirectionToInterior(compartment, cabin, hullDirection, cabinRotation: cabinRotation);
         var inside = KsCrewVehiclePassThroughFrame.HullToInterior(compartment, cabin, compartmentEntry, cabinRotation: cabinRotation) +
                      direction * EntryInset;
         inside = KsCrewVehiclePassThroughFrame.Clamp(cabin, inside, inset: 0.01f);
 
-        var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(gridUid.Value);
-        var mapId = Transform(gridUid.Value).MapID;
+        var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(grid.Owner);
+        var mapId = Transform(grid.Owner).MapID;
         var copyUid = SpawnCopy(roundUid,
             new MapCoordinates(gridPosition + gridRotation.RotateVec(inside), mapId),
             gridRotation.RotateVec(direction),
             speed);
         if (copyUid != null)
-            MarkRound(copyUid.Value, hullUid, gridUid.Value, cabin);
+            MarkRound(copyUid.Value, hullUid, grid.Owner, cabin);
     }
 
     /// <summary>
