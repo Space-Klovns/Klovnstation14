@@ -8,8 +8,7 @@ namespace Content.Shared._KS14.Sprite;
 ///         is somebody else's job (a TimedDespawnComponent, usually).
 /// </summary>
 /// <remarks>
-///     Inert until <see cref="FadeStartTime"/> is set to something other than
-///         <see cref="TimeSpan.MaxValue"/>, so a prototype can carry the tuning while the fade
+///     Inert until <see cref="FadeStartTime"/> is set, so a prototype can carry the tuning while the fade
 ///         itself gets triggered later.
 /// </remarks>
 [RegisterComponent, NetworkedComponent]
@@ -17,11 +16,11 @@ namespace Content.Shared._KS14.Sprite;
 public sealed partial class KsSpriteFadeOutComponent : Component
 {
     /// <summary>
-    ///     Game-time the fade begins. <see cref="TimeSpan.MaxValue"/> means 'not started'.
+    ///     Game-time the fade begins. Null means 'not started'.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     [AutoNetworkedField, AutoPausedField]
-    public TimeSpan FadeStartTime = TimeSpan.MaxValue;
+    public TimeSpan? FadeStartTime;
 
     /// <summary>
     ///     How long the sprite takes to reach <see cref="TargetAlpha"/>.
