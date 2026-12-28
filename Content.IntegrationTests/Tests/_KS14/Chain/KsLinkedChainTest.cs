@@ -26,7 +26,7 @@ public sealed class KsLinkedChainTest : GameTest
 {
     // Connected, for the client's side of stringing a chain between two pre-existing entities: it used to log "joint
     //      already existed" (#237) when the joints to them came in the same tick as the new links. Any error log fails the
-    //      test, so these do not pass with that back. See ChainSystem._pendingLinkJoints.
+    //      test, so these do not pass with that back. See KsChainJointSystem.ConnectNextTick.
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId WireStart = "KsWireStart";

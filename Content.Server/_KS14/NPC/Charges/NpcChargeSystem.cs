@@ -235,7 +235,7 @@ public sealed partial class NpcChargeSystem : EntitySystem
 
     /// <summary>
     ///     How far from its charge the wire <paramref name="activatorUid"/> lays reaches, pulled straight: every link at its
-    ///         longest, as the chain's own stretch joint has it (<c>ChainSystem.RefreshStretch</c>). Zero for no wire.
+    ///         longest, as the chain's own stretch joint has it (<c>KsChainJointSystem.RefreshStretch</c>). Zero for no wire.
     /// </summary>
     public float GetWireReach(EntityUid? activatorUid)
     {
