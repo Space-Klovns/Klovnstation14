@@ -24,7 +24,7 @@ public sealed class CallMethod : ModuleMethod
             return;
         }
 
-        module.PacketSystem.TryWrapSystemCall(() => call.UpdateCall(receiver, module.PacketSystem, module.EntityManager, module.PrototypeManager, module.Executor.Comp1));
+        call.UpdateCall(receiver, module.PacketSystem, module.EntityManager, module.PrototypeManager, module.Executor.Comp1);
     }
 
     public CallMethod(PacketModule? module) : base(module)

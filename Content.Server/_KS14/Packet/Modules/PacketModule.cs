@@ -54,7 +54,7 @@ public abstract class PacketModule
         if (state == LogState.Debug && !Executor.Comp1.DebugState)
             return;
 
-        Executor.Comp1.Log += stringState + Loc.GetString(msg.ToString() ?? "executor-log-invalid") + "\n";
+        PacketSystem.AddLog(Executor.Comp1, stringState + Loc.GetString(msg.ToString() ?? "executor-log-invalid"));
     }
 
 }

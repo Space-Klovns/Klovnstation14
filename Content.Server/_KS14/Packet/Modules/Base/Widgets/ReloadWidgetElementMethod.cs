@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
 
 namespace Content.Server._KS14.Packet.Modules.Base;
@@ -16,16 +15,14 @@ public sealed class ReloadWidgetElementMethod : ModuleMethod
         if (Module is not {  } module)
             return;
 
-        if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, element, out var copy))
+        if (!module.PacketSystem.TryCopyWidgetElement(module.Executor.Comp1, element, out var copy, out var size))
         {
             module.Log(LogState.Error, "executor-log-widget-too-large");
             return;
         }
 
-        module.PacketSystem.TryWrapSystemCall(() => module.PacketSystem.UserInterfaceSystem.ServerSendUiMessage(
-            module.Executor.Owner,
-            ExecutorUiKey.Key,
-            new WidgetUpdateElementMessage(copy)));
+        if (!module.PacketSystem.TryQueueWidgetElement(module.Executor.Comp1, copy, size))
+            module.Log(LogState.Error, "executor-log-widget-updates-limit");
     }
 
     public ReloadWidgetElementMethod(PacketModule? module) : base(module)
