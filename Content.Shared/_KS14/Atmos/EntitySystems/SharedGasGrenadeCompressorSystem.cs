@@ -34,12 +34,6 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
     private static readonly EntProtoId AirGrenadeId = "AirGrenade";
 
     [SubscribeLocalEvent]
-    private void OnMapInit(Entity<GasGrenadeCompressorComponent> entity, ref MapInitEvent args)
-    {
-        UpdateUserInterface(entity);
-    }
-
-    [SubscribeLocalEvent]
     private void OnPowerChanged(Entity<GasGrenadeCompressorComponent> entity, ref PowerChangedEvent args)
     {
         var wasActive = entity.Comp.Active;
@@ -86,7 +80,9 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
 
     protected void UpdateUserInterface(Entity<GasGrenadeCompressorComponent> entity)
     {
-        if (!TryComp<UserInterfaceComponent>(entity.Owner, out var userInterfaceComponent))
+        // A window that opens is sent the state then, see the server system.
+        if (!TryComp<UserInterfaceComponent>(entity.Owner, out var userInterfaceComponent) ||
+            !_userInterfaceSystem.IsUiOpen((entity.Owner, userInterfaceComponent), GasGrenadeCompressorUiKey.Key))
             return;
 
         var hasGrenade = false;
