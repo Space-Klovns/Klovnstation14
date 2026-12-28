@@ -50,12 +50,36 @@ public sealed class CargoTest : GameTest
                     var ent = entManager.SpawnEntity(proto.Product, testMap.MapCoords);
                     var price = pricing.GetPrice(ent);
 
+                    // KS14 start: a crate with random contents may rarely hold a jackpot (ServiceJanitorial's syndicate soap),
+                    //      which is luck and not arbitrage: judge one that came out over its cost by its average price.
+                    if (price > proto.Cost)
+                        price = GetAveragePrice(entManager, pricing, proto.Product, testMap.MapCoords);
+                    // KS14 end
+
                     Assert.That(price, Is.AtMost(proto.Cost), $"Found arbitrage on {proto.ID} cargo product! Cost is {proto.Cost} but sell is {price}!");
                     entManager.DeleteEntity(ent);
                 }
             });
         });
     }
+
+    // KS14 start: added
+    private static double GetAveragePrice(IEntityManager entManager, PricingSystem pricing, EntProtoId product, MapCoordinates coordinates)
+    {
+        const int Samples = 100;
+
+        var total = 0d;
+        for (var i = 0; i < Samples; i++)
+        {
+            var uid = entManager.SpawnEntity(product, coordinates);
+            total += pricing.GetPrice(uid);
+            entManager.DeleteEntity(uid);
+        }
+
+        return total / Samples;
+    }
+    // KS14 end
+
     [Test]
     public async Task NoCargoBountyArbitrageTest()
     {

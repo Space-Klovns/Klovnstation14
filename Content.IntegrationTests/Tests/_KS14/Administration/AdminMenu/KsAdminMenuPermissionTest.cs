@@ -325,19 +325,19 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
         var id = await AddServerBan("race pardon");
         var system = Client.System<ClientMenuSystem>();
         var answers = 0;
-        Action counter = () => answers++;
-        await Client.WaitPost(() => system.BansUpdated += counter);
-        AddCleanUp(() => Client.WaitPost(() => system.BansUpdated -= counter));
+        Action<KsAdminMenuPardonResultEvent> counter = _ => answers++;
+        await Client.WaitPost(() => system.PardonAnswered += counter);
+        AddCleanUp(() => Client.WaitPost(() => system.PardonAnswered -= counter));
         var admins = Server.ResolveDependency<IAdminManager>();
 
         await RunPausedAfterDatabase(
-            () => Client.WaitPost(() => system.RequestPardon(id, AllBans)),
+            () => Client.WaitPost(() => system.RequestPardon(id)),
             () => Server.WaitPost(() => admins.DeAdmin(ServerSession!)),
             "the pardon request");
 
         var ban = await Server.ResolveDependency<IServerDbManager>().GetBanAsync(id);
         Assert.That(ban!.Unban, Is.Null, "a de-adminned admin's pardon is not applied");
-        Assert.That(answers, Is.EqualTo(0), "and no page is sent");
+        Assert.That(answers, Is.EqualTo(0), "and nothing is said of it");
     }
 
     [Test]
@@ -403,7 +403,7 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
         {
             var system = Client.System<ClientMenuSystem>();
             foreach (var id in ids)
-                system.RequestPardon(id, AllBans);
+                system.RequestPardon(id);
         });
 
         // One runs at once and the limit queue behind it, each a gap after the last.
@@ -428,16 +428,35 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
         var id = await AddServerBan("to pardon");
         var system = Client.System<ClientMenuSystem>();
         var gapTicks = (int) Math.Ceiling(ServerMenuSystem.ActionMinGap.TotalSeconds * Server.ResolveDependency<IGameTiming>().TickRate) + 5;
+        var answers = new List<KsAdminMenuPardonResult>();
+        Action<KsAdminMenuPardonResultEvent> listener = answer => answers.Add(answer.Result);
+        await Client.WaitPost(() => system.PardonAnswered += listener);
+        AddCleanUp(() => Client.WaitPost(() => system.PardonAnswered -= listener));
 
-        async Task<KsAdminMenuPardonResult?> Pardon(int banId)
-        {
-            await Client.WaitPost(() => system.RequestPardon(banId, AllBans));
-            await Pair.RunTicksSync(gapTicks);
-            return system.LastBans?.Pardon;
-        }
+        // A page asked for after a pardon, and answered before it, does not lose the pardon's answer.
+        var paused = new TaskCompletionSource();
+        var pauses = 0;
+        var serverSystem = Server.System<ServerMenuSystem>();
+        serverSystem.KsAfterDatabaseForTest = () => ++pauses == 1 ? paused.Task : Task.CompletedTask;
+        AddCleanUp(() => Server.WaitPost(() => serverSystem.KsAfterDatabaseForTest = null));
+        await Client.WaitPost(() => system.RequestPardon(id));
+        for (var i = 0; i < 200 && pauses == 0; i++)
+            await Pair.RunTicksSync(1);
 
-        Assert.That(await Pardon(id), Is.EqualTo(KsAdminMenuPardonResult.Pardoned));
-        Assert.That(await Pardon(id), Is.EqualTo(KsAdminMenuPardonResult.AlreadyPardoned));
-        Assert.That(await Pardon(int.MaxValue), Is.EqualTo(KsAdminMenuPardonResult.NotFound));
+        Assert.That(pauses, Is.EqualTo(1), "precondition: the pardon waits at the database");
+        var before = system.LastBans;
+        await Client.WaitPost(() => system.RequestBans(AllBans));
+        await Pair.RunTicksSync(gapTicks);
+        Assert.That(system.LastBans, Is.Not.SameAs(before), "precondition: a page is answered while the pardon waits");
+
+        await Server.WaitPost(() => paused.SetResult());
+        await Pair.RunTicksSync(gapTicks);
+        Assert.That(answers, Is.EqualTo(new[] { KsAdminMenuPardonResult.Pardoned }), "the pardon's answer was lost to the newer page");
+
+        await Client.WaitPost(() => system.RequestPardon(id));
+        await Pair.RunTicksSync(gapTicks);
+        await Client.WaitPost(() => system.RequestPardon(int.MaxValue));
+        await Pair.RunTicksSync(gapTicks);
+        Assert.That(answers.Skip(1), Is.EqualTo(new[] { KsAdminMenuPardonResult.AlreadyPardoned, KsAdminMenuPardonResult.NotFound }));
     }
 }

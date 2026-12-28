@@ -57,7 +57,7 @@ public sealed partial class PacketSystem
     private void ReloadFrequencies(Entity<PacketNetworkComponent> entity)
     {
         entity.Comp.ListeningFrequencies.Clear();
-        var freq = _prototypeManager.Index(entity.Comp.Frequency);
+        var freq = ProtoMan.Index(entity.Comp.Frequency);
 
         foreach (var listFreq in freq.ListeningFrequencies)
         {
@@ -87,7 +87,7 @@ public sealed partial class PacketSystem
     /// </summary>
     private void RandomizeFrequencies()
     {
-        var protoEnum = _prototypeManager.EnumeratePrototypes<PacketFrequencyPrototype>();
+        var protoEnum = ProtoMan.EnumeratePrototypes<PacketFrequencyPrototype>();
 
         foreach (var freqProto in protoEnum)
         {

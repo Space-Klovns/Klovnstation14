@@ -65,7 +65,7 @@ public sealed partial class NpcDoorSystem
         // The way through is what any way round is held to; the first door's, for a way round several.
         if (!AnyRemembered(doorUserComponent.DetourDoors, now))
         {
-            doorUserComponent.DetourBaseDistance = GetPathDistance(_transformSystem.GetMapCoordinates(npcUid),
+            doorUserComponent.DetourBaseDistance = _pathfindingSystem.KsGetPathLength(_transformSystem.GetMapCoordinates(npcUid),
                 steeringComponent.CurrentPath,
                 _transformSystem.ToMapCoordinates(steeringComponent.Coordinates));
         }
@@ -91,7 +91,7 @@ public sealed partial class NpcDoorSystem
         if (RunsThroughShutDoor(npcUid, path))
             return false;
 
-        return GetPathDistance(fromCoordinates, path, targetCoordinates) <=
+        return _pathfindingSystem.KsGetPathLength(fromCoordinates, path, targetCoordinates) <=
             doorUserComponent.DetourBaseDistance + doorUserComponent.MaxDetourExtraDistance;
     }
 
@@ -124,25 +124,6 @@ public sealed partial class NpcDoorSystem
         }
 
         return false;
-    }
-
-    /// <summary>
-    ///     How far it is from <paramref name="fromCoordinates"/> along <paramref name="path"/> to
-    ///         <paramref name="targetCoordinates"/>.
-    /// </summary>
-    private float GetPathDistance(MapCoordinates fromCoordinates, IEnumerable<PathPoly> path, MapCoordinates targetCoordinates)
-    {
-        var distance = 0f;
-        var previousPosition = fromCoordinates.Position;
-
-        foreach (var poly in path)
-        {
-            var position = _transformSystem.ToMapCoordinates(poly.Coordinates).Position;
-            distance += Vector2.Distance(previousPosition, position);
-            previousPosition = position;
-        }
-
-        return distance + Vector2.Distance(previousPosition, targetCoordinates.Position);
     }
 
     /// <summary>

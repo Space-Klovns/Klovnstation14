@@ -429,7 +429,7 @@ The server runs in `en-US`; each client picks its own culture. **Text formatted 
 - Prototype names and descriptions come from **`ContentLocalizationManager`**, not `prototype.Name`.
 - Every new prototype gets an **`ent-` entry in both `en-US` and `ru-RU`**, under `Resources/Locale/<culture>/_KS14/`, with the prototype's path as a comment above it.
 - Keep fixes in content; never modify `RobustToolbox` to work around the engine's metadata cache.
-- A description says what a thing is, in flavour, with **no number or rule a component also defines** (it goes stale in both languages; the numbers belong in the examine verbs) and no how-to. State and notes are examine lines pushed through `KsExaminePriority`, so their order doesn't depend on spelling. `KsDescriptionStyleTest` checks it. Rules and examples: skill `localization`.
+- A description says what a thing is, in flavour, with **no number or rule a component also defines** (it goes stale in both languages; the numbers belong in the examine verbs) and no how-to. State and notes are examine lines pushed with `args.PushKsGroup(nameof(TheComponent), KsExaminePriority.State)` (`ExaminedEvent.PushGroup` in one of our priority bands), or listed in a `KsExamineText` component if they never change, so their order doesn't depend on spelling. `KsDescriptionStyleTest` checks it. Rules and examples: skill `localization`.
 
 ## 8. Working economically
 

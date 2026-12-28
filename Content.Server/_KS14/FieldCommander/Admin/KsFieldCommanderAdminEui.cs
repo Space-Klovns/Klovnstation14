@@ -230,7 +230,7 @@ public sealed partial class KsFieldCommanderAdminEui : BaseEui
                 return _ruleSystem.TryQueueWave(commander, list, queueWave.Announcement, queueWave.SendNow);
 
             case KsFieldCommanderAdminRemoveQueuedWaveMessage removeQueuedWave:
-                return _ruleSystem.TryRemoveQueuedWave(commander, removeQueuedWave.Index);
+                return _ruleSystem.TryRemoveQueuedWave(commander, removeQueuedWave.Id);
 
             default:
                 return false;
@@ -279,7 +279,7 @@ public sealed partial class KsFieldCommanderAdminEui : BaseEui
             KsFieldCommanderAdminSetAssetDisabledMessage setDisabled => $"{(setDisabled.Disabled ? "disabled" : "enabled")} asset {setDisabled.Asset}",
             KsFieldCommanderAdminQueueWaveMessage queueWave =>
                 $"{(queueWave.SendNow ? "sent a wave now" : "queued a wave")} of [{string.Join(", ", queueWave.Purchases?.Select(purchase => $"{purchase.Count}x asset {purchase.Asset}") ?? [])}] with announcement \"{queueWave.Announcement ?? "-"}\"",
-            KsFieldCommanderAdminRemoveQueuedWaveMessage removeQueuedWave => $"removed queued wave {removeQueuedWave.Index}",
+            KsFieldCommanderAdminRemoveQueuedWaveMessage removeQueuedWave => $"removed queued wave {removeQueuedWave.Id}",
             _ => message.GetType().Name,
         };
     }
@@ -329,7 +329,7 @@ public sealed partial class KsFieldCommanderAdminEui : BaseEui
 
         foreach (var wave in rule.Comp1.QueuedWaves)
         {
-            var waveData = new KsFieldCommanderAdminQueuedWaveData { Announcement = wave.Announcement };
+            var waveData = new KsFieldCommanderAdminQueuedWaveData { Id = wave.Id, Announcement = wave.Announcement };
             foreach (var purchase in wave.Purchases)
                 waveData.Purchases.Add(new KsFieldCommanderAdminPurchase(purchase.Asset, purchase.Count));
 

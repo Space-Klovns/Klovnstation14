@@ -88,6 +88,7 @@ public sealed partial class SharedExecutionSystem : EntitySystem
             {
                 BreakOnMove = true,
                 BreakOnDamage = true,
+                Broadcast = true, // KS14: for KsActiveExecutionSystem, should the weapon be gone
                 NeedHand = true
             };
 

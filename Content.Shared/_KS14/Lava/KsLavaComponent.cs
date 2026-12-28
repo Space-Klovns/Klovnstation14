@@ -7,16 +7,9 @@ namespace Content.Shared._KS14.Lava;
 ///     Oops, all hardcoded.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
-[AutoGenerateComponentState]
 [Access(typeof(KsLavaSystem))]
 public sealed partial class KsLavaComponent : Component
 {
-    [AutoNetworkedField]
-    public EntityUid? LocalGridUid = null;
-
-    [AutoNetworkedField]
-    public Vector2i LocalTile = Vector2i.Zero;
-
     [DataField(required: true)]
     public DamageSpecifier Damage = null!;
 

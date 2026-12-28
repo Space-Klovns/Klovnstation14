@@ -545,7 +545,9 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAnchorStateChanged(Entity<KsFoamBlanketComponent> entity, ref AnchorStateChangedEvent args)
     {
+        // Re-anchored: only passing through, on its way with its tile to the grid a split made of it.
         if (args.Anchored ||
+            args.Reanchoring ||
             entity.Comp.LifeStage > ComponentLifeStage.Running ||
             TerminatingOrDeleted(entity.Owner))
             return;

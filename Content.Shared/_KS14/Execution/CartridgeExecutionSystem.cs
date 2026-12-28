@@ -36,5 +36,9 @@ public sealed partial class CartridgeExecutionSystem : EntitySystem
         entity.Comp.Spent = true;
         _appearanceSystem.SetData(entity.Owner, AmmoVisuals.Spent, true);
         Dirty(entity);
+
+        // A caseless round leaves nothing behind, as when it is fired.
+        if (entity.Comp.DeleteOnSpawn)
+            PredictedQueueDel(entity.Owner);
     }
 }

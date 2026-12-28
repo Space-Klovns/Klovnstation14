@@ -6,7 +6,7 @@ namespace Content.Server.Atmos.EntitySystems;
 
 public sealed partial class HeatExchangerSystem
 {
-    [Dependency] private KsFluidmosPhaseSystem _ksFluidmosPhaseSystem = default!;
+    [Dependency] private KsWallCondensationSystem _ksWallCondensationSystem = default!;
 
     /// <summary>
     ///     Lets the packet passing the radiator condense or boil, with its walls carrying the latent heat to or from its
@@ -32,7 +32,7 @@ public sealed partial class HeatExchangerSystem
             RadiativeCoefficient: component.alpha * radiationScale * scale,
             RadiationTemperature: radiationTemperature);
 
-        var heat = _ksFluidmosPhaseSystem.ExchangeAtWall(packet, linePressure, wall, deltaTime);
+        var heat = _ksWallCondensationSystem.ExchangeAtWall(packet, linePressure, wall, deltaTime);
         if (heat == 0f || environment == null || environment.Immutable)
             return;
 

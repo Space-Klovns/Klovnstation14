@@ -380,8 +380,12 @@ public sealed partial class NpcSquadSystem : EntitySystem
         var squadUid = entity.Comp.Squad ?? entity.Comp.LastSquad;
         if (squadUid is { } downedInUid && _squadQuery.TryComp(downedInUid, out var downedInComponent))
         {
-            var ev = new NpcSquadMemberDownedEvent(downedInUid, entity.Owner, args.NewMobState);
-            RaiseLocalEvent(ref ev);
+            // Not one brought back from the dead, still down: that is no loss.
+            if (args.NewMobState > args.OldMobState)
+            {
+                var ev = new NpcSquadMemberDownedEvent(downedInUid, entity.Owner, args.NewMobState);
+                RaiseLocalEvent(ref ev);
+            }
 
             if (args.NewMobState == MobState.Critical)
             {

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Packet.Components;
 using Content.Server._KS14.Packet.Modules.Base;
 using Content.Server._KS14.Packet.Modules.Network;
+using Content.Server._KS14.Packet.Scripting;
 
 namespace Content.Server._KS14.Packet;
 
@@ -56,33 +57,18 @@ public sealed partial class PacketSystem
     #region Data
 
     /// <summary>
-    /// Tries to send data to ReceiveDataMethod
+    /// Keeps data for the receiver's scripts to take with <see cref="ReceiveDataMethod"/>.
     /// </summary>
-    /// <param name="data"></param>
-    /// <param name="receiver"></param>
-    /// <param name="executorComponent"></param>
-    public void SendData(object data, EntityUid receiver, PacketExecutorComponent? executorComponent = null)
+    /// <param name="data">Of a script, only a copy made with <see cref="ScriptData"/>.</param>
+    public void SendData(object? data, Entity<PacketExecutorComponent?> receiver)
     {
-        SendData(data, receiver, typeof(ReceiveDataMethod), "NetworkPacketModule", executorComponent);
-    }
-
-    /// <summary>
-    /// Tries to send data to the method.
-    /// Sending data is loading object into method channel for it to be readen.
-    /// </summary>
-    /// <param name="data"></param>
-    /// <param name="receiver"></param>
-    /// <param name="methodType"></param>
-    /// <param name="moduleName"></param>
-    /// <param name="executorComponent"></param>
-    public void SendData(object data, EntityUid receiver, Type methodType, string moduleName, PacketExecutorComponent? executorComponent = null)
-    {
-        if (!Resolve(receiver, ref executorComponent)
-            || !TryGetMethods((receiver, executorComponent), moduleName, out var methods)
-            || !TryFindMethod(methods, methodType,  out var method))
+        if (!Resolve(receiver.Owner, ref receiver.Comp)
+            || !TryGetMethods((receiver.Owner, receiver.Comp), "NetworkPacketModule", out var methods)
+            || !TryFindMethod(methods, typeof(ReceiveDataMethod), out var method))
             return;
 
-        method.Channel.Writer.WriteAsync(data);
+        if (!((ReceiveDataMethod)method).TryAdd(data, receiver.Comp.MaxWaitingData, receiver.Comp.MaxWaitingDataSize))
+            AddLog(receiver.Comp, Loc.GetString("executor-log-data-lost"), once: true);
     }
 
     #endregion

@@ -1,12 +1,21 @@
 #nullable enable
+using System.Numerics;
+using System.Reflection;
+using System.Text;
+using Content.Client.Shuttles.UI;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.UserInterface;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.RadarInterest;
 using Content.Shared._KS14.ScanDiscoverable.Base;
 using Content.Shared.Interaction;
+using Robust.Client.Graphics;
+using Robust.Client.UserInterface;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Localization;
+using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.Localization;
@@ -79,5 +88,54 @@ public sealed class KsRadarInterestLabelTest : GameTest
             Assert.That(interestSystem.GetLabel(interest.Data),
                 Is.EqualTo(Client.ResolveDependency<ILocalizationManager>().GetString(Label)));
         });
+    }
+
+    /// <summary>
+    ///     What the scanner's screen writes beside an interest is that label. Nothing headless draws, so the test calls the
+    ///         control's Draw itself.
+    /// </summary>
+    [Test]
+    public async Task TheScannerDrawsTheLabel()
+    {
+        var map = await Pair.CreateTestMap();
+        await Client.WaitPost(() =>
+            Client.ResolveDependency<IConfigurationManager>().SetCVar(KsCCVars.ClientLocale, "ru-RU"));
+        await Server.WaitPost(() => SEntMan.SpawnEntity(_labelled, map.GridCoords));
+        await RunUntilSynced();
+
+        await Client.WaitAssertion(() =>
+        {
+            const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+            var control = new ShuttleNavControl();
+            var font = new RecordingFont();
+            typeof(BaseShuttleControl).GetField("Font", members)!.SetValue(control, font);
+            control.Arrange(UIBox2.FromDimensions(Vector2.Zero, new Vector2(400f, 400f)));
+            control.SetMatrix(new EntityCoordinates(map.CGridUid, map.GridCoords.Position), Angle.Zero);
+
+            typeof(Control).GetMethod("Draw", members, [typeof(DrawingHandleScreen)])!
+                .Invoke(control, [new KsRecordingDrawingHandle(Matrix3x2.Identity)]);
+
+            Assert.That(font.Text.ToString(),
+                Does.Contain(Client.ResolveDependency<ILocalizationManager>().GetString(Label)));
+            control.Dispose();
+        });
+    }
+
+    private sealed class RecordingFont : Font
+    {
+        public readonly StringBuilder Text = new();
+
+        public override int GetAscent(float scale) => 1;
+        public override int GetHeight(float scale) => 1;
+        public override int GetDescent(float scale) => 0;
+        public override int GetLineHeight(float scale) => 1;
+        public override CharMetrics? GetCharMetrics(Rune rune, float scale, bool fallback = true) => null;
+        public override float DrawCharOutline(DrawingHandleBase handle, Rune rune, Vector2 baseline, float scale, TextOutline outline, bool fallback = true) => 1f;
+
+        public override float DrawChar(DrawingHandleBase handle, Rune rune, Vector2 baseline, float scale, Color color, bool fallback = true)
+        {
+            Text.Append(rune.ToString());
+            return 1f;
+        }
     }
 }

@@ -16,7 +16,7 @@ public static partial class PoolManager
         (CCVars.HolidaysEnabled.Name,         "false"),
         (CCVars.GameMap.Name,                 TestMap),
         (CCVars.AdminLogsQueueSendDelay.Name, "0"),
-        (CCVars.NPCMaxUpdates.Name,           "999999"),
+        /* (CCVars.NPCMaxUpdates.Name,           "999999"), */ // KS14: removed, the cvar is gone
         (CCVars.GameRoleTimers.Name,          "false"),
         (CCVars.GameRoleLoadoutTimers.Name,   "false"),
         (CCVars.GameRoleWhitelist.Name,       "false"),

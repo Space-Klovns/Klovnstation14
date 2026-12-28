@@ -38,6 +38,27 @@ public static class KsPlanetWrap
     }
 
     /// <summary>
+    ///     Adds the shifts from a point to its images past the edges it is within <paramref name="range"/> of, on a planet
+    ///         of <paramref name="size"/> centred on the origin: across each such edge, and across both near a corner.
+    ///         None for a point in the middle of the planet.
+    /// </summary>
+    public static void EdgeShifts(Vector2 size, Vector2 position, float range, List<Vector2> shifts)
+    {
+        var half = size / 2f;
+        var x = position.X + range > half.X ? -size.X : position.X - range < -half.X ? size.X : 0f;
+        var y = position.Y + range > half.Y ? -size.Y : position.Y - range < -half.Y ? size.Y : 0f;
+
+        if (x != 0f)
+            shifts.Add(new Vector2(x, 0f));
+
+        if (y != 0f)
+            shifts.Add(new Vector2(0f, y));
+
+        if (x != 0f && y != 0f)
+            shifts.Add(new Vector2(x, y));
+    }
+
+    /// <summary>
     ///     What a view of <paramref name="seen"/> shows past the edges of a planet of <paramref name="size"/>, centred
     ///         on the origin: each part of it lying over a neighbouring copy of the planet, and the shift that brings that
     ///         part back onto the planet. Nothing for a view inside the planet; up to three parts near a corner.

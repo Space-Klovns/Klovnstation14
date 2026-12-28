@@ -5,7 +5,7 @@ namespace Content.Server._KS14.NPC.Squad.Tactics;
 ///         what is true of them for the length of that update.
 /// </summary>
 /// <remarks>
-///     One instance is filled in again for every group on every update, so nothing may keep it, or either of its lists, past
+///     One instance is filled in again for every group on every update, so nothing may keep it, or anything it holds, past
 ///         the call it was handed to.
 /// </remarks>
 public sealed class NpcSquadGroup
@@ -40,7 +40,7 @@ public sealed class NpcSquadGroup
     public readonly List<EntityUid> Recovering = new();
 
     /// <summary>
-    ///     What <c>LookForShotOnce</c> found for this group, or null if it has not been asked yet in this update.
+    ///     What <see cref="NpcSquadSightSystem.LookForShotOnce"/> found for this group, or null if it has not been asked yet in this update.
     /// </summary>
     public NpcSquadSight? Sight;
 
@@ -48,6 +48,11 @@ public sealed class NpcSquadGroup
     ///     The hostile <see cref="Sight"/> is about.
     /// </summary>
     public EntityUid SightTargetUid;
+
+    /// <summary>
+    ///     Who is fighting what. Empty unless this group's fight was gathered.
+    /// </summary>
+    public readonly NpcSquadFightSnapshot Fight = new();
 
     /// <summary>
     ///     Empties it of the last group, ready for the next one's <see cref="Members"/>.
@@ -58,6 +63,7 @@ public sealed class NpcSquadGroup
         Recovering.Clear();
         Sight = null;
         SightTargetUid = default;
+        Fight.Clear();
     }
 
     /// <summary>
@@ -69,6 +75,14 @@ public sealed class NpcSquadGroup
         LeaderUid = leaderUid;
         Settings = settings;
         Now = now;
+    }
+
+    /// <summary>
+    ///     Who walks for the group where it matters: the leader, or the first member for one on its own.
+    /// </summary>
+    public EntityUid GetWalker(EntityUid? leaderUid)
+    {
+        return leaderUid ?? Members[0];
     }
 
     /// <summary>

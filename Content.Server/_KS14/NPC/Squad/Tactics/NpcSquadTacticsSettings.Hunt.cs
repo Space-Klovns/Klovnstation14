@@ -1,3 +1,5 @@
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
+
 namespace Content.Server._KS14.NPC.Squad.Tactics;
 
 /// <summary>
@@ -76,6 +78,13 @@ public sealed partial class NpcSquadTacticsSettings
     /// </summary>
     [DataField]
     public int MaxStageDistance = 16;
+
+    /// <summary>
+    ///     A member with no way in of its own comes up behind those that have one from no further than this, in tiles walked
+    ///         round the room. 0: it is left where it is until everyone searches.
+    /// </summary>
+    [DataField]
+    public int MaxFollowDistance = 48;
 
     /// <summary>
     ///     How much members prefer ways in near where the hostile, or the disturbance, should be: each tile further from

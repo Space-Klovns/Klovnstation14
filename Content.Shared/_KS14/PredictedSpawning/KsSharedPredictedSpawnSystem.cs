@@ -152,6 +152,12 @@ public abstract partial class KsSharedPredictedSpawnSystem : EntitySystem
     public virtual bool IsKeptLocally(EntityUid uid) => false;
 
     /// <summary>
+    ///     Whoever's client predicts what <paramref name="uid"/> hits next, and so plays it itself; null if none does. Null on a
+    ///         client.
+    /// </summary>
+    public virtual EntityUid? GetHitPredictingUser(EntityUid uid) => null;
+
+    /// <summary>
     ///     This client's id for the shot <paramref name="uid"/> is its kept copy of: what the server's hits of that shot
     ///         are matched to once they are told of (<see cref="KsPredictedSpawnImpactEvent"/>). Null for anything
     ///         that is not a kept copy, so always on the server.

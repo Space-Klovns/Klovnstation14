@@ -1,3 +1,4 @@
+using Robust.Shared.Audio.Systems;
 using Content.Shared._KS14.ZLevel.Elevators;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -14,6 +15,8 @@ namespace Content.Server._KS14.ZLevel.Elevators;
 /// </remarks>
 public sealed partial class ZLevelElevatorSystem
 {
+    [Dependency] private SharedAudioSystem _audioSystem = default!;
+
     /// <summary>
     ///     Sets the hum going, and clunks once if this is the start of a journey rather than its next leg.
     /// </summary>

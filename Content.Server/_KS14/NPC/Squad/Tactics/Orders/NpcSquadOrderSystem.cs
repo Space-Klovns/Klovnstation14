@@ -1,4 +1,5 @@
 using Content.Server._KS14.NPC.Doors;
+using Content.Server._KS14.NPC.Recovery;
 using Content.Server._KS14.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Robust.Shared.Map;
@@ -8,13 +9,14 @@ namespace Content.Server._KS14.NPC.Squad.Tactics.Orders;
 
 /// <summary>
 ///     The orders NPCs are under (<see cref="NpcOrderComponent"/>): giving one, taking it back, and asking what it is.
-///         <see cref="NpcSquadTacticsSystem"/> decides who gets which; HTN reads them through <c>GetOrderOperator</c>
+///         <see cref="NpcSquadTacticsSystem"/> and the systems it calls decide who gets which; HTN reads them through <c>GetOrderOperator</c>
 ///         and friends.
 /// </summary>
 public sealed partial class NpcSquadOrderSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private NpcDoorSystem _npcDoorSystem = default!;
+    [Dependency] private NpcRecoverySystem _npcRecoverySystem = default!;
     [Dependency] private NpcSensorSystem _npcSensorSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
@@ -24,6 +26,11 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
     ///     How close to the spot it was sent to a member has to be for that to count as there.
     /// </summary>
     public const float OrderRange = 1f;
+
+    /// <summary>
+    ///     How close to its spot a pusher or flanker has to be for that to count as there.
+    /// </summary>
+    public const float FightOrderRange = 1f;
 
     /// <summary>
     ///     How far an order's spot has to move, in tiles, to be a new order rather than the same one restated.
@@ -149,6 +156,10 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
         if (orderComponent.Order != null && kind != NpcOrderKind.TakeCover && _npcDoorSystem.IsBreachingOnTheWay(memberUid))
             return;
 
+        // Not even for the plan it is on, which waits for the breach too (NpcDoorSystem.HoldsPlan).
+        if (kind == NpcOrderKind.TakeCover)
+            _npcDoorSystem.StopSteeringBreach(memberUid);
+
         orderComponent.Order = new NpcOrder(++_lastOrderId, kind, issuerUid, coordinates, facing, range, targetUid, now, toolUid, GivingPlanOrders);
         _npcSensorSystem.RequestReplan(memberUid);
     }
@@ -186,8 +197,20 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Clears <paramref name="memberUid"/>'s push or flank order from <paramref name="issuerUid"/>, and nothing else: an order
+    ///         a plan has given it since stays.
+    /// </summary>
+    public void ClearFightOrder(EntityUid memberUid, EntityUid issuerUid)
+    {
+        if (_orderQuery.TryComp(memberUid, out var orderComponent) &&
+            orderComponent.Order is { Kind: NpcOrderKind.Push or NpcOrderKind.Flank } order &&
+            order.IssuerUid == issuerUid)
+            ClearOrder((memberUid, orderComponent));
+    }
+
+    /// <summary>
     ///     Marks the orders given until it is disposed as ones for a plan (<see cref="NpcOrder.OverCombat"/>), or as ordinary ones
-    ///         with <paramref name="overCombat"/> false. Used with <c>using</c>, so the mark always comes off again.
+    ///         with <paramref name="overCombat"/> false. Used with <c>using</c>, so what was marked before is again after.
     /// </summary>
     public PlanOrderScope GivePlanOrders(bool overCombat = true)
     {
@@ -246,16 +269,41 @@ public sealed partial class NpcSquadOrderSystem : EntitySystem
     public readonly ref struct PlanOrderScope
     {
         private readonly NpcSquadOrderSystem _system;
+        private readonly bool _wasOverCombat;
 
         internal PlanOrderScope(NpcSquadOrderSystem system, bool overCombat)
         {
             _system = system;
+            _wasOverCombat = system.GivingPlanOrders;
             system.GivingPlanOrders = overCombat;
         }
 
         public void Dispose()
         {
-            _system.GivingPlanOrders = false;
+            _system.GivingPlanOrders = _wasOverCombat;
         }
+    }
+
+    /// <summary>
+    ///     Takes the members who are waiting for their meds to work out of <see cref="NpcSquadGroup.Members"/> and into
+    ///         <see cref="NpcSquadGroup.Recovering"/>, clearing the orders the group gave them. Returns how many.
+    /// </summary>
+    public int RemoveRecovering(NpcSquadGroup group)
+    {
+        var removed = 0;
+
+        for (var i = group.Members.Count - 1; i >= 0; i--)
+        {
+            var memberUid = group.Members[i];
+            if (!_npcRecoverySystem.IsRecovering(memberUid))
+                continue;
+
+            ClearOrder(memberUid, group.IssuerUid);
+            group.Recovering.Add(memberUid);
+            group.Members.RemoveAt(i);
+            removed++;
+        }
+
+        return removed;
     }
 }

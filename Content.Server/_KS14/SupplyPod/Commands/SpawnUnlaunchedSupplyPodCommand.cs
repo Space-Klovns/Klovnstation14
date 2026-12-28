@@ -14,7 +14,6 @@ namespace Content.Server._KS14.SupplyPod.Commands;
 [AdminCommand(AdminFlags.Spawn)]
 public sealed partial class SpawnUnlaunchedSupplyPodCommand : LocalizedEntityCommands
 {
-    [Dependency] private IEntityManager _entityManager = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private SupplyPodSystem _supplyPodSystem = default!;
@@ -41,24 +40,24 @@ public sealed partial class SpawnUnlaunchedSupplyPodCommand : LocalizedEntityCom
         if (args.Length == 2)
         {
             if (!NetEntity.TryParse(args[1], out var locationNetEntity)
-                || !_entityManager.TryGetEntity(locationNetEntity, out locationUid))
+                || !EntityManager.TryGetEntity(locationNetEntity, out locationUid))
             {
                 shell.WriteError(Loc.GetString("cmd-ks_spawnunlaunchedpod-invalid-uid", ("uid", args[1])));
                 return;
             }
         }
 
-        if (locationUid is not { } targetUid || !_entityManager.EntityExists(targetUid))
+        if (locationUid is not { } targetUid || !EntityManager.EntityExists(targetUid))
         {
             shell.WriteError(Loc.GetString("cmd-ks_spawnunlaunchedpod-no-location"));
             return;
         }
 
-        var podUid = _supplyPodSystem.SpawnUnlaunchedPod(args[0], _entityManager.GetComponent<TransformComponent>(targetUid).Coordinates);
+        var podUid = _supplyPodSystem.SpawnUnlaunchedPod(args[0], EntityManager.GetComponent<TransformComponent>(targetUid).Coordinates);
 
         shell.WriteLine(Loc.GetString(
             "cmd-ks_spawnunlaunchedpod-spawned",
-            ("uid", _entityManager.GetNetEntity(podUid))
+            ("uid", EntityManager.GetNetEntity(podUid))
         ));
     }
 
@@ -75,7 +74,7 @@ public sealed partial class SpawnUnlaunchedSupplyPodCommand : LocalizedEntityCom
                     .Order(),
                 Loc.GetString("cmd-ks_spawnunlaunchedpod-proto-completion")),
             2 => CompletionResult.FromHintOptions(
-                CompletionHelper.NetEntities(args[1], _entityManager),
+                CompletionHelper.NetEntities(args[1], EntityManager),
                 Loc.GetString("cmd-ks_spawnunlaunchedpod-uid-completion")),
             _ => CompletionResult.Empty
         };

@@ -8,8 +8,7 @@ namespace Content.Shared._KS14.Trail;
 ///         colour never travel over the wire.
 /// </summary>
 /// <remarks>
-///     Inert until <see cref="StartTime"/> is set to something other than <see cref="TimeSpan.MaxValue"/>,
-///         which lets prototypes carry the tuning values while the fade itself is triggered later
+///     Inert until <see cref="StartTime"/> is set, which lets prototypes carry the tuning values while the fade itself is triggered later
 ///         by <see cref="KsTrailSystem.StartFade"/>.
 /// </remarks>
 [RegisterComponent, NetworkedComponent]
@@ -17,11 +16,11 @@ namespace Content.Shared._KS14.Trail;
 public sealed partial class KsTrailFadeComponent : Component
 {
     /// <summary>
-    ///     Game-time that the fade began. <see cref="TimeSpan.MaxValue"/> means 'not started'.
+    ///     Game-time that the fade began. Null means 'not started'.
     /// </summary>
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     [AutoNetworkedField, AutoPausedField]
-    public TimeSpan StartTime = TimeSpan.MaxValue;
+    public TimeSpan? StartTime;
 
     /// <summary>
     ///     How long the alpha takes to reach <see cref="TargetAlpha"/>.

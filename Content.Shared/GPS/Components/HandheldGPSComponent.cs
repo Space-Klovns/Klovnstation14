@@ -6,5 +6,5 @@ namespace Content.Shared.GPS.Components;
 public sealed partial class HandheldGPSComponent : Component
 {
     [DataField]
-    public float UpdateRate = 1.5f;
+    public float UpdateRate = 0.1f; // KS14: 1.5 -> 0.1
 }

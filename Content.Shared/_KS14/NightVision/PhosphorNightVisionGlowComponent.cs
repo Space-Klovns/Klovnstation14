@@ -1,3 +1,4 @@
+using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameStates;
 
 namespace Content.Shared._KS14.NightVision;
@@ -8,6 +9,7 @@ namespace Content.Shared._KS14.NightVision;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(SharedGunSystem))] // lit as a cartridge is ejected
 public sealed partial class PhosphorNightVisionGlowComponent : Component
 {
     /// <summary>

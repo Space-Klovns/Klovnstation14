@@ -403,6 +403,33 @@ public sealed class ChemicalFireTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A chemfire put out this tick is on its way out, though it still holds the tile: lighting the tile again lights
+    ///         a new one, rather than the one that is going.
+    /// </summary>
+    [Test]
+    public async Task TestFireLitOnTheTickAnotherWentOutStays()
+    {
+        var server = Pair.Server;
+        var chemicalFireSystem = server.EntMan.System<SharedChemicalFireSystem>();
+        var testMap = await Pair.CreateTestMap();
+        var gridUid = testMap.Grid.Owner;
+
+        await server.WaitAssertion(() =>
+        {
+            var fire = chemicalFireSystem.SpawnChemicalFire(FireProto, (gridUid, null), FireTile);
+            Assert.That(fire, Is.Not.Null, "Chemfire failed to spawn.");
+
+            chemicalFireSystem.ExtinguishChemicalFire(fire!.Value);
+            Assert.That(chemicalFireSystem.SpawnChemicalFire(FireProto, (gridUid, null), FireTile), Is.Not.Null, "Second chemfire failed to spawn.");
+        });
+
+        await server.WaitRunTicks(2);
+
+        await server.WaitAssertion(() => Assert.That(GetTileFireCount(chemicalFireSystem, gridUid), Is.EqualTo(1),
+            "The chemfire lit as another went out went out with it."));
+    }
+
     #endregion
 
     #region Stacking

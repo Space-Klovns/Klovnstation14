@@ -1,4 +1,3 @@
-using Content.Shared._KS14.PopupLocalization; // KS14: deferred popup localization
 // <Trauma>
 using Content.Shared.Audio;
 using Content.Shared.Random.Helpers;
@@ -79,7 +78,7 @@ public sealed partial class ReflectSystem : EntitySystem
         if (!ent.Comp.InRightPlace)
             return; // only reflect when equipped correctly
 
-        if (TryReflectHitscan(ent, ent.Owner, args.Shooter, args.SourceItem, args.Direction, args.Reflective, out var dir))
+        if (TryReflectHitscan(ent, ent.Owner, args.Shooter, args.SourceItem, args.Direction, args.Reflective, args.KsPredictingUser /* KS14: added */, out var dir))
         {
             args.Direction = dir.Value;
             args.Reflected = true;
@@ -100,7 +99,7 @@ public sealed partial class ReflectSystem : EntitySystem
         if (args.Reflected)
             return;
 
-        if (TryReflectHitscan(ent, ent.Owner, args.Shooter, args.SourceItem, args.Direction, args.Reflective, out var dir))
+        if (TryReflectHitscan(ent, ent.Owner, args.Shooter, args.SourceItem, args.Direction, args.Reflective, args.KsPredictingUser /* KS14: added */, out var dir))
         {
             args.Direction = dir.Value;
             args.Reflected = true;
@@ -136,12 +135,16 @@ public sealed partial class ReflectSystem : EntitySystem
         var newRot = rotation.RotateVec(locRot.ToVec());
         _transform.SetLocalRotation(projectile, newRot.ToAngle());
 
-        PlayAudioAndPopup(reflector.Comp, user);
+        KsPlayReflected(reflector.Comp, user, _ksPredictedSpawnSystem.GetHitPredictingUser(projectile), _ksPredictedSpawnSystem.IsFirstTimePredicted(projectile)); // KS14: was PlayAudioAndPopup, heard by its shooter only
 
         if (Resolve(projectile, ref projectile.Comp, false))
         {
             _adminLogger.Add(LogType.BulletHit, LogImpact.Medium, $"{ToPrettyString(user)} reflected {ToPrettyString(projectile)} from {ToPrettyString(projectile.Comp.Weapon)} shot by {projectile.Comp.Shooter}");
 
+            // KS14 start: remember the gun
+            projectile.Comp.KsReflectedGun = TerminatingOrDeleted(projectile.Comp.KsGun) ? null : projectile.Comp.KsGun;
+            projectile.Comp.KsReflector = user;
+            // KS14 end
             projectile.Comp.Shooter = user;
             projectile.Comp.Weapon = user;
             Dirty(projectile, projectile.Comp);
@@ -160,6 +163,7 @@ public sealed partial class ReflectSystem : EntitySystem
         EntityUid shotSource,
         Vector2 direction,
         ReflectType hitscanReflectType,
+        EntityUid? ksPredictingUid, // KS14: added
         [NotNullWhen(true)] out Vector2? newDirection)
     {
         // <Trauma>
@@ -176,7 +180,7 @@ public sealed partial class ReflectSystem : EntitySystem
             return false;
         }
 
-        PlayAudioAndPopup(reflector.Comp, user);
+        KsPlayReflected(reflector.Comp, user, ksPredictingUid, _timing.IsFirstTimePredicted); // KS14: was PlayAudioAndPopup, heard by its shooter only
 
         var spread = rand.NextAngle(-reflector.Comp.Spread / 2, reflector.Comp.Spread / 2); // Trauma - use predicted random
         newDirection = -spread.RotateVec(direction);
@@ -189,16 +193,19 @@ public sealed partial class ReflectSystem : EntitySystem
         return true;
     }
 
+    // KS14: KsPlayReflected instead, clients only predict their own shots
+    /*
     private void PlayAudioAndPopup(ReflectComponent reflect, EntityUid user)
     {
         // <Trauma> - clientside only, all clients predict projectiles (also fun note that user is not the user)
         if (_netManager.IsServer || !_timing.IsFirstTimePredicted)
             return;
 
-        _popup.PopupEntity(KsPopupMessage.Create /* KS14: localize popups on the recipient */("reflect-shot"), user);
+        _popup.PopupEntity(Loc.GetString("reflect-shot"), user);
         _audio.PlayLocal(reflect.SoundOnReflect, user, null);
         // </Trauma>
     }
+    */
 
     private void OnReflectEquipped(Entity<ReflectComponent> ent, ref GotEquippedEvent args)
     {

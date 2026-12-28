@@ -46,6 +46,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 - Converting spends the infector. A player infector moves into the new body if it has no mind. A swarm (merged infectors) spends one member instead.
 - An infector can instead revive a fallen combat form, once per body. This adds no conversion to the objective.
 - Infectors travel between unwelded vents on one pipe network, but not while latched.
+- Every form sees in the dark by itself: an amber tint that fades in and out as a player enters or leaves the body (`PhosphorNightVision` with `animation: Fade`), not the visor wipe and green of worn goggles.
 
 ### Hive, overseer and leadership
 

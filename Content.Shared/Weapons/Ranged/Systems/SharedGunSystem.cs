@@ -50,6 +50,7 @@ public abstract partial class SharedGunSystem : EntitySystem
     [Dependency] private _KS14.FarSound.FarSoundSystem _farsoundSystem = default!;// KS14
     [Dependency] protected _KS14.PredictedSpawning.KsSharedPredictedSpawnSystem _ksPredictedSpawnSystem = default!; // KS14
     [Dependency] private _KS14.RayCollision.KsRayCollisionSystem _ksRayCollisionSystem = default!; // KS14
+    [Dependency] private _KS14.Damage.Bonus.KsBonusDamageSystem _ksBonusDamageSystem = default!; // KS14
     [Dependency] private ActionBlockerSystem _actionBlockerSystem = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
     [Dependency] private INetManager _netManager = default!;
@@ -672,6 +673,7 @@ public abstract partial class SharedGunSystem : EntitySystem
                         Gun = gun,
                         Shooter = user,
                         Target = gun.Comp.Target,
+                        KsPredictingUser = KsGetPredictingUser(user), // KS14: added
                     };
                     RaiseLocalEvent(ent.Value, ref hitscanEv);
                     PredictedQueueDel/* KS14: made queued */(ent);

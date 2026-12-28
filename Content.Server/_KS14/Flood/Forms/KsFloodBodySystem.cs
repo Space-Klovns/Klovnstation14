@@ -1,10 +1,14 @@
+using Content.Server._KS14.Alligators;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Hands.Systems;
 using Content.Server.Inventory;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Atmos.Components;
+using Content.Shared.Cuffs.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Devour.Components;
+using Content.Shared.Ensnaring;
 using Content.Shared.Ghost;
 using Content.Shared.Implants;
 using Content.Shared.Implants.Components;
@@ -33,6 +37,7 @@ public sealed partial class KsFloodBodySystem : EntitySystem
     [Dependency] private NameModifierSystem _nameModifierSystem = default!;
     [Dependency] private ServerInventorySystem _inventorySystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedEnsnareableSystem _ensnareableSystem = default!;
     [Dependency] private SharedMindSystem _mindSystem = default!;
     [Dependency] private SharedStorageSystem _storageSystem = default!;
     [Dependency] private SharedSubdermalImplantSystem _implantSystem = default!;
@@ -40,7 +45,8 @@ public sealed partial class KsFloodBodySystem : EntitySystem
     [Dependency] private EntityQuery<FlammableComponent> _flammableQuery = default!;
 
     /// <summary>
-    /// Swaps a body for a new form, which takes over its mind, implants and fire. Everything it wore or held is dropped.
+    /// Swaps a body for a new form, which takes over its mind, implants and fire. Everything it wore, held, stored or had
+    /// eaten is dropped, and so is what held it down.
     /// </summary>
     /// <param name="prepare">Sets up the new body before the mind moves in. The old one still exists.</param>
     /// <returns>The new form.</returns>
@@ -58,6 +64,7 @@ public sealed partial class KsFloodBodySystem : EntitySystem
         foreach (var item in _handsSystem.EnumerateHeld(original))
             _handsSystem.TryDrop(original, item, checkActionBlocker: false);
 
+        DropContents(original);
         TransferImplants(original, next);
         CarryFire(original, next);
         prepare((next, nextForm));
@@ -119,6 +126,31 @@ public sealed partial class KsFloodBodySystem : EntitySystem
         _flammableSystem.SetFireStacks(next, previousFlammable.FireStacks, flammableComponent);
         if (previousFlammable.OnFire)
             _flammableSystem.Ignite(next, original, flammableComponent);
+    }
+
+    // What is inside a body besides its slots, hands and implants goes down with it, unless something takes it out.
+    private void DropContents(EntityUid original)
+    {
+        if (TryComp<StorageComponent>(original, out var storageComponent))
+            Drop(storageComponent.Container);
+
+        if (TryComp<DevourerComponent>(original, out var devourerComponent))
+            Drop(devourerComponent.Stomach);
+
+        if (TryComp<CuffableComponent>(original, out var cuffableComponent))
+            Drop(cuffableComponent.Container);
+
+        if (_containerSystem.TryGetContainer(original, KsAlligatorSystem.StomachContainerId, out var stomach))
+            Drop(stomach);
+
+        _ensnareableSystem.ForceFreeAll(original);
+    }
+
+    // Forced, as nothing may keep an item in a body that is about to be gone.
+    private void Drop(BaseContainer? container)
+    {
+        if (container != null)
+            _containerSystem.EmptyContainer(container, force: true);
     }
 
     private void TransferImplants(EntityUid original, EntityUid next)

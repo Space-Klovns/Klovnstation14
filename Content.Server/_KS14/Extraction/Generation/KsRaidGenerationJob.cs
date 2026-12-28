@@ -325,7 +325,7 @@ public sealed partial class KsRaidGenerationJob : Job<EntityUid?>
 
         // what the dungeon hung on the walls, whatever hung it, faces somewhere it can be used from; draws nothing
         var (turnedMounts, removedMounts) = _wallMountSystem.FaceOpenSides(grid);
-        _sawmill.Info($"Raid map for theme {_themeId} (seed {_seed}): {turnedMounts} wall mounts turned, {removedMounts} with no usable side removed");
+        _sawmill.Info($"Raid map for theme {_themeId} (seed {seed}): {turnedMounts} wall mounts turned, {removedMounts} with no usable side removed");
 
         // the airlocks take the look of their area, before the power sees the final doors; draws nothing
         _doorSystem.Restyle((mapUid, raidMapComponent), grid, theme);

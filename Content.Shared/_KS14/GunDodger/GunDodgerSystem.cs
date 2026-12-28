@@ -39,8 +39,12 @@ public sealed partial class GunDodgerSystem : EntitySystem
     private void OnPreventCollide(Entity<GunDodgerComponent> entity, ref PreventCollideEvent args)
     {
         if (args.Cancelled ||
-            !_projectileQuery.HasComponent(args.OtherEntity) ||
+            !_projectileQuery.TryComp(args.OtherEntity, out var projectileComponent) ||
             !_mobStateSystem.IsAlive(entity.Owner))
+            return;
+
+        // As for OnGunShot and OnAttemptHitscan: gundodgers can not dodge bullets shot by other gundodgers.
+        if (_dodgerQuery.HasComp(projectileComponent.Shooter))
             return;
 
         // No roll of its own: a projectile passes through only while a dodge that TryDodge rolled for its shot is

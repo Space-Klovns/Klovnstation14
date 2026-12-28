@@ -10,6 +10,7 @@ namespace Content.Shared._KS14.MassDriver.Components;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState(raiseAfterAutoHandleState: true)]
+[Access(typeof(SharedMassDriverSystem))]
 public sealed partial class MassDriverComponent : Component
 {
     /// <summary>
@@ -88,7 +89,7 @@ public sealed partial class MassDriverComponent : Component
     /// <summary>
     /// Determines whether it has been hacked.
     /// </summary>
-    [AutoNetworkedField, Access(typeof(SharedMassDriverSystem))]
+    [AutoNetworkedField]
     public bool Hacked = false;
 
     /// <summary>

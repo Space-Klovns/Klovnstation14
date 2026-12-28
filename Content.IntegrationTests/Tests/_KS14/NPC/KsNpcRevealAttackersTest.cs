@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.KillCredit;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Damage;
@@ -130,6 +131,7 @@ public sealed class KsNpcRevealAttackersTest : GameTest
         var scene = await SetUpScene(_revealingMob);
         var perceptionSystem = scene.EntManager.System<NpcPerceptionSystem>();
         var session = await Pair.Server.AddDummySession();
+        EntityUid turretUid = default;
 
         await Pair.Server.WaitAssertion(() =>
         {
@@ -140,7 +142,7 @@ public sealed class KsNpcRevealAttackersTest : GameTest
             var ownerUid = scene.AttackerUid;
             Pair.Server.PlayerMan.SetAttachedEntity(session, ownerUid);
             var turretCoordinates = new EntityCoordinates(gridUid, -FarAway);
-            var turretUid = scene.EntManager.SpawnEntity(_turret, turretCoordinates);
+            turretUid = scene.EntManager.SpawnEntity(_turret, turretCoordinates);
             scene.EntManager.System<KsKillCreditSystem>().SetOwner(turretUid, session.UserId);
             scene.EntManager.GetComponent<ProjectileComponent>(scene.BulletUid).Shooter = turretUid;
             Assert.That(scene.EntManager.System<KsKillCreditSystem>().GetRecipient(scene.BulletUid), Is.EqualTo(session.UserId),
@@ -154,6 +156,18 @@ public sealed class KsNpcRevealAttackersTest : GameTest
                 Is.EqualTo(transformSystem.ToMapCoordinates(turretCoordinates).Position).Using<Vector2>((a, b) => (a - b).Length() < 0.01f),
                 "and where the turret is");
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, ownerUid, out _), Is.False, "the owner did not shoot, and is not given away");
+        });
+
+        // In no faction, so no hostile: remembered for what it did.
+        await Pair.RunSeconds((float)scene.EntManager.GetComponent<NpcPerceptionComponent>(scene.ObserverUid).RevealDuration.TotalSeconds + 1f);
+        await Pair.Server.WaitAssertion(() =>
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                perceptionSystem.UpdateNow(scene.ObserverUid);
+                Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, turretUid, out var contact) && contact.State == NpcContactState.Lost,
+                    $"remembered like any other lost hostile (update {i + 1})");
+            }
         });
     }
 
@@ -174,6 +188,54 @@ public sealed class KsNpcRevealAttackersTest : GameTest
             Shoot(scene);
 
             Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.AttackerUid, out _), Is.False);
+        });
+    }
+
+    /// <summary>
+    ///     One that leaves the map while it is known is lost where it was, not followed onto the other map.
+    /// </summary>
+    [Test]
+    public async Task TestShooterThatLeavesTheMapIsLost()
+    {
+        var scene = await SetUpScene(_revealingMob);
+        var perceptionSystem = scene.EntManager.System<NpcPerceptionSystem>();
+        var otherMap = await Pair.CreateTestMap();
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Shoot(scene);
+            Assert.That(perceptionSystem.IsVisible(scene.ObserverUid, scene.AttackerUid), "precondition: shot, it knows who by");
+
+            var transformSystem = scene.EntManager.System<SharedTransformSystem>();
+            var observerMap = transformSystem.GetMapId(scene.ObserverUid);
+            transformSystem.SetCoordinates(scene.AttackerUid, new EntityCoordinates(otherMap.MapUid, Vector2.Zero));
+            perceptionSystem.UpdateNow(scene.ObserverUid);
+
+            Assert.That(perceptionSystem.TryGetContact(scene.ObserverUid, scene.AttackerUid, out var contact), "it was forgotten at once");
+            Assert.That(contact.State, Is.EqualTo(NpcContactState.Lost), "it is still tracked on another map");
+            Assert.That(transformSystem.GetMapId(contact.LastKnownCoordinates), Is.EqualTo(observerMap));
+        });
+    }
+
+    /// <summary>
+    ///     A target that was gibbed is none: the shooter takes its place, and with it the sight the NPC fights with.
+    /// </summary>
+    [Test]
+    public async Task TestShooterReplacesADeletedTarget()
+    {
+        var scene = await SetUpScene(_revealingMob);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var blackboard = scene.EntManager.GetComponent<HTNComponent>(scene.ObserverUid).Blackboard;
+            var gone = scene.EntManager.SpawnEntity(null, MapCoordinates.Nullspace);
+            blackboard.SetValue("Target", gone);
+            scene.EntManager.DeleteEntity(gone);
+
+            Shoot(scene);
+
+            Assert.That(blackboard.TryGetValue<EntityUid>("Target", out var target, scene.EntManager), "the deleted target was kept");
+            Assert.That(target, Is.EqualTo(scene.AttackerUid));
         });
     }
 

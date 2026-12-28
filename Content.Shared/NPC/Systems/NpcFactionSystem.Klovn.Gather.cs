@@ -9,6 +9,59 @@ public sealed partial class NpcFactionSystem
     private readonly HashSet<Entity<NpcFactionMemberComponent>> _klovnNearbyMembers = new();
     private readonly List<Vector2> _klovnSearchCentres = new();
 
+    private readonly HashSet<Entity<NpcFactionMemberComponent>> _ksRangeMembers = new();
+
+    /// <summary>
+    ///     Adds to <paramref name="results"/> exactly what
+    ///         <see cref="GetNearbyHostiles(Entity{NpcFactionMemberComponent?, FactionExceptionComponent?}, float)"/>
+    ///         yields, in the same order, without its enumerators and sets. For utility queries, whose ties and limits
+    ///         go by that order. Unlike the gather below, it includes contained entities and takes the whole aggro set,
+    ///         however far.
+    /// </summary>
+    /// <remarks>
+    ///     <paramref name="results"/> is not cleared first.
+    /// </remarks>
+    public void KsAddNearbyHostiles(Entity<NpcFactionMemberComponent?, FactionExceptionComponent?> entity,
+        float range,
+        HashSet<EntityUid> results)
+    {
+        if (!Resolve(entity, ref entity.Comp1, false))
+            return;
+
+        Resolve(entity, ref entity.Comp2, false);
+
+        var mapCoordinates = _xform.GetMapCoordinates(entity.Owner);
+        _ksPlanetWrap.SearchCentres(mapCoordinates.MapId, mapCoordinates.Position, range, _klovnSearchCentres);
+
+        foreach (var centre in _klovnSearchCentres)
+        {
+            // Cleared and refilled, a set lists its members in the order they went in, as a new one does.
+            _ksRangeMembers.Clear();
+            _lookup.GetEntitiesInRange(new Robust.Shared.Map.MapCoordinates(centre, mapCoordinates.MapId), range, _ksRangeMembers);
+
+            foreach (var member in _ksRangeMembers)
+            {
+                if (member.Owner == entity.Owner ||
+                    !AnyIn(member.Comp.Factions, entity.Comp1.HostileFactions) ||
+                    AnyIn(member.Comp.Factions, entity.Comp1.Factions) ||
+                    AnyIn(member.Comp.Factions, entity.Comp1.FriendlyFactions) ||
+                    entity.Comp2 != null && entity.Comp2.Ignored.Contains(member.Owner))
+                    continue;
+
+                results.Add(member.Owner);
+            }
+        }
+
+        if (entity.Comp2 == null)
+            return;
+
+        foreach (var hostileUid in entity.Comp2.Hostiles)
+        {
+            if (!entity.Comp2.Ignored.Contains(hostileUid))
+                results.Add(hostileUid);
+        }
+    }
+
     /// <summary>
     ///     <see cref="GetNearbyHostiles(Entity{NpcFactionMemberComponent?, FactionExceptionComponent?}, float)"/>,
     ///         filling <paramref name="results"/> instead of building a chain of enumerators, for callers that run
@@ -46,12 +99,13 @@ public sealed partial class NpcFactionSystem
         {
             // The same tests as GetNearbyFactions and IsEntityFriendly, without HashSet.Overlaps: it takes an
             //      IEnumerable, so it boxes the other set's enumerator on every call.
+            // The distance last: it walks the transforms, which friends and neutrals then never pay for.
             if (member.Owner == entity.Owner ||
-                !_ksPlanetWrap.InRange(_xform.GetMapCoordinates(member.Owner), mapCoordinates, range) ||
                 !AnyIn(member.Comp.Factions, entity.Comp1.HostileFactions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.Factions) ||
                 AnyIn(member.Comp.Factions, entity.Comp1.FriendlyFactions) ||
-                entity.Comp2 != null && entity.Comp2.Ignored.Contains(member.Owner))
+                entity.Comp2 != null && entity.Comp2.Ignored.Contains(member.Owner) ||
+                !_ksPlanetWrap.InRange(_xform.GetMapCoordinates(member.Owner), mapCoordinates, range))
                 continue;
 
             results.Add(member.Owner);

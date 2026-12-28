@@ -209,7 +209,7 @@ namespace Content.Client.Clickable
         }
     }
 
-    public interface IClickMapManager
+    public partial /* KS14: made partial, for opaque hulls */ interface IClickMapManager
     {
         public bool IsOccluding(Texture texture, Vector2i pos);
 

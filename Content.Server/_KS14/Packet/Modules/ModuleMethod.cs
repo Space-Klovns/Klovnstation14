@@ -1,4 +1,5 @@
-using System.Threading.Channels;
+using Content.Server._KS14.Packet.Scripting;
+using Jint.Native;
 
 namespace Content.Server._KS14.Packet.Modules;
 
@@ -13,7 +14,13 @@ public abstract class ModuleMethod
 
     public abstract object ModuleExec { get; }
 
-    public Channel<object> Channel { get; protected set; } = System.Threading.Channels.Channel.CreateUnbounded<object>();
-
     public ModuleMethod(PacketModule? module) { }
+
+    /// <summary>
+    /// What a method returns for the script to await.
+    /// </summary>
+    protected JsValue WaitFor(TryEndWait tryEnd)
+    {
+        return Module?.PacketSystem.WaitFor(Module.Executor, tryEnd) ?? JsValue.Undefined;
+    }
 }

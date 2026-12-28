@@ -15,6 +15,7 @@ namespace Content.Shared._KS14.OreVent;
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState(fieldDeltas: true)]
 [AutoGenerateComponentPause]
+[Access(typeof(OreVentSystem))]
 public sealed partial class OreVentComponent : Component
 {
     /// <summary>
@@ -156,6 +157,7 @@ public sealed partial class OreVentComponent : Component
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState, AutoGenerateComponentPause]
+[Access(typeof(OreVentSystem))]
 public sealed partial class ActiveClearingOreVentComponent : Component
 {
     [AutoNetworkedField, DataField]

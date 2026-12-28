@@ -17,15 +17,15 @@ public sealed partial class KsPortalViewComponent : Component
     /// </summary>
     /// <remarks>
     ///     The sensor fixture that nominates travellers has to match this, so it is only ever changed through
-    ///         <see cref="KsPortalTravelSystem.SetWidth"/>, which resizes the sensor with it. Read-only in the VV
+    ///         <see cref="KsPortalViewSystem.SetWidth"/>, which resizes the sensor with it. Read-only in the VV
     ///         window for the same reason: it writes by reflection, past <c>[Access]</c>, and nothing hears about
     ///         it on the server. <c>vvwrite /entity/&lt;uid&gt;/KsPortalView/Width &lt;value&gt;</c> does work,
-    ///         because the system registers that path to go through <see cref="KsPortalTravelSystem.SetWidth"/>.
+    ///         because the system registers that path to go through <see cref="KsPortalViewSystem.SetWidth"/>.
     ///     The 3-wide box in the prototype is only a placeholder for the default width; the sensor is sized to the
     ///         real one when the portal is map-initialised.
     /// </remarks>
     [DataField, AutoNetworkedField]
-    [Access(typeof(KsPortalTravelSystem))]
+    [Access(typeof(KsPortalViewSystem))]
     [ViewVariables(VVAccess.ReadOnly)]
     public float Width = 1f;
 
@@ -47,7 +47,7 @@ public sealed partial class KsPortalViewComponent : Component
     ///         right from every side.
     /// </remarks>
     [DataField, AutoNetworkedField]
-    [Access(typeof(KsPortalTravelSystem))]
+    [Access(typeof(KsPortalViewSystem))]
     public bool FacesViewer;
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed partial class KsPortalViewComponent : Component
     ///         it is off.
     /// </summary>
     [DataField, AutoNetworkedField]
-    [Access(typeof(KsPortalTravelSystem))]
+    [Access(typeof(KsPortalViewSystem))]
     public bool PlayerMade;
 
     /// <summary>

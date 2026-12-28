@@ -7,12 +7,12 @@ namespace Content.Shared._KS14.CrewVehicle.Pin;
 [RegisterComponent, AutoGenerateComponentPause, UnsavedComponent, Access(typeof(KsCrewVehiclePinSystem))]
 public sealed partial class KsCrewVehiclePinEscapedComponent : Component
 {
-    [ViewVariables]
+    [ViewVariables(VVAccess.ReadOnly)]
     public HashSet<EntityUid> Hulls = new();
 
     /// <summary>
     ///     Until when they can't be pinned against something again, having broken free of that.
     /// </summary>
-    [ViewVariables, AutoPausedField]
+    [ViewVariables(VVAccess.ReadOnly), AutoPausedField]
     public TimeSpan WallUntil;
 }

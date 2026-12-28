@@ -18,6 +18,7 @@ using Robust.Server.Player;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Timing;
 using System.Numerics;
+using Robust.Shared.Containers;
 
 namespace Content.Server._KS14.Projectiles;
 
@@ -45,6 +46,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private SharedPhysicsSystem _physics = default!;
     [Dependency] private TriggerSystem _triggerSystem = default!;
     [Dependency] private VisibilitySystem _visibilitySystem = default!;
+    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private KsRayCollisionSystem _ksRayCollisionSystem = default!;
 
     [Dependency] private EntityQuery<LagCompensationComponent> _lagCompensationQuery = default;
@@ -53,6 +55,7 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default;
     [Dependency] private EntityQuery<LagCompensationGhostComponent> _ghostQuery = default;
     [Dependency] private EntityQuery<EmbeddableProjectileComponent> _embeddableQuery = default;
+    [Dependency] private EntityQuery<ProjectileComponent> _projectileQuery = default;
 
     /// <summary>
     /// Used in place of the shooter's ping, when set: for integration tests, whose channels report a ping of zero, to
@@ -416,11 +419,15 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
 
     /// <summary>
     /// The shot resolved - whether against a ghost or a real, un-ghosted target - so every remaining
-    /// ghost from this shot is stale.
+    /// ghost from this shot is stale. Not those of a round that can go through what it hits: whoever is behind that is
+    /// still to be hit where its shooter saw them, and if it is spent after all, its shutdown drops them.
     /// </summary>
     [SubscribeLocalEvent]
     private void OnProjectileHit(Entity<LagCompensatingProjectileComponent> projectile, ref ProjectileHitEvent args)
     {
+        if (_projectileQuery.TryComp(projectile, out var projectileComponent) && projectileComponent.PenetrationThreshold > 0)
+            return;
+
         CleanupGhosts(projectile);
     }
 
@@ -444,6 +451,8 @@ public sealed partial class LagCompProjectileSystem : EntitySystem
             !_fixturesQuery.TryComp(projectileUid, out var projectileFixturesComponent) ||
             !projectileFixturesComponent.Fixtures.TryGetValue(SharedProjectileSystem.ProjectileFixture, out var projectileFixture) ||
             !_physicsQuery.TryComp(targetUid, out var targetPhysicsComponent) ||
+            !targetPhysicsComponent.CanCollide ||
+            _containerSystem.IsEntityInContainer(targetUid) ||
             !_fixturesQuery.TryComp(targetUid, out var targetFixturesComponent) ||
             FindHardFixture(targetFixturesComponent) is not { } targetFixture)
         {

@@ -129,8 +129,10 @@ public sealed class KsOverlayMapFilterTest : GameTest
             var overlay = Client.Resolve<IOverlayManager>().GetOverlay<PhosphorNightVisionOverlay>();
             Assert.That(overlay.GatherGlows(testMap.MapId, curTime), Is.Empty, "nothing glows until it is told to");
 
+#pragma warning disable RA0002 // lit by hand, as ejecting a cartridge would
             CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(hereUid).StartTime = curTime;
             CEntMan.GetComponent<PhosphorNightVisionGlowComponent>(elsewhereUid).StartTime = curTime;
+#pragma warning restore RA0002
             Assert.That(overlay.GatherGlows(testMap.MapId, curTime).Select(glow => glow.Entity.Owner), Is.EquivalentTo(new[] { hereUid }));
         });
     }

@@ -164,23 +164,15 @@ public sealed partial class KsPlanetWrapSystem : EntitySystem
     public void SearchCentres(MapId mapId, Vector2 position, float range, List<Vector2> centres)
     {
         centres.Clear();
-        centres.Add(position);
+        centres.Add(Vector2.Zero);
 
-        if (!TryGetWrapSize(mapId, out var size))
-            return;
+        if (TryGetWrapSize(mapId, out var size))
+            KsPlanetWrap.EdgeShifts(size, position, range, centres);
 
-        var half = size / 2f;
-        var x = position.X + range > half.X ? -size.X : position.X - range < -half.X ? size.X : 0f;
-        var y = position.Y + range > half.Y ? -size.Y : position.Y - range < -half.Y ? size.Y : 0f;
-
-        if (x != 0f)
-            centres.Add(position + new Vector2(x, 0f));
-
-        if (y != 0f)
-            centres.Add(position + new Vector2(0f, y));
-
-        if (x != 0f && y != 0f)
-            centres.Add(position + new Vector2(x, y));
+        for (var i = 0; i < centres.Count; i++)
+        {
+            centres[i] += position;
+        }
     }
 
     /// <summary>

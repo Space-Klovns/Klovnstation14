@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.Server.Ame.Components;
 using Content.Server.NodeContainer.Nodes;
@@ -12,6 +13,7 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Binary.Components;
 using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.Reagent;
+using Content.Shared.Lathe;
 using Content.Shared.NodeContainer;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -30,6 +32,9 @@ public sealed partial class KsPacketExecutorTest
     private const string ChemMasterId = "KsPacketTestChemMaster";
     private const string VendingMachineId = "KsPacketTestVendingMachine";
     private const string PipeId = "KsPacketTestPipe";
+    private const string LatheId = "KsPacketTestLathe";
+    private const string RecipeId = "KsPacketTestRecipe";
+    private const string OtherRecipeId = "KsPacketTestOtherRecipe";
     private const string BufferSolution = "buffer";
 
     [TestPrototypes]
@@ -87,6 +92,29 @@ public sealed partial class KsPacketExecutorTest
   - type: VendingMachine
     pack: {VendingMachineId}
 
+- type: latheRecipe
+  id: {RecipeId}
+  result: {SourceId}
+
+- type: latheRecipe
+  id: {OtherRecipeId}
+  result: {SourceId}
+
+- type: latheRecipePack
+  id: KsPacketTestRecipes
+  recipes:
+  - {RecipeId}
+  - {OtherRecipeId}
+
+- type: entity
+  id: {LatheId}
+  components:
+  - type: ApcPowerReceiver
+  - type: MaterialStorage
+  - type: Lathe
+    staticPacks:
+    - KsPacketTestRecipes
+
 - type: entity
   id: {PipeId}
   components:
@@ -132,6 +160,23 @@ public sealed partial class KsPacketExecutorTest
                 Assert.That(pressureComponent.TargetPressure, Is.EqualTo(pressure), $"The pressure pump was set to {value}.");
                 Assert.That(volumeComponent.TransferRate, Is.EqualTo(volume), $"The volume pump was set to {value}.");
             }
+        });
+    }
+
+    /// <summary>
+    ///     A script can name fewer amounts than recipes, and recipes there are none of.
+    /// </summary>
+    [Test]
+    public async Task LathePrintCallSkipsWhatItCannotPrint()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var lathe = SEntMan.Spawn(LatheId);
+            Call(lathe, new LathePrintCall { Recipes = ["KsPacketTestNoRecipe", RecipeId, OtherRecipeId], Amount = [1, 2] });
+
+            var batch = SEntMan.GetComponent<LatheComponent>(lathe).Queue.Single();
+            Assert.That(batch.Recipe.Id, Is.EqualTo(RecipeId));
+            Assert.That(batch.ItemsRequested, Is.EqualTo(2));
         });
     }
 

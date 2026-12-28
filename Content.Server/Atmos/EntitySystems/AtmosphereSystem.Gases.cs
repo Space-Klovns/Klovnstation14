@@ -310,7 +310,7 @@ namespace Content.Server.Atmos.EntitySystems
             var temperature = mixture.Temperature;
             var energy = GetThermalEnergy(mixture);
 
-            foreach (var prototype in GasReactions)
+            foreach (var prototype in _gasReactions /* KS14: GasReactions -> _gasReactions, enumerating it as IEnumerable allocated on every call */)
             {
                 if (energy < prototype.MinimumEnergyRequirement ||
                     temperature < prototype.MinimumTemperatureRequirement ||

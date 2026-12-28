@@ -85,6 +85,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         base.Started(uid, component, gameRule, args);
 
         component.NextOrderTime = _gameTiming.CurTime + component.OrderInterval;
+        NumberQueuedWaves(component);
         RefreshRespawnWindow();
     }
 
@@ -99,6 +100,24 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
         AllowBuildingInSafeZones(component);
         RestoreAftermathLights(component);
         RefreshRespawnWindow();
+        LetGoOfRound(component);
+    }
+
+    /// <summary>
+    ///     A commander ended after its uplink was lost, in what it held the round open for since (the failed commander, the
+    ///         vote, endless mode), would leave it open with nothing left to end it: the round ends over the uplink, as it
+    ///         would have without any of them.
+    /// </summary>
+    private void LetGoOfRound(KsFieldCommanderRuleComponent component)
+    {
+        component.EndlessVoteRunning = false;
+
+        // Rules are ended with the round too, which has then ended already.
+        if (component.UplinkDestroyedTime == null || GameTicker.RunLevel != GameRunLevel.InRound)
+            return;
+
+        _scenarioSystem.SetObjectivePending(component.Faction, pending: false);
+        _scenarioSystem.CheckObjectiveRoundEnd();
     }
 
     protected override void ActiveTick(EntityUid uid, KsFieldCommanderRuleComponent component, GameRuleComponent gameRule, float frameTime)

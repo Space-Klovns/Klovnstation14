@@ -112,6 +112,11 @@ public sealed partial class BloodSpraySystem : EntitySystem
     private int? _hitSeed;
 
     /// <summary>
+    ///     What seeds the rolls of the blood sprayed now: the open <see cref="BeginHit"/>'s seed, or else the tick.
+    /// </summary>
+    private int HitSeed => _hitSeed ?? (int)_gameTiming.CurTick.Value;
+
+    /// <summary>
     ///     Whether the blood sprayed inside the open <see cref="BeginHit"/> is for the hit of a client's kept copy of its
     ///         own shot, which is never run again and must leave networked state alone.
     /// </summary>
@@ -207,7 +212,7 @@ public sealed partial class BloodSpraySystem : EntitySystem
         // The same rolls on the client that predicts the hit and on the server. By the tick, for what both run on the same
         //      one (a predicted swing or hitscan shot). A bullet's hit lands on different ticks on each, and is seeded by
         //      its shot instead (BeginHit), or the stains the shooter saw changed when the server's arrived.
-        var predictedRandom = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(_hitSeed ?? (int)_gameTiming.CurTick.Value, KsSharedRandomExtensions.GetNetId(entity.Owner, EntityManager));
+        var predictedRandom = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(HitSeed, KsSharedRandomExtensions.GetNetId(entity.Owner, EntityManager));
 
         if (!TryResolveHitOrigin(entity.Owner, worldDeltaUnit, out var broadphaseUid, out var localPosition, out var localDeltaUnit))
             return;
@@ -275,15 +280,30 @@ public sealed partial class BloodSpraySystem : EntitySystem
             power -= iterationDelta;
         }
 
-        // A stain is networked state on what it is on: a kept copy's hit leaves it to the server's.
-        // TODO: predict these for a kept copy's hit as the floor decals are (KsAddKeptPredictedDecal): a client-only
-        //      stain on the wall, drawn by StainOverlayVisualizerSystem, until the server's StainedComponent state has it.
-        //      Until then the shooter sees the blood on a wall a round trip after the blood on the floor.
-        if (_keptHit)
-            return;
+        StainWalls(entity.Owner, effectCoordinates, bloodColor);
+    }
 
-        foreach (var intersectingUid in _lookupSystem.GetEntitiesInRange(effectCoordinates, 0.1f, LookupFlags.Static))
-            _stainSystem.ApplyStain(intersectingUid, effectCoordinates, bloodColor, predictedRandom.NextFloat(), predictedRandom.NextFloat(0.35f, 0.5f), texture: predictedRandom.Pick(Textures));
+    /// <summary>
+    ///     Stains every wall at <paramref name="coordinates"/>, where the spray of the hit on <paramref name="targetUid"/>
+    ///         stopped.
+    /// </summary>
+    private void StainWalls(EntityUid targetUid, in EntityCoordinates coordinates, Color bloodColor)
+    {
+        var targetNetId = KsSharedRandomExtensions.GetNetId(targetUid, EntityManager);
+        foreach (var wallUid in _lookupSystem.GetEntitiesInRange(coordinates, 0.1f, LookupFlags.Static))
+        {
+            // Each wall has rolls of its own: the client and the server need not find the same walls, or in the same order.
+            var predictedRandom = KsSharedRandomExtensions.RandomWithHashCodeCombinedSeed(HitSeed, targetNetId, KsSharedRandomExtensions.GetNetId(wallUid, EntityManager));
+            var rotationScale = predictedRandom.NextFloat();
+            var coefficient = predictedRandom.NextFloat(0.35f, 0.5f);
+            var texture = predictedRandom.Pick(Textures);
+
+            // Kept apart from the networked stains for a kept copy's hit, as its decals are.
+            if (_keptHit)
+                _stainSystem.PredictKeptStain(wallUid, coordinates, bloodColor, rotationScale, coefficient, texture);
+            else
+                _stainSystem.ApplyStain(wallUid, coordinates, bloodColor, rotationScale: rotationScale, coefficient: coefficient, texture: texture);
+        }
     }
 
     /// <summary>

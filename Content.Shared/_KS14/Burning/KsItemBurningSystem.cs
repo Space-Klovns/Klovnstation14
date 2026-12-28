@@ -166,8 +166,8 @@ public sealed partial class KsItemBurningSystem : EntitySystem
     {
         _damageableSystem.TryChangeDamage(entity.Owner, damage);
 
-        // Destructible may have broken it already.
-        if (TerminatingOrDeleted(entity.Owner))
+        // Destructible may have broken it already, and what it breaks is only queued for deletion.
+        if (TerminatingOrDeleted(entity.Owner) || EntityManager.IsQueuedForDeletion(entity.Owner))
             return;
 
         entity.Comp.Integrity -= (float)damage.GetTotal();

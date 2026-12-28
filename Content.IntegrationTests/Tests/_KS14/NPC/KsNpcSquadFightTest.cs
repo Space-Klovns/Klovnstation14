@@ -20,7 +20,7 @@ using static Content.IntegrationTests.Tests._KS14.NPC.KsNpcSquadTestHelpers;
 namespace Content.IntegrationTests.Tests._KS14.NPC;
 
 /// <summary>
-///     What a squad does together in a fight (<c>NpcSquadTacticsSystem.Fight.cs</c>): going forward on a hostile when it has
+///     What a squad does together in a fight (<c>NpcSquadPushSystem</c>, <c>NpcSquadFlankSystem</c>): going forward on a hostile when it has
 ///         a moment, and sending members round the side of one it is all fighting from the front. Tactics are driven by hand,
 ///         and what each member sees is staged.
 /// </summary>

@@ -160,7 +160,10 @@ public sealed class KsEmissiveOcclusionTest : GameTest
             approx: true);
 
         var result = new List<KsEmissionSprite>();
-        CEntMan.System<KsEmissiveOcclusionSystem>().GatherEmissionSprites(result, grid, emitters, eyeRotation);
+        CEntMan.System<KsEmissiveOcclusionSystem>().GatherEmissionSprites(result,
+            grid,
+            emitters.ConvertAll(entry => new KsInViewEmitter(entry, Box2.CenteredAround(entry.Transform.LocalPosition, Vector2.One))),
+            eyeRotation);
         return result;
     }
 

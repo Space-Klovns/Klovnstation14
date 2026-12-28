@@ -9,8 +9,8 @@ public sealed partial class KsFieldCommanderRuleSystem
     #region Strikes
 
     /// <summary>
-    ///     Drops a missile on something the defenders built, or on a defender, outside the safe zones and away from
-    ///         the defenders' own objectives. False when there was nothing it could hit.
+    ///     Drops a missile on something the defenders built, or on a defender, on the battlefield's map, outside the safe
+    ///         zones and away from the defenders' own objectives. False when there was nothing it could hit.
     /// </summary>
     private bool TryStrike(KsFieldCommanderRuleComponent component, Battlefield battlefield)
     {
@@ -23,6 +23,9 @@ public sealed partial class KsFieldCommanderRuleSystem
         }
 
         targets.AddRange(battlefield.Defenders);
+
+        // Someone building at base, or on another planet, isn't on the battlefield.
+        targets.RemoveAll(target => !battlefield.Anchors.Exists(anchor => anchor.MapId == target.MapId));
 
         // Shuffled rather than picked, so that one bad candidate doesn't call the strike off.
         _robustRandom.Shuffle(targets);

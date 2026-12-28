@@ -251,11 +251,13 @@ public sealed partial class KsFoamBlanketSystem : KsSharedFoamBlanketSystem
                 component.BoilingPoint, component.PuddleConductance, seconds);
 
             boiled = MathF.Min(MathF.Min(component.PuddleBoilRate * seconds, component.Foam), boilingHeat / component.LatentHeat);
-            if (boiled <= 0f || !AddBoiledGas(blanket, gridUid, tile, boiled))
-                boiled = 0f;
         }
 
+        // Before any boils off: this is the heat that all of the foam takes, and less foam would be left hotter by it.
         HeatContainerHelpers.AddHeat(ref component.Heat, toFoam);
+
+        if (boiled <= 0f || !AddBoiledGas(blanket, gridUid, tile, boiled))
+            boiled = 0f;
 
         var fromPuddle = toFoam + boiled * component.LatentHeat;
         if (fromPuddle != 0f)

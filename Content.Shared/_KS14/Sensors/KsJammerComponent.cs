@@ -16,6 +16,7 @@ namespace Content.Shared._KS14.Sensors;
 ///     Faction-blind: it jams allied radars caught in it too, hence the blind rear.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedSensorSystem))]
 public sealed partial class KsJammerComponent : Component
 {
     /// <summary>

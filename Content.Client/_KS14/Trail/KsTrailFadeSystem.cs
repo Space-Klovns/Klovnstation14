@@ -21,7 +21,7 @@ public sealed partial class KsTrailFadeSystem : EntitySystem
 
         while (eqe.MoveNext(out var fadeComponent, out var trailComponent))
         {
-            if (fadeComponent.StartTime == TimeSpan.MaxValue)
+            if (fadeComponent.StartTime is not { } startTime)
                 continue;
 
             if (!fadeComponent.Captured)
@@ -30,7 +30,7 @@ public sealed partial class KsTrailFadeSystem : EntitySystem
                 fadeComponent.Captured = true;
             }
 
-            var elapsed = curTime - fadeComponent.StartTime;
+            var elapsed = curTime - startTime;
             if (elapsed < TimeSpan.Zero)
                 continue;
 

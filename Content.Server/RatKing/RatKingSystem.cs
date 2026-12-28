@@ -113,6 +113,8 @@ namespace Content.Server.RatKing
             if (htn.Plan != null)
                 _htn.ShutdownPlan(htn);
 
+            _htn.KsDiscardStalePlanning(htn); // KS14: it was asked for with the old order
+
             _npc.SetBlackboard(uid, NPCBlackboard.CurrentOrders, orderType);
             _htn.Replan(htn);
         }

@@ -28,6 +28,7 @@ public sealed class KsSensorLosTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Sensor = "KsLosTestVisualSensor";
+    private const string Jammer = "KsLosTestJammer";
     private const string Occluder = "KsLosTestOccluder";
     private const string ConsoleProto = "KsLosTestShuttleConsole";
 
@@ -42,6 +43,14 @@ public sealed class KsSensorLosTest : GameTest
     providesName: true
     requireExternalMount: false
   - type: KsVisualSearch
+
+- type: entity
+  id: KsLosTestJammer
+  name: test jammer
+  components:
+  - type: KsJammer
+    enabled: true
+    requireExternalMount: false
 
 - type: entity
   id: KsLosTestOccluder
@@ -418,7 +427,7 @@ public sealed class KsSensorLosTest : GameTest
     ///         was when the last picture was built.
     /// </summary>
     [Test]
-    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks()
+    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks([Values(Sensor, Jammer)] string mounted)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -433,7 +442,7 @@ public sealed class KsSensorLosTest : GameTest
         {
             entManager.DeleteEntity(map.Grid);
             gridUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
-            entManager.SpawnEntity(Sensor, new EntityCoordinates(gridUid, mount));
+            entManager.SpawnEntity(mounted, new EntityCoordinates(gridUid, mount));
         });
 
         await Pair.RunTicksSync(60);

@@ -29,7 +29,7 @@ public sealed partial class NpcSquadTacticsSystem
 
     private void UpdateRegroup(NpcSquadGroup group)
     {
-        var walkerUid = GetWalker(group, group.LeaderUid);
+        var walkerUid = group.GetWalker(group.LeaderUid);
         var walkingHome = UpdateWalkHome(group, walkerUid);
 
         // On its own, or with somewhere to be: nobody to regroup on, or no time for it.
