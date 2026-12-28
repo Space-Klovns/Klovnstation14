@@ -77,44 +77,8 @@ public sealed partial class KsWallCondensationSystem : EntitySystem
 
         foreach (ref var entry in entries)
         {
-            var properties = entry.Properties;
-            if (!properties.Volatile)
-                continue;
-
-            var amount = entry.Amount;
-            var vaporMoles = properties.Linked ? packet.GetMoles(properties.GasIndex) : amount.Vapor;
-            if (amount.Liquid <= 0f && vaporMoles <= 0f)
-                continue;
-
-            var activity = amount.Liquid > 0f ? entry.Activity : 1f;
-            // Raised by a supercritical solvent, which holds what it dissolved past a cold wall too.
-            if (solventDensity > 1f)
-                activity *= MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, solventDensity, temperature));
-
-            var gap = WallEquilibriumGap(properties, activity, temperature, linePressure, vaporTotal, vaporMoles);
-            if (gap < 0f && temperature >= properties.CriticalTemperature)
-                continue;
-
-            var power = WallPlateauPower(properties, activity, linePressure, vaporTotal, vaporMoles, wall);
-
-            // Condensing needs the wall to shed heat, and boiling needs it to take some in.
-            if (gap < 0f ? power <= 0f : power >= 0f)
-                continue;
-
-            var heatPerMole = (properties.LatentHeat + temperature * (properties.VaporHeatCapacityPerUnit - properties.SpecificHeat)) / properties.MolesPerUnit;
-            if (heatPerMole <= 0f)
-                continue;
-
-            var budgetMoles = MathF.Abs(power) * deltaTime / heatPerMole;
-            var moles = gap < 0f
-                ? -MathF.Min(MathF.Min(-gap, vaporMoles), budgetMoles)
-                : MathF.Min(MathF.Min(gap, amount.Liquid * properties.MolesPerUnit), budgetMoles);
-            if (moles == 0f || !float.IsFinite(moles))
-                continue;
-
-            ApplyWallTransfer(packet, fluid, entry.Key, properties, amount, moles);
-            vaporTotal += moles;
-            heatOut -= moles * heatPerMole;
+            if (entry.Properties.Volatile)
+                heatOut += ExchangeEntry(packet, fluid, entry, linePressure, solventDensity, ref vaporTotal, wall, deltaTime);
         }
 
         // The wall took or gave the latent heat, so the packet keeps its temperature.
@@ -123,6 +87,52 @@ public sealed partial class KsWallCondensationSystem : EntitySystem
             packet.Fluid = null;
 
         return heatOut;
+    }
+
+    /// <summary>
+    ///     One volatile reagent's phase change at the wall.
+    /// </summary>
+    /// <param name="vaporTotal">Moles of vapor in the packet, which the change adds to or takes from.</param>
+    /// <returns>Unscaled joules given to the surroundings.</returns>
+    private static float ExchangeEntry(GasMixture packet, KsFluidMixture fluid, in KsPhaseEntry entry, float linePressure,
+        float solventDensity, ref float vaporTotal, KsWallHeatTransfer wall, float deltaTime)
+    {
+        var temperature = packet.Temperature;
+        var properties = entry.Properties;
+        var amount = entry.Amount;
+        var vaporMoles = properties.Linked ? packet.GetMoles(properties.GasIndex) : amount.Vapor;
+        if (amount.Liquid <= 0f && vaporMoles <= 0f)
+            return 0f;
+
+        var activity = amount.Liquid > 0f ? entry.Activity : 1f;
+        // Raised by a supercritical solvent, which holds what it dissolved past a cold wall too.
+        if (solventDensity > 1f)
+            activity *= MathF.Exp(KsLiquidMixtureSystem.SupercriticalLogEnhancement(properties, solventDensity, temperature));
+
+        var gap = WallEquilibriumGap(properties, activity, temperature, linePressure, vaporTotal, vaporMoles);
+        if (gap < 0f && temperature >= properties.CriticalTemperature)
+            return 0f;
+
+        var power = WallPlateauPower(properties, activity, linePressure, vaporTotal, vaporMoles, wall);
+
+        // Condensing needs the wall to shed heat, and boiling needs it to take some in.
+        if (gap < 0f ? power <= 0f : power >= 0f)
+            return 0f;
+
+        var heatPerMole = (properties.LatentHeat + temperature * (properties.VaporHeatCapacityPerUnit - properties.SpecificHeat)) / properties.MolesPerUnit;
+        if (heatPerMole <= 0f)
+            return 0f;
+
+        var budgetMoles = MathF.Abs(power) * deltaTime / heatPerMole;
+        var moles = gap < 0f
+            ? -MathF.Min(MathF.Min(-gap, vaporMoles), budgetMoles)
+            : MathF.Min(MathF.Min(gap, amount.Liquid * properties.MolesPerUnit), budgetMoles);
+        if (moles == 0f || !float.IsFinite(moles))
+            return 0f;
+
+        ApplyWallTransfer(packet, fluid, entry.Key, properties, amount, moles);
+        vaporTotal += moles;
+        return -(moles * heatPerMole);
     }
 
     /// <summary>
