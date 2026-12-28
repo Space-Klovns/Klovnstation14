@@ -22,11 +22,8 @@ public sealed class SendSignalMethod : ModuleMethod
             return;
         }
 
-        packetSys.TryWrapSystemCall(() =>
-        {
-            var eventArgs = new SignalReceivedEvent(portId); // This should have used method, but due to DeviceLinkSystem requiring source, it is not possible.
-            module.EntityManager.EventBus.RaiseLocalEvent(receiver, ref eventArgs);
-        });
+        var eventArgs = new SignalReceivedEvent(portId); // This should have used method, but due to DeviceLinkSystem requiring source, it is not possible.
+        module.EntityManager.EventBus.RaiseLocalEvent(receiver, ref eventArgs);
     }
 
     public SendSignalMethod(PacketModule? module) : base(module)

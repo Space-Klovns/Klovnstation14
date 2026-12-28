@@ -14,6 +14,7 @@ using Content.Server.Lathe;
 using Content.Server.Materials;
 using Content.Server.Radio.EntitySystems;
 using Content.Server.VendingMachines;
+using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
 using Content.Shared.Chemistry.EntitySystems;
@@ -24,6 +25,7 @@ using Content.Shared.Lathe;
 using Content.Shared.Materials;
 using Robust.Server.GameObjects;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Configuration;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
@@ -54,13 +56,14 @@ public sealed partial class PacketSystem : EntitySystem
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private DeviceLinkSystem _deviceLinkSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-
-    private int _mainThreadId;
+    [Dependency] private IConfigurationManager _configurationManager = default!;
 
     public override void Initialize()
     {
-        _mainThreadId = Environment.CurrentManagedThreadId;
         PreInitJint();
+
+        Subs.CVar(_configurationManager, KsCCVars.PacketScriptTimeShare, value => _scriptTimeShare = value, invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.PacketScriptTickBudget, value => _scriptTickBudget = TimeSpan.FromSeconds(value), invokeImmediately: true);
 
         SubscribeLocalEvent<PacketExecutorComponent, BoundUIOpenedEvent>(SubscribeUpdateUiState);
         SubscribeLocalEvent<PacketExecutorComponent, SaveExecutorCommandMessage>(OnSave);
@@ -84,22 +87,27 @@ public sealed partial class PacketSystem : EntitySystem
     }
 
     /// <summary>
-    /// Processes system call queue and logging.
+    /// Continues scripts that waited, and sends what they showed and logged.
     /// </summary>
     /// <param name="frameTime"></param>
     public override void Update(float frameTime)
     {
-        UpdateSystemCalls();
+        UpdateWaitingScripts();
 
-        // Every executor, as a killed one has no engine but still logs that its script was stopped.
+        // Every executor, as a killed one has no engine but still has things to show.
         var executorQuery = EntityQueryEnumerator<PacketExecutorComponent>();
         while (executorQuery.MoveNext(out var uid, out var executorComponent))
         {
+            foreach (var message in executorComponent.WidgetMessages.TakeAll())
+            {
+                UserInterfaceSystem.ServerSendUiMessage(uid, ExecutorUiKey.Key, message);
+            }
+
             if (executorComponent.Log == string.Empty)
                 continue;
 
             UserInterfaceSystem.ServerSendUiMessage(uid, ExecutorUiKey.Key, new LogExecutorMessage(executorComponent.Log));
-            Logger.Info(executorComponent.Log);
+            Log.Debug(executorComponent.Log);
             executorComponent.Log = string.Empty;
         }
     }
@@ -116,7 +124,8 @@ public sealed partial class PacketSystem : EntitySystem
     /// <param name="ev"></param>
     private void OnSave(Entity<PacketExecutorComponent> ent, ref SaveExecutorCommandMessage ev)
     {
-        ent.Comp.Command = ev.Command;
+        if (CheckCommandLength(ev.Command, ent))
+            ent.Comp.Command = ev.Command;
     }
 
     /// <summary>
@@ -126,6 +135,9 @@ public sealed partial class PacketSystem : EntitySystem
     /// <param name="ev"></param>
     private void OnExecute(Entity<PacketExecutorComponent> ent, ref StartExecutionMessage ev)
     {
+        if (!CheckCommandLength(ev.Command, ent))
+            return;
+
         ent.Comp.Command = ev.Command;
         TryExecute(ent.Comp.Command, ent, ev.Actor);
     }
@@ -163,10 +175,25 @@ public sealed partial class PacketSystem : EntitySystem
 
         ent.Comp.NextWidgetButtonTime = _gameTiming.CurTime + ent.Comp.WidgetButtonCooldown;
 
-        if (!TryLoadArguments(ent, ev.Arguments))
+        // A killed program leaves its widgets.
+        if (!_executorEntities.TryGetValue(ent, out var engine))
+        {
+            AddLog(ent, Loc.GetString("executor-log-no-program"));
+            return;
+        }
+
+        if (IsBusy(ent))
+        {
+            AddLog(ent, Loc.GetString("executor-log-busy"), once: true);
+            return;
+        }
+
+        if (!TryLoadArguments(ent, engine, ev.Arguments))
             return;
 
-        InvokeAction(widget.MethodName, ent);
+        // Setting the arguments can have run a script that used up its memory.
+        if (_executorEntities.TryGetValue(ent, out engine))
+            RunScript(ent, engine, running => running.Evaluate(widget.MethodName + "();"), byPlayer: true);
     }
 
     private void OnDeviceCallsRequest(Entity<PacketExecutorComponent> ent, ref ExecutorRequestCallsInfoMessage ev)
@@ -250,19 +277,12 @@ public sealed partial class PacketSystem : EntitySystem
 
     private void Dispose()
     {
-        // Scripts of the old round must not act on the next one.
-        foreach (var cts in _engineCts.Values)
-        {
-            cts.Cancel();
-        }
-
-        _callQueue.Clear();
         _packetEntities.Clear();
-        _executorEntities.Clear();
+        _executorEntities.Clear(); // Without their engines, scripts of the old round can't act on the next one.
         _methods.Clear();
         _modules.Clear();
-        _engineCts.Clear();
         _frequencies.Clear();
         _networks.Clear();
+        _leftOverRuns.Clear();
     }
 }

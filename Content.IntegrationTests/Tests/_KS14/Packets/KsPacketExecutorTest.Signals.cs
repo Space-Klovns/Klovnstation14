@@ -12,7 +12,7 @@ public sealed partial class KsPacketExecutorTest
 {
     /// <summary>
     ///     Such listeners run inside one another on the main thread, past the device links' own limit. The script's
-    ///         statement and memory limits count all of them together, and so have to end it.
+    ///         statement limit counts all of them together, and so has to end it.
     /// </summary>
     [TestCase(1, Description = "endless chain")]
     [TestCase(3, Description = "each run starts several others")]
@@ -23,6 +23,8 @@ public sealed partial class KsPacketExecutorTest
         await Server.WaitAssertion(() =>
         {
             executor = SpawnExecutor(testMap.MapCoords); // Only one on a map has an address of its own.
+            executor.Comp.MaximumExecutionStatements = 100;
+            executor.Comp.MemoryAllocation = 100_000_000; // Only the statements end it.
             Execute(executor, $@"
                 function onSignal() {{
                     log('heard');

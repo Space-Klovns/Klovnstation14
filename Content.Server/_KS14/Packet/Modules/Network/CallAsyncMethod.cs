@@ -1,5 +1,5 @@
-using System.Threading.Tasks;
 using Content.Server._KS14.Packet.States;
+using Jint.Native;
 
 namespace Content.Server._KS14.Packet.Modules.Network;
 
@@ -8,9 +8,9 @@ public sealed class CallAsyncMethod : ModuleMethod
 {
     public override PacketModule? Module { get; set; }
 
-    public override Func<int, string, DeviceCall, Task> ModuleExec { get; }
+    public override Func<int, string, DeviceCall, JsValue> ModuleExec { get; }
 
-    private async Task Func(int frequency, string address, DeviceCall call)
+    private void Func(int frequency, string address, DeviceCall call)
     {
         if (Module is not NetworkPacketModule module)
             return;
@@ -24,13 +24,25 @@ public sealed class CallAsyncMethod : ModuleMethod
             return;
         }
 
-        await module.PacketSystem.TryWrapSystemCallAsync(() => call.UpdateCall(receiver, module.PacketSystem, module.EntityManager, module.PrototypeManager, module.Executor.Comp1));
+        call.UpdateCall(receiver, module.PacketSystem, module.EntityManager, module.PrototypeManager, module.Executor.Comp1);
     }
 
     public CallAsyncMethod(PacketModule? module) : base(module)
     {
         Id = "call_async";
         Module = module;
-        ModuleExec = Func;
+        ModuleExec = (frequency, address, call) =>
+        {
+            try
+            {
+                Func(frequency, address, call);
+            }
+            catch (Exception exception)
+            {
+                return module!.PacketSystem.Refuse(module.Executor, exception);
+            }
+
+            return WaitFor(module!.PacketSystem.UntilNextTick());
+        };
     }
 }

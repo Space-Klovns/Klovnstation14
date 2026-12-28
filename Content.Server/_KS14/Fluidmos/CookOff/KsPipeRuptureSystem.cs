@@ -52,18 +52,20 @@ public sealed partial class KsPipeRuptureSystem : EntitySystem
     {
         base.Initialize();
 
-        // A net that bursts this tick bursts its first pipe this tick.
-        UpdatesAfter.Add(typeof(KsPipeCookOffSystem));
-
         Subs.CVar(_configurationManager, KsCCVars.AtmosPipeCookOffSpillFraction,
             value => _spillFraction = Math.Clamp(value, 0f, 1f), invokeImmediately: true);
     }
 
-    public override void Update(float frameTime)
+    /// <summary>
+    ///     Bursts the pipes whose turn it is. <see cref="KsPipeCookOffSystem"/> calls it every tick, for the chain's
+    ///         spacing; few pipes ever carry the component.
+    /// </summary>
+    /// <remarks>
+    ///     Called rather than an update of its own, which would move the blasts to the other side of the explosion
+    ///         system's update.
+    /// </remarks>
+    public void RuptureDuePipes()
     {
-        base.Update(frameTime);
-
-        // Every tick, for the chain's spacing. Few pipes ever carry this component.
         var curTime = _gameTiming.CurTime;
         _dueRuptures.Clear();
         var targetQuery = EntityQueryEnumerator<KsPipeCookOffComponent>();

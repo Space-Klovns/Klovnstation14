@@ -111,11 +111,14 @@ public sealed partial class KsPipeCookOffSystem : EntitySystem
         base.Update(frameTime);
 
         var curTime = _gameTiming.CurTime;
-        if (curTime < _nextCheck)
-            return;
+        if (curTime >= _nextCheck)
+        {
+            _nextCheck = curTime + CheckInterval;
+            CheckNets();
+        }
 
-        _nextCheck = curTime + CheckInterval;
-        CheckNets();
+        // After the check: a net that bursts now bursts its first pipe now.
+        _ruptureSystem.RuptureDuePipes();
     }
 
     private void CheckNets()
@@ -319,5 +322,4 @@ public sealed partial class KsPipeCookOffSystem : EntitySystem
 
         return units;
     }
-
 }
