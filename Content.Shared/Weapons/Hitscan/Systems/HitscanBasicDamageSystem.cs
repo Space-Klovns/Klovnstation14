@@ -37,7 +37,7 @@ public sealed partial class HitscanBasicDamageSystem : EntitySystem
         // KS14 start: TGMC's per-surface impact particles, as bullets have, whether or not the hit did damage: a bullet's
         //      plays on what it cannot hurt too, and armour soaking all of it is still a hit on the armour
         if (args.Data.HitCoordinates is { } hitCoordinates)
-            _ksImpactSurfaceSystem.PlayImpactPredicted(args.Data.HitEntity.Value, hitCoordinates, args.Data.ShotDirection, dmg, damageDealt, args.Data.Shooter);
+            _ksImpactSurfaceSystem.PlayImpactPredicted(args.Data.HitEntity.Value, hitCoordinates, args.Data.ShotDirection, dmg, damageDealt, args.Data.KsPredictingUser);
 
         if (!damaged)
             return;

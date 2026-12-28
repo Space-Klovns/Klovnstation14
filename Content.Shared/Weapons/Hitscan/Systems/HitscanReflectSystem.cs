@@ -43,6 +43,10 @@ public sealed partial class HitscanReflectSystem : EntitySystem
             ShotDirection = ev.Direction,
             Gun = data.Gun,
             Shooter = data.HitEntity.Value,
+            // KS14 start: whoever reflected it did not aim it, and only the client that fired it predicts it
+            KsPredictingUser = data.KsPredictingUser,
+            KsReflected = true,
+            // KS14 end
         };
 
         RaiseLocalEvent(hitscan, ref hitFiredEvent);
