@@ -4278,3 +4278,11 @@ Entries:
       message: The research console shows its points and tiers as soon as it opens.
   id: 353
   time: '2026-12-28T10:12:46.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Wearing a second source of night vision reaches your client at once.
+    - type: Fix
+      message: The thumbs-up of someone sinking in lava is shown in your own language.
+  id: 354
+  time: '2026-12-28T13:21:11.0000000+00:00'
