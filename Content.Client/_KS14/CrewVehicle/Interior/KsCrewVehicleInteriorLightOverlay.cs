@@ -42,11 +42,20 @@ public sealed partial class KsCrewVehicleInteriorLightOverlay : Overlay
     private ShaderInstance? _ambientShader;
     private KsCrewVehicleOutsideLight? _outsideLight;
     private Color _cabinAmbient;
+    private readonly Action _drawLightAction;
+
+    // What the draw action needs, for the length of one RenderInRenderTarget: a closure would allocate every frame.
+    private DrawingHandleWorld? _drawHandle;
+    private ShaderInstance? _drawAmbientShader;
+    private ShaderInstance? _drawBleedShader;
+    private Vector2 _drawTargetSize;
+    private Matrix3x2 _drawLocalMatrix;
 
     public KsCrewVehicleInteriorLightOverlay()
     {
         IoCManager.InjectDependencies(this);
         ZIndex = ContentZIndex;
+        _drawLightAction = DrawLight;
     }
 
     protected override void DisposeBehavior()
@@ -84,7 +93,6 @@ public sealed partial class KsCrewVehicleInteriorLightOverlay : Overlay
 
     protected override void Draw(in OverlayDrawArgs args)
     {
-        // Copied out of the ref struct before the lambda below captures anything.
         var viewport = args.Viewport;
         var worldHandle = args.WorldHandle;
         var outsideLight = _outsideLight;
@@ -125,29 +133,37 @@ public sealed partial class KsCrewVehicleInteriorLightOverlay : Overlay
             bleedShader.SetParameter("sharedAmbient", light.SharedAmbient);
         }
 
-        var targetSize = (Vector2)target.Size;
-        worldHandle.RenderInRenderTarget(
-            target,
-            () =>
-            {
-                if (ambientShader != null)
-                {
-                    // The whole target, skirt included, in its own pixels.
-                    worldHandle.SetTransform(Matrix3x2.Identity);
-                    worldHandle.UseShader(ambientShader);
-                    worldHandle.DrawRect(new Box2(Vector2.Zero, targetSize), Color.White);
-                }
+        _drawHandle = worldHandle;
+        _drawAmbientShader = ambientShader;
+        _drawBleedShader = bleedShader;
+        _drawTargetSize = target.Size;
+        _drawLocalMatrix = localMatrix;
 
-                if (bleedShader != null && outsideLight is { } bled)
-                {
-                    worldHandle.SetTransform(localMatrix);
-                    worldHandle.UseShader(bleedShader);
-                    worldHandle.DrawTextureRect(bled.Light, bled.WorldBounds);
-                    worldHandle.SetTransform(Matrix3x2.Identity);
-                }
+        worldHandle.RenderInRenderTarget(target, _drawLightAction, null);
 
-                worldHandle.UseShader(null);
-            },
-            null);
+        _drawHandle = null;
+    }
+
+    private void DrawLight()
+    {
+        var worldHandle = _drawHandle!;
+
+        if (_drawAmbientShader != null)
+        {
+            // The whole target, skirt included, in its own pixels.
+            worldHandle.SetTransform(Matrix3x2.Identity);
+            worldHandle.UseShader(_drawAmbientShader);
+            worldHandle.DrawRect(new Box2(Vector2.Zero, _drawTargetSize), Color.White);
+        }
+
+        if (_drawBleedShader != null && _outsideLight is { } bled)
+        {
+            worldHandle.SetTransform(_drawLocalMatrix);
+            worldHandle.UseShader(_drawBleedShader);
+            worldHandle.DrawTextureRect(bled.Light, bled.WorldBounds);
+            worldHandle.SetTransform(Matrix3x2.Identity);
+        }
+
+        worldHandle.UseShader(null);
     }
 }

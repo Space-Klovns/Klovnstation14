@@ -424,9 +424,6 @@ public sealed partial class KsLlmManager
         return false;
     }
 
-    /// <summary>
-    ///     The context size the backend actually runs with, which may differ from what was asked for.
-    /// </summary>
     private static async Task<bool> IsApiKeyAcceptedAsync(HttpClient httpClient, string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
         try
@@ -445,6 +442,9 @@ public sealed partial class KsLlmManager
         }
     }
 
+    /// <summary>
+    ///     The context size the backend actually runs with, which may differ from what was asked for.
+    /// </summary>
     private static async Task<int?> TryReadContextSizeAsync(HttpClient httpClient, string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
         try

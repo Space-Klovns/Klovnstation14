@@ -284,8 +284,6 @@ public sealed partial class RemoteDroneSystem : EntitySystem
     {
         if (controllerEntity.Comp.LinkedDroneUid is not { } lDU)
         {
-            DebugTools.Assert($"Tried to resolve a drone link for controller `{ToPrettyString(controllerEntity.Owner)}` that has no linked drone.");
-
             linkedDroneUid = null;
             return false;
         }
