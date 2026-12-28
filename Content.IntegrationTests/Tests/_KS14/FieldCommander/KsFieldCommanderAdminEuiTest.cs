@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using KsFieldCommanderAdminWindow = Content.Client._KS14.FieldCommander.Admin.KsFieldCommanderAdminWindow;
+using Content.Client.UserInterface.ControlExtensions;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.FieldCommander;
 using Content.Server._KS14.FieldCommander.Admin;
@@ -9,6 +10,7 @@ using Content.Server.Administration.Managers;
 using Content.Shared._KS14.FieldCommander;
 using Content.Shared.GameTicking.Components;
 using Robust.Client.UserInterface;
+using Robust.Client.UserInterface.Controls;
 using Robust.Shared.Console;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -300,7 +302,7 @@ public sealed class KsFieldCommanderAdminEuiTest : GameTest
             Assert.That(component.QueuedWaves[0].Announcement, Is.EqualTo("Now."), "a wave sent now goes ahead of the queue");
             Assert.That(component.NextWaveTime, Is.Not.EqualTo(nextWave), "a wave sent now is forced");
 
-            Handle(new KsFieldCommanderAdminRemoveQueuedWaveMessage(RuleNetEntity, 0));
+            Handle(new KsFieldCommanderAdminRemoveQueuedWaveMessage(RuleNetEntity, component.QueuedWaves[0].Id));
             Assert.That(component.QueuedWaves.Select(wave => wave.Announcement), Is.EqualTo(new[] { "Here they come." }),
                 "remove a queued wave");
 
@@ -407,6 +409,46 @@ public sealed class KsFieldCommanderAdminEuiTest : GameTest
             Handle(new KsFieldCommanderAdminEditPhaseMessage(RuleNetEntity, 1, null, System.TimeSpan.MaxValue, 1e30f));
             Assert.That(component.Phases[1].WaveInterval, Is.EqualTo(KsFieldCommanderRuleSystem.MaxEditedTime));
             Assert.That(component.Phases[1].Budget, Is.EqualTo(KsFieldCommanderRuleSystem.MaxEditedBudget));
+        });
+    }
+
+    /// <summary>
+    ///     A status that changes nothing in the queue leaves its rows alone: replacing them each second takes away a press
+    ///         on a remove button that has yet to be let go of. One that changes it shows the change.
+    /// </summary>
+    [Test]
+    public async Task TheQueuesButtonsOutliveAStatusThatLeavesTheQueueAsItWas()
+    {
+        await StartCommander(admin: true, defender: true);
+        await Server.WaitPost(() =>
+        {
+            for (var i = 0; i < 2; i++)
+                Assert.That(Server.System<KsFieldCommanderRuleSystem>().TryQueueWave((_ruleUid, RuleComponent), new List<(int, int)> { (0, 1) }, null), Is.True);
+
+            Server.ResolveDependency<IConsoleHost>().ExecuteCommand(Pair.Player!, "ks_fcadmin");
+        });
+        await Pair.RunTicksSync(10);
+
+        await Client.WaitAssertion(() =>
+        {
+            var window = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsFieldCommanderAdminWindow>().Single();
+            var state = window.State!;
+
+            // A queue row is what it is and its button; the custom wave tab's rows have buttons of the same name.
+            Button[] RemoveButtons() => window.GetControlOfType<Button>(fullTreeSearch: true)
+                .Where(button => button.Text == Robust.Shared.Localization.Loc.GetString("ks-fieldcommander-admin-queue-remove") && button.Parent!.ChildCount == 2)
+                .ToArray();
+
+            var buttons = RemoveButtons();
+            Assert.That(buttons, Has.Length.EqualTo(2), "precondition: a button for each wave queued");
+
+            window.UpdateStatus(state.Rule, state.Status);
+            Assert.That(RemoveButtons(), Is.EqualTo(buttons), "the same queue again must keep the same buttons");
+
+            state.Status.QueuedWaves.RemoveAt(0);
+            window.UpdateStatus(state.Rule, state.Status);
+            Assert.That(RemoveButtons(), Has.Length.EqualTo(1), "a wave gone from the queue goes from the window");
+            window.Close();
         });
     }
 

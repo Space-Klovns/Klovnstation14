@@ -4194,3 +4194,39 @@ Entries:
         station into space.
   id: 349
   time: '2026-12-28T04:30:25.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Emoji no longer make chat messages, papers, faxes and labels vanish, and
+        relayed Discord messages with emoji show up again.
+    - type: Fix
+      message: >-
+        Characters with an emoji in their description no longer get their player
+        kicked while connecting.
+  id: 350
+  time: '2026-12-28T06:20:53.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Someone lifted in a fireman carry lets go of what they were pulling, and
+        an explosion knocks them off the carrier's back.
+    - type: Fix
+      message: Gun dodgers can no longer dodge shots fired by other gun dodgers.
+    - type: Fix
+      message: >-
+        The gorilla gauntlet only shoves anomalies into disposal units that are
+        anchored.
+    - type: Fix
+      message: >-
+        Firefighting foam no longer gets hotter than its boiling point, and
+        survives the ship it is on breaking apart.
+    - type: Fix
+      message: The field commander's strikes no longer land on other maps.
+    - type: Fix
+      message: >-
+        Admins ending the field commander rule after its uplink fell no longer
+        leaves the round unable to end.
+  id: 351
+  time: '2026-12-28T06:39:05.0000000+00:00'

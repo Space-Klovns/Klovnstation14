@@ -18,6 +18,11 @@ public sealed partial class WordFilterSystem
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
+    /// <summary>
+    ///     The longest text read at all: past what any window or paper takes. The handlers check their own limits after this.
+    /// </summary>
+    public const int MaxInputLength = 15000;
+
     private static readonly LocId InputProhibitedMessage = "ks-word-filter-input-prohibited";
 
     /// <returns>True if the word filter is on and any of the texts contains a prohibited word.</returns>
@@ -36,12 +41,19 @@ public sealed partial class WordFilterSystem
     }
 
     /// <summary>
-    ///     Rejects player input containing a prohibited word, telling the player why.
+    ///     Rejects player input containing a prohibited word, telling the player why, or longer than
+    ///         <see cref="MaxInputLength"/>.
     /// </summary>
     /// <param name="userUid">Who typed it. Gets the popup; null for no popup.</param>
     /// <returns>True if the input must be rejected.</returns>
     public bool RejectProhibitedInput(EntityUid? userUid, params string?[] texts)
     {
+        foreach (var text in texts)
+        {
+            if (text?.Length > MaxInputLength)
+                return true;
+        }
+
         if (!ContainsProhibited(texts))
             return false;
 
