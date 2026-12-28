@@ -10,8 +10,8 @@ accents. The hologram remains the visible speaker and the source of hearing
 and fictional-language checks. Muffled microphone deliveries carry no clear
 text to translate. Group broadcasts update nearby speech bubbles without
 adding hidden messages to chat history or translating for distant observers.
-Hidden broadcasts retain their formatted template before client highlights
-and role codewords are applied. Translation replaces the body in that template
+Hidden broadcasts and visible lines retain their formatted template before
+client highlights and role codewords are applied. Translation replaces the body in that template
 and reapplies the same decoration once, preserving server formatting even when
 a highlighted word splits the original body into markup fragments.
 
