@@ -36,7 +36,9 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
 
         public readonly DeepLClient Client;
         public long CharsUsed;
-        public bool Exhausted;
+
+        // The account itself refuses: out of its quota, or the key is invalid. The budget is not this, see IsSpent.
+        public bool Retired;
 
         // Glossaries live on the account, so each key carries its own.
         public string? GlossaryId;
@@ -50,15 +52,22 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
     // The last glossary dictionaries handed to us, re-applied to every key when the key list changes.
     private IReadOnlyList<KsGlossaryDictionary>? _glossaryData;
 
-    public DeepLTranslator(IConfigurationManager cfg)
+    // DeepL's own address unless a test stands in for it.
+    private readonly string? _serverUrl;
+
+    public DeepLTranslator(IConfigurationManager cfg, string? serverUrl = null)
     {
         _cfg = cfg;
+        _serverUrl = serverUrl;
         _cfg.OnValueChanged(KsCCVars.TranslateDeeplKey, OnKeysChanged, invokeImmediately: true);
         _cfg.OnValueChanged(KsCCVars.TranslateMonthlyBudget, OnBudgetChanged, invokeImmediately: true);
     }
 
     // Available while at least one key still has budget.
-    public bool IsAvailable => _keys.Any(k => !k.Exhausted);
+    public bool IsAvailable => _keys.Any(key => !IsSpent(key));
+
+    // Whether a key is over the budget is worked out each time, so raising the budget brings it back.
+    private bool IsSpent(KeyState key) => key.Retired || _perKeyBudget > 0 && key.CharsUsed >= _perKeyBudget;
 
     private void OnBudgetChanged(int budget) => _perKeyBudget = budget;
 
@@ -74,7 +83,7 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
         {
             try
             {
-                _keys.Add(new KeyState(new DeepLClient(part)));
+                _keys.Add(new KeyState(new DeepLClient(part, new DeepLClientOptions { ServerUrl = _serverUrl })));
             }
             catch (Exception)
             {
@@ -92,7 +101,7 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
         for (var i = 0; i < _keys.Count; i++)
         {
             var idx = (_active + i) % _keys.Count;
-            if (_keys[idx].Exhausted)
+            if (IsSpent(_keys[idx]))
                 continue;
 
             _active = idx;
@@ -131,17 +140,21 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
             {
                 var result = await key.Client.TranslateTextAsync(text, sourceLang, targetLang, options, cancel);
                 key.CharsUsed += text.Length;
-                if (_perKeyBudget > 0 && key.CharsUsed >= _perKeyBudget)
-                    key.Exhausted = true;
                 return result.Text;
             }
             catch (QuotaExceededException)
             {
-                key.Exhausted = true; // account out for the period: rotate and retry on the next key
+                key.Retired = true; // account out for the period: rotate and retry on the next key
             }
             catch (AuthorizationException)
             {
-                key.Exhausted = true; // key invalid: retire it so rotation skips it
+                key.Retired = true; // key invalid: retire it so rotation skips it
+            }
+            catch (NotFoundException) when (options.GlossaryId != null)
+            {
+                // Deleted under us, as another server on the same account does when it starts: go on without it.
+                key.GlossaryId = null;
+                attempt--; // the same key again, once: it has no glossary now
             }
             catch (DeepLException)
             {
@@ -181,6 +194,7 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
             try
             {
                 var existing = await key.Client.ListMultilingualGlossariesAsync(cancel);
+                key.GlossaryId = null; // what is translated until the new one exists must not ask for the deleted one
                 foreach (var glossary in existing)
                 {
                     if (glossary.Name == GlossaryName)
@@ -189,7 +203,6 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
 
                 if (dicts.Length == 0)
                 {
-                    key.GlossaryId = null;
                     key.GlossaryPairs = new();
                     continue;
                 }
@@ -222,7 +235,7 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
         foreach (var key in _keys)
         {
             // A free-tier credit is one-time and does not recover, so a retired key is never re-polled.
-            if (key.Exhausted)
+            if (key.Retired)
                 continue;
 
             try
@@ -232,10 +245,8 @@ public sealed class DeepLTranslator : IKsTranslator, IDisposable
                 var limit = usage.Character?.Limit ?? 0;
 
                 key.CharsUsed = used; // reconcile the local counter to DeepL's authoritative count
-                if (usage.AnyLimitReached || (_perKeyBudget > 0 && used >= _perKeyBudget))
-                    key.Exhausted = true;
-                else
-                    anyLive = true;
+                key.Retired |= usage.AnyLimitReached;
+                anyLive |= !IsSpent(key);
 
                 totalUsed += used;
                 totalLimit += limit;
