@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Server._KS14.Fluidmos.Reactions;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.Atmos;
@@ -75,39 +76,75 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         if (mixture.Immutable || !mixture.FluidCapable)
             return;
 
-        var fluid = mixture.Fluid;
+        if (!TryBeginStep(mixture, holder, out var fluid, out var deltaTime))
+            return;
+
+        var entries = _liquidMixtureSystem.Gather(mixture, fluid);
+        var step = SetUpStep(mixture, entries, deltaTime);
+        var unitsMoved = StepEntries(mixture, fluid, entries, ref step);
+        FinishStep(mixture, fluid, step, unitsMoved);
+    }
+
+    /// <summary>
+    ///     Runs the mixture's reactions, then decides whether its phases need stepping: not those of a dry mixture with
+    ///         nothing to condense, nor of a settled one nothing has touched.
+    /// </summary>
+    /// <param name="deltaTime">Seconds the step covers.</param>
+    private bool TryBeginStep(GasMixture mixture, IGasMixtureHolder? holder, [NotNullWhen(true)] out KsFluidMixture? fluid,
+        out float deltaTime)
+    {
+        fluid = mixture.Fluid;
+        deltaTime = 0f;
 
         // Reactions first, so whatever they make settles into its phase on this same step.
         if (fluid != null)
             _reactionSystem.React(mixture, fluid, holder);
 
         var temperature = mixture.Temperature;
-        var pressure = mixture.Pressure;
 
         if (fluid == null)
         {
             // A dry pipe only wakes for a linked gas past saturation, so pumped-in steam can condense.
             if (!_liquidMixtureSystem.AnyLinkedGasCondenses(mixture, temperature))
-                return;
+                return false;
 
             fluid = mixture.Fluid = new KsFluidMixture();
         }
-        else if (fluid.PhaseSettled &&
-                 !fluid.NeedsPhaseStep(_propertiesSystem) &&
-                 MathF.Abs(temperature - fluid.LastTemperature) < SettledTemperature &&
-                 MathF.Abs(pressure - fluid.LastPressure) <= SettledPressureFraction * MathF.Max(pressure, 1f))
+        else if (IsSettled(mixture, fluid, temperature))
         {
-            return;
+            return false;
         }
 
         var now = _gameTiming.CurTime;
-        var deltaTime = fluid.LastPhaseTime is { } lastTime
+        deltaTime = fluid.LastPhaseTime is { } lastTime
             ? MathF.Min((float)(now - lastTime).TotalSeconds, MaxStepSeconds)
             : FirstStepSeconds;
         fluid.LastPhaseTime = now;
+        return true;
+    }
 
-        var entries = _liquidMixtureSystem.Gather(mixture, fluid);
+    /// <summary>
+    ///     Whether nothing has changed enough since the last step settled for another to do anything.
+    /// </summary>
+    private bool IsSettled(GasMixture mixture, KsFluidMixture fluid, float temperature)
+    {
+        if (!fluid.PhaseSettled ||
+            fluid.NeedsPhaseStep(_propertiesSystem) ||
+            !(MathF.Abs(temperature - fluid.LastTemperature) < SettledTemperature))
+            return false;
 
+        // Last, as the pressure has to be worked out.
+        var pressure = mixture.Pressure;
+        return MathF.Abs(pressure - fluid.LastPressure) <= SettledPressureFraction * MathF.Max(pressure, 1f);
+    }
+
+    /// <summary>
+    ///     Reads what the step starts from, and fills in the entries' activities.
+    /// </summary>
+    private PhaseStep SetUpStep(GasMixture mixture, Span<KsPhaseEntry> entries, float deltaTime)
+    {
+        var temperature = mixture.Temperature;
+        var pressure = mixture.Pressure;
         var heatCapacity = _atmosphereSystem.GetHeatCapacity(mixture, applyScaling: false);
         var freeVolume = mixture.FreeVolume;
         var interfaceArea = mixture.Volume * KsFluidmos.PipeInterfaceAreaPerLiter;
@@ -117,10 +154,17 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         _liquidMixtureSystem.ComputeActivities(entries, temperature);
         var bubbleTemperature = _liquidMixtureSystem.BubbleTemperature(entries, temperature, pressure, out var flashWeight);
 
-        var unitsMoved = 0f;
         var solventDensity = freeVolume > 0f ? _gasThermoSystem.ReducedSolventDensity(mixture, temperature, 1f / freeVolume) : 0f;
-        var step = new PhaseStep(heatCapacity, temperature, pressure, freeVolume, interfaceArea, deltaTime, bubbleTemperature, flashWeight, solventDensity);
+        return new PhaseStep(heatCapacity, temperature, pressure, freeVolume, interfaceArea, deltaTime, bubbleTemperature, flashWeight, solventDensity);
+    }
 
+    /// <summary>
+    ///     Moves each entry towards its phases, one after another.
+    /// </summary>
+    /// <returns>Units that changed phase.</returns>
+    private float StepEntries(GasMixture mixture, KsFluidMixture fluid, Span<KsPhaseEntry> entries, ref PhaseStep step)
+    {
+        var unitsMoved = 0f;
         for (var i = 0; i < entries.Length; i++)
         {
             ref var entry = ref entries[i];
@@ -150,6 +194,14 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
             fluid.SetAmount(entry.Key, amount);
         }
 
+        return unitsMoved;
+    }
+
+    /// <summary>
+    ///     Writes the step's temperature back, drops an emptied mixture's fluid, and notes whether it has settled.
+    /// </summary>
+    private void FinishStep(GasMixture mixture, KsFluidMixture fluid, in PhaseStep step, float unitsMoved)
+    {
         mixture.Temperature = step.Temperature;
 
         if (fluid.IsEmpty)
@@ -161,7 +213,7 @@ public sealed partial class KsFluidmosPhaseSystem : EntitySystem
         fluid.LastTemperature = mixture.Temperature;
         fluid.LastPressure = mixture.Pressure;
         fluid.MarkPhaseStepped(_propertiesSystem);
-        fluid.PhaseSettled = MathF.Abs(mixture.Temperature - temperature) < SettledTemperature && unitsMoved < SettledUnits;
+        fluid.PhaseSettled = MathF.Abs(mixture.Temperature - step.StartTemperature) < SettledTemperature && unitsMoved < SettledUnits;
     }
 
     /// <summary>
