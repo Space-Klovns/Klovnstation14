@@ -113,8 +113,8 @@ public sealed partial class KsZLevelLandingSystem : EntitySystem
 
         // Ended before the land event rather than after it, so that a subscriber can bounce or relaunch the
         //      entity with TryStartTransit without the transit it just started being torn straight back down.
-        // It also has to stop transiting before the crush below, because OnTransitPreventCollide vetoes every
-        //      contact while the component is attached - asking the collision question first would always say no.
+        // It also has to stop transiting before the crush below, because KsZLevelTransitRestrictionSystem vetoes
+        //      every contact while the component is attached - asking the collision question first would always say no.
         _zLevelPhysicsSystem.StopTransit(uid);
 
         // Deliberately not gated on the faller taking damage itself: talking its own impact damage out of
