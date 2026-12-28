@@ -30,6 +30,9 @@ public sealed class KsGunExecutionTest : InteractionTest
 
     private const string Crusher = "KsGunExecutionTestCrusher";
 
+    private const string CaselessGun = "KsGunExecutionTestCaselessGun";
+    private const string CaselessCartridge = "KsGunExecutionTestCaselessCartridge";
+
     private const int Shots = 5;
 
     [TestPrototypes]
@@ -73,6 +76,20 @@ public sealed class KsGunExecutionTest : InteractionTest
   - type: BasicEntityAmmoProvider
     proto: {Ray}
     capacity: 5
+
+- type: entity
+  id: {CaselessCartridge}
+  components:
+  - type: CartridgeAmmo
+    proto: BulletPistol
+    deleteOnSpawn: true
+
+- type: entity
+  parent: {Revolver}
+  id: {CaselessGun}
+  components:
+  - type: BallisticAmmoProvider
+    proto: {CaselessCartridge}
 
 - type: entity
   id: {SpentCartridge}
@@ -156,6 +173,20 @@ public sealed class KsGunExecutionTest : InteractionTest
             DoAfter = new Content.Shared.DoAfter.DoAfter(0, new DoAfterArgs(SEntMan, SPlayer, 1f, new ExecutionDoAfterEvent(), weaponUid, target: STarget, used: weaponUid), TimeSpan.Zero),
         }));
         Assert.That(SGun.GetAmmoCount(weaponUid), Is.EqualTo(Shots), "a shot was spent");
+    }
+
+    [Test]
+    public async Task ACaselessRoundLeavesNoCasing()
+    {
+        await StartExecution(CaselessGun);
+        await AwaitDoAfters();
+
+        await Server.WaitAssertion(() =>
+        {
+            var query = SEntMan.EntityQueryEnumerator<CartridgeAmmoComponent>();
+            while (query.MoveNext(out var uid, out var cartridgeComponent))
+                Assert.That(cartridgeComponent.Spent, Is.False, $"{SEntMan.ToPrettyString(uid)} was left behind");
+        });
     }
 
     private async Task<(EntityUid WeaponUid, EntityUid VictimUid)> StartExecution(string weapon)
