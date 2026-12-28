@@ -1,10 +1,13 @@
 using Content.Shared._KS14.Weapons.Ranged;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Weapons.Ranged.Components;
 
 namespace Content.Shared.Weapons.Ranged.Systems;
 
 public abstract partial class SharedGunSystem
 {
+    [Dependency] private KsShotDamageSystem _ksShotDamageSystem = default!;
+
     /// <summary>
     ///     Tells the ammo, the gun and the shooter of a shot what it fired, once each.
     /// </summary>
@@ -12,6 +15,10 @@ public abstract partial class SharedGunSystem
     {
         if (shotProjectiles.Count > 0)
         {
+            // Before anything below changes what this shot deals.
+            foreach (var projectileUid in shotProjectiles)
+                _ksShotDamageSystem.BeginShot(projectileUid);
+
             var ammoUsedEv = new KsAmmoUsedEvent(shotProjectiles, userUid);
             foreach (var (firedAmmoUid, _) in ammo)
             {
