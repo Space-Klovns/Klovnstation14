@@ -53,6 +53,12 @@ public sealed partial class AtmosphereSystem
             _ksTileVaporSystem.Wake(tile.GridIndex, tile);
     }
 
+    /// <returns>What a tile's air holds besides gas, or null if nothing. Unlike <see cref="GetTileMixture"/>, for asking often.</returns>
+    public KsFluidMixture? KsGetTileFluid(GridAtmosphereComponent gridAtmosphereComponent, Vector2i indices)
+    {
+        return gridAtmosphereComponent.Tiles.TryGetValue(indices, out var tile) ? tile.Air?.Fluid : null;
+    }
+
     /// <summary>
     ///     Wakes every tile holding vapor, for when its spreading is switched back on.
     /// </summary>

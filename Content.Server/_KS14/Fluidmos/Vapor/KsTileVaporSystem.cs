@@ -138,6 +138,7 @@ public sealed partial class KsTileVaporSystem : EntitySystem
 
         while (tiles-- > 0 && vaporComponent.Run.TryDequeue(out var tile))
         {
+            vaporComponent.Handled.Add(tile.GridIndices);
             if (tile.Air is not { Fluid: not null, Immutable: false } air)
             {
                 vaporComponent.Awake.Remove(tile);

@@ -1,0 +1,62 @@
+using System.Numerics;
+using Robust.Client.Graphics;
+using Robust.Shared.Enums;
+using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using DrawDepth = Content.Shared.DrawDepth.DrawDepth;
+
+namespace Content.Client._KS14.Fluidmos.Vapor;
+
+/// <summary>
+///     Draws the haze of <see cref="KsVaporHazeSystem"/> where visible gas is drawn, and lit like it, so it is dark in the dark.
+/// </summary>
+public sealed partial class KsVaporHazeOverlay : Overlay
+{
+    [Dependency] private IEntityManager _entityManager = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
+    [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private KsVaporHazeSystem _hazeSystem = default!;
+    [Dependency] private EntityQuery<KsVaporHazeFadeComponent> _fadeQuery = default!;
+
+    private readonly KsVaporHazeMesh _mesh = new();
+    private List<Entity<MapGridComponent>> _grids = new();
+
+    public override OverlaySpace Space => OverlaySpace.WorldSpaceEntities;
+
+    public KsVaporHazeOverlay()
+    {
+        ZIndex = (int)DrawDepth.Gasses;
+    }
+
+    protected override bool BeforeDraw(in OverlayDrawArgs args)
+    {
+        _grids.Clear();
+        if (args.MapId == MapId.Nullspace || _hazeSystem.MaximumOpacity <= 0f || _entityManager.Count<KsVaporHazeFadeComponent>() == 0)
+            return false;
+
+        _mapSystem.FindGridsIntersecting(args.MapId, args.WorldAABB, ref _grids, approx: true);
+        return _grids.Count > 0;
+    }
+
+    protected override void Draw(in OverlayDrawArgs args)
+    {
+        var handle = args.WorldHandle;
+        foreach (var (gridUid, _) in _grids)
+        {
+            if (!_fadeQuery.TryComp(gridUid, out var fadeComponent) || fadeComponent.Chunks.Count == 0)
+                continue;
+
+            var (_, _, worldMatrix, inverseWorldMatrix) = _transformSystem.GetWorldPositionRotationMatrixWithInv(gridUid);
+            if (!_mesh.Gather(fadeComponent.Chunks, inverseWorldMatrix.TransformBox(args.WorldBounds)))
+                continue;
+
+            handle.SetTransform(worldMatrix);
+            while (_mesh.BuildBatch(_hazeSystem.MaximumOpacity))
+            {
+                handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, Texture.White, _mesh.Indices.AsSpan(0, _mesh.IndexCount), _mesh.Vertices.AsSpan(0, _mesh.VertexCount));
+            }
+        }
+
+        handle.SetTransform(Matrix3x2.Identity);
+    }
+}
