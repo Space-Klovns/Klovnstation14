@@ -218,14 +218,13 @@ public sealed class KsDatalinkIngestTest : GameTest
         // Until both are old, the last changes have gone out and the picture is still.
         await Pair.RunSeconds(retention * 2f + 2f);
 
-        ShuttleBoundUserInterfaceState? before = null;
         await Server.WaitAssertion(() =>
         {
             Assert.That(Contacts(allyUid)[targetUid].Sources.ContainsKey(allySensorUid), "the ally should still hold, and send, its old sighting");
             Assert.That(Contacts(receiverUid)[targetUid].Sources.ContainsKey(allySensorUid), Is.False, "the old source should have been pruned");
-            Assert.That(userInterfaceSystem.TryGetUiState(consoleUid, ShuttleConsoleUiKey.Key, out before), "the console has no state");
         });
 
+        var before = await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, consoleUid);
         await Pair.RunTicksSync(60);
 
         await Server.WaitAssertion(() =>

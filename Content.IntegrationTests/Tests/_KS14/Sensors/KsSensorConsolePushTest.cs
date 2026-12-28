@@ -162,6 +162,7 @@ public sealed class KsSensorConsolePushTest : GameTest
     {
         await Setup();
         await Pair.RunTicksSync(SettleTicks);
+        await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, _consoleUid);
 
         KsSensorNavState? before = null;
         await Server.WaitAssertion(() => before = Picture());
@@ -178,7 +179,8 @@ public sealed class KsSensorConsolePushTest : GameTest
     {
         await Setup();
         await Server.WaitPost(() => Mount("KsPushTestSensor", _viewerUid, 0.5f));
-        await RunUntilRefreshed();
+        await Pair.RunTicksSync(SettleTicks);
+        await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, _consoleUid);
 
         KsSensorNavState? before = null;
         await Server.WaitPost(() =>
@@ -205,8 +207,8 @@ public sealed class KsSensorConsolePushTest : GameTest
         });
         await Pair.RunTicksSync(SettleTicks);
         await Server.WaitPost(() => Server.EntMan.DeleteEntity(sensorUid));
-        await Pair.RunTicksSync(SettleTicks * 3);
-        await RunUntilRefreshed();
+        await Pair.RunTicksSync(SettleTicks * 4);
+        await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, _consoleUid);
 
         KsSensorNavState? before = null;
         await Server.WaitPost(() =>
@@ -222,27 +224,6 @@ public sealed class KsSensorConsolePushTest : GameTest
             Assert.That(Server.EntMan.GetComponent<KsSensorContactPoolComponent>(_viewerUid).Contacts[targetUid].Sources, Has.Count.EqualTo(1));
             Assert.That(Picture(), Is.Not.SameAs(before), "the console was not told");
         });
-    }
-
-    /// <summary>
-    ///     Runs until the console is sent a picture for no other reason than the age of the last, so that the next such
-    ///         picture is <see cref="KsSensorCoverageSystem.MaxCoverageAge"/> away.
-    /// </summary>
-    private async Task RunUntilRefreshed()
-    {
-        await Pair.RunTicksSync(SettleTicks);
-        KsSensorNavState? before = null;
-        await Server.WaitPost(() => before = Picture());
-
-        var refreshed = false;
-        var ticks = KsSensorCoverageSystem.MaxCoverageAge / Server.Timing.TickPeriod * 2;
-        for (var tick = 0; tick < ticks && !refreshed; tick++)
-        {
-            await Pair.RunTicksSync(1);
-            await Server.WaitPost(() => refreshed = Picture() != before);
-        }
-
-        Assert.That(refreshed, "a watched console's picture never got a refresh on a quiet map");
     }
 
     /// <summary>
