@@ -27,12 +27,12 @@ public enum WorldSpaceEntitiesZIndex
     ChemicalFireUnder = (int)DrawDepth.Objects,
 
     /// <summary>
-    ///     Above mobs and doors, so flames cover what is standing in them, but below shutters, and below the haze.
+    ///     Above mobs and doors, so flames cover what is standing in them, but below visible gas.
     /// </summary>
-    ChemicalFireOver = (int)DrawDepth.BlastDoors,
+    ChemicalFireOver = (int)DrawDepth.Overdoors,
 
     /// <summary>
-    ///     The haze of vapor in tile air: right below visible gas, over everything but what is as tall as a potted plant.
+    ///     The haze of vapor in tile air: over mobs and doors, below shutters, what is as tall as a potted plant, and flames.
     /// </summary>
-    VaporHaze = (int)DrawDepth.Overdoors,
+    VaporHaze = (int)DrawDepth.BlastDoors,
 }

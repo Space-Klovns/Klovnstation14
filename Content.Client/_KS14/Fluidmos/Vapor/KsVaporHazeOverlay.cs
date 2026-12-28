@@ -8,7 +8,7 @@ using Robust.Shared.Map.Components;
 namespace Content.Client._KS14.Fluidmos.Vapor;
 
 /// <summary>
-///     Draws the haze of <see cref="KsVaporHazeSystem"/> right below visible gas, and lit like it, so it is dark in the dark.
+///     Draws the haze of <see cref="KsVaporHazeSystem"/> over mobs and doors but below flames and visible gas, and lit like that gas, so it is dark in the dark.
 /// </summary>
 public sealed partial class KsVaporHazeOverlay : Overlay
 {

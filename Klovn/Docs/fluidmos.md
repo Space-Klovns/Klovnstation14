@@ -384,8 +384,8 @@ has to be the gas.
 - **`KsVaporHazeSenderSystem` (server)** sends each player the 8 by 8 chunks in PVS range that they don't have as they are
   now, and nothing when there are none. Someone who joins, reconnects or walks up has none, so gets them all.
   It sends the tick after the haze is worked out, as the gas overlay does.
-- **Depth.** Haze has a depth to itself, right below visible gas (`WorldSpaceEntitiesZIndex.VaporHaze`), since overlays of one
-  depth are drawn in no set order. It covers mobs, furniture, doors, shutters and flames, but not potted plants or kudzu.
+- **Depth.** Haze has a depth no other overlay uses (`WorldSpaceEntitiesZIndex.VaporHaze`), since overlays of one depth are
+  drawn in no set order. It covers mobs, furniture and doors, but not shutters, sandbags, potted plants, flames or visible gas.
 - **Replays** record the state of `KsVaporHazeComponent`, on the grid. Players get no state, only the messages,
   apart from an empty component change of a few bytes when haze changes. While a replay is paused the haze stands still, so
   what one jumps to shows once it runs again.
