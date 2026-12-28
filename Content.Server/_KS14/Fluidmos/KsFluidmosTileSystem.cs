@@ -48,7 +48,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     /// <summary>
     ///     Spills queued from places that must not spawn, drained in <see cref="Update"/>.
     /// </summary>
-    private readonly List<(EntityCoordinates Coordinates, Solution Liquid, Solution Vapor)> _pendingSpills = new();
+    private readonly List<(EntityCoordinates Coordinates, Solution? Liquid, Solution? Vapor)> _pendingSpills = new();
 
     public override void Update(float frameTime)
     {
@@ -90,7 +90,8 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         }
 
         var solid = TakeAll(fluid, released.Temperature, bufferComponent.Liquid, bufferComponent.Vapor);
-        _iceSheetSystem.AddIce(Transform(deviceUid).Coordinates, solid);
+        if (solid != null)
+            _iceSheetSystem.AddIce(Transform(deviceUid).Coordinates, solid);
 
         // What fell short of a solution's 0.01u, kept for the next release.
         if (!fluid.IsEmpty)
@@ -103,8 +104,8 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
 
         var coordinates = Transform(deviceUid).Coordinates;
         Spill(coordinates,
-            spillLiquid ? SplitAll(bufferComponent.Liquid) : new Solution(),
-            spillVapor ? SplitAll(bufferComponent.Vapor) : new Solution());
+            spillLiquid ? SplitAll(bufferComponent.Liquid) : null,
+            spillVapor ? SplitAll(bufferComponent.Vapor) : null);
     }
 
     /// <summary>
@@ -131,7 +132,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
             return;
 
         var liquid = new Solution(reagent, FixedPoint2.New(units)) { Temperature = temperature };
-        _pendingSpills.Add((_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid, new Solution()));
+        _pendingSpills.Add((_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid, null));
     }
 
     /// <summary>
@@ -146,7 +147,9 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         var liquid = new Solution();
         var vapor = new Solution();
         var solid = TakeAll(fluid, temperature, liquid, vapor);
-        _iceSheetSystem.AddIce(coordinates, solid);
+        if (solid != null)
+            _iceSheetSystem.AddIce(coordinates, solid);
+
         _pendingSpills.Add((coordinates, liquid, vapor));
     }
 
@@ -233,7 +236,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
 
         _boiledSmoke.Remove(key);
         var coordinates = _mapSystem.GridTileToLocal(args.GridUid, gridComponent, args.Tile);
-        _pendingSpills.Add((coordinates, new Solution(), vapor));
+        _pendingSpills.Add((coordinates, null, vapor));
     }
 
     /// <summary>
@@ -267,7 +270,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         {
             entity.Comp.Remainder = null;
             var solid = TakeAll(remainder, entity.Comp.Liquid.Temperature, entity.Comp.Liquid, entity.Comp.Vapor);
-            if (solid.Volume > FixedPoint2.Zero)
+            if (solid != null)
                 _iceSheetSystem.AddIce(Transform(entity).Coordinates, solid);
         }
 
@@ -282,19 +285,30 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     ///     Moves every phase of <paramref name="fluid"/> into solutions at <paramref name="temperature"/>: liquid into
     ///         <paramref name="liquid"/>, unlinked vapor into <paramref name="vapor"/>, and the solid out as the result.
     /// </summary>
-    /// <returns>The solid, for the tile's ice sheet.</returns>
-    private Solution TakeAll(KsFluidMixture fluid, float temperature, Solution liquid, Solution vapor)
+    /// <returns>The solid, for the tile's ice sheet, or null without any.</returns>
+    private Solution? TakeAll(KsFluidMixture fluid, float temperature, Solution liquid, Solution vapor)
     {
-        var condensed = fluid.TakeLiquidAsSolution(fluid.LiquidUnits);
-        condensed.Temperature = temperature;
-        liquid.AddSolution(condensed, ProtoMan);
+        // Each phase only when there is some, as most releases hold one.
+        if (fluid.LiquidUnits > 0f)
+        {
+            var condensed = fluid.TakeLiquidAsSolution(fluid.LiquidUnits);
+            condensed.Temperature = temperature;
+            liquid.AddSolution(condensed, ProtoMan);
+        }
 
-        var solid = fluid.TakeSolidAsSolution();
-        solid.Temperature = temperature;
+        Solution? solid = null;
+        if (fluid.SolidUnits > 0f)
+        {
+            solid = fluid.TakeSolidAsSolution();
+            solid.Temperature = temperature;
+        }
 
-        var evaporated = fluid.TakeVaporAsSolution(fluid.VaporMoles, _propertiesSystem);
-        evaporated.Temperature = temperature;
-        vapor.AddSolution(evaporated, ProtoMan);
+        if (fluid.VaporMoles > 0f)
+        {
+            var evaporated = fluid.TakeVaporAsSolution(fluid.VaporMoles, _propertiesSystem);
+            evaporated.Temperature = temperature;
+            vapor.AddSolution(evaporated, ProtoMan);
+        }
 
         return solid;
     }
@@ -306,15 +320,15 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         return all;
     }
 
-    private void Spill(EntityCoordinates coordinates, Solution liquid, Solution vapor)
+    private void Spill(EntityCoordinates coordinates, Solution? liquid, Solution? vapor)
     {
         if (!coordinates.IsValid(EntityManager))
             return;
 
-        if (liquid.Volume > FixedPoint2.Zero)
+        if (liquid != null && liquid.Volume > FixedPoint2.Zero)
             _puddleSystem.TrySpillAt(coordinates, liquid, out _, sound: false);
 
-        if (vapor.Volume > FixedPoint2.Zero)
+        if (vapor != null && vapor.Volume > FixedPoint2.Zero)
             ReleaseSmoke(coordinates, vapor);
     }
 
