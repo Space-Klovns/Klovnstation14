@@ -64,6 +64,7 @@ public sealed class KsDeepLTranslatorTest
     /// <summary>
     ///     The two cvars the translator listens to.
     /// </summary>
+    [Virtual]
     public class FakeConfiguration : DispatchProxy
     {
         private Action<int>? _budgetHandler;
