@@ -162,6 +162,16 @@ public sealed partial class GasMixture
         if (Fluid == null || Immutable || ratio <= 0f)
             return;
 
+        // A draw with nothing of the fluid to take, as vapor-only draws on a net of liquid are, makes no table for it. The
+        //     split would still have counted as a change to the source, which its next phase step looks for.
+        if (Fluid.VaporMoles == 0f && (!includeLiquid || Fluid.LiquidUnits == 0f))
+        {
+            if (!Fluid.IsEmpty)
+                Fluid.Reagents.Recount();
+
+            return;
+        }
+
         var removedFluid = Fluid.RemoveRatio(ratio, includeLiquid);
         if (!removedFluid.IsEmpty)
             removed.Fluid = removedFluid;

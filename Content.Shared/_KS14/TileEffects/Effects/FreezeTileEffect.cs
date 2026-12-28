@@ -29,9 +29,7 @@ public sealed partial class FreezeTileEffect : KsTileEffect
     public override bool Execute(TileRef tileRef, float scale, ref KsTileEffectContext context)
     {
         if (scale <= 0f ||
-            context.Solution is not { } solution ||
-            context.Reagent is not { } reagent ||
-            !_prototypeManager.TryIndex<ReagentPrototype>(reagent.Prototype, out var reagentPrototype) ||
+            !TryGetSubject(context, _prototypeManager, out var solution, out var reagent, out var reagentPrototype) ||
             !_fluidmosPropertiesSystem.TryGetProperties(reagentPrototype.ID, out var properties) ||
             !properties.Freezable ||
             properties.FusionHeat <= 0f)
@@ -42,25 +40,17 @@ public sealed partial class FreezeTileEffect : KsTileEffect
         if (temperature >= meltingPoint)
             return false;
 
-        if (properties.Volatile)
+        // Below the triple point it boils instead, so there's nothing to freeze. Immutable air is the exception once it's
+        //     cooled past that: a puddle radiating under a map's air or in vacuum has no other way to go.
+        if (properties.Volatile && GetTileAir(tileRef) is { } air)
         {
-            var airQuery = new KsTileEffectAirQueryEvent(tileRef.GridUid, tileRef.GridIndices);
-            EntityManager.EventBus.RaiseEvent(EventSource.Local, ref airQuery);
-            if (airQuery.Mixture is { } air)
-            {
-                // Below the triple point it boils instead, so there's nothing to freeze. Immutable air is the exception once
-                //     it's cooled past that: a puddle radiating under a map's air or in vacuum has no other way to go.
-                var boilingPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, air.Pressure);
-                if (boilingPoint < meltingPoint && (!air.Immutable || temperature > boilingPoint))
-                    return false;
-            }
+            var boilingPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, air.Pressure);
+            if (boilingPoint < meltingPoint && (!air.Immutable || temperature > boilingPoint))
+                return false;
         }
 
         var specificHeat = reagentPrototype.SpecificHeat;
-        // Whatever an earlier effect of this reagent already claimed is removed afterwards, along with its heat capacity.
-        var heatCapacity = solution.GetHeatCapacity(_prototypeManager) - context.RemovedVolume * specificHeat;
-        var available = (float)solution.GetReagentQuantity(reagent) - context.RemovedVolume;
-        if (heatCapacity <= 0f || available <= 0f)
+        if (!TryGetUnclaimed(context, _prototypeManager, solution, reagent, reagentPrototype, out var heatCapacity, out var available))
             return false;
 
         // Freezing u units at the melting point leaves (C - u c) T' + u c Tm = C T + u Lf; at T' = Tm, u = C (Tm - T) / Lf.
