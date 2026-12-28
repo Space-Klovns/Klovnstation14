@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Server.Construction;
 using Content.Server.Construction.Components;
@@ -37,8 +38,13 @@ public sealed class KsConstructionCancelledStepTest : InteractionTest
       steps:
       - tool: Cutting
         doAfter: 0.1
+    - to: pried slowly
+      steps:
+      - tool: Prying
+        doAfter: 200
   - node: built
   - node: pried
+  - node: pried slowly
   - node: cut
 
 - type: entity
@@ -64,6 +70,28 @@ public sealed class KsConstructionCancelledStepTest : InteractionTest
 
         await InteractUsing(Weld);
         Assert.That(Comp<ConstructionComponent>().Node, Is.EqualTo("built"), "welding again must finish it with no more material");
+    }
+
+    /// <summary>
+    ///     The two edges begin with the same tool, one of them taking much longer.
+    /// </summary>
+    [Test]
+    public async Task ADoAfterDoesNotFinishAnEdgePickedWhileItRan()
+    {
+        await SpawnTarget(Thing);
+        await InteractUsing(Pry, awaitDoAfters: false);
+        Assert.That(ActiveDoAfters.Count(), Is.EqualTo(1), "prying should have started");
+
+        await Server.WaitPost(() =>
+        {
+            var component = Comp<ConstructionComponent>();
+            var node = SEntMan.System<ConstructionSystem>().GetCurrentNode(STarget!.Value, component)!;
+            ConstructionSystem.KsSelectEdge(component, node.Edges.ToList().FindIndex(edge => edge.Target == "pried slowly"));
+        });
+        await AwaitDoAfters();
+
+        Assert.That(Comp<ConstructionComponent>().Node, Is.EqualTo("start"),
+            "the time spent on one edge's step must not finish another's");
     }
 
     /// <summary>

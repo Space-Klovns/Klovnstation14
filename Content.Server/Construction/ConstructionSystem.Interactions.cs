@@ -251,6 +251,11 @@ namespace Content.Server.Construction
                 if (interactDoAfter.Cancelled)
                     return HandleResult.False;
 
+                // KS14 start: it only finishes the step it was started for
+                if (interactDoAfter.KsStartedStep is { } ksStartedStep && ksStartedStep != step)
+                    return HandleResult.False;
+                // KS14 end
+
                 ev = new InteractUsingEvent(
                     interactDoAfter.User,
                     interactDoAfter.Used!.Value,
@@ -300,7 +305,7 @@ namespace Content.Server.Construction
                         // If we still haven't completed this step's DoAfter...
                         if (doAfterState == DoAfterState.None && insertStep.DoAfter > 0)
                         {
-                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing);
+                            var doAfterEv = new ConstructionInteractDoAfterEvent(EntityManager, interactUsing) { KsStartedStep = step } /* KS14: added the step */;
 
                             var doAfterEventArgs = new DoAfterArgs(EntityManager, interactUsing.User, step.DoAfter, doAfterEv, uid, uid, interactUsing.Used)
                             {
@@ -595,9 +600,9 @@ namespace Content.Server.Construction
         private void EnqueueEvent(EntityUid uid, ConstructionComponent construction, object args)
         {
             // KS14 start: a cancelled do-after is never enqueued, so what it leaves behind is handled here
-            if (args is ConstructionInteractDoAfterEvent { Cancelled: true })
+            if (args is ConstructionInteractDoAfterEvent { Cancelled: true } ksCancelled)
             {
-                KsLeaveUnbegunEdge(construction);
+                KsLeaveUnbegunEdge((uid, construction), ksCancelled.KsStartedStep);
                 return;
             }
             // KS14 end
