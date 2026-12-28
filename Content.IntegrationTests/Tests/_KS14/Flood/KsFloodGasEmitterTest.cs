@@ -94,6 +94,29 @@ public sealed class KsFloodGasEmitterTest : GameTest
         });
     }
 
+    /// <summary>
+    /// Every active tile costs the server, and there can be many growths in a nest that is full of gas.
+    /// </summary>
+    [Test]
+    public async Task ATileAtItsMaximumPressureCanSettle()
+    {
+        var emitterUid = await SpawnWalledIn(_limitedEmitter);
+        // Many intervals, as a tile can also be at rest for a moment between two of them.
+        var ticksToSettle = Server.Timing.TickRate * 2;
+        var quietTicks = 0;
+        for (var tick = 0; tick < Server.Timing.TickRate * 60 && quietTicks < ticksToSettle; tick++)
+        {
+            await Pair.RunTicksSync(1);
+            await Server.WaitPost(() =>
+            {
+                var gridUid = SComp<TransformComponent>(emitterUid).GridUid!.Value;
+                quietTicks = SComp<GridAtmosphereComponent>(gridUid).ActiveTilesCount == 0 ? quietTicks + 1 : 0;
+            });
+        }
+
+        Assert.That(quietTicks, Is.EqualTo(ticksToSettle), "The emitter kept its tile awake without giving off anything.");
+    }
+
     private async Task<EntityUid> SpawnWalledIn(EntProtoId emitter)
     {
         var map = await Pair.CreateTestMap();
