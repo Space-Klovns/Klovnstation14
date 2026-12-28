@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable RA0002 // the test sets component state by hand
 using Content.Client._KS14.NightVision;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.NightVision;

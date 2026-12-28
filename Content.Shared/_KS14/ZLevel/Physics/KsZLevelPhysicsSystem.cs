@@ -421,7 +421,8 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
             _containerSystem.IsEntityInContainer(uid) ||
             !_zLevelSystem.TryGetZLevel((uid, transformComponent), out var zLevelEntity))
         {
-            RemComp<KsZLevelTransitComponent>(uid);
+            // Deferred: Update is enumerating these.
+            RemCompDeferred<KsZLevelTransitComponent>(uid);
             return;
         }
 
@@ -448,7 +449,7 @@ public sealed partial class KsZLevelPhysicsSystem : EntitySystem
             if (!hasGravity)
             {
                 EnsureComp<KsPendingZLevelTransitComponent>(uid);
-                RemComp<KsZLevelTransitComponent>(uid);
+                RemCompDeferred<KsZLevelTransitComponent>(uid);
                 return;
             }
 
