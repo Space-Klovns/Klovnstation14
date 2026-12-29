@@ -1,10 +1,13 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Atmos;
+using Content.Server._KS14.Atmos.Piping.Trinary.Components;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Atmos.Piping.Binary.Components;
 using Content.Server.Atmos.Piping.Trinary.Components;
 using Content.Server.Atmos.Piping.Unary.Components;
 using Content.Shared._KS14.Atmos;
+using Content.Shared._KS14.Atmos.ThresholdGate;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
@@ -17,8 +20,9 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
 /// <summary>
-///     Every device that moves gas pays for it in heat: one that compresses puts its whole work into the gas and the room,
-///         and one that only lets gas through throttles it. The heat is counted over everything the device touches, so a
+///     The devices that pump or pass gas pay for it in heat: one that compresses puts its whole work into the gas and the room,
+///         and one that only lets gas through throttles it. Radiators, circulators, passive vents, manual valves, nuclear
+///         reactors and their turbines don't: they trade heat in ways of their own, or join their nets. The heat is counted over everything the device touches, so a
 ///         device that forgets it, or drops part of it, fails. What <see cref="KsTransferThermoSystem"/> works out is
 ///         <c>KsTransferThermoTests</c>'s to check; that each device asks it, with the right pressures, is checked here.
 /// </summary>
@@ -53,6 +57,9 @@ public sealed class KsDeviceTransferHeatTests : KsFluidmosDeviceTestBase
         new("filter, passed through", "GasFilter", "inlet", "outlet", (entityManager, uid) => SetUpFilter(entityManager, uid, Gas.Oxygen)),
         new("mixer, first inlet", "GasMixer", "inlet", "outlet", (entityManager, uid) => SetUpMixer(entityManager, uid, 1f)),
         new("mixer, second inlet", "GasMixer", "filter", "outlet", (entityManager, uid) => SetUpMixer(entityManager, uid, 0f)),
+        new("molar mixer, first inlet", "MolarMixer", "inlet", "outlet", (entityManager, uid) => SetUpMolarMixer(entityManager, uid, 1f)),
+        new("molar mixer, second inlet", "MolarMixer", "filter", "outlet", (entityManager, uid) => SetUpMolarMixer(entityManager, uid, 0f)),
+        new("phase separator", "KsPhaseSeparator", "inlet", "outlet"),
         new("vent, releasing", "GasVentPump", "pipe", null, (entityManager, uid) => SetUpVent(entityManager, uid, VentPumpDirection.Releasing)),
         new("vent, siphoning", "GasVentPump", null, "pipe", (entityManager, uid) => SetUpVent(entityManager, uid, VentPumpDirection.Siphoning)),
         new("scrubber, scrubbing", "GasVentScrubber", null, "pipe"),
@@ -68,7 +75,17 @@ public sealed class KsDeviceTransferHeatTests : KsFluidmosDeviceTestBase
         new("pressure regulator", "GasPressureRegulator", "inlet", "outlet",
             (entityManager, uid) => entityManager.GetComponent<GasPressureRegulatorComponent>(uid).Threshold = Atmospherics.OneAtmosphere),
         new("pressure controlled valve", "PressureControlledValve", "inlet", "outlet"),
-        new("recycler", "GasRecycler", "inlet", "outlet"),
+        new("threshold gate", "KsThresholdGate", "inlet", "outlet",
+            (entityManager, uid) =>
+            {
+                var gateComponent = entityManager.GetComponent<KsThresholdGateComponent>(uid);
+                gateComponent.Enabled = true;
+                gateComponent.TargetTemperature = Atmospherics.T20C;
+            }),
+        new("expansion valve", "KsExpansionValve", "inlet", "outlet"),
+        // Never hot enough to turn the gas into another, which changes its heat.
+        new("recycler", "GasRecycler", "inlet", "outlet",
+            (entityManager, uid) => entityManager.GetComponent<GasRecyclerComponent>(uid).MinTemp = float.PositiveInfinity),
         new("leaking tank", "OxygenTankFilled", null, null,
             (entityManager, uid) => entityManager.GetComponent<GasTankComponent>(uid).ReleaseValveOpen = true),
     ];
@@ -86,6 +103,13 @@ public sealed class KsDeviceTransferHeatTests : KsFluidmosDeviceTestBase
         mixerComponent.Enabled = true;
         mixerComponent.InletOneConcentration = firstShare;
         mixerComponent.InletTwoConcentration = 1f - firstShare;
+    }
+
+    private static void SetUpMolarMixer(IEntityManager entityManager, EntityUid uid, float firstShare)
+    {
+        var mixerComponent = entityManager.GetComponent<MolarMixerComponent>(uid);
+        mixerComponent.Enabled = true;
+        mixerComponent.InletOneConcentration = firstShare;
     }
 
     private static void SetUpVent(IEntityManager entityManager, EntityUid uid, VentPumpDirection direction)
@@ -182,8 +206,7 @@ public sealed class KsDeviceTransferHeatTests : KsFluidmosDeviceTestBase
             valveComponent.Gain = 1f;
             FillWithGas(NodeAir(valveUid, valveComponent.ControlName), outlet.Pressure + valveComponent.Threshold + opening);
 
-            const float deltaTime = 0.5f; // UpdateDevice's
-            var expected = valveComponent.KsLiquidConductance * opening * MathF.Sqrt(inlet.Pressure - outlet.Pressure) * deltaTime;
+            var expected = valveComponent.KsLiquidConductance * opening * MathF.Sqrt(inlet.Pressure - outlet.Pressure) * UpdateSeconds;
             Assert.That(expected, Is.LessThan(0.5f * units), "precondition: the inlet doesn't run dry");
 
             UpdateDevice(testMap, valveUid);

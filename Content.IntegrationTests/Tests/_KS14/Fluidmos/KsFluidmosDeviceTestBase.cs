@@ -36,6 +36,11 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
     protected const float WaterUnits = 20f;
     protected const float EthanolVaporUnits = 5f;
 
+    /// <summary>
+    ///     How long one <see cref="UpdateDevice"/> lasts.
+    /// </summary>
+    protected const float UpdateSeconds = 0.5f;
+
     protected async Task<TestMapData> CreateBreathableTestMap()
     {
         var server = Pair.Server;
@@ -171,7 +176,7 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
         Entity<GridAtmosphereComponent, GasTileOverlayComponent> grid = (gridUid,
             entityManager.EnsureComponent<GridAtmosphereComponent>(gridUid),
             entityManager.EnsureComponent<GasTileOverlayComponent>(gridUid));
-        var ev = new AtmosDeviceUpdateEvent(0.5f, grid, (testMap.MapUid, null));
+        var ev = new AtmosDeviceUpdateEvent(UpdateSeconds, grid, (testMap.MapUid, null));
         entityManager.EventBus.RaiseLocalEvent(deviceUid, ref ev);
     }
 

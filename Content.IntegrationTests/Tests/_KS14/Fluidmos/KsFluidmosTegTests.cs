@@ -119,6 +119,97 @@ public sealed class KsFluidmosTegTests : KsFluidmosDeviceTestBase
         });
     }
 
+    /// <summary>
+    ///     Liquid packed into a pipe presses harder than its gas does, and the circulator levels that too: with only gas in the
+    ///         inlet, or liquid as well.
+    /// </summary>
+    [Test]
+    public async Task CirculatorLevelsAgainstAPackedOutlet([Values(0f, 0.8f)] float inletLiquid)
+    {
+        var testMap = await CreateBreathableTestMap();
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(circulatorUid, "inlet");
+            var outlet = NodeAir(circulatorUid, "outlet");
+            Pack(outlet, HalfPercentOver, 0f);
+            Pack(inlet, inletLiquid, 2f * outlet.Pressure);
+            var before = inlet.Pressure;
+
+            UpdateDevice(testMap, generatorUid);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(inlet.Pressure, Is.LessThan(before), "The circulator moved nothing, so this proves nothing.");
+                Assert.That(outlet.Pressure, Is.EqualTo(inlet.Pressure).Within(1f).Percent, "The circulator didn't level the pressures.");
+            }
+        });
+    }
+
+    /// <summary>
+    ///     The same the other way round: the inlet's pressure is all liquid, with no gas to speak of to work a flow out from.
+    /// </summary>
+    [Test]
+    public async Task CirculatorRelievesAPackedInlet([Values(0f, 1f)] float inletGasPressure)
+    {
+        var testMap = await CreateBreathableTestMap();
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(circulatorUid, "inlet");
+            var outlet = NodeAir(circulatorUid, "outlet");
+            Pack(inlet, HalfPercentOver, inletGasPressure);
+            Pack(outlet, 0f, Atmospherics.OneAtmosphere);
+
+            const int mostUpdates = 1000;
+            for (var i = 0; i < mostUpdates && inlet.Pressure > 1.01f * outlet.Pressure; i++)
+                UpdateDevice(testMap, generatorUid);
+
+            Assert.That(outlet.Pressure, Is.EqualTo(inlet.Pressure).Within(1f).Percent, "The circulator didn't level the pressures.");
+        });
+    }
+
+    [Test]
+    public async Task DryCirculatorFlowIsUpstreams([Values(100f, 900f)] float inletTemperature)
+    {
+        var testMap = await CreateBreathableTestMap();
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(circulatorUid, "inlet");
+            var outlet = NodeAir(circulatorUid, "outlet");
+            Pack(inlet, 0f, 10f * Atmospherics.OneAtmosphere, inletTemperature);
+            Pack(outlet, 0f, Atmospherics.OneAtmosphere);
+            var inletMoles = inlet.TotalMoles;
+            var outletMoles = outlet.TotalMoles;
+            // Upstream's formula, before Fluidmos touched it.
+            var upstream = inletMoles - (inletMoles + outletMoles) * outlet.Temperature * inlet.Volume / (inlet.Temperature * outlet.Volume + outlet.Temperature * inlet.Volume);
+
+            UpdateDevice(testMap, generatorUid);
+
+            Assert.That(inletMoles - inlet.TotalMoles, Is.EqualTo(upstream).Within(0.01f).Percent);
+        });
+    }
+
+    // Of the pipe's volume.
+    private const float HalfPercentOver = 1f - KsFluidmos.MinFreeVolumeFraction + 0.005f;
+
+    private static void Pack(GasMixture air, float liquidShare, float gasPressure, float temperature = Atmospherics.T20C)
+    {
+        air.Clear();
+        air.Temperature = temperature;
+        if (liquidShare > 0f)
+        {
+            air.Fluid = new KsFluidMixture();
+            air.Fluid.AddLiquid(WaterKey, liquidShare * air.Volume / KsFluidmos.LitersPerUnit);
+        }
+
+        air.SetMoles(Gas.Nitrogen, gasPressure * air.FreeVolume / (Atmospherics.R * temperature));
+    }
+
     private async Task<(EntityUid Generator, EntityUid Circulator)> SpawnGenerator(TestMapData testMap)
     {
         var server = Pair.Server;

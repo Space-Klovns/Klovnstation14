@@ -322,8 +322,15 @@ mixture and cost it activity.
   - `FractionToMaxPressure` for a device that forces its flow (volume pump, filter): the outlet's highest pressure.
   - `KsMixShareThatFits` for the mixers: the same, with one share for both inlets, which keeps their ratio. The molar mixer
     still lets its gas overshoot.
+  - `KsForcedShareThatFits` for a device that takes its inlet in whatever the pressures (the nuclear reactor and its
+    turbine): what a pump may fill an outlet to, or the pressure the flow comes from if that is more. The turbine leaves the
+    rest in its inlet, and makes no power from it. The reactor puts it back after it has cooled the core. A turbine that
+    dumps onto its tile isn't limited.
 
   A pressure pump needs none: it takes liquid by its pseudo-moles, which fill less room than the gas they stand for.
+- **A circulator levels hydraulic pressure too.** Its formula goes by moles, which can't see what packed liquid presses
+  with, though the difference that starts the flow counts it. `KsHydraulicPressure` is added to the formula, and is zero
+  without packed liquid. The radiator works from the pressures themselves, and needs nothing.
 - **Passive devices** (passive gate, regulator, pressure-controlled valve, passive vent) move liquid separately, by the
   orifice law, in `KsLiquidFlowSystem.Transfer`: `conductance * √ΔP * dt` units, bisected so the flow can't overshoot
   the pressures it equalises. `DefaultLiquidConductance` gives 100 u/s at 100 kPa. The regulator passes
@@ -337,7 +344,8 @@ mixture and cost it activity.
 What forces its flow (pumps, filters, mixers, the injector, the phase separator) draws a pipe of only liquid until it is
 empty. What only lets it pass (passive gates, regulators, valves, vents, radiators, circulators) doesn't, against any
 pressure: there is nothing to push with. A manual valve joins its nets, so it shares liquid anyway, and a passive vent
-lets the room's air in, which then drives the liquid out. `KsLiquidOnlyDeviceTests` runs each of them.
+lets the room's air in, which then drives the liquid out. A recycler and a radiator still let a little seep into a pipe
+under `MinLiquidPressure`, so `KsSweepLimit` counts that pressure for the source. `KsLiquidOnlyDeviceTests` runs each of them.
 
 Every upstream device that touches this carries a `KS14` marker. *Merging upstream*, below, lists them
 all.
@@ -739,7 +747,7 @@ To list the files again (the reagents, `AtmosSensorData.cs` and the hydrogen lis
 have an `InitialiseKlovn` of their own.
 
 ```sh
-git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsSweepThatFits|KsMixShareThatFits|KsFractionThatFits|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|HeatDevice|[Kk]sReagentSeparation|KsTryDiscardGroup|KsAllowWholeGroups|KsTryDrawAsHaze|BoilingPoint is in Kelvin|units documented' \
+git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsSweepThatFits|KsMixShareThatFits|KsFractionThatFits|KsHydraulicPressure|KsTakeInlet|KsReturnWhatDoesNotFit|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|HeatDevice|[Kk]sReagentSeparation|KsTryDiscardGroup|KsAllowWholeGroups|KsTryDrawAsHaze|BoilingPoint is in Kelvin|units documented' \
   -- 'Content.*' Resources/Prototypes ':!*_KS14/*' ':!*Klovn*' ':!*_KsModule*' ':!*.Ks.*' ':!Content.IntegrationTests/*'
 ```
 
@@ -795,12 +803,12 @@ Devices:
 | `Content.Server/Atmos/Portable/PortableScrubberSystem.cs` | Passes `ksScrubVapor` on, draws in smoke, releases to the tile when broken | Fumes and smoke stay; a broken scrubber loses its fluid | `KsTileVaporReleaseTests`* (`ksScrubVapor`), `KsDeviceReleaseTests` (smoke, and breaking) | `Scrub` and the destruction handler |
 | `Content.Server/Atmos/Portable/PortableScrubberComponent.cs` | `KsScrubAerosols` | Doesn't compile | the build | Fields moving to shared |
 | `Content.Server/PneumaticCannon/PneumaticCannonSystem.cs` | Releases to the tile | A shot loses the tank's fluid | `KsDeviceReleaseTests` | The merge |
-| `Content.Server/Power/Generation/Teg/TegSystem.cs` | Gas and vapor moles, `FreeVolume`, `KsRemoveGasShare` | The TEG misreads wet loops, and packs a small outlet with liquid | `KsFluidmosTegTests` | The flow formula |
+| `Content.Server/Power/Generation/Teg/TegSystem.cs` | Gas and vapor moles, `FreeVolume`, `KsRemoveGasShare`, `KsHydraulicPressure` | The TEG misreads wet loops, packs a small outlet with liquid, and overshoots or stalls against a packed pipe | `KsFluidmosTegTests` | The flow formula |
 | `Content.Server/Power/Generator/GasPowerReceiverSystem.cs` | Merges only its own packet, through `MergeIntoAir` | It eats fluid | `KsFluidmosDeviceConservationTests` | The merge |
 | `Content.Server/Movement/Systems/JetpackSystem.cs` | Counts vapor, leaves liquid | A jetpack cuts out on vapor and burns its liquid | `KsFluidmosDeviceConservationTests` | The fuel check |
-| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/NuclearReactorSystem.cs` | `FluidCapable` coolant, counted by `TransferMoles`; spills in a meltdown | The reactor loses its coolant | `KsFluidmosDeviceConservationTests` (the spill) | New places that make `AirContents` |
+| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/NuclearReactorSystem.cs` | `FluidCapable` coolant, counted by `TransferMoles`; spills in a meltdown; `KsReturnWhatDoesNotFit` | The reactor loses its coolant, or packs a small outlet with it | `KsFluidmosDeviceConservationTests` (the spill), `KsLiquidSweepTests` (what the outlet has room for) | New places that make `AirContents`; the merge into the outlet |
 | `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/ReactorPartSystem.cs` | `MergeIntoAir`, with or without tile air; `TransferMoles` | A melted part loses its coolant | `KsFluidmosDeviceConservationTests` (the merge) | As above |
-| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/TurbineSystem.cs` | `MergeIntoAir` | A ruined turbine loses its inlet | `KsFluidmosDeviceConservationTests` | The dump branch |
+| `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/TurbineSystem.cs` | `MergeIntoAir`; `KsTakeInlet` | A ruined turbine loses its inlet; a running one packs a small outlet with liquid | `KsFluidmosDeviceConservationTests` (the dump), `KsLiquidSweepTests` (what the outlet has room for) | The dump branch; the removal call |
 
 Breathing, puddles, reagents and interface:
 
@@ -881,6 +889,8 @@ what they use:
 - `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingPullSystem.Klovn.Separation.cs`
 - `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingReactorSystem.Klovn.Separation.cs`
 - `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingSmartFridgeSystem.Klovn.Separation.cs`
+- `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/NuclearReactorSystem.Klovn.LiquidSweep.cs`
+- `Content.Server/_FarHorizons/Power/Generation/NuclearReactor/TurbineSystem.Klovn.LiquidSweep.cs`
 - `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Klovn.Fluidmos.cs`
 - `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Klovn.LiquidSweep.cs`
 - `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs`
@@ -919,7 +929,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`, or in the folder
 | `KsFluidmosDeviceConservationTests`, `KsFluidmosMixerTests`, `KsFluidmosTegTests`, `KsFluidPressureTransferTests` | Upstream devices neither lose nor make fluid; mixers, vents and pumps in wet pipes; the TEG; the pressure helpers |
 | `KsLiquidSweepTests` | Swept liquid neither turns a flow back nor overfills the outlet, through every device that joins two nets |
 | `KsDeviceReleaseTests` | What a device lets out into the room or draws from it: liquid, vapor, gas, puddles, smoke, and what scrubbers take |
-| `KsDeviceTransferHeatTests` | Every device that moves gas pays its compression work or throttles; liquid through the pressure controlled valve |
+| `KsDeviceTransferHeatTests` | The devices that pump or pass gas pay their compression work or throttle; liquid through the pressure controlled valve |
 | `KsInternalsVaporTests` | Vapor breathed from a tank |
 | `KsPipeCookOffTest` | Cook-off, rupture and spray |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |

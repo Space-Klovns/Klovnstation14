@@ -13,9 +13,10 @@ namespace Content.Shared._KS14.Fluidmos;
 public readonly struct KsSweepLimit
 {
     /// <summary>
-    ///     Bisection steps. The lower bound is taken, so more of them only mean moving a little more.
+    ///     Bisection steps. The lower bound is taken, so more of them only mean moving a little more. Sixteen left a packed pipe
+    ///         several kPa from level for good: a ten-thousandth of its liquid is worth tens of kPa.
     /// </summary>
-    private const int Iterations = 16;
+    private const int Iterations = 24;
 
     private readonly KsSweptLoad _load;
     private readonly GasMixture _receiver;
@@ -39,6 +40,17 @@ public readonly struct KsSweepLimit
     public float ToReceiverPressure(float highestPressure)
     {
         return Largest(source: null, MathF.Max(highestPressure, ReceiverPressure(1f, withLiquid: false)));
+    }
+
+    /// <summary>
+    ///     As <see cref="ToReceiverPressure"/>, for devices that force everything they take in, whatever the pressures. What
+    ///         liquid the receiver already holds doesn't count towards how far the gas alone would have gone: in what room it
+    ///         leaves, that is any pressure at all.
+    /// </summary>
+    public float ToForcedPressure(float highestPressure)
+    {
+        var gasAlone = GasMixture.KsPressureOf(_receiverMoles + _load.Moles, ReceiverTemperature(1f, withLiquid: false), _receiver.Volume, condensedUnits: 0f);
+        return Largest(source: null, MathF.Max(highestPressure, gasAlone));
     }
 
     /// <summary>
@@ -88,26 +100,33 @@ public readonly struct KsSweepLimit
         if (withLiquid)
             condensed -= share * _load.LiquidUnits;
 
-        return GasMixture.KsPressureOf(source.KsGasAndVaporMoles - share * _load.Moles, source.Temperature, source.Volume, condensed);
+        var pressure = GasMixture.KsPressureOf(source.KsGasAndVaporMoles - share * _load.Moles, source.Temperature, source.Volume, condensed);
+        // What drives liquid with no gas behind it. The receiver gets no such floor: the first drop would seem to level the two.
+        return source.Fluid is { LiquidUnits: > 0f } ? MathF.Max(pressure, KsFluidmos.MinLiquidPressure) : pressure;
     }
 
     private float ReceiverPressure(float share, bool withLiquid)
     {
         var condensed = _receiverCondensed;
+        if (withLiquid)
+            condensed += share * _load.LiquidUnits;
+
+        return GasMixture.KsPressureOf(_receiverMoles + share * _load.Moles, ReceiverTemperature(share, withLiquid), _receiver.Volume, condensed);
+    }
+
+    private float ReceiverTemperature(float share, bool withLiquid)
+    {
         var addedHeatCapacity = _load.GasHeatCapacity;
         var addedEnergy = _load.GasEnergy;
         if (withLiquid)
         {
-            condensed += share * _load.LiquidUnits;
             addedHeatCapacity += _load.LiquidHeatCapacity;
             addedEnergy += _load.LiquidEnergy;
         }
 
         var heatCapacity = _receiverHeatCapacity + share * addedHeatCapacity;
-        var temperature = heatCapacity > 0f
+        return heatCapacity > 0f
             ? (_receiver.Temperature * _receiverHeatCapacity + share * addedEnergy) / heatCapacity
             : _receiver.Temperature;
-
-        return GasMixture.KsPressureOf(_receiverMoles + share * _load.Moles, temperature, _receiver.Volume, condensed);
     }
 }

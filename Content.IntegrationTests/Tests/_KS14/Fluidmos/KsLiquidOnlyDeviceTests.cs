@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using Content.Server.Atmos.Components;
 using Content.Server.Atmos.Piping.Binary.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
@@ -144,6 +145,41 @@ public sealed class KsLiquidOnlyDeviceTests : KsFluidmosDeviceTestBase
 
             var evaporated = EvaporatedWater(inlet) + EvaporatedWater(outlet);
             Assert.That(Water(inlet) + Water(outlet) + evaporated, Is.EqualTo(InletWater).Within(0.01f), "Liquid was lost.");
+        });
+    }
+
+    /// <summary>
+    ///     The little that a pipe with liquid in it presses with still moves some into a pipe that presses with less, which
+    ///         need not be quite empty: as much as the device's formula makes of it. A circulator goes by its gas, and takes none.
+    /// </summary>
+    [Test]
+    public async Task LiquidSeepsIntoAPipeWithLessPressure([Values] bool radiator, [Values(0f, 0.25f, 0.5f)] float outletShare)
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        EntProtoId prototype = radiator ? "HeatExchanger" : "GasRecycler";
+        var deviceUid = await SpawnDevice(testMap, prototype);
+
+        await server.WaitAssertion(() =>
+        {
+            var inlet = SetUp(deviceUid, new Device(prototype, ["inlet"], "outlet")).Single();
+            var outlet = NodeAir(deviceUid, "outlet");
+            FillWithAir(outlet);
+            outlet.Multiply(outletShare * KsFluidmos.MinLiquidPressure / OutletPressure);
+            var expected = InletWater * (radiator ? RadiatorShare() : server.System<GasReyclerSystem>().PassiveTransferVol(inlet, outlet) / inlet.Volume);
+
+            UpdateDevice(testMap, deviceUid);
+
+            // The radiator lets some of what it takes evaporate.
+            Assert.That(Water(outlet) + EvaporatedWater(outlet), Is.EqualTo(expected).Within(1f).Percent, $"{prototype} held back liquid that nothing stops.");
+
+            float RadiatorShare()
+            {
+                var conductance = server.EntMan.GetComponent<HeatExchangerComponent>(deviceUid).G;
+                var pressurePerMole = Atmospherics.R * (inlet.Temperature / inlet.FreeVolume + outlet.Temperature / outlet.FreeVolume);
+                var moles = (inlet.Pressure - outlet.Pressure) * (1f - MathF.Exp(-conductance * pressurePerMole * UpdateSeconds)) / pressurePerMole;
+                return moles / inlet.KsDrawableMoles;
+            }
         });
     }
 

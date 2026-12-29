@@ -108,14 +108,24 @@ public sealed partial class GasMixture
 
         var condensedVolume = condensedUnits * KsFluidmos.LitersPerUnit;
         var freeVolume = MathF.Max(volume - condensedVolume, volume * KsFluidmos.MinFreeVolumeFraction);
-        var pressure = moles * Atmospherics.R * temperature / freeVolume;
+        return moles * Atmospherics.R * temperature / freeVolume + KsHydraulicPressureOf(volume, condensedVolume);
+    }
 
+    /// <summary>
+    ///     The part of <see cref="Pressure"/> that liquid and solid make by overfilling the volume, rather than gas. Exactly
+    ///         zero without them. For flows worked out from moles, which can't see it.
+    /// </summary>
+    [ViewVariables]
+    public float KsHydraulicPressure => Fluid != null && Volume > 0f
+        ? KsHydraulicPressureOf(Volume, Fluid.CondensedUnits * KsFluidmos.LitersPerUnit)
+        : 0f;
+
+    private static float KsHydraulicPressureOf(float volume, float condensedVolume)
+    {
         var fullVolume = volume * (1f - KsFluidmos.MinFreeVolumeFraction);
-        if (condensedVolume > fullVolume)
-            pressure += MathF.Min(KsFluidmos.HydraulicStiffness * (condensedVolume - fullVolume) / volume * 100f,
-                KsFluidmos.MaxHydraulicPressure);
-
-        return pressure;
+        return condensedVolume > fullVolume
+            ? MathF.Min(KsFluidmos.HydraulicStiffness * (condensedVolume - fullVolume) / volume * 100f, KsFluidmos.MaxHydraulicPressure)
+            : 0f;
     }
 
     /// <summary>

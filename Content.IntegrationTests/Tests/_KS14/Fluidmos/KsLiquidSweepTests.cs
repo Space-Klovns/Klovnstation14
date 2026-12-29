@@ -4,6 +4,7 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Atmos.Components;
 using Content.Server.Atmos.EntitySystems;
+using Content.Shared._FarHorizons.Power.Generation.FissionGenerator;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Piping.Binary.Components;
@@ -21,6 +22,8 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
 {
     private static readonly EntProtoId RadiatorPrototype = "HeatExchanger";
+    private static readonly EntProtoId ReactorPrototype = "NuclearReactorDebug";
+    private static readonly EntProtoId TurbinePrototype = "Turbine";
 
     private const float BigVolume = 2000f;
     private const float SmallVolume = 200f;
@@ -29,10 +32,24 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
 
     private const int Updates = 40;
 
+    // Far more than any flow here takes to come level.
+    private const int MostUpdates = 1000;
+
     /// <param name="Component">What has to be switched on, if anything.</param>
     /// <param name="Highest">The pressure the device fills its outlet to, or the inlet's to begin with if it only lets it pass.</param>
     /// <param name="Threshold">What its threshold has to be for it to open.</param>
-    public sealed record Device(EntProtoId Prototype, string[] Inlets, string? Component = null, float Highest = HighPressure, float? Threshold = null)
+    /// <param name="Limited">
+    ///     Whether <see cref="KsSweepLimit"/> is what holds the liquid back. The passive gate, the regulator and the valves don't
+    ///         use it: they pass liquid apart from the gas, by the orifice law, which has a limit of its own. Nor does the
+    ///         pressure pump, which draws liquid as pseudo-moles that fill less room than the gas they stand for.
+    /// </param>
+    public sealed record Device(
+        EntProtoId Prototype,
+        string[] Inlets,
+        string? Component = null,
+        float Highest = HighPressure,
+        float? Threshold = null,
+        bool Limited = false)
     {
         public override string ToString()
         {
@@ -42,18 +59,20 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
 
     private static readonly Device[] Devices =
     [
-        new("HeatExchanger", ["inlet"]),
-        new("GasRecycler", ["inlet"]),
+        new("HeatExchanger", ["inlet"], Limited: true),
+        new("GasRecycler", ["inlet"], Limited: true),
         new("GasPassiveGate", ["inlet"]),
         new("GasPressureRegulator", ["inlet"], "GasPressureRegulator", Threshold: Atmospherics.OneAtmosphere),
         new("PressureControlledValve", ["inlet"], "PressureControlledValve", Threshold: -HighPressure),
         new("KsThresholdGate", ["inlet"], "KsThresholdGate"),
         new("KsExpansionValve", ["inlet"]),
-        new("GasVolumePump", ["inlet"], "GasVolumePump", GasVolumePumpComponent.DefaultHigherThreshold),
+        new("GasVolumePump", ["inlet"], "GasVolumePump", GasVolumePumpComponent.DefaultHigherThreshold, Limited: true),
         new("GasPressurePump", ["inlet"], "GasPressurePump", Atmospherics.MaxOutputPressure),
-        new("GasFilter", ["inlet"], "GasFilter", Atmospherics.MaxOutputPressure),
-        new("GasMixer", ["inlet", "filter"], "GasMixer", Atmospherics.MaxOutputPressure),
-        new("MolarMixer", ["inlet", "filter"], "MolarMixer", Atmospherics.MaxOutputPressure),
+        new("GasFilter", ["inlet"], "GasFilter", Atmospherics.MaxOutputPressure, Limited: true),
+        new("GasMixer", ["inlet", "filter"], "GasMixer", Atmospherics.MaxOutputPressure, Limited: true),
+        new("MolarMixer", ["inlet", "filter"], "MolarMixer", Atmospherics.MaxOutputPressure, Limited: true),
+        new(ReactorPrototype, ["inlet"], Highest: Atmospherics.MaxOutputPressure, Limited: true),
+        new(TurbinePrototype, ["inlet"], Highest: Atmospherics.MaxOutputPressure, Limited: true),
     ];
 
     [Test]
@@ -69,21 +88,68 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
             inlets.ForEach(inlet => Fill(inlet, BigVolume, HighPressure, LiquidShare));
             var outlet = NodeAir(deviceUid, "outlet");
             Fill(outlet, SmallVolume, Atmospherics.OneAtmosphere, 0f);
-            var before = outlet.TransferMoles;
+            var states = new List<(List<GasMixture> Inlets, GasMixture Outlet)>();
 
             var highest = 0f;
             for (var i = 0; i < Updates; i++)
             {
+                states.Add((inlets.Select(inlet => inlet.Clone()).ToList(), outlet.Clone()));
                 UpdateDevice(testMap, deviceUid);
                 highest = MathF.Max(highest, outlet.Pressure);
             }
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(outlet.TransferMoles, Is.GreaterThan(before), $"{device} moved nothing, so this proves nothing.");
+                Assert.That(Water(outlet), Is.GreaterThan(0f), $"{device} moved no liquid, so this proves nothing.");
                 // A little over, for the heat of what is moved.
                 Assert.That(highest, Is.LessThanOrEqualTo(1.05f * device.Highest), $"Liquid took {device}'s outlet past what it aims for.");
             }
+
+            // Last, as it runs the device again.
+            if (device.Limited)
+                Assert.That(states.Any(state => WouldOverfill(state.Inlets, state.Outlet)), $"{device} never had more liquid coming along than fits, so this proves nothing.");
+
+            // The same flow, had its share of the liquid come along whole. Ice takes up the same room and stays behind, so nothing
+            //      limits the flow of the gas around it.
+            bool WouldOverfill(List<GasMixture> inletsBefore, GasMixture outletBefore)
+            {
+                outlet.CopyFrom(outletBefore);
+                foreach (var (inlet, before) in inlets.Zip(inletsBefore))
+                {
+                    inlet.CopyFrom(before);
+                    inlet.Fluid!.SetAmount(WaterKey, new KsFluidAmount(Water(before), 0f, 0f));
+                }
+
+                UpdateDevice(testMap, deviceUid);
+                var swept = inlets.Zip(inletsBefore).Sum(pair => Water(pair.Second) * (1f - pair.First.TotalMoles / pair.Second.TotalMoles));
+                return outlet.KsPressureWithCondensedUnits(Water(outlet) + swept) > 1.05f * device.Highest;
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A reactor and a turbine take their inlet in whatever the pressures, and liquid that fits goes along as it always did:
+    ///         all of it through the reactor, and its share of the inlet's volume through the turbine.
+    /// </summary>
+    [Test]
+    public async Task WhatFitsGoesThroughWhole([Values] bool reactor, [Values(HighPressure, 2f * Atmospherics.MaxOutputPressure)] float pressure)
+    {
+        var testMap = await CreateBreathableTestMap();
+        var deviceUid = await SpawnPowered(testMap, reactor ? ReactorPrototype : TurbinePrototype);
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(deviceUid, "inlet");
+            Fill(inlet, BigVolume, pressure, 0.5f);
+            Fill(NodeAir(deviceUid, "outlet"), BigVolume, 0f, 0f);
+            var water = Water(inlet);
+            var expected = reactor
+                ? 0f
+                : water * (1f - Pair.Server.EntMan.GetComponent<TurbineComponent>(deviceUid).FlowRate * Pair.Server.System<AtmosphereSystem>().PumpSpeedup() * UpdateSeconds / BigVolume);
+
+            UpdateDevice(testMap, deviceUid);
+
+            Assert.That(Water(inlet), Is.EqualTo(expected).Within(0.0001f * water), "Liquid that had room was held back.");
         });
     }
 
@@ -107,6 +173,14 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
 
             var waters = new List<float> { Water(outlet) };
             var pressures = new List<float> { outlet.Pressure };
+            for (var i = 0; i < MostUpdates && MathF.Abs(outlet.Pressure - inlet.Pressure) > 0.005f * inlet.Pressure; i++)
+            {
+                UpdateDevice(testMap, deviceUid);
+                waters.Add(Water(outlet));
+                pressures.Add(outlet.Pressure);
+            }
+
+            // Level isn't at rest: what sloshes passes through level.
             for (var i = 0; i < Updates; i++)
             {
                 UpdateDevice(testMap, deviceUid);
@@ -114,7 +188,7 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
                 pressures.Add(outlet.Pressure);
             }
 
-            var backwards = Enumerable.Range(1, Updates).Sum(i => MathF.Max(0f, waters[i - 1] - waters[i]));
+            var backwards = Enumerable.Range(1, waters.Count - 1).Sum(i => MathF.Max(0f, waters[i - 1] - waters[i]));
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(waters.Max(), Is.GreaterThan(0f), "No liquid was swept along, so this proves nothing.");
@@ -173,19 +247,28 @@ public sealed class KsLiquidSweepTests : KsFluidmosDeviceTestBase
 
         await Pair.Server.WaitAssertion(() =>
         {
+            var inlet = NodeAir(deviceUid, "inlet");
+            var outlet = NodeAir(deviceUid, "outlet");
+
             float Moved(float liquidShare)
             {
-                var outlet = NodeAir(deviceUid, "outlet");
-                Fill(NodeAir(deviceUid, "inlet"), BigVolume, HighPressure, liquidShare, inletTemperature);
+                Fill(inlet, BigVolume, HighPressure, liquidShare, inletTemperature);
                 Fill(outlet, SmallVolume, Atmospherics.OneAtmosphere, 0f);
                 var before = outlet.TotalMoles;
                 UpdateDevice(testMap, deviceUid);
                 return outlet.TotalMoles - before;
             }
 
-            var dry = Moved(0f);
-            Assert.That(dry, Is.GreaterThan(0f), "The dry radiator moved no gas.");
-            Assert.That(Moved(0.00001f), Is.EqualTo(dry).Within(0.5f).Percent, "A trace of liquid changed the flow.");
+            // Upstream's formula, before Fluidmos touched it.
+            var conductance = Pair.Server.EntMan.GetComponent<HeatExchangerComponent>(deviceUid).G;
+            var pressurePerMole = Atmospherics.R * (Atmospherics.T20C / SmallVolume + inletTemperature / BigVolume);
+            var upstream = (HighPressure - Atmospherics.OneAtmosphere) * (1f - MathF.Exp(-conductance * pressurePerMole * UpdateSeconds)) / pressurePerMole;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Moved(0f), Is.EqualTo(upstream).Within(0.01f).Percent, "The dry flow isn't upstream's.");
+                Assert.That(Moved(0.00001f), Is.EqualTo(upstream).Within(0.5f).Percent, "A trace of liquid changed the flow.");
+            }
         });
     }
 

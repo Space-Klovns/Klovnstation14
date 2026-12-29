@@ -16,15 +16,11 @@ public abstract partial class SharedAtmosphereSystem
     public GasMixture KsRemoveGasShare(GasMixture source, GasMixture receiver, float moles)
     {
         // Where the flow ends by the reckoning it was worked out with: each mole changes each side's pressure by RT/V.
-        var difference = PressureWithoutFloor(source) - PressureWithoutFloor(receiver)
+        // The receiver's pressure is without its floor, as KsSweepLimit's is.
+        var difference = source.Pressure - receiver.KsPressureWithCondensedUnits(receiver.Fluid?.CondensedUnits ?? 0f)
             - moles * Atmospherics.R * (source.Temperature / source.FreeVolume + receiver.Temperature / receiver.FreeVolume);
         var share = source.KsGasShare(moles);
         return source.RemoveRatio(share * KsSweepThatFits(source, receiver, share, difference));
-
-        static float PressureWithoutFloor(GasMixture mixture)
-        {
-            return mixture.KsPressureWithCondensedUnits(mixture.Fluid?.CondensedUnits ?? 0f);
-        }
     }
 
     /// <summary>
@@ -40,6 +36,20 @@ public abstract partial class SharedAtmosphereSystem
             return 1f;
 
         return KsLimitSweep(KsLoad(source, MathF.Min(share, 1f)), receiver).ToPressureDifference(source, lowestDifference);
+    }
+
+    /// <summary>
+    ///     How much of a flow that no pressure drives or stops, from 0 to 1, can move before the liquid coming along packs
+    ///         <paramref name="receiver"/> past what a pump may fill it to, and past the pressure it comes from.
+    /// </summary>
+    /// <param name="share">The share of the source, liquid included, that would flow.</param>
+    public float KsForcedShareThatFits(GasMixture source, GasMixture receiver, float share)
+    {
+        if (!(share > 0f) || source.Fluid is not { LiquidUnits: > 0f })
+            return 1f;
+
+        return KsLimitSweep(KsLoad(source, MathF.Min(share, 1f)), receiver)
+            .ToForcedPressure(MathF.Max(Atmospherics.MaxOutputPressure, source.Pressure));
     }
 
     /// <summary>

@@ -345,7 +345,7 @@ public sealed partial class TegSystem : EntitySystem
 
         if (δp > 0 && p1 > 0 && denom > 0)
         {
-            var transferMoles = n1 - (n1 + n2) * T2 * V1 / denom;
+            var transferMoles = n1 - (n1 + n2) * T2 * V1 / denom + (airInlet.KsHydraulicPressure - airOutlet.KsHydraulicPressure) * V1 * V2 / (Atmospherics.R * denom) /* KS14: added, δp counts what packed liquid presses with; zero without */;
             return (_atmosphere.KsRemoveGasShare(airInlet, airOutlet, transferMoles) /* KS14: airInlet.Remove(transferMoles) -> sweeps what liquid the pressures allow along */, δp);
         }
 
