@@ -255,6 +255,7 @@ public sealed class KsTguiCargoWindowTest : GameTest
   components:
   - type: CargoOrderConsole
     baseTransferLimit: 0.25
+    allowedGroups: [ market ]
 
 - type: entity
   id: KsTestCargoStation
@@ -401,8 +402,7 @@ public sealed class KsTguiCargoWindowTest : GameTest
 
             var tabs = new List<KsTguiTabItem>();
             Collect(window, tabs);
-            var press = typeof(BaseButton).GetField("OnPressed", Any)!;
-            ((System.Delegate)press.GetValue(tabs[1]))!.DynamicInvoke([new BaseButton.ButtonEventArgs(tabs[1], null)]);
+            PressTab(tabs[1]);
             Assert.That(tabs[1].Selected, Is.True, "precondition: on the requests page");
 
             Frame(window);
@@ -411,6 +411,74 @@ public sealed class KsTguiCargoWindowTest : GameTest
             Assert.That(tabs[1].Selected, Is.False);
             window.Dispose();
         });
+    }
+
+    /// <summary>
+    ///     The catalog lists a category at a time and keeps the picked one over a new state. A search looks through all of them,
+    ///         and picking a category ends it.
+    /// </summary>
+    [Test]
+    public async Task TheCatalogFiltersByCategoryOrSearch()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var (window, station, console) = MakeWindow(_directConsole);
+            var allowed = console.AllowedGroups;
+            var categories = Client.ProtoMan.EnumeratePrototypes<CargoProductPrototype>()
+                .Where(product => allowed.Contains(product.Group))
+                .GroupBy(product => Loc.GetString(product.Category))
+                .OrderBy(category => category.Key)
+                .Take(2)
+                .ToList();
+            var first = categories[0].DistinctBy(product => product.Name).Take(2).ToList();
+            var second = categories[1].Where(product => first.All(other => other.Name != product.Name)).Take(1).ToList();
+            var all = first.Concat(second).ToList();
+            var refused = Client.ProtoMan.EnumeratePrototypes<CargoProductPrototype>().First(product => !allowed.Contains(product.Group));
+            var ids = all.Append(refused).Select(product => new ProtoId<CargoProductPrototype>(product.ID)).ToList();
+            var state = new CargoConsoleInterfaceState("Cargo", 0, 6, NetEntity.Invalid, [], ids);
+            window.UpdateState(state, station);
+
+            IEnumerable<string> Shown()
+            {
+                var rows = new List<KsTguiCargoProductRow>();
+                Collect(window, rows);
+                return rows.Select(row => row.Product.ID);
+            }
+
+            List<KsTguiTabItem> CategoryTabs()
+            {
+                var tabs = new List<KsTguiTabItem>();
+                Collect(window, tabs);
+                return tabs.Skip(4).ToList(); // the pages come first
+            }
+
+            Assert.That(CategoryTabs().Select(tab => tab.Count), Is.EqualTo(new[] { all.Count, first.Count, 1 }.Select(count => count.ToString())));
+            Assert.That(Shown(), Is.EquivalentTo(all.Select(product => product.ID)));
+
+            PressTab(CategoryTabs()[2]);
+            Assert.That(Shown(), Is.EqualTo(second.Select(product => product.ID)));
+
+            window.UpdateState(state, station);
+            Assert.That(CategoryTabs()[2].Selected, Is.True, "A new state keeps the category.");
+            Assert.That(Shown(), Is.EqualTo(second.Select(product => product.ID)));
+
+            var searches = new List<KsTguiSearchBar>();
+            Collect(window, searches);
+            searches.Single().Input.SetText(first[0].Name.ToUpperInvariant(), invokeEvent: true);
+            Assert.That(Shown(), Does.Contain(first[0].ID), "A search is not held to the category.");
+            Assert.That(Shown(), Does.Not.Contain(refused.ID));
+
+            PressTab(CategoryTabs()[0]);
+            Assert.That(searches.Single().Input.Text, Is.Empty);
+            Assert.That(Shown(), Is.EquivalentTo(all.Select(product => product.ID)));
+            window.Dispose();
+        });
+    }
+
+    private static void PressTab(KsTguiTabItem tab)
+    {
+        var press = typeof(BaseButton).GetField("OnPressed", Any)!;
+        ((System.Delegate)press.GetValue(tab))!.DynamicInvoke([new BaseButton.ButtonEventArgs(tab, null)]);
     }
 
     private static void Frame(Control control)
