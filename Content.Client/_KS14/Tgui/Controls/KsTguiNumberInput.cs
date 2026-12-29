@@ -455,9 +455,10 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
     private void BeginEditing()
     {
         _editing = true;
-        _edit.OpenWith(FormatForBox());
-        _openedText = _edit.Text;
+        // Before the box takes the focus: whatever had it may commit, and set this value, as it loses it.
         _openedValue = _value;
+        _openedText = FormatForBox();
+        _edit.OpenWith(_openedText);
         InvalidateArrange();
     }
 

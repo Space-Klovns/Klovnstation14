@@ -489,6 +489,37 @@ public sealed class KsTguiKnobTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     As above for each thing the dial is given, on its own: a knob in a window never changes only its scale or its theme.
+    /// </summary>
+    [Test]
+    public void DialFollowsEveryPartOfItsLook()
+    {
+        var look = new KsTguiKnobDial.Look(2f, new Vector2(100f), 1f, XColor.DarkBlue, XColor.Red, 10f, 135f, 90f, XColor.White);
+        KsTguiKnobDial.Look[] others =
+        [
+            look with { UiScale = 1f },
+            look with { PixelSize = new Vector2(120f) },
+            look with { KnobSize = 1.5f },
+            look with { WindowBase = XColor.DarkGreen },
+            look with { Ring = XColor.Blue },
+            look with { CursorDegrees = 50f },
+            look with { FillStart = 180f },
+            look with { FillSweep = 45f },
+            look with { Modulate = XColor.White.WithAlpha(0.5f) },
+        ];
+
+        foreach (var other in others)
+        {
+            var kept = new KsTguiKnobDial();
+            var before = kept.Build(look).ToArray();
+            var after = kept.Build(other);
+            AssertSame(after, new KsTguiKnobDial().Build(other), $"{other}");
+            Assert.That(after.Select(vertex => (vertex.Position, vertex.Color)),
+                Is.Not.EqualTo(before.Select(vertex => (vertex.Position, vertex.Color))), $"{other} should look different.");
+        }
+    }
+
     private static void AssertSame(ArraySegment<DrawVertexUV2DColor> actual, ArraySegment<DrawVertexUV2DColor> expected, string message)
     {
         Assert.That(actual.Select(vertex => (vertex.Position, vertex.Color)), Is.EqualTo(expected.Select(vertex => (vertex.Position, vertex.Color))), message);
