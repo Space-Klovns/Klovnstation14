@@ -125,23 +125,15 @@ public sealed class KsStorageSlotsTest : GameTest
     }
 
     [Test]
-    public async Task InsertedJugGoesInAShownSlot()
-    {
-        await SetUp();
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(InShownSlot(), Is.True, "A jug put into the rig must land in a jug slot.");
-            Assert.That(SComp<StorageComponent>(_rig).Container.Contains(_jug), Is.False, "A slotted jug is not in the grid.");
-        });
-    }
-
-    [Test]
-    public async Task SyringeDrawsFromTheSlottedJug()
+    public async Task InsertedJugGoesInAShownSlotAndASyringeDrawsFromIt()
     {
         await SetUp();
         EntityUid syringe = default;
         await Server.WaitAssertion(() =>
         {
+            Assert.That(InShownSlot(), Is.True, "A jug put into the rig must land in a jug slot.");
+            Assert.That(SComp<StorageComponent>(_rig).Container.Contains(_jug), Is.False, "A slotted jug is not in the grid.");
+
             syringe = SEntMan.SpawnEntity("Syringe", SEntMan.GetComponent<TransformComponent>(_human).Coordinates);
             Assert.That(Server.System<SharedHandsSystem>().TryPickupAnyHand(_human, syringe), Is.True);
         });
@@ -160,39 +152,33 @@ public sealed class KsStorageSlotsTest : GameTest
     }
 
     [Test]
-    public async Task EmptyHandTakesTheJugOnlyWhileOpen()
+    public async Task SlottedJugIsReachedAndTakenOnlyThroughTheOpenWindow()
     {
         await SetUp();
+        await AssertJugInReach(false, "With the window closed, a slotted jug is out of reach as a stored item is.");
 
         await ClickJugInWindow();
         await Server.WaitAssertion(() => Assert.That(InShownSlot(), Is.True, "With the window closed, a click must do nothing."));
 
         await SetWindowOpen(true);
+        await AssertJugInReach(true, "With the window open, a slotted jug is reached through it.");
+
+        await SetWindowOpen(false);
+        await AssertJugInReach(false, "With the window closed again, a slotted jug is out of reach again.");
+
+        await SetWindowOpen(true);
         await ClickJugInWindow();
         await Server.WaitAssertion(() =>
         {
-            Assert.That(InShownSlot(), Is.False);
+            Assert.That(InShownSlot(), Is.False, "A jug taken by an empty hand must leave its slot.");
             Assert.That(Server.System<SharedHandsSystem>().IsHolding(_human, _jug), Is.True, "An empty hand must take the jug.");
         });
     }
 
-    [Test]
-    public async Task SlottedJugIsReachedOnlyThroughTheOpenWindow()
+    private async Task AssertJugInReach(bool expected, string message)
     {
-        await SetUp();
-
         await Server.WaitAssertion(() =>
-            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.False,
-                "With the window closed, a slotted jug is out of reach as a stored item is."));
-
-        await SetWindowOpen(true);
-        await Server.WaitAssertion(() =>
-            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.True,
-                "With the window open, a slotted jug is reached through it."));
-
-        await SetWindowOpen(false);
-        await Server.WaitAssertion(() =>
-            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.False));
+            Assert.That(Server.System<SharedInteractionSystem>().CanAccess(_human, _jug), Is.EqualTo(expected), message));
     }
 
     /// <summary>
