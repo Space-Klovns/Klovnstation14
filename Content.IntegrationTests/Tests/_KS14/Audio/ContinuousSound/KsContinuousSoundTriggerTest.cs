@@ -62,22 +62,7 @@ public sealed class KsContinuousSoundTriggerTest : GameTest
 ";
 
     [Test]
-    public async Task TestASoundListedInYamlIsOnFromSpawn()
-    {
-        var continuousSoundSystem = Server.System<KsSharedContinuousSoundSystem>();
-        var testMap = await Pair.CreateTestMap();
-
-        await Server.WaitAssertion(() =>
-        {
-            var uid = Server.EntMan.SpawnEntity(_alwaysOn, testMap.MapCoords);
-            Assert.That(continuousSoundSystem.IsActive(uid, _sound));
-            Assert.That(Server.EntMan.GetComponent<KsContinuousSoundComponent>(uid).ActiveSince[_sound],
-                Is.EqualTo(SGameTiming.CurTime), "on from the moment it spawned, not from the start of the round");
-        });
-    }
-
-    [Test]
-    public async Task TestTheSoundFollowsTheToggle()
+    public async Task TestTheSoundIsOnFromSpawnOrFollowsTheToggle()
     {
         var continuousSoundSystem = Server.System<KsSharedContinuousSoundSystem>();
         var itemToggleSystem = Server.System<ItemToggleSystem>();
@@ -85,6 +70,11 @@ public sealed class KsContinuousSoundTriggerTest : GameTest
 
         await Server.WaitAssertion(() =>
         {
+            var alwaysOnUid = Server.EntMan.SpawnEntity(_alwaysOn, testMap.MapCoords);
+            Assert.That(continuousSoundSystem.IsActive(alwaysOnUid, _sound), "a sound listed in YAML is on from the start");
+            Assert.That(Server.EntMan.GetComponent<KsContinuousSoundComponent>(alwaysOnUid).ActiveSince[_sound],
+                Is.EqualTo(SGameTiming.CurTime), "on from the moment it spawned, not from the start of the round");
+
             var uid = Server.EntMan.SpawnEntity(_toggled, testMap.MapCoords);
             Assert.That(continuousSoundSystem.IsActive(uid, _sound), Is.False, "off while the item is off");
 
