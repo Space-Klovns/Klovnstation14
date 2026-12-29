@@ -475,7 +475,7 @@ public sealed class KsTguiRoundGauge : Control
         var origin = new Vector2((PixelSize.X - dialWidth) / 2f, 0f);
         var fringe = Fringe / unit;
 
-        _builder.Clear(XColor.White);
+        _builder.Clear(handle.Modulate);
 
         var active = AlertActive;
         if (AlertAfter != null || AlertBefore != null)
