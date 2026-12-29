@@ -4406,3 +4406,23 @@ Entries:
       message: Slash damage can now take limbs off, not just piercing.
   id: 360
   time: '2026-12-29T00:36:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added Destiny airlocks, in solid and glass styles. The spray painter can
+        repaint them between Destiny styles.
+    - type: Tweak
+      message: Airlocks and firelocks now slide smoothly.
+    - type: Fix
+      message: >-
+        Fixed maintenance panels hanging in mid-air in open doorways. They now
+        move with the door.
+    - type: Fix
+      message: Fixed syndicate hatches changing colour while moving.
+    - type: Fix
+      message: >-
+        Fixed the high-security door's maintenance panel being in the wrong
+        place.
+  id: 361
+  time: '2026-12-29T01:36:59.0000000+00:00'
