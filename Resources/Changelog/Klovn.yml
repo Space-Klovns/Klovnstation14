@@ -4503,3 +4503,15 @@ Entries:
       message: Leaks and boiling puddles no longer make smoke.
   id: 367
   time: '2026-12-29T17:11:23.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Reagent fumes condense into puddles when the air can't hold them, sooner
+        in the cold.
+    - type: Fix
+      message: >-
+        Pipes full of liquid no longer slosh back and forth through radiators,
+        or burst from devices overfilling them.
+  id: 368
+  time: '2026-12-29T17:11:24.0000000+00:00'
