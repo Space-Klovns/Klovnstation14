@@ -31,6 +31,7 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     private static readonly EntProtoId Door = "Airlock";
     private static readonly EntProtoId GlassDoor = "AirlockGlass";
     private static readonly EntProtoId DiagonalWall = "WallSolidDiagonal";
+    private static readonly EntProtoId DockingDoor = "AirlockShuttle";
 
     private static readonly Direction[] Directions = [Direction.North, Direction.East, Direction.South, Direction.West];
 
@@ -59,42 +60,70 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     }
 
     /// <summary>
-    ///     A room full of haze, with something in the middle of some of its sides. The room's own walls block no sight.
+    ///     A room that can't be seen into, with something in the middle of some of its sides, full of haze.
     /// </summary>
     private async Task<(GridEntity Room, EntityUid LastUid)> CreateHazyRoom(EntProtoId prototype, params Direction[] sides)
     {
-        var room = await CreateSeenRoom();
+        var room = await CreateWalledRoom();
         EntityUid lastUid = default;
         await Pair.Server.WaitPost(() =>
         {
             foreach (var side in sides)
             {
-                var tile = Middle + side.ToIntVec() * 3;
-                foreach (var wallUid in Maps.GetAnchoredEntities(room.Owner, room.Comp3, tile).ToArray())
-                {
-                    Pair.Server.EntMan.DeleteEntity(wallUid);
-                }
-
-                lastUid = Spawn(room, prototype, tile);
+                lastUid = Replace(room, side.ToIntVec() * 3, prototype)!.Value;
             }
         });
+        await FillWithHaze(room);
+        return (room, lastUid);
+    }
+
+    /// <summary>
+    ///     The usual room's walls don't block sight. These do.
+    /// </summary>
+    private async Task<GridEntity> CreateWalledRoom()
+    {
+        var room = await CreateSeenRoom();
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var x = -3; x <= 3; x++)
+            {
+                for (var y = -3; y <= 3; y++)
+                {
+                    if (Math.Max(Math.Abs(x), Math.Abs(y)) == 3)
+                        Replace(room, new Vector2i(x, y), Wall);
+                }
+            }
+        });
+        return room;
+    }
+
+    /// <summary>
+    ///     Puts something in place of what is on a tile, or nothing.
+    /// </summary>
+    /// <param name="offset">Tiles from the middle of the room.</param>
+    private EntityUid? Replace(GridEntity room, Vector2i offset, EntProtoId? prototype, Angle angle = default)
+    {
+        foreach (var uid in Maps.GetAnchoredEntities(room.Owner, room.Comp3, Middle + offset).ToArray())
+        {
+            Pair.Server.EntMan.DeleteEntity(uid);
+        }
+
+        return prototype is { } other ? Spawn(room, other, Middle + offset, angle) : null;
+    }
+
+    private async Task FillWithHaze(GridEntity room)
+    {
         // Doors take a moment to settle.
         await Pair.RunTicksSync(5);
         await AddUnits(room, Middle, Red, 500f, 300);
         await RunHaze();
-        return (room, lastUid);
     }
 
     [Test]
     public async Task HazeOnAWallShowsOnlyFromTheSideItCameFrom([Values(0, 37)] int degrees)
     {
         var (room, _) = await CreateHazyRoom(Wall, Directions);
-        await Pair.Server.WaitPost(() =>
-        {
-            var transformSystem = Pair.Server.System<SharedTransformSystem>();
-            transformSystem.SetWorldPositionRotation(room.Owner, new Vector2(degrees / 10f, 0f), Angle.FromDegrees(degrees));
-        });
-        await RunHaze();
+        await Turn(room, degrees);
         foreach (var towards in Directions)
         {
             var direction = towards.ToIntVec();
@@ -151,53 +180,131 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
     }
 
     /// <summary>
-    ///     A room with a real diagonal wall in every corner, and other walls behind those or nothing at all. Seen from its solid side, there is no
-    ///         haze on the solid half of it, nor on the walls behind.
+    ///     By how far a diagonal wall is turned, where its solid corner is.
+    /// </summary>
+    private static readonly Vector2i[] Corners = [new(1, -1), new(1, 1), new(-1, 1), new(-1, -1)];
+
+    /// <summary>
+    ///     A room with a real diagonal wall in every corner, and other walls behind those or nothing at all. From nowhere outside is there
+    ///         haze on them, nor on the walls they end at.
     /// </summary>
     [Test]
-    public async Task HazeOnADiagonalWallShowsOnlyFromItsOpenSide([Values(0, 37)] int degrees, [Values] bool wallsBehind)
+    public async Task HazeOnADiagonalWallShowsOnlyFromInside([Values(0, 37)] int degrees, [Values] bool wallsBehind)
     {
-        // By how far a wall is turned, which has its solid corner in the south-east if it isn't.
-        Vector2i[] corners = [new(1, -1), new(1, 1), new(-1, 1), new(-1, -1)];
-        var room = await CreateSeenRoom();
+        var room = await CreateWalledRoom();
         await Pair.Server.WaitPost(() =>
         {
-            for (var turns = 0; turns < corners.Length; turns++)
+            for (var turns = 0; turns < Corners.Length; turns++)
             {
-                var corner = corners[turns];
-                var tile = Middle + corner * 2;
-                Spawn(room, DiagonalWall, tile, Angle.FromDegrees(90 * turns));
-                foreach (var behind in new[] { tile + new Vector2i(corner.X, 0), tile + new Vector2i(0, corner.Y), tile + corner })
-                {
-                    foreach (var wallUid in Maps.GetAnchoredEntities(room.Owner, room.Comp3, behind).ToArray())
-                    {
-                        Pair.Server.EntMan.DeleteEntity(wallUid);
-                    }
-
-                    if (wallsBehind)
-                        Spawn(room, Wall, behind);
-                }
+                var corner = Corners[turns];
+                Replace(room, corner * 2, DiagonalWall, Angle.FromDegrees(90 * turns));
+                if (!wallsBehind)
+                    ClearCorner(room, corner);
             }
         });
-        await AddUnits(room, Middle, Red, 500f, 300);
+        await FillWithHaze(room);
+        await Turn(room, degrees);
+        foreach (var corner in Corners)
+        {
+            Vector2[] points = [(Vector2)corner * 2.15f, new(corner.X * 2.6f, corner.Y * 1.2f), new(corner.X * 1.2f, corner.Y * 2.6f)];
+            await AssertOnlyFromInside(room, corner, points);
+        }
+    }
+
+    /// <summary>
+    ///     The same with their solid halves to the room, as at the outside of a shuttle's cut corner. Nor is there haze outside at their ends.
+    /// </summary>
+    [Test]
+    public async Task HazeBehindADiagonalWallDoesNotShowOutside()
+    {
+        var room = await CreateWalledRoom();
+        await Pair.Server.WaitPost(() =>
+        {
+            for (var turns = 0; turns < Corners.Length; turns++)
+            {
+                var corner = -Corners[turns];
+                Replace(room, corner * 2, DiagonalWall, Angle.FromDegrees(90 * turns));
+                ClearCorner(room, corner);
+            }
+        });
+        await FillWithHaze(room);
+        foreach (var corner in Corners)
+        {
+            await AssertOnlyFromInside(room, corner, (Vector2)corner * 1.85f);
+            var outside = await CreateEye(room, (Vector2)corner * 5f);
+            Assert.That(await OpacityAt(room, new Vector2(corner.X * 2.6f, corner.Y * 1.6f), outside), Is.Zero, $"Haze shows outside, at the end of the wall at {corner}.");
+        }
+    }
+
+    /// <summary>
+    ///     Nothing is in the room's corners, so that one can see along the inner side of a wall from outside, but not that side.
+    /// </summary>
+    [Test]
+    public async Task HazeOnAWallDoesNotShowPastAMissingCorner()
+    {
+        var room = await CreateWalledRoom();
+        await Pair.Server.WaitPost(() => Replace(room, new Vector2i(3, 3), prototype: null));
+        await FillWithHaze(room);
+        var point = new Vector2(OnWall, 1.9f);
+        Assert.That(await OpacityAt(room, point, await CreateEye(room, Vector2.Zero)), Is.GreaterThan(0f), "precondition: there is no haze on the wall");
+        Assert.That(await OpacityAt(room, point, await CreateEye(room, new Vector2(2f, 7f))), Is.Zero, "Haze shows from outside.");
+    }
+
+    /// <summary>
+    ///     It blocks air only on the side that docks, but sight on all of its tile, which has haze of its own.
+    /// </summary>
+    [Test]
+    public async Task HazeOnAClosedDockingAirlockShowsOnlyFromInside()
+    {
+        var room = await CreateWalledRoom();
+        // Its sealed side is to the south.
+        await Pair.Server.WaitPost(() => Replace(room, new Vector2i(0, -3), DockingDoor));
+        await FillWithHaze(room);
+        await AssertOnlyFromInside(room, new Vector2i(0, -1), new Vector2(0f, -2.6f), new Vector2(0f, -3f), new Vector2(0.2f, -3.2f));
+    }
+
+    private void ClearCorner(GridEntity room, Vector2i corner)
+    {
+        foreach (var offset in new[] { new Vector2i(corner.X * 3, corner.Y * 2), new Vector2i(corner.X * 2, corner.Y * 3), corner * 3 })
+        {
+            Replace(room, offset, prototype: null);
+        }
+    }
+
+    private async Task Turn(GridEntity room, int degrees)
+    {
         await Pair.Server.WaitPost(() =>
         {
             Pair.Server.System<SharedTransformSystem>().SetWorldPositionRotation(room.Owner, new Vector2(degrees / 10f, 0f), Angle.FromDegrees(degrees));
         });
         await RunHaze();
-        foreach (var corner in corners)
+    }
+
+    /// <param name="towards">Where the points are from the middle of the room.</param>
+    /// <param name="points">Tiles from there.</param>
+    private async Task AssertOnlyFromInside(GridEntity room, Vector2i towards, params Vector2[] points)
+    {
+        var inside = await CreateEye(room, Vector2.Zero);
+        var across = new Vector2(-towards.Y, towards.X);
+        Eye[] outside =
+        [
+            await CreateEye(room, (Vector2)towards * 4.5f),
+            await CreateEye(room, (Vector2)towards * 4.5f + across * 2.5f),
+            await CreateEye(room, (Vector2)towards * 4.5f - across * 2.5f),
+            await CreateEye(room, (Vector2)towards * 4f + across * 4f),
+            await CreateEye(room, (Vector2)towards * 4f - across * 4f),
+        ];
+        foreach (var point in points)
         {
-            var solid = (Vector2)corner * 2.15f;
-            var open = (Vector2)corner * 1.85f;
-            var allSolid = await OpacityAt(room, solid, eye: null);
-            var allOpen = await OpacityAt(room, open, eye: null);
-            Assert.That(allSolid, Is.GreaterThan(0f), $"precondition: there is no haze on the wall at {corner}");
-            var outside = await CreateEye(room, (Vector2)corner * 5f);
+            var all = await OpacityAt(room, point, eye: null);
+            Assert.That(all, Is.GreaterThan(0f), $"precondition: there is no haze at {point}");
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(await OpacityAt(room, solid, await CreateEye(room, Vector2.Zero)), Is.EqualTo(allSolid), $"The wall at {corner} has less haze from inside.");
-                Assert.That(await OpacityAt(room, solid, outside), Is.Zero, $"Haze shows on the solid half of the wall at {corner}.");
-                Assert.That(await OpacityAt(room, open, outside), Is.EqualTo(allOpen).Within(0.0001f), $"Haze is gone from the open half of the wall at {corner}.");
+                Assert.That(await OpacityAt(room, point, inside), Is.EqualTo(all), $"Less haze at {point} from inside.");
+                foreach (var eye in outside)
+                {
+                    Assert.That(await OpacityAt(room, point, eye), Is.Zero, $"Haze shows at {point} from outside.");
+                }
             }
         }
     }
@@ -279,19 +386,20 @@ public sealed class KsHazeSightTests : KsVaporHazeTestBase
         {
             var system = Pair.Client.System<KsHazeSightSystem>();
             var gridUid = Pair.ToClientUid(room.Owner);
-            var blocking = 0;
+            var shown = 0f;
             Run();
-            Assert.That(blocking, Is.EqualTo(Directions.Length), "precondition: not every wall blocks sight");
+            Assert.That(shown, Is.Zero, "precondition: the room is in sight");
             Assert.That(Run(), Is.Zero);
 
             long Run()
             {
                 var start = GC.GetAllocatedBytesForCurrentThread();
-                var sight = system.Get(eye, gridUid)!.Value;
+                // As if for the first time in a frame.
+                system.FrameUpdate(0f);
+                var sight = system.Get(eye, gridUid)!;
                 foreach (var side in Directions)
                 {
-                    if (sight.BlocksSight(sight.Grid, Middle + side.ToIntVec() * 3))
-                        blocking++;
+                    shown += sight.Share(Middle + side.ToIntVec() * 2);
                 }
 
                 return GC.GetAllocatedBytesForCurrentThread() - start;

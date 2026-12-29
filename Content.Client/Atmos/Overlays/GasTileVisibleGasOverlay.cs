@@ -7,7 +7,6 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.Enums;
-using Robust.Shared.Graphics; // KS14
 using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -158,7 +157,7 @@ public sealed partial class GasTileVisibleGasOverlay : Overlay
                     ShaderInstance shader,
                     EntityQuery<GasTileOverlayComponent> overlayQuery,
                     EntityQuery<TransformComponent> xformQuery,
-                    SharedTransformSystem xformSys, GasTileOverlaySystem ksFadeSystem /* KS14: added */, IEye? ksEye /* KS14: added */) state) =>
+                    SharedTransformSystem xformSys, GasTileOverlaySystem ksFadeSystem /* KS14: added */, Robust.Shared.Graphics.IEye? ksEye /* KS14: added */) state) =>
             {
                 if (!state.overlayQuery.TryGetComponent(uid, out var comp) ||
                     !state.xformQuery.TryGetComponent(uid, out var gridXform))

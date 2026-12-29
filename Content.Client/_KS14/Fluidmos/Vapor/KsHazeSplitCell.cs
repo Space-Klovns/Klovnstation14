@@ -89,14 +89,6 @@ public sealed class KsHazeSplitCell
     }
 
     /// <summary>
-    ///     The tile diagonal to this one.
-    /// </summary>
-    public static int Opposite(int tile)
-    {
-        return (tile + 2) % Tiles;
-    }
-
-    /// <summary>
     ///     The haze in the middle of a tile.
     /// </summary>
     public Vector4 Haze(int tile)
@@ -229,7 +221,16 @@ public sealed class KsHazeSplitCell
         if (other == next || other == previous)
             return Passes(tile, other);
 
-        return Passes(tile, next) && Passes(next, other) || Passes(tile, previous) && Passes(previous, other);
+        return PassesOver(tile, next, other) || PassesOver(tile, previous, other);
+    }
+
+    /// <summary>
+    ///     Whether haze goes on to a tile over the one between them. What crept past something thin on that one stays there, or it would show up
+    ///         at the end of a diagonal wall it is behind.
+    /// </summary>
+    private bool PassesOver(int tile, int between, int other)
+    {
+        return Passes(tile, between) && !IsBlocked(between, tile) && Passes(between, other);
     }
 
     /// <summary>

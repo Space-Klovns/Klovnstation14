@@ -570,29 +570,27 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
     when something in it changes. In component state
     they would go to everyone, and would tell a modified client about every door on the grid.
   - The client's mesh draws a cell in which haze is held back as its four quarters (`KsHazeSplitCell`), which agree on how thick it is
-    where they meet. Every other cell is drawn as if there were no edges, unless it has a wall seen from behind.
-- **Walls don't tell what is behind them.** With field of view on, haze that crept into a wall shows only as far as one is on the side it
-  came from, or the far half of the wall would give away a room that is otherwise black.
+    where they meet. Every other cell is drawn as if there were no edges, unless a wall in it must not show all of its haze.
+- **Walls don't tell what is behind them.** With field of view on, haze on something airtight that blocks sight (a wall, a closed solid
+  door, a diagonal wall, a docking airlock) shows only as far as an open tile it can have come from is in sight. Or the far half of a wall
+  would give away a room that is otherwise black. All other haze always shows, also a closed airlock's own.
 
-  | The haze | Seen from behind |
+  | Where the haze is | What has to be in sight |
   | --- | --- |
-  | Crept into a tile that is filled and blocks sight, such as a wall or a closed solid door | Not at all. It comes up over the first quarter of a tile past the wall's side |
-  | The same, where haze only gets to the wall's corner | From in front of any open tile beside the wall there, hazy or not. If there is none, as in the corner of a room, only from inside of both walls that meet |
-  | On the solid half of a diagonal wall, or crept into a wall behind it | Not at all, seen from behind its slanted face, with the same quarter of a tile. Its open half is out of sight then |
-  | On a window, on any other open tile, or a closed airlock's own | As ever |
+  | On a side of it, or a corner | Any open tile that meets it there, hazy or not. A window counts as open |
+  | Its own, on a tile that isn't filled | That tile, as with the open half of a diagonal wall, or one its haze goes on to, as with a docking airlock |
 
-  - `KsHazeSightSystem` (client) knows whether the eye that is being drawn for has field of view, by the engine's own conditions,
-    where it is on the grid, and whether a tile has an `OccluderComponent` that is on. It is the eye of each viewport and pass, not
-    the player's: z-levels below and portals have no field of view, so nothing is hidden there.
-  - `KsHazeCellSight` works out how much shows on the walls of a cell, which is then drawn as its quarters, each in two halves along
-    its tile's diagonal, where a diagonal wall has its slanted face. What is on a tile is looked up only if a wall there would be seen from behind.
-  - So haze can end in a step along a side of a wall that is out of sight, but nowhere in sight, except between a wall and a window in one row: from
-    outside, the window has haze up to the edge they share and the wall none.
-  - A diagonal wall is a tile with just two blocked sides, which meet, and an `OccluderComponent` that is on. A tinted window, a closed shutter
-    and opaque airtight flaps fill their tile, so they are like any wall. Nothing else that blocks air on one side blocks sight. Curtains, bookshelves
-    and smoke block sight but no air, so haze on their tiles shows from everywhere.
-  - Known limit: it asks which side of a wall one is on, not whether that side is in view. In a room without its corner tile, one can see past the
-    corner from outside, along a narrow line, to a wall with haze on it.
+  - A tile is in sight if any of nine points along its two sides nearest the eye is, past the real shapes of the grid's occluders. Every
+    line of sight to the tile goes through those sides. The haze comes up over the first 0.35 tiles that the eye is out of the shadow.
+    That is as near as a mob gets to a wall, so inside a room nothing is missing.
+  - `KsHazeSightSystem` (client) knows whether the eye that is being drawn for has field of view, by the engine's own conditions. It is the
+    eye of each viewport and pass, not the player's: z-levels below and portals have no field of view, so nothing is hidden there.
+    What it finds out about a grid (`KsHazeSight`) is kept for the frame, so vapor and all gases share it.
+  - `KsHazeCellSight` puts that together for the walls of a cell, which is then drawn as its quarters.
+  - A curtain, a bookshelf or smoke blocks sight but no air, so haze on its tile always shows. It does hide what is behind it.
+  - Known limits. Only the haze's own grid is looked at, so haze can show on a wall that is seen through a hole which only a docked
+    ship's hull fills. A window at the outer corner of a room can give away a little haze on the walls beside it, seen at a slant. A tile seen
+    only through a gap narrower than a quarter of a tile may count as out of sight, and the haze on the wall beside it then ends in a step.
   - It is for looks: clients are still sent the haze itself.
 
 - **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
@@ -955,7 +953,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`, or in the folder
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
-| `KsHazeSightTests`, `KsHazeSightMeshTests` | Haze on real walls, diagonal walls, doors and windows from inside and behind, on a turned grid too, when nothing is hidden, and what both overlays draw for a viewport's eye; that it has no step anywhere in sight |
+| `KsHazeSightTests`, `KsHazeSightMeshTests` | Haze on real walls, diagonal walls either way around, doors, docking airlocks and windows from inside and outside, on a turned grid too, when nothing is hidden, and what both overlays draw for a viewport's eye; that it comes up smoothly and has no step in sight |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsFluidPortThermalTests` | The fluid port's heat |
 | `KsFluidmosDeviceConservationTests`, `KsFluidmosMixerTests`, `KsFluidmosTegTests`, `KsFluidPressureTransferTests` | Upstream devices neither lose nor make fluid; mixers, vents and pumps in wet pipes; the TEG; the pressure helpers |
