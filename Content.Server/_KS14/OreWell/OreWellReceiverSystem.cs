@@ -25,8 +25,6 @@ public sealed partial class OreWellReceiverSystem : EntitySystem
     [Dependency] private AppearanceSystem _appearanceSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
 
-    private readonly HashSet<Entity<OreWellReceiverComponent>> _activeEntities = [];
-
     /// <seealso cref="KsCCVars.OreWellReceiverInterval"/>
     private TimeSpan _interval = TimeSpan.FromSeconds(30d);
     private TimeSpan _nextUpdate = TimeSpan.MinValue;
@@ -58,12 +56,31 @@ public sealed partial class OreWellReceiverSystem : EntitySystem
 
         _nextUpdate = _gameTiming.CurTime - TimeSpan.FromSeconds(frameTime) + _interval;
 
-        var individualGenerated = _oreWellSystem.GenerateResourcesAndTake((float)_interval.TotalSeconds / _activeEntities.Count);
+        var activeCount = CountActive();
+        if (activeCount == 0)
+            return;
 
-        foreach (var entity in _activeEntities)
+        var individualGenerated = _oreWellSystem.GenerateResourcesAndTake((float)_interval.TotalSeconds / activeCount);
+
+        var receiverEnumerator = AllEntityQuery<OreWellReceiverComponent>();
+        while (receiverEnumerator.MoveNext(out var uid, out var receiverComponent))
         {
-            Deliver(entity, individualGenerated);
+            if (receiverComponent.Active)
+                Deliver((uid, receiverComponent), individualGenerated);
         }
+    }
+
+    private int CountActive()
+    {
+        var count = 0;
+        var receiverEnumerator = AllEntityQuery<OreWellReceiverComponent>();
+        while (receiverEnumerator.MoveNext(out var receiverComponent))
+        {
+            if (receiverComponent.Active)
+                count++;
+        }
+
+        return count;
     }
 
     /// <summary>
@@ -130,25 +147,11 @@ public sealed partial class OreWellReceiverSystem : EntitySystem
 
     private void SetActive(Entity<OreWellReceiverComponent> entity, bool active)
     {
-        if (active)
-        {
-            if (_activeEntities.Contains(entity))
-                return;
-        }
-        else if (!_activeEntities.Contains(entity))
+        if (entity.Comp.Active == active)
             return;
 
-        if (active)
-        {
-            _activeEntities.Add(entity);
-            _audioSystem.PlayPvs(entity.Comp.EnableSound, entity.Owner);
-        }
-        else
-        {
-            _activeEntities.Remove(entity);
-            _audioSystem.PlayPvs(entity.Comp.DisableSound, entity.Owner);
-        }
-
+        entity.Comp.Active = active;
+        _audioSystem.PlayPvs(active ? entity.Comp.EnableSound : entity.Comp.DisableSound, entity.Owner);
         _appearanceSystem.SetData(entity.Owner, OreWellReceiverVisuals.Active, active);
     }
 
