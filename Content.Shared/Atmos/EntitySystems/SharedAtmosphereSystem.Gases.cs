@@ -628,10 +628,10 @@ public abstract partial class SharedAtmosphereSystem
     /// <remarks>Note that this method doesn't take into account the heat capacity of the
     /// transferred volume causing a pressure rise in the target <see cref="GasMixture"/>.</remarks>
     [PublicAPI]
-    public static float FractionToMaxPressure(GasMixture mix1, GasMixture mix2, float targetPressure)
+    public /* KS14: static removed, liquid carries heat */ float FractionToMaxPressure(GasMixture mix1, GasMixture mix2, float targetPressure)
     {
         var molesToTransfer = MolesToMaxPressure(mix1, mix2, targetPressure);
-        return molesToTransfer / mix1.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, the vapor moves with the gas */;
+        return KsFractionThatFits(mix1, mix2, targetPressure, /* KS14: added, the liquid coming along takes up room */ molesToTransfer / mix1.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, the vapor moves with the gas */);
     }
 
     /// <summary>

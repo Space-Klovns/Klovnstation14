@@ -86,6 +86,39 @@ public sealed class KsFluidmosTegTests : KsFluidmosDeviceTestBase
         });
     }
 
+    /// <summary>
+    ///     Out of a big net mostly full of liquid, the share of liquid that comes with the gas is far more than a small outlet
+    ///         has room for. It takes what still levels the two.
+    /// </summary>
+    [Test]
+    public async Task CirculatorNeverOverfillsItsOutlet()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var (generatorUid, circulatorUid) = await SpawnGenerator(testMap);
+
+        await server.WaitAssertion(() =>
+        {
+            var inlet = NodeAir(circulatorUid, "inlet");
+            var outlet = NodeAir(circulatorUid, "outlet");
+            inlet.Volume = 10f * outlet.Volume;
+            // An empty pipe is as cold as space, which the circulator's formula takes for the temperature it will have.
+            outlet.Temperature = Atmospherics.T20C;
+            inlet.Temperature = Atmospherics.T20C;
+            inlet.Fluid = new KsFluidMixture();
+            inlet.Fluid.AddLiquid(WaterKey, 0.8f * inlet.Volume / KsFluidmos.LitersPerUnit);
+            inlet.SetMoles(Gas.Nitrogen, 10f * Atmospherics.OneAtmosphere * inlet.FreeVolume / (Atmospherics.R * Atmospherics.T20C));
+
+            UpdateDevice(testMap, generatorUid);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Water(outlet), Is.GreaterThan(0f), "The circulator swept no liquid along, so this proves nothing.");
+                Assert.That(outlet.Pressure, Is.EqualTo(inlet.Pressure).Within(1f).Percent, "The circulator didn't level the pressures.");
+            }
+        });
+    }
+
     private async Task<(EntityUid Generator, EntityUid Circulator)> SpawnGenerator(TestMapData testMap)
     {
         var server = Pair.Server;

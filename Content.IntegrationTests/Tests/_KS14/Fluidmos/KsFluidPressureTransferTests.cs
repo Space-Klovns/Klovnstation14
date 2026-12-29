@@ -94,7 +94,7 @@ public sealed class KsFluidPressureTransferTests : GameTest
             var outlet = MakeMixture(gasMoles: 10f, vaporMoles: 0f, outletWater);
             var highest = 1.2f * outlet.Pressure;
 
-            var passed = inlet.RemoveRatio(SharedAtmosphereSystem.FractionToMaxPressure(inlet, outlet, highest));
+            var passed = inlet.RemoveRatio(server.System<AtmosphereSystem>().FractionToMaxPressure(inlet, outlet, highest));
             server.System<AtmosphereSystem>().Merge(outlet, passed);
 
             Assert.That(outlet.Pressure, Is.EqualTo(highest).Within(0.1f).Percent, "The transfer didn't stop at the outlet's highest pressure.");

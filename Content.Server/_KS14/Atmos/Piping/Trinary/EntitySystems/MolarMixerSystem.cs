@@ -84,6 +84,11 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
                 transferMolesTwo *= supplied;
             }
 
+            // The gas may overshoot, but liquid coming along would pack the outlet solid.
+            var fit = _atmosphereSystem.KsMixShareThatFits(inletOne.Air, transferMolesOne, inletTwo.Air, transferMolesTwo, outlet.Air, Atmospherics.MaxOutputPressure);
+            transferMolesOne *= fit;
+            transferMolesTwo *= fit;
+
             var transferredOne = TryTransfer(uid, inletOne.Air, outlet.Air, transferMolesOne);
             var transferredTwo = TryTransfer(uid, inletTwo.Air, outlet.Air, transferMolesTwo);
             return transferredOne || transferredTwo;
