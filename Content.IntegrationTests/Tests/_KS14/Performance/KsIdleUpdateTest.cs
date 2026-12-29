@@ -86,22 +86,15 @@ public sealed class KsIdleUpdateTest : GameTest
 ";
 
     [Test]
-    public async Task IdleMachineUpdatesAllocateNothing()
+    public async Task IdleAndActiveMachineUpdatesAllocateNothing()
     {
-        await Server.WaitAssertion(() =>
+        await Server.WaitAssertion(() => Assert.Multiple(() =>
         {
-            Assert.Multiple(() =>
-            {
-                Measure(SEntMan.System<DoorSystem>());
-                Measure(SEntMan.System<MassDriverSystem>());
-                Measure(SEntMan.System<PlumbingDeviceSystem>());
-            });
-        });
-    }
+            Measure(SEntMan.System<DoorSystem>(), "with no machines");
+            Measure(SEntMan.System<MassDriverSystem>(), "with no machines");
+            Measure(SEntMan.System<PlumbingDeviceSystem>(), "with no machines");
+        }));
 
-    [Test]
-    public async Task ActiveMachineUpdatesAllocateNothing()
-    {
         var map = await Pair.CreateTestMap();
         await Server.WaitAssertion(() =>
         {
@@ -123,13 +116,13 @@ public sealed class KsIdleUpdateTest : GameTest
 
             Assert.Multiple(() =>
             {
-                Measure(SEntMan.System<DoorSystem>());
+                Measure(SEntMan.System<DoorSystem>(), "with a door moving");
                 // The engine's own tile search allocates a little on each call, which is not the driver's to fix.
                 var searched = new HashSet<EntityUid>();
                 var lookup = SEntMan.System<EntityLookupSystem>();
-                Measure(SEntMan.System<MassDriverSystem>(), allowance: AllocatedBy(() => lookup.GetEntitiesIntersecting(driver, searched)));
+                Measure(SEntMan.System<MassDriverSystem>(), "with a driver active", allowance: AllocatedBy(() => lookup.GetEntitiesIntersecting(driver, searched)));
                 // Due on every update, as it would be once its interval had passed.
-                Measure(SEntMan.System<PlumbingDeviceSystem>(), () => plumbing.NextUpdateTime = TimeSpan.Zero);
+                Measure(SEntMan.System<PlumbingDeviceSystem>(), "with a device due", () => plumbing.NextUpdateTime = TimeSpan.Zero);
 
                 // Inside the block, so that a failed measurement does not hide that the setup stopped holding.
                 Assert.That(SEntMan.HasComponent<ActiveMassDriverComponent>(driver), "the driver stayed active");
@@ -189,7 +182,7 @@ public sealed class KsIdleUpdateTest : GameTest
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
-    private static void Measure(EntitySystem system, Action beforeEachUpdate = null, long allowance = 0)
+    private static void Measure(EntitySystem system, string when, Action beforeEachUpdate = null, long allowance = 0)
     {
         const float dt = 1f / 60f;
         beforeEachUpdate?.Invoke();
@@ -202,7 +195,7 @@ public sealed class KsIdleUpdateTest : GameTest
         }
 
         var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        TestContext.Out.WriteLine($"{system.GetType().Name}: {bytes} bytes in 1024 ticks");
-        Assert.That(bytes, Is.LessThanOrEqualTo(allowance), system.GetType().Name);
+        TestContext.Out.WriteLine($"{system.GetType().Name} {when}: {bytes} bytes in 1024 ticks");
+        Assert.That(bytes, Is.LessThanOrEqualTo(allowance), $"{system.GetType().Name} {when}");
     }
 }

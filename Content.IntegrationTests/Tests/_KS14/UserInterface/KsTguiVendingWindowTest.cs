@@ -18,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -67,18 +68,6 @@ public sealed class KsTguiVendingWindowTest : GameTest
     {
         var field = typeof(BaseButton).GetField("OnPressed", BindingFlags.Instance | BindingFlags.NonPublic)!;
         ((Action<BaseButton.ButtonEventArgs>?)field.GetValue(button))?.Invoke(null!);
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     [Test]

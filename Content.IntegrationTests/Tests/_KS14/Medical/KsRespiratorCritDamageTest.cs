@@ -109,7 +109,7 @@ public sealed class KsRespiratorCritDamageTest : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(entityManager.System<MobStateSystem>().IsCritical(mobUid), Is.EqualTo(critical),
-                "The mob isn't in the state under test, so this proves nothing.");
+                $"{prototype} isn't {(critical ? "critical" : "awake")}, so this proves nothing.");
             dealt = AsphyxiationOf(mobUid) - before;
         });
 
@@ -122,26 +122,17 @@ public sealed class KsRespiratorCritDamageTest : GameTest
     }
 
     [Test]
-    public async Task CritUsesTheCritRate()
+    public async Task CritHasItsOwnRateAndFallsBackToTheNormalOne()
     {
-        var dealt = await SuffocateOnce(_critRatePrototype, critical: true);
+        var crit = await SuffocateOnce(_critRatePrototype, critical: true);
+        var awake = await SuffocateOnce(_critRatePrototype, critical: false);
+        var critWithNoRate = await SuffocateOnce(_noCritRatePrototype, critical: true);
 
-        Assert.That(dealt, Is.EqualTo(FixedPoint2.New(1)), "A critical mob didn't suffocate at its crit rate.");
-    }
-
-    [Test]
-    public async Task SuffocatingAwakeUsesTheNormalRate()
-    {
-        var dealt = await SuffocateOnce(_critRatePrototype, critical: false);
-
-        Assert.That(dealt, Is.EqualTo(FixedPoint2.New(4)), "A conscious mob didn't suffocate at its normal rate.");
-    }
-
-    [Test]
-    public async Task CritWithNoCritRateUsesTheNormalRate()
-    {
-        var dealt = await SuffocateOnce(_noCritRatePrototype, critical: true);
-
-        Assert.That(dealt, Is.EqualTo(FixedPoint2.New(4)), "A critical mob with no crit rate didn't fall back to its normal rate.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(crit, Is.EqualTo(FixedPoint2.New(1)), "A critical mob didn't suffocate at its crit rate.");
+            Assert.That(awake, Is.EqualTo(FixedPoint2.New(4)), "A conscious mob didn't suffocate at its normal rate.");
+            Assert.That(critWithNoRate, Is.EqualTo(FixedPoint2.New(4)), "A critical mob with no crit rate didn't fall back to its normal rate.");
+        });
     }
 }

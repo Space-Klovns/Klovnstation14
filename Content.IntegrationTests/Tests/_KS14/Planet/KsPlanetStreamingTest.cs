@@ -240,27 +240,31 @@ public sealed class KsPlanetStreamingTest : GameTest
         var server = Pair.Server;
         var planets = server.System<KsPlanetSystem>();
         var made = new EntityUid[300];
-        long before = 0, after = 0;
-        var elapsed = TimeSpan.Zero;
+        long before = 0;
+        long afterMaking = 0;
+        long afterFirstVisit = 0;
+        long afterIdling = 0;
 
         await server.WaitPost(() =>
         {
-            before = GC.GetTotalMemory(true);
-            var watch = System.Diagnostics.Stopwatch.StartNew();
+            before = GC.GetAllocatedBytesForCurrentThread();
 
             for (var i = 0; i < made.Length; i++)
             {
                 made[i] = planets.CreatePlanet("KsTestPlanetLarge", seed: i);
             }
 
-            elapsed = watch.Elapsed;
+            afterMaking = GC.GetAllocatedBytesForCurrentThread();
         });
 
-        await Pair.RunTicksSync(30);
+        const int idleTicks = 30;
+        await Pair.RunTicksSync(idleTicks);
+        await server.WaitPost(() => afterFirstVisit = GC.GetAllocatedBytesForCurrentThread());
+        await Pair.RunTicksSync(idleTicks);
 
         await server.WaitAssertion(() =>
         {
-            after = GC.GetTotalMemory(true);
+            afterIdling = GC.GetAllocatedBytesForCurrentThread();
             var map = server.System<SharedMapSystem>();
 
             foreach (var planet in made)
@@ -273,10 +277,19 @@ public sealed class KsPlanetStreamingTest : GameTest
             }
         });
 
-        var megabytes = (after - before) / (1024f * 1024f);
-        TestContext.Out.WriteLine($"300 idle 2048x2048 planets: made in {elapsed.TotalMilliseconds:F0} ms, {megabytes:F1} MB");
-        Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "making a planet does no terrain work");
-        Assert.That(megabytes, Is.LessThan(100f), "an idle planet costs next to no memory");
+        // What the server's thread allocated, which other tests running and the garbage collector don't move.
+        var makingEach = (afterMaking - before) / 1024f / made.Length;
+        var firstVisitEach = (afterFirstVisit - afterMaking) / 1024f / made.Length;
+        var idlingEach = (afterIdling - afterFirstVisit) / 1024f / made.Length;
+        TestContext.Out.WriteLine($"an idle 2048x2048 planet allocates {makingEach:F1} KB when made, {firstVisitEach:F1} KB when first visited and {idlingEach:F1} KB over {idleTicks} ticks after that");
+        Assert.Multiple(() =>
+        {
+            // Building one region of terrain takes several times this.
+            Assert.That(makingEach, Is.LessThan(100f), "making a planet does no terrain work");
+            // All in the one tick that first visits the new planets.
+            Assert.That(firstVisitEach, Is.LessThan(400f), "a new planet nobody is on costs little memory");
+            Assert.That(idlingEach, Is.LessThan(10f), "a planet that goes on idling costs next to nothing");
+        });
     }
 
     /// <summary>

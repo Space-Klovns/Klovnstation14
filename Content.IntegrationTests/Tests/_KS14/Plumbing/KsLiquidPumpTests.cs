@@ -18,7 +18,6 @@ using Content.Shared.Construction.Components;
 using Content.Shared.Construction.EntitySystems;
 using Content.Shared.FixedPoint;
 using Content.Shared.NodeContainer;
-using Content.Shared.NodeContainer.NodeGroups;
 using Content.Shared.Prototypes;
 using Content.Shared.RCD;
 using Content.Shared.RCD.Components;
@@ -44,6 +43,7 @@ public sealed class KsLiquidPumpTests : InteractionTest
     private static readonly EntProtoId LiquidPumpPrototype = "KsLiquidPump";
     private static readonly EntProtoId GeyserBasePrototype = "KsGeyserBase";
     private static readonly EntProtoId TankPrototype = "PlumbingTank";
+    private static readonly EntProtoId DuctPrototype = "PlumbingDuctStraight";
     private static readonly EntProtoId WrenchPrototype = "Wrench";
     private static readonly ProtoId<RCDPrototype> LiquidPumpRecipe = "KsPlumbingLiquidPump";
     private static readonly ProtoId<ReagentPrototype> BloodReagent = "Blood";
@@ -229,6 +229,44 @@ public sealed class KsLiquidPumpTests : InteractionTest
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.GetComponent<TransformComponent>(secondPump).Anchored, Is.False, "A geyser should not take a second liquid pump.");
+        });
+    }
+
+    [Test]
+    public async Task PumpFeedsADuctOnEverySide()
+    {
+        var geyserTile = MapData.Tile.GridIndices + Vector2i.Down * 2;
+        EntityUid pumpUid = default;
+        var ducts = new Dictionary<Direction, EntityUid>();
+        await Server.WaitPost(() =>
+        {
+            EntityCoordinates At(Vector2i tile)
+            {
+                MapSystem.SetTile(MapData.Grid, tile, MapData.Tile.Tile);
+                return MapSystem.GridTileToLocal(MapData.Grid, MapData.Grid.Comp, tile);
+            }
+
+            var geyserCoords = At(geyserTile);
+            SEntMan.SpawnEntity(_testGeyser, geyserCoords);
+            pumpUid = SEntMan.SpawnEntity(LiquidPumpPrototype, geyserCoords);
+
+            // A straight duct drawn north to south, turned to point at the pump.
+            foreach (var side in new[] { Direction.North, Direction.South, Direction.East, Direction.West })
+                ducts[side] = SEntMan.SpawnAttachedTo(DuctPrototype, At(geyserTile + side.ToIntVec()), rotation: side.ToAngle());
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            PlumbingNode NodeOf(EntityUid uid) => SEntMan.GetComponent<NodeContainerComponent>(uid).Nodes.Values.OfType<PlumbingNode>().Single();
+
+            var pumpNetwork = NodeOf(pumpUid).NodeGroup;
+            Assert.That(pumpNetwork, Is.Not.Null, "The pump's outlet is in no plumbing network.");
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var (side, ductUid) in ducts)
+                    Assert.That(NodeOf(ductUid).NodeGroup, Is.SameAs(pumpNetwork), $"The pump doesn't feed a duct to its {side}.");
+            }
         });
     }
 
@@ -556,15 +594,13 @@ public sealed class KsLiquidPumpTests : InteractionTest
 }
 
 /// <summary>
-///     Content guard for the liquid pump and geyser prototypes.
+///     Content guard for the geyser prototypes.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsLiquidPumpSourceComponent))]
 public sealed class KsLiquidPumpContentTests : GameTest
 {
     public override PoolSettings PoolSettings => PsDisconnected;
-
-    private static readonly EntProtoId LiquidPumpPrototype = "KsLiquidPump";
 
     [Test]
     public async Task GeyserNoLongerConnectsDirectlyToPipes()
@@ -574,7 +610,6 @@ public sealed class KsLiquidPumpContentTests : GameTest
         {
             var protoMan = Pair.Server.ProtoMan;
             var factory = SEntMan.ComponentFactory;
-            var pumpPrototype = protoMan.Index(LiquidPumpPrototype);
             var geyserCount = 0;
 
             using (Assert.EnterMultipleScope())
@@ -591,14 +626,6 @@ public sealed class KsLiquidPumpContentTests : GameTest
                 }
 
                 Assert.That(geyserCount, Is.GreaterThan(0), "No concrete geyser prototypes carry KsLiquidPumpSourceComponent.");
-                Assert.That(pumpPrototype.HasComponent<KsLiquidPumpComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no KsLiquidPumpComponent.");
-                Assert.That(pumpPrototype.HasComponent<PlumbingOutletComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no plumbing outlet.");
-                Assert.That(pumpPrototype.HasComponent<NodeContainerComponent>(factory), Is.True, $"{LiquidPumpPrototype} has no plumbing node.");
-                Assert.That(pumpPrototype.TryComp<NodeContainerComponent>(out var nodes, factory), Is.True);
-                var plumbingNode = nodes!.Nodes.GetValueOrDefault("outlet") as PlumbingNode;
-                Assert.That(plumbingNode, Is.Not.Null, $"{LiquidPumpPrototype} has no outlet plumbing node.");
-                Assert.That(plumbingNode!.OriginalPipeDirection, Is.EqualTo(Content.Shared.Atmos.PipeDirection.Fourway));
-                Assert.That(plumbingNode.NodeGroupID, Is.EqualTo(NodeGroupID.Plumbing));
             }
         });
     }

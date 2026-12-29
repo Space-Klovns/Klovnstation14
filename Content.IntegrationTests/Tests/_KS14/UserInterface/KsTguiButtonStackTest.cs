@@ -10,6 +10,7 @@ using Content.Shared._KS14.CCVar;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -23,18 +24,6 @@ namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 public sealed class KsTguiButtonStackTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var nested in Descendants<T>(child))
-                yield return nested;
-        }
-    }
 
     private static float Gap(Control above, Control below)
     {

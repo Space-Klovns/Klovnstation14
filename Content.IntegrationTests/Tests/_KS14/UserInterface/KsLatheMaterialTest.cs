@@ -20,6 +20,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Input;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -346,18 +347,6 @@ public sealed class KsLatheMaterialTest : InteractionTest
             Assert.That(SEntMan.GetComponent<MaterialStorageComponent>(lathe).Storage[SteelMaterial], Is.EqualTo(Stored));
             Assert.That(HandSys.EnumerateHeld((SPlayer, Hands)), Is.Empty);
         });
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     /// <summary>

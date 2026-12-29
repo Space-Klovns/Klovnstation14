@@ -1,5 +1,4 @@
 #nullable enable
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -19,6 +18,7 @@ using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
+using static Content.IntegrationTests.Tests._KS14.UserInterface.KsControlTestHelpers;
 
 namespace Content.IntegrationTests.Tests._KS14.UserInterface;
 
@@ -93,18 +93,6 @@ public sealed class KsTguiMaterialListTest : GameTest
     private KsTguiOreSiloWindow Window()
     {
         return Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsTguiOreSiloWindow>().Single();
-    }
-
-    private static IEnumerable<T> Descendants<T>(Control root) where T : Control
-    {
-        foreach (var child in root.Children)
-        {
-            if (child is T match)
-                yield return match;
-
-            foreach (var inner in Descendants<T>(child))
-                yield return inner;
-        }
     }
 
     private static KsTguiMaterialEntry Entry(Control window, ProtoId<MaterialPrototype> material)
