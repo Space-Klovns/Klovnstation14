@@ -545,7 +545,7 @@ namespace Content.Server.Atmos.EntitySystems
                     // And then some magically into space
                     ReleaseGasTo(otherTile2.Air!, null, sum * 0.3f);
 
-                    if (otherTile.Air.Temperature > 280.0f)
+                    if (otherTile.Air.Temperature > 280.0f && otherTile.Air.TotalMoles > 0f /* KS14: added, air of nothing but vapor would divide by zero */)
                     {
                         // Temperature reduces as air drains. But nerf the real temperature reduction a bit
                         //   Also, limit the temperature loss to remain > 10 Deg.C for convenience
@@ -657,7 +657,7 @@ namespace Content.Server.Atmos.EntitySystems
                     FinalizeEqNeighbors(ent, tile, transferDirections);
 
                 otherTile.MonstermosInfo[i.ToOppositeDir()] = 0;
-                Merge(otherTile.Air, tile.Air.Remove(amount));
+                KsMoveTileAir(tile, otherTile, amount); // KS14: Merge(otherTile.Air, tile.Air.Remove(amount)) -> KsMoveTileAir, reuses the vapor table
                 InvalidateVisuals(ent, tile);
                 InvalidateVisuals(ent, otherTile);
                 ConsiderPressureDifference(ent, tile, direction, amount);

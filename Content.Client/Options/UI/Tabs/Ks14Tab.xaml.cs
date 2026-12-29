@@ -42,6 +42,7 @@ public sealed partial class Ks14Tab : Control
         Control.AddOptionCheckBox(KsCCVars.ExtractionHudPulseTimer, ExtractionPulseTimerEnabled);
         Control.AddOptionCheckBox(KsCCVars.ActionFoldersEnabled, ActionFoldersEnabled);
         Control.AddOptionCheckBox(KsCCVars.ActionLayoutPersistenceEnabled, ActionLayoutPersistenceEnabled);
+        Control.AddOptionPercentSlider(KsCCVars.StorageSquish, SliderStorageSquish, min: 0f, max: 1f);
 
         // DeepL chat translation language. The stored value is the DeepL target code (empty = off).
         var languages = new (string Code, string Loc)[]

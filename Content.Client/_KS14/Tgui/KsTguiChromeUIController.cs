@@ -22,6 +22,8 @@ namespace Content.Client._KS14.Tgui;
 ///     Applies tgui's base window layout to every <see cref="DefaultWindow"/> and <see cref="FancyWindow"/> as it opens: the
 ///         title bar, close button and drag behaviour. No stylesheet can do this, since it changes the windows' controls,
 ///         and <see cref="DefaultWindow"/> is the engine's. Windows on any other base, like the Nuke's, are left alone.
+///     Under either theme it also empties each such window's margin box as it opens (<see cref="KsWindowPlacement"/>), so
+///         that it can be resized.
 /// </summary>
 public sealed partial class KsTguiChromeUIController : UIController
 {
@@ -182,6 +184,8 @@ public sealed partial class KsTguiChromeUIController : UIController
             return;
 
         var window = (BaseWindow)control;
+        KsWindowPlacement.EmptyMarginBox(window);
+
         var chrome = window.GetValue(ChromeProperty);
 
         if (Enabled && chrome == null)

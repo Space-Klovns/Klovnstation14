@@ -8,6 +8,12 @@ on:
     types: [ opened, reopened, synchronize, ready_for_review ]
     branches: [ master, staging, stable ]
 
+# KS14 start: git gives up on a connection silent for 2 minutes, so the checkout step tries again instead of hanging until the job times out
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1
+  GIT_HTTP_LOW_SPEED_TIME: 120
+# KS14 end
+
 jobs:
   build:
     if: github.actor != 'PJBot' && github.event.pull_request.draft == false
@@ -16,6 +22,7 @@ jobs:
         os: [ubuntu-latest]
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # KS14: added, it takes about 6
 
     steps:
       - name: Checkout Master

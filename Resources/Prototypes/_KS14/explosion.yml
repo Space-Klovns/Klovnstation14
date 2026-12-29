@@ -8,3 +8,22 @@
   tileBreakRerollReduction: 0
   lightColor: '#00000000' # fully transparent
   fireColor: '#00000000' # fully transparent
+
+# The syndicate minibomb's blast (_KS14/Explosion/Partials/syndicate_minibomb.yml): upstream's Minibomb, plus a gib for
+#     any body within a tile of where it went off. Explosion prototypes don't inherit, so the rest is a copy of Minibomb
+#     to keep in step with it. Gas tanks, canisters and borgs keep plain Minibomb.
+- type: explosion
+  id: KsSyndicateMinibomb
+  damagePerIntensity:
+    types:
+      Heat: 4
+      Blunt: 7
+      Piercing: 4
+  tileBreakChance: [0, 0.5, 1]
+  tileBreakIntensity: [0, 10, 30]
+  tileBreakRerollReduction: 20
+  lightColor: Orange
+  texturePath: /Textures/Effects/fire.rsi
+  fireStates: 3
+  temperature: 800
+  ksGibRadius: 1

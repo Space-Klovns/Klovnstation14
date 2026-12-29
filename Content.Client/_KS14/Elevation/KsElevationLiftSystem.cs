@@ -17,7 +17,6 @@ public sealed partial class KsElevationLiftSystem : EntitySystem
 {
     [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private KsSpriteFrameOffsetSystem _frameOffsetSystem = default!;
-    [Dependency] private TransformSystem _transformSystem = default!;
 
     [Dependency] private EntityQuery<KsElevationComponent> _elevationQuery = default!;
     [Dependency] private EntityQuery<MobStateComponent> _mobStateQuery = default!;
@@ -81,19 +80,8 @@ public sealed partial class KsElevationLiftSystem : EntitySystem
                 continue;
             }
 
-            var offset = new Vector2(0f, liftComponent.Height / EyeManager.PixelsPerMeter);
-            if (!spriteComponent.NoRotation)
-            {
-                // As SpriteSystem.RenderSprite turns the sprite: by its world rotation, less the cardinal it snaps to,
-                //      then by the eye.
-                var screenRotation = _transformSystem.GetWorldRotation(transformComponent) + eyeRotation;
-                if (spriteComponent.SnapCardinals)
-                    screenRotation -= screenRotation.Reduced().FlipPositive().RoundToCardinalAngle();
-
-                offset = (-screenRotation).RotateVec(offset);
-            }
-
-            _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.Elevation, offset);
+            _frameOffsetSystem.SetContribution(uid, KsSpriteFrameOffset.Elevation,
+                _frameOffsetSystem.GetScreenUpOffset((uid, spriteComponent, transformComponent), liftComponent.Height, eyeRotation));
         }
 
         foreach (var uid in lowered)

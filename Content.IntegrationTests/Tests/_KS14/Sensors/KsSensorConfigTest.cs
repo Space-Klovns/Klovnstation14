@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.Client._KS14.Shuttles.UI;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Content.Shared.Localizations;

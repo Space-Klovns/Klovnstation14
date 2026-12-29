@@ -91,6 +91,44 @@ public sealed class KsCondensationTests : GameTest
     }
 
     /// <summary>
+    ///     A tile's steam condenses at the rate the law gives per second of the game, whatever part of an atmos cycle its
+    ///         reactions run in. The rate is read off the tile as it goes, so its own latent heat and drying are in it.
+    /// </summary>
+    [Test]
+    public async Task ATileCondensesAtTheStatedRate()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateHumidTestMap(saturation: 5f);
+        var atmosphereSystem = server.System<AtmosphereSystem>();
+        var tickSeconds = (float)server.Timing.TickPeriod.TotalSeconds;
+        var expectedMoles = 0f;
+        KsFluidReagentProperties water = null!;
+
+        await server.WaitPost(() => server.System<KsFluidmosPropertiesSystem>().TryGetProperties(WaterReagent, out water!));
+
+        // Many cycles, so that the one under way at either end hardly counts.
+        var ticks = (int)MathF.Ceiling(25f * atmosphereSystem.RealAtmosTime() / tickSeconds);
+        for (var i = 0; i < ticks; i++)
+        {
+            await server.WaitPost(() =>
+            {
+                // Kept awake, as a tile atmos lets sleep reacts to nothing.
+                if (atmosphereSystem.GetTileMixture(testMap.Grid.Owner, testMap.MapUid, testMap.Tile.GridIndices, excite: true) is { Immutable: false } air)
+                    expectedMoles += KsCondensationReaction.GetCondensingMoles(water, air, Gas.WaterVapor, tickSeconds);
+            });
+            await server.WaitRunTicks(1);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<PuddleSystem>().TryGetCachedPuddle(testMap.Grid.Owner, testMap.Tile.GridIndices, out var puddle), "Nothing condensed.");
+            var solutionEntity = puddle.Comp.Solution!.Value;
+            var condensedMoles = (float)solutionEntity.Comp.Solution.GetTotalPrototypeQuantity(WaterReagent) * water.MolesPerUnit;
+            Assert.That(condensedMoles, Is.EqualTo(expectedMoles).Within(15).Percent, "Tile condensation does not run at its rate per second of game time.");
+        });
+    }
+
+    /// <summary>
     ///     Within the margin, nothing condenses; just past it, something does. Checked on the rate itself, since a single
     ///         reaction just past saturation condenses less than the 0.01u a puddle can hold either way.
     /// </summary>

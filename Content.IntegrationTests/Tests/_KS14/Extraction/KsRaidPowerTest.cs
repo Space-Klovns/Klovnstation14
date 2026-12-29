@@ -221,10 +221,14 @@ public sealed class KsRaidPowerTest : GameTest
     /// <summary>
     ///     Until what the map's power sources put out no longer changes. An APC's output climbs a little each tick, and
     ///         until it covers the whole load everything on it is dark: the bigger the raid, the longer that takes.
+    ///         What <see cref="GetTopUpWobble"/> allows for never stops changing.
     /// </summary>
     private async Task WaitForSteadySupply(EntityUid mapUid)
     {
         var supply = 0f;
+        var tolerance = 0f;
+        await Server.WaitPost(() => tolerance = 1f + GetTopUpWobble(mapUid));
+
         for (var check = 0; check < MaxSupplyChecks; check++)
         {
             await Pair.RunTicksSync(SupplyCheckTicks);
@@ -233,11 +237,25 @@ public sealed class KsRaidPowerTest : GameTest
                 OnMap<PowerNetworkBatteryComponent>(mapUid).Sum(uid => SComp<PowerNetworkBatteryComponent>(uid).CurrentSupply) +
                 OnMap<PowerSupplierComponent>(mapUid).Sum(uid => SComp<PowerSupplierComponent>(uid).CurrentSupply));
 
-            if (check > 0 && MathF.Abs(supply - before) < 1f)
+            if (check > 0 && MathF.Abs(supply - before) < tolerance)
                 return;
         }
 
         Assert.Fail($"the raid's power supply never settled: still at {supply} W and changing");
+    }
+
+    /// <summary>
+    ///     A full battery tops itself up by the smallest step its charge can be stored in, one tick and not the next. Over a
+    ///         tick that is some watts for one as big as an SMES, which its own suppliers put out too.
+    /// </summary>
+    private float GetTopUpWobble(EntityUid mapUid)
+    {
+        var step = OnMap<PowerNetworkBatteryComponent>(mapUid)
+            .Select(uid => SComp<PowerNetworkBatteryComponent>(uid).NetworkBattery.Capacity)
+            .Sum(capacity => capacity - MathF.BitDecrement(capacity));
+
+        // Twice, as a substation is supplied by an SMES that is supplied by a generator.
+        return 2f * step / (float)Server.Timing.TickPeriod.TotalSeconds;
     }
 
     private async Task EndRaid(EntityUid ruleUid)

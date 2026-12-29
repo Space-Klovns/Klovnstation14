@@ -10,19 +10,23 @@ namespace Content.Shared._KS14.Klovnmed.DismembermentByDamage;
 [Access(typeof(DismembermentByDamageSystem))]
 public sealed partial class DismembermentByDamageComponent : Component
 {
-    [DataField]
+    /// <summary>
+    ///     Damage of these types, summed, accumulates towards losing a part.
+    /// </summary>
+    [DataField(required: true)]
     [ViewVariables(VVAccess.ReadWrite)]
-    public ProtoId<DamageTypePrototype> DamageProtoId;
+    public HashSet<ProtoId<DamageTypePrototype>> DamageTypes = new();
 
     /// <summary>
-    ///     Accumulated damage threshold for something to ever happen.
+    ///     A single hit must deal more than this to accumulate at all.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
     public float DeltaDamageThreshold = 20f;
 
     /// <summary>
-    ///     Accumulated damage threshold for something to ever happen.
+    ///     Accumulated damage threshold for something to ever happen, on a body that isn't
+    ///         <see cref="AccumulatedWeakening">weakened</see>.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]
@@ -31,6 +35,28 @@ public sealed partial class DismembermentByDamageComponent : Component
     [DataField(required: true)]
     [ViewVariables(VVAccess.ReadWrite)]
     public HashSet<ProtoId<OrganCategoryPrototype>> OrganCategories;
+
+    /// <summary>
+    ///     Types of the damage on the body that weaken it, making its parts easier to take off.
+    /// </summary>
+    /// <seealso cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>
+    [DataField]
+    [ViewVariables(VVAccess.ReadWrite)]
+    public HashSet<ProtoId<DamageTypePrototype>> WeakeningDamageTypes = new() { "Blunt", "Slash", "Piercing", "Heat" };
+
+    /// <summary>
+    ///     How the thresholds for hacking a chosen part off this body fall with its damage.
+    /// </summary>
+    /// <seealso cref="DismembermentByDamageSystem.GetThresholdMultiplier"/>
+    [DataField]
+    public KsDismembermentWeakening Weakening = new();
+
+    /// <summary>
+    ///     How <see cref="AccumulatedDamageThreshold"/> falls with the body's damage. Apart from the other, as losing a
+    ///         limb to ordinary hits should take far more than losing one that is being hacked at.
+    /// </summary>
+    [DataField]
+    public KsDismembermentWeakening AccumulatedWeakening = new();
 
     public float LastAccumulatedDamage = 0f;
 

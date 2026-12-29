@@ -24,10 +24,16 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.Components
         [DataField("outlet")]
         public string OutletName = "outlet";
 
+        /// <summary>
+        ///     Moles moved to the outlet per atmos cycle, which at the default atmos settings is a little over half a second.
+        /// </summary>
         [ViewVariables(VVAccess.ReadWrite)]
         [DataField("targetMolarFlow")]
         public float TargetMolarFlow = 1f;
 
+        /// <summary>
+        ///     The highest <see cref="TargetMolarFlow"/> a player may set, in the same unit.
+        /// </summary>
         [ViewVariables(VVAccess.ReadWrite)]
         [DataField("maxTargetMolarFlow")]
         public float MaxTargetMolarFlow = KsAtmospherics.MaxMolarFlow;

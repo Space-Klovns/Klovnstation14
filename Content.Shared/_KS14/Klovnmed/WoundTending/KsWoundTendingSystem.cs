@@ -216,7 +216,7 @@ public sealed partial class KsWoundTendingSystem : EntitySystem
 
         var doAfterArgs = new DoAfterArgs(EntityManager,
             userUid,
-            entity.Comp.Delay * step.DelayMultiplier / toolComponent.SpeedModifier,
+            SharedToolSystem.KsGetUseDelay(toolComponent, entity.Comp.Delay * step.DelayMultiplier),
             new KsWoundTendingDoAfterEvent(step.Entry, step.DelayMultiplier),
             entity.Owner,
             target: entity.Owner,

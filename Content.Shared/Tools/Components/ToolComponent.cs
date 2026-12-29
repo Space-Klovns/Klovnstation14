@@ -14,6 +14,7 @@ public sealed partial class ToolComponent : Component
 
     /// <summary>
     ///     For tool interactions that have a delay before action this will modify the rate, time to wait is divided by this value
+    ///     KS14: 0 or less makes every use instant. Read it through <see cref="SharedToolSystem.KsGetUseDelay"/>.
     /// </summary>
     [DataField]
     public float SpeedModifier = 1f;
