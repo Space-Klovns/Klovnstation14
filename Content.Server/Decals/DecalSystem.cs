@@ -102,7 +102,7 @@ public sealed partial class DecalSystem : SharedDecalSystem
 
             foreach (var (id, decal) in GetDecalsIntersecting(ev.OldGrid, bounds))
             {
-                if (moved.Add(id))
+                if (decal.Coordinates.Floored() == tile.GridIndices + tileOffset && /* KS14: added, not those of the tiles next to it */ moved.Add(id))
                     toMove.Add((id, decal));
             }
         }
@@ -130,8 +130,13 @@ public sealed partial class DecalSystem : SharedDecalSystem
             var tilePos = (Vector2) change.GridIndices;
             var bounds = new Box2(tilePos, tilePos + Vector2.One);
 
-            foreach (var (id, _) in GetDecalsIntersecting(args.Entity, bounds))
+            foreach (var (id, decal /* KS14: _ -> decal */) in GetDecalsIntersecting(args.Entity, bounds))
             {
+                // KS14 start: the bounds reach the corners of the tiles to the east and north, where their decals are
+                if (decal.Coordinates.Floored() != change.GridIndices)
+                    continue;
+                // KS14 end
+
                 toDelete.Add(id);
             }
         }
