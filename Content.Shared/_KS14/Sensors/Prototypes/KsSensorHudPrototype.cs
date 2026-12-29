@@ -25,6 +25,9 @@ public sealed partial class KsPulse
 
     /// <summary>The pulse multiplier at time <paramref name="seconds"/>.</summary>
     public float Eval(double seconds) => Base + Amplitude * MathF.Sin((float) (seconds * Speed));
+
+    /// <summary>As <see cref="Eval(double)"/>, but held at its peak for a player who has reduced motion: the warning stays, only the blink goes.</summary>
+    public float Eval(double seconds, bool reducedMotion) => reducedMotion ? Base + Amplitude : Eval(seconds);
 }
 
 /// <summary>The curve shape of a <see cref="KsAnim"/>: presentation math, never game state.</summary>

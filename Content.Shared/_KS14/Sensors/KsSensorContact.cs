@@ -306,6 +306,18 @@ public sealed class KsSensorContactState
         var age = Math.Clamp((curTime - LastSeen).TotalSeconds, 0.0, MaxDeadReckonSeconds);
         return WorldPosition + LinearVelocity * (float) age;
     }
+
+    /// <summary>Whether the contact is a datalink self-report, i.e. an ally: a source mounted on the contact's own grid.</summary>
+    public bool IsAlly()
+    {
+        foreach (var source in Sources)
+        {
+            if (source.SourceGrid == Grid)
+                return true;
+        }
+
+        return false;
+    }
 }
 
 /// <summary>
