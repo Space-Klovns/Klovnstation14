@@ -1294,12 +1294,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             else
                 handle.DrawCircle(centre, radiusPx, KsPalette.AccentDim.WithAlpha(0.3f), false);
 
-            // Range label just inside each ring, up the bow axis.
-            var label = $"{worldR:0}";
-            var dim = handle.GetDimensions(_ksFont, label, 0.7f);
-            var pos = new Vector2(centre.X + 3f * UIScale, centre.Y - radiusPx + 2f * UIScale);
-            pos = Vector2.Clamp(pos, Vector2.Zero, Vector2.Max(Vector2.Zero, size - dim));
-            handle.DrawString(_ksFont, pos, label, 0.7f, KsPalette.TextDim);
+            KsInstrumentDraw.DrawRingLabel(handle, _ksFont, centre, radiusPx, worldR, size, UIScale, KsPalette.TextDim);
         }
     }
 

@@ -311,12 +311,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
             var worldR = WorldRange * i / count;
             var radiusPx = worldR * MinimapScale;
             handle.DrawCircle(centre, radiusPx, KsPalette.AccentDim.WithAlpha(0.25f), false);
-
-            var label = $"{worldR:0}";
-            var dim = handle.GetDimensions(_ksFont, label, 0.7f);
-            var pos = new Vector2(centre.X + 3f * UIScale, centre.Y - radiusPx + 2f * UIScale);
-            pos = Vector2.Clamp(pos, Vector2.Zero, Vector2.Max(Vector2.Zero, (Vector2) PixelSize - dim));
-            handle.DrawString(_ksFont, pos, label, 0.7f, KsPalette.AccentDim);
+            KsInstrumentDraw.DrawRingLabel(handle, _ksFont, centre, radiusPx, worldR, PixelSize, UIScale, KsPalette.AccentDim);
         }
     }
 
