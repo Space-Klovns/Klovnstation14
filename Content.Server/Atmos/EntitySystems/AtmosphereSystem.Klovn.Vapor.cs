@@ -35,7 +35,7 @@ public sealed partial class AtmosphereSystem
                 KsWakeTileVapor(tile);
             }
 
-            _ksTileVaporSystem.StartCycle(ent.Owner, ent.Comp1.UpdateCounter);
+            _ksTileVaporSystem.StartCycle(ent.Owner);
         }
 
         while (!_ksTileVaporSystem.Continue(ent.Owner, ent.Comp1.UpdateCounter, LagCheckIterations))
@@ -53,10 +53,10 @@ public sealed partial class AtmosphereSystem
             _ksTileVaporSystem.Wake(tile.GridIndex, tile);
     }
 
-    /// <returns>What a tile's air holds besides gas, or null if nothing. Unlike <see cref="GetTileMixture"/>, for asking often.</returns>
-    public KsFluidMixture? KsGetTileFluid(GridAtmosphereComponent gridAtmosphereComponent, Vector2i indices)
+    /// <returns>The tile at a position, whatever air it has, or null if there is none.</returns>
+    public TileAtmosphere? KsGetTile(GridAtmosphereComponent gridAtmosphereComponent, Vector2i indices)
     {
-        return gridAtmosphereComponent.Tiles.TryGetValue(indices, out var tile) ? tile.Air?.Fluid : null;
+        return gridAtmosphereComponent.Tiles.GetValueOrDefault(indices);
     }
 
     /// <returns>The tile at a position if its air holds vapor and can change, or else null.</returns>

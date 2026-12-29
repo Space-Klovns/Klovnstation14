@@ -170,7 +170,7 @@ public abstract class KsTileVaporTestBase : GameTest
                     Vapor.Wake(grid.Owner, tile);
             }
 
-            Vapor.StartCycle(grid.Owner, _passCycle);
+            Vapor.StartCycle(grid.Owner);
             Vapor.Continue(grid.Owner, _passCycle++, int.MaxValue);
         }
     }

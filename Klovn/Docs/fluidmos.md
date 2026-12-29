@@ -371,6 +371,8 @@ own.
 - **The awake list** (`KsTileVaporComponent`, on the grid) holds the tiles that share or condense. A tile holding vapor is added
   while LINDA has it active and at the moment LINDA lets go of it, so vapor put into calm air doesn't freeze in place. It
   leaves the list once it is even with its neighbours, holds no trace and has nothing to condense. A grid without vapor never gets the component.
+  Every list here is a plain one, and the tile itself knows which it is in (`TileAtmosphere.KsVaporLists`), so nothing walks or
+  searches a list outside the time budget.
 - **A pair shares once per cycle**: `TileAtmosphere.KsVaporCycle` is the cycle the tile last shared in.
 - **Fronts.** Less than `klovn.atmos.vapor.minimum_moles` doesn't start a reagent on a tile without it, so clouds end
   instead of thinning out over the station.
@@ -439,7 +441,8 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
   Reagents that differ only in data, such as two people's blood, count as one. Puddles boil each on its own too, so the two agree. Mixed solvents therefore stay in the air a little longer than in a pipe.
 - **Cooling a calm cloud.** Air can cool without atmos noticing: a puddle or ice sheet changing it by under 1 K a step wakes nothing. So a tile
   that leaves the awake list goes on a resting one (`KsTileVaporComponent.Resting`), and still gets its turn to condense, but
-  nothing else. That needs no upstream line.
+  nothing else. That needs no upstream line. Each cycle looks at the next few of that list, so each has its turn about once an
+  interval.
 - **Where it can't.** Space, a planet's air and walls hold no vapor of their own. Over a tile that a spill would fall through
   (`CanHoldPuddle`), nothing condenses, linked gas included.
 

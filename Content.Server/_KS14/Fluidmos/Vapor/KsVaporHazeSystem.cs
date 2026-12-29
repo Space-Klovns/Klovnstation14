@@ -129,12 +129,13 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
 
         foreach (var tile in grid.Comp1.Handled)
         {
-            var haze = GetHaze(grid.Comp2, tile, default);
+            tile.KsVaporLists &= ~KsTileVaporLists.Handled;
+            var haze = GetHaze(grid.Comp2, tile.GridIndices, default);
             if (haze.IsClear)
                 continue;
 
             hazeComponent ??= EnsureComp<KsVaporHazeComponent>(grid.Owner);
-            changed |= AddHaze(hazeComponent, tile, haze);
+            changed |= AddHaze(hazeComponent, tile.GridIndices, haze);
         }
 
         grid.Comp1.Handled.Clear();
@@ -193,7 +194,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     /// <param name="old">The tile's haze so far.</param>
     private KsVaporHazeTile GetHaze(GridAtmosphereComponent gridAtmosphereComponent, Vector2i tile, KsVaporHazeTile old)
     {
-        if (!_tileVaporSystem.Enabled || _atmosphereSystem.KsGetTileFluid(gridAtmosphereComponent, tile) is not { } fluid)
+        if (!_tileVaporSystem.Enabled || _atmosphereSystem.KsGetTile(gridAtmosphereComponent, tile)?.Air?.Fluid is not { } fluid)
             return default;
 
         var color = Vector4.Zero;
