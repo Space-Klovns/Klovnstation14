@@ -382,7 +382,7 @@ range: 70, 60
     }
 
     [Test]
-    public async Task NoComponentPlaysDefaultDeparture()
+    public async Task NoComponentPlaysTheDefaultDepartureAndArrival()
     {
         var offset = SharedAudioSystem.DefaultSoundRange + 10f;
         var departure = await MakeSetup(observerOffsetFromHull: offset, targetMap: false, noComponent: true);
@@ -391,15 +391,11 @@ range: 70, 60
         await Server.WaitAssertion(() =>
         {
             Assert.That(AudioWith(DefaultDepartPath), Has.Count.EqualTo(1), "the default departure plays without the component");
-            Assert.That(AudioWith(DepartPath), Is.Empty);
+            Assert.That(AudioWith(DepartPath), Is.Empty, "no component names the test's own departure sound");
         });
         await RunUntilFtlDone(departure);
-    }
+        await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultArrivePath), Is.Empty, "precondition: nobody was near the first arrival to hear it"));
 
-    [Test]
-    public async Task NoComponentPlaysDefaultArrival()
-    {
-        var offset = SharedAudioSystem.DefaultSoundRange + 10f;
         var arrival = await MakeSetup(observerOffsetFromHull: offset, targetMap: true, noComponent: true);
         await StartFtl(arrival);
         // The default arrival is shorter than the FTL cooldown, so assert it as it lands instead of waiting for the
@@ -410,7 +406,7 @@ range: 70, 60
         await Server.WaitAssertion(() =>
         {
             Assert.That(AudioWith(DefaultArrivePath), Has.Count.EqualTo(1), "the default arrival plays without the component");
-            Assert.That(AudioWith(ArrivePath), Is.Empty);
+            Assert.That(AudioWith(ArrivePath), Is.Empty, "no component names the test's own arrival sound");
         });
     }
 
