@@ -8,7 +8,8 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// </summary>
 /// <remarks>
 ///     Haze goes from a tile to the next one if nothing is in between. It also goes into one that is filled, such as by a wall,
-///         but not on from there, nor out of one that has thicker haze of its own, such as a closed airlock.
+///         but not on from there, nor out of one that has thicker haze of its own, such as a closed airlock. What is left
+///         in that one has a step around it, towards a wall beside it too.
 /// </remarks>
 public sealed class KsHazeSplitCell
 {
@@ -151,7 +152,11 @@ public sealed class KsHazeSplitCell
     private bool Passes(int tile, int other)
     {
         if (IsFilled(tile) || IsFilled(other))
-            return IsFilled(tile) && IsFilled(other) || Enters(tile, other) || Enters(other, tile);
+        {
+            return IsFilled(tile) && IsFilled(other)
+                ? _haze[tile].W == _haze[other].W
+                : Enters(tile, other) || Enters(other, tile);
+        }
 
         var side = other == Next(tile) ? tile : other;
         return (_closed >> side & 1) == 0;

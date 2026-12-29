@@ -140,18 +140,33 @@ public sealed class KsHazeEdgeMeshTests
     }
 
     /// <summary>
-    ///     A closed airlock has air, so it can have haze.
+    ///     A closed airlock has air, so it can have haze, which stays a square in it.
     /// </summary>
     [Test]
-    public void HazeInADoorStaysInIt()
+    public void HazeInADoorStaysInIt([Values] bool wallsBeside)
     {
         var door = new Vector2i(3, 3);
         SetHaze(door, Color.Red, 1f);
         AddEdges(door, KsHazeEdges.Full);
-        foreach (var direction in Directions)
+        if (wallsBeside)
         {
-            Assert.That(At(door, direction, 0.45f).W, Is.EqualTo(1f).Within(0.001f), "Haze thins out within the door.");
-            Assert.That(At(door, direction, 0.55f).W, Is.Zero, "Haze comes out of a closed door.");
+            AddEdges(door - new Vector2i(1, 0), KsHazeEdges.Full);
+            AddEdges(door + new Vector2i(1, 0), KsHazeEdges.Full);
+        }
+
+        // Also off the line between the middles, where the corners show.
+        var vertices = KsHazeTriangles.Build(_fades, _edges);
+        using (Assert.EnterMultipleScope())
+        {
+            for (var x = -0.95f; x < 2f; x += 0.1f)
+            {
+                for (var y = -0.95f; y < 2f; y += 0.1f)
+                {
+                    var inside = x is > 0f and < 1f && y is > 0f and < 1f;
+                    var opacity = KsHazeTriangles.At(vertices, door.X + x + Off / 2f, door.Y + y + Off).W;
+                    Assert.That(opacity, Is.EqualTo(inside ? 1f : 0f).Within(0.001f), $"Wrong at {x}, {y} from the door's corner.");
+                }
+            }
         }
     }
 
