@@ -55,10 +55,18 @@ public sealed class KsRaidExfilRowFlashes
     /// </summary>
     public float GetStrength(TimeSpan now, Vector2 position)
     {
-        if (!_flashStarts.TryGetValue(position, out var start) || now < start || now >= start + FlashTime)
+        return _flashStarts.TryGetValue(position, out var start) ? GetStrength(now - start) : 0f;
+    }
+
+    /// <summary>
+    ///     How strong a flash is this long after it began, from 0 to 1.
+    /// </summary>
+    public static float GetStrength(TimeSpan elapsed)
+    {
+        if (elapsed < TimeSpan.Zero || elapsed >= FlashTime)
             return 0f;
 
-        var wave = MathF.Sin((float)((now - start) / FlashTime) * MathF.PI * Pulses);
+        var wave = MathF.Sin((float)(elapsed / FlashTime) * MathF.PI * Pulses);
         return wave * wave;
     }
 }

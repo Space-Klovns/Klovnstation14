@@ -7,7 +7,6 @@ using Content.Client.Resources;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Extraction;
 using Content.Shared._KS14.Extraction.ExfilHud;
-using Content.Shared._KS14.Extraction.Response;
 using Robust.Client.Graphics;
 using Robust.Client.ResourceManagement;
 using Robust.Client.UserInterface;
@@ -23,9 +22,10 @@ namespace Content.Client._KS14.Extraction.ExfilHud;
 ///         the damping pulse (or its name, for a player who turned that off). Opened, by itself now and then or by a
 ///         click, a bar folds out of the time to the left, and then the raid's exits fold out below: each with what it
 ///         is and whether it works, how far and which way it is, and the nearest usable one marked; those not found or
-///         closed take less room. A row flashes when its status changes. While the raid's
-///         damping override is requested or active, an alert saying so is folded out below the time, open or not. Dumb: <see cref="Apply"/> is given the state
-///         every frame, and <see cref="KsRaidExfilHudFolding"/> decides when it is open.
+///         closed take less room. A row flashes when its status changes. While the raid's damping override is requested or
+///         active, an alert saying so is folded out below the time, open or not (<see cref="KsRaidOverrideAlert"/>). Dumb:
+///         <see cref="Apply"/> is given the state every frame, and <see cref="KsRaidExfilHudFolding"/> decides when it is
+///         open.
 /// </summary>
 public sealed partial class KsRaidExfilHudControl : BoxContainer
 {
@@ -37,6 +37,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private static readonly Color BarColor = Color.FromHex("#6c9800");
     private static readonly Color OverrideRequestedColor = Color.FromHex("#e09a1a");
     private static readonly Color OverrideActiveColor = Color.FromHex("#d8432f");
+    private static readonly Color OverrideWithdrawnColor = Color.FromHex("#2b78c5");
     private static readonly Color RowColor = Color.FromHex("#15191d");
     private static readonly Color RowAlternateColor = Color.FromHex("#101316");
     private static readonly Color NearestRowColor = Color.FromHex("#26380f");
@@ -63,8 +64,14 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     /// </summary>
     private const float FlashOpacity = 0.65f;
 
+    private const float AlertFlashOpacity = 0.85f;
+
+    // How strong a flash has the alert's words black.
+    private const float AlertDarkTextFlash = 0.3f;
+
     private readonly KsRaidExfilHudFolding _folding = new();
     private readonly KsRaidExfilRowFlashes _flashes = new();
+    private readonly KsRaidOverrideAlert _overrideAlert = new();
     private readonly Label _timerLabel = new() { FontColorOverride = Color.White, HorizontalAlignment = HAlignment.Center };
     private readonly Label _barLabel = new() { FontColorOverride = Color.Black };
     private readonly KsRaidExfilRowBox _timerBackground = new() { BackgroundColor = TimerColor, TopRight = true };
@@ -92,7 +99,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     private float _openness;
     private float _openWidth = OpenWidth;
     private float _alertOpenness;
-    private KsRaidResonatorControlStage _alertStage;
+    private KsRaidOverrideAlertKind _shownAlert;
 
     /// <summary>
     ///     How far the bar is folded out, from 0 to 1.
@@ -273,7 +280,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
             _barFold.Visible = false;
             _rowsFold.Visible = false;
             _alertOpenness = 0f;
-            _alertStage = KsRaidResonatorControlStage.Idle;
+            _overrideAlert.Clear();
             _alertPanel.Visible = false;
             _shownRevision = -1;
             _flashes.Clear();
@@ -295,10 +302,10 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         SetMinWidth(_timerBox, MathF.Max(_timerBox.MinWidth, _timerBox.DesiredSize.X));
 
         var step = UnfoldSpeed * frameTime;
-        UpdateAlertStage(shown.OverrideStage, step);
+        UpdateAlert(shown, now, step);
 
         // All the lines of the open panel are as wide as the widest needs.
-        var alertWidth = _alertStage == KsRaidResonatorControlStage.Idle ? 0f : GetContentsWidth(_alert);
+        var alertWidth = _shownAlert == KsRaidOverrideAlertKind.None ? 0f : GetContentsWidth(_alert);
         _openWidth = MathF.Max(MathF.Max(OpenWidth, alertWidth), GetContentsWidth(_bar) + _timerBox.MinWidth);
         SetMinWidth(_bar, _openWidth - _timerBox.MinWidth);
 
@@ -403,23 +410,36 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
     }
 
     /// <summary>
-    ///     Folds the alert out while there is something to say, and back in when there isn't. A change of what it says
-    ///         folds it in and out again.
+    ///     Folds the alert out or away, and shows what it says and its flash (<see cref="KsRaidOverrideAlert"/>).
     /// </summary>
-    private void UpdateAlertStage(KsRaidResonatorControlStage stage, float step)
+    private void UpdateAlert(KsRaidExfilHudView view, TimeSpan now, float step)
     {
-        if (_alertOpenness <= 0f && _alertStage != stage)
+        _overrideAlert.Update(now, view.MapUid, view.OverrideStage, view.Purging);
+        if (_shownAlert != _overrideAlert.Kind)
         {
-            _alertStage = stage;
-            var isActive = stage == KsRaidResonatorControlStage.Running;
-            _alertBox.BackgroundColor = isActive ? OverrideActiveColor : OverrideRequestedColor;
-            _alertIcon.IconColor = isActive ? Color.White : Color.Black;
-            _alertLabel.FontColorOverride = _alertIcon.IconColor;
+            _shownAlert = _overrideAlert.Kind;
+            _alertIcon.Glyph = _shownAlert == KsRaidOverrideAlertKind.Withdrawn ? KsTguiIcons.Check : KsTguiIcons.Warning;
             UpdateAlertText();
         }
 
+        var (backgroundColor, textColor) = _shownAlert switch
+        {
+            KsRaidOverrideAlertKind.Active => (OverrideActiveColor, Color.White),
+            KsRaidOverrideAlertKind.Withdrawn => (OverrideWithdrawnColor, Color.White),
+            _ => (OverrideRequestedColor, Color.Black),
+        };
+
+        // It flashes white, on which white words would be lost. They turn black at once, as between the two they'd be lost too.
+        var flashStrength = _overrideAlert.GetFlashStrength(now);
+        _alertBox.BackgroundColor = Color.InterpolateBetween(backgroundColor, Color.White, flashStrength * AlertFlashOpacity);
+        if (flashStrength > AlertDarkTextFlash)
+            textColor = Color.Black;
+
+        _alertIcon.IconColor = textColor;
+        _alertLabel.FontColorOverride = textColor;
+
         // Twice the panel's speed, which is that of its bar alone.
-        var target = _alertStage == stage && stage != KsRaidResonatorControlStage.Idle ? 1f : 0f;
+        var target = _overrideAlert.IsOut ? 1f : 0f;
         _alertOpenness = Math.Clamp(target, _alertOpenness - step * 2f, _alertOpenness + step * 2f);
 
         // The line makes its room in the first quarter, so rows below it slide rather than jump.
@@ -430,9 +450,13 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
 
     private void UpdateAlertText()
     {
-        _alertLabel.Text = Loc.GetString(_alertStage == KsRaidResonatorControlStage.Running
-            ? "ks-exfil-hud-override-active"
-            : "ks-exfil-hud-override-requested");
+        _alertLabel.Text = _shownAlert switch
+        {
+            KsRaidOverrideAlertKind.Requested => Loc.GetString("ks-exfil-hud-override-requested"),
+            KsRaidOverrideAlertKind.Active => Loc.GetString("ks-exfil-hud-override-active"),
+            KsRaidOverrideAlertKind.Withdrawn => Loc.GetString("ks-exfil-hud-override-withdrawn"),
+            _ => null,
+        };
     }
 
     /// <summary>

@@ -132,7 +132,7 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
 
         async Task Settle(KsRaidResonatorControlStage stage)
         {
-            // In, out again with the new words, and all the way.
+            // Long enough to fold all the way, out or in.
             for (var i = 0; i < 4; i++)
             {
                 await Client.WaitPost(() => panel.Apply(idleView with { OverrideStage = stage }, 1f));
@@ -170,21 +170,24 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
             requestedText = panel.AlertText;
         });
 
-        // Partway to the other stage, it is folding in with the old words still on it.
+        // The words change where they are, on the frame the stage does.
         await Client.WaitAssertion(() =>
         {
             panel.Apply(idleView with { OverrideStage = KsRaidResonatorControlStage.Running }, 0.05f);
-            Assert.That(panel.AlertShare, Is.InRange(0.01f, 0.99f), "it folds in to change");
-            Assert.That(panel.AlertText, Is.EqualTo(requestedText), "and doesn't change before");
-        });
-
-        await Settle(KsRaidResonatorControlStage.Running);
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(panel.AlertShare, Is.EqualTo(1f), "then out again");
+            Assert.That(panel.AlertShare, Is.EqualTo(1f), "it stays out to change");
             Assert.That(panel.AlertText, Is.Not.Null.And.Not.EqualTo(requestedText), "with the new stage");
         });
+        var activeText = panel.AlertText;
 
+        await Settle(KsRaidResonatorControlStage.Idle);
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.AlertShare, Is.EqualTo(1f), "it stays a while to say the override was stopped");
+            Assert.That(panel.AlertText, Is.Not.Null.And.Not.EqualTo(requestedText).And.Not.EqualTo(activeText));
+        });
+
+        // The pulse coming sends it away at once.
+        idleView = idleView with { Purging = true };
         await Settle(KsRaidResonatorControlStage.Idle);
         await Client.WaitAssertion(() =>
         {

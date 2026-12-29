@@ -13,3 +13,4 @@ ks-exfil-hud-status-closed = Closed
 ks-exfil-hud-distance = { $distance } m
 ks-exfil-hud-override-requested = Damping override requested
 ks-exfil-hud-override-active = Damping override active
+ks-exfil-hud-override-withdrawn = Damping override withdrawn
