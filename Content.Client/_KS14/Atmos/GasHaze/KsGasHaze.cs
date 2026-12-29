@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
 using Content.Client._KS14.Fluidmos.Vapor;
 using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared._KS14.Fluidmos.Vapor;
@@ -47,7 +48,8 @@ public sealed class KsGasHaze
     }
 
     /// <param name="edges">What stops haze on the grid, by chunk, or null for nothing.</param>
-    public void Draw(DrawingHandleWorld handle, Texture texture, Dictionary<Vector2i, KsHazeEdgeChunk>? edges)
+    /// <param name="sight">From where it is seen, or null if nothing is hidden from there.</param>
+    public void Draw(DrawingHandleWorld handle, Texture texture, Dictionary<Vector2i, KsHazeEdgeChunk>? edges, KsHazeSight? sight)
     {
         if (!_mesh.Prepare())
             return;
@@ -58,6 +60,7 @@ public sealed class KsGasHaze
         }
 
         _mesh.SetEdges(edges);
+        _mesh.SetSight(sight);
 
         var uv = new Box2(0f, 0f, 1f, 1f);
         if (texture is AtlasTexture atlasTexture)

@@ -550,19 +550,50 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
   middle of the next (`KsVaporHazeMesh`). So haze reaches to the middle of a wall,
   window or closed door, not the room behind it.
-- **Edges.** Haze stops right at the edge of its tile, from both sides, where something thin and airtight is between it and the
-  next one, on either tile: a directional fan or window, a closed windoor. It creeps halfway into a tile that is filled: by one
-  thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air. It
-  doesn't slip through where two walls only touch, nor come out of a closed airlock, which can hold vapor of its own.
+- **Edges.** What blocks air blocks haze, and haze never ends in a step. Which tile the thing is on decides where it fades:
+
+  | Beside the haze | What the haze does |
+  | --- | --- |
+  | Something thin on its own tile, facing out: a directional fan or window, a closed windoor | Fades to nothing within its own tile, from the middle to the edge |
+  | The same on the next tile, facing the haze | Fades across the edge, halfway onto the next tile, as if nothing were there |
+  | A tile that is filled: by one thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air | Creeps halfway into it |
+
+  - With haze on both sides, what is held back fades to what the other side has, so two tiles alike have no dip. A
+    closed airlock can hold vapor of its own, which fades out within it. Haze doesn't slip through where two walls only touch,
+    nor go around a fan that stands alone to show up behind it.
   - It all follows from `AirtightComponent`, so a new entity needs nothing to be set for it. A tiny fan blocks every side of
     its tile, so it counts as filling it.
-  - `KsHazeEdgeSystem` (server) works out three bits per tile (`KsHazeEdges`) for the 8 by 8 chunks with vapor haze or visible
-    gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
+  - `KsHazeEdgeSystem` (server) works out five bits per tile (`KsHazeEdges`: its four sides, or that it is filled)
+    for the 8 by 8 chunks with vapor haze or visible gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
     deletion, a grid split. `KsVaporHazeSenderSystem` sends them in the same message as the haze.
-  - They cost a small part of what the haze itself does: about a quarter, on a small grid full of rooms. A chunk is sent once to each player near it, and again when something in it changes. In component state
+  - They cost a small part of what the haze itself does: about a quarter, on a small grid full of rooms. A chunk is sent once to each player near it, and again
+    when something in it changes. In component state
     they would go to everyone, and would tell a modified client about every door on the grid.
-  - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
-    drawn as before.
+  - The client's mesh draws a cell in which haze is held back as its four quarters (`KsHazeSplitCell`), which agree on how thick it is
+    where they meet. Every other cell is drawn as if there were no edges, unless it has a wall seen from behind.
+- **Walls don't tell what is behind them.** With field of view on, haze that crept into a wall shows only as far as one is on the side it
+  came from, or the far half of the wall would give away a room that is otherwise black.
+
+  | The haze | Seen from behind |
+  | --- | --- |
+  | Crept into a tile that is filled and blocks sight, such as a wall or a closed solid door | Not at all. It comes up over the first quarter of a tile past the wall's side |
+  | The same, where haze only gets to the wall's corner | From in front of any open tile beside the wall there, hazy or not. If there is none, as in the corner of a room, only from inside of both walls that meet |
+  | On the solid half of a diagonal wall, or crept into a wall behind it | Not at all, seen from behind its slanted face, with the same quarter of a tile. Its open half is out of sight then |
+  | On a window, on any other open tile, or a closed airlock's own | As ever |
+
+  - `KsHazeSightSystem` (client) knows whether the eye that is being drawn for has field of view, by the engine's own conditions,
+    where it is on the grid, and whether a tile has an `OccluderComponent` that is on. It is the eye of each viewport and pass, not
+    the player's: z-levels below and portals have no field of view, so nothing is hidden there.
+  - `KsHazeCellSight` works out how much shows on the walls of a cell, which is then drawn as its quarters, each in two halves along
+    its tile's diagonal, where a diagonal wall has its slanted face. What is on a tile is looked up only if a wall there would be seen from behind.
+  - So haze can end in a step along a side of a wall that is out of sight, but nowhere in sight, except between a wall and a window in one row: from
+    outside, the window has haze up to the edge they share and the wall none.
+  - A diagonal wall is a tile with just two blocked sides, which meet, and an `OccluderComponent` that is on. A tinted window, a closed shutter
+    and opaque airtight flaps fill their tile, so they are like any wall. Nothing else that blocks air on one side blocks sight. Curtains, bookshelves
+    and smoke block sight but no air, so haze on their tiles shows from everywhere.
+  - Known limit: it asks which side of a wall one is on, not whether that side is in view. In a room without its corner tile, one can see past the
+    corner from outside, along a narrow line, to a wall with haze on it.
+  - It is for looks: clients are still sent the haze itself.
 
 - **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
   the game is paused. They set in as haze thickens; thin haze is smooth. This is the client's alone, a shader
@@ -825,7 +856,7 @@ Breathing, puddles, reagents and interface:
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
 | `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
-| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze, up to its edges | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
+| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze, up to its edges. The viewport's eye is handed to the callback for it | Gases are drawn as a square on each tile again, or show on the back of walls | `KsHazeSightTests` | Gases drawn elsewhere than in that callback, or what is handed to it |
 | `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
@@ -924,6 +955,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`, or in the folder
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
+| `KsHazeSightTests`, `KsHazeSightMeshTests` | Haze on real walls, diagonal walls, doors and windows from inside and behind, on a turned grid too, when nothing is hidden, and what both overlays draw for a viewport's eye; that it has no step anywhere in sight |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsFluidPortThermalTests` | The fluid port's heat |
 | `KsFluidmosDeviceConservationTests`, `KsFluidmosMixerTests`, `KsFluidmosTegTests`, `KsFluidPressureTransferTests` | Upstream devices neither lose nor make fluid; mixers, vents and pumps in wet pipes; the TEG; the pressure helpers |

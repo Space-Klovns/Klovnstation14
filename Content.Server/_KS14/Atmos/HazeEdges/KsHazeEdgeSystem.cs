@@ -27,12 +27,6 @@ public sealed partial class KsHazeEdgeSystem : EntitySystem
     [Dependency] private EntityQuery<KsHazeEdgeUpkeepComponent> _upkeepQuery = default!;
     [Dependency] private EntityQuery<KsVaporHazeComponent> _hazeQuery = default!;
 
-    /// <summary>
-    ///     A chunk's tiles along a side, and one more for what the last ones share their sides with.
-    /// </summary>
-    private const int BlockedSize = KsVaporHazeChunk.Size + 1;
-
-    private readonly (AtmosDirection Directions, bool Full)[] _blocked = new (AtmosDirection Directions, bool Full)[BlockedSize * BlockedSize];
     private readonly HashSet<Vector2i> _needed = new();
 
     [SubscribeLocalEvent]
@@ -48,18 +42,9 @@ public sealed partial class KsHazeEdgeSystem : EntitySystem
         if (!_edgesQuery.TryComp(position.Grid, out var edgesComponent) || !_upkeepQuery.TryComp(position.Grid, out var upkeepComponent))
             return;
 
-        // The tiles to the west and south hold the sides they share with this one.
-        Mark(position.Tile);
-        Mark(position.Tile - new Vector2i(1, 0));
-        Mark(position.Tile - new Vector2i(0, 1));
-        return;
-
-        void Mark(Vector2i tile)
-        {
-            var index = KsVaporHazeChunk.GetIndex(tile);
-            if (edgesComponent.Chunks.ContainsKey(index))
-                upkeepComponent.Stale.Add(index);
-        }
+        var index = KsVaporHazeChunk.GetIndex(position.Tile);
+        if (edgesComponent.Chunks.ContainsKey(index))
+            upkeepComponent.Stale.Add(index);
     }
 
     /// <summary>
@@ -182,38 +167,28 @@ public sealed partial class KsHazeEdgeSystem : EntitySystem
     private KsHazeEdgeChunk MakeChunk(Entity<MapGridComponent> grid, Vector2i index)
     {
         var origin = index * KsVaporHazeChunk.Size;
-        for (var i = 0; i < _blocked.Length; i++)
-        {
-            _blocked[i] = GetBlocked(grid, origin + new Vector2i(i % BlockedSize, i / BlockedSize));
-        }
-
         var chunk = new KsHazeEdgeChunk(index) { LastUpdate = _gameTiming.CurTick };
         for (var tileIndex = 0; tileIndex < KsVaporHazeChunk.Size * KsVaporHazeChunk.Size; tileIndex++)
         {
-            var i = tileIndex / KsVaporHazeChunk.Size * BlockedSize + tileIndex % KsVaporHazeChunk.Size;
-            var edges = _blocked[i].Full ? KsHazeEdges.Full : KsHazeEdges.None;
-            if (IsThinBetween(_blocked[i], _blocked[i + BlockedSize], AtmosDirection.North, AtmosDirection.South))
-                edges |= KsHazeEdges.North;
-
-            if (IsThinBetween(_blocked[i], _blocked[i + 1], AtmosDirection.East, AtmosDirection.West))
-                edges |= KsHazeEdges.East;
-
-            chunk.Set(tileIndex, edges);
+            var tile = origin + new Vector2i(tileIndex % KsVaporHazeChunk.Size, tileIndex / KsVaporHazeChunk.Size);
+            chunk.Set(tileIndex, GetEdges(grid, tile));
         }
 
         return chunk;
     }
 
-    /// <summary>
-    ///     Whether air is stopped between two tiles without either being filled by what stops it.
-    /// </summary>
-    private static bool IsThinBetween(
-        (AtmosDirection Directions, bool Full) tile,
-        (AtmosDirection Directions, bool Full) other,
-        AtmosDirection direction,
-        AtmosDirection opposite)
+    private KsHazeEdges GetEdges(Entity<MapGridComponent> grid, Vector2i tile)
     {
-        return !tile.Full && !other.Full && (tile.Directions.IsFlagSet(direction) || other.Directions.IsFlagSet(opposite));
+        var (directions, full) = GetBlocked(grid, tile);
+        if (full)
+            return KsHazeEdges.Full;
+
+        return Edge(AtmosDirection.North, KsHazeEdges.North)
+               | Edge(AtmosDirection.East, KsHazeEdges.East)
+               | Edge(AtmosDirection.South, KsHazeEdges.South)
+               | Edge(AtmosDirection.West, KsHazeEdges.West);
+
+        KsHazeEdges Edge(AtmosDirection direction, KsHazeEdges edge) => directions.IsFlagSet(direction) ? edge : KsHazeEdges.None;
     }
 
     /// <summary>
