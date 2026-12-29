@@ -760,7 +760,7 @@ public sealed class KsTguiScrollTest : GameTest
         {
             Assert.Multiple(() =>
             {
-                Assert.That(Client.ResolveDependency<IPrototypeManager>().HasIndex<ShaderPrototype>(KsTguiTabs.MaskShader), "The shader prototype exists");
+                Assert.That(Client.ResolveDependency<IPrototypeManager>().HasIndex<ShaderPrototype>(KsTguiTabsMaskRenderer.MaskShader), "The shader prototype exists");
                 Assert.That(tabs.Masked);
                 Assert.That(tabs.MaskParameters, Is.EqualTo(new KsTguiTabsMaskParameters(tabs.PixelWidth, 0f, KsTguiTabs.MaskWidth * tabs.UIScale)),
                     "At the start only the right side fades");
