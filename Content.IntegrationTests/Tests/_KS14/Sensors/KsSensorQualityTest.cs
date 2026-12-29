@@ -338,12 +338,19 @@ public sealed class KsSensorQualityTest : GameTest
     /// <summary>
     ///     Two live bearing tracks from grids far enough apart triangulate: the
     ///         snapshot upgrades to an Exact fix at the record's true position and the
-    ///         strobe disappears (the plot shows the fix instead).
+    ///         strobe disappears (the plot shows the fix instead). The baseline, not
+    ///         mere source count, is what earns the fix, so the other pairs stay
+    ///         bearing-only: a nearly collinear one (a few degrees of parallax), one
+    ///         with the emitter right between them, who measure the same line from both
+    ///         ends, and the wide one again with sensors that opted out
+    ///         (triangulateMinBaseline 0 = never).
     /// </summary>
     [Test]
-    public async Task TestTriangulationRevealsExact()
+    public async Task TestOnlyAWideBaselineTriangulates()
     {
-        var (contact, record) = await RunTriangulationScenario("KsQualityTestElint", new Vector2(0f, 120f));
+        // The other listener is at the origin and the emitter at (120, 0).
+        var wide = new Vector2(0f, 120f);
+        var (contact, record) = await RunTriangulationScenario("a wide baseline", "KsQualityTestElint", wide);
 
         Assert.Multiple(() =>
         {
@@ -353,53 +360,20 @@ public sealed class KsSensorQualityTest : GameTest
                 "the fix is the record's true position");
             Assert.That(contact.Bearing, Is.Null, "a triangulated contact shows the fix, not a strobe");
         });
+
+        await AssertDoesNotTriangulate("a near-collinear baseline", "KsQualityTestElint", new Vector2(-60f, 10f));
+        await AssertDoesNotTriangulate("opposite bearings", "KsQualityTestElint", new Vector2(240f, 0f));
+        await AssertDoesNotTriangulate("a wide baseline of 0-threshold sensors", "KsQualityTestElintNoTri", wide);
     }
 
-    /// <summary>
-    ///     A nearly collinear pair (a few degrees of parallax) stays bearing-only: the
-    ///         baseline test, not mere source count, is what earns the fix.
-    /// </summary>
-    [Test]
-    public async Task TestTriangulationRequiresBaseline()
+    private async Task AssertDoesNotTriangulate(string scenario, string elintProto, Vector2 secondPos)
     {
-        var (contact, _) = await RunTriangulationScenario("KsQualityTestElint", new Vector2(-60f, 10f));
+        var (contact, _) = await RunTriangulationScenario(scenario, elintProto, secondPos);
 
         Assert.Multiple(() =>
         {
-            Assert.That(contact.Quality, Is.EqualTo(KsPositionQuality.Bearing),
-                "a near-collinear baseline must not triangulate");
-            Assert.That(contact.WorldPosition, Is.EqualTo(Vector2.Zero));
-        });
-    }
-
-    /// <summary>
-    ///     Two listeners with the emitter right between them measure the same line from both ends, which says
-    ///         nothing about where along it the emitter is.
-    /// </summary>
-    [Test]
-    public async Task TestOppositeBearingsDontTriangulate()
-    {
-        // The other listener is at the origin and the emitter at (120, 0).
-        var (contact, _) = await RunTriangulationScenario("KsQualityTestElint", new Vector2(240f, 0f));
-
-        Assert.That(contact.Quality, Is.EqualTo(KsPositionQuality.Bearing), "opposite bearings must not triangulate");
-        Assert.That(contact.WorldPosition, Is.EqualTo(Vector2.Zero));
-    }
-
-    /// <summary>
-    ///     triangulateMinBaseline 0 = never: the same wide baseline that fixes the
-    ///         emitter for stock arrays does nothing for sensors that opted out.
-    /// </summary>
-    [Test]
-    public async Task TestTriangulationDisabledSensorNeverFixes()
-    {
-        var (contact, _) = await RunTriangulationScenario("KsQualityTestElintNoTri", new Vector2(0f, 120f));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(contact.Quality, Is.EqualTo(KsPositionQuality.Bearing),
-                "a 0-threshold sensor's bearings must never participate in triangulation");
-            Assert.That(contact.WorldPosition, Is.EqualTo(Vector2.Zero));
+            Assert.That(contact.Quality, Is.EqualTo(KsPositionQuality.Bearing), $"{scenario} must not triangulate");
+            Assert.That(contact.WorldPosition, Is.EqualTo(Vector2.Zero), $"{scenario} must not leak the target's position");
         });
     }
 
@@ -652,8 +626,10 @@ public sealed class KsSensorQualityTest : GameTest
     ///         a second listener at <paramref name="secondPos"/> (with a transmitter),
     ///         the emitter at (120, 0). Returns A's snapshot contact of the emitter and
     ///         the pool record, after asserting both bearing sources landed.
+    ///         <paramref name="scenario"/> names it in the messages.
     /// </summary>
     private async Task<(KsSensorContactState Contact, KsContactRecord Record)> RunTriangulationScenario(
+        string scenario,
         string elintProto,
         Vector2 secondPos)
     {
@@ -694,9 +670,9 @@ public sealed class KsSensorQualityTest : GameTest
         await server.WaitAssertion(() =>
         {
             Assert.That(entManager.TryGetComponent<KsSensorContactPoolComponent>(gridA.Owner, out var pool),
-                "grid A never built a contact pool");
+                $"{scenario}: grid A never built a contact pool");
             Assert.That(pool!.Contacts.TryGetValue(gridR.Owner, out record),
-                "grid A should hold the emitter contact");
+                $"{scenario}: grid A should hold the emitter contact");
 
             var bearingGrids = record!.Sources.Values
                 .Where(s => s.Quality == KsPositionQuality.Bearing)
@@ -704,10 +680,10 @@ public sealed class KsSensorQualityTest : GameTest
                 .Distinct()
                 .Count();
             Assert.That(bearingGrids, Is.EqualTo(2),
-                "both listeners' bearing tracks must be in A's pool for the scenario to mean anything");
+                $"{scenario}: both listeners' bearing tracks must be in A's pool for the scenario to mean anything");
 
             contact = CollectContact(entManager, gridA.Owner, gridR.Owner);
-            Assert.That(contact, Is.Not.Null);
+            Assert.That(contact, Is.Not.Null, $"{scenario}: the console was sent no emitter contact");
         });
 
         return (contact!, record!);

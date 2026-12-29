@@ -35,6 +35,11 @@ public sealed class KsNormalConsoleInstrumentTest : GameTest
 
     private EntityUid _consoleUid;
 
+    private KsInstrumentWindow[] OpenWindows()
+    {
+        return Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsInstrumentWindow>().ToArray();
+    }
+
     private async Task<KsInstrumentWindow> Open(EntProtoId console)
     {
         var testMap = await Pair.CreateTestMap();
@@ -48,18 +53,18 @@ public sealed class KsNormalConsoleInstrumentTest : GameTest
         await Pair.RunTicksSync(15);
 
         KsInstrumentWindow window = null!;
-        await Client.WaitPost(() => window = Client.ResolveDependency<IUserInterfaceManager>().WindowRoot.Children.OfType<KsInstrumentWindow>().Single());
+        await Client.WaitPost(() => window = OpenWindows().Single());
         return window;
     }
 
     [Test]
-    public async Task TheNormalConsoleOpensTheInstrumentWindowWithAnOpenPicture()
+    public async Task OnlyTheNormalConsoleOpensTheInstrumentWindowWithAnOpenPicture()
     {
         var window = await Open(NormalConsole);
 
         await Client.WaitAssertion(() =>
         {
-            Assert.That(window.KsOpenPicture, Is.True);
+            Assert.That(window.KsOpenPicture, Is.True, "The normal console has no sensors, so its picture has to be open.");
             Assert.That(window.KsEsmTabShown, Is.False, "Without sensors the ESM tab has nothing on it.");
             Assert.That(window.KsMapOpenPicture, Is.True, "The chart has to list the grids too.");
             Assert.That(window.KsRadarOpenPicture, Is.True, "The scope has to draw them.");
@@ -73,21 +78,20 @@ public sealed class KsNormalConsoleInstrumentTest : GameTest
                 "No map places sensors, so a sensor console here is an empty scope on every shuttle.");
 
             // The partial replaces the mapping's shuttle key, and upstream's other interface has to have survived it.
-            Assert.That(SEntMan.System<SharedUserInterfaceSystem>().HasUi(_consoleUid, WiresUiKey.Key), Is.True);
+            Assert.That(SEntMan.System<SharedUserInterfaceSystem>().HasUi(_consoleUid, WiresUiKey.Key), Is.True, "The partial lost upstream's wires interface.");
         });
-    }
 
-    [Test]
-    public async Task ASensorConsoleKeepsItsFogOfWar()
-    {
-        var window = await Open(SensorConsole);
+        await Server.WaitPost(() => SEntMan.DeleteEntity(_consoleUid));
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() => Assert.That(OpenWindows(), Is.Empty, "precondition: the normal console's window is gone"));
 
+        var sensorWindow = await Open(SensorConsole);
         await Client.WaitAssertion(() =>
         {
-            Assert.That(window.KsOpenPicture, Is.False);
-            Assert.That(window.KsEsmTabShown, Is.True);
-            Assert.That(window.KsMapOpenPicture, Is.False);
-            Assert.That(window.KsRadarOpenPicture, Is.False);
+            Assert.That(sensorWindow.KsOpenPicture, Is.False, "A sensor console keeps its fog of war.");
+            Assert.That(sensorWindow.KsEsmTabShown, Is.True, "A sensor console has something for its ESM tab.");
+            Assert.That(sensorWindow.KsMapOpenPicture, Is.False, "A sensor console's chart keeps its fog of war.");
+            Assert.That(sensorWindow.KsRadarOpenPicture, Is.False, "A sensor console's scope keeps its fog of war.");
         });
     }
 

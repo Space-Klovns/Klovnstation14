@@ -151,12 +151,27 @@ public sealed class KsSensorConfigTest : GameTest
   scale: 2
   round: 1
   order: 99
+
+# Bands of its own, so moving the live ones never breaks the banding test.
+- type: ksSensorIntel
+  id: KsCfgIntelBandedArea
+  label: ks-sensor-intel-size-label
+  metric: Area
+  order: 98
+  thresholds:
+  - below: 100
+    label: ks-sensor-intel-size-small
+  - below: 400
+    label: ks-sensor-intel-size-medium
+  - below: 1600
+    label: ks-sensor-intel-size-large
+  - label: ks-sensor-intel-size-massive
 ";
 
     /// <summary>
-    ///     The data-driven evaluator, called directly. SIZE classifies the grid area
-    ///         into the first threshold band it falls under, compared against the loc
-    ///         string so a wording change never breaks the banding. MASS substitutes
+    ///     The data-driven evaluator, called directly. A banded readout classifies the
+    ///         grid area into the first threshold band it falls under, compared against
+    ///         the loc string so a wording change never breaks the banding. MASS substitutes
     ///         the scaled, rounded metric into its value format, whole because MASS is
     ///         Round 0. A metric with no value (TOP SPEED on an engineless grid) falls
     ///         back to its configured none label instead of vanishing.
@@ -172,6 +187,8 @@ public sealed class KsSensorConfigTest : GameTest
         var physicsSystem = entManager.System<SharedPhysicsSystem>();
         var intelSystem = entManager.System<KsSensorIntelSystem>();
 
+        await server.WaitAssertion(() => AssertEveryBandCanBeReached(server.ResolveDependency<IPrototypeManager>()));
+
         var map = await Pair.CreateTestMap();
 
         var gridSmall = default(Entity<MapGridComponent>);
@@ -183,15 +200,13 @@ public sealed class KsSensorConfigTest : GameTest
         {
             entManager.DeleteEntity(map.Grid);
 
-            // Size metric is width * height of the local AABB, so one grid lands in
-            // each of the four size bands: 8x8 -> 64 (small, < 200), 20x20 -> 400
-            // (medium), 40x40 -> 1600 (large), 71x71 -> 5041 (the massive catch-all,
-            // >= 5000). All four prove the threshold list classifies rather than
-            // merely formats.
+            // The area is width * height of the local AABB, so one grid lands in each
+            // band of KsCfgIntelBandedArea: 8x8 -> 64 is under the first bound, and the
+            // others sit exactly on a bound, which belongs to the band above it.
             gridSmall = MakeGrid(mapSystem, map.MapId, 8, 8);
-            gridMedium = MakeGrid(mapSystem, map.MapId, 20, 20);
-            gridLarge = MakeGrid(mapSystem, map.MapId, 40, 40);
-            gridMassive = MakeGrid(mapSystem, map.MapId, 71, 71);
+            gridMedium = MakeGrid(mapSystem, map.MapId, 10, 10);
+            gridLarge = MakeGrid(mapSystem, map.MapId, 20, 20);
+            gridMassive = MakeGrid(mapSystem, map.MapId, 40, 40);
 
             // Spread the grids off the shared origin so they never overlap.
             xformSystem.SetLocalPosition(gridMedium.Owner, new Vector2(300f, 0f));
@@ -223,19 +238,19 @@ public sealed class KsSensorConfigTest : GameTest
             var massiveGrid = entManager.GetComponent<MapGridComponent>(gridMassive.Owner);
 
             var small = intelSystem.Evaluate(
-                new List<ProtoId<KsSensorIntelPrototype>> { "KsIntelSize", "KsIntelMass", "KsIntelTopSpeed", "KsCfgIntelScaledMass" },
+                new List<ProtoId<KsSensorIntelPrototype>> { "KsCfgIntelBandedArea", "KsIntelMass", "KsIntelTopSpeed", "KsCfgIntelScaledMass" },
                 gridSmall.Owner, smallPhysics, smallGrid);
             var medium = intelSystem.Evaluate(
-                new List<ProtoId<KsSensorIntelPrototype>> { "KsIntelSize" }, gridMedium.Owner, mediumPhysics, mediumGrid);
+                new List<ProtoId<KsSensorIntelPrototype>> { "KsCfgIntelBandedArea" }, gridMedium.Owner, mediumPhysics, mediumGrid);
             var large = intelSystem.Evaluate(
-                new List<ProtoId<KsSensorIntelPrototype>> { "KsIntelSize" }, gridLarge.Owner, largePhysics, largeGrid);
+                new List<ProtoId<KsSensorIntelPrototype>> { "KsCfgIntelBandedArea" }, gridLarge.Owner, largePhysics, largeGrid);
             var massive = intelSystem.Evaluate(
-                new List<ProtoId<KsSensorIntelPrototype>> { "KsIntelSize" }, gridMassive.Owner, massivePhysics, massiveGrid);
+                new List<ProtoId<KsSensorIntelPrototype>> { "KsCfgIntelBandedArea" }, gridMassive.Owner, massivePhysics, massiveGrid);
 
             Assert.That(small, Is.Not.Null, "the evaluator returned nothing for a non-empty intel list");
-            Assert.That(medium, Is.Not.Null, "the evaluator returned no SIZE readout for the medium grid");
-            Assert.That(large, Is.Not.Null, "the evaluator returned no SIZE readout for the large grid");
-            Assert.That(massive, Is.Not.Null, "the evaluator returned no SIZE readout for the massive grid");
+            Assert.That(medium, Is.Not.Null, "the evaluator returned no banded readout for the medium grid");
+            Assert.That(large, Is.Not.Null, "the evaluator returned no banded readout for the large grid");
+            Assert.That(massive, Is.Not.Null, "the evaluator returned no banded readout for the massive grid");
 
             var smallReadouts = small!;
 
@@ -243,14 +258,14 @@ public sealed class KsSensorConfigTest : GameTest
             {
                 // The value lands in the first band it is strictly under; compared
                 // against the loc strings, not the literal text.
-                Assert.That(smallReadouts["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
-                    "an 8x8 grid (area 64) should classify into the smallest size band");
-                Assert.That(medium!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
-                    "a 20x20 grid (area 400) should classify into the medium size band");
-                Assert.That(large!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
-                    "a 40x40 grid (area 1600) should classify into the large size band");
-                Assert.That(massive!["KsIntelSize"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
-                    "a 71x71 grid (area 5041) should reach the massive catch-all band");
+                Assert.That(smallReadouts["KsCfgIntelBandedArea"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-small")),
+                    "an 8x8 grid (area 64) should classify into the smallest band");
+                Assert.That(medium!["KsCfgIntelBandedArea"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-medium")),
+                    "a 10x10 grid (area 100) sits on the first bound, so it should classify into the medium band");
+                Assert.That(large!["KsCfgIntelBandedArea"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-large")),
+                    "a 20x20 grid (area 400) sits on the second bound, so it should classify into the large band");
+                Assert.That(massive!["KsCfgIntelBandedArea"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
+                    "a 40x40 grid (area 1600) sits on the last bound, so it should reach the catch-all band");
 
                 // { $value } is replaced by the rounded metric; the mass check keeps
                 // a broken zero-mass from passing.
@@ -271,6 +286,24 @@ public sealed class KsSensorConfigTest : GameTest
                     "a grid with no linear thrusters should read the engineless top-speed label");
             });
         });
+    }
+
+    /// <summary>
+    ///     The live readouts' bands, wherever their bounds are tuned to: the first band a value is under wins, so a bound
+    ///         out of order hides a band, and without a catch-all a value can fall in none.
+    /// </summary>
+    private static void AssertEveryBandCanBeReached(IPrototypeManager prototypeManager)
+    {
+        foreach (var prototype in prototypeManager.EnumeratePrototypes<KsSensorIntelPrototype>())
+        {
+            if (prototype.Thresholds.Count == 0)
+                continue;
+
+            var bounds = prototype.Thresholds.Select(threshold => threshold.Below).ToArray();
+            Assert.That(bounds, Is.Ordered.Ascending, $"{prototype.ID}'s bands are out of order");
+            Assert.That(bounds, Is.Unique, $"{prototype.ID} has two bands with one bound");
+            Assert.That(bounds[^1], Is.EqualTo(float.PositiveInfinity), $"{prototype.ID} has no catch-all band");
+        }
     }
 
     /// <summary>
