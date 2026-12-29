@@ -104,8 +104,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private readonly HashSet<NetEntity> _ksRealDrawn = new();
     private readonly List<(Vector2 ScreenPos, KsSensorContactState Contact)> _ksContactHits = new();
 
-    /// <summary>Draw scratch: this push's contacts by grid, for anchoring aboard life-sign dots.</summary>
-    private readonly Dictionary<NetEntity, KsSensorContactState> _ksContactsByGrid = new();
     private Vector2? _ksMousePos;
     private List<(KsSensorIntelPrototype Proto, string Label)>? _ksIntelRoster;
 
@@ -126,8 +124,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
     private Vector2[] _ksRegionVerts = Array.Empty<Vector2>();
 
-    /// <summary>Per-frame scratch for the batched life-sign dot triangles, one chunk's worth.</summary>
-    private readonly Vector2[] _ksLifeSignVerts = new Vector2[KsLifeSignChunkVerts];
+    private readonly KsLifeSignDots _ksLifeSignDots = new();
 
     /// <summary>Liveness edge detector driving the contact ping and the ghost fade.</summary>
     private readonly KsContactTransitions _ksTransitions = new();
@@ -391,8 +388,8 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         // Contact layer and hover tooltip on top of everything. mapPos.Position is the
         // radar's own centre in world space, used to label each contact's range.
-        KsDrawContacts(handle, worldToShuttle * shuttleToView, mapPos.Position);
-        KsDrawLifeSigns(handle, worldToShuttle * shuttleToView);
+        KsDrawContacts(handle, frame, mapPos.Position);
+        _ksLifeSignDots.Draw(handle, frame, _ksLifeSigns, _ksContacts);
         KsDrawContactTooltip(handle, mapPos.Position);
     }
 
@@ -495,15 +492,16 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     ///     Draws the sensor contact layer: blips or silhouette outlines with their intel
     ///         readout, and registers hover hit points for the tooltip.
     /// </summary>
-    private void KsDrawContacts(DrawingHandleScreen handle, Matrix3x2 worldToView, Vector2 ownWorldPos)
+    private void KsDrawContacts(DrawingHandleScreen handle, in KsScopeFrame frame, Vector2 ownWorldPos)
     {
+        var worldToView = frame.WorldToView;
         _ksContactHits.Clear();
 
         if (_ksContacts == null)
             return;
 
-        var curTime = _timing.CurTime;
-        var reduced = _cfg.GetCVar(KsCCVars.HudReducedMotion);
+        var curTime = frame.CurTime;
+        var reduced = frame.ReducedMotion;
 
         foreach (var contact in _ksContacts)
         {
@@ -538,7 +536,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
                 var centre = Vector2.Transform(Vector2.Transform(gridPhysics.LocalCenter, _transform.GetWorldMatrix(gridUid.Value)), worldToView);
 
                 // Off the view box: pin a compact rim marker (name + coords).
-                if (KsClampToRim(centre, out var rimCentre))
+                if (frame.ClampToRim(centre, out var rimCentre))
                 {
                     handle.DrawCircle(rimCentre, 3f, color, true);
                     if (KsReadoutDetail != KsContactDetail.None)
@@ -563,7 +561,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
             // Off the view box: same compact rim marker. Nothing is culled; a contact
             // that leaves the box is pinned to the edge, not hidden.
-            if (KsClampToRim(pos, out var rimPos))
+            if (frame.ClampToRim(pos, out var rimPos))
             {
                 handle.DrawCircle(rimPos, 3f, color, true);
                 if (KsReadoutDetail != KsContactDetail.None)
@@ -628,92 +626,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             KsDrawContactPing(handle, pos, contact.Grid, baseColor, curTime, reduced);
             _ksContactHits.Add((pos, contact));
         }
-    }
-
-    private const int KsDotSegments = 64;
-
-    /// <summary>Unit ring matching the engine DrawCircle tessellation exactly (64 segments, closed, fan pivots on a RIM vertex), so batched dots stay pixel-identical.</summary>
-    private static readonly Vector2[] KsDotRing = KsBuildDotRing();
-
-    /// <summary>
-    ///     10 whole dots (63 real triangles each) per draw call: the engine stackallocs
-    ///         per span vertex and its batch buffer caps near 64k, so one unbounded
-    ///         span could blow the render thread over a crowded station.
-    /// </summary>
-    private const int KsLifeSignChunkVerts = (KsDotSegments - 1) * 3 * 10;
-
-    private static Vector2[] KsBuildDotRing()
-    {
-        var ring = new Vector2[KsDotSegments + 1];
-        for (var i = 0; i <= KsDotSegments; i++)
-        {
-            var angle = i / (float) KsDotSegments * MathF.Tau;
-            ring[i] = new Vector2(MathF.Sin(angle), MathF.Cos(angle));
-        }
-
-        return ring;
-    }
-
-    /// <summary>
-    ///     One dot per live creature: aboard dots ride their contact's dead-reckoned
-    ///         hull, floaters sit at their swept world position. Off-view signs are
-    ///         culled outright - they are detail, not contacts, so nothing pins to
-    ///         the rim.
-    /// </summary>
-    private void KsDrawLifeSigns(DrawingHandleScreen handle, Matrix3x2 worldToView)
-    {
-        if (_ksLifeSigns == null || _ksLifeSigns.Count == 0)
-            return;
-
-        var curTime = _timing.CurTime;
-
-        _ksContactsByGrid.Clear();
-        if (_ksContacts != null)
-        {
-            foreach (var contact in _ksContacts)
-                _ksContactsByGrid[contact.Grid] = contact;
-        }
-
-        const float radius = 1.5f;
-        var count = 0;
-
-        foreach (var sign in _ksLifeSigns)
-        {
-            Vector2 worldPos;
-            if (sign.Grid is { } gridNet)
-            {
-                if (!_ksContactsByGrid.TryGetValue(gridNet, out var contact))
-                    continue;
-
-                worldPos = contact.EstimatedPosition(curTime) + contact.Rotation.RotateVec(sign.Position);
-            }
-            else
-            {
-                worldPos = sign.Position;
-            }
-
-            var pos = Vector2.Transform(worldPos, worldToView);
-            if (KsClampToRim(pos, out _))
-                continue;
-
-            var pivot = pos + KsDotRing[0] * radius;
-            for (var i = 1; i < KsDotRing.Length - 1; i++)
-            {
-                _ksLifeSignVerts[count++] = pivot;
-                _ksLifeSignVerts[count++] = pos + KsDotRing[i] * radius;
-                _ksLifeSignVerts[count++] = pos + KsDotRing[i + 1] * radius;
-            }
-
-            // Chunk is a whole number of dots, so a full buffer lands exactly here.
-            if (count == KsLifeSignChunkVerts)
-            {
-                handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, _ksLifeSignVerts, KsHud.LifeSign);
-                count = 0;
-            }
-        }
-
-        if (count > 0)
-            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleList, _ksLifeSignVerts.AsSpan(0, count), KsHud.LifeSign);
     }
 
     /// <summary>
@@ -783,26 +695,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     {
         var gridToWorld = Matrix3x2.CreateTranslation(-contact.LocalCenter) * Matrix3Helpers.CreateTransform(estPos, contact.Rotation);
         return gridToWorld * worldToView;
-    }
-
-    /// <summary>
-    ///     True and the rim-pinned position when <paramref name="pos"/> is outside the
-    ///         view box, false and the unchanged position when inside. The square
-    ///         normalize keeps the bearing to the contact so the marker sits in the
-    ///         right direction.
-    /// </summary>
-    private bool KsClampToRim(Vector2 pos, out Vector2 clamped)
-    {
-        var offset = pos / PixelSize - new Vector2(0.5f, 0.5f);
-        var offsetMax = MathF.Max(MathF.Abs(offset.X), MathF.Abs(offset.Y)) * 2f;
-        if (offsetMax > 1f)
-        {
-            clamped = (offset / offsetMax + new Vector2(0.5f, 0.5f)) * PixelSize;
-            return true;
-        }
-
-        clamped = pos;
-        return false;
     }
 
     /// <summary>
