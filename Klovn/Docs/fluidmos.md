@@ -429,7 +429,7 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
   leave a puddle nobody can see on every tile. Linked gas has no such minimum.
 - **Heat.** What condenses leaves at the air's temperature, and its latent heat warms the air, by the scaled heat capacity puddles
   use. That is `BoilTileEffect`'s vapor in reverse. No more condenses than warms the air to the dew point, which matters
-  in air of nearly nothing but vapor. The tile is made active, so that atmos spreads the heat.
+  in air of nearly nothing but vapor. All that condenses at once shares that room. The tile is made active, so that atmos spreads the heat.
 - **When it stops.** At `SupersaturationMargin` past saturation. A puddle only gives off unlinked vapor by boiling, below
   saturation, so the two leave each other alone in between.
 - **Mixtures.** Each reagent goes by its own saturation pressure, not by its share of the puddle (Raoult), as if none of them mixed.

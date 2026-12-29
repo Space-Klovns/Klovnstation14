@@ -44,6 +44,10 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
     molarMass: 100
     latentHeat: 200
 
+- type: reagent
+  id: KsTestCondensingOtherOil
+  parent: KsTestCondensingOil
+
 # Air at room temperature holds some of it, and a puddle of it boils when hot.
 - type: reagent
   id: KsTestCondensingSolvent
@@ -61,6 +65,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
 
     private readonly KsFluidReagentKey _oil = new("KsTestCondensingOil", null);
     private readonly KsFluidReagentKey _solvent = new("KsTestCondensingSolvent", null);
+    private readonly KsFluidReagentKey _otherOil = new("KsTestCondensingOtherOil", null);
     private readonly KsFluidReagentKey _bloodyOil = KsFluidReagentKey.From(new ReagentId("KsTestCondensingOil", [new DnaData { DNA = "ACGT" }]));
     private readonly Vector2i _corner = new(0, 0);
 
@@ -221,10 +226,11 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     Air of only vapor has little to take up heat with, and a turn this long would condense a lot of it.
+    ///     Air of only vapor has little to take up heat with, and a turn this long would condense a lot of it. Two reagents
+    ///         warm the same air.
     /// </summary>
     [Test]
-    public async Task CondensingWarmsTheAirNoFurtherThanTheDewPoint()
+    public async Task CondensingWarmsTheAirNoFurtherThanTheDewPoint([Values] bool two)
     {
         var room = await CreateRoom(size: 1);
         await Pair.Server.WaitAssertion(() =>
@@ -235,6 +241,9 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             air.Temperature = 285f;
             AddUnits(room, _corner, _oil, 100f);
             var dewPoint = KsPhaseMath.BoilingPointAt(properties.VaporizationEntropy, properties.BoilingPoint, air.Pressure);
+            if (two)
+                AddUnits(room, _corner, _otherOil, 100f);
+
             Assert.That(Condensation.Condense(air, seconds: 60f), Is.Not.Null);
             Assert.That(air.Temperature, Is.GreaterThan(285f).And.LessThanOrEqualTo(dewPoint + 0.1f), "Condensing heated the air past where it can condense.");
         });

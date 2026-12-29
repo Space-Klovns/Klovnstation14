@@ -99,6 +99,7 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
             if (units <= FixedPoint2.Zero)
                 continue;
 
+            turn.Condensed(properties, (float)units);
             latentHeat += (float)units * properties.LatentHeat;
             amount.Vapor = KsFluidAmount.Remainder(amount.Vapor, (float)units * properties.MolesPerUnit);
             fluid.SetAmount(key, amount);
