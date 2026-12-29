@@ -34,6 +34,7 @@ using Content.Shared.StatusEffectNew;
 using Content.Shared.StatusEffectNew.Components;
 using Content.Shared.Vehicle.Components;
 using NUnit.Framework;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
@@ -205,6 +206,17 @@ public abstract class KsClownCarTestBase : GameTest
         }
 
         return files;
+    }
+
+    protected string[] SoundFiles(SoundSpecifier sound)
+    {
+        return sound switch
+        {
+            SoundPathSpecifier path => [path.Path.ToString()],
+            SoundCollectionSpecifier { Collection: { } collection } =>
+                SProtoMan.Index<SoundCollectionPrototype>(collection).PickFiles.Select(path => path.ToString()).ToArray(),
+            _ => [],
+        };
     }
 
     protected async Task<bool> StartSelfEntryAsync(Scene scene, EntityUid mob)
