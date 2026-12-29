@@ -6,7 +6,8 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// <summary>
 ///     How much shows of the haze in a <see cref="KsHazeSplitCell"/>, seen from somewhere. On a tile that is open to sight, all of it does. On one
 ///         with something airtight that blocks sight, such as a wall, it shows as far as an open tile it can have come from is
-///         in sight.
+///         in sight. The haze of such a tile itself, as on the open half of a diagonal wall, shows as far as that tile is, but no more
+///         than there is of it: what is thicker beside it is from behind.
 /// </summary>
 /// <remarks>
 ///     Where tiles meet, that is any of them, hazy or not. So all of them agree there, and haze ends in a step only next to a tile that is
@@ -14,7 +15,6 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// </remarks>
 public sealed class KsHazeCellSight(KsHazeSplitCell cell)
 {
-    private readonly KsHazeQuarterShares[] _quarters = new KsHazeQuarterShares[KsHazeSplitCell.Tiles];
     private readonly bool[] _blocked = new bool[KsHazeSplitCell.Tiles];
 
     /// <summary>
@@ -22,17 +22,17 @@ public sealed class KsHazeCellSight(KsHazeSplitCell cell)
     /// </summary>
     private readonly float[] _sources = new float[KsHazeSplitCell.Tiles];
 
+    private bool _hides;
+
     /// <param name="sight">Null if nothing is hidden.</param>
     /// <param name="corner">The first of the cell's tiles.</param>
     /// <returns>Whether some haze may show less than usual.</returns>
     public bool Look(KsHazeSight? sight, Vector2i corner)
     {
-        Array.Fill(_quarters, KsHazeQuarterShares.All);
+        _hides = false;
         if (sight == null || !cell.HasHaze || !FindBlocked(sight, corner))
             return false;
 
-        var least = 1f;
-        var middle = 0f;
         for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
         {
             _sources[tile] = 0f;
@@ -40,35 +40,26 @@ public sealed class KsHazeCellSight(KsHazeSplitCell cell)
                 continue;
 
             _sources[tile] = sight.Share(corner + KsHazeSplitCell.Offset(tile));
-            least = MathF.Min(least, _sources[tile]);
-            middle = MathF.Max(middle, _sources[tile]);
+            _hides |= _sources[tile] < 1f;
         }
 
-        if (least >= 1f)
-            return false;
-
-        for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
-        {
-            if (!_blocked[tile])
-                continue;
-
-            _quarters[tile] = new KsHazeQuarterShares(
-                // What is in a closed airlock is its own, and shows from both sides.
-                cell.IsFilled(tile) ? 1f : _sources[tile],
-                SideShare(tile, KsHazeSplitCell.Next(tile)),
-                SideShare(tile, KsHazeSplitCell.Previous(tile)),
-                middle);
-        }
-
-        return true;
+        return _hides;
     }
 
     /// <summary>
-    ///     What shows on a tile's quarter of the cell.
+    ///     What shows on a tile's quarter of the cell, since the last <see cref="Look"/>. The cell must be blended.
     /// </summary>
     public KsHazeQuarterShares Quarter(int tile)
     {
-        return _quarters[tile];
+        if (!_hides || !_blocked[tile])
+            return KsHazeQuarterShares.All;
+
+        return new KsHazeQuarterShares(
+            // What is in a closed airlock is its own, and shows from both sides.
+            cell.IsFilled(tile) ? 1f : _sources[tile],
+            SideShare(tile),
+            SideShare(KsHazeSplitCell.Previous(tile)),
+            MiddleShare());
     }
 
     /// <summary>
@@ -87,13 +78,39 @@ public sealed class KsHazeCellSight(KsHazeSplitCell cell)
         return any;
     }
 
-    private float SideShare(int tile, int other)
+    /// <summary>
+    ///     What shows halfway between a tile and the next one.
+    /// </summary>
+    private float SideShare(int tile)
     {
+        var other = KsHazeSplitCell.Next(tile);
         // Two closed airlocks beside each other: nothing got there from anywhere else.
-        if (cell.IsFilled(tile) && cell.IsFilled(other) && _blocked[other])
+        if (cell.IsFilled(tile) && cell.IsFilled(other) && _blocked[tile] && _blocked[other])
             return 1f;
 
-        return MathF.Max(_sources[tile], _sources[other]);
+        var thickness = cell.Side(tile).W;
+        return MathF.Max(ShareFrom(tile, thickness), ShareFrom(other, thickness));
+    }
+
+    private float MiddleShare()
+    {
+        var share = 0f;
+        for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
+        {
+            share = MathF.Max(share, ShareFrom(tile, cell.Middle.W));
+        }
+
+        return share;
+    }
+
+    /// <summary>
+    ///     How much of the haze where tiles meet shows because one of them is in sight.
+    /// </summary>
+    /// <param name="thickness">Of the haze there.</param>
+    private float ShareFrom(int tile, float thickness)
+    {
+        var own = cell.Haze(tile).W;
+        return _blocked[tile] && own < thickness ? _sources[tile] * own / thickness : _sources[tile];
     }
 
     /// <summary>

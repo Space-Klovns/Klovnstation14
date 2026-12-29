@@ -98,6 +98,12 @@ public abstract class KsHazeMeshTestBase
         fade.Shown[chunk.GetTileIndex(tile)] = color.RGBA with { W = thickness };
     }
 
+    protected bool IsHazy(Vector2i tile)
+    {
+        var chunk = new KsVaporHazeChunk(KsVaporHazeChunk.GetIndex(tile));
+        return Fades.TryGetValue(chunk.Index, out var fade) && fade.Shown[chunk.GetTileIndex(tile)].W > 0f;
+    }
+
     protected void AddEdges(Vector2i tile, KsHazeEdges edges)
     {
         var index = KsVaporHazeChunk.GetIndex(tile);
@@ -153,6 +159,28 @@ public abstract class KsHazeMeshTestBase
     protected float[] Profile(Vector2i tile, Vector2i direction)
     {
         return Enumerable.Range(0, 19).Select(i => At(tile, direction, i / 20f + 0.03f).W).ToArray();
+    }
+
+    /// <summary>
+    ///     How thick haze is at points all over some tiles, off any line the triangles are cut along.
+    /// </summary>
+    protected Dictionary<Vector2, float> Over(params Vector2i[] tiles)
+    {
+        var vertices = KsHazeTriangles.Build(Fades, Edges, sight: Sight);
+        var points = new Dictionary<Vector2, float>();
+        foreach (var tile in tiles)
+        {
+            for (var x = 0.05f; x < 1f; x += 0.1f)
+            {
+                for (var y = 0.05f; y < 1f; y += 0.1f)
+                {
+                    var point = tile + new Vector2(x + Off / 2f, y + Off);
+                    points[point] = KsHazeTriangles.At(vertices, point.X, point.Y).W;
+                }
+            }
+        }
+
+        return points;
     }
 
     /// <param name="distance">Tiles from the middle of the tile.</param>

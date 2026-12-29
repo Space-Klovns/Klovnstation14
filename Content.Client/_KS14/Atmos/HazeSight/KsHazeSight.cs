@@ -13,9 +13,12 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
 {
     /// <summary>
     ///     How many tiles one has to be out of a wall's shadow to see all of the haze it hid, so that stepping around it is no jump.
-    ///         As near as a mob gets to a wall, so that nothing is missing in a room for whoever keeps to its wall.
+    ///         Less for an eye that is nearer than this to something that blocks sight, so that nothing is missing in a room for whoever
+    ///         keeps to its wall.
     /// </summary>
     public const float RampTiles = 0.35f;
+
+    private const float LeastRampTiles = 0.01f;
 
     private static readonly (Vector2i Offset, KsHazeEdges Side, KsHazeEdges Facing)[] Neighbours =
     [
@@ -40,6 +43,12 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
 
     private readonly KsTileCache<float> _visible = new();
     private Dictionary<Vector2i, KsHazeEdgeChunk>? _edges;
+    private float _ramp;
+
+    /// <summary>
+    ///     The tile that hid a point last. It is tried first, as it mostly hides the next one too.
+    /// </summary>
+    private Vector2i _lastBlocker;
 
     /// <summary>
     ///     Of the eye, in the grid's tiles.
@@ -56,6 +65,8 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
         _edges = edges;
         _visible.Clear();
         blockers.Reset(grid);
+        // A little less than the distance, or rounding would take some haze away.
+        _ramp = Math.Clamp(blockers.DistanceFrom(position) * 0.99f, LeastRampTiles, RampTiles);
     }
 
     public bool IsBlocked(Vector2i tile)
@@ -109,7 +120,7 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
         foreach (var point in Points)
         {
             var place = tile + new Vector2(isRight ? 1f - point.X : point.X, isAbove ? 1f - point.Y : point.Y);
-            share = MathF.Max(share, DistanceToShadow(place) / RampTiles);
+            share = MathF.Max(share, DistanceToShadow(place) / _ramp);
             if (share >= 1f)
                 break;
         }
@@ -119,10 +130,13 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
     }
 
     /// <summary>
-    ///     How far the eye is from where something between them would hide a point from it, up to <see cref="RampTiles"/>.
+    ///     How far the eye is from where something between them would hide a point from it, up to <see cref="_ramp"/>.
     /// </summary>
     private float DistanceToShadow(Vector2 point)
     {
+        if (blockers.DistanceToShadow(_lastBlocker, point, Position) <= 0f)
+            return 0f;
+
         // Goes along the longer axis from the point to the eye, a row of tiles at a time.
         var way = Position - point;
         var steep = MathF.Abs(way.Y) > MathF.Abs(way.X);
@@ -131,9 +145,9 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
         var step = length < 0f ? -1 : 1;
         var slope = length == 0f ? 0f : acrossLength / length;
         // Whatever hides the point from near the eye is in a cone that is this wide there.
-        var spread = RampTiles * MathF.Sqrt(1f + slope * slope);
+        var spread = _ramp * MathF.Sqrt(1f + slope * slope);
 
-        var distance = RampTiles;
+        var distance = _ramp;
         var last = (int)MathF.Floor(start + length);
         for (var row = (int)MathF.Floor(start); ; row += step)
         {
@@ -147,8 +161,11 @@ public sealed class KsHazeSight(KsSightBlockers blockers)
             {
                 var tile = steep ? new Vector2i(column, row) : new Vector2i(row, column);
                 distance = MathF.Min(distance, blockers.DistanceToShadow(tile, point, Position));
-                if (distance <= 0f)
-                    return 0f;
+                if (distance > 0f)
+                    continue;
+
+                _lastBlocker = tile;
+                return 0f;
             }
 
             if (row == last)

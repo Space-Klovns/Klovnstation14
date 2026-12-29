@@ -69,6 +69,43 @@ public sealed class KsSightBlockers(Action<Entity<MapGridComponent>, Vector2i, K
         return distance;
     }
 
+    /// <summary>
+    ///     How far a place is from the nearest side of anything on its tile or on those around it.
+    /// </summary>
+    public float DistanceFrom(Vector2 place)
+    {
+        var distance = float.MaxValue;
+        for (var x = -1; x <= 1; x++)
+        {
+            for (var y = -1; y <= 1; y++)
+            {
+                var (first, count) = Get(place.Floored() + new Vector2i(x, y));
+                for (var i = first; i < first + count; i++)
+                {
+                    distance = MathF.Min(distance, DistanceFrom(_shapes[i], place));
+                }
+            }
+        }
+
+        return distance;
+    }
+
+    private float DistanceFrom((int Start, int Count) shape, Vector2 place)
+    {
+        var corners = _corners.AsSpan(shape.Start, shape.Count);
+        var distance = float.MaxValue;
+        var previous = corners[^1];
+        foreach (var corner in corners)
+        {
+            var side = corner - previous;
+            var along = Math.Clamp(Vector2.Dot(place - previous, side) / side.LengthSquared(), 0f, 1f);
+            distance = MathF.Min(distance, Vector2.Distance(place, previous + side * along));
+            previous = corner;
+        }
+
+        return distance;
+    }
+
     private (int First, int Count) Get(Vector2i tile)
     {
         if (_tiles.TryGet(tile, out var shapes))

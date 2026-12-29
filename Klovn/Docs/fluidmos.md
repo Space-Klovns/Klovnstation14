@@ -578,11 +578,12 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
   | Where the haze is | What has to be in sight |
   | --- | --- |
   | On a side of it, or a corner | Any open tile that meets it there, hazy or not. A window counts as open |
-  | Its own, on a tile that isn't filled | That tile, as with the open half of a diagonal wall, or one its haze goes on to, as with a docking airlock |
+  | Its own, on a tile that isn't filled | That tile, as with the open half of a diagonal wall, or one its haze goes on to, as with a docking airlock. Then no more shows than there is on it: a trace on the open half doesn't show the thick haze that creeps onto the solid one |
 
   - A tile is in sight if any of nine points along its two sides nearest the eye is, past the real shapes of the grid's occluders. Every
     line of sight to the tile goes through those sides. The haze comes up over the first 0.35 tiles that the eye is out of the shadow.
-    That is as near as a mob gets to a wall, so inside a room nothing is missing.
+    An eye nearer than that to something that blocks sight sees all of it after as little as that distance, so inside a room nothing is missing on the
+    walls, however small the mob.
   - `KsHazeSightSystem` (client) knows whether the eye that is being drawn for has field of view, by the engine's own conditions. It is the
     eye of each viewport and pass, not the player's: z-levels below and portals have no field of view, so nothing is hidden there.
     What it finds out about a grid (`KsHazeSight`) is kept for the frame, so vapor and all gases share it.
@@ -591,6 +592,10 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
   - Known limits. Only the haze's own grid is looked at, so haze can show on a wall that is seen through a hole which only a docked
     ship's hull fills. A window at the outer corner of a room can give away a little haze on the walls beside it, seen at a slant. A tile seen
     only through a gap narrower than a quarter of a tile may count as out of sight, and the haze on the wall beside it then ends in a step.
+    The same step is there, but fainter, while a tile is only partly come up: the haze beside the wall shows in full, that on the wall doesn't
+    yet. Whoever stands still just there keeps seeing it, such as on the far wall of a room looked into through an open door. A shorter way to
+    come up makes that rarer and what shows up while walking more abrupt, by as much. An eye right beside a window can miss a little haze on
+    the walls around. Seen across the edge of a planet that wraps around, walls on the eye's own side don't hide haze.
   - It is for looks: clients are still sent the haze itself.
 
 - **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
@@ -954,6 +959,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`, or in the folder
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
 | `KsHazeSightTests`, `KsHazeSightMeshTests` | Haze on real walls, diagonal walls either way around, doors, docking airlocks and windows from inside and outside, on a turned grid too, when nothing is hidden, and what both overlays draw for a viewport's eye; that it comes up smoothly and has no step in sight |
+| `KsHazeSightNearWallTests`, `KsHazeSightSystemTests` | That nothing is missing in a room for whoever is right at its wall, and an eye in a wall; when anything is hidden at all, and that eyes and grids of one frame are kept apart |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsFluidPortThermalTests` | The fluid port's heat |
 | `KsFluidmosDeviceConservationTests`, `KsFluidmosMixerTests`, `KsFluidmosTegTests`, `KsFluidPressureTransferTests` | Upstream devices neither lose nor make fluid; mixers, vents and pumps in wet pipes; the TEG; the pressure helpers |
