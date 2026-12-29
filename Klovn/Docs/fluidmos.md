@@ -427,6 +427,9 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
 - **Starting a puddle** takes `klovn.atmos.vapor.condense_minimum_units` (0.25u) past saturation, all reagents together.
   Less stays in the air, too thin to see, and gathers in puddles there already are. Otherwise a cloud thinning out would
   leave a puddle nobody can see on every tile. Linked gas has no such minimum.
+- **What dries.** A puddle of a reagent with an `evaporationSpeed` (space lube) dries at that rate, and what dries is gone. So
+  it only condenses at twice that rate or more, a few dozen units on a tile. Below that each drop would dry before the next, and use the
+  cloud up. It stays in the air instead.
 - **Heat.** What condenses leaves at the air's temperature, and its latent heat warms the air, by the scaled heat capacity puddles
   use. That is `BoilTileEffect`'s vapor in reverse. No more condenses than warms the air to the dew point, which matters
   in air of nearly nothing but vapor. All that condenses at once shares that room. The tile is made active, so that atmos spreads the heat.

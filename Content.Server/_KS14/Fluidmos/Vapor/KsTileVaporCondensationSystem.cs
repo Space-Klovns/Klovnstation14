@@ -32,6 +32,12 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
     /// </summary>
     private const float MinimumUnitsPerSecond = 0.01f / 3f;
 
+    /// <summary>
+    ///     How many times faster than its puddle dries a reagent has to condense. At 1, a drop would be gone again by the
+    ///         time of the next, or a little before.
+    /// </summary>
+    private const float DryingMargin = 2f;
+
     private float _interval;
     private float _minimumUnits;
 
@@ -152,7 +158,9 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether a reagent is past saturation.
+    ///     Whether a reagent is past saturation, and condenses fast enough to outlast its drying. A puddle of a reagent that
+    ///         dries does so at a fixed rate, and out of the game. So thin fumes of it would be used up drop by drop, each
+    ///         gone before the next, and stay in the air instead.
     /// </summary>
     /// <param name="moles">What the air holds of the reagent, whatever its data: its pressure is that of all of it.</param>
     private bool TryGetExcess(GasMixture air, KsFluidMixture fluid, int index, [NotNullWhen(true)] out KsFluidReagentProperties? properties, out float moles)
@@ -169,6 +177,8 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
         }
 
         var molesPerSecond = KsTileCondensation.GetCondensingMoles(properties, air, moles, seconds: 1f);
-        return molesPerSecond > 0f;
+        return molesPerSecond > 0f
+            && (!ProtoMan.TryIndex(prototype, out var reagentPrototype) ||
+                molesPerSecond / properties.MolesPerUnit >= DryingMargin * (float)_puddleSystem.KsGetEvaporationSpeed(reagentPrototype));
     }
 }

@@ -48,6 +48,12 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
   id: KsTestCondensingOtherOil
   parent: KsTestCondensingOil
 
+# Its puddles dry up.
+- type: reagent
+  id: KsTestCondensingDryingOil
+  parent: KsTestCondensingOil
+  evaporationSpeed: 0.1
+
 # Air at room temperature holds some of it, and a puddle of it boils when hot.
 - type: reagent
   id: KsTestCondensingSolvent
@@ -66,6 +72,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
     private readonly KsFluidReagentKey _oil = new("KsTestCondensingOil", null);
     private readonly KsFluidReagentKey _solvent = new("KsTestCondensingSolvent", null);
     private readonly KsFluidReagentKey _otherOil = new("KsTestCondensingOtherOil", null);
+    private readonly KsFluidReagentKey _dryingOil = new("KsTestCondensingDryingOil", null);
     private readonly KsFluidReagentKey _bloodyOil = KsFluidReagentKey.From(new ReagentId("KsTestCondensingOil", [new DnaData { DNA = "ACGT" }]));
     private readonly Vector2i _corner = new(0, 0);
 
@@ -284,6 +291,43 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporTestBase
             var liquid = Condensation.Condense(air, seconds: 30f);
             Assert.That(liquid, Is.Not.Null, "Each data was held to a saturation of its own.");
             Assert.That(liquid!.Contents, Has.Count.EqualTo(2), "Only one of the two condensed.");
+        });
+    }
+
+    /// <summary>
+    ///     A puddle that dries does so at a fixed rate, and what dries is gone. Drops that can't keep up with that would use the
+    ///         vapor up one by one.
+    /// </summary>
+    [Test]
+    public async Task ThinFumesOfWhatDriesFasterThanItCondensesStayInTheAir()
+    {
+        var server = Pair.Server;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporTraceSeconds, 0f);
+        var room = await CreateRoom(size: 1);
+        var before = 0d;
+        await server.WaitPost(() =>
+        {
+            // As much as condenses exactly as fast as it dries.
+            var properties = Properties(_dryingOil);
+            var dryingMoles = (float)server.ProtoMan.Index(_dryingOil.Prototype).EvaporationSpeed * properties.MolesPerUnit;
+            var perUnit = KsTileCondensation.GetCondensingMoles(properties, Air(room, _corner), properties.MolesPerUnit, seconds: 1f);
+            AddUnits(room, _corner, _dryingOil, dryingMoles / perUnit);
+            before = Total(room, _dryingOil);
+        });
+
+        // A second at a time, as puddles dry.
+        for (var i = 0; i < 40; i++)
+        {
+            await server.WaitPost(() => Cycle(room, (int)MathF.Ceiling(1f / Atmosphere.RealAtmosTime())));
+            await Pair.RunTicksSync(server.Timing.TickRate);
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Puddles(room), Is.Empty, "Drops come and dry up again.");
+            Assert.That(Total(room, _dryingOil), Is.EqualTo(before).Within(0.1).Percent, "Fumes are used up by drops that dry.");
+            AddUnits(room, _corner, _dryingOil, 1000f);
+            Assert.That(Condensation.TryQueue(room.Owner, _corner, Air(room, _corner), 5), "Not even a thick cloud of it condenses, so this shows nothing.");
         });
     }
 
