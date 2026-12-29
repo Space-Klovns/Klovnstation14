@@ -97,7 +97,8 @@ state through `SelfBeforeGunShotEvent`, and hitscan hits through `KsHitscanDamag
 ## Companions
 
 `KsCompanionsComponent` (`Content.Shared/_KS14/Companions/`) on an owner lists companions; the server's
-`KsCompanionSystem` (`Content.Server/_KS14/Companions/`) keeps them. A perk gives the component like any other:
+`KsCompanionSystem` (`Content.Server/_KS14/Companions/`) keeps them, and `KsCompanionHoverSystem` beside it steers the
+hovering ones. A perk gives the component like any other:
 
 ```yaml
 - type: KsCompanions
@@ -124,7 +125,7 @@ state through `SelfBeforeGunShotEvent`, and hitscan hits through `KsHitscanDamag
   `SetFollowOverride(companion, target)` sends it after something else for now, `null` back to the owner.
 - **Hover**: spawned at the owner's mover coordinates (its grid or map, out of any locker) plus `offset`, as a sibling
   of the owner, never its child, so it keeps its own facing. Every server tick, before physics steps,
-  `KsCompanionSystem.UpdateHovering` sets its velocity to `(hover point - position) * hoverStiffness`, capped at
+  `KsCompanionHoverSystem` sets its velocity to `(hover point - position) * hoverStiffness`, capped at
   `hoverMaxSpeed` (and never past the point in one tick), so it trails a walking owner by about speed / stiffness and settles. Its velocity is relative to its parent,
   so the owner's grid moving carries it; over a different parent the two frames' velocity difference is added. Further
   than `hoverSnapDistance`, or on another map, it is put at the hover point at once. A released one (dissolving) is

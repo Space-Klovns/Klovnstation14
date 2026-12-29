@@ -57,7 +57,6 @@ public sealed partial class AnomalySystem : SharedAnomalySystem
         InitializeGenerator();
         InitializeVessel();
         InitializeCommands();
-        InitializeGases(); // KS14
     }
 
     private void OnMapInit(Entity<AnomalyComponent> anomaly, ref MapInitEvent args)
@@ -196,7 +195,6 @@ public sealed partial class AnomalySystem : SharedAnomalySystem
 
         UpdateGenerator();
         UpdateVessels();
-        UpdateGasConsumption(frameTime); // KS14
     }
 
     #region Behavior

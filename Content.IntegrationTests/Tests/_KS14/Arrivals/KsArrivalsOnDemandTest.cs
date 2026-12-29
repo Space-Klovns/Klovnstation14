@@ -385,7 +385,7 @@ public sealed class KsArrivalsOnDemandTest : GameTest
         await RunUntil(IsAtStation, "the shuttle to arrive");
 
         // Late enough that the boarding time reaches past the cap, early enough that the cap still leaves time to get off.
-        var boardingCutoff = ArrivalsSystem.KsBoardingCutoff;
+        var boardingCutoff = KsArrivalsBoardingSystem.BoardingCutoff;
         var lateEnough = TimeSpan.FromSeconds(MaxDockTime - BoardingTime) + TimeSpan.FromSeconds(1);
         Assert.That(TimeSpan.FromSeconds(MaxDockTime) - lateEnough, Is.GreaterThan(boardingCutoff), "the test's own timings");
         await RunUntil(() => CurTime() >= DockedAt() + lateEnough, "a while to pass at the dock");

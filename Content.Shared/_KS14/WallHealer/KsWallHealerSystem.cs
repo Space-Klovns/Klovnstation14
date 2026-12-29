@@ -1,7 +1,4 @@
 using Content.Shared.Access.Systems;
-using Content.Shared.Body.Components;
-using Content.Shared.Body.Systems;
-using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.DoAfter;
@@ -38,8 +35,8 @@ public sealed partial class KsWallHealerSystem : EntitySystem
     [Dependency] private INetManager _netManager = default!;
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private ContentLocalizationManager _contentLocalizationManager = default!;
+    [Dependency] private KsWallHealerPoolSystem _poolSystem = default!;
     [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedBloodstreamSystem _bloodstreamSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private DamageableSystem _damageableSystem = default!;
     [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
@@ -49,11 +46,9 @@ public sealed partial class KsWallHealerSystem : EntitySystem
     [Dependency] private SharedIdCardSystem _idCardSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
-    [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private SharedStackSystem _stackSystem = default!;
 
-    [Dependency] private EntityQuery<BloodstreamComponent> _bloodstreamQuery = default!;
     [Dependency] private EntityQuery<DamageableComponent> _damageableQuery = default!;
     [Dependency] private EntityQuery<HandsComponent> _handsQuery = default!;
     [Dependency] private EntityQuery<InjurableComponent> _injurableQuery = default!;

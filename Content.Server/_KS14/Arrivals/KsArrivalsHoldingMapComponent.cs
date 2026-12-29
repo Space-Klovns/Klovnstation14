@@ -1,11 +1,9 @@
-using Content.Server.Shuttles.Systems;
-
 namespace Content.Server._KS14.Arrivals;
 
 /// <summary>
 ///     The otherwise empty map an on-demand arrivals shuttle idles on.
 /// </summary>
-[RegisterComponent, Access(typeof(ArrivalsSystem))]
+[RegisterComponent, Access(typeof(KsOnDemandArrivalsSystem))]
 public sealed partial class KsArrivalsHoldingMapComponent : Component
 {
     /// <summary>

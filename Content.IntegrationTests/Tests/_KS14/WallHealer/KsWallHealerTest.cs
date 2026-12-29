@@ -8,6 +8,8 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Emag.Components;
+using Content.Shared.Emag.Systems;
 using Content.Shared.FixedPoint;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
@@ -62,6 +64,13 @@ public sealed class KsWallHealerTest : GameTest
   - type: KsWallHealer
     requiresIdCard: true
 
+- type: entity
+  parent: KsTestWallHealer
+  id: KsTestWallHealerForNobody
+  components:
+  - type: KsWallHealer
+    treatableDamageContainers: []
+
 - type: ksWallHealerAllowance
   id: KsTestWallHealerAllowance
   name: ks-wall-healer-allowance-standard
@@ -91,6 +100,7 @@ public sealed class KsWallHealerTest : GameTest
 
     private readonly EntProtoId _healerProto = "KsTestWallHealer";
     private readonly EntProtoId _requiresIdHealerProto = "KsTestWallHealerRequiresId";
+    private readonly EntProtoId _nobodyHealerProto = "KsTestWallHealerForNobody";
     private readonly EntProtoId _limitedHealerProto = "KsTestWallHealerLimited";
     private readonly EntProtoId _otherLimitedHealerProto = "KsTestWallHealerOtherLimited";
     private readonly ProtoId<KsWallHealerAllowancePrototype> _testAllowance = "KsTestWallHealerAllowance";
@@ -251,6 +261,49 @@ public sealed class KsWallHealerTest : GameTest
             var perTreatment = healer.Comp.Pools[0].Capacity * healer.Comp.TreatmentFraction;
             var after = Damage(patientUid);
             Assert.That((float)(DamageOf(after, Piercing) + DamageOf(after, Slash)), Is.EqualTo(40f - 2 * perTreatment).Within(0.04f), "the second treatment did not happen an interval later");
+        });
+    }
+
+    /// <summary>
+    ///     An emagged healer hurts whoever puts their hand in, and draws on no pool to do it.
+    /// </summary>
+    [Test]
+    public async Task EmaggedHealerHurtsInsteadOfTreating()
+    {
+        var server = Pair.Server;
+        var damage = new DamageSpecifier { DamageDict = { [Piercing] = 10 } };
+        var (healerUid, patientUid) = await SpawnHealerAndPatient(_healerProto, damage);
+
+        await server.WaitPost(() =>
+        {
+            server.EntMan.EnsureComponent<EmaggedComponent>(healerUid).EmagType |= EmagType.Interaction;
+        });
+
+        await InsertOwnHand(healerUid, patientUid);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(DamageOf(Damage(patientUid), Piercing), Is.GreaterThan(FixedPoint2.New(10)), "the emagged healer did no harm");
+            Assert.That(PoolAmount(healerUid, 0), Is.EqualTo(Healer(healerUid).Comp.Pools[0].Capacity), "it drew on a pool");
+        });
+    }
+
+    /// <summary>
+    ///     A healer whose container kinds don't take the patient's leaves them, and its pools, as they are.
+    /// </summary>
+    [Test]
+    public async Task PatientOfAnUntreatableKindIsLeftAlone()
+    {
+        var server = Pair.Server;
+        var damage = new DamageSpecifier { DamageDict = { [Piercing] = 10 } };
+        var (healerUid, patientUid) = await SpawnHealerAndPatient(_nobodyHealerProto, damage);
+
+        await InsertOwnHand(healerUid, patientUid);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(DamageOf(Damage(patientUid), Piercing), Is.GreaterThanOrEqualTo(FixedPoint2.New(10)));
+            Assert.That(PoolAmount(healerUid, 0), Is.EqualTo(Healer(healerUid).Comp.Pools[0].Capacity));
         });
     }
 

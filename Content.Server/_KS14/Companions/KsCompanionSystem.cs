@@ -20,7 +20,6 @@ using Content.Shared.NPC.Systems;
 using Content.Shared.Popups;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
-using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -33,6 +32,7 @@ namespace Content.Server._KS14.Companions;
 ///         its shots pass through the owner's side. One destroyed comes back after its entry's delay, with a popup to
 ///         the owner; all of them dissolve when the owner dies, or its player leaves it, and come back when it is
 ///         revived with its player in it, or the player returns. A companion let go always ends up gone.
+///         <see cref="KsCompanionHoverSystem"/> moves the hovering ones.
 /// </summary>
 public sealed partial class KsCompanionSystem : EntitySystem
 {
@@ -46,23 +46,16 @@ public sealed partial class KsCompanionSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popupSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
     [Dependency] private EntityQuery<KsCompanionComponent> _companionQuery = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
     [Dependency] private EntityQuery<KsCompanionsComponent> _companionsQuery = default!;
     [Dependency] private EntityQuery<HTNComponent> _htnQuery = default!;
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
     [Dependency] private EntityQuery<ScenarioFactionMemberComponent> _scenarioMemberQuery = default!;
 
-    /// <summary>
-    ///     A hovering companion this close to its hover point stops there, rather than creeping at a vanishing speed.
-    /// </summary>
-    private const float HoverSettleDistance = 0.01f;
-
     public override void Initialize()
     {
         base.Initialize();
 
-        // Hovering companions are steered by setting their velocity before physics steps, so a push it took since
-        //     (a shove, an explosion, its own gun's recoil) is overwritten before it ever moves them.
+        // So that physics steps a companion in the tick it is spawned.
         UpdatesBefore.Add(typeof(SharedPhysicsSystem));
     }
 
@@ -186,8 +179,6 @@ public sealed partial class KsCompanionSystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
-
-        UpdateHovering(frameTime);
 
         var curTime = _gameTiming.CurTime;
         var query = EntityQueryEnumerator<KsCompanionsComponent>();
@@ -379,74 +370,6 @@ public sealed partial class KsCompanionSystem : EntitySystem
             ownerUid,
             ownerUid,
             PopupType.MediumCaution);
-    }
-
-    /// <summary>
-    ///     Steers every hovering companion after its hover point: the owner's spot on its grid or map (followed into a
-    ///         locker or pod) plus the entry's offset, in that grid's frame, so the owner turning doesn't swing it round.
-    ///         It moves at <see cref="KsCompanionEntry.HoverStiffness"/> times the distance left, capped at
-    ///         <see cref="KsCompanionEntry.HoverMaxSpeed"/>, so it trails and settles; past
-    ///         <see cref="KsCompanionEntry.HoverSnapDistance"/>, or on another map, it is put there at once.
-    /// </summary>
-    /// <remarks>
-    ///     Its velocity is relative to its parent, so on the owner's grid that grid's own motion carries it for free.
-    ///         Over another parent (the owner just stepped onto a shuttle) the difference between the two frames'
-    ///         velocities is added, so a moving grid doesn't leave it behind.
-    /// </remarks>
-    private void UpdateHovering(float frameTime)
-    {
-        var query = EntityQueryEnumerator<KsCompanionComponent, PhysicsComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out var companionComponent, out var physicsComponent, out var transformComponent))
-        {
-            if (companionComponent.Mode != KsCompanionMode.Hover ||
-                companionComponent.Released ||
-                companionComponent.OwnerUid is not { } ownerUid ||
-                !_companionsQuery.TryComp(ownerUid, out var companionsComponent) ||
-                companionComponent.Index >= companionsComponent.Companions.Count ||
-                TerminatingOrDeleted(ownerUid))
-                continue;
-
-            Hover((uid, physicsComponent, transformComponent), ownerUid, companionsComponent.Companions[companionComponent.Index], frameTime);
-        }
-    }
-
-    private void Hover(Entity<PhysicsComponent, TransformComponent> companion, EntityUid ownerUid, KsCompanionEntry entry, float frameTime)
-    {
-        // Put in something (picked up, boxed): it stays there, rather than being pulled back out.
-        if (_containerSystem.IsEntityInContainer(companion.Owner))
-            return;
-
-        var hoverCoordinates = _transformSystem.GetMoverCoordinates(ownerUid).Offset(entry.Offset);
-        var hoverMapCoordinates = _transformSystem.ToMapCoordinates(hoverCoordinates);
-        if (hoverMapCoordinates.MapId == MapId.Nullspace)
-            return;
-
-        var companionMapCoordinates = _transformSystem.GetMapCoordinates(companion.Owner, companion.Comp2);
-        var toHover = hoverMapCoordinates.Position - companionMapCoordinates.Position;
-        var distance = toHover.Length();
-
-        if (companionMapCoordinates.MapId != hoverMapCoordinates.MapId || distance > entry.HoverSnapDistance)
-        {
-            _transformSystem.SetCoordinates(companion.Owner, hoverCoordinates);
-            _physicsSystem.SetLinearVelocity(companion.Owner, Vector2.Zero, body: companion.Comp1);
-            return;
-        }
-
-        var velocity = Vector2.Zero;
-        if (distance > HoverSettleDistance)
-        {
-            // Never so fast that it passes the point in one tick, whatever the stiffness.
-            var speed = MathF.Min(distance * entry.HoverStiffness, MathF.Min(entry.HoverMaxSpeed, distance / frameTime));
-            velocity = toHover * (speed / distance);
-        }
-
-        if (companion.Comp2.ParentUid != hoverCoordinates.EntityId)
-        {
-            velocity += _physicsSystem.GetMapLinearVelocity(hoverCoordinates) -
-                        _physicsSystem.GetMapLinearVelocity(companion.Comp2.Coordinates);
-        }
-
-        _physicsSystem.SetLinearVelocity(companion.Owner, velocity, body: companion.Comp1);
     }
 
     private void UpdateFollowTarget(Entity<KsCompanionComponent> companion)
