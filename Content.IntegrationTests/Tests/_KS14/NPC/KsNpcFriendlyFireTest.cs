@@ -9,6 +9,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.NPC.Squad;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.FactionCollision;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Projectiles;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -38,23 +39,41 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
     public readonly List<(EntityUid Target, EntityUid? Shooter)> Hits = new();
 
     /// <summary>
-    ///     Each friendly fire hit, with where the one hit was: see <see cref="Classify"/>.
+    ///     Each friendly fire hit, with where the one hit and the round were: see <see cref="Classify"/>.
     /// </summary>
-    public readonly List<(EntityUid Target, EntityUid Shooter, Vector2 TargetPosition, TimeSpan At)> HitDetails = new();
+    public readonly List<Hit> HitDetails = new();
 
     public readonly List<Shot> Shots = new();
 
     /// <summary>
-    ///     The kind of friendly hit (<see cref="Classify"/>) that is nobody's fault.
+    ///     The kind of friendly hit (<see cref="Classify"/>) that is not the shooter's fault.
     /// </summary>
     public const string WentIn = "went in";
 
     /// <summary>
+    ///     How fast, in tiles a second, a friend may go off its course and a round still has to miss it. What is asked of
+    ///         <see cref="NpcSquadFireLaneSystem"/>, so not read from it: a check that allows for less has to fail here.
+    /// </summary>
+    private const float ForeseeableManeuverSpeed = 4f;
+
+    /// <summary>
+    ///     How near its middle, in tiles, a round still hits a mob: its radius and half a wide round's.
+    /// </summary>
+    private const float HitReach = 0.55f;
+
+    /// <summary>
+    ///     The projectiles of the shot being fired, until <see cref="OnShot"/> takes them.
+    /// </summary>
+    private readonly List<EntityUid> _firedProjectiles = new();
+
+    public readonly record struct Hit(EntityUid Target, EntityUid Shooter, EntityUid Projectile, Vector2 TargetPosition, Vector2 RoundPosition, TimeSpan At);
+
+    /// <summary>
     ///     A shot as it was fired. <paramref name="FollowUp"/>: a round of a burst after the first, fired by the gun on its own.
-    ///         <paramref name="Courses"/>: where each of the <see cref="Watched"/> was, and how it was going.
+    ///         <paramref name="Projectiles"/>: what it fired. <paramref name="Courses"/>: where each of the <see cref="Watched"/> was, and how it was going.
     /// </summary>
     public readonly record struct Shot(EntityUid User, Vector2 From, Vector2 To, TimeSpan At, Angle Cone, bool FollowUp, bool Clear,
-        Dictionary<EntityUid, (Vector2 Position, Vector2 Velocity)> Courses, string Others = "");
+        HashSet<EntityUid> Projectiles, Dictionary<EntityUid, (Vector2 Position, Vector2 Velocity)> Courses, string Others = "");
 
     /// <summary>
     ///     Those to note, for each shot, where they were from the shooter, and whether a wall was in between.
@@ -66,6 +85,7 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
         base.Initialize();
         // Through the physics body every projectile has: the game itself takes the hit on ProjectileComponent, and only one may.
         SubscribeLocalEvent<PhysicsComponent, ProjectileHitEvent>(OnHit);
+        SubscribeLocalEvent<PhysicsComponent, KsProjectileShotBeginsEvent>(OnShotBegins);
         SubscribeLocalEvent<GunShotEvent>(OnShot);
     }
 
@@ -74,11 +94,22 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
         Hits.Add((args.Target, args.Shooter));
 
         if (args.Shooter is { } shooterUid)
-            HitDetails.Add((args.Target, shooterUid, _transformSystem.GetWorldPosition(args.Target), _gameTiming.CurTime));
+        {
+            HitDetails.Add(new Hit(args.Target, shooterUid, entity.Owner, _transformSystem.GetWorldPosition(args.Target),
+                _transformSystem.GetWorldPosition(entity.Owner), _gameTiming.CurTime));
+        }
+    }
+
+    private void OnShotBegins(Entity<PhysicsComponent> entity, ref KsProjectileShotBeginsEvent args)
+    {
+        _firedProjectiles.Add(entity.Owner);
     }
 
     private void OnShot(ref GunShotEvent args)
     {
+        var projectiles = new HashSet<EntityUid>(_firedProjectiles);
+        _firedProjectiles.Clear();
+
         if (!_gunSystem.TryGetGun(args.User, out var gunEntity))
             return;
 
@@ -120,16 +151,16 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
             }
         }
 
-        Shots.Add(new Shot(args.User, from.Position, to.Position, now, gunEntity.Comp.CurrentAngle, followUp, clear, courses, others.ToString()));
+        Shots.Add(new Shot(args.User, from.Position, to.Position, now, gunEntity.Comp.CurrentAngle, followUp, clear, projectiles, courses, others.ToString()));
     }
 
     /// <summary>
-    ///     Why each friendly hit happened, going by the shot of its shooter's that best explains it:
+    ///     Why each friendly hit happened, going by the shot that fired the round:
     ///     <list type="bullet">
-    ///         <item><see cref="WentIn"/>: the one hit left its course by more than the check allows for, as with a dive begun
-    ///             after the shot, which nothing could tell when it was fired;</item>
+    ///         <item><see cref="WentIn"/>: the way was clear, and the round would have missed the one hit had it kept its course:
+    ///             see <see cref="WentIntoRound"/>;</item>
     ///         <item>muzzle: the one hit stood within a tile of the shooter;</item>
-    ///         <item>burst: a round of a burst after the first, which nothing checked;</item>
+    ///         <item>burst: a round of a burst after the first;</item>
     ///         <item>past target: a miss that carried on past what was aimed at;</item>
     ///         <item>cone: off the line the old check covers, inside the gun's spread;</item>
     ///         <item>in line: on that line, so it moved there after the check, or it was never made.</item>
@@ -140,39 +171,26 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
         counts = new Dictionary<string, int>();
         var log = new StringBuilder();
 
-        foreach (var (targetUid, shooterUid, targetPosition, at) in HitDetails)
+        foreach (var hit in HitDetails)
         {
-            Shot? best = null;
-            var bestOff = double.MaxValue;
-
-            foreach (var shot in Shots)
-            {
-                // Only those that could have got there by then: a round flies about 40 tiles a second.
-                if (shot.User != shooterUid || shot.At > at ||
-                    (at - shot.At).TotalSeconds > (targetPosition - shot.From).Length() / 40f + 0.15f)
-                    continue;
-
-                var off = System.Math.Abs(Angle.ShortestDistance((shot.To - shot.From).ToAngle(), (targetPosition - shot.From).ToAngle()).Theta);
-                if (off >= bestOff)
-                    continue;
-
-                bestOff = off;
-                best = shot;
-            }
+            var shotIndex = Shots.FindIndex(shot => shot.User == hit.Shooter && shot.Projectiles.Contains(hit.Projectile));
 
             string kind;
-            if (best is not { } match)
+            if (shotIndex < 0)
                 kind = "unknown";
             else
             {
+                var match = Shots[shotIndex];
                 var direction = match.To - match.From;
                 var aimDistance = direction.Length();
                 direction /= aimDistance;
-                var offset = targetPosition - match.From;
+                var offset = hit.TargetPosition - match.From;
                 var along = Vector2.Dot(offset, direction);
                 var lateral = System.MathF.Abs(offset.X * direction.Y - offset.Y * direction.X);
 
-                kind = LeftItsCourse(match, targetUid, targetPosition, at) ? WentIn
+                var aimOff = Angle.ShortestDistance(direction.ToAngle(), offset.ToAngle());
+
+                kind = WentIntoRound(match, hit) ? WentIn
                     : offset.Length() < 1f ? "muzzle"
                     : match.FollowUp ? "burst"
                     : along > aimDistance + 0.5f ? "past target"
@@ -180,7 +198,7 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
                     : "in line";
 
                 log.AppendLine($"{kind}: friend {offset.Length():0.0} off, {along:0.0} along of {aimDistance:0.0}, {lateral:0.00} aside, " +
-                    $"{bestOff * 180 / System.Math.PI:0.0}° off the aim, cone ±{System.Math.Abs(match.Cone.Degrees) / 2:0.0}°, " +
+                    $"{System.Math.Abs(aimOff.Degrees):0.0}° off the aim, cone ±{System.Math.Abs(match.Cone.Degrees) / 2:0.0}°, " +
                     $"{(match.Clear ? "clear" : "held")} as fired;{match.Others}");
             }
 
@@ -191,18 +209,23 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether <paramref name="targetUid"/> got further off where it was heading when <paramref name="shot"/> was fired than
-    ///         <see cref="NpcSquadFireLaneSystem"/> reckons a friend may.
+    ///     Whether the one hit got in the way after the shot, in a way nothing could tell as it was fired, such as a dive: had
+    ///         it kept the course it was on, the round would have missed it by more than <see cref="ForeseeableManeuverSpeed"/>
+    ///         could close. One already in the way, however it moved after, is the shooter's fault.
     /// </summary>
-    private bool LeftItsCourse(Shot shot, EntityUid targetUid, Vector2 targetPosition, TimeSpan at)
+    private bool WentIntoRound(Shot shot, Hit hit)
     {
-        if (!shot.Courses.TryGetValue(targetUid, out var course))
+        if (!shot.Clear || !shot.Courses.TryGetValue(hit.Target, out var course))
             return false;
 
-        // A tick over, as the hit is noted up to one after the round got there.
-        var flight = (float) (at - shot.At + _gameTiming.TickPeriod).TotalSeconds;
-        var strayed = (targetPosition - course.Position - course.Velocity * (float) (at - shot.At).TotalSeconds).Length();
-        return strayed > NpcSquadFireLaneSystem.MovingFriendManeuverSpeed * flight;
+        var elapsed = (float) (hit.At - shot.At).TotalSeconds;
+        var path = hit.RoundPosition - shot.From;
+        var expected = course.Position + course.Velocity * elapsed - shot.From;
+        // How near the round would have come to it, anywhere on its way: past where it hit as well.
+        var along = System.MathF.Max(0f, Vector2.Dot(expected, path) / System.MathF.Max(path.LengthSquared(), 0.0001f));
+        var missedBy = (expected - path * along).Length();
+        // A tick over: one next to the shooter is hit in the step after the shot, and has no time to go anywhere.
+        return missedBy > HitReach + ForeseeableManeuverSpeed * (elapsed + (float) _gameTiming.TickPeriod.TotalSeconds);
     }
 }
 
@@ -413,7 +436,7 @@ public sealed class KsNpcFriendlyFireTest : GameTest
         });
 
         // In the message, as CI shows no console output.
-        Assert.That(avoidableHits, Is.Zero, $"nobody should hit a squadmate that kept its course. {report}");
+        Assert.That(avoidableHits, Is.Zero, $"nobody should hit a squadmate, but for one that moved into the round. {report}");
         Assert.That(hostileHits, Is.GreaterThan(0), "but the hostile should still be shot: holding fire is not never firing");
     }
 

@@ -110,8 +110,8 @@ public sealed class KsRaidDeployPointTest : GameTest
             Assert.That(raidMap.ExtraInsertionTiles, Has.Count.EqualTo(ExtraPoints), "precondition: the raid has open floor for the extra points");
             points = raidMap.InsertionTiles.Concat(raidMap.ExtraInsertionTiles).ToList();
 
-            // The point farthest from every other: any distinct tile is out of the shorter-than-a-tile sight range.
-            hidden = points.MaxBy(point => points.Where(other => other != point).Min(other => (other - point).Length));
+            // An extra one, or the insertions alone would do: any distinct tile is out of the shorter-than-a-tile sight range.
+            hidden = raidMap.ExtraInsertionTiles[0];
             Assert.That(points.Where(other => other != hidden).Min(other => (other - hidden).Length), Is.GreaterThan(sightRange),
                 "precondition: one point is out of sight range of every other");
 
