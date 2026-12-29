@@ -237,7 +237,7 @@ public sealed class KsWeldedPartsTest : GameTest
     }
 
     [Test]
-    public async Task DestroyingAPartDestroysTheWhole()
+    public async Task DestroyingAPartOrDeletingTheOwnerTakesTheWhole()
     {
         var (rootUid, partUid) = await SpawnWelded();
 
@@ -254,17 +254,13 @@ public sealed class KsWeldedPartsTest : GameTest
             Assert.That(Server.EntMan.Deleted(partUid), Is.True, "the part should be destroyed");
             Assert.That(Server.EntMan.Deleted(rootUid), Is.True, "its owner should go with it");
         });
-    }
 
-    [Test]
-    public async Task DeletingTheOwnerDeletesItsParts()
-    {
-        var (rootUid, partUid) = await SpawnWelded();
+        (rootUid, partUid) = await SpawnWelded();
 
         await Server.WaitPost(() => Server.EntMan.DeleteEntity(rootUid));
         await Pair.RunTicksSync(3);
 
-        await Server.WaitAssertion(() => Assert.That(Server.EntMan.Deleted(partUid), Is.True, "the part should go with its owner"));
+        await Server.WaitAssertion(() => Assert.That(Server.EntMan.Deleted(partUid), Is.True, "the part should go with its deleted owner"));
     }
 
     /// <summary>
