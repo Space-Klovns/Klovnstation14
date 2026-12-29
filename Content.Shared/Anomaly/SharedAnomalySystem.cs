@@ -108,7 +108,7 @@ public abstract partial class SharedAnomalySystem : EntitySystem
             var beh = ProtoMan.Index<AnomalyBehaviorPrototype>(component.CurrentBehavior);
             powerMod = beh.PulsePowerModifier;
         }
-        var ev = new AnomalyPulseEvent(uid, component.Stability, component.Severity, powerMod);
+        var ev = new AnomalyPulseEvent(uid, component.Stability, component.Severity, powerMod * KsGetPulsePower(uid) /* KS14: gases change it */);
         RaiseLocalEvent(uid, ref ev, true);
     }
 
@@ -118,7 +118,7 @@ public abstract partial class SharedAnomalySystem : EntitySystem
             return;
 
         var variation = Random.NextFloat(-component.PulseVariation, component.PulseVariation) + 1;
-        component.NextPulseTime = Timing.CurTime + GetPulseLength(component) * variation;
+        component.NextPulseTime = Timing.CurTime + GetPulseLength(component) * variation / KsGetPulseFrequency(uid) /* KS14: gases change it */;
     }
 
     /// <summary>
