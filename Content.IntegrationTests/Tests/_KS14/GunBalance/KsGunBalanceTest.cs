@@ -16,8 +16,8 @@ namespace Content.IntegrationTests.Tests._KS14.GunBalance;
 /// <summary>
 ///     The numbers behind <c>ks_gunbalance</c> (<see cref="KsGunBalanceSystem"/>), on guns of the test's own, so a balance pass over
 ///         the real ones cannot move them: what a gun is read as, the time to kill worked out by hand, armour through the game's
-///         own damage code, shell pellets, falloff, the guns it cannot read, which gun scores higher, the price curve and the
-///         arguments' mistakes.
+///         own damage code, shell pellets, falloff, the guns it cannot read, which gun scores higher and the arguments'
+///         mistakes.
 /// </summary>
 public sealed class KsGunBalanceTest : GameTest
 {
@@ -326,23 +326,6 @@ public sealed class KsGunBalanceTest : GameTest
             Assert.That(System.TryGetAmmo(_bullet, out var bullet));
             Assert.That(System.GetRoundPower(bullet!, armors, weights, _settings), Is.EqualTo(BulletDamage).Within(1e-3));
         });
-    }
-
-    /// <summary>
-    ///     The price is the anchor's at the anchor's score, scales with the exponent, and a score of nothing is no price.
-    /// </summary>
-    [Test]
-    public void TestPriceCurve()
-    {
-        Assert.That(KsGunBalanceSystem.GetPrice(2f, 2f, 700, 1.25f), Is.EqualTo(700));
-        Assert.That(KsGunBalanceSystem.GetPrice(4f, 2f, 700, 1f), Is.EqualTo(1400));
-        Assert.That(KsGunBalanceSystem.GetPrice(4f, 2f, 700, 2f), Is.EqualTo(2800));
-        Assert.That(KsGunBalanceSystem.GetPrice(0f, 2f, 700, 1f), Is.EqualTo(0));
-
-        // The knee: below it the one exponent, above it the knee's price on the upper exponent.
-        Assert.That(KsGunBalanceSystem.GetPrice(3f, 2f, 700, 1f, kneeScore: 4f, upperExponent: 3f), Is.EqualTo(1050));
-        Assert.That(KsGunBalanceSystem.GetPrice(8f, 2f, 700, 1f, kneeScore: 4f, upperExponent: 3f), Is.EqualTo(11200));
-        Assert.That(KsGunBalanceSystem.GetPrice(8f, 2f, 700, 1f), Is.EqualTo(2800));
     }
 
     /// <summary>

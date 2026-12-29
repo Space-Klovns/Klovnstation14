@@ -338,34 +338,22 @@ public sealed class KsGhostRoleNoticeInRoundTests : KsGhostRoleNoticeTestBase
     }
 
     [Test]
-    public async Task AdminMadeRoleIsAnnounced()
+    public async Task AdminMadeRolesAreAnnounced()
     {
         await PossessAsync(Ghost);
-        var noticesBefore = ClientNotice.ReceivedCount;
-
-        EntityUid target = default;
-        await Server.WaitPost(() => target = SEntMan.SpawnEntity(LivingMob, MapCoordinates.Nullspace));
         var consoleHost = Server.ResolveDependency<IConsoleHost>();
-        await Server.WaitPost(() => consoleHost.ExecuteCommand($"makeghostrole {SEntMan.GetNetEntity(target)} Test Description"));
-        await Pair.RunTicksSync(10);
 
-        await Client.WaitAssertion(() => Assert.That(ClientNotice.ReceivedCount, Is.EqualTo(noticesBefore + 1)));
-    }
+        foreach (var (command, arguments) in new[] { ("makeghostrole", "Test Description"), ("makeghostroleraffled", "Test Description short") })
+        {
+            var noticesBefore = ClientNotice.ReceivedCount;
+            EntityUid target = default;
+            await Server.WaitPost(() => target = SEntMan.SpawnEntity(LivingMob, MapCoordinates.Nullspace));
+            await Server.WaitPost(() => consoleHost.ExecuteCommand($"{command} {SEntMan.GetNetEntity(target)} {arguments}"));
+            await Pair.RunTicksSync(10);
 
-    [Test]
-    public async Task AdminMadeRaffledRoleIsAnnounced()
-    {
-        await PossessAsync(Ghost);
-        var noticesBefore = ClientNotice.ReceivedCount;
-
-        EntityUid target = default;
-        await Server.WaitPost(() => target = SEntMan.SpawnEntity(LivingMob, MapCoordinates.Nullspace));
-        var consoleHost = Server.ResolveDependency<IConsoleHost>();
-        await Server.WaitPost(() => consoleHost.ExecuteCommand($"makeghostroleraffled {SEntMan.GetNetEntity(target)} Test Description short"));
-        await Pair.RunTicksSync(10);
-
-        await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<GhostRoleComponent>(target), "precondition: the command worked"));
-        await Client.WaitAssertion(() => Assert.That(ClientNotice.ReceivedCount, Is.EqualTo(noticesBefore + 1)));
+            await Server.WaitAssertion(() => Assert.That(SEntMan.HasComponent<GhostRoleComponent>(target), $"precondition: {command} worked"));
+            await Client.WaitAssertion(() => Assert.That(ClientNotice.ReceivedCount, Is.EqualTo(noticesBefore + 1), $"a role made by {command} was not announced once"));
+        }
     }
 }
 
