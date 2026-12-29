@@ -29,6 +29,8 @@ public sealed class KsClownCarOutsiderTest : KsClownCarTestBase
         var outsider = await SpawnMobAsync(scene.Map, new Vector2(1.5f, 0.5f));
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SProtoMan.Index(_liveCar).TryComp<KsClownCarComponent>(out var liveComponent, SEntMan.ComponentFactory), Is.True);
+            Assert.That(liveComponent!.EjectDriverChance, Is.GreaterThan(0f).And.LessThan(1f), "the live car always does the same");
             Assert.That(scene.Comp.EjectDriverChance, Is.EqualTo(1f), "precondition: the test car always pulls the driver");
             ClickCar(scene, outsider);
 

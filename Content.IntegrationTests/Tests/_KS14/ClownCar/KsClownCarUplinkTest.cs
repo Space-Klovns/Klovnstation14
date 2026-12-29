@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.Store.Systems;
 using Content.Server.Traitor.Uplink.SurplusBundle;
+using Content.Shared.FixedPoint;
 using Content.Shared.Mind;
 using Content.Shared.Roles;
 using Content.Shared.Store;
@@ -29,6 +30,7 @@ public sealed class KsClownCarUplinkTest : GameTest
 
     private static readonly EntProtoId ParentCrate = "CrateSyndicate";
     private static readonly EntProtoId Car = "KsClownCar";
+    private static readonly EntProtoId ClownDuffel = "ClothingBackpackDuffelSyndicateCostumeClown";
     private static readonly EntProtoId SurplusCrate = "CrateSyndicateSurplusBundle";
     private static readonly ProtoId<ListingPrototype> Listing = "UplinkKsClownCar";
     private static readonly ProtoId<JobPrototype> Clown = "Clown";
@@ -69,11 +71,14 @@ public sealed class KsClownCarUplinkTest : GameTest
             Assert.That(HasListing(store, surplusBuyer, surplusStore!.Categories), Is.True,
                 "surplus crate/inanimate buyer can roll the clown car listing");
 
-            // What the listing sells is a crate with the car in it.
+            // What the listing sells is a crate with the car in it, and the costume its driver needs.
             var crate = SEntMan.SpawnEntity(SProtoMan.Index(Listing).ProductEntity, new EntityCoordinates(map.Grid, new Vector2(3.5f, 0.5f)));
-            Assert.That(SEntMan.GetComponent<EntityStorageComponent>(crate).Contents.ContainedEntities
-                    .Select(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID),
-                Does.Contain(Car.Id), "the crate the listing sells holds no clown car");
+            var contents = SEntMan.GetComponent<EntityStorageComponent>(crate).Contents.ContainedEntities
+                .Select(uid => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID)
+                .ToArray();
+            Assert.That(contents, Does.Contain(Car.Id), "the crate the listing sells holds no clown car");
+            Assert.That(contents, Does.Contain(ClownDuffel.Id), "the crate the listing sells holds no clown costume");
+            Assert.That(SProtoMan.Index(Listing).Cost.Values, Has.Some.GreaterThan(FixedPoint2.Zero), "the clown car is free");
         });
     }
 

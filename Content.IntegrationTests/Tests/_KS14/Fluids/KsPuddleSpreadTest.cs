@@ -52,6 +52,8 @@ public sealed class KsPuddleSpreadTest : GameTest
     private readonly ProtoId<ReagentPrototype> _thickReagent = "KsTestThickReagent";
     private readonly ProtoId<ReagentPrototype> _zeroSpreadReagent = "KsTestZeroSpreadReagent";
 
+    private static readonly ProtoId<ReagentPrototype> KlovnideReagent = "SuspendedKlovnideTrioxide";
+
     private const int TicksPerSecond = 30;
 
     /// <summary>
@@ -107,6 +109,8 @@ public sealed class KsPuddleSpreadTest : GameTest
                     Is.EqualTo(FixedPoint2.New(0.5f)), "A puddle of the thin reagent alone does not spread at its volume.");
                 Assert.That(puddleSystem.KsGetOverflowVolume(puddleComponent, half), Is.EqualTo(FixedPoint2.New(25.25f)),
                     "A half and half puddle does not spread halfway between the two.");
+                Assert.That(puddleSystem.KsGetOverflowVolume(puddleComponent, new Solution(KlovnideReagent.Id, FixedPoint2.New(10))),
+                    Is.LessThan(puddleComponent.OverflowVolume), "Suspended klovnide-trioxide does not spread thin.");
             }
         });
     }

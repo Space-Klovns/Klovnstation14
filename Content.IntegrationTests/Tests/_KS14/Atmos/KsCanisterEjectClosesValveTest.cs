@@ -42,13 +42,24 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
         var map = await Pair.CreateTestMap();
         var canisters = new (EntityUid Uid, string Route)[2];
 
+        EntityUid uiCanister = default, slotCanister = default, mob = default;
         await server.WaitAssertion(() =>
         {
-            var (uiCanister, _, mob) = Setup(map.MapCoords);
+            (uiCanister, _, mob) = Setup(map.MapCoords);
+            (slotCanister, _, _) = Setup(map.MapCoords);
+        });
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            foreach (var canisterUid in new[] { uiCanister, slotCanister })
+                Assert.That(CEntMan.GetComponent<GasCanisterComponent>(Pair.ToClientUid(canisterUid)).ReleaseValveOpen, Is.True, "precondition: the client sees the valve open");
+        });
+
+        await server.WaitAssertion(() =>
+        {
             server.EntMan.EventBus.RaiseLocalEvent(uiCanister, new GasCanisterHoldingTankEjectMessage { Actor = mob }, broadcast: false);
             canisters[0] = (uiCanister, "from the window");
 
-            var (slotCanister, _, _) = Setup(map.MapCoords);
             var slot = server.EntMan.GetComponent<GasCanisterComponent>(slotCanister).GasTankSlot;
             Assert.That(server.System<ItemSlotsSystem>().TryEject(slotCanister, slot, null, out _), "Tank did not eject.");
             canisters[1] = (slotCanister, "from its slot");

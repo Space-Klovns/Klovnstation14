@@ -25,7 +25,7 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
-///     The live clown car's damaged-engine smoke, which bullets hit it, and its container emptying when destroyed.
+///     The live clown car's damaged-engine smoke, which shots hit it, and its container emptying when destroyed.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
@@ -34,6 +34,7 @@ public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
     private static readonly ProtoId<DamageTypePrototype> Blunt = "Blunt";
 
     private readonly EntProtoId _gun = "KsClownCarTestGun";
+    private readonly EntProtoId _laserGun = "KsClownCarTestLaserGun";
 
     [TestPrototypes]
     private const string GunPrototypes = @"
@@ -48,6 +49,23 @@ public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
     proto: CartridgePistol
     capacity: 5
     unspawnedCount: 5
+
+- type: entity
+  parent: KsClownCarTestGun
+  id: KsClownCarTestLaserGun
+  components:
+  - type: BallisticAmmoProvider
+    proto: KsClownCarTestRay
+
+- type: entity
+  id: KsClownCarTestRay
+  components:
+  - type: HitscanAmmo
+  - type: HitscanBasicRaycast
+  - type: HitscanBasicDamage
+    damage:
+      types:
+        Heat: 20
 ";
 
     [Test]
@@ -70,6 +88,17 @@ public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
         await ShootEastAsync(scene, gun, target: scene.Car, hit: scene.Car);
         await Server.WaitAssertion(() =>
             Assert.That(Damage(scene.Car), Is.GreaterThan(FixedPoint2.Zero), "a bullet aimed at the car did not hit it"));
+
+        // Lasers go by what blocks light, not by what blocks bullets.
+        EntityUid laserGun = default;
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<DamageableSystem>().ClearAllDamage(scene.Car);
+            laserGun = SEntMan.SpawnEntity(_laserGun, new EntityCoordinates(map.Grid, new Vector2(-2.5f, 0.5f)));
+        });
+        await ShootEastAsync(scene, laserGun, target: scene.Car, hit: scene.Car);
+        await Server.WaitAssertion(() =>
+            Assert.That(Damage(scene.Car), Is.GreaterThan(FixedPoint2.Zero), "a laser aimed at the car went through it"));
     }
 
     private FixedPoint2 Damage(EntityUid uid) => SEntMan.System<DamageableSystem>().GetTotalDamage(uid);
@@ -107,6 +136,7 @@ public sealed class KsClownCarDestructibleTest : KsClownCarTestBase
             Assert.That(threshold, Is.LessThan(SEntMan.System<SharedDestructibleSystem>().DestroyedAt(scene.Car)),
                 "precondition: the smoke threshold is below destruction");
             Assert.That(particles.Emitting, Is.False, "an undamaged car does not smoke");
+            Assert.That(particles.Prototype, Is.Not.Null, "the car has no smoke to turn on");
 
             damageable.TryChangeDamage(scene.Car, new DamageSpecifier(blunt, threshold - FixedPoint2.New(1)),
                 ignoreResistances: true);
