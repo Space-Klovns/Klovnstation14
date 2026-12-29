@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Fluidmos.Vapor;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
@@ -121,6 +122,14 @@ public abstract class KsTileVaporTestBase : GameTest
         return room;
     }
 
+    /// <summary>
+    ///     Keeps vapor in the air however cold or thick it is, for tests of how it spreads.
+    /// </summary>
+    protected Task KeepVaporFromCondensing()
+    {
+        return OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporCondenseMinimumUnits, float.PositiveInfinity);
+    }
+
     protected GridEntity Resolve(EntityUid gridUid)
     {
         var entityManager = Pair.Server.EntMan;
@@ -150,13 +159,14 @@ public abstract class KsTileVaporTestBase : GameTest
     /// <summary>
     ///     Runs the vapor's own pass and nothing else of atmos: no LINDA, wind or breaches.
     /// </summary>
-    protected void RunPassAlone(GridEntity grid, int cycles)
+    /// <param name="wake">Whether to wake every tile holding vapor each time, as air that keeps changing does.</param>
+    protected void RunPassAlone(GridEntity grid, int cycles, bool wake = true)
     {
         for (var i = 0; i < cycles; i++)
         {
             foreach (var tile in grid.Comp1.Tiles.Values)
             {
-                if (tile.Air is { Fluid: not null, Immutable: false })
+                if (wake && tile.Air is { Fluid: not null, Immutable: false })
                     Vapor.Wake(grid.Owner, tile);
             }
 

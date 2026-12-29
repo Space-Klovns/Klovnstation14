@@ -119,6 +119,12 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
                 }
             }
 
+            // KS14 start: the liquid coming along must not overfill the outlet
+            var ksFit = _atmosphereSystem.KsMixShareThatFits(inletOne.Air, transferMolesOne, inletTwo.Air, transferMolesTwo, outlet.Air, mixer.TargetPressure);
+            transferMolesOne *= ksFit;
+            transferMolesTwo *= ksFit;
+            // KS14 end
+
             // Actually transfer the gas now.
             var transferred = false;
 

@@ -98,6 +98,31 @@ public sealed class KsRpldPipeLayerTests : GameTest
     }
 
     /// <summary>
+    ///     A recipe that doesn't say it has layers builds on the primary one, whatever layer the player picked.
+    /// </summary>
+    [Test]
+    public async Task EveryDeviceWithLayerVariantsCanBeBuiltOnThem()
+    {
+        var server = Pair.Server;
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.ProtoMan.Index(RpldPrototype).TryComp<RCDComponent>(out var rpld, server.EntMan.ComponentFactory));
+
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var setting in rpld!.AvailablePrototypes.Select(id => server.ProtoMan.Index(id)))
+                {
+                    if (setting.Prototype == null || !server.ProtoMan.TryGetVariantCollection<EntityPrototype>(server.ProtoMan.Index(new EntProtoId(setting.Prototype)), out _))
+                        continue;
+
+                    Assert.That(setting.HasLayers, $"The RPLD builds {setting.ID} on the primary layer only: its recipe lost hasLayers.");
+                }
+            }
+        });
+    }
+
+    /// <summary>
     ///     A plumbing device on a layer joins the duct on its own layer and not one on another, sharing its tile.
     /// </summary>
     [Test]

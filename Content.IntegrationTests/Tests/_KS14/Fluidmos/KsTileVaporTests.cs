@@ -73,6 +73,7 @@ public sealed class KsTileVaporTests : KsTileVaporTestBase
     [Test]
     public async Task VaporTakesItsHeatAlong()
     {
+        await KeepVaporFromCondensing();
         var room = await CreateRoom();
         await Pair.Server.WaitAssertion(() =>
         {

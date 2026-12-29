@@ -6,6 +6,8 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
+using Content.Server.Power.Components;
+using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
@@ -33,6 +35,11 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
 
     protected const float WaterUnits = 20f;
     protected const float EthanolVaporUnits = 5f;
+
+    /// <summary>
+    ///     How long one <see cref="UpdateDevice"/> lasts.
+    /// </summary>
+    protected const float UpdateSeconds = 0.5f;
 
     protected async Task<TestMapData> CreateBreathableTestMap()
     {
@@ -169,7 +176,7 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
         Entity<GridAtmosphereComponent, GasTileOverlayComponent> grid = (gridUid,
             entityManager.EnsureComponent<GridAtmosphereComponent>(gridUid),
             entityManager.EnsureComponent<GasTileOverlayComponent>(gridUid));
-        var ev = new AtmosDeviceUpdateEvent(0.5f, grid, (testMap.MapUid, null));
+        var ev = new AtmosDeviceUpdateEvent(UpdateSeconds, grid, (testMap.MapUid, null));
         entityManager.EventBus.RaiseLocalEvent(deviceUid, ref ev);
     }
 
@@ -181,6 +188,22 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
         EntityUid deviceUid = default;
         await Pair.Server.WaitPost(() => deviceUid = Pair.Server.EntMan.SpawnEntity(devicePrototype, TileCentre(testMap)));
         await Pair.Server.WaitRunTicks(10);
+        return deviceUid;
+    }
+
+    /// <summary>
+    ///     As <see cref="SpawnDevice"/>, with the device running whether or not the test has power.
+    /// </summary>
+    protected async Task<EntityUid> SpawnPowered(TestMapData testMap, EntProtoId prototype)
+    {
+        var deviceUid = await SpawnDevice(testMap, prototype);
+        var server = Pair.Server;
+        await server.WaitPost(() =>
+        {
+            if (server.EntMan.HasComponent<ApcPowerReceiverComponent>(deviceUid))
+                server.System<PowerReceiverSystem>().SetNeedsPower(deviceUid, false);
+        });
+        await server.WaitRunTicks(5);
         return deviceUid;
     }
 

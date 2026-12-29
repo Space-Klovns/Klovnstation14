@@ -114,7 +114,7 @@ public sealed class KsCondensationTests : GameTest
             {
                 // Kept awake, as a tile atmos lets sleep reacts to nothing.
                 if (atmosphereSystem.GetTileMixture(testMap.Grid.Owner, testMap.MapUid, testMap.Tile.GridIndices, excite: true) is { Immutable: false } air)
-                    expectedMoles += KsCondensationReaction.GetCondensingMoles(water, air, Gas.WaterVapor, tickSeconds);
+                    expectedMoles += KsTileCondensation.GetCondensingMoles(water, air, air.GetMoles(Gas.WaterVapor), tickSeconds);
             });
             await server.WaitRunTicks(1);
         }
@@ -149,13 +149,26 @@ public sealed class KsCondensationTests : GameTest
                 return mixture;
             }
 
+            float Condensing(float saturation, float seconds)
+            {
+                var mixture = Humid(saturation);
+                return KsTileCondensation.GetCondensingMoles(water, mixture, mixture.GetMoles(Gas.WaterVapor), seconds);
+            }
+
             const float seconds = 1f;
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(KsCondensationReaction.GetCondensingMoles(water, Humid(1f + KsFluidmos.SupersaturationMargin * 0.9f), Gas.WaterVapor, seconds),
+                Assert.That(Condensing(1f + KsFluidmos.SupersaturationMargin * 0.9f, seconds),
                     Is.Zero, "Vapor within the supersaturation margin condensed.");
-                Assert.That(KsCondensationReaction.GetCondensingMoles(water, Humid(1f + KsFluidmos.SupersaturationMargin * 2f), Gas.WaterVapor, seconds),
+                Assert.That(Condensing(1f + KsFluidmos.SupersaturationMargin * 2f, seconds),
                     Is.GreaterThan(0f), "Vapor past the supersaturation margin did not condense.");
+
+                // So little time that the flux alone comes to less than the 0.01u a puddle can take.
+                var humid = Humid(1f + KsFluidmos.SupersaturationMargin * 2f);
+                var heatCapacity = server.System<AtmosphereSystem>().GetHeatCapacity(humid, applyScaling: true);
+                var turn = new KsTileCondensation.Turn(humid, heatCapacity, seconds: 0.1f, minimumUnitsPerSecond: 0.1f);
+                Assert.That(FixedPoint2.New(turn.GetUnits(water, humid.GetMoles(Gas.WaterVapor)).Units),
+                    Is.EqualTo(FixedPoint2.Epsilon), "The last of the steam past saturation never condenses.");
             }
         });
     }

@@ -94,19 +94,38 @@ public sealed partial class GasMixture
     /// </summary>
     public float KsPressureWithCondensedUnits(float condensedUnits)
     {
-        if (Volume <= 0)
+        return KsPressureOf(KsGasAndVaporMoles, Temperature, Volume, condensedUnits);
+    }
+
+    /// <summary>
+    ///     The pressure of <paramref name="moles"/> of gas and vapor sharing <paramref name="volume"/> litres with
+    ///         <paramref name="condensedUnits"/> of liquid and solid, without <see cref="KsFluidmos.MinLiquidPressure"/>.
+    /// </summary>
+    public static float KsPressureOf(float moles, float temperature, float volume, float condensedUnits)
+    {
+        if (volume <= 0)
             return 0f;
 
         var condensedVolume = condensedUnits * KsFluidmos.LitersPerUnit;
-        var freeVolume = MathF.Max(Volume - condensedVolume, Volume * KsFluidmos.MinFreeVolumeFraction);
-        var pressure = KsGasAndVaporMoles * Atmospherics.R * Temperature / freeVolume;
+        var freeVolume = MathF.Max(volume - condensedVolume, volume * KsFluidmos.MinFreeVolumeFraction);
+        return moles * Atmospherics.R * temperature / freeVolume + KsHydraulicPressureOf(volume, condensedVolume);
+    }
 
-        var fullVolume = Volume * (1f - KsFluidmos.MinFreeVolumeFraction);
-        if (condensedVolume > fullVolume)
-            pressure += MathF.Min(KsFluidmos.HydraulicStiffness * (condensedVolume - fullVolume) / Volume * 100f,
-                KsFluidmos.MaxHydraulicPressure);
+    /// <summary>
+    ///     The part of <see cref="Pressure"/> that liquid and solid make by overfilling the volume, rather than gas. Exactly
+    ///         zero without them. For flows worked out from moles, which can't see it.
+    /// </summary>
+    [ViewVariables]
+    public float KsHydraulicPressure => Fluid != null && Volume > 0f
+        ? KsHydraulicPressureOf(Volume, Fluid.CondensedUnits * KsFluidmos.LitersPerUnit)
+        : 0f;
 
-        return pressure;
+    private static float KsHydraulicPressureOf(float volume, float condensedVolume)
+    {
+        var fullVolume = volume * (1f - KsFluidmos.MinFreeVolumeFraction);
+        return condensedVolume > fullVolume
+            ? MathF.Min(KsFluidmos.HydraulicStiffness * (condensedVolume - fullVolume) / volume * 100f, KsFluidmos.MaxHydraulicPressure)
+            : 0f;
     }
 
     /// <summary>
@@ -127,7 +146,9 @@ public sealed partial class GasMixture
 
     /// <summary>
     ///     Takes <paramref name="moles"/> of gas and unlinked vapor, and the same share of the liquid, as gas flowing along a pipe sweeps its
-    ///         liquid with it. For flows worked out from pressures, which only gas and vapor make.
+    ///         liquid with it. For flows worked out from pressures, which only gas and vapor make. Nothing here keeps the liquid
+    ///         from overfilling where it goes: use <c>SharedAtmosphereSystem.KsRemoveGasShare</c>, or fit the moles to it
+    ///         first with <c>KsMixShareThatFits</c>.
     /// </summary>
     /// <remarks>
     ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
@@ -137,9 +158,15 @@ public sealed partial class GasMixture
     /// </remarks>
     public GasMixture KsRemoveGasShare(float moles)
     {
-        return KsGasAndVaporMoles > 0f
-            ? RemoveRatio(MathF.Min(moles / KsSweepingMoles, 1f))
-            : Remove(moles);
+        return RemoveRatio(KsGasShare(moles));
+    }
+
+    /// <summary>
+    ///     The share of this mixture that <see cref="KsRemoveGasShare"/> takes. NaN if there is nothing to take.
+    /// </summary>
+    public float KsGasShare(float moles)
+    {
+        return MathF.Min(moles / (KsGasAndVaporMoles > 0f ? KsSweepingMoles : TransferMoles), 1f);
     }
 
     /// <summary>

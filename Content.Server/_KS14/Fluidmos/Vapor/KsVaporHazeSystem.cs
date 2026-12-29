@@ -4,6 +4,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.Fluidmos.Vapor;
+using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameStates;
@@ -42,6 +43,16 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     private float _minimumUnits;
     private float _halfUnits;
 
+    /// <summary>
+    ///     Set when haze has to be worked out anew though the vapor is as before.
+    /// </summary>
+    private bool _outdated;
+
+    /// <summary>
+    ///     <see cref="KsFluidmosPropertiesSystem.Version"/>, which gives the colors, as of the last update.
+    /// </summary>
+    private int _propertiesVersion;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -64,6 +75,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     private void SetAmount(ref float amount, float value)
     {
         amount = value;
+        _outdated = true;
         // Vapor that was too thin to see is not looked at again by itself.
         if (_tileVaporSystem.Enabled)
             _atmosphereSystem.KsWakeAllTileVapor();
@@ -110,12 +122,15 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
             return;
 
         _nextUpdate = _gameTiming.CurTime + _interval;
+        _outdated |= _propertiesVersion != _propertiesSystem.Version;
+        _propertiesVersion = _propertiesSystem.Version;
         var query = AllEntityQuery<KsTileVaporComponent, GridAtmosphereComponent>();
         while (query.MoveNext(out var gridUid, out var vaporComponent, out var gridAtmosphereComponent))
         {
             UpdateGrid((gridUid, vaporComponent, gridAtmosphereComponent));
         }
 
+        _outdated = false;
         _hazeEdgeSystem.Refresh();
         _sendNextTick = true;
     }
@@ -129,12 +144,18 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
 
         foreach (var tile in grid.Comp1.Handled)
         {
-            var haze = GetHaze(grid.Comp2, tile, default);
+            tile.KsVaporLists &= ~KsTileVaporLists.Handled;
+            // One that had some already is up to date. As ever, a position may have been given another tile.
+            if (hazeComponent != null && HasHaze(hazeComponent, tile.GridIndices) || _atmosphereSystem.KsGetTile(grid.Comp2, tile.GridIndices) is not { } current)
+                continue;
+
+            var haze = GetHaze(current, default);
             if (haze.IsClear)
                 continue;
 
             hazeComponent ??= EnsureComp<KsVaporHazeComponent>(grid.Owner);
-            changed |= AddHaze(hazeComponent, tile, haze);
+            AddHaze(hazeComponent, tile.GridIndices, haze);
+            changed = true;
         }
 
         grid.Comp1.Handled.Clear();
@@ -156,7 +177,7 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
                 if (tile.IsClear)
                     continue;
 
-                var haze = GetHaze(gridAtmosphereComponent, chunk.GetTile(i), tile);
+                var haze = _atmosphereSystem.KsGetTile(gridAtmosphereComponent, chunk.GetTile(i)) is { } tileAtmosphere ? GetHaze(tileAtmosphere, tile) : default;
                 changed |= !haze.Equals(tile);
                 clear &= haze.IsClear;
                 tile = haze;
@@ -174,28 +195,35 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
         return anyChanged;
     }
 
-    /// <returns>Whether the tile had none yet. One that did is up to date.</returns>
-    private bool AddHaze(KsVaporHazeComponent hazeComponent, Vector2i tile, KsVaporHazeTile haze)
+    private static bool HasHaze(KsVaporHazeComponent hazeComponent, Vector2i tile)
+    {
+        return hazeComponent.Chunks.TryGetValue(KsVaporHazeChunk.GetIndex(tile), out var chunk) && !chunk.Tiles[chunk.GetTileIndex(tile)].IsClear;
+    }
+
+    private void AddHaze(KsVaporHazeComponent hazeComponent, Vector2i tile, KsVaporHazeTile haze)
     {
         var index = KsVaporHazeChunk.GetIndex(tile);
         if (!hazeComponent.Chunks.TryGetValue(index, out var chunk))
             hazeComponent.Chunks[index] = chunk = new KsVaporHazeChunk(index);
 
-        ref var chunkTile = ref chunk.Tiles[chunk.GetTileIndex(tile)];
-        if (!chunkTile.IsClear)
-            return false;
-
-        chunkTile = haze;
+        chunk.Tiles[chunk.GetTileIndex(tile)] = haze;
         chunk.LastUpdate = _gameTiming.CurTick;
-        return true;
     }
 
     /// <param name="old">The tile's haze so far.</param>
-    private KsVaporHazeTile GetHaze(GridAtmosphereComponent gridAtmosphereComponent, Vector2i tile, KsVaporHazeTile old)
+    private KsVaporHazeTile GetHaze(TileAtmosphere tile, KsVaporHazeTile old)
     {
-        if (!_tileVaporSystem.Enabled || _atmosphereSystem.KsGetTileFluid(gridAtmosphereComponent, tile) is not { } fluid)
+        if (!_tileVaporSystem.Enabled || tile.Air?.Fluid is not { } fluid)
+        {
+            tile.KsHazeSource = default;
             return default;
+        }
 
+        var source = (fluid, fluid.Reagents.Version);
+        if (!old.IsClear && !_outdated && tile.KsHazeSource == source)
+            return old;
+
+        tile.KsHazeSource = source;
         var color = Vector4.Zero;
         var units = 0f;
         foreach (var (key, amount) in fluid.Reagents)

@@ -396,6 +396,40 @@ public sealed class KsFluidmosDeviceConservationTests : KsFluidmosDeviceTestBase
         });
     }
 
+    /// <summary>
+    ///     What an outlet has no room for goes back into the inlet, whole.
+    /// </summary>
+    [Test]
+    public async Task ReactorWithAFullOutletKeepsItsCoolant()
+    {
+        var server = Pair.Server;
+        var testMap = await CreateBreathableTestMap();
+        var reactorUid = await SpawnDevice(testMap, ReactorPrototype);
+
+        await server.WaitAssertion(() =>
+        {
+            var reactorComponent = server.EntMan.GetComponent<NuclearReactorComponent>(reactorUid);
+            var inlet = NodeAir(reactorUid, reactorComponent.InletName);
+            var outlet = NodeAir(reactorUid, reactorComponent.OutletName);
+            FillWithFluid(inlet);
+            inlet.Volume = 10f * outlet.Volume;
+            inlet.Fluid!.AddLiquid(WaterKey, 0.8f * inlet.Volume / KsFluidmos.LitersPerUnit);
+            var water = Water(inlet);
+            var nitrogen = inlet.GetMoles(Gas.Nitrogen);
+
+            for (var i = 0; i < 4; i++)
+                UpdateDevice(testMap, reactorUid);
+
+            var held = HeldCoolant(reactorComponent);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Water(inlet), Is.GreaterThan(0f), "It all fitted, so this proves nothing.");
+                Assert.That(Water(inlet) + Water(outlet) + held.Water, Is.EqualTo(water).Within(0.1f).Percent, "The reactor made or destroyed liquid coolant.");
+                Assert.That(inlet.GetMoles(Gas.Nitrogen) + outlet.GetMoles(Gas.Nitrogen) + held.Nitrogen, Is.EqualTo(nitrogen).Within(0.1f).Percent, "The reactor made or destroyed gas coolant.");
+            }
+        });
+    }
+
     private static void MeltChannels(NuclearReactorComponent reactorComponent)
     {
         foreach (var partComponent in reactorComponent.ComponentGrid)

@@ -47,7 +47,8 @@ public sealed class KsFloodGasEmitterTest : GameTest
   - type: KsFloodGasEmitter
     maxPressure: 50
     emissions:
-    - gas: Ammonia
+    # One that no pressure turns to liquid at room temperature: a thousand moles of ammonia on a tile do condense a little.
+    - gas: Nitrogen
       moles: 1000
       interval: 0.2
 
@@ -90,7 +91,7 @@ public sealed class KsFloodGasEmitterTest : GameTest
         {
             var mixture = SEntMan.System<AtmosphereSystem>().GetTileMixture(emitterUid);
             Assert.That(mixture, Is.Not.Null);
-            Assert.That(mixture.GetMoles(Gas.Ammonia), Is.EqualTo(1000f).Within(1f), "It kept releasing gas.");
+            Assert.That(mixture.GetMoles(Gas.Nitrogen), Is.EqualTo(1000f).Within(1f), "It kept releasing gas.");
         });
     }
 

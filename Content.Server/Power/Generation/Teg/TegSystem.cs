@@ -328,7 +328,7 @@ public sealed partial class TegSystem : EntitySystem
         return tegGroup;
     }
 
-    private static (GasMixture, float δp) GetCirculatorAirTransfer(GasMixture airInlet, GasMixture airOutlet)
+    private /* KS14: static removed, needs the atmosphere system */ (GasMixture, float δp) GetCirculatorAirTransfer(GasMixture airInlet, GasMixture airOutlet)
     {
         var n1 = airInlet.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles, vapor makes pressure too */;
         var n2 = airOutlet.KsGasAndVaporMoles /* KS14: TotalMoles -> KsGasAndVaporMoles */;
@@ -345,8 +345,8 @@ public sealed partial class TegSystem : EntitySystem
 
         if (δp > 0 && p1 > 0 && denom > 0)
         {
-            var transferMoles = n1 - (n1 + n2) * T2 * V1 / denom;
-            return (airInlet.KsRemoveGasShare/* KS14: Remove -> KsRemoveGasShare, sweeps liquid along */(transferMoles), δp);
+            var transferMoles = n1 - (n1 + n2) * T2 * V1 / denom + (airInlet.KsHydraulicPressure - airOutlet.KsHydraulicPressure) * V1 * V2 / (Atmospherics.R * denom) /* KS14: added, δp counts what packed liquid presses with; zero without */;
+            return (_atmosphere.KsRemoveGasShare(airInlet, airOutlet, transferMoles) /* KS14: airInlet.Remove(transferMoles) -> sweeps what liquid the pressures allow along */, δp);
         }
 
         return (new GasMixture(), δp);

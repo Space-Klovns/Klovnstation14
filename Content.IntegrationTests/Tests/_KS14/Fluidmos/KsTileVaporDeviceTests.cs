@@ -128,16 +128,23 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     Atmos may run out of time between any two chunks of tiles, and goes on in a later tick.
+    ///     Atmos may run out of time between any two chunks of tiles, and goes on in a later tick. A settled cloud, of which the
+    ///         cycle only looks for some tiles to condense, counts against that time as well.
     /// </summary>
     [Test]
-    public async Task ACycleCutShortGoesOnWhereItStopped()
+    public async Task ACycleCutShortGoesOnWhereItStopped([Values] bool settled)
     {
         var room = await CreateRoom();
         await Pair.Server.WaitAssertion(() =>
         {
             Add(room, Middle, Ethanol, 5f);
-            Cycle(room, 3);
+            Cycle(room, settled ? 300 : 3);
+            if (settled)
+            {
+                RunPassAlone(room, 20, wake: false);
+                Assert.That(Awake(room), Is.Zero, "The cloud hasn't settled, so this shows nothing.");
+            }
+
             Vapor.StartCycle(room.Owner);
             Assert.That(Vapor.Continue(room.Owner, -1, 2), Is.False, "Two tiles were the whole cloud, so this shows nothing.");
             Assert.That(Vapor.IsMidCycle(room.Owner));
@@ -159,6 +166,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     [Test]
     public async Task AtmosOutOfTimeFinishesTheCycleNextTick()
     {
+        await KeepVaporFromCondensing();
         // More tiles than one chunk (AtmosphereSystem.LagCheckIterations), and fewer than two.
         const int size = 7;
         await OverrideCVar(Side.Server, CCVars.AtmosMaxProcessTime, 0f);

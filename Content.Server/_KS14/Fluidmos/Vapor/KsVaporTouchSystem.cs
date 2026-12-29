@@ -67,7 +67,7 @@ public sealed partial class KsVaporTouchSystem : EntitySystem
         return entity.Comp.GridUid is { } gridUid
             && entity.Comp.ParentUid == gridUid
             && _gridAtmosphereQuery.TryComp(gridUid, out var gridAtmosphereComponent)
-            && _atmosphereSystem.KsGetTileFluid(gridAtmosphereComponent, _transformSystem.GetGridTilePositionOrDefault((entity.Owner, entity.Comp))) == null;
+            && _atmosphereSystem.KsGetTile(gridAtmosphereComponent, _transformSystem.GetGridTilePositionOrDefault((entity.Owner, entity.Comp)))?.Air?.Fluid == null;
     }
 
     /// <summary>

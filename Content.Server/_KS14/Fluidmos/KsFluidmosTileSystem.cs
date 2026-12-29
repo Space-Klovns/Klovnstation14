@@ -7,9 +7,9 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Destructible;
 using Content.Shared.FixedPoint;
+using Content.Shared.Maps;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server._KS14.Fluidmos;
 
@@ -28,6 +28,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private TurfSystem _turfSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<SmokeComponent> _smokeQuery = default!;
 
@@ -100,16 +101,14 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Queues a reagent condensed out of a tile's air to spill onto the tile's puddle on the next update, outside atmos
-    ///         processing (<see cref="KsCondensationReaction"/>).
+    ///     Whether a spill stays on a tile, rather than falling into space: ask before taking anything out of its air.
     /// </summary>
-    public void QueueCondensate(EntityUid gridUid, Vector2i indices, ProtoId<Content.Shared.Chemistry.Reagent.ReagentPrototype> reagent, float units, float temperature)
+    public bool CanHoldPuddle(EntityUid gridUid, Vector2i indices)
     {
-        if (units <= 0f || !_gridQuery.TryComp(gridUid, out var gridComponent))
-            return;
-
-        var liquid = new Solution(reagent, FixedPoint2.New(units)) { Temperature = temperature };
-        _pendingSpills.Add(new PendingSpill(_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid));
+        return _gridQuery.TryComp(gridUid, out var gridComponent)
+            && _mapSystem.TryGetTileRef(gridUid, gridComponent, indices, out var tileRef)
+            && !tileRef.Tile.IsEmpty
+            && !_turfSystem.IsSpace(tileRef);
     }
 
     /// <summary>

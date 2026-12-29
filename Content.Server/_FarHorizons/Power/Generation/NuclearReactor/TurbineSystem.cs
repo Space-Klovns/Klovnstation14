@@ -116,7 +116,7 @@ public sealed partial class TurbineSystem : SharedTurbineSystem
         //{
         //    TransferMoles = comp.FlowRate * InletStartingPressure / (Atmospherics.R * inlet.Air.Temperature);
         //}
-        var AirContents = inlet.Air.RemoveVolume(Math.Min(comp.FlowRate * _atmosphereSystem.PumpSpeedup() * args.dt, inlet.Air.Volume));
+        var AirContents = KsTakeInlet((uid, comp), inlet.Air, outlet.Air, /* KS14: inlet.Air.RemoveVolume( -> holds back liquid the outlet has no room for */ Math.Min(comp.FlowRate * _atmosphereSystem.PumpSpeedup() * args.dt, inlet.Air.Volume));
 
         comp.LastVolumeTransfer = AirContents.Volume;
         comp.LastGen = 0;

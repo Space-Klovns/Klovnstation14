@@ -2,9 +2,12 @@ using System.Numerics;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
+using Content.Shared._KS14.Fluidmos.Vapor;
 using Content.Shared.Atmos;
+using Content.Shared.Atmos.Components;
 using Content.Shared.FixedPoint;
 using Robust.Shared.Configuration;
+using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Fluidmos.Vapor;
 
@@ -16,13 +19,16 @@ namespace Content.Server._KS14.Fluidmos.Vapor;
 /// <remarks>
 ///     <c>AtmosphereSystem.Klovn.Vapor.cs</c> calls it, once per cycle and grid, within atmos's time budget. A tile holding
 ///         vapor is woken whenever LINDA has it active or lets go of it, which every change to a tile's air makes happen,
-///         and sleeps once it is even with its neighbours and has no traces left to fade.
+///         and rests once it is even with its neighbours, has no traces left to fade and condenses nothing
+///         (<see cref="KsTileVaporCondensationSystem"/>).
 /// </remarks>
 public sealed partial class KsTileVaporSystem : EntitySystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
+    [Dependency] private KsTileVaporCondensationSystem _condensationSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private EntityQuery<GridAtmosphereComponent> _gridAtmosphereQuery = default!;
     [Dependency] private EntityQuery<KsTileVaporComponent> _vaporQuery = default!;
 
     /// <summary>
@@ -100,12 +106,48 @@ public sealed partial class KsTileVaporSystem : EntitySystem
     }
 
     /// <summary>
+    ///     Tiles outlive the component, and would never wake again if they were still marked as being in its lists.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnShutdown(Entity<KsTileVaporComponent> entity, ref ComponentShutdown args)
+    {
+        Clear(entity.Comp.Awake);
+        Clear(entity.Comp.Resting);
+        Clear(entity.Comp.Handled);
+        return;
+
+        static void Clear(List<TileAtmosphere> tiles)
+        {
+            foreach (var tile in tiles)
+            {
+                tile.KsVaporLists = KsTileVaporLists.None;
+            }
+
+            tiles.Clear();
+        }
+    }
+
+    /// <summary>
     ///     Has a tile holding vapor share it from the next cycle on.
     /// </summary>
     public void Wake(EntityUid gridUid, TileAtmosphere tile)
     {
-        if (Enabled && !TerminatingOrDeleted(gridUid))
-            EnsureComp<KsTileVaporComponent>(gridUid).Awake.Add(tile);
+        if (Enabled && (tile.KsVaporLists & KsTileVaporLists.Awake) == 0 && !TerminatingOrDeleted(gridUid))
+            Wake(EnsureComp<KsTileVaporComponent>(gridUid), tile);
+    }
+
+    private static void Wake(KsTileVaporComponent vaporComponent, TileAtmosphere tile)
+    {
+        Add(vaporComponent.Awake, tile, KsTileVaporLists.Awake);
+    }
+
+    private static void Add(List<TileAtmosphere> tiles, TileAtmosphere tile, KsTileVaporLists list)
+    {
+        if ((tile.KsVaporLists & list) != 0)
+            return;
+
+        tile.KsVaporLists |= list;
+        tiles.Add(tile);
     }
 
     /// <summary>
@@ -113,45 +155,118 @@ public sealed partial class KsTileVaporSystem : EntitySystem
     /// </summary>
     public bool IsMidCycle(EntityUid gridUid)
     {
-        return _vaporQuery.TryComp(gridUid, out var vaporComponent) && vaporComponent.Run.Count > 0;
+        return _vaporQuery.TryComp(gridUid, out var vaporComponent) && HasTilesLeft(vaporComponent);
     }
 
+    private static bool HasTilesLeft(KsTileVaporComponent vaporComponent)
+    {
+        return vaporComponent.RestingLeft > 0 || vaporComponent.AwakeNext < vaporComponent.AwakeCount;
+    }
+
+    /// <summary>
+    ///     Takes stock of the tiles for a cycle, for <see cref="Continue"/> to go through.
+    /// </summary>
     public void StartCycle(EntityUid gridUid)
     {
         if (!_vaporQuery.TryComp(gridUid, out var vaporComponent))
             return;
 
-        foreach (var tile in vaporComponent.Awake)
-        {
-            vaporComponent.Run.Enqueue(tile);
-        }
+        // Resting tiles take turns, so that each is looked at about once an interval.
+        var period = _condensationSystem.GetPeriod();
+        vaporComponent.RestingLeft = (vaporComponent.Resting.Count + period - 1) / period;
+        vaporComponent.AwakeCount = vaporComponent.Awake.Count;
+        vaporComponent.AwakeNext = 0;
+        vaporComponent.AwakeKept = 0;
     }
 
     /// <summary>
-    ///     Spreads the vapor of up to <paramref name="tiles"/> tiles.
+    ///     Spreads and condenses the vapor of up to <paramref name="tiles"/> tiles.
     /// </summary>
     /// <returns>Whether the cycle is done.</returns>
     public bool Continue(EntityUid gridUid, int cycle, int tiles)
     {
-        if (!_vaporQuery.TryComp(gridUid, out var vaporComponent))
+        if (!_vaporQuery.TryComp(gridUid, out var vaporComponent) || !_gridAtmosphereQuery.TryComp(gridUid, out var gridAtmosphereComponent))
             return true;
 
-        while (tiles-- > 0 && vaporComponent.Run.TryDequeue(out var tile))
+        // The resting first: one that woke since is dropped before it can be back to rest, and be in the list twice.
+        var period = _condensationSystem.GetPeriod();
+        while (tiles > 0 && vaporComponent.RestingLeft > 0)
         {
-            vaporComponent.Handled.Add(tile.GridIndices);
-            if (tile.Air is not { Fluid: not null, Immutable: false } air)
-            {
-                vaporComponent.Awake.Remove(tile);
-                continue;
-            }
-
-            var unsettled = Spread(vaporComponent, tile, air, cycle);
-            var fading = FadeTraces(air);
-            if (!unsettled && !fading)
-                vaporComponent.Awake.Remove(tile);
+            tiles--;
+            vaporComponent.RestingLeft--;
+            HandleResting((gridUid, vaporComponent, gridAtmosphereComponent));
         }
 
-        return vaporComponent.Run.Count == 0;
+        while (tiles-- > 0 && vaporComponent.AwakeNext < vaporComponent.AwakeCount)
+        {
+            var tile = vaporComponent.Awake[vaporComponent.AwakeNext++];
+            var condensingCycles = KsTileVaporCondensationSystem.IsDue(tile.GridIndices, cycle, period) ? period : 0;
+            Add(vaporComponent.Handled, tile, KsTileVaporLists.Handled);
+            if (HandleAwake((gridUid, vaporComponent, gridAtmosphereComponent), tile, cycle, condensingCycles))
+                vaporComponent.Awake[vaporComponent.AwakeKept++] = tile;
+            else
+                tile.KsVaporLists &= ~KsTileVaporLists.Awake;
+        }
+
+        if (HasTilesLeft(vaporComponent))
+            return false;
+
+        vaporComponent.Awake.RemoveRange(vaporComponent.AwakeKept, vaporComponent.AwakeCount - vaporComponent.AwakeKept);
+        vaporComponent.AwakeCount = vaporComponent.AwakeNext = vaporComponent.AwakeKept = 0;
+        return true;
+    }
+
+    /// <summary>
+    ///     Looks at the next resting tile, and wakes it if it has something to condense, which it does when its turn comes.
+    /// </summary>
+    private void HandleResting(Entity<KsTileVaporComponent, GridAtmosphereComponent> grid)
+    {
+        var resting = grid.Comp1.Resting;
+        if (grid.Comp1.RestingNext >= resting.Count)
+            grid.Comp1.RestingNext = 0;
+
+        if (resting.Count == 0)
+            return;
+
+        var tile = resting[grid.Comp1.RestingNext];
+        // Atmos may have given its position another tile.
+        if ((tile.KsVaporLists & KsTileVaporLists.Awake) == 0 && _atmosphereSystem.KsGetVaporTile(grid.Comp2, tile.GridIndices) == tile)
+        {
+            if (!_condensationSystem.MayCondense(grid.Owner, tile.GridIndices, tile.Air!))
+            {
+                grid.Comp1.RestingNext++;
+                return;
+            }
+
+            Add(grid.Comp1.Handled, tile, KsTileVaporLists.Handled);
+            Wake(grid.Comp1, tile);
+        }
+
+        tile.KsVaporLists &= ~KsTileVaporLists.Resting;
+        resting.RemoveSwap(grid.Comp1.RestingNext);
+    }
+
+    /// <param name="condensingCycles">Cycles to condense for, or 0 if it isn't the tile's turn.</param>
+    /// <returns>Whether the tile stays awake.</returns>
+    private bool HandleAwake(Entity<KsTileVaporComponent, GridAtmosphereComponent> grid, TileAtmosphere tile, int cycle, int condensingCycles)
+    {
+        if (tile.Air is not { Fluid: not null, Immutable: false } air)
+            return false;
+
+        // Atmos may have given its position another tile. Once a turn is often enough to find out.
+        if (condensingCycles > 0 && _atmosphereSystem.KsGetTile(grid.Comp2, tile.GridIndices) != tile)
+            return false;
+
+        var unsettled = Spread(grid.Comp1, tile, air, cycle);
+        // It stays awake until its turn has shown that it has nothing to condense.
+        var condensing = condensingCycles == 0 || _condensationSystem.TryQueue(grid.Owner, tile.GridIndices, air, condensingCycles);
+        if (FadeTraces(air) || unsettled || condensing)
+            return true;
+
+        if (air.Fluid != null)
+            Add(grid.Comp1.Resting, tile, KsTileVaporLists.Resting);
+
+        return false;
     }
 
     /// <summary>
@@ -190,7 +305,7 @@ public sealed partial class KsTileVaporSystem : EntitySystem
 
             unsettled = true;
             if (!otherAir.Immutable)
-                vaporComponent.Awake.Add(other);
+                Wake(vaporComponent, other);
         }
 
         return unsettled;

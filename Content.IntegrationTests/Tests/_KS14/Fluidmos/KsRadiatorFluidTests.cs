@@ -206,6 +206,41 @@ public sealed class KsRadiatorFluidTests : GameTest
     }
 
     /// <summary>
+    ///     Gas has only the room the liquid leaves it, so a net nearly full of liquid takes and gives little of it: flowing as if
+    ///         the net were empty would overshoot, and send the gas back and forth.
+    /// </summary>
+    [Test]
+    public async Task RadiatorNeverOvershootsWithANearlyFullNet([Values] bool fullInlet)
+    {
+        var server = Pair.Server;
+        var radiator = await SpawnRadiator();
+
+        await server.WaitAssertion(() =>
+        {
+            const float freeShare = 0.03f;
+            var full = fullInlet ? radiator.Inlet : radiator.Outlet;
+            Fill(radiator.Inlet, Gas.Nitrogen, 3f * Atmospherics.OneAtmosphere * (fullInlet ? freeShare : 1f), Atmospherics.T20C);
+            Fill(radiator.Outlet, Gas.Nitrogen, Atmospherics.OneAtmosphere * (fullInlet ? 1f : freeShare), Atmospherics.T20C);
+            full.Fluid = new KsFluidMixture();
+            full.Fluid.AddLiquid(new KsFluidReagentKey(WaterReagent, null), (1f - freeShare) * full.Volume / KsFluidmos.LitersPerUnit);
+            Assert.That(radiator.Inlet.Pressure, Is.GreaterThan(2f * radiator.Outlet.Pressure), "precondition: the inlet is at the higher pressure");
+            var before = radiator.Outlet.GetMoles(Gas.Nitrogen);
+            // Worked out beforehand: the liquid swept along changes the room on both sides.
+            var evening = (radiator.Inlet.Pressure - radiator.Outlet.Pressure)
+                / (Atmospherics.R * Atmospherics.T20C * (1f / radiator.Inlet.FreeVolume + 1f / radiator.Outlet.FreeVolume));
+
+            Update(server.EntMan, radiator.Uid);
+
+            var moved = radiator.Outlet.GetMoles(Gas.Nitrogen) - before;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(moved, Is.GreaterThan(0f), "No gas flowed, so this proves nothing.");
+                Assert.That(moved, Is.LessThanOrEqualTo(1.01f * evening), "More gas flowed than evens out the pressures, as if the liquid took up no room.");
+            }
+        });
+    }
+
+    /// <summary>
     ///     A flow worked out from pressures moves the same moles whether gas or unlinked vapor makes the pressure.
     /// </summary>
     [Test]
