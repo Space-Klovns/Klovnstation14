@@ -25,7 +25,7 @@ namespace Content.Shared._KS14.Fluidmos;
 public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
 {
     [DataField(customTypeSerializer: typeof(KsFluidReagentsSerializer))]
-    public KsFluidReagentTable Reagents { get; private set; } = new();
+    public KsFluidReagentTable Reagents { get; private set; }
 
     /// <summary>
     ///     Unscaled J/K of everything in the mixture, valid while <see cref="_heatCapacityVersion"/> matches the table.
@@ -73,13 +73,17 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     [ViewVariables]
     public TimeSpan? LastPhaseTime;
 
-    public KsFluidMixture()
+    public KsFluidMixture() : this(new KsFluidReagentTable())
     {
     }
 
-    public KsFluidMixture(int capacity)
+    public KsFluidMixture(int capacity) : this(new KsFluidReagentTable(capacity))
     {
-        Reagents = new KsFluidReagentTable(capacity);
+    }
+
+    private KsFluidMixture(KsFluidReagentTable reagents)
+    {
+        Reagents = reagents;
     }
 
     /// <summary>
@@ -233,7 +237,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// <param name="includeLiquid">False takes vapor only, as a gas-only draw does.</param>
     public KsFluidMixture RemoveRatio(float ratio, bool includeLiquid = true)
     {
-        return new KsFluidMixture { Reagents = Reagents.Split(ratio, includeLiquid: includeLiquid, includeVapor: true) };
+        return new KsFluidMixture(Reagents.Split(ratio, includeLiquid: includeLiquid, includeVapor: true));
     }
 
     /// <summary>
@@ -249,7 +253,7 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     /// </summary>
     public KsFluidMixture RemoveLiquidRatio(float ratio)
     {
-        return new KsFluidMixture { Reagents = Reagents.Split(ratio, includeLiquid: true, includeVapor: false) };
+        return new KsFluidMixture(Reagents.Split(ratio, includeLiquid: true, includeVapor: false));
     }
 
     /// <summary>

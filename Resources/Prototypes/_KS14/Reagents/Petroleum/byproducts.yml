@@ -15,7 +15,7 @@
     latentHeat: 250
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
   metabolisms:
     Bloodstream:
       effects:

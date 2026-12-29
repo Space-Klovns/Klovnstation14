@@ -319,6 +319,7 @@ public sealed partial class NuclearReactorSystem : SharedNuclearReactorSystem
             CatastrophicOverload(ent);
         }
 
+        KsReturnWhatDoesNotFit(inlet.Air, outlet.Air, AirContents); // KS14: added, liquid must not pack the outlet solid
         _atmosphereSystem.Merge(outlet.Air, AirContents);
 
         UpdateVisuals(ent);

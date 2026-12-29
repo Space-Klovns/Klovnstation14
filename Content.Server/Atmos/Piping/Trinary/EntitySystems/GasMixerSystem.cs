@@ -73,9 +73,9 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
             }
             // KS14 end
 
-            // KS14 start: the pressure is made by gas and vapor alone, so those are what is counted
-            var ksInletOneMoles = inletOne.Air.KsGasAndVaporMoles;
-            var ksInletTwoMoles = inletTwo.Air.KsGasAndVaporMoles;
+            // KS14 start: the pressure is made by gas and vapor alone, so those are what is counted, or liquid if there is no other
+            var ksInletOneMoles = inletOne.Air.KsDrawableMoles;
+            var ksInletTwoMoles = inletTwo.Air.KsDrawableMoles;
             // KS14 end
 
             var generalTransfer = (mixer.TargetPressure - outputStartingPressure) * outlet.Air.FreeVolume /* KS14: Volume -> FreeVolume, liquid leaves the gas less room */ / Atmospherics.R;
@@ -118,6 +118,12 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
                     transferMolesTwo *= ratio;
                 }
             }
+
+            // KS14 start: the liquid coming along must not overfill the outlet
+            var ksFit = _atmosphereSystem.KsMixShareThatFits(inletOne.Air, transferMolesOne, inletTwo.Air, transferMolesTwo, outlet.Air, mixer.TargetPressure);
+            transferMolesOne *= ksFit;
+            transferMolesTwo *= ksFit;
+            // KS14 end
 
             // Actually transfer the gas now.
             var transferred = false;

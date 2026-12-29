@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using Content.Shared._KS14.Atmos;
 using Content.Shared._KS14.Fluidmos.Mixing;
@@ -14,7 +15,10 @@ namespace Content.Shared._KS14.Fluidmos;
 /// </summary>
 public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
 {
-    private Dictionary<ProtoId<ReagentPrototype>, KsFluidReagentProperties> _properties = new();
+    /// <summary>
+    ///     By id. Frozen and by string, as it is read many times for every tile and pipe holding fluid.
+    /// </summary>
+    private FrozenDictionary<string, KsFluidReagentProperties> _properties = FrozenDictionary<string, KsFluidReagentProperties>.Empty;
 
     /// <summary>
     ///     The reagent linked to each gas, indexed by gas, or null.
@@ -45,7 +49,7 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
 
     public bool TryGetProperties(ProtoId<ReagentPrototype> reagent, [NotNullWhen(true)] out KsFluidReagentProperties? properties)
     {
-        return _properties.TryGetValue(reagent, out properties);
+        return _properties.TryGetValue(reagent.Id, out properties);
     }
 
     /// <summary>
@@ -101,7 +105,7 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
 
     private void Rebuild()
     {
-        var properties = new Dictionary<ProtoId<ReagentPrototype>, KsFluidReagentProperties>();
+        var properties = new Dictionary<string, KsFluidReagentProperties>();
         var byGas = new KsFluidReagentProperties?[Atmospherics.TotalNumberOfGases];
         var familyIndices = RebuildMixing();
 
@@ -122,7 +126,7 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
             byGas[entry.GasIndex] = entry;
         }
 
-        _properties = properties;
+        _properties = properties.ToFrozenDictionary();
         ByGas = byGas;
         Version++;
     }
@@ -177,6 +181,7 @@ public sealed partial class KsFluidmosPropertiesSystem : EntitySystem
             HasInteractions = mixingFamily >= 0 || _pairedReagents.Contains(reagentPrototype.ID),
             InNamedPair = _pairedReagents.Contains(reagentPrototype.ID),
             SupercriticalAffinity = MathF.Max(data?.SupercriticalAffinity ?? 1f, 0f),
+            VaporTouchRate = Math.Clamp(data?.VaporTouchRate ?? 0f, 0f, 1f),
             ExplosivePower = reagentPrototype.KsExplosivePower,
             CookOffTemperature = reagentPrototype.KsCookOffTemperature,
         };

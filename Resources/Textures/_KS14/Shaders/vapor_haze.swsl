@@ -1,0 +1,31 @@
+// Vapor haze with denser and thinner patches in it. MODULATE is the haze as it would be without: its color, and its thickness
+//      times maximumOpacity. TEXTURE is noise that repeats, with a layer each in red and green.
+//
+// UV is the place on the grid, in tiles, so the patches turn and move with it and know nothing of cells or chunks.
+uniform highp float unevenness;      // 0 for none
+uniform highp float maximumOpacity;
+uniform highp float shading;         // how much of it goes for the shade
+uniform highp float drift;           // 0 to 1, over and over; the noise is moved by whole repeats in that time
+uniform highp float wideTiles;       // tiles until each layer repeats. Their sizes don't fit into each other, so no
+uniform highp float narrowTiles;     //      repeat is seen
+uniform highp float thinnest;        // thickness from which there are patches, and at which they are at their strongest
+uniform highp float thickest;
+
+void fragment()
+{
+    // The narrow one is turned as well, and they drift apart. The noise is data, not a color: no zTexture.
+    highp vec2 turned = vec2(0.8 * UV.x - 0.6 * UV.y, 0.6 * UV.x + 0.8 * UV.y);
+    highp float wide = texture2D(TEXTURE, UV / wideTiles + vec2(drift, -drift)).r;
+    highp float narrow = texture2D(TEXTURE, turned / narrowTiles + vec2(-drift, -2.0 * drift)).g;
+
+    // From -1 to 1 and 0 on average.
+    highp float patches = 1.3 * wide + 0.7 * narrow - 1.0;
+
+    highp float thickness = MODULATE.a / max(maximumOpacity, 0.001);
+    highp float strength = unevenness * smoothstep(thinnest, thickest, thickness);
+
+    // As much is added as taken away, so on average haze hides as much as it would without. That leaves less and less to add
+    //      as it nears the thickest there is, so its shade varies too.
+    highp float room = max(1.0 / max(thickness, 0.001) - 1.0, 0.0);
+    COLOR = vec4(vec3(1.0 + shading * strength * patches), 1.0 + min(strength, room) * patches);
+}

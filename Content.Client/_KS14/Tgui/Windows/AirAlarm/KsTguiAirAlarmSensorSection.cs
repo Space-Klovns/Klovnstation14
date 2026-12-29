@@ -41,6 +41,7 @@ public sealed partial class KsTguiAirAlarmSensorSection : BoxContainer
     private readonly KsTguiLabeledListItem _pressureItem;
     private readonly KsTguiLabeledListItem _temperatureItem;
     private readonly Dictionary<Gas, KsTguiLabeledListItem> _gasItems = new();
+    private readonly KsTguiLabeledListItem _fumesItem;
     private readonly List<ThresholdRow> _rows = new();
 
     private readonly KsTguiButton _copyButton;
@@ -82,6 +83,8 @@ public sealed partial class KsTguiAirAlarmSensorSection : BoxContainer
             var gasName = _prototypeManager.Index(gasProtoId).Name;
             _gasItems.Add(gas, _readings.AddItem(Loc.GetString(gasName)));
         }
+
+        _fumesItem = _readings.AddItem(Loc.GetString("ks-air-alarm-fumes"));
 
         _section.AddChild(_readings);
 
@@ -138,6 +141,8 @@ public sealed partial class KsTguiAirAlarmSensorSection : BoxContainer
             if (data.GasThresholds.TryGetValue(gas, out var gasThreshold))
                 item.TextColor = ColorForThreshold(fraction, gasThreshold);
         }
+
+        _fumesItem.Text = Loc.GetString("ks-tgui-airalarm-sensor-gas", ("amount", $"{data.KsVaporMoles:0.####}"), ("percentage", $"{100f * data.KsVaporFraction:0.##}"));
 
         foreach (var row in _rows)
         {

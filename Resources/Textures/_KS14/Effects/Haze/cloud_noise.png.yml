@@ -1,0 +1,4 @@
+srgb: false # noise, not colors
+sample:
+  filter: true
+  wrap: repeat

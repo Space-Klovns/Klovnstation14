@@ -41,6 +41,13 @@ public static class KsFluidmos
     public const float MaxHydraulicPressure = 10f * Atmospherics.MaxOutputPressure;
 
     /// <summary>
+    ///     The least kPa of a mixture with any liquid in it, whatever gas it holds. A pipe of nothing but liquid is close to a
+    ///         vacuum, but upstream's pumps take 0.01 kPa and less for an empty pipe, and would never draw it. Flat rather than
+    ///         scaled by how full the pipe is, so that the last drops are drawn too, and two nets of liquid are level.
+    /// </summary>
+    public const float MinLiquidPressure = 0.02f;
+
+    /// <summary>
     ///     How many moles a unit of liquid counts as in a transfer: tunes how fast liquid flows with the gas.
     /// </summary>
     public const float LiquidPseudoMolesPerUnit = 0.1f;
@@ -130,11 +137,6 @@ public static class KsFluidmos
     public const float PuddleDrainRate = 5f;
 
     /// <summary>
-    ///     Units of unlinked vapor a device buffers before releasing them as smoke.
-    /// </summary>
-    public const float SmokeThresholdUnits = 0.5f;
-
-    /// <summary>
     ///     Boiling points at or above this are "never boils" sentinels (UnstableMutagen), not temperatures.
     /// </summary>
     public const float NonVolatileBoilingPoint = 1e6f;
@@ -145,7 +147,7 @@ public static class KsFluidmos
     public const float MinActivePressure = 0.01f;
 
     /// <summary>
-    ///     Fraction past saturation linked vapor on a tile must reach before it condenses, so a puddle and its tile do
+    ///     Fraction past saturation vapor on a tile, linked or not, must reach before it condenses, so a puddle and its tile do
     ///         not oscillate.
     /// </summary>
     public const float SupersaturationMargin = 0.05f;

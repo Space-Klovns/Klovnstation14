@@ -9,10 +9,17 @@ namespace Content.Server._KS14.NPC.Internals;
 public sealed partial class NpcInternalsUserComponent : Component
 {
     /// <summary>
-    ///     How long internals stay on after the last bad breath, or the last smoke carrying something.
+    ///     How long internals stay on after the last bad breath, or the last fumes or smoke carrying something.
     /// </summary>
     [DataField]
     public TimeSpan HoldTime = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    ///     Units of reagent vapor in the air it breathes that put its internals on. Less, as a cloud leaves behind for long,
+    ///         isn't worth a tank.
+    /// </summary>
+    [DataField]
+    public float FumesUnits = 0.25f;
 
     /// <summary>
     ///     Until when internals stay on, whatever the air is like.

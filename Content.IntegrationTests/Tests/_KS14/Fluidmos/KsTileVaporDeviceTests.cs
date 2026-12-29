@@ -37,7 +37,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     public override PoolSettings PoolSettings => new() { Connected = true };
 
     [Test]
-    public async Task APassiveVentLeavesTheRoomItsVapor()
+    public async Task APassiveVentSharesTheRoomsVaporWithItsPipe()
     {
         var server = Pair.Server;
         var room = await CreateRoom();
@@ -56,15 +56,20 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(Moles(Air(room, Middle), Ethanol), Is.EqualTo(5f).Within(Rounding),
-                    "A passive vent takes the room's own vapor: GasPassiveVentSystem.cs OnPassiveVentUpdated lost its call to KsRemoveAllGas.");
+                Assert.That(Moles(PipeAir(), Ethanol), Is.GreaterThan(0f), "A passive vent drew none of the room's vapor into its pipe.");
+                Assert.That(Moles(Air(room, Middle), Ethanol) + Moles(PipeAir(), Ethanol), Is.EqualTo(5f).Within(Rounding), "A passive vent made or lost vapor.");
                 Assert.That(Energy(room) + PipeEnergy(), Is.EqualTo(before).Within(0.01).Percent, "The vent made or lost heat.");
             }
 
             double PipeEnergy()
             {
+                return Atmosphere.GetThermalEnergy(PipeAir());
+            }
+
+            GasMixture PipeAir()
+            {
                 Assert.That(server.System<NodeContainerSystem>().TryGetNode(ventUid, "pipe", out PipeNode? pipe));
-                return Atmosphere.GetThermalEnergy(pipe!.Air);
+                return pipe!.Air;
             }
         });
     }
@@ -123,16 +128,23 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     Atmos may run out of time between any two chunks of tiles, and goes on in a later tick.
+    ///     Atmos may run out of time between any two chunks of tiles, and goes on in a later tick. A settled cloud, of which the
+    ///         cycle only looks for some tiles to condense, counts against that time as well.
     /// </summary>
     [Test]
-    public async Task ACycleCutShortGoesOnWhereItStopped()
+    public async Task ACycleCutShortGoesOnWhereItStopped([Values] bool settled)
     {
         var room = await CreateRoom();
         await Pair.Server.WaitAssertion(() =>
         {
             Add(room, Middle, Ethanol, 5f);
-            Cycle(room, 3);
+            Cycle(room, settled ? 300 : 3);
+            if (settled)
+            {
+                RunPassAlone(room, 20, wake: false);
+                Assert.That(Awake(room), Is.Zero, "The cloud hasn't settled, so this shows nothing.");
+            }
+
             Vapor.StartCycle(room.Owner);
             Assert.That(Vapor.Continue(room.Owner, -1, 2), Is.False, "Two tiles were the whole cloud, so this shows nothing.");
             Assert.That(Vapor.IsMidCycle(room.Owner));
@@ -154,6 +166,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     [Test]
     public async Task AtmosOutOfTimeFinishesTheCycleNextTick()
     {
+        await KeepVaporFromCondensing();
         // More tiles than one chunk (AtmosphereSystem.LagCheckIterations), and fewer than two.
         const int size = 7;
         await OverrideCVar(Side.Server, CCVars.AtmosMaxProcessTime, 0f);

@@ -24,6 +24,40 @@ public sealed partial class KsFluidMixture
     }
 
     /// <summary>
+    ///     Adds a solution's reagents as unlinked vapor, undoing <see cref="TakeVaporAsSolution"/>. The caller merges the
+    ///         temperature.
+    /// </summary>
+    public void AddSolutionAsVapor(Solution solution, KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        foreach (var (reagent, quantity) in solution.Contents)
+        {
+            var key = KsFluidReagentKey.From(reagent);
+            Reagents.TryGetAmount(key, out var amount);
+            amount.Vapor += (float)quantity * propertiesSystem.GetMolesPerUnit(key.Prototype);
+            Reagents.SetWithoutRecount(key, amount);
+        }
+
+        if (solution.Contents.Count > 0)
+            Reagents.Recount();
+    }
+
+    /// <summary>
+    ///     Units the unlinked vapor came from.
+    /// </summary>
+    public float GetVaporUnits(KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var units = 0f;
+        for (var i = 0; i < Reagents.Count; i++)
+        {
+            var vapor = Reagents.GetAmount(i).Vapor;
+            if (vapor > 0f)
+                units += vapor / propertiesSystem.GetMolesPerUnit(Reagents.GetKey(i).Prototype);
+        }
+
+        return units;
+    }
+
+    /// <summary>
     ///     Takes up to <paramref name="units"/> of liquid, spread across the reagents in proportion, as a solution. What
     ///         <see cref="FixedPoint2"/> truncates stays in the mixture. The caller sets the temperature.
     /// </summary>

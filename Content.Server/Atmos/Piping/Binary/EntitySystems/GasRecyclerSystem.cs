@@ -78,7 +78,8 @@ namespace Content.Server.Atmos.Piping.Binary.EntitySystems
             // The gas recycler is a passive device, so it permits gas flow even if nothing is being reacted.
             comp.Reacting = inlet.Air.Temperature >= comp.MinTemp && inlet.Air.Pressure >= comp.MinPressure;
             var ksInletPressure = inlet.Air.Pressure; // KS14
-            var removed = inlet.Air.RemoveVolume(PassiveTransferVol(inlet.Air, outlet.Air));
+            var ksVolume = MathF.Min(PassiveTransferVol(inlet.Air, outlet.Air), inlet.Air.Volume); // KS14
+            var removed = inlet.Air.RemoveVolume(ksVolume /* KS14: hoisted */ * _atmosphereSystem.KsSweepThatFits(inlet.Air, outlet.Air, ksVolume / inlet.Air.Volume, lowestDifference: 0f) /* KS14: added, liquid only goes as far as the pressures drive it */);
             _ksTransferThermoSystem.Apply(removed, ksInletPressure, outlet.Air.Pressure, doesWork: false); // KS14
             if (comp.Reacting)
             {

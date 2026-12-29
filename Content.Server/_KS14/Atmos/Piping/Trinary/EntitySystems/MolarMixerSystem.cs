@@ -58,9 +58,10 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
             if (outlet.Air.Pressure >= Atmospherics.MaxOutputPressure)
                 return false;
 
-            // The flow and the ratio are of gas and vapor. Liquid is swept along with whatever share of them is taken.
-            var inletOneMoles = inletOne.Air.KsGasAndVaporMoles;
-            var inletTwoMoles = inletTwo.Air.KsGasAndVaporMoles;
+            // The flow and the ratio are of gas and vapor, with liquid swept along in whatever share of them is taken, or of the
+            //     liquid from an inlet with nothing else.
+            var inletOneMoles = inletOne.Air.KsDrawableMoles;
+            var inletTwoMoles = inletTwo.Air.KsDrawableMoles;
             var transferMolesOne = mixer.TargetMolarFlow * mixer.InletOneConcentration;
             var transferMolesTwo = mixer.TargetMolarFlow - transferMolesOne;
 
@@ -82,6 +83,11 @@ namespace Content.Server._KS14.Atmos.Piping.Trinary.EntitySystems
                 transferMolesOne *= supplied;
                 transferMolesTwo *= supplied;
             }
+
+            // The gas may overshoot, but liquid coming along would pack the outlet solid.
+            var fit = _atmosphereSystem.KsMixShareThatFits(inletOne.Air, transferMolesOne, inletTwo.Air, transferMolesTwo, outlet.Air, Atmospherics.MaxOutputPressure);
+            transferMolesOne *= fit;
+            transferMolesTwo *= fit;
 
             var transferredOne = TryTransfer(uid, inletOne.Air, outlet.Air, transferMolesOne);
             var transferredTwo = TryTransfer(uid, inletTwo.Air, outlet.Air, transferMolesTwo);

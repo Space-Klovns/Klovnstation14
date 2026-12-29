@@ -3,7 +3,7 @@ using Content.Shared.Atmos;
 namespace Content.Shared._KS14.Fluidmos;
 
 /// <content>
-///     Vapor spreading between two tiles' tables.
+///     Vapor spreading between two tiles' tables, and its traces fading.
 /// </content>
 public sealed partial class KsFluidReagentTable
 {
@@ -35,11 +35,43 @@ public sealed partial class KsFluidReagentTable
 
         if (pass.Moved)
         {
-            first?.Recount();
-            second?.Recount();
+            first?.RecountVapor();
+            second?.RecountVapor();
         }
 
         return pass.Result;
+    }
+
+    /// <summary>
+    ///     Takes <paramref name="fadedUnits"/> off every reagent whose vapor is worth less than <paramref name="traceUnits"/>.
+    /// </summary>
+    /// <returns>Whether any such trace is left.</returns>
+    public bool FadeVaporTraces(float traceUnits, float fadedUnits, KsFluidmosPropertiesSystem propertiesSystem)
+    {
+        var faded = false;
+        var left = false;
+        // Backwards, as dropping one moves the last into its place.
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            // An unlinked reagent is a mole or less to the unit, so more moles than that are no trace, without looking it up.
+            if (_vapor[i] <= 0f || _vapor[i] >= traceUnits)
+                continue;
+
+            var molesPerUnit = propertiesSystem.GetMolesPerUnit(_keys[i].Prototype);
+            if (_vapor[i] >= traceUnits * molesPerUnit)
+                continue;
+
+            faded = true;
+            var amount = GetAmount(i);
+            amount.Vapor -= fadedUnits * molesPerUnit;
+            left |= amount.Vapor >= KsFluidmos.MinVaporMoles;
+            SetWithoutRecount(_keys[i], amount);
+        }
+
+        if (faded)
+            RecountVapor();
+
+        return left;
     }
 
     private struct SharePass(float divisor, float minimumMoles, float settledRatio, KsFluidmosPropertiesSystem? propertiesSystem)

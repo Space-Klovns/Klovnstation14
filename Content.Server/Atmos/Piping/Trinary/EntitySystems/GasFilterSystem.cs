@@ -110,7 +110,7 @@ namespace Content.Server.Atmos.Piping.Trinary.EntitySystems
 
             // Fraction of `removed` that can be sent to outlet without exceeding max pressure.
             var limitRatioOutlet =
-                AtmosphereSystem.FractionToMaxPressure(removed, outletNode.Air, Atmospherics.MaxOutputPressure);
+                _atmosphereSystem/* KS14: AtmosphereSystem -> _atmosphereSystem, no longer static */.FractionToMaxPressure(removed, outletNode.Air, Atmospherics.MaxOutputPressure);
 
             // This might end up negative, but such cases are handled correctly by the `RemoveRatio` method
             var passthrough = removed.RemoveRatio(limitRatioOutlet);
