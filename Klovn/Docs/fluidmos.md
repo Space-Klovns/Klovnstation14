@@ -286,6 +286,22 @@ the RPD and the pipe layer.
   inlet it passes vapor, so an empty loop still starts. "Hold outlet pressure" opens and closes it to keep the outlet
   at a set pressure. Since the outlet pressure sets the boiling point, that sets the evaporator's temperature.
 
+### Drawing reagents off by hand
+
+> Examine a portable scrubber to see how much can be drawn off it, and use a beaker on it to take some.
+
+`KsReagentTapComponent` (`KsReagentTapSystem`, same folder) does this for any device with air inside, which its own
+system hands over through `KsGetTappedMixtureEvent`. Only the portable scrubber has it, through
+`Partials/portables.yml`.
+
+- It draws liquid with its reagent data, unlinked vapor, and linked gas turned back into its reagent, in proportion.
+  `liquid` and `vapor` switch either off. Ice stays, and so does gas that is no reagent's vapor.
+- It acts on `AfterInteractUsingEvent`, so whatever else an item does to the device comes first. It takes only
+  containers with a transfer amount, and asks both sides with `SolutionTransferAttemptEvent`, so a sealed one refuses.
+- **Condensing in the beaker gives off its latent heat, and none is lost**: the drawn solution and the tile's air warm by
+  the same number of degrees. In a room that is a degree or two; in vacuum the solution keeps all of it and comes out
+  hot. What is left in the device keeps its temperature.
+
 ## Out of the pipe: the device–tile interface
 
 > Whatever leaves a pipe for the room keeps its phase.
@@ -759,6 +775,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
+| `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
 | `KsFluidmosCycleTests` | Whole refrigeration loops: ammonia, N2O in space, a Linde nitrogen liquefier, the loop's energy balance |
 | `KsCanisterFillTests`, `Atmos/KsRpdPipeLayerTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |
