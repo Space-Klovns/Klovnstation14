@@ -1,11 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Robust.Shared.Collections;
-using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
-using Robust.Shared.Physics.Dynamics.Joints;
 using Robust.Shared.Physics.Systems;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -19,66 +17,17 @@ namespace Content.Shared._KS14.Chain;
 
 /// <summary>
 ///     If you want to break a chain, remove <see cref="ChainLinkComponent"/>
-///         from one of the links or delete it.
+///         from one of the links or delete it. The joints holding a chain together are <see cref="KsChainJointSystem"/>'s.
 /// </summary>
 public sealed partial class ChainSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
+    [Dependency] private KsChainJointSystem _chainJointSystem = default!;
     [Dependency] private SharedJointSystem _jointSystem = default!;
-    [Dependency] private SharedContainerSystem _containerSystem = default!;
 
     [Dependency] private EntityQuery<ChainLinkComponent> _linkQuery = default!;
     [Dependency] private EntityQuery<ChainEdgeComponent> _edgeQuery = default!;
-    [Dependency] private EntityQuery<JointComponent> _jointQuery = default!;
-
-    private const string StretchJointSuffix = "chainstretch";
-
-    /// <summary>
-    ///     Link joints to make a tick from now, by <see cref="SpawnChainInbetween"/>: those from a link that was already there
-    ///         to one just spawned. Made in the same tick, the client gets the joint before the new link has a place in the
-    ///         world, skips it on the old link, and logs "the joint already existed" once the new one starts up with it.
-    /// </summary>
-    private readonly List<PendingLinkJoint> _pendingLinkJoints = new();
-
-    private readonly record struct PendingLinkJoint(EntityUid FirstUid, EntityUid SecondUid, Vector2 Offset, string Id, GameTick After);
-
-    public override void Update(float frameTime)
-    {
-        base.Update(frameTime);
-
-        if (_pendingLinkJoints.Count == 0)
-            return;
-
-        var tick = _gameTiming.CurTick;
-
-        for (var i = _pendingLinkJoints.Count - 1; i >= 0; i--)
-        {
-            var pending = _pendingLinkJoints[i];
-            if (tick <= pending.After)
-                continue;
-
-            _pendingLinkJoints.RemoveAt(i);
-
-            // Still linked as it was: not broken, or deleted, in the meantime.
-            if (TerminatingOrDeleted(pending.FirstUid) ||
-                TerminatingOrDeleted(pending.SecondUid) ||
-                !TryGetLiveLink(pending.FirstUid, out var firstComponent) ||
-                firstComponent.NextLinkUid != pending.SecondUid ||
-                firstComponent.NextLinkJointId != pending.Id)
-                continue;
-
-            ConnectTwoLink(pending.FirstUid, pending.SecondUid, pending.Offset, id: pending.Id);
-
-            // The stretch joint goes by the link joints, and could not be made without this one.
-            RefreshStretch(pending.FirstUid);
-        }
-    }
-
-    /// <summary>
-    ///     Most links walked looking for a segment's ends, against a chain that somehow loops.
-    /// </summary>
-    private const int MaxStretchWalk = 1000;
 
     /// <returns><see cref="ChainEdgeComponent.LinkUids"/>, but without any edges.</returns>
     public ValueList<EntityUid> GetLinksWithoutEdges(Entity<ChainEdgeComponent?> firstEdgeEntity)
@@ -192,13 +141,8 @@ public sealed partial class ChainSystem : EntitySystem
     private void OnJointRemoved(Entity<ChainLinkComponent> ourEntity, ref JointRemovedEvent args)
     {
         // A stretch joint going says nothing about the chain: it is taken off and put back as the chain changes
-        if (args.Joint.ID.EndsWith(StretchJointSuffix))
-        {
-            if (ourEntity.Comp.StretchJointId == args.Joint.ID)
-                ourEntity.Comp.StretchJointId = null;
-
+        if (_chainJointSystem.ForgetStretch(ourEntity, args.Joint))
             return;
-        }
 
         // This actually handles edges being broken
 
@@ -232,21 +176,10 @@ public sealed partial class ChainSystem : EntitySystem
             // Update chain edges
             BreakEdges(ourEntity);
 
-            RefreshStretch(ourEntity.Owner);
-            RefreshStretch(args.OtherEntity);
+            _chainJointSystem.RefreshStretch(ourEntity.Owner);
+            _chainJointSystem.RefreshStretch(args.OtherEntity);
         }
     }
-
-    // Containers relay a contained body's joints to the container's owner, so a stretch joint between two ends in the
-    //      same container (both held by one person) would join that owner to itself, which crashes the physics solver.
-    //      Stretch joints therefore only exist while neither end is contained.
-    [SubscribeLocalEvent]
-    private void OnLinkInserted(Entity<ChainLinkComponent> entity, ref EntGotInsertedIntoContainerMessage args)
-        => RefreshStretch(entity.Owner);
-
-    [SubscribeLocalEvent]
-    private void OnLinkRemoved(Entity<ChainLinkComponent> entity, ref EntGotRemovedFromContainerMessage args)
-        => RefreshStretch(entity.Owner);
 
     private void BreakChainFrom(Entity<ChainLinkComponent> entity, bool removeJoints = false)
     {
@@ -269,13 +202,13 @@ public sealed partial class ChainSystem : EntitySystem
         BreakEdges(entity);
 
         // This link is out of the chain now, so its stretch joint, if it was an end, goes too
-        RemoveStretch(entity);
+        _chainJointSystem.RemoveStretch(entity);
 
         if (previousUid is { })
-            RefreshStretch(previousUid.Value);
+            _chainJointSystem.RefreshStretch(previousUid.Value);
 
         if (nextUid is { })
-            RefreshStretch(nextUid.Value);
+            _chainJointSystem.RefreshStretch(nextUid.Value);
     }
 
     /// <summary>
@@ -353,110 +286,6 @@ public sealed partial class ChainSystem : EntitySystem
     private void OnAdjacentLinkBroken(EntityUid uid, ref ChainSegmentedEvent ev) => RaiseLocalEvent(uid, ref ev);
 
     /// <summary>
-    ///     Adds a joint between two entities.
-    ///         Returns the joint created.
-    ///
-    ///     Meant for individual chain links.
-    /// </summary>
-    private DistanceJoint ConnectTwoLink(EntityUid firstUid, EntityUid secondUid, Vector2 offset, string? id = null)
-    {
-        var joint = _jointSystem.CreateDistanceJoint(firstUid, secondUid, anchorA: offset, anchorB: -offset, id: id ?? GetLinkJointId(firstUid));
-
-        joint.CollideConnected = false;
-        joint.MinLength = offset.Y * 0.95f;
-        joint.Length = joint.MinLength;
-        joint.MaxLength = offset.Y;
-
-        return joint;
-    }
-
-    private string GetLinkJointId(EntityUid firstUid)
-    {
-        return _gameTiming.CurTick.ToString() + firstUid.ToString() + "chain";
-    }
-
-    /// <summary>
-    ///     Puts the stretch joint of the segment <paramref name="linkUid"/> is in where it should be: between the
-    ///         segment's two ends if it has at least three links and neither end is in a container, and nowhere otherwise.
-    ///         Takes any stretch joint the ends had off first, since a break changes which links are the ends.
-    /// </summary>
-    /// <remarks>
-    ///     A stretch joint keeps a long chain from stretching apart link by link, which is jank: each link joint only
-    ///         holds its own two links together.
-    /// </remarks>
-    private void RefreshStretch(EntityUid linkUid)
-    {
-        // Joints are networked: the server's are the only ones
-        if (_netManager.IsClient ||
-            !TryGetLiveLink(linkUid, out var linkComponent))
-            return;
-
-        var start = (Uid: linkUid, Comp: linkComponent);
-        var end = start;
-        var count = 1;
-
-        while (start.Comp.PreviousLinkUid is { } previousUid && TryGetLiveLink(previousUid, out var previousComponent) && count <= MaxStretchWalk)
-        {
-            start = (previousUid, previousComponent);
-            count++;
-        }
-
-        while (end.Comp.NextLinkUid is { } nextUid && TryGetLiveLink(nextUid, out var nextComponent) && count <= MaxStretchWalk)
-        {
-            end = (nextUid, nextComponent);
-            count++;
-        }
-
-        RemoveStretch((start.Uid, start.Comp));
-        RemoveStretch((end.Uid, end.Comp));
-
-        // Two links are held together by their own joint already
-        if (count < 3 ||
-            TerminatingOrDeleted(start.Uid) ||
-            TerminatingOrDeleted(end.Uid) ||
-            _containerSystem.IsEntityInContainer(start.Uid) ||
-            _containerSystem.IsEntityInContainer(end.Uid))
-            return;
-
-        // The links' own joint gives the chain's measurements
-        if (start.Comp.NextLinkJointId is not { } linkJointId ||
-            !_jointQuery.TryGetComponent(start.Uid, out var jointComponent) ||
-            !jointComponent.GetJoints.TryGetValue(linkJointId, out var linkJoint) ||
-            linkJoint is not DistanceJoint linkDistanceJoint)
-            return;
-
-        // As long as the chain can get when pulled straight: every link joint at its longest, and every link in between
-        //      spanning the distance between its two anchors. Never shorter, so it never fights the link joints.
-        var linkSpan = (linkDistanceJoint.LocalAnchorA - linkDistanceJoint.LocalAnchorB).Length();
-        var maxLength = (count - 1) * linkDistanceJoint.MaxLength + (count - 2) * linkSpan;
-
-        var stretchJoint = _jointSystem.CreateDistanceJoint(
-            start.Uid,
-            end.Uid,
-            anchorA: linkDistanceJoint.LocalAnchorA,
-            anchorB: linkDistanceJoint.LocalAnchorB,
-            id: _gameTiming.CurTick.ToString() + start.Uid.ToString() + StretchJointSuffix);
-
-        stretchJoint.CollideConnected = false;
-        stretchJoint.MinLength = 0f;
-        stretchJoint.MaxLength = maxLength;
-        stretchJoint.Length = maxLength;
-
-        start.Comp.StretchJointId = stretchJoint.ID;
-        end.Comp.StretchJointId = stretchJoint.ID;
-    }
-
-    private void RemoveStretch(Entity<ChainLinkComponent> entity)
-    {
-        if (entity.Comp.StretchJointId is not { } stretchJointId)
-            return;
-
-        // The other end's id is cleared by OnJointRemoved
-        entity.Comp.StretchJointId = null;
-        _jointSystem.RemoveJoint(entity.Owner, stretchJointId);
-    }
-
-    /// <summary>
     ///     Takes a link or edge off, unless it is going already. Not while the client applies a game state: the server
     ///         broke the chain the same way and took off the same components, and that state takes them off here.
     /// </summary>
@@ -468,7 +297,10 @@ public sealed partial class ChainSystem : EntitySystem
         RemComp(uid, component);
     }
 
-    private bool TryGetLiveLink(EntityUid uid, [NotNullWhen(true)] out ChainLinkComponent? linkComponent)
+    /// <summary>
+    ///     The link <paramref name="uid"/> is, unless it is being taken out of its chain.
+    /// </summary>
+    public bool TryGetLiveLink(EntityUid uid, [NotNullWhen(true)] out ChainLinkComponent? linkComponent)
     {
         return _linkQuery.TryGetComponent(uid, out linkComponent) &&
             linkComponent.LifeStage <= ComponentLifeStage.Running;
@@ -490,67 +322,29 @@ public sealed partial class ChainSystem : EntitySystem
         if (length < 1)
             throw new ArgumentOutOfRangeException(nameof(length), "Chain must have at least one link!");
 
+        startUid = EntityUid.Invalid;
+        endUid = EntityUid.Invalid;
+
         // Currently client is just NO JUST NO
         if (_netManager.IsClient)
-        {
-            startUid = EntityUid.Invalid;
-            endUid = EntityUid.Invalid;
             return [];
-        }
 
         var offset = new Vector2(0f, yOffset);
-        Entity<ChainLinkComponent>? lastEntity = null;
+        var lastEntity = SpawnLink(entProtoId, coordinates);
+        var entities = new List<EntityUid> { lastEntity.Owner };
 
-        var entities = new List<EntityUid>();
-        var firstUid = EntityUid.Invalid;
-
-        for (var i = 0; i < length; i++)
+        for (var i = 1; i < length; i++)
         {
-            var linkUid = PredictedSpawnAtPosition(entProtoId, coordinates);
-            entities.Add(linkUid);
+            var linkEntity = SpawnLink(entProtoId, coordinates);
+            entities.Add(linkEntity.Owner);
 
-            var linkComponent = AddComp<ChainLinkComponent>(linkUid);
-
-            if (lastEntity == null)
-            {
-                lastEntity = (linkUid, linkComponent);
-
-                firstUid = linkUid;
-                linkComponent.EdgeUids.Add(firstUid); // as its the first entity
-
-                continue;
-            }
-
-            var lastToHereJoint = ConnectTwoLink(lastEntity.Value, linkUid, offset);
-
-            // form basically a linked list
-            linkComponent.PreviousLinkUid = lastEntity;
-            lastEntity.Value.Comp.NextLinkUid = linkUid;
-
-            // and for joint ids
-            lastEntity.Value.Comp.NextLinkJointId = lastToHereJoint.ID;
-            linkComponent.PreviousLinkJointId = lastToHereJoint.ID;
-
-            linkComponent.EdgeUids.Add(firstUid); // as its the first entity
-            lastEntity = (linkUid, linkComponent);
+            LinkTogether(lastEntity, linkEntity, _chainJointSystem.Connect(lastEntity, linkEntity, offset));
+            lastEntity = linkEntity;
         }
 
         startUid = entities[0];
-        var startEdgeComponent = AddComp<ChainEdgeComponent>(startUid);
-        startEdgeComponent.LinkUids = [.. entities]; // clone the list
-
-        endUid = entities[entities.Count - 1];
-        var endEdgeComponent = AddComp<ChainEdgeComponent>(endUid);
-        endEdgeComponent.LinkUids = [.. entities]; // clone the list.. again
-
-        startEdgeComponent.OtherEdgeUid = endUid;
-        endEdgeComponent.OtherEdgeUid = startUid;
-
-        // Every link answers to both edges, or breaking the chain would only ever break the start edge
-        foreach (var linkUid in entities)
-            _linkQuery.GetComponent(linkUid).EdgeUids.Add(endUid);
-
-        RefreshStretch(startUid);
+        endUid = lastEntity.Owner;
+        SetEdges(startUid, endUid, entities);
         return entities;
     }
 
@@ -572,64 +366,72 @@ public sealed partial class ChainSystem : EntitySystem
             return [];
 
         var offset = new Vector2(0f, yOffset);
-        Entity<ChainLinkComponent> lastEntity = (startUid, AddComp<ChainLinkComponent>(startUid));
-        lastEntity.Comp.EdgeUids.Add(startUid);
-        lastEntity.Comp.EdgeUids.Add(endUid);
-
-        var entities = new List<EntityUid>() { startUid, endUid };
-
-        void LastToCurrent(EntityUid currentLinkUid, ChainLinkComponent currentLinkComponent)
-        {
-            // Between the start or end, which were already there, and a link spawned just now: next tick (see
-            //      _pendingLinkJoints). Between two new links it does not matter, and is made at once.
-            string jointId;
-            if (lastEntity.Owner == startUid || currentLinkUid == endUid)
-            {
-                jointId = GetLinkJointId(lastEntity);
-                _pendingLinkJoints.Add(new PendingLinkJoint(lastEntity, currentLinkUid, offset, jointId, _gameTiming.CurTick));
-            }
-            else
-            {
-                jointId = ConnectTwoLink(lastEntity, currentLinkUid, offset).ID;
-            }
-
-            // form basically a linked list
-            currentLinkComponent.PreviousLinkUid = lastEntity;
-            lastEntity.Comp.NextLinkUid = currentLinkUid;
-
-            // and for joint ids
-            lastEntity.Comp.NextLinkJointId = jointId;
-            currentLinkComponent.PreviousLinkJointId = jointId;
-
-            currentLinkComponent.EdgeUids.Add(startUid); // as its the first entity
-            currentLinkComponent.EdgeUids.Add(endUid); // as its the first entity
-
-            lastEntity = (currentLinkUid, currentLinkComponent);
-        }
+        Entity<ChainLinkComponent> startEntity = (startUid, AddComp<ChainLinkComponent>(startUid));
+        var lastEntity = startEntity;
+        var entities = new List<EntityUid> { startUid, endUid };
 
         for (var i = 0; i < inbetweenLength; i++)
         {
-            var linkUid = PredictedSpawnAtPosition(entProtoId, coordinates);
-            entities.Add(linkUid);
-            var linkComponent = AddComp<ChainLinkComponent>(linkUid);
+            var linkEntity = SpawnLink(entProtoId, coordinates);
+            entities.Add(linkEntity.Owner);
 
-            LastToCurrent(linkUid, linkComponent);
+            // The start was already there, and the first link is spawned just now. Between two new links it does not matter.
+            var jointId = lastEntity.Owner == startUid
+                ? _chainJointSystem.ConnectNextTick(lastEntity, linkEntity, offset)
+                : _chainJointSystem.Connect(lastEntity, linkEntity, offset);
+            LinkTogether(lastEntity, linkEntity, jointId);
+            lastEntity = linkEntity;
         }
 
-        // finally, link the last link to the end
-        LastToCurrent(endUid, AddComp<ChainLinkComponent>(endUid));
+        // finally, link the last link to the end, which was already there as well
+        Entity<ChainLinkComponent> endEntity = (endUid, AddComp<ChainLinkComponent>(endUid));
+        LinkTogether(lastEntity, endEntity, _chainJointSystem.ConnectNextTick(lastEntity, endEntity, offset));
 
+        SetEdges(startUid, endUid, entities);
+        return entities;
+    }
+
+    private Entity<ChainLinkComponent> SpawnLink(EntProtoId entProtoId, EntityCoordinates coordinates)
+    {
+        var linkUid = PredictedSpawnAtPosition(entProtoId, coordinates);
+        return (linkUid, AddComp<ChainLinkComponent>(linkUid));
+    }
+
+    /// <summary>
+    ///     Makes two links neighbours, held together by the joint <paramref name="jointId"/>: basically a linked list.
+    /// </summary>
+    private static void LinkTogether(Entity<ChainLinkComponent> previousEntity, Entity<ChainLinkComponent> nextEntity, string jointId)
+    {
+        nextEntity.Comp.PreviousLinkUid = previousEntity.Owner;
+        previousEntity.Comp.NextLinkUid = nextEntity.Owner;
+
+        previousEntity.Comp.NextLinkJointId = jointId;
+        nextEntity.Comp.PreviousLinkJointId = jointId;
+    }
+
+    /// <summary>
+    ///     Finishes a chain whose links are all linked: its two ends become its edges.
+    /// </summary>
+    /// <param name="linkUids">Every link in it, both ends included.</param>
+    private void SetEdges(EntityUid startUid, EntityUid endUid, List<EntityUid> linkUids)
+    {
         var startEdgeComponent = AddComp<ChainEdgeComponent>(startUid);
-        startEdgeComponent.LinkUids = [.. entities]; // clone the list
+        startEdgeComponent.LinkUids = [.. linkUids]; // clone the list
+        startEdgeComponent.OtherEdgeUid = endUid;
 
         var endEdgeComponent = AddComp<ChainEdgeComponent>(endUid);
-        endEdgeComponent.LinkUids = [.. entities]; // clone the list.. again
-
-        startEdgeComponent.OtherEdgeUid = endUid;
+        endEdgeComponent.LinkUids = [.. linkUids]; // clone the list.. again
         endEdgeComponent.OtherEdgeUid = startUid;
 
-        RefreshStretch(startUid);
-        return entities;
+        // Every link answers to both edges, or breaking the chain would only ever break the start edge
+        foreach (var linkUid in linkUids)
+        {
+            var edgeUids = _linkQuery.GetComponent(linkUid).EdgeUids;
+            edgeUids.Add(startUid);
+            edgeUids.Add(endUid);
+        }
+
+        _chainJointSystem.RefreshStretch(startUid);
     }
 
     /// <summary>

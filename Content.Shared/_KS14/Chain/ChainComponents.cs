@@ -56,7 +56,7 @@ public sealed partial class ChainLinkComponent : Component
     ///         Only on the two ends of a segment of three or more links, and only while neither end is in a container.
     /// </summary>
     [ViewVariables]
-    [Access(typeof(ChainSystem), Other = AccessPermissions.Read)]
+    [Access(typeof(KsChainJointSystem), Other = AccessPermissions.Read)]
     public string? StretchJointId = null;
 }
 

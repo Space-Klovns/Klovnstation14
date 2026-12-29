@@ -13,6 +13,7 @@ using Content.Shared.CCVar;
 using Content.Shared.Chat;
 using Robust.Client.UserInterface;
 using Robust.Shared.Enums;
+using Robust.Shared.Localization;
 using Robust.Shared.Maths;
 using Robust.Shared.Player;
 
@@ -85,14 +86,14 @@ public sealed class KsIntegrityAdminPolicyTest : GameTest
         }
     }
 
-    private async Task<ChatMessage[]> Alerts()
+    private async Task<ChatMessage[]> Alerts(string containing = nameof(KsIntegrityProbeId.BaitFrame))
     {
         ChatMessage[] alerts = [];
         await Pair.Client.WaitPost(() => alerts = Pair.Client.ResolveDependency<IUserInterfaceManager>()
             .GetUIController<ChatUIController>()
             .History
             .Select(entry => entry.Item2)
-            .Where(message => message.Channel == ChatChannel.AdminAlert && message.Message.Contains(nameof(KsIntegrityProbeId.BaitFrame)))
+            .Where(message => message.Channel == ChatChannel.AdminAlert && message.Message.Contains(containing))
             .ToArray());
         return alerts;
     }
@@ -226,5 +227,134 @@ public sealed class KsIntegrityAdminPolicyTest : GameTest
             Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Answered);
             Assert.That(Status(), Is.EqualTo(KsIntegrityStatus.Suspicious), "a later good answer cleared a finding");
         });
+    }
+
+    /// <summary>
+    ///     A slow client sends incomplete reports too: the list shows them, admins hear only of a run of them, and none
+    ///         of it is ever held against the player.
+    /// </summary>
+    [Test]
+    public async Task IncompleteReportsAreShownAndOnlyARunOfThemAlerts()
+    {
+        const int Limit = 4;
+        await SetUpAdmin(exempt: false);
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityIncompleteLimit, Limit);
+        await WaitUntil(async () =>
+        {
+            var ready = false;
+            await Pair.Server.WaitPost(() => ready = Policy.IsReady(Session));
+            return ready;
+        }, "precondition: an alert would not be held back");
+
+        // The alert is whatever the message says around the player's name.
+        var alertText = Pair.Server.ResolveDependency<ILocalizationManager>()
+            .GetString("ks-integrity-alert-incomplete", ("player", Session.Name));
+        var before = (await Alerts(alertText)).Length;
+
+        async Task Close(KsIntegrityChallengeOutcome outcome, int times = 1)
+        {
+            for (var i = 0; i < times; i++)
+                await Pair.Server.WaitPost(() => Policy.ChallengeClosed(Session, outcome));
+        }
+
+        async Task AssertNoAlert(string message)
+        {
+            // Alerts go out once a second.
+            await Task.Delay(1500);
+            await Pair.RunTicksSync(10);
+            Assert.That(await Alerts(alertText), Has.Length.EqualTo(before), message);
+        }
+
+        await Close(KsIntegrityChallengeOutcome.Answered);
+        await Close(KsIntegrityChallengeOutcome.Incomplete);
+        await WaitUntil(async () => (await ListedPlayer())?.KsIntegrityStatus == KsIntegrityStatus.Incomplete,
+            "The admin's player list never showed the report as incomplete.");
+        await AssertNoAlert("one short report alone raised an alarm");
+
+        await Close(KsIntegrityChallengeOutcome.Incomplete, Limit - 2);
+        await Close(KsIntegrityChallengeOutcome.Answered);
+        await WaitUntil(async () => (await ListedPlayer())?.KsIntegrityStatus == KsIntegrityStatus.Clean, "A full report did not clear it.");
+        await Close(KsIntegrityChallengeOutcome.Incomplete, Limit - 1);
+        await AssertNoAlert("a full report did not start the count over");
+
+        // Silence is no full report.
+        await Close(KsIntegrityChallengeOutcome.NoAnswer);
+        await Pair.Server.WaitAssertion(() => Assert.That(Policy.GetStatus(Session.UserId), Is.EqualTo(KsIntegrityStatus.Incomplete)));
+
+        await Close(KsIntegrityChallengeOutcome.Incomplete);
+        await WaitUntil(async () => (await Alerts(alertText)).Length > before, "A run of incomplete reports raised no alert.");
+        await Close(KsIntegrityChallengeOutcome.Incomplete, Limit);
+        await Task.Delay(1500);
+        await Pair.RunTicksSync(10);
+        Assert.That(await Alerts(alertText), Has.Length.EqualTo(before + 1), "the same run was announced again");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Policy.GetStatus(Session.UserId), Is.EqualTo(KsIntegrityStatus.Incomplete), "it became more than incomplete");
+            Assert.That(Policy.GetEvidence(Session.UserId), Is.Empty, "it was kept as evidence");
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Answered);
+            Assert.That(Policy.GetStatus(Session.UserId), Is.EqualTo(KsIntegrityStatus.Clean), "it outlived a full report");
+        });
+    }
+
+    /// <summary>
+    ///     The alert for incomplete reports says that they are no evidence, so it doesn't follow one that lists some, nor
+    ///         are they listed in it.
+    /// </summary>
+    [Test]
+    public async Task IncompleteReportsStayOutOfAlertsAboutEvidence()
+    {
+        await SetUpAdmin(exempt: false);
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityIncompleteLimit, 2);
+        await WaitUntil(async () =>
+        {
+            var ready = false;
+            await Pair.Server.WaitPost(() => ready = Policy.IsReady(Session));
+            return ready;
+        }, "precondition: an alert would not be held back");
+
+        var before = (await Alerts(string.Empty)).Length;
+        await Pair.Server.WaitPost(() =>
+        {
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Incomplete);
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Incomplete);
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.NoEcho);
+        });
+        await WaitUntil(async () => (await Alerts(string.Empty)).Length > before, "The evidence raised no alert.");
+        var alert = (await Alerts(string.Empty)).Last().Message;
+        Assert.That(alert, Does.Contain(nameof(KsIntegrityChallengeOutcome.NoEcho)));
+        Assert.That(alert, Does.Not.Contain(nameof(KsIntegrityChallengeOutcome.Incomplete)));
+
+        await Pair.Server.WaitPost(() =>
+        {
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Answered);
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Incomplete);
+            Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Incomplete);
+        });
+        await Task.Delay(1500);
+        await Pair.RunTicksSync(10);
+        Assert.That(await Alerts(string.Empty), Has.Length.EqualTo(before + 1), "a client with evidence against it was also announced as merely incomplete");
+    }
+
+    /// <summary>
+    ///     However low the limit is set.
+    /// </summary>
+    [Test]
+    public async Task OneIncompleteReportNeverAlerts()
+    {
+        await SetUpAdmin(exempt: false);
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityIncompleteLimit, 1);
+        await WaitUntil(async () =>
+        {
+            var ready = false;
+            await Pair.Server.WaitPost(() => ready = Policy.IsReady(Session));
+            return ready;
+        }, "precondition: an alert would not be held back");
+
+        var before = (await Alerts(string.Empty)).Length;
+        await Pair.Server.WaitPost(() => Policy.ChallengeClosed(Session, KsIntegrityChallengeOutcome.Incomplete));
+        await Task.Delay(1500);
+        await Pair.RunTicksSync(10);
+        Assert.That(await Alerts(string.Empty), Has.Length.EqualTo(before));
     }
 }

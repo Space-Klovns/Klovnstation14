@@ -31,6 +31,16 @@ public sealed partial class KsItemBurningComponent : Component
     [DataField, ViewVariables(VVAccess.ReadOnly)]
     public float Integrity = 200f;
 
+    /// <summary>
+    ///     Fire stacks that splashes still have to take off before the item goes out, each counted as it would be off a
+    ///         burning mob. Zero puts it out at any splash. Smothering it or leaving it in a pool works regardless.
+    /// </summary>
+    /// <remarks>
+    ///     An item set on fire takes <c>klovn.burning.item_extinguish_stacks</c>; one that spawns burning keeps its own.
+    /// </remarks>
+    [DataField, ViewVariables(VVAccess.ReadOnly)]
+    public float ExtinguishStacks = 0f;
+
     [DataField, AutoPausedField]
     public TimeSpan NextTick;
 

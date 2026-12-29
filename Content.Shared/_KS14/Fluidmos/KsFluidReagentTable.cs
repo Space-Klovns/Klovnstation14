@@ -19,7 +19,7 @@ namespace Content.Shared._KS14.Fluidmos;
 ///     </para>
 /// </remarks>
 [Serializable, NetSerializable]
-public sealed class KsFluidReagentTable
+public sealed partial class KsFluidReagentTable
 {
     private const int DefaultCapacity = 4;
 
@@ -188,9 +188,23 @@ public sealed class KsFluidReagentTable
     public KsFluidReagentTable Split(float ratio, bool includeLiquid, bool includeVapor)
     {
         var removed = new KsFluidReagentTable(Math.Max(_count, 1));
-        if (ratio <= 0f || _count == 0 || !includeLiquid && !includeVapor)
-            return removed;
+        SplitInto(removed, ratio, includeLiquid, includeVapor);
+        return removed;
+    }
 
+    /// <summary>
+    ///     <see cref="Split"/> into an existing table, whose own contents it replaces.
+    /// </summary>
+    public void SplitInto(KsFluidReagentTable removed, float ratio, bool includeLiquid, bool includeVapor)
+    {
+        removed.Clear();
+        if (ratio <= 0f || _count == 0 || !includeLiquid && !includeVapor)
+            return;
+
+        removed.EnsureCapacity(_count);
+        Array.Clear(removed._solid, 0, _count);
+        Array.Clear(removed._liquid, 0, _count);
+        Array.Clear(removed._vapor, 0, _count);
         ratio = MathF.Min(ratio, 1f);
         Array.Copy(_keys, removed._keys, _count);
         removed._count = _count;
@@ -203,7 +217,6 @@ public sealed class KsFluidReagentTable
 
         DropEmpty();
         removed.DropEmpty();
-        return removed;
     }
 
     private void MoveRatio(float[] source, float[] destination, float ratio, float minimum)

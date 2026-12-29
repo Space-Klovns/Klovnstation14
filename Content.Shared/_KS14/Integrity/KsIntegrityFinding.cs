@@ -188,8 +188,7 @@ public readonly record struct KsIntegrityFinding(
 }
 
 /// <summary>
-///     How often a probe has run on this client, and how long its last run took. The server compares these with
-///         what a real run looks like.
+///     How often a probe has run on this client since it connected, and how long its last run took.
 /// </summary>
 public readonly record struct KsIntegrityProbeRun(KsIntegrityProbeId Probe, uint RunCount, uint LastDurationMicroseconds);
 

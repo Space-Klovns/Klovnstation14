@@ -52,6 +52,7 @@ namespace Content.Shared.Storage.EntitySystems;
 public abstract partial class SharedStorageSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private Content.Shared._KS14.Storage.Rustle.KsSharedStorageRustleSystem _ksStorageRustle = default!; // KS14: squashes a storage with its sounds
     [Dependency] protected IRobustRandom Random = default!;
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
 
@@ -458,6 +459,7 @@ public abstract partial class SharedStorageSystem : EntitySystem
         if (!silent && !_tag.HasTag(entity, storageComp.SilentStorageUserTag))
         {
             Audio.PlayPredicted(storageComp.StorageOpenSound, uid, entity);
+            _ksStorageRustle.Rustle(uid, entity); // KS14: the storage squashes as it opens
 
             if (useDelay != null)
                 UseDelay.TryResetDelay((uid, useDelay), id: OpenUiUseDelayID);
@@ -713,8 +715,13 @@ public abstract partial class SharedStorageSystem : EntitySystem
         // If we picked up at least one thing, play a sound and do a cool animation!
         if (successfullyInserted.Count > 0)
         {
+            // KS14 start: the storage squashes along with the sound
             if (!_tag.HasTag(args.User, component.SilentStorageUserTag))
+            {
                 Audio.PlayPredicted(component.StorageInsertSound, uid, args.User, _audioParams);
+                _ksStorageRustle.Rustle(uid, args.User);
+            }
+            // KS14 end
             EntityManager.RaiseSharedEvent(new AnimateInsertingEntitiesEvent(
                 GetNetEntity(uid),
                 GetNetEntityList(successfullyInserted),
@@ -756,6 +763,8 @@ public abstract partial class SharedStorageSystem : EntitySystem
                 LogImpact.Low,
                 $"{ToPrettyString(player):player} is attempting to take {ToPrettyString(item):item} out of {ToPrettyString(storage):storage}");
 
+            // KS14 start: split, so the storage rustles even when it plays no sound
+            /*
             if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
                 && storage.Comp.StorageRemoveSound != null
                 && !HasComp<EmitSoundOnPickupComponent>(item) // KS14: item pickup sound takes over when available
@@ -763,6 +772,20 @@ public abstract partial class SharedStorageSystem : EntitySystem
             {
                 Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
             }
+            */
+            if (_sharedHandsSystem.TryPickupAnyHand(player, item, handsComp: player.Comp)
+                && !_tag.HasTag(player, storage.Comp.SilentStorageUserTag))
+            {
+                // The item's own pickup sound takes over when it has one
+                if (storage.Comp.StorageRemoveSound != null
+                    && !HasComp<EmitSoundOnPickupComponent>(item))
+                {
+                    Audio.PlayPredicted(storage.Comp.StorageRemoveSound, storage, player, _audioParams);
+                }
+
+                _ksStorageRustle.Rustle(storage, player);
+            }
+            // KS14 end
 
             return;
         }
@@ -1016,10 +1039,15 @@ public abstract partial class SharedStorageSystem : EntitySystem
         {
             Insert(target, entity, out _, user: user, targetComp, playSound: false);
         }
+        // KS14 start: the storage squashes along with the sound
         if (user != null
             && (!_tag.HasTag(user.Value, sourceComp.SilentStorageUserTag)
                 || !_tag.HasTag(user.Value, targetComp.SilentStorageUserTag)))
+        {
             Audio.PlayPredicted(sourceComp.StorageInsertSound, target, user, _audioParams);
+            _ksStorageRustle.Rustle(target, user);
+        }
+        // KS14 end
     }
 
     /// <summary>
@@ -1203,8 +1231,13 @@ public abstract partial class SharedStorageSystem : EntitySystem
             if (!ContainerSystem.Insert(insertEnt, storageComp.Container))
                 return false;
 
+            // KS14 start: the storage squashes along with the sound
             if (canPlaySound)
+            {
                 Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
+                _ksStorageRustle.Rustle(uid, user);
+            }
+            // KS14 end
 
             return true;
         }
@@ -1233,8 +1266,13 @@ public abstract partial class SharedStorageSystem : EntitySystem
             return false;
         }
 
+        // KS14 start: the storage squashes along with the sound
         if (canPlaySound)
+        {
             Audio.PlayPredicted(storageComp.StorageInsertSound, uid, user, _audioParams);
+            _ksStorageRustle.Rustle(uid, user);
+        }
+        // KS14 end
 
         return true;
     }

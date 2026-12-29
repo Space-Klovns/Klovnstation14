@@ -1,0 +1,14 @@
+{
+    "version": 1,
+    "license": "Custom",
+    "copyright": "Made by WillyBillyGilly, permission given for use in the Battlefield14 project. Do not re-use these sprites without permission from WillyBillyGilly. Taken from Battlefield14 at https://github.com/PunishedJoe/Battlefield14/blob/7f4462012df0cdb856c5a4609d435fe5eb106948/Resources/Textures/_Battlefield14/Objects/Weapons/Guns/Projectiles/ballistic.rsi/pulse.png",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "pulse"
+        }
+    ]
+}

@@ -51,7 +51,8 @@ public interface IKsIntegrityPolicy
     void Evaluate(ICommonSession session, KsIntegrityReportMessage report);
 
     /// <summary>
-    ///     Called when a challenge closes: answered in full, answered without its echo command, or not at all.
+    ///     Called when a challenge closes: answered in full, answered without every check it asked for or without its
+    ///         echo command, or not at all.
     /// </summary>
     void ChallengeClosed(ICommonSession session, KsIntegrityChallengeOutcome outcome);
 

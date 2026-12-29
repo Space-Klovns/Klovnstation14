@@ -8,7 +8,7 @@ namespace Content.Shared._KS14.CrewVehicle.Pin;
 ///     On a person pinned under crew vehicles. Exists only while they are, which is all the release sweep looks at.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause, UnsavedComponent]
-[Access(typeof(KsCrewVehiclePinSystem))]
+[Access(typeof(KsCrewVehiclePinSystem), typeof(KsCrewVehicleWallPinSystem), typeof(KsCrewVehiclePinEscapeSystem))]
 public sealed partial class KsCrewVehiclePinnedComponent : Component
 {
     /// <summary>

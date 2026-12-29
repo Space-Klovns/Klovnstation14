@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.MovementIllusion;
+using Content.Shared.Alert;
 using Robust.Shared.Containers;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
@@ -57,6 +58,10 @@ public sealed class KsMovementIllusionContainedTest : GameTest
             SEntMan.AddComponent<MovementIllusionFocusComponent>(illusionMap.Grid.Owner);
 
             body = SEntMan.SpawnAtPosition(HumanPrototype, new EntityCoordinates(illusionMap.Grid, 0.5f, 0.5f));
+
+            // The map has no air, so the body's alerts change minutes in. An alert changing on a body nobody is
+            // controlling, with nothing else changing that tick, makes PVS log an error for sending an empty state.
+            SEntMan.RemoveComponent<AlertsComponent>(body);
 
             // Thrown off the focus grid, so it is parented straight to the map.
             loose = SEntMan.SpawnAtPosition(_looseItem, new EntityCoordinates(illusionMap.Grid, 0.5f, 0.5f));

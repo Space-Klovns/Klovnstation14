@@ -16,6 +16,7 @@ public sealed partial class ExtinguishEntityEffectSystem : EntityEffectSystem<Fl
         var ev = new ExtinguishEvent
         {
             FireStacksAdjustment = args.Effect.FireStacksAdjustment * args.Scale,
+            KsSmother = args.Effect.KsSmother, // KS14: added
         };
 
         RaiseLocalEvent(entity, ref ev);
@@ -30,6 +31,14 @@ public sealed partial class Extinguish : EntityEffectBase<Extinguish>
     /// </summary>
     [DataField]
     public float FireStacksAdjustment = -1.5f;
+
+    // KS14 start: full cover, such as wading into water, puts any fire out
+    /// <summary>
+    ///     Puts the fire out whatever its stacks, as smothering does.
+    /// </summary>
+    [DataField]
+    public bool KsSmother;
+    // KS14 end
 
     public override string EntityEffectGuidebookText(IPrototypeManager prototype, IEntitySystemManager entSys) =>
         Loc.GetString("entity-effect-guidebook-extinguish-reaction", ("chance", Probability));

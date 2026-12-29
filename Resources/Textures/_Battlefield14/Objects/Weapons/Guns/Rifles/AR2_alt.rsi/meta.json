@@ -1,0 +1,53 @@
+{
+    "version": 1,
+    "license": "Custom",
+    "copyright": "Made by WillyBillyGilly, permission given for use in the Battlefield14 project. Do not re-use these sprites without permission from WillyBillyGilly. Modified by JoeHammad. Magazine states and inhands taken from the OSIPR-IAR sprite. Recoloured to Syndicate red for Klovnstation 14. Taken from Battlefield14 at https://github.com/PunishedJoe/Battlefield14/tree/7f4462012df0cdb856c5a4609d435fe5eb106948/Resources/Textures/_Battlefield14/Objects/Weapons/Guns/Rifles",
+    "size": {
+        "x": 48,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "icon"
+        },
+        {
+            "name": "base"
+        },
+        {
+            "name": "bolt-open"
+        },
+        {
+            "name": "mag-0"
+        },
+        {
+            "name": "mag-1"
+        },
+        {
+            "name": "mag-2"
+        },
+        {
+            "name": "inhand-left",
+            "directions": 4
+        },
+        {
+            "name": "inhand-right",
+            "directions": 4
+        },
+        {
+            "name": "wielded-inhand-left",
+            "directions": 4
+        },
+        {
+            "name": "wielded-inhand-right",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BACKPACK",
+            "directions": 4
+        },
+        {
+            "name": "equipped-SUITSTORAGE",
+            "directions": 4
+        }
+    ]
+}

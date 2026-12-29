@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "license": "Custom",
+  "copyright": "Icons made by WillyBillyGilly, permission given for use in the Battlefield14 project. Inhands/worn made by JoeHammad. Do not re-use these sprites without permission from WillyBillyGilly. Recoloured to Syndicate red for Klovnstation 14. Taken from Battlefield14 at https://github.com/PunishedJoe/Battlefield14/tree/7f4462012df0cdb856c5a4609d435fe5eb106948/Resources/Textures/_Battlefield14/Objects/Weapons/Guns/Ammunition/BeltBoxes/ar2.rsi",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "base"
+    },
+    {
+      "name": "mag-1"
+    },
+    {
+      "name": "mag-2"
+    }
+  ]
+}

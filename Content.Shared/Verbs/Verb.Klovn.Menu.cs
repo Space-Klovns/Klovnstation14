@@ -7,4 +7,9 @@ public partial class Verb
     ///         menu shows elsewhere.
     /// </summary>
     public bool KsHiddenInMenu;
+
+    /// <summary>
+    ///     An entity to show as the icon of this verb's <see cref="Category"/>, in place of the category's own.
+    /// </summary>
+    public NetEntity? KsCategoryIconEntity;
 }
