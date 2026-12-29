@@ -5,6 +5,7 @@ using System.Numerics;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Weapons.Ranged;
+using Content.Shared.Administration.Systems;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Mobs;
@@ -115,6 +116,9 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         await GoDownFiring(gunUid, Stun);
         Assert.That(IsSpasming(gunUid), Is.True, "Going down with the trigger held didn't start a spasm.");
 
+        await RunTicks(2);
+        Assert.That(ClientPopups(), Has.Some.EqualTo(SpasmPopup), "The shooter wasn't told their hand clenched.");
+
         await RunSeconds(EmptySeconds);
 
         using (Assert.EnterMultipleScope())
@@ -147,33 +151,30 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         }
     }
 
-    [TestCase(MobState.Critical)]
-    [TestCase(MobState.Dead)]
-    public async Task CritAndDeathKeepFiring(MobState mobState)
+    [Test]
+    public async Task CritDeathAndSleepKeepFiring()
     {
         await StopChoking();
+
+        await AssertKeepsFiring("critical", () => SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, MobState.Critical));
+        await GetUp();
+        await AssertKeepsFiring("dead", () => SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, MobState.Dead));
+        await GetUp();
+        await AssertKeepsFiring("sleeping", () => SEntMan.System<SleepingSystem>().TrySleeping(SPlayer));
+    }
+
+    private async Task AssertKeepsFiring(string how, Action goDown)
+    {
         var gunUid = await HoldGun(FullAutoGun);
 
-        await GoDownFiring(gunUid, () => SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, mobState));
+        await GoDownFiring(gunUid, goDown);
         await RunSeconds(EmptySeconds);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Ammo(gunUid), Is.Zero, $"A {mobState} shooter's gun didn't empty.");
-            Assert.That(IsHeld(gunUid), Is.True, $"A {mobState} shooter lost the gun.");
+            Assert.That(Ammo(gunUid), Is.Zero, $"A {how} shooter's gun didn't empty.");
+            Assert.That(IsHeld(gunUid), Is.True, $"A {how} shooter lost the gun.");
         }
-    }
-
-    [Test]
-    public async Task FallingAsleepKeepsFiring()
-    {
-        await StopChoking();
-        var gunUid = await HoldGun(FullAutoGun);
-
-        await GoDownFiring(gunUid, () => SEntMan.System<SleepingSystem>().TrySleeping(SPlayer));
-        await RunSeconds(EmptySeconds);
-
-        Assert.That(Ammo(gunUid), Is.Zero, "A sleeping shooter's gun didn't empty.");
     }
 
     /// <summary>
@@ -303,65 +304,43 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         }
     }
 
+    /// <summary>
+    ///     Every case that isn't a full-auto trigger held by a hand that's lost to its owner drops the gun as usual.
+    /// </summary>
     [Test]
-    public async Task NoChanceMeansAnOrdinaryDrop()
+    public async Task OtherwiseTheGunDropsAsUsual()
     {
         await SetChance(0f);
         var gunUid = await HoldGun(FullAutoGun);
-
         await GoDownFiring(gunUid, Stun);
+        await AssertDropped(gunUid, "With no chance of a spasm");
+        await SetChance(1f);
 
-        await AssertDropped(gunUid);
-    }
-
-    [Test]
-    public async Task SemiAutoGunsDrop()
-    {
-        var gunUid = await HoldGun(SemiAutoGun);
-
+        await GetUp();
+        gunUid = await HoldGun(SemiAutoGun);
         await GoDownFiring(gunUid, Stun);
+        await AssertDropped(gunUid, "Firing a semi-automatic gun");
 
-        await AssertDropped(gunUid);
-    }
-
-    /// <summary>
-    ///     Someone only knocked down can still shoot, so nothing has taken over their hand.
-    /// </summary>
-    [Test]
-    public async Task PlainKnockdownDrops()
-    {
-        var gunUid = await HoldGun(FullAutoGun);
-
+        // Someone only knocked down can still shoot, so nothing has taken over their hand.
+        await GetUp();
+        gunUid = await HoldGun(FullAutoGun);
         await GoDownFiring(gunUid, () => SEntMan.System<SharedStunSystem>().TryKnockdown(SPlayer, TimeSpan.FromSeconds(5), force: true));
+        await AssertDropped(gunUid, "Only knocked down");
 
-        await AssertDropped(gunUid);
-    }
-
-    [Test]
-    public async Task IdleGunDrops()
-    {
-        var gunUid = await HoldGun(FullAutoGun);
-
+        await GetUp();
+        gunUid = await HoldGun(FullAutoGun);
         await Server.WaitPost(() => Stun());
         await RunTicks(1);
+        await AssertDropped(gunUid, "Not firing");
 
-        await AssertDropped(gunUid);
-    }
-
-    /// <summary>
-    ///     A gun fired a while ago still has its old coordinates when the shooter's hold-to-attack client never stopped it.
-    /// </summary>
-    [Test]
-    public async Task GunFiredAWhileAgoDrops()
-    {
-        var gunUid = await HoldGun(FullAutoGun);
-
+        // It still has its old coordinates when the shooter's hold-to-attack client never stopped it.
+        await GetUp();
+        gunUid = await HoldGun(FullAutoGun);
         await Server.WaitPost(() => Fire(gunUid));
         await RunSeconds(1f);
         await Server.WaitPost(() => Stun());
         await RunTicks(1);
-
-        await AssertDropped(gunUid);
+        await AssertDropped(gunUid, "Having fired a while ago");
     }
 
     /// <summary>
@@ -392,18 +371,7 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         });
         await RunTicks(1);
 
-        await AssertDropped(gunUid);
-    }
-
-    [Test]
-    public async Task ShooterSeesThePopup()
-    {
-        var gunUid = await HoldGun(FullAutoGun);
-
-        await GoDownFiring(gunUid, Stun);
-        await RunTicks(2);
-
-        Assert.That(ClientPopups(), Has.Some.EqualTo(SpasmPopup));
+        await AssertDropped(gunUid, "Having let go of the trigger");
     }
 
     [Test]
@@ -505,14 +473,35 @@ public sealed class KsTriggerSpasmTest : InteractionTest
         SEntMan.System<SharedStunSystem>().TryUpdateParalyzeDuration(SPlayer, LongStun);
     }
 
-    private async Task AssertDropped(EntityUid gunUid)
+    /// <summary>
+    ///     Puts the shooter back on their feet, awake and alive, to go down another way.
+    /// </summary>
+    private async Task GetUp()
+    {
+        await Server.WaitPost(() =>
+        {
+            SEntMan.System<RejuvenateSystem>().PerformRejuvenate(SPlayer);
+            SEntMan.System<MobStateSystem>().ChangeMobState(SPlayer, MobState.Alive);
+        });
+        await RunTicks(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<StunnedComponent>(SPlayer), Is.False, "precondition: the shooter is still stunned");
+            Assert.That(SEntMan.HasComponent<KnockedDownComponent>(SPlayer), Is.False, "precondition: the shooter is still knocked down");
+            Assert.That(SEntMan.HasComponent<SleepingComponent>(SPlayer), Is.False, "precondition: the shooter is still asleep");
+            Assert.That(SEntMan.System<MobStateSystem>().IsAlive(SPlayer), Is.True, "precondition: the shooter isn't alive again");
+        });
+    }
+
+    private async Task AssertDropped(EntityUid gunUid, string how)
     {
         await Server.WaitAssertion(() =>
         {
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(IsSpasming(gunUid), Is.False, "This shouldn't have started a spasm.");
-                Assert.That(IsHeld(gunUid), Is.False, "The gun wasn't dropped as usual.");
+                Assert.That(IsSpasming(gunUid), Is.False, $"{how}, there shouldn't have been a spasm.");
+                Assert.That(IsHeld(gunUid), Is.False, $"{how}, the gun wasn't dropped as usual.");
             }
         });
     }

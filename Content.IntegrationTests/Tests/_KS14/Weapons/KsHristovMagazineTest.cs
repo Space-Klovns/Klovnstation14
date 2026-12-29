@@ -54,6 +54,9 @@ public sealed class KsHristovMagazineTest : GameTest
             shooter = SEntMan.SpawnEntity(Human, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
             gun = SEntMan.SpawnEntity(gunPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
 
+            // The Hristov isn't a BaseWeaponSniper child any more, so it gets the smoke from its own base.
+            Assert.That(SEntMan.HasComponent<KsGunFiringSmokeComponent>(gun), "The Hristov has no firing smoke.");
+
             // The shooter doesn't wield it: this is about what feeds it, not the wield rule.
             SEntMan.RemoveComponent<GunRequiresWieldComponent>(gun);
 
@@ -74,15 +77,6 @@ public sealed class KsHristovMagazineTest : GameTest
 
             Assert.That(CountProjectiles() - before, Is.EqualTo(1), "One pull of the trigger must fire exactly one round.");
         });
-    }
-
-    /// <summary>
-    ///     The Hristov isn't a <c>BaseWeaponSniper</c> child any more, so it gets the smoke from its own base.
-    /// </summary>
-    [Test]
-    public void HristovHasFiringSmoke()
-    {
-        Assert.That(SProtoMan.Index(new EntProtoId(PublicHristov)).TryGetComponent<KsGunFiringSmokeComponent>(out _, Server.EntMan.ComponentFactory));
     }
 
     /// <summary>
