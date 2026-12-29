@@ -144,6 +144,9 @@ public sealed class KsNpcMeterTest : GameTest
                 Assert.That(meterSystem.GetValue(firstUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "and then dying, after leaving the squad");
                 Assert.That(meterSystem.GetValue(secondUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "and then dying, after leaving the squad");
             });
+
+            mobStateSystem.ChangeMobState(thirdUid, MobState.Critical);
+            Assert.That(meterSystem.GetValue(firstUid, SteadyMeter), Is.EqualTo(35f).Within(0.01f), "brought back from the dead, still down, is no loss");
         });
     }
 

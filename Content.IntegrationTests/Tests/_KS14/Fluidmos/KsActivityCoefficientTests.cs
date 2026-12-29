@@ -266,7 +266,7 @@ public sealed class KsActivityCoefficientTests : GameTest
     public async Task WallsUseActivitiesToo()
     {
         var server = Pair.Server;
-        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var wallCondensationSystem = server.System<KsWallCondensationSystem>();
 
         await server.WaitAssertion(() =>
         {
@@ -280,7 +280,7 @@ public sealed class KsActivityCoefficientTests : GameTest
                 AddHeadspace(packet);
                 // Little enough that the wall limits what boils, at a plateau set by how readily the mixture does.
                 var wall = new KsWallHeatTransfer(100f, 380f, 0f, 0f);
-                return phaseSystem.ExchangeAtWall(packet, 0.5f * Atmospherics.OneAtmosphere, wall, 0.5f);
+                return wallCondensationSystem.ExchangeAtWall(packet, 0.5f * Atmospherics.OneAtmosphere, wall, 0.5f);
             }
 
             var ideal = Heat(_wallIdealSecond);

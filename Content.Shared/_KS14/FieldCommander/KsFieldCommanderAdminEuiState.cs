@@ -80,6 +80,11 @@ public sealed class KsFieldCommanderAdminAssetData
 [Serializable, NetSerializable]
 public sealed class KsFieldCommanderAdminQueuedWaveData
 {
+    /// <summary>
+    ///     Names the wave to <see cref="KsFieldCommanderAdminRemoveQueuedWaveMessage"/>, wherever in the queue it is by then.
+    /// </summary>
+    public int Id;
+
     public List<KsFieldCommanderAdminPurchase> Purchases = new();
     public string? Announcement;
 }
@@ -255,10 +260,10 @@ public sealed class KsFieldCommanderAdminQueueWaveMessage(NetEntity rule, List<K
 }
 
 /// <summary>
-///     Takes the queued wave at this position out of the queue.
+///     Takes the queued wave with this <see cref="KsFieldCommanderAdminQueuedWaveData.Id"/> out of the queue.
 /// </summary>
 [Serializable, NetSerializable]
-public sealed class KsFieldCommanderAdminRemoveQueuedWaveMessage(NetEntity rule, int index) : KsFieldCommanderAdminEuiMessage(rule)
+public sealed class KsFieldCommanderAdminRemoveQueuedWaveMessage(NetEntity rule, int id) : KsFieldCommanderAdminEuiMessage(rule)
 {
-    public int Index = index;
+    public int Id = id;
 }

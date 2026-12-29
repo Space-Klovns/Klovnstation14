@@ -57,7 +57,7 @@ public sealed partial class KsPortalTravelSystem
         if (!_travellerQuery.TryComp(uid, out var travellerComponent) || travellerComponent.Sides.Count == 0)
             return false;
 
-        var travellerTransform = _transformQuery.Comp(uid);
+        var travellerTransform = EntityManager.TransformQuery.Comp(uid);
         var traveller = new Entity<KsPortalTravellerComponent, TransformComponent>(uid, travellerComponent, travellerTransform);
         var position = _transformSystem.GetWorldPosition(travellerTransform);
 
@@ -215,9 +215,9 @@ public sealed partial class KsPortalTravelSystem
 
     private bool LeadsToOtherMap(EntityUid portalUid, EntityUid? mapUid)
     {
-        return CarriesTravellers(portalUid) &&
+        return _portalViewSystem.CarriesTravellers(portalUid) &&
                _linkedEntitySystem.GetLink(portalUid, out var destinationUid) &&
-               _transformQuery.TryComp(destinationUid, out var destinationTransform) &&
+               EntityManager.TransformQuery.TryComp(destinationUid, out var destinationTransform) &&
                destinationTransform.MapUid != mapUid;
     }
 

@@ -1,6 +1,5 @@
 using Content.Shared.DeviceLinking;
 using Robust.Shared.GameStates;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._KS14.RemoteDrone;
@@ -40,10 +39,4 @@ public sealed partial class RemoteDroneControllerComponent : Component
     [AutoNetworkedField]
     [ViewVariables(VVAccess.ReadOnly)]
     public EntityUid? UserUid = null;
-
-    /// <summary>
-    ///     Session of the player controlling the drone.
-    /// </summary>
-    [ViewVariables(VVAccess.ReadOnly)]
-    public ICommonSession? UserSession = null;
 }

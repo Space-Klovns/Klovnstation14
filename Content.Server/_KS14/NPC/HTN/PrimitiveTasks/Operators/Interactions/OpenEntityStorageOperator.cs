@@ -1,4 +1,4 @@
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.HTN.PrimitiveTasks;
@@ -15,7 +15,7 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 ///         system: no free hand needed, so an NPC holding a gun can do it, and an open one is left open rather than
 ///         toggled shut. Succeeds if it is open afterwards; fails if it is out of reach, or welded or locked.
 ///     A disposal unit, which has no door to open, is emptied instead, and the squad told it has been searched
-///         (<see cref="NpcSquadTacticsSystem.NoteEmptied"/>).
+///         (<see cref="NpcHuntSearchSystem.NoteEmptied"/>).
 /// </summary>
 /// <remarks>
 ///     Not <c>InteractWithOperator</c>: with something in the active hand that interacts using the held item, which
@@ -24,7 +24,7 @@ namespace Content.Server._KS14.NPC.HTN.PrimitiveTasks.Operators.Interactions;
 public sealed partial class OpenEntityStorageOperator : HTNOperator
 {
     [Dependency] private IEntityManager _entityManager = default!;
-    [Dependency] private NpcSquadTacticsSystem _npcSquadTacticsSystem = default!;
+    [Dependency] private NpcHuntSearchSystem _npcHuntSearchSystem = default!;
     [Dependency] private SharedDisposalUnitSystem _disposalUnitSystem = default!;
     [Dependency] private SharedEntityStorageSystem _entityStorageSystem = default!;
     [Dependency] private SharedInteractionSystem _interactionSystem = default!;
@@ -61,7 +61,7 @@ public sealed partial class OpenEntityStorageOperator : HTNOperator
             return HTNOperatorStatus.Failed;
 
         _disposalUnitSystem.TryEjectContents(disposal.Owner, disposal.Comp);
-        _npcSquadTacticsSystem.NoteEmptied(ownerUid, disposal.Owner);
+        _npcHuntSearchSystem.NoteEmptied(ownerUid, disposal.Owner);
         return HTNOperatorStatus.Finished;
     }
 }

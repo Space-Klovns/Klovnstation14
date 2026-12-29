@@ -596,6 +596,21 @@ public sealed class KsVentCrawlingTest : GameTest
     }
 
     [Test]
+    public async Task ACrawlerWhosePlayerLeavesWhileItClimbsInStaysOut()
+    {
+        await SetUpVents();
+        await Server.WaitAssertion(() =>
+        {
+            Server.PlayerMan.SetAttachedEntity(ServerSession, _crawlerUid);
+            Assert.That(Crawling.TryStartEntering(_crawlerUid, _entryUid), Is.True);
+        });
+        await Pair.RunTicksSync(2);
+        await Server.WaitPost(() => Server.PlayerMan.SetAttachedEntity(ServerSession, null));
+        await Pair.RunSeconds((float)SEntMan.GetComponent<KsVentCrawlerComponent>(_crawlerUid).EnterTime.TotalSeconds + 1f);
+        await Server.WaitAssertion(() => Assert.That(IsInside(_crawlerUid), Is.False));
+    }
+
+    [Test]
     public async Task APlayersCrawlerCanBeDeletedInThePipes()
     {
         await SetUpVents();

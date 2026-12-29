@@ -144,8 +144,8 @@ It ends when the carrier:
 - falls over or enters a container
 - is deleted (the carried person is put down first, so a gib doesn't take them along)
 
-It also ends when the carried person wriggles free, which takes 2 s and starts from their alert, a move key or the
-resist button. Carried NPCs wriggle by themselves. Nobody in crit, asleep or stunned can wriggle, and a wriggle under way
+It also ends when a blast throws the carried person, or when they wriggle free, which takes 2 s and starts from their
+alert, a move key or the resist button. Carried NPCs wriggle by themselves. Nobody in crit, asleep or stunned can wriggle, and a wriggle under way
 stops if they go down.
 
 tgstation also has piggyback rides, carry traits and carrying someone onto a table. None are ported.
@@ -264,8 +264,8 @@ Resolution order in `ResolveShove`:
 for as long as it lasts, through the stock `SharedJitteringSystem.DoJitter` (`StaggerJitterAmplitude` and
 `StaggerJitterFrequency` on `ComplexShove`; amplitude 0 shows nothing).
 
-`KnockIntoObstacle` and `KnockIntoWall` are public and take the popups to show, so anything that sends someone
-flying (a thrown grab victim, below) knocks them over the same way.
+`KnockIntoObstacle` and `KnockIntoWall` (`KsShoveObstacleSystem`) are public and take the popups to show, so anything
+that sends someone flying (a thrown grab victim, below) knocks them over the same way.
 
 `KsShovedEvent` reports the outcome afterwards. Shoves do **no stamina damage**: the stamina handler for
 `DisarmedEvent` in `SharedStaminaSystem` is commented out with a `KS14` marker.
@@ -416,7 +416,7 @@ is predicted, call it on the client too. A grabber's `KsGrabber.ThrowSlam` names
 `KsGrabSystem.ThrowBody` passes it on, so a thrower without a `KsGrabber` leaves the victim to land as any thrown
 thing does.
 
-The first `ThrowDoHitEvent` on someone marked calls `ComplexShoveSystem.KnockIntoObstacle` for an obstacle (a
+The first `ThrowDoHitEvent` on someone marked calls `KsShoveObstacleSystem.KnockIntoObstacle` for an obstacle (a
 person, a table) or `KnockIntoWall` for any static body. The marker goes on that hit, on `LandEvent` or on
 `StopThrowEvent`. Mobs don't collide with each other (`MobMask` lacks `MobLayer`), but a thrown entity gets the
 non-hard throwing fixture, which hits people's hard fixtures, so this works for people too. Being non-hard, that
@@ -433,8 +433,9 @@ nowhere, and loose things are hard bodies that the collision itself already push
 is data on the component: `MinThrowForce` (below it the mob stays put), `SpeedPerForce` and `MaxSpeed`,
 `DistancePerForce` and `MaxDistance`, `KnockdownTime` and `Slam`. The force is the explosion's own throw force on the
 mob's tile, ten times the square root of the intensity there, and is zero wherever the explosion throws nothing: a
-large explosion (over `explosion.throw_limit` tiles) throws only at its rim. A buckled mob is left alone, and a pull
-on the mob is broken first. The throw is not predicted: a blast is the server's. A throw adds to the speed the mob
+large explosion (over `explosion.throw_limit` tiles) throws only at its rim. A buckled mob is left alone. A pull on the
+mob is broken first, and someone carried comes off the back they are on (`KsBeforeMobThrownEvent`).
+The throw is not predicted: a blast is the server's. A throw adds to the speed the mob
 already has, so after it the mob's speed is cut back to `MaxSpeed`: blasts in quick succession don't add up past it.
 
 **What a grab and a carry refuse.** A pacifist (`PacifiedComponent`) can hold someone by the neck, but can't
@@ -538,7 +539,7 @@ Two ways in, both through `TryStartCarry`:
   event handled when a carry is possible.
 
 A carry is possible (`CanCarry`) when the following hold. No grip is needed: tgstation needs an aggressive grab, this
-server doesn't. Any pull on the victim is stopped when the carry starts.
+server doesn't. Any pull on the victim, or by them, is stopped when the carry starts.
 - the victim is down and the carrier isn't
 - neither is in a container or carried
 - the carrier has `KsFiremanCarrier.HandsNeeded` (2) hands that are empty or hold the grab, which the carry frees
@@ -566,6 +567,7 @@ removes it or deletes either side cleans up the same way. Triggers:
 - the carrier is downed, inserted into a container or removed
 - the carried is inserted into a container, or moved off the carrier in any other way, as by a teleport or being buckled
   (`EntParentChangedMessage`)
+- the carried is thrown by `KsMobThrowSystem` (`KsBeforeMobThrownEvent`)
 - an escape do-after started from the `KsCarried` alert, a move key or the resist button (`KsResistAttemptEvent`).
   `CanWriggle` refuses it to anyone incapacitated (crit, dead), asleep or stunned, and the do-after's `ExtraCheck`
   cancels a wriggle under way when they go down. `RequireCanInteract` is off because someone carried is knocked down;
@@ -635,7 +637,8 @@ NPC toggles go through `SetInCombatMode` and make no sound.
   `AttemptDisarmAttack`, shields included.
 - `Tests/_KS14/Grab/KsGrabTest.cs`: the ladder through `TogglePull`, hand use, resists with rigged test stages
   (escape chance 0 and 1), release, throw.
-- `Tests/_KS14/Grab/KsFiremanCarryTest.cs`: lift, requirements, put down, wriggle free, carrier deleted.
+- `Tests/_KS14/Grab/KsFiremanCarryTest.cs`: lift, requirements, put down, wriggle free, carrier deleted, the
+  victim's own pull, a carried mob thrown by a blast.
 - `Tests/_KS14/Grab/KsThrowModeTest.cs`: a real client sends the throw request, in and out of throw mode.
 - `Tests/_KS14/Storage/KsEntityStorageCatchTest.cs`: an open closet catches a thrown or shoved person and shuts; a
   closed one doesn't (a shove into it knocks down), and an open one lets a thrown item be.

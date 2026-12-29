@@ -10,6 +10,7 @@ namespace Content.Shared._KS14.OreVent.Drone;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 [AutoGenerateComponentState]
+[Access(typeof(SharedOreVentDroneSystem))]
 public sealed partial class OreVentDroneComponent : Component
 {
     /// <summary>

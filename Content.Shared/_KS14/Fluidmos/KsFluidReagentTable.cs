@@ -4,7 +4,7 @@ namespace Content.Shared._KS14.Fluidmos;
 
 /// <summary>
 ///     The reagents in a <see cref="KsFluidMixture"/>: a small map from <see cref="KsFluidReagentKey"/> to
-///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation.
+///         <see cref="KsFluidAmount"/> that keeps its solid, liquid and vapor totals exact on every mutation, except for <see cref="SetWithoutRecount"/> until <see cref="Recount"/>.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -19,7 +19,7 @@ namespace Content.Shared._KS14.Fluidmos;
 ///     </para>
 /// </remarks>
 [Serializable, NetSerializable]
-public sealed class KsFluidReagentTable
+public sealed partial class KsFluidReagentTable
 {
     private const int DefaultCapacity = 4;
 
@@ -118,6 +118,16 @@ public sealed class KsFluidReagentTable
     ///     destroy it.</param>
     public void Set(in KsFluidReagentKey key, KsFluidAmount amount, bool keepTraces = false)
     {
+        SetWithoutRecount(key, amount, keepTraces);
+        Recount();
+    }
+
+    /// <summary>
+    ///     <see cref="Set"/> for one of a run of writes: the totals and <see cref="Version"/> are stale until the caller calls
+    ///         <see cref="Recount"/> after the last.
+    /// </summary>
+    internal void SetWithoutRecount(in KsFluidReagentKey key, KsFluidAmount amount, bool keepTraces = false)
+    {
         if (!keepTraces)
             Trim(ref amount);
 
@@ -136,8 +146,6 @@ public sealed class KsFluidReagentTable
         {
             Append(key, amount);
         }
-
-        Recount();
     }
 
     /// <summary>
@@ -180,9 +188,23 @@ public sealed class KsFluidReagentTable
     public KsFluidReagentTable Split(float ratio, bool includeLiquid, bool includeVapor)
     {
         var removed = new KsFluidReagentTable(Math.Max(_count, 1));
-        if (ratio <= 0f || _count == 0 || !includeLiquid && !includeVapor)
-            return removed;
+        SplitInto(removed, ratio, includeLiquid, includeVapor);
+        return removed;
+    }
 
+    /// <summary>
+    ///     <see cref="Split"/> into an existing table, whose own contents it replaces.
+    /// </summary>
+    public void SplitInto(KsFluidReagentTable removed, float ratio, bool includeLiquid, bool includeVapor)
+    {
+        removed.Clear();
+        if (ratio <= 0f || _count == 0 || !includeLiquid && !includeVapor)
+            return;
+
+        removed.EnsureCapacity(_count);
+        Array.Clear(removed._solid, 0, _count);
+        Array.Clear(removed._liquid, 0, _count);
+        Array.Clear(removed._vapor, 0, _count);
         ratio = MathF.Min(ratio, 1f);
         Array.Copy(_keys, removed._keys, _count);
         removed._count = _count;
@@ -195,7 +217,6 @@ public sealed class KsFluidReagentTable
 
         DropEmpty();
         removed.DropEmpty();
-        return removed;
     }
 
     private void MoveRatio(float[] source, float[] destination, float ratio, float minimum)
@@ -298,7 +319,10 @@ public sealed class KsFluidReagentTable
         Recount();
     }
 
-    private void Recount()
+    /// <summary>
+    ///     Brings the totals up to the entries and bumps <see cref="Version"/>.
+    /// </summary>
+    internal void Recount()
     {
         SolidTotal = NumericsHelpers.HorizontalAdd(_solid.AsSpan(0, _count));
         LiquidTotal = NumericsHelpers.HorizontalAdd(_liquid.AsSpan(0, _count));

@@ -1,9 +1,6 @@
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
-using Content.Shared.NodeContainer.NodeGroups;
-using Content.Server.NodeContainer.Nodes;
 using Content.Shared._KS14.TileEffects;
-using Content.Shared.NodeContainer;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Chemistry.Components;
@@ -17,8 +14,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Fluidmos;
 
 /// <summary>
-///     Where fluid meets a tile. Tile mixtures never hold fluid: a tile's liquid is its puddle, and its unlinked vapor is
-///         smoke. So every route from a device into a tile goes through <see cref="ReleaseToTile"/> first, and siphoning
+///     Where fluid meets a tile. Tile air can hold vapor but never liquid or solid, and devices still let their unlinked
+///         vapor out as smoke. So every route from a device into a tile goes through <see cref="ReleaseToTile"/> first, and siphoning
 ///         devices draw puddles and smoke back in through <see cref="AbsorbFromTile"/>.
 /// </summary>
 public sealed partial class KsFluidmosTileSystem : EntitySystem
@@ -51,7 +48,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     /// <summary>
     ///     Spills queued from places that must not spawn, drained in <see cref="Update"/>.
     /// </summary>
-    private readonly List<(EntityCoordinates Coordinates, Solution Liquid, Solution Vapor)> _pendingSpills = new();
+    private readonly List<(EntityCoordinates Coordinates, Solution? Liquid, Solution? Vapor)> _pendingSpills = new();
 
     public override void Update(float frameTime)
     {
@@ -93,7 +90,8 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         }
 
         var solid = TakeAll(fluid, released.Temperature, bufferComponent.Liquid, bufferComponent.Vapor);
-        _iceSheetSystem.AddIce(Transform(deviceUid).Coordinates, solid);
+        if (solid != null)
+            _iceSheetSystem.AddIce(Transform(deviceUid).Coordinates, solid);
 
         // What fell short of a solution's 0.01u, kept for the next release.
         if (!fluid.IsEmpty)
@@ -106,8 +104,8 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
 
         var coordinates = Transform(deviceUid).Coordinates;
         Spill(coordinates,
-            spillLiquid ? SplitAll(bufferComponent.Liquid) : new Solution(),
-            spillVapor ? SplitAll(bufferComponent.Vapor) : new Solution());
+            spillLiquid ? SplitAll(bufferComponent.Liquid) : null,
+            spillVapor ? SplitAll(bufferComponent.Vapor) : null);
     }
 
     /// <summary>
@@ -125,74 +123,6 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Spills a pipe's share of its nets' fluid where it stood, on the next update, when damage destroys it outright.
-    ///         Its nets remove the same share from themselves when they drop its nodes. Breaking it (a lesser blow) leaks
-    ///         that share through <c>AtmosUnsafeUnanchorSystem.LeakGas</c> instead. Only destruction spills: a pipe
-    ///         deleted any other way, by an admin say, takes its fluid with it, as it takes its gas.
-    /// </summary>
-    /// <remarks>
-    ///     A uid and component rather than an <see cref="Entity{T}"/>: <see cref="DestructionEventArgs"/> is raised by
-    ///         value, which only that form of handler takes.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnNodeContainerDestroyed(EntityUid uid, NodeContainerComponent component, DestructionEventArgs args)
-    {
-        foreach (var node in component.Nodes.Values)
-        {
-            if (node is not PipeNode { NodeGroup: IPipeNet { Air: { Fluid: { } fluid } air } } pipe || air.Volume <= 0f)
-                continue;
-
-            var share = fluid.Clone();
-            share.Multiply(MathF.Min(pipe.Volume / air.Volume, 1f));
-            QueueSpill(Transform(uid).Coordinates, share, air.Temperature);
-        }
-    }
-
-    /// <summary>
-    ///     Spills a destroyed canister's fluid where it stood. Breaking one dumps its air through
-    ///         <c>DumpCanisterBehavior</c>, but a hard enough blow skips that threshold and only destroys it, and only the
-    ///         gas would otherwise reach the room. Only destruction spills: a canister deleted any other way, by an admin
-    ///         say, takes its fluid with it, as it takes its gas. Portable scrubbers need nothing here, as their own
-    ///         destruction handler already releases their fluid.
-    /// </summary>
-    /// <remarks>
-    ///     A uid and component rather than an <see cref="Entity{T}"/>: <see cref="DestructionEventArgs"/> is raised by
-    ///         value, which only that form of handler takes.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnCanisterDestroyed(EntityUid uid, Content.Shared.Atmos.Piping.Unary.Components.GasCanisterComponent component, DestructionEventArgs args)
-    {
-        SpillContainedFluid(uid, component.Air);
-    }
-
-    /// <summary>
-    ///     Spills a destroyed gas tank's fluid, as <see cref="OnCanisterDestroyed"/> does a canister's.
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnGasTankDestroyed(EntityUid uid, Content.Shared.Atmos.Components.GasTankComponent component, DestructionEventArgs args)
-    {
-        SpillContainedFluid(uid, component.Air);
-    }
-
-    /// <summary>
-    ///     Queues whatever fluid a broken container still holds to spill on its tile, carried or not. Nothing is spilled if
-    ///         its grid or map is going too, as at round end.
-    /// </summary>
-    private void SpillContainedFluid(EntityUid containerUid, GasMixture? air)
-    {
-        if (air?.Fluid is not { IsEmpty: false } fluid)
-            return;
-
-        air.Fluid = null;
-        var transformComponent = Transform(containerUid);
-        if (TerminatingOrDeleted(transformComponent.MapUid) ||
-            transformComponent.GridUid is { } gridUid && TerminatingOrDeleted(gridUid))
-            return;
-
-        QueueSpill(_transformSystem.GetMoverCoordinates(containerUid, transformComponent), fluid, air.Temperature);
-    }
-
-    /// <summary>
     ///     Queues a reagent condensed out of a tile's air to spill onto the tile's puddle on the next update, outside atmos
     ///         processing (<see cref="KsCondensationReaction"/>).
     /// </summary>
@@ -202,12 +132,12 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
             return;
 
         var liquid = new Solution(reagent, FixedPoint2.New(units)) { Temperature = temperature };
-        _pendingSpills.Add((_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid, new Solution()));
+        _pendingSpills.Add((_mapSystem.GridTileToLocal(gridUid, gridComponent, indices), liquid, null));
     }
 
     /// <summary>
     ///     Queues a mixture's fluid to spill at <paramref name="coordinates"/> on the next update, for callers that must
-    ///         not spawn, such as a pipe net losing a deleted pipe.
+    ///         not spawn, such as something being destroyed.
     /// </summary>
     public void QueueSpill(EntityCoordinates coordinates, KsFluidMixture fluid, float temperature)
     {
@@ -217,7 +147,9 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         var liquid = new Solution();
         var vapor = new Solution();
         var solid = TakeAll(fluid, temperature, liquid, vapor);
-        _iceSheetSystem.AddIce(coordinates, solid);
+        if (solid != null)
+            _iceSheetSystem.AddIce(coordinates, solid);
+
         _pendingSpills.Add((coordinates, liquid, vapor));
     }
 
@@ -278,20 +210,18 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Vapor a puddle boiled off as smoke (<c>BoilTileEffect</c>'s smoke mode), held per tile until there is a puff's
-    ///         worth: a transient work list, emptied as each tile reaches it.
+    ///     Gathers vapor a puddle boiled off as smoke (<c>BoilTileEffect</c>'s smoke mode) on its grid
+    ///         (<see cref="KsBoiledSmokeComponent"/>), and releases a tile's once it has a puff's worth.
     /// </summary>
-    private readonly Dictionary<(EntityUid GridUid, Vector2i Tile), Solution> _boiledSmoke = new();
-
     [SubscribeLocalEvent]
     private void OnBoiledToSmoke(ref KsTileEffectSmokeEvent args)
     {
         if (args.Units <= 0f || !_gridQuery.TryComp(args.GridUid, out var gridComponent))
             return;
 
-        var key = (args.GridUid, args.Tile);
-        if (!_boiledSmoke.TryGetValue(key, out var vapor))
-            _boiledSmoke[key] = vapor = new Solution();
+        var tiles = EnsureComp<KsBoiledSmokeComponent>(args.GridUid).Tiles;
+        if (!tiles.TryGetValue(args.Tile, out var vapor))
+            tiles[args.Tile] = vapor = new Solution();
 
         var boiled = new Solution();
         boiled.AddReagent(args.Reagent, FixedPoint2.New(args.Units));
@@ -302,9 +232,9 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         if (vapor.Volume < FixedPoint2.New(KsFluidmos.SmokeThresholdUnits))
             return;
 
-        _boiledSmoke.Remove(key);
+        tiles.Remove(args.Tile);
         var coordinates = _mapSystem.GridTileToLocal(args.GridUid, gridComponent, args.Tile);
-        _pendingSpills.Add((coordinates, new Solution(), vapor));
+        _pendingSpills.Add((coordinates, null, vapor));
     }
 
     /// <summary>
@@ -338,7 +268,7 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         {
             entity.Comp.Remainder = null;
             var solid = TakeAll(remainder, entity.Comp.Liquid.Temperature, entity.Comp.Liquid, entity.Comp.Vapor);
-            if (solid.Volume > FixedPoint2.Zero)
+            if (solid != null)
                 _iceSheetSystem.AddIce(Transform(entity).Coordinates, solid);
         }
 
@@ -353,19 +283,30 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
     ///     Moves every phase of <paramref name="fluid"/> into solutions at <paramref name="temperature"/>: liquid into
     ///         <paramref name="liquid"/>, unlinked vapor into <paramref name="vapor"/>, and the solid out as the result.
     /// </summary>
-    /// <returns>The solid, for the tile's ice sheet.</returns>
-    private Solution TakeAll(KsFluidMixture fluid, float temperature, Solution liquid, Solution vapor)
+    /// <returns>The solid, for the tile's ice sheet, or null without any.</returns>
+    private Solution? TakeAll(KsFluidMixture fluid, float temperature, Solution liquid, Solution vapor)
     {
-        var condensed = fluid.TakeLiquidAsSolution(fluid.LiquidUnits);
-        condensed.Temperature = temperature;
-        liquid.AddSolution(condensed, ProtoMan);
+        // Each phase only when there is some, as most releases hold one.
+        if (fluid.LiquidUnits > 0f)
+        {
+            var condensed = fluid.TakeLiquidAsSolution(fluid.LiquidUnits);
+            condensed.Temperature = temperature;
+            liquid.AddSolution(condensed, ProtoMan);
+        }
 
-        var solid = fluid.TakeSolidAsSolution();
-        solid.Temperature = temperature;
+        Solution? solid = null;
+        if (fluid.SolidUnits > 0f)
+        {
+            solid = fluid.TakeSolidAsSolution();
+            solid.Temperature = temperature;
+        }
 
-        var evaporated = fluid.TakeVaporAsSolution(fluid.VaporMoles, _propertiesSystem);
-        evaporated.Temperature = temperature;
-        vapor.AddSolution(evaporated, ProtoMan);
+        if (fluid.VaporMoles > 0f)
+        {
+            var evaporated = fluid.TakeVaporAsSolution(fluid.VaporMoles, _propertiesSystem);
+            evaporated.Temperature = temperature;
+            vapor.AddSolution(evaporated, ProtoMan);
+        }
 
         return solid;
     }
@@ -377,15 +318,15 @@ public sealed partial class KsFluidmosTileSystem : EntitySystem
         return all;
     }
 
-    private void Spill(EntityCoordinates coordinates, Solution liquid, Solution vapor)
+    private void Spill(EntityCoordinates coordinates, Solution? liquid, Solution? vapor)
     {
         if (!coordinates.IsValid(EntityManager))
             return;
 
-        if (liquid.Volume > FixedPoint2.Zero)
+        if (liquid != null && liquid.Volume > FixedPoint2.Zero)
             _puddleSystem.TrySpillAt(coordinates, liquid, out _, sound: false);
 
-        if (vapor.Volume > FixedPoint2.Zero)
+        if (vapor != null && vapor.Volume > FixedPoint2.Zero)
             ReleaseSmoke(coordinates, vapor);
     }
 

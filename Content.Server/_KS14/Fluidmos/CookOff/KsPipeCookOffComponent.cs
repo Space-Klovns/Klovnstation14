@@ -4,9 +4,9 @@ namespace Content.Server._KS14.Fluidmos.CookOff;
 
 /// <summary>
 ///     A pipe rattling as the explosive fluid in its net cooks off, until it ruptures. Added and removed by
-///         <see cref="KsPipeCookOffSystem"/> only. All runtime state: a saved pipe starts over.
+///         <see cref="KsPipeCookOffSystem"/> only; <see cref="KsPipeRuptureSystem"/> ruptures it. All runtime state: a saved pipe starts over.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsPipeCookOffSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsPipeCookOffSystem), typeof(KsPipeRuptureSystem))]
 public sealed partial class KsPipeCookOffComponent : Component
 {
     /// <summary>

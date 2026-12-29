@@ -28,6 +28,7 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
     private readonly EntProtoId _doctrineRule = "KsTestFcPlanningDoctrineRule";
     private readonly EntProtoId _hoardRule = "KsTestFcPlanningHoardRule";
     private readonly EntProtoId _queueRule = "KsTestFcPlanningQueueRule";
+    private readonly EntProtoId _writtenQueueRule = "KsTestFcPlanningWrittenQueueRule";
     private readonly EntProtoId _strandedRule = "KsTestFcPlanningStrandedRule";
     private readonly EntProtoId _defender = "KsTestFcPlanningDefender";
     private readonly EntProtoId _unit = "KsTestFcPlanningUnit";
@@ -115,6 +116,21 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
     - entity: KsTestFcPlanningUnit
       tags:
       - heavy
+
+- type: entity
+  parent: KsTestFcPlanningBaseRule
+  id: KsTestFcPlanningWrittenQueueRule
+  components:
+  - type: KsFieldCommanderRule
+    assets:
+    - entity: KsTestFcPlanningUnit
+    queuedWaves:
+    - announcement: First.
+      purchases:
+      - asset: 0
+    - announcement: Second.
+      purchases:
+      - asset: 0
 
 - type: entity
   parent: KsTestFcPlanningBaseRule
@@ -317,6 +333,25 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     Waves the rule's own YAML queues can be told apart as those queued later can.
+    /// </summary>
+    [Test]
+    public async Task WavesQueuedInYamlAreTakenOutOneByOne()
+    {
+        var server = Pair.Server;
+        var ruleUid = await SetUp(_writtenQueueRule);
+
+        await server.WaitAssertion(() =>
+        {
+            var component = GetRule(ruleUid).Comp1;
+            Assert.That(component.QueuedWaves, Has.Count.EqualTo(2), "precondition: the YAML queues two");
+
+            Assert.That(server.System<KsFieldCommanderRuleSystem>().TryRemoveQueuedWave((ruleUid, component), component.QueuedWaves[1].Id), Is.True);
+            Assert.That(component.QueuedWaves.Select(wave => wave.Announcement), Is.EqualTo(new[] { "First." }));
+        });
+    }
+
     [Test]
     public async Task QueuedWaveIsSentInPlaceOfTheBudgetsAndOnlyOnce()
     {
@@ -451,10 +486,12 @@ public sealed class KsFieldCommanderWavePlanningTest : GameTest
             Assert.That(component.QueuedWaves, Has.Count.EqualTo(KsFieldCommanderRuleSystem.MaxQueuedWaves));
 
             Assert.That(system.TryRemoveQueuedWave(entity, -1), Is.False);
-            Assert.That(system.TryRemoveQueuedWave(entity, component.QueuedWaves.Count), Is.False);
-            Assert.That(system.TryRemoveQueuedWave(entity, 1), Is.True);
+            Assert.That(system.TryRemoveQueuedWave(entity, component.NextQueuedWaveId), Is.False);
+            var secondId = component.QueuedWaves[1].Id;
+            Assert.That(system.TryRemoveQueuedWave(entity, secondId), Is.True);
             Assert.That(component.QueuedWaves.Select(wave => wave.Announcement).Take(2), Is.EqualTo(new[] { "0", "2" }),
                 "only the wave asked for is taken out");
+            Assert.That(system.TryRemoveQueuedWave(entity, secondId), Is.False, "once it is gone, no other is taken out in its place");
 
             for (var i = 0; i < KsFieldCommanderRuleSystem.MaxAssets * 2 && system.TryAddAsset(entity, new KsFieldCommanderAssetEdit(Entity: _unit)) >= 0; i++)
             {

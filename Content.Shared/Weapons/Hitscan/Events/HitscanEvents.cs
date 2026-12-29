@@ -35,6 +35,19 @@ public record struct HitscanTraceEvent
     /// Target that was being aimed at (Not necessarily hit).
     /// </summary>
     public EntityUid? Target;
+
+    // KS14 start: added
+    /// <summary>
+    /// Whose client predicts the whole shot, reflections included, and so shows it itself. Not always the shooter: a mech's
+    /// pilot, and whoever fired it still once it is reflected.
+    /// </summary>
+    public EntityUid? KsPredictingUser;
+
+    /// <summary>
+    /// Whether this is the shot after a reflection. Nobody aimed it, so it is not taken against what anyone saw.
+    /// </summary>
+    public bool KsReflected;
+    // KS14 end
 }
 
 /// <summary>
@@ -42,6 +55,9 @@ public record struct HitscanTraceEvent
 /// </summary>
 public record struct HitscanRaycastFiredData
 {
+    /// <inheritdoc cref="HitscanTraceEvent.KsPredictingUser"/>
+    public EntityUid? KsPredictingUser; // KS14: added
+
     /// <summary>
     /// Direction that the ray was fired towards.
     /// </summary>

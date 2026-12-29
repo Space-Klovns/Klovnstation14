@@ -14,7 +14,7 @@ namespace Content.Server._KS14.Fluidmos.Devices;
 ///         attached to: every radiator splits an evaporator into its own nets, so the valve never sees the evaporator's
 ///         outlet, where a thermostatic valve's bulb would read the superheat.
 /// </remarks>
-[RegisterComponent, Access(typeof(KsExpansionValveSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsExpansionValveSystem))]
 public sealed partial class KsExpansionValveComponent : Component
 {
     [DataField]
@@ -56,7 +56,7 @@ public sealed partial class KsExpansionValveComponent : Component
     [DataField]
     public TimeSpan UiUpdateInterval = TimeSpan.FromSeconds(1);
 
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer))]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextUiUpdate;
 
     [ViewVariables]

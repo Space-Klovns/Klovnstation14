@@ -455,7 +455,7 @@ public sealed class KsFluidmosNewDeviceTests : GameTest
             fluid.SetAmount(EthanolKey, new KsFluidAmount(0f, 0f, 2f * ethanol!.MolesPerUnit));
             fluid.SetAmount(WaterKey, new KsFluidAmount(0f, 1f, 0f));
 
-            var entries = KsFluidEntry.FromMixture(fluid, propertiesSystem);
+            var entries = propertiesSystem.GetEntries(fluid, KsPhaseMath.ReferencePressure, Atmospherics.T20C);
             Assert.That(entries, Is.Not.Null);
             var bloodEntry = Array.Find(entries!, entry => entry.Reagent == BloodReagent);
             var ethanolEntry = Array.Find(entries!, entry => entry.Reagent == EthanolReagent);
@@ -468,7 +468,7 @@ public sealed class KsFluidmosNewDeviceTests : GameTest
                 Assert.That(ethanolEntry.Linked, Is.False, "Ethanol's vapor is its own, but its entry is marked as linked.");
                 Assert.That(bloodEntry.Liquid, Is.EqualTo(7f).Within(0.01f), "The blood variants didn't sum.");
                 Assert.That(ethanolEntry.Vapor, Is.EqualTo(2f).Within(0.01f), "Vapor wasn't shown in units.");
-                Assert.That(KsFluidEntry.FromMixture(new KsFluidMixture(), propertiesSystem), Is.Null, "An empty mixture listed entries.");
+                Assert.That(propertiesSystem.GetEntries(new KsFluidMixture(), KsPhaseMath.ReferencePressure, Atmospherics.T20C), Is.Null, "An empty mixture listed entries.");
             }
         });
     }

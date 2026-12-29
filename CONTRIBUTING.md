@@ -274,7 +274,7 @@ Enforce "only written through this system" with `[Access(typeof(TheSystem))]` (a
 
 **Subscribe with `[SubscribeLocalEvent]`, not a call in `Initialize`.** The generator infers the event and component from the handler's signature and emits an `AutoSubscriptions()` override, so the class must be `partial` (`RA0056`). Ordering goes in the attribute: `[SubscribeLocalEvent(after: [typeof(SharedGunSystem)])]`. `[SubscribeNetworkEvent]` and `[EventSubscription]` (for `SubscribeAllEvent`) work the same. Delete an `Initialize` left holding only `base.Initialize();`.
 
-Keep the explicit call when the subscription is conditional (an `if`, loop or `#if`), the handler is a lambda, generic, `virtual` or `abstract`, a type argument comes from the class's own type parameters (`BaseHierarchySystem`), one handler serves several subscriptions (`KsSensorSystem.OnEmitterAddedOrRemoved`), or the handler's parameter is a *base* of the subscribed event.
+Keep the explicit call when the subscription is conditional (an `if`, loop or `#if`), the handler is a lambda, generic, `virtual` or `abstract`, a type argument comes from the class's own type parameters (`BaseHierarchySystem`), one handler serves several subscriptions (`KsSensorConsoleSystem.OnEmitterAddedOrRemoved`), or the handler's parameter is a *base* of the subscribed event.
 
 `RA0058` flags convertible calls and has a fixer. It's Info severity, so raise it in `.editorconfig` for the run and put it back afterwards, or the unconverted calls elsewhere become Release errors:
 
@@ -429,7 +429,7 @@ The server runs in `en-US`; each client picks its own culture. **Text formatted 
 - Prototype names and descriptions come from **`ContentLocalizationManager`**, not `prototype.Name`.
 - Every new prototype gets an **`ent-` entry in both `en-US` and `ru-RU`**, under `Resources/Locale/<culture>/_KS14/`, with the prototype's path as a comment above it.
 - Keep fixes in content; never modify `RobustToolbox` to work around the engine's metadata cache.
-- A description says what a thing is, in flavour, with **no number or rule a component also defines** (it goes stale in both languages; the numbers belong in the examine verbs) and no how-to. State and notes are examine lines pushed through `KsExaminePriority`, so their order doesn't depend on spelling. `KsDescriptionStyleTest` checks it. Rules and examples: skill `localization`.
+- A description says what a thing is, in flavour, with **no number or rule a component also defines** (it goes stale in both languages; the numbers belong in the examine verbs) and no how-to. State and notes are examine lines pushed with `args.PushKsGroup(nameof(TheComponent), KsExaminePriority.State)` (`ExaminedEvent.PushGroup` in one of our priority bands), or listed in a `KsExamineText` component if they never change, so their order doesn't depend on spelling. `KsDescriptionStyleTest` checks it. Rules and examples: skill `localization`.
 
 ## 8. Working economically
 

@@ -300,6 +300,65 @@ public sealed class KsZLevelGapPvsTest : GameTest
     }
 
     /// <summary>
+    ///     That a piece that broke off mid-crossing is under ordinary PVS once the crossing is over, decals included.
+    /// </summary>
+    [Test]
+    public async Task TestDecalsOnABrokenOffPieceStopBeingSentAfterTheCrossing()
+    {
+        await OverrideCVar(Side.Server, CVars.NetPVS, true);
+
+        var tileDefinitionManager = Server.ResolveDependency<ITileDefinitionManager>();
+        var mapSystem = SEntMan.System<SharedMapSystem>();
+        var elevatorUid = await SetUpCrossingAsync(gridUid =>
+        {
+            var tile = new Tile(tileDefinitionManager["Plating"].TileId);
+            for (var x = 1; x <= 3; x++)
+                mapSystem.SetTile(gridUid, SEntMan.GetComponent<MapGridComponent>(gridUid), new Vector2i(x, 0), tile);
+        });
+
+        // Two tiles stay with the platform, the last breaks off, which also ends the crossing on the next update.
+        var gapUid = EntityUid.Invalid;
+        var pieceUid = EntityUid.Invalid;
+        var chunkNetEntity = NetEntity.Invalid;
+        await Server.WaitAssertion(() =>
+        {
+            gapUid = SEntMan.GetComponent<TransformComponent>(elevatorUid).MapUid!.Value;
+            Assert.That(SEntMan.HasComponent<KsZLevelGapComponent>(gapUid), "precondition: mid-crossing");
+            mapSystem.SetTile(elevatorUid, SEntMan.GetComponent<MapGridComponent>(elevatorUid), new Vector2i(2, 0), Tile.Empty);
+
+            var query = SEntMan.EntityQueryEnumerator<MapGridComponent, TransformComponent>();
+            while (query.MoveNext(out var gridUid, out _, out var transformComponent))
+            {
+                if (gridUid != elevatorUid && transformComponent.MapUid == gapUid)
+                    pieceUid = gridUid;
+            }
+
+            // Painted on by hand once it is off: a split renumbers the tiles of a piece, which can lose the decals on them.
+            var decalPosition = SEntMan.GetComponent<MapGridComponent>(pieceUid).LocalAABB.Center;
+            Assert.That(SEntMan.System<DecalSystem>().TryAddDecal("BrickTileDarkBox", new EntityCoordinates(pieceUid, decalPosition), out _));
+            Assert.That(SEntMan.System<ServerChunkEntitySystem>().TryGetChunk(pieceUid, ChunkEntitySystem.GetChunkIndices(decalPosition), out var chunk));
+            chunkNetEntity = SEntMan.GetNetEntity(chunk!.Value.Owner);
+
+            // Somewhere else entirely, so nothing ordinary sends it
+            mapSystem.CreateMap(out var elsewhereMapId);
+            Server.PlayerMan.SetAttachedEntity(Pair.Player!, SEntMan.SpawnEntity(null, new MapCoordinates(Vector2.Zero, elsewhereMapId)));
+        });
+        await Pair.RunTicksSync(30);
+
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.Deleted(gapUid), "precondition: the crossing is over");
+            Assert.That(SEntMan.Deleted(pieceUid), Is.False, "the piece was put down");
+        });
+        await Client.WaitAssertion(() =>
+        {
+            var sent = CEntMan.TryGetEntity(chunkNetEntity, out var chunkUid) &&
+                (CEntMan.GetComponent<MetaDataComponent>(chunkUid.Value).Flags & MetaDataFlags.Detached) == 0;
+            Assert.That(sent, Is.False, "its decals are still sent to everyone after the crossing");
+        });
+    }
+
+    /// <summary>
     ///     That a passenger riding a platform across a gap is still sent the floor underneath them.
     /// </summary>
     /// <remarks>

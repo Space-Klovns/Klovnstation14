@@ -53,7 +53,7 @@ public sealed partial class KsRaidGenerationJob
                 if (FindRoomExitPoint(grid, tiles[index]) is { } roomPoint)
                     raidMapComponent.ExtractionPoints.Add(roomPoint);
                 else
-                    _sawmill.Error($"Raid map for theme {_themeId} (seed {_seed}): no extraction point stands on exit room tile {tiles[index]}");
+                    _sawmill.Error($"Raid map for theme {_themeId} (seed {raidMapComponent.Seed}): no extraction point stands on exit room tile {tiles[index]}");
 
                 continue;
             }

@@ -18,6 +18,11 @@ public sealed class KsGearPlacement
     public readonly List<EntityUid> Unplaced = new();
 
     /// <summary>
+    ///     Accessories with no jumpsuit to go on, or none that takes them, that went into the mob's hands instead.
+    /// </summary>
+    public readonly List<EntityUid> Unattached = new();
+
+    /// <summary>
     ///     What was never spawned, as the mob has no such slot, or no hands.
     /// </summary>
     public readonly List<EntProtoId> Missing = new();

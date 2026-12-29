@@ -4,13 +4,16 @@ using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Language;
 using Content.Server.Animals.Components;
+using Content.Server.Cloning;
 using Content.Server.Examine;
 using Content.Server.Radio;
+using Content.Server.Radio.EntitySystems;
 using Content.Server.Vocalization.Systems;
 using Content.Shared._KS14.Language;
 using Content.Shared._KS14.Language.Components;
 using Content.Shared.Animals.Components;
 using Content.Shared.Chat;
+using Content.Shared.Cloning;
 using Content.Shared.Radio;
 using Content.Shared.Radio.Components;
 using Content.Shared.Speech;
@@ -36,6 +39,7 @@ public sealed class KsLanguageTests : GameTest
 
     private static readonly ProtoId<KsLanguagePrototype> Common = "KsLangCommon";
     private static readonly ProtoId<RadioChannelPrototype> CommonChannel = "Common";
+    private static readonly ProtoId<CloningSettingsPrototype> CloningPodSettings = "CloningPod";
     private static readonly ProtoId<KsLanguagePrototype> Vox = "KsLangVox";
     private static readonly ProtoId<KsLanguagePrototype> Dwarvish = "KsLangDwarvish";
     private static readonly ProtoId<KsLanguagePrototype> Klovnish = "KsLangKlovnish";
@@ -559,6 +563,122 @@ public sealed class KsLanguageTests : GameTest
             Assert.That(noCloneEv.NewChatMessage, Is.Not.Null);
             Assert.That(noCloneEv.KsNewObfuscatedChatMessage, Is.Null, "a default-language broadcast needs no scrambled substitute");
         });
+    }
+
+    /// <summary>
+    ///     What a player types is text, whatever the jammer leaves of it.
+    /// </summary>
+    [Test]
+    public async Task AGarbledMessageStaysText()
+    {
+        const string message = "[[ ] \\ [/color] [bold";
+        const string scrambled = "[honk \\";
+        var map = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var jammer = SEntMan.SpawnEntity(null, map.GridCoords);
+            var jam = SEntMan.AddComponent<RadioJammerComponent>(jammer);
+            jam.OnlyGarbleReceivedMessages = true;
+            jam.GarbleStrength = 0f; // every character survives
+            jam.SelectedPowerLevel = 0;
+            jam.Settings = new[]
+            {
+                new RadioJammerComponent.RadioJamSetting { Wattage = 1f, Range = 10f, Message = "x", Name = "x" },
+            };
+            SEntMan.AddComponent<ActiveRadioJammerComponent>(jammer);
+
+            var receiver = SEntMan.SpawnEntity(null, map.GridCoords);
+            var chatMsg = new MsgChatMessage
+            {
+                Message = new ChatMessage(ChatChannel.Radio, message, "wrapped", NetEntity.Invalid, null),
+            };
+            var attemptEv = new RadioReceiveAttemptEvent(SProtoMan.Index(CommonChannel), receiver, receiver, chatMsg, scrambled);
+            SEntMan.EventBus.RaiseEvent(EventSource.Local, ref attemptEv);
+
+            AssertShows(attemptEv.NewChatMessage, message);
+            AssertShows(attemptEv.KsNewObfuscatedChatMessage, scrambled);
+        });
+
+        return;
+
+        static void AssertShows(MsgChatMessage? chatMessage, string text)
+        {
+            Assert.That(chatMessage, Is.Not.Null, "a garble jammer must substitute the broadcast");
+            Assert.That(FormattedMessage.TryFromMarkup(chatMessage!.Message.WrappedMessage, out var line), Is.True,
+                "the garbled text must not be read as markup");
+            Assert.That(line!.ToString(), Does.Contain(text), "the listener must see the characters as they were sent");
+        }
+    }
+
+    /// <summary>
+    ///     A radio with a speaker says what it receives aloud, so what it receives has to be garbled as well as the chat line.
+    /// </summary>
+    [Test]
+    public async Task GarblingJammerKeepsTheClearTextAndNameFromSpeakers()
+    {
+        const string Secret = "The bomb is armed", Name = "Urist McSpeaker";
+        var map = await Pair.CreateTestMap();
+        await Pair.RunTicksSync(5);
+
+        var probe = Server.System<KsSpokenTextProbeSystem>();
+        EntityUid radio = default, source = default;
+        await Server.WaitPost(() =>
+        {
+            var jammer = SEntMan.SpawnEntity(null, map.GridCoords);
+            var jam = SEntMan.AddComponent<RadioJammerComponent>(jammer);
+            jam.OnlyGarbleReceivedMessages = true;
+            jam.GarbleStrength = 1f; // deterministic: every character garbles
+            jam.SelectedPowerLevel = 0;
+            jam.Settings = new[]
+            {
+                new RadioJammerComponent.RadioJamSetting { Wattage = 1f, Range = 10f, Message = "x", Name = "x" },
+            };
+
+            source = SEntMan.SpawnEntity(null, map.GridCoords);
+            SEntMan.System<MetaDataSystem>().SetEntityName(source, Name);
+            SEntMan.AddComponent<TelecomExemptComponent>(source);
+
+            radio = SEntMan.SpawnEntity(null, map.GridCoords);
+            SEntMan.AddComponent<SpeechComponent>(radio);
+            SEntMan.AddComponent<RadioSpeakerComponent>(radio);
+            SEntMan.AddComponent<TelecomExemptComponent>(radio); // for the probe
+            SEntMan.AddComponent<ActiveRadioComponent>(radio).Channels.Add(CommonChannel);
+
+            var radioSystem = SEntMan.System<RadioSystem>();
+            probe.Spoken.Clear();
+            probe.NamesReceived.Clear();
+            radioSystem.SendRadioMessage(source, Secret, CommonChannel, source);
+            Assert.That(probe.Spoken, Has.Count.EqualTo(1), "precondition: the radio says what it receives");
+            Assert.That(probe.Spoken[0], Is.EqualTo((radio, Secret)));
+
+            SEntMan.AddComponent<ActiveRadioJammerComponent>(jammer);
+            radioSystem.SendRadioMessage(source, Secret, CommonChannel, source);
+        });
+
+        Assert.That(probe.Spoken, Has.Count.EqualTo(2), "a garbled message is still said");
+        using var scope = Assert.EnterMultipleScope();
+        // Not by its length: chat takes out what garbles into a smiley, such as a trailing ^^.
+        Assert.That(probe.Spoken[1].Message, Does.Not.Match("[A-Za-z]"), "the speaker said some of the clear text");
+        Assert.That(probe.NamesReceived[1], Is.Not.Null.And.Not.EqualTo(Name), "the speaker is to say who was speaking");
+    }
+
+    [Test]
+    public async Task CloneSpeaksTheOriginalsTraitLanguages()
+    {
+        var map = await Pair.CreateTestMap();
+        await Server.WaitAssertion(() =>
+        {
+            var original = SEntMan.SpawnEntity("MobHuman", map.GridCoords);
+            new KsLanguageAddSpecial { Speaks = new() { Klovnish } }.AfterEquip(original);
+
+            Assert.That(SEntMan.System<CloningSystem>().TryCloning(original, map.MapCoords, CloningPodSettings, out var clone), "precondition: cloned");
+            Assert.That(SEntMan.TryGetComponent(clone, out KsLanguageSpeakerComponent? speaker), "the clone has no languages");
+            Assert.That(speaker!.Spoken, Is.EquivalentTo(new[] { Common, Klovnish }));
+        });
+
+        // the partial adds to upstream's list, and doesn't replace it
+        Assert.That(SProtoMan.Index(CloningPodSettings).Components, Is.SupersetOf(new[] { "KsLanguageKnowledge", "Pacified", "Muted" }));
     }
 
     [Test]

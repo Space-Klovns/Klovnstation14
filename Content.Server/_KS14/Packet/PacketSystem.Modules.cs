@@ -75,7 +75,7 @@ public sealed partial class PacketSystem
             if (!HasModule(ent.Comp, module.Name))
                 continue;
 
-            object[] args = [EntityManager, _prototypeManager, this];
+            object[] args = [EntityManager, ProtoMan, this];
             if (Activator.CreateInstance(module, args) is not PacketModule moduleInstance)
                 continue;
 

@@ -1,4 +1,5 @@
 using Content.Shared._KS14.Weapons.Ranged;
+using Content.Shared._KS14.Weapons.ShotDamage;
 using Content.Shared.Weapons.Ranged.Components;
 
 namespace Content.Shared.Weapons.Ranged.Systems;
@@ -12,6 +13,11 @@ public abstract partial class SharedGunSystem
     {
         if (shotProjectiles.Count > 0)
         {
+            // Before anything below changes what this shot deals.
+            var shotBeginsEv = new KsProjectileShotBeginsEvent();
+            foreach (var projectileUid in shotProjectiles)
+                RaiseLocalEvent(projectileUid, ref shotBeginsEv);
+
             var ammoUsedEv = new KsAmmoUsedEvent(shotProjectiles, userUid);
             foreach (var (firedAmmoUid, _) in ammo)
             {

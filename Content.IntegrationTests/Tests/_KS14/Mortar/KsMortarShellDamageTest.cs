@@ -3,10 +3,12 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.IntegrationTests.Tests._KS14.FieldCommander;
 using Content.Server.Explosion.EntitySystems;
 using Content.Shared._RMC14.Vendors;
 using Content.Shared.Armor;
+using Content.Shared.CCVar;
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Explosion;
@@ -49,6 +51,9 @@ public sealed class KsMortarShellDamageTest : GameTest
     [Test]
     public async Task DirectHitCritsAnArmouredDefenderWithRoomToSpare()
     {
+        // All three blasts land in one tick, however slow the machine, so nothing else hurts a defender before its blast.
+        await OverrideCVar(Side.Server, CCVars.ExplosionMaxProcessingTime, 10_000f);
+
         var testMap = await Pair.CreateTestMap();
         var explosionSystem = SEntMan.System<ExplosionSystem>();
         var damageableSystem = SEntMan.System<DamageableSystem>();

@@ -1,4 +1,6 @@
+using System.Linq;
 using Content.Shared._KS14.VentCrawling;
+using Content.Shared.DoAfter;
 using Robust.Shared.Player;
 
 namespace Content.Server._KS14.VentCrawling;
@@ -9,6 +11,9 @@ namespace Content.Server._KS14.VentCrawling;
 public sealed partial class KsVentUnattendedSystem : EntitySystem
 {
     [Dependency] private KsVentCrawlingSystem _crawlingSystem = default!;
+    [Dependency] private SharedDoAfterSystem _doAfterSystem = default!;
+
+    [Dependency] private EntityQuery<DoAfterComponent> _doAfterQuery = default!;
 
     [SubscribeLocalEvent]
     private void OnPlayerDetached(Entity<KsVentTravellerComponent> entity, ref PlayerDetachedEvent args)
@@ -16,6 +21,22 @@ public sealed partial class KsVentUnattendedSystem : EntitySystem
         // Deleting a player's mob detaches them too.
         if (!TerminatingOrDeleted(entity))
             EnsureComp<KsVentUnattendedComponent>(entity);
+    }
+
+    /// <summary>
+    /// Nobody is there to go in any more.
+    /// </summary>
+    [SubscribeLocalEvent]
+    private void OnEnteringPlayerDetached(Entity<KsVentCrawlerComponent> entity, ref PlayerDetachedEvent args)
+    {
+        if (TerminatingOrDeleted(entity) || !_doAfterQuery.TryComp(entity, out var doAfterComponent))
+            return;
+
+        foreach (var doAfter in doAfterComponent.DoAfters.Values.ToArray())
+        {
+            if (doAfter.Args.Event is KsVentEnterDoAfterEvent)
+                _doAfterSystem.Cancel(doAfter.Id, doAfterComponent);
+        }
     }
 
     [SubscribeLocalEvent]

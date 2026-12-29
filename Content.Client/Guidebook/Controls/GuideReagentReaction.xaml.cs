@@ -202,7 +202,7 @@ public sealed partial class GuideReagentReaction : BoxContainer, ISearchableCont
             ("maxTemp", maxTemp),
             ("hasMax", !float.IsPositiveInfinity(maxTemp)));
 
-        MixLabel.SetMarkup(text);
+        MixLabel.SetMarkup(KsWithInhibitors/* KS14: added */(text, prototype));
     }
 
     public bool CheckMatchesSearch(string query)

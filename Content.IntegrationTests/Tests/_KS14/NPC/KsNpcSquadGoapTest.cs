@@ -1,5 +1,5 @@
 #nullable enable
-using Content.Server._KS14.NPC.Squad.Tactics;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Shared._KS14.NPC;
 
 namespace Content.IntegrationTests.Tests._KS14.NPC;

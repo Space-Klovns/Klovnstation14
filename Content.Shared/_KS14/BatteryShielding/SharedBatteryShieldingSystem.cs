@@ -38,10 +38,10 @@ public abstract partial class SharedBatteryShieldingSystem : EntitySystem
         var btfoEqe = EntityQueryEnumerator<BtfoingBatteryShieldingComponent, BatteryShieldingComponent>();
         while (btfoEqe.MoveNext(out var uid, out var btfoingComponent, out var shieldingComponent))
         {
-            if (_gameTiming.CurTime < btfoingComponent.BtfoTime)
+            if (btfoingComponent.BtfoTime is not { } btfoTime || _gameTiming.CurTime < btfoTime)
                 continue;
 
-            btfoingComponent.BtfoTime = TimeSpan.MaxValue;
+            btfoingComponent.BtfoTime = null;
             Dirty(uid, btfoingComponent);
 
             // Only the server plays it. Every client runs this timer, not just the user's, so a predicted

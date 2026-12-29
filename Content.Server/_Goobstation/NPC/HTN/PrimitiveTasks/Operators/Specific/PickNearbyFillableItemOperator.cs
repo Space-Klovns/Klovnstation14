@@ -97,10 +97,15 @@ public sealed partial class PickNearbyFillableItemOperator : HTNOperator
             if (path.Result == PathResult.NoPath)
                 continue;
 
+            // KS14 start: it may have been deleted while the path was being found
+            if (!_entManager.TryGetComponent<TransformComponent>(target, out var targetTransformComponent))
+                continue;
+            // KS14 end
+
             return (true, new()
             {
                 {TargetKey, target},
-                {TargetMoveKey, _entManager.GetComponent<TransformComponent>(target).Coordinates},
+                {TargetMoveKey, targetTransformComponent.Coordinates /* KS14: looked up above */},
                 {NPCBlackboard.PathfindKey, path},
             });
         }

@@ -1,3 +1,4 @@
+using System.Linq;
 using Content.Server.Chemistry.TileReactions;
 using Content.Shared._KS14.Burning;
 using Content.Shared.Chemistry;
@@ -31,7 +32,7 @@ public sealed partial class KsItemBurningExtinguishSystem : EntitySystem
     private void OnReaction(Entity<KsItemBurningComponent> entity, ref ReactionEntityEvent args)
     {
         if (args.Method == ReactionMethod.Touch && Extinguishes(args.Reagent))
-            _itemBurningSystem.Extinguish(entity.AsNullable());
+            _itemBurningSystem.Splash(entity.AsNullable(), GetFireStacksTakenOff(args.Reagent, (float)args.ReagentQuantity.Quantity));
     }
 
     /// <summary>
@@ -84,8 +85,16 @@ public sealed partial class KsItemBurningExtinguishSystem : EntitySystem
                 return true;
         }
 
+        return GetTouchExtinguishEffects(reagentPrototype).Any();
+    }
+
+    /// <summary>
+    ///     The effects by which the reagent puts out whoever it touches.
+    /// </summary>
+    private static IEnumerable<Extinguish> GetTouchExtinguishEffects(ReagentPrototype reagentPrototype)
+    {
         if (reagentPrototype.ReactiveEffects == null)
-            return false;
+            yield break;
 
         foreach (var reactiveEffects in reagentPrototype.ReactiveEffects.Values)
         {
@@ -94,11 +103,29 @@ public sealed partial class KsItemBurningExtinguishSystem : EntitySystem
 
             foreach (var effect in reactiveEffects.Effects)
             {
-                if (effect is Extinguish)
-                    return true;
+                if (effect is Extinguish extinguishEffect)
+                    yield return extinguishEffect;
             }
         }
+    }
 
-        return false;
+    /// <summary>
+    ///     How many fire stacks <paramref name="quantity"/> units of the reagent take off a burning mob they touch,
+    ///         scaled as the entity effects are. One that only puts out tile fires takes none off a mob, so it counts
+    ///         as a plain <see cref="Extinguish"/> effect here.
+    /// </summary>
+    private static float GetFireStacksTakenOff(ReagentPrototype reagentPrototype, float quantity)
+    {
+        var takenOff = 0f;
+        var hasEffect = false;
+
+        foreach (var effect in GetTouchExtinguishEffects(reagentPrototype))
+        {
+            hasEffect = true;
+            if (quantity >= effect.MinScale)
+                takenOff -= effect.FireStacksAdjustment * (effect.Scaling ? quantity : MathF.Min(quantity, 1f));
+        }
+
+        return hasEffect ? takenOff : -new Extinguish().FireStacksAdjustment * quantity;
     }
 }

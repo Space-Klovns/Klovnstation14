@@ -320,8 +320,8 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
         if (!IsBurning(flammable))
             return false;
 
-        // Extinguishing zeroes the fire stacks as well, so there is nothing left to adjust them by.
-        var extinguishEvent = new ExtinguishEvent { FireStacksAdjustment = 0f };
+        // Smothering puts the fire out and zeroes the fire stacks, so there is nothing left to adjust them by.
+        var extinguishEvent = new ExtinguishEvent { FireStacksAdjustment = 0f, KsSmother = true };
         RaiseLocalEvent(flammable.Owner, ref extinguishEvent);
         return true;
     }
@@ -545,7 +545,9 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnAnchorStateChanged(Entity<KsFoamBlanketComponent> entity, ref AnchorStateChangedEvent args)
     {
+        // Re-anchored: only passing through, on its way with its tile to the grid a split made of it.
         if (args.Anchored ||
+            args.Reanchoring ||
             entity.Comp.LifeStage > ComponentLifeStage.Running ||
             TerminatingOrDeleted(entity.Owner))
             return;

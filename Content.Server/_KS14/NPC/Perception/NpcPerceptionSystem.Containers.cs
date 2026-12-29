@@ -66,7 +66,7 @@ public sealed partial class NpcPerceptionSystem
     {
         var otherMapCoordinates = _transformSystem.ToMapCoordinates(coordinates, logError: false);
         return otherMapCoordinates.MapId == observerMapCoordinates.MapId
-            ? (otherMapCoordinates.Position - observerMapCoordinates.Position).Length()
+            ? _planetWrapSystem.Delta(observerMapCoordinates, otherMapCoordinates).Length()
             : float.NaN;
     }
 

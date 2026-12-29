@@ -86,6 +86,21 @@ public sealed partial class NPCSteeringComponent : Component
     /// </summary>
     [ViewVariables, AutoPausedField]
     public TimeSpan KsBeelineClearUntil;
+
+    /// <summary>
+    /// Where the target was when <see cref="CurrentPath"/> was planned to somewhere short of it, to within shooting range
+    /// say. The path is good until the target has moved from there. Without one, it is measured from the path's end.
+    /// See NPCSteeringSystem.KsSetPlannedPath.
+    /// </summary>
+    [ViewVariables]
+    public EntityCoordinates? KsPlannedGoal;
+
+    /// <summary>
+    /// How much further than planned this move may take it, if there is a limit. Any other way that is longer is no way,
+    /// and the move fails. See NPCSteeringSystem.KsSetPlannedPath.
+    /// </summary>
+    [ViewVariables]
+    public Content.Server._KS14.NPC.Pathfinding.KsWalkLimit? KsWalkLimit;
     // KS14 end
 
     /// <summary>

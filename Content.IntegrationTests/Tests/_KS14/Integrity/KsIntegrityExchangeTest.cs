@@ -174,6 +174,62 @@ public sealed class KsIntegrityExchangeTest : GameTest
         }
     }
 
+    /// <summary>
+    ///     A session that has been here a while is overdue, but its client still has to hear that the feature is on.
+    /// </summary>
+    [Test]
+    public async Task TurningItOnGivesClientsTimeToHearOfIt()
+    {
+        var server = Pair.Server;
+        var manager = server.ResolveDependency<KsIntegrityServerManager>();
+        var policy = server.ResolveDependency<IKsIntegrityPolicy>();
+        ICommonSession session = Pair.Player;
+
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityEnabled, false);
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityExemptAdmins, false);
+        await OverrideCVar(Side.Server, KsCCVars.IntegrityChallengeInterval, 1f);
+        await Settle();
+
+        var ready = false;
+        for (var i = 0; i < 100 && !ready; i++)
+        {
+            await Task.Delay(200);
+            await server.WaitPost(() => ready = policy.IsReady(session));
+        }
+
+        Assert.That(ready, "precondition: the session may be challenged");
+        await Task.Delay(1500); // past the interval
+
+        var outcomes = new List<KsIntegrityChallengeOutcome>();
+        void OnClosed(ICommonSession closedSession, KsIntegrityChallengeOutcome outcome) => outcomes.Add(outcome);
+        await server.WaitPost(() => manager.ChallengeClosed += OnClosed);
+
+        try
+        {
+            await OverrideCVar(Side.Server, KsCCVars.IntegrityEnabled, true);
+            await server.WaitRunTicks(2);
+            await server.WaitAssertion(() => Assert.That(manager.TryGetOpenChallengeNonce(session, out _), Is.False,
+                "a client was challenged before it could know the feature is on"));
+
+            for (var i = 0; i < 300 && outcomes.Count == 0; i++)
+            {
+                await Pair.RunTicksSync(5);
+                await Task.Delay(50);
+            }
+
+            Assert.That(outcomes, Is.Not.Empty, "nobody was ever challenged");
+            Assert.That(outcomes[0], Is.EqualTo(KsIntegrityChallengeOutcome.Answered));
+        }
+        finally
+        {
+            await server.WaitPost(() =>
+            {
+                manager.ChallengeClosed -= OnClosed;
+                manager.ForgetSession(session);
+            });
+        }
+    }
+
     private static KsIntegrityReportMessage Report(uint sequence, byte[] nonce = null)
     {
         var report = new KsIntegrityReportMessage { Sequence = sequence };

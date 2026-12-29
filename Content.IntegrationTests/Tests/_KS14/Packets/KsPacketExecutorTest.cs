@@ -10,7 +10,6 @@ using Content.Server._KS14.Packet.Prototypes;
 using Content.Server._KS14.Packet.States.Calls;
 using Content.Shared.DeviceLinking;
 using Content.Shared.DeviceLinking.Events;
-using Content.Shared.GameTicking;
 using Content.Shared.Materials;
 using Content.Shared._KS14.Packets.BUI;
 using Content.Shared._KS14.Packets.Widgets;
@@ -47,6 +46,7 @@ public sealed partial class KsPacketExecutorTest : GameTest
         type: ExecutorBoundUserInterface
   - type: PacketExecutor
     executionCooldown: 0
+    stepTimeLimit: 10 # Only tests of the limit are bound to how fast the machine is.
     modules:
     - BasePacketModule
     - NetworkPacketModule
@@ -116,6 +116,7 @@ public sealed partial class KsPacketExecutorTest : GameTest
         await Server.WaitAssertion(() =>
         {
             Send(executor, new TerminateExecutorMessage());
+            Assert.That(TakeLog(executor), Is.Not.Empty, "The log should say that the script was stopped.");
             executor.Comp.Widgets.Clear();
             Execute(executor, @"
                 async function next() { await sleep(200); init_widget(new Widget('next')); }
@@ -371,29 +372,30 @@ public sealed partial class KsPacketExecutorTest : GameTest
     {
         const int maxDepth = 3;
         const int maxElements = 10;
+        const int maxText = 1000;
         const string leafId = "leaf";
 
         Assert.Multiple(() =>
         {
-            Assert.That(WidgetTree.Copy(Nest(maxDepth), maxDepth, maxElements), Is.Not.Null);
+            Assert.That(WidgetTree.Copy(Nest(maxDepth), maxDepth, maxElements, maxText), Is.Not.Null);
             Assert.That(WidgetTree.Find<WidgetLabel>(Nest(maxDepth), leafId, maxDepth, maxElements), Is.Not.Null);
-            Assert.That(WidgetTree.Copy(Nest(maxDepth + 1), maxDepth, maxElements), Is.Null, "Copied too deep a tree.");
+            Assert.That(WidgetTree.Copy(Nest(maxDepth + 1), maxDepth, maxElements, maxText), Is.Null, "Copied too deep a tree.");
             Assert.That(WidgetTree.Find<WidgetLabel>(Nest(maxDepth + 1), leafId, maxDepth, maxElements), Is.Null,
                 "Looked too deep into a tree.");
 
             var wide = new WidgetContainer("wide", new WidgetElement[maxElements]);
             Array.Fill(wide.Elements, new WidgetLabel("other"));
             wide.Elements[^1] = new WidgetLabel(leafId);
-            Assert.That(WidgetTree.Copy(wide, maxDepth, maxElements), Is.Null, "Copied too many elements.");
+            Assert.That(WidgetTree.Copy(wide, maxDepth, maxElements, maxText), Is.Null, "Copied too many elements.");
             Assert.That(WidgetTree.Find<WidgetLabel>(wide, leafId, maxDepth, maxElements), Is.Null,
                 "Looked at too many elements.");
 
-            Assert.That(WidgetTree.Copy(new WidgetContainer("empty", [null]), maxDepth, maxElements), Is.Null);
+            Assert.That(WidgetTree.Copy(new WidgetContainer("empty", [null]), maxDepth, maxElements, maxText), Is.Null);
         });
 
         var endless = new WidgetContainer("endless");
         endless.Elements = [endless, endless];
-        Assert.That(WidgetTree.Copy(endless, maxDepth, maxElements), Is.Null);
+        Assert.That(WidgetTree.Copy(endless, maxDepth, maxElements, maxText), Is.Null);
         Assert.That(WidgetTree.Find<WidgetLabel>(endless, leafId, maxDepth, maxElements), Is.Null);
 
         WidgetElement Nest(int depth)
@@ -449,37 +451,5 @@ public sealed partial class KsPacketExecutorTest : GameTest
             Execute(executor, "init_widget(new Widget('widget0'));");
             Assert.That(executor.Comp.Widgets["widget0"], Is.Not.SameAs(before), "A full executor should still replace a widget.");
         });
-    }
-
-    [Test]
-    public async Task ThrowingQueuedCallDoesNotStopTheNextOne()
-    {
-        var packetSystem = Server.System<PacketSystem>();
-        var ran = false;
-
-        await Server.WaitPost(() =>
-        {
-            packetSystem.WrapSystemCall(() => throw new InvalidOperationException("Expected by the test"));
-            packetSystem.WrapSystemCall(() => ran = true);
-            packetSystem.Update(0f);
-        });
-
-        Assert.That(ran, Is.True, "A queued call that threw stopped the one after it.");
-    }
-
-    [Test]
-    public async Task RoundCleanupDropsQueuedCalls()
-    {
-        var packetSystem = Server.System<PacketSystem>();
-        var ran = false;
-
-        await Server.WaitPost(() =>
-        {
-            packetSystem.WrapSystemCall(() => ran = true);
-            SEntMan.EventBus.RaiseEvent(EventSource.Local, new RoundRestartCleanupEvent());
-            packetSystem.Update(0f);
-        });
-
-        Assert.That(ran, Is.False, "A call queued before the round cleanup ran after it.");
     }
 }

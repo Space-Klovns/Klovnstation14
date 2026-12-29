@@ -1,7 +1,5 @@
 using System.Linq;
-using Content.Shared._KS14.WordFilter;
 using Content.Shared.Chat;
-using Robust.Shared.Utility;
 
 namespace Content.Client.UserInterface.Systems.Chat;
 
@@ -31,18 +29,9 @@ public sealed partial class ChatUIController
             return true;
         var message = entry.Message;
 
-        if (_ksSlurFilterEnabled && _wordFilterSystem != null)
-            _wordFilterSystem.FilterAndReplaceString(ref translated, WordFilterCategory.Slur);
-
-        var original = FormattedMessage.EscapeText(message.Message);
-        var index = entry.WrappedTemplate.LastIndexOf(original, StringComparison.Ordinal);
-        if (index < 0)
+        if (!KsTrySwapBody(message, entry.WrappedTemplate, translated))
             return true;
 
-        message.WrappedMessage = entry.WrappedTemplate[..index] + FormattedMessage.EscapeText(translated) +
-                                 entry.WrappedTemplate[(index + original.Length)..];
-        message.Message = translated;
-        KsApplyChatHighlights(message);
         _ksHiddenTranslations[id] = (message, entry.WrappedTemplate, true);
         UpdateTranslatedSpeechBubbles(message);
         return true;

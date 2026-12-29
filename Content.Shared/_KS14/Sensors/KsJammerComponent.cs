@@ -16,14 +16,15 @@ namespace Content.Shared._KS14.Sensors;
 ///     Faction-blind: it jams allied radars caught in it too, hence the blind rear.
 /// </summary>
 [RegisterComponent]
+[Access(typeof(KsSharedSensorSystem))]
 public sealed partial class KsJammerComponent : Component
 {
     /// <summary>
     ///     Checked together with power and mounting each tick. Defaults OFF, unlike a
     ///         radar: jamming is a deliberate offensive act (it broadcasts you to enemy
     ///         ELINT and burns power). Radar and jammer are mutually exclusive on a grid:
-    ///         switching one on silences the other (KsSensorSystem.ToggleGridRadar /
-    ///         ToggleGridJammer), and radar wins any residual tie in RebuildEmissions.
+    ///         switching one on silences the other (KsEmissionSystem.ToggleGridRadar /
+    ///         ToggleGridJammer), and radar wins any residual tie there.
     /// </summary>
     [DataField]
     [ViewVariables(VVAccess.ReadWrite)]

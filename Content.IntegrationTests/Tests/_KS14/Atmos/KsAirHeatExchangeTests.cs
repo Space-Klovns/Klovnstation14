@@ -520,7 +520,7 @@ public sealed class KsAirHeatExchangeTests : GameTest
             Assert.That(solutionContainerSystem.TryGetSolution(sheet.Owner, KsIceSheetComponent.SolutionName, out _, out var solution));
             var volumeBefore = solution.Volume;
 
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
             Assert.That(solution.Volume, Is.EqualTo(volumeBefore), "Ice sublimed out of a sealed tile.");
         });
     }
@@ -584,7 +584,7 @@ public sealed class KsAirHeatExchangeTests : GameTest
             var openBefore = Temperature(openPuddleUid);
             var sealedBefore = Temperature(sealedPuddleUid);
 
-            iceSystem.UpdateHeatExchange(0.1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(0.1f, conductance: 0f, referenceVolume: 20f);
 
             var openDrop = openBefore - Temperature(openPuddleUid);
             Assert.That(openDrop, Is.GreaterThan(0f), "The ice took no heat from its puddle, so this proves nothing.");
@@ -618,7 +618,7 @@ public sealed class KsAirHeatExchangeTests : GameTest
             Assert.That(solutionContainerSystem.TryGetSolution(sheet.Owner, KsIceSheetComponent.SolutionName, out _, out var solution));
             volumeBefore = solution!.Volume;
 
-            server.System<KsIceSheetSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
+            server.System<KsIceSheetHeatSystem>().UpdateHeatExchange(1f, conductance: 0f, referenceVolume: 20f);
             Assert.That(solution.Volume, Is.LessThan(volumeBefore), "Ice did not sublime into a map's air.");
         });
     }

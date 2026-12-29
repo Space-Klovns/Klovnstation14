@@ -1,9 +1,12 @@
 #nullable enable
+#pragma warning disable RA0002 // sensors are switched by hand, without the console
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Contacts;
+using Content.Server._KS14.Sensors.Emissions;
 using Content.Shared._KS14.Sensors;
 using Content.Shared._KS14.Sensors.Prototypes;
 using Robust.Shared.GameObjects;
@@ -201,7 +204,7 @@ public sealed class KsRwrSystemTest : GameTest
         var entManager = server.ResolveDependency<IEntityManager>();
         var mapSystem = entManager.System<SharedMapSystem>();
         var xformSystem = entManager.System<SharedTransformSystem>();
-        var sensors = entManager.System<KsSensorSystem>();
+        var sensors = entManager.System<KsEmissionSystem>();
 
         var map = await Pair.CreateTestMap();
 

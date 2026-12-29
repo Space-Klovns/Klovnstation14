@@ -65,7 +65,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
                 mapSurvived |= !TerminatingOrDeleted(mapUid);
 
             _pendingLostOverseerMaps.Clear();
-            if (mapSurvived && (_hiveSystem.TryGetHive(out _) || HasLivingForms()))
+            if (mapSurvived && !HasLivingOverseer() && (_hiveSystem.TryGetHive(out _) || HasLivingForms()))
                 LoseOverseer();
         }
 
@@ -102,14 +102,19 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
                 return false;
         }
 
-        var overseerQuery = EntityQueryEnumerator<KsFloodOverseerComponent>();
-        while (overseerQuery.MoveNext(out var overseerUid, out _))
+        return !HasLivingOverseer();
+    }
+
+    private bool HasLivingOverseer()
+    {
+        var query = EntityQueryEnumerator<KsFloodOverseerComponent>();
+        while (query.MoveNext(out var uid, out _))
         {
-            if (_formSystem.IsLiving(overseerUid))
-                return false;
+            if (_formSystem.IsLiving(uid))
+                return true;
         }
 
-        return true;
+        return false;
     }
 
     /// <summary>
@@ -194,7 +199,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnMobStateChanged(Entity<KsFloodFormComponent> entity, ref MobStateChangedEvent args)
     {
-        if (args.NewMobState == MobState.Dead && HasComp<KsFloodOverseerComponent>(entity))
+        if (args.NewMobState == MobState.Dead && HasComp<KsFloodOverseerComponent>(entity) && !HasLivingOverseer())
             LoseOverseer();
     }
 

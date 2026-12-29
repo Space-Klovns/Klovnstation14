@@ -69,7 +69,6 @@ public sealed partial class KsGrabSystem : EntitySystem
     [Dependency] private SharedStaminaSystem _staminaSystem = default!;
     [Dependency] private SharedStunSystem _stunSystem = default!;
     [Dependency] private SharedVirtualItemSystem _virtualItemSystem = default!;
-    [Dependency] private ComplexShoveSystem _complexShoveSystem = default!;
     [Dependency] private KsThrownSlamSystem _thrownSlamSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedCombatModeSystem _combatModeSystem = default!;

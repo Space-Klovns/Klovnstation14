@@ -179,7 +179,7 @@ public sealed class KsAdminMenuBansTabTest : KsAdminMenuTestBase
         var banId = await AddBan(account.Id, $"not to pardon {_tag}");
 
         var system = Client.EntMan.System<KsAdminMenuSystem>();
-        await Client.WaitPost(() => system.RequestPardon(banId, new KsAdminBanQueryParams(null, null, KsAdminBanStatusFilter.All, 0)));
+        await Client.WaitPost(() => system.RequestPardon(banId));
         await Pair.RunTicksSync(60);
 
         Assert.That((await _db.GetBanAsync(banId))!.Unban, Is.Null, "a pardon needs the Ban flag, whatever the client sends");
@@ -259,6 +259,9 @@ public sealed class KsAdminMenuBansTabTest : KsAdminMenuTestBase
         await Client.WaitPost(() =>
         {
             menu.OpenCentered();
+            // The menu opens at 1000x560, where the Players page elides its cells and shows them on hover. Widen it as an
+            //     admin would, to the size the columns are laid out for, and check nothing is cut there.
+            menu.SetSize = new System.Numerics.Vector2(1240, 640);
             menu.ShowPage(KsAdminMenuPage.Players);
         });
         await Pair.RunTicksSync(30);

@@ -238,7 +238,7 @@ public sealed class KsSupercriticalTests : GameTest
     public async Task ACoolWallKeepsTheExtractInSolution()
     {
         var server = Pair.Server;
-        var phaseSystem = server.System<KsFluidmosPhaseSystem>();
+        var wallCondensationSystem = server.System<KsWallCondensationSystem>();
 
         await server.WaitAssertion(() =>
         {
@@ -254,8 +254,8 @@ public sealed class KsSupercriticalTests : GameTest
             var wall = new KsWallHeatTransfer(Conductance: 100f, ConvectionTemperature: 250f, RadiativeCoefficient: 0f, RadiationTemperature: 0f);
             var dense = MakePacket();
             var thin = MakePacket();
-            phaseSystem.ExchangeAtWall(dense, SupercriticalPressure, wall, deltaTime: 0.5f);
-            phaseSystem.ExchangeAtWall(thin, 2000f, wall, deltaTime: 0.5f);
+            wallCondensationSystem.ExchangeAtWall(dense, SupercriticalPressure, wall, deltaTime: 0.5f);
+            wallCondensationSystem.ExchangeAtWall(thin, 2000f, wall, deltaTime: 0.5f);
 
             using (Assert.EnterMultipleScope())
             {
@@ -282,8 +282,8 @@ public sealed class KsSupercriticalTests : GameTest
             fluid.AddLiquid(WaterKey, 10f);
             fluid.AddLiquid(new KsFluidReagentKey(CarbonDioxideReagent, null), 10f);
 
-            var atOneAtmosphere = KsFluidEntry.FromMixture(fluid, propertiesSystem, Atmospherics.OneAtmosphere, ExtractionTemperature)!;
-            var atHalf = KsFluidEntry.FromMixture(fluid, propertiesSystem, 0.5f * Atmospherics.OneAtmosphere, ExtractionTemperature)!;
+            var atOneAtmosphere = propertiesSystem.GetEntries(fluid, Atmospherics.OneAtmosphere, ExtractionTemperature)!;
+            var atHalf = propertiesSystem.GetEntries(fluid, 0.5f * Atmospherics.OneAtmosphere, ExtractionTemperature)!;
             var waterAtOne = Array.Find(atOneAtmosphere, entry => entry.Reagent == WaterReagent);
             var waterAtHalf = Array.Find(atHalf, entry => entry.Reagent == WaterReagent);
             var carbonDioxide = Array.Find(atOneAtmosphere, entry => entry.Reagent == CarbonDioxideReagent);

@@ -42,6 +42,11 @@ public sealed partial class TestPair
 
     protected override async Task Recycle(PairSettings next, TextWriter testOut)
     {
+        // KS14 start: again, as the ticks since the cleanup ran with the client still connected and refilled both pools
+        await ReleaseIdleClientParallelJobs();
+        await ReleasePooledClientContacts();
+        // KS14 end
+
         // Move to pre-round lobby. Required to toggle dummy ticker on and off
         var gameTicker = Server.System<GameTicker>();
         if (gameTicker.RunLevel != GameRunLevel.PreRoundLobby)

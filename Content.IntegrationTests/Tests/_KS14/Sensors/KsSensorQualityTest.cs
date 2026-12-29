@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable RA0002 // sensors are switched by hand, without the console
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -7,6 +8,7 @@ using Content.Server._KS14.Sensors;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Sensors;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Sensors.Contacts;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;

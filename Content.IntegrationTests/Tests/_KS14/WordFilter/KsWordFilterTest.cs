@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Content.IntegrationTests.Fixtures;
 using Content.Shared._KS14.WordFilter;
@@ -63,6 +65,11 @@ public sealed class KsWordFilterTest : GameTest
     [TestCase("a zor ble", "a zor ble")]
     [TestCase("zorbl e is here", "friend is here")]
     [TestCase("hey zo rble!", "hey friend!")]
+    [TestCase("hello 😀", "hello 😀")]
+    [TestCase("😀 zorble 😀", "😀 friend 😀")]
+    [TestCase("zor😀ble", "friend")]
+    [TestCase("𝐳𝐨𝐫𝐛𝐥𝐞, 𝐡𝐞𝐥𝐥𝐨", "friend, 𝐡𝐞𝐥𝐥𝐨")]
+    [TestCase("no character \uFFFE", "no character \uFFFE")]
     public async Task FiltersAndKeepsTheRest(string input, string expected)
     {
         await Server.WaitAssertion(() =>
@@ -72,6 +79,21 @@ public sealed class KsWordFilterTest : GameTest
 
             Assert.That(message, Is.EqualTo(expected));
             Assert.That(modified, Is.EqualTo(input != expected));
+        });
+    }
+
+    /// <remarks>Not a test case: an attribute can't hold half of an emoji, and would pass on U+FFFD instead.</remarks>
+    [Test]
+    public async Task HalfAnEmojiIsLeftAlone()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            foreach (var half in new[] { '\uD83D', '\uDE00' })
+            {
+                var message = half + " zorble " + half;
+                Server.System<WordFilterSystem>().FilterAndReplaceString(ref message, WordFilterCategory.Normal);
+                Assert.That(message, Is.EqualTo(half + " friend " + half));
+            }
         });
     }
 
@@ -85,6 +107,8 @@ public sealed class KsWordFilterTest : GameTest
     [TestCase("i said qw op!", true)]
     [TestCase("qw oppy", false)]
     [TestCase("a qwoppy day", false)]
+    [TestCase("a good day 😀", false)]
+    [TestCase("qwop 😀", true)]
     public async Task Prohibited(string input, bool expected)
     {
         await Server.WaitAssertion(() =>
@@ -118,6 +142,10 @@ public sealed class KsWordFilterTest : GameTest
             allowed.EnsureValid(ServerSession!, collection);
             Assert.That(allowed.Name, Is.EqualTo("Qwoppy Smith"));
             Assert.That(allowed.FlavorText, Is.EqualTo("i am fine"));
+
+            var emoji = new HumanoidCharacterProfile().WithFlavorText("i am fine 😀");
+            emoji.EnsureValid(ServerSession!, collection);
+            Assert.That(emoji.FlavorText, Is.EqualTo("i am fine 😀"));
         });
     }
 
@@ -136,6 +164,59 @@ public sealed class KsWordFilterTest : GameTest
 
             SEntMan.EventBus.RaiseLocalEvent(paperUid, new PaperComponent.PaperInputTextMessage("hello q.w.o.p") { Actor = writerUid });
             Assert.That(paperComponent.Content, Is.EqualTo("hello there"), "prohibited text must not be written");
+        });
+    }
+
+    /// <summary>
+    ///     The filter's work grows with the text's length, not its square: a run of punctuation is no slower than words.
+    /// </summary>
+    [Test]
+    public async Task LongPunctuationIsNotSlow()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var wordFilterSystem = Server.System<WordFilterSystem>();
+            var words = TimeFilter(wordFilterSystem, string.Concat(Enumerable.Repeat("ab ", 20000)));
+            var punctuation = TimeFilter(wordFilterSystem, "a" + new string('.', 60000) + "b");
+
+            // Looking ahead from each full stop makes this hundreds of times slower.
+            Assert.That(punctuation, Is.LessThan(words * 10 + TimeSpan.FromSeconds(1)));
+        });
+    }
+
+    /// <summary>
+    ///     No filter in the game takes long over the longest text a player can hand in, whichever letter it repeats.
+    /// </summary>
+    [Test]
+    public async Task LongestInputIsReadQuickly()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var wordFilterSystem = Server.System<WordFilterSystem>();
+            foreach (var letter in "abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя")
+            {
+                var elapsed = TimeFilter(wordFilterSystem, new string(letter, WordFilterSystem.MaxInputLength));
+                TestContext.Out.WriteLine($"{letter}: {elapsed.TotalMilliseconds:F0} ms");
+                Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), $"a text of only '{letter}'");
+            }
+        });
+    }
+
+    private static TimeSpan TimeFilter(WordFilterSystem wordFilterSystem, string text)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.That(wordFilterSystem.AnyFilterMatches(text, WordFilterCategory.Prohibited), Is.False);
+        return stopwatch.Elapsed;
+    }
+
+    [Test]
+    public async Task RejectsTextTooLongToRead()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var wordFilterSystem = Server.System<WordFilterSystem>();
+            Assert.That(wordFilterSystem.RejectProhibitedInput(null, new string('a', WordFilterSystem.MaxInputLength)), Is.False);
+            Assert.That(wordFilterSystem.RejectProhibitedInput(null, "fine", new string('a', WordFilterSystem.MaxInputLength + 1)), Is.True);
         });
     }
 }

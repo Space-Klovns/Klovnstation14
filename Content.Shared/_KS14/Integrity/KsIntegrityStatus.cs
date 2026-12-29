@@ -12,11 +12,17 @@ public enum KsIntegrityStatus : byte
     /// <summary>An admin, whom the checks leave alone.</summary>
     Exempt,
 
-    /// <summary>The last challenge was answered in full, and nothing has been found.</summary>
+    /// <summary>The last report covered every check asked for, and nothing has been found.</summary>
     Clean,
 
     /// <summary>No challenge has been answered yet.</summary>
     Pending,
+
+    /// <summary>
+    ///     The last report left out checks it was asked for. A slow or loading client does that too, so it says nothing
+    ///         about cheating; the next full report clears it.
+    /// </summary>
+    Incomplete,
 
     /// <summary>Several challenges in a row went unanswered.</summary>
     NoResponse,
@@ -37,6 +43,7 @@ public static class KsIntegrityStatusNames
             KsIntegrityStatus.Disabled => "ks-integrity-status-disabled",
             KsIntegrityStatus.Exempt => "ks-integrity-status-exempt",
             KsIntegrityStatus.Clean => "ks-integrity-status-clean",
+            KsIntegrityStatus.Incomplete => "ks-integrity-status-incomplete",
             KsIntegrityStatus.NoResponse => "ks-integrity-status-no-response",
             KsIntegrityStatus.Suspicious => "ks-integrity-status-suspicious",
             KsIntegrityStatus.Flagged => "ks-integrity-status-flagged",

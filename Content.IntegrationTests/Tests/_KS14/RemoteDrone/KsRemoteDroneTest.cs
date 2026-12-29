@@ -5,14 +5,19 @@ using Content.IntegrationTests.Fixtures;
 using Content.Server.SurveillanceCamera;
 using Content.Shared._KS14.FpvDrone;
 using Content.Shared._KS14.RemoteDrone;
+using Content.Shared.Containers.ItemSlots;
 using Content.Shared.DeviceLinking;
+using Content.Shared.Movement.Components;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.PowerCell;
+using Content.Shared.PowerCell.Components;
 using Content.Shared.SurveillanceCamera.Components;
+using Content.Shared.Weapons.Ranged.Components;
 using NUnit.Framework;
 using Robust.Shared.EntitySerialization;
 using Robust.Shared.EntitySerialization.Systems;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._KS14.RemoteDrone;
@@ -28,6 +33,7 @@ namespace Content.IntegrationTests.Tests._KS14.RemoteDrone;
 public sealed class KsRemoteDroneTest : GameTest
 {
     private readonly EntProtoId _dronePrototype = "KsTestRemoteDrone";
+    private readonly EntProtoId _flybyDronePrototype = "KsTestRemoteDroneWithFlyby";
     private readonly EntProtoId _controllerPrototype = "KsTestRemoteDroneController";
     private readonly EntProtoId _pilotPrototype = "KsTestRemoteDronePilot";
     private readonly ProtoId<SourcePortPrototype> _sourcePort = "KsTestRemoteDroneSource";
@@ -96,6 +102,21 @@ public sealed class KsRemoteDroneTest : GameTest
     dropStoragePort: KsTestRemoteDroneTrigger
 
 - type: entity
+  parent: KsTestRemoteDrone
+  id: KsTestRemoteDroneWithFlyby
+  components:
+  - type: Appearance
+  - type: FlyBySound
+    prob: 0
+  - type: FpvDrone
+    dropStoragePort: KsTestRemoteDroneTrigger
+    flybySoundProbability: 0.5
+    audioSpecifier:
+      path: /Audio/Effects/adminhelp.ogg
+      params:
+        loop: true
+
+- type: entity
   id: KsTestRemoteDroneController
   components:
   - type: DeviceLinkSource
@@ -104,6 +125,10 @@ public sealed class KsRemoteDroneTest : GameTest
   - type: RemoteDroneController
     sourcePort: KsTestRemoteDroneSource
   - type: SurveillanceCameraMonitor
+
+- type: entity
+  parent: KsTestRemoteDroneController
+  id: KsTestEarlyRemoteDroneController
 
 - type: entity
   id: KsTestRemoteDronePilot
@@ -128,11 +153,11 @@ public sealed class KsRemoteDroneTest : GameTest
         return DeviceLink.ToggleLink(null, controllerUid, droneUid, _sourcePort, _sinkPort);
     }
 
-    private async Task<(EntityUid Controller, EntityUid Drone, EntityUid Pilot)> SpawnLinkedAsync()
+    private async Task<(EntityUid Controller, EntityUid Drone, EntityUid Pilot)> SpawnLinkedAsync(EntProtoId? drone = null)
     {
         await Pair.CreateTestMap();
         var controllerUid = await SpawnAsync(_controllerPrototype);
-        var droneUid = await SpawnAsync(_dronePrototype);
+        var droneUid = await SpawnAsync(drone ?? _dronePrototype);
         var pilotUid = await SpawnAsync(_pilotPrototype);
         await Server.WaitAssertion(() =>
             Assert.That(Link(controllerUid, droneUid), Is.True, "precondition: the drone links to the controller"));
@@ -340,14 +365,20 @@ public sealed class KsRemoteDroneTest : GameTest
     }
 
     /// <summary>
-    ///     A saved map keeps the device link but not who flies what, so a loaded pair is linked anew.
+    ///     A saved map keeps only the device link. A loaded pair is linked by it right away, and can be unlinked and
+    ///         linked again.
     /// </summary>
-    [Test]
-    public async Task LoadedPairCanBeLinkedAgain()
+    [TestCase("KsTestRemoteDroneController", Description = "loaded after its drone")]
+    [TestCase("KsTestEarlyRemoteDroneController", Description = "loaded before its drone, as maps are sorted by prototype")]
+    public async Task LoadedPairIsLinked(string controllerPrototype)
     {
-        await SpawnLinkedAsync();
+        await Pair.CreateTestMap();
+        var savedControllerUid = await SpawnAsync(controllerPrototype);
+        var savedDroneUid = await SpawnAsync(_dronePrototype);
         await Server.WaitAssertion(() =>
         {
+            Assert.That(Link(savedControllerUid, savedDroneUid), Is.True, "precondition: linked");
+
             var mapLoaderSystem = SEntMan.System<MapLoaderSystem>();
             using var writer = new StringWriter();
             Assert.That(mapLoaderSystem.TrySaveGrid(TestMap!.Grid.Owner, writer), Is.True, "precondition: the grid saves");
@@ -358,7 +389,13 @@ public sealed class KsRemoteDroneTest : GameTest
 
             var controllerUid = LoadedOnto<RemoteDroneControllerComponent>(grid!.Value.Owner);
             var droneUid = LoadedOnto<RemoteDroneComponent>(grid.Value.Owner);
-            DeviceLink.RemoveSinkFromSource(controllerUid, droneUid);
+            AssertLinked(controllerUid, droneUid);
+            var pilotUid = SEntMan.SpawnEntity(_pilotPrototype, TestMap!.GridCoords);
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "the loaded drone doesn't fly");
+            Land(controllerUid);
+
+            Link(controllerUid, droneUid);
+            Assert.That(SEntMan.GetComponent<RemoteDroneControllerComponent>(controllerUid).LinkedDroneUid, Is.Null, "one click unlinks a linked pair");
             Assert.That(Link(controllerUid, droneUid), Is.True, "the loaded drone doesn't link");
             AssertLinked(controllerUid, droneUid);
         });
@@ -412,6 +449,53 @@ public sealed class KsRemoteDroneTest : GameTest
             Is.Null, "precondition: unlinked on the server"));
         await Client.WaitAssertion(() => Assert.That(ClientDrone(droneUid).LinkedControllerUid, Is.Null,
             "the client still thinks the drone is linked"));
+    }
+
+    /// <summary>
+    ///     Everything a flight switches on is off before it, on during it, and off again after it.
+    /// </summary>
+    [Test]
+    public async Task FlightSwitchesTheDroneOnAndOff()
+    {
+        var (controllerUid, droneUid, pilotUid) = await SpawnLinkedAsync(_flybyDronePrototype);
+        await Server.WaitAssertion(() =>
+        {
+            AssertFlying(droneUid, pilotUid, flying: false, "before the flight");
+            Assert.That(Fly(controllerUid, pilotUid), Is.True, "precondition: the drone flies");
+            AssertFlying(droneUid, pilotUid, flying: true, "in flight");
+        });
+        await Pair.RunTicksSync(5);
+
+        await Server.WaitAssertion(() =>
+        {
+            AssertFlying(droneUid, pilotUid, flying: true, "a while into the flight");
+            Assert.That(Land(controllerUid), Is.True, "precondition: the drone lands");
+        });
+        await Pair.RunTicksSync(5); // its relay and sound go at the end of the tick
+
+        await Server.WaitAssertion(() => AssertFlying(droneUid, pilotUid, flying: false, "after the flight"));
+    }
+
+    private void AssertFlying(EntityUid droneUid, EntityUid pilotUid, bool flying, string when)
+    {
+        var droneComponent = SEntMan.GetComponent<FpvDroneComponent>(droneUid);
+        var cellSlotId = SEntMan.GetComponent<PowerCellSlotComponent>(droneUid).CellSlotId;
+        SEntMan.System<SharedAppearanceSystem>().TryGetData<bool>(droneUid, FpvDroneVisuals.Active, out var visiblyActive);
+        SEntMan.System<ItemSlotsSystem>().TryGetSlot(droneUid, cellSlotId, out var cellSlot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SEntMan.GetComponent<PhysicsComponent>(droneUid).BodyStatus,
+                Is.EqualTo(flying ? BodyStatus.InAir : BodyStatus.OnGround), $"{when}: in the air");
+            Assert.That(SEntMan.GetComponent<FlyBySoundComponent>(droneUid).Prob,
+                Is.EqualTo(flying ? droneComponent.FlybySoundProbability : 0f), $"{when}: flyby sound chance");
+            Assert.That(SEntMan.GetComponent<PowerCellDrawComponent>(droneUid).Enabled, Is.EqualTo(flying), $"{when}: draws from its cell");
+            Assert.That(cellSlot?.Locked, Is.EqualTo(flying), $"{when}: cell locked in");
+            Assert.That(visiblyActive, Is.EqualTo(flying), $"{when}: shown active");
+            Assert.That(droneComponent.AudioUid != null, Is.EqualTo(flying), $"{when}: flying sound");
+            Assert.That(SEntMan.HasComponent<RelayInputMoverComponent>(pilotUid), Is.EqualTo(flying), $"{when}: pilot steers it");
+            Assert.That(SEntMan.HasComponent<MovementRelayTargetComponent>(droneUid), Is.EqualTo(flying), $"{when}: takes the pilot's steering");
+        });
     }
 
     private RemoteDroneComponent ClientDrone(EntityUid droneUid) => CEntMan.GetComponent<RemoteDroneComponent>(Pair.ToClientUid(droneUid));

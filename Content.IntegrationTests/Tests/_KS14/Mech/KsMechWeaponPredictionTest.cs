@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using System.Numerics;
+using Content.IntegrationTests.Tests._KS14.Weapons;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared._KS14.PredictedSpawning;
 using Content.Shared.Camera;
@@ -33,10 +34,13 @@ public sealed class KsMechWeaponPredictionTest : InteractionTest
 
     private const string TestMech = "KsMechWeaponPredictionTestMech";
     private const string TestMechBattery = "KsMechWeaponPredictionTestMechBattery";
+    private const string TestRay = "KsMechWeaponPredictionTestRay";
+    private const string TestLaser = "KsMechWeaponPredictionTestLaser";
     private const string TestWeapon = "KsMechWeaponPredictionTestWeapon";
 
     private readonly EntProtoId _testMech = TestMech;
     private readonly EntProtoId _testWeapon = TestWeapon;
+    private readonly EntProtoId _testLaser = TestLaser;
 
     [TestPrototypes]
     private const string Prototypes = $@"
@@ -86,12 +90,30 @@ public sealed class KsMechWeaponPredictionTest : InteractionTest
   - type: BatteryAmmoProvider
     proto: BulletPistol
     fireCost: 40
+
+- type: entity
+  id: {TestRay}
+  components:
+  - type: HitscanAmmo
+  - type: HitscanBasicRaycast
+  - type: HitscanBasicVisuals
+    impactFlash:
+      sprite: Objects/Weapons/Guns/Projectiles/projectiles.rsi
+      state: impact_laser
+
+- type: entity
+  parent: {TestWeapon}
+  id: {TestLaser}
+  components:
+  - type: BatteryAmmoProvider
+    proto: {TestRay}
+    fireCost: 40
 ";
 
     /// <summary>
     ///     Spawns the mech with the weapon fitted and selected, and puts the player in it.
     /// </summary>
-    private async Task<(EntityUid MechUid, EntityUid WeaponUid)> BoardArmedMech()
+    private async Task<(EntityUid MechUid, EntityUid WeaponUid)> BoardArmedMech(EntProtoId? weapon = null)
     {
         var mechUid = EntityUid.Invalid;
         var weaponUid = EntityUid.Invalid;
@@ -100,7 +122,7 @@ public sealed class KsMechWeaponPredictionTest : InteractionTest
             var mechSystem = SEntMan.System<SharedMechSystem>();
             var playerCoordinates = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates;
             mechUid = SEntMan.SpawnEntity(_testMech, playerCoordinates);
-            weaponUid = SEntMan.SpawnEntity(_testWeapon, playerCoordinates);
+            weaponUid = SEntMan.SpawnEntity(weapon ?? _testWeapon, playerCoordinates);
             mechSystem.InsertEquipment(mechUid, weaponUid);
             mechSystem.CycleEquipment(mechUid);
             Assert.That(SEntMan.System<VehicleSystem>().TryEnter(mechUid, SPlayer), "the player could not board the mech");
@@ -136,6 +158,27 @@ public sealed class KsMechWeaponPredictionTest : InteractionTest
                 Coordinates = aimCoordinates,
             });
         });
+    }
+
+    /// <summary>
+    ///     The pilot's client shows the beam it predicted, so the server must not send it another.
+    /// </summary>
+    [Test]
+    public async Task PilotIsNotSentTheBeamTheyFired()
+    {
+        var (mechUid, weaponUid) = await BoardArmedMech(_testLaser);
+        var probe = Client.System<KsHitscanBeamProbeSystem>();
+        await Client.WaitPost(() => probe.Received = 0);
+
+        // On the server alone, so that a beam on the client can only have been sent to it.
+        await Server.WaitAssertion(() =>
+        {
+            var aimCoordinates = SEntMan.GetComponent<TransformComponent>(mechUid).Coordinates.Offset(new Vector2(5f, 0f));
+            Assert.That(SGun.AttemptShoot(mechUid, (weaponUid, SEntMan.GetComponent<GunComponent>(weaponUid)), aimCoordinates), "the mech laser failed to fire");
+        });
+        await RunTicks(10);
+
+        Assert.That(probe.Received, Is.Zero, "the pilot was sent the beam their own client shows");
     }
 
     /// <summary>

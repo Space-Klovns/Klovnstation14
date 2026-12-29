@@ -200,8 +200,9 @@ public sealed partial class RadioSystem : EntitySystem
                 continue;
 
             // KS14 Start: jam substitution swaps in the jammer-built clones.
+            // The text is the substitute's too: a speaker says that aloud, not the chat message.
             var sentEv = attemptEv.NewChatMessage is { } newChatMsg ?
-                new RadioReceiveEvent(message, messageSource, channel, radioSource, newChatMsg, translation, ksLanguage, attemptEv.KsNewObfuscatedChatMessage) :
+                new RadioReceiveEvent(newChatMsg.Message.Message, messageSource, channel, radioSource, newChatMsg, translation, ksLanguage, attemptEv.KsNewObfuscatedChatMessage, attemptEv.KsNewSpeakerName) :
                 ev;
             // KS14 End
 

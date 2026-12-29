@@ -4,6 +4,8 @@ using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Sensors;
+using Content.Server._KS14.Sensors.Behaviors;
+using Content.Server._KS14.Sensors.Contacts;
 using Content.Shared._KS14.Sensors;
 using Content.Shared.Shuttles.BUIStates;
 using Content.Shared.Shuttles.Components;
@@ -28,6 +30,7 @@ public sealed class KsSensorLosTest : GameTest
     public override PoolSettings PoolSettings => PsDisconnected;
 
     private const string Sensor = "KsLosTestVisualSensor";
+    private const string Jammer = "KsLosTestJammer";
     private const string Occluder = "KsLosTestOccluder";
     private const string ConsoleProto = "KsLosTestShuttleConsole";
 
@@ -42,6 +45,14 @@ public sealed class KsSensorLosTest : GameTest
     providesName: true
     requireExternalMount: false
   - type: KsVisualSearch
+
+- type: entity
+  id: KsLosTestJammer
+  name: test jammer
+  components:
+  - type: KsJammer
+    enabled: true
+    requireExternalMount: false
 
 - type: entity
   id: KsLosTestOccluder
@@ -418,7 +429,7 @@ public sealed class KsSensorLosTest : GameTest
     ///         was when the last picture was built.
     /// </summary>
     [Test]
-    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks()
+    public async Task TestCoverageFollowsAShipMovingBetweenSensorTicks([Values(Sensor, Jammer)] string mounted)
     {
         var server = Pair.Server;
         var entManager = server.ResolveDependency<IEntityManager>();
@@ -433,7 +444,7 @@ public sealed class KsSensorLosTest : GameTest
         {
             entManager.DeleteEntity(map.Grid);
             gridUid = MakeShipGrid(entManager, mapSystem, map.MapId).Owner;
-            entManager.SpawnEntity(Sensor, new EntityCoordinates(gridUid, mount));
+            entManager.SpawnEntity(mounted, new EntityCoordinates(gridUid, mount));
         });
 
         await Pair.RunTicksSync(60);
@@ -500,16 +511,13 @@ public sealed class KsSensorLosTest : GameTest
 
         await Pair.RunTicksSync(120);
 
-        var stateBefore = default(ShuttleBoundUserInterfaceState);
+        var stateBefore = await KsSensorConsoleTestHelpers.RunUntilRefreshed(Pair, console);
         var pointsBefore = default(List<Vector2>);
 
         await server.WaitAssertion(() =>
         {
             var sensorNet = entManager.GetNetEntity(sensor);
-            Assert.That(uiSystem.TryGetUiState(console, ShuttleConsoleUiKey.Key, out stateBefore),
-                "console has no replicated BUI state");
-
-            var region = stateBefore!.NavState.KsSensorNav?.Regions?.FirstOrDefault(r => r.Sensor == sensorNet);
+            var region = stateBefore.NavState.KsSensorNav?.Regions?.FirstOrDefault(r => r.Sensor == sensorNet);
             Assert.That(region, Is.Not.Null, "the sensor's coverage region was not delivered");
             pointsBefore = new List<Vector2>(region!.Points);
         });

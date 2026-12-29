@@ -29,6 +29,8 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
     [Dependency] private ShuttleSystem _shuttleSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
+    [Dependency] private ZLevelElevatorControllerSystem _controllerSystem = default!;
+    [Dependency] private ZLevelElevatorSignalSystem _signalSystem = default!;
 
     [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
@@ -282,6 +284,85 @@ public sealed partial class ZLevelElevatorSystem : SharedZLevelElevatorSystem
         }
 
         entity.Comp.CutTiles.Clear();
+    }
+
+    [SubscribeLocalEvent]
+    private void OnElevatorStopped(Entity<ZLevelElevatorComponent> entity, ref ZLevelElevatorStoppedEvent args)
+    {
+        // The signals and consoles are called rather than subscribing themselves: only one system may take a
+        //      given component and event pair, so everything that reacts to a stop goes through here.
+        StopMovementAudio(entity);
+
+        _signalSystem.InvokeSignals(entity.Owner, stopped: true);
+        _controllerSystem.RefreshControllers(entity.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnElevatorDeparting(Entity<ZLevelElevatorComponent> entity, ref ZLevelElevatorDepartingEvent args)
+    {
+        StartMovementAudio(entity);
+
+        _signalSystem.InvokeSignals(entity.Owner, stopped: false);
+        _controllerSystem.RefreshControllers(entity.Owner);
+    }
+
+    [SubscribeLocalEvent]
+    private void OnElevatorArrived(Entity<ZLevelElevatorComponent> entity, ref ZLevelElevatorArrivedEvent args)
+    {
+        _controllerSystem.RefreshControllers(entity.Owner);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnZLevelCalled(Entity<ZLevelElevatorComponent> entity)
+    {
+        _controllerSystem.RefreshControllers(entity.Owner);
+    }
+
+    /// <summary>
+    ///     Whether the elevator would have to cut its way onto this z-level.
+    /// </summary>
+    /// <remarks>
+    ///     Shown rather than acted on: the floor stays selectable, because refusing it would let anyone
+    ///         weld a sheet of plating over a shaft to take a floor off the lift's panel. An operator ought
+    ///         to know they are about to make a hole, though.
+    /// </remarks>
+    public bool IsFootprintObstructed(EntityUid elevatorUid, Entity<KsZLevelComponent> zLevelEntity)
+    {
+        if (!TryComp<MapComponent>(zLevelEntity.Owner, out var mapComponent) ||
+            !_fixturesQuery.TryGetComponent(elevatorUid, out var fixturesComponent) ||
+            !_physicsQuery.HasComponent(elevatorUid))
+            return false;
+
+        // Shrunk to match ClearObstructingTiles, so the panel never calls a floor obstructed that
+        //      the elevator would not actually cut into.
+        var worldAabb = _physicsSystem.GetWorldAABB(elevatorUid, fixturesComponent).Enlarged(-BorderTolerance);
+
+        _intersectingGrids.Clear();
+        _mapSystem.FindGridsIntersecting(
+            mapComponent.MapId,
+            worldAabb,
+            ref _intersectingGrids,
+            approx: false,
+            includeMap: false
+        );
+
+        foreach (var otherGridEntity in _intersectingGrids)
+        {
+            if (otherGridEntity.Owner == elevatorUid)
+                continue;
+
+            var tileEnumerator = _mapSystem.GetTilesIntersecting(
+                otherGridEntity.Owner,
+                otherGridEntity.Comp,
+                worldAabb,
+                ignoreEmpty: true
+            );
+
+            if (tileEnumerator.MoveNext(out _))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

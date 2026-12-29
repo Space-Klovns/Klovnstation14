@@ -8,6 +8,7 @@ using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared;
 using Robust.Shared.Configuration;
+using Robust.Shared.Containers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -172,5 +173,34 @@ public sealed class KsBurstFirePredictionTest : InteractionTest
             Assert.That(predictingUser, Is.EqualTo(SPlayer),
                 $"a round of the player's burst ({bulletUid}) is not marked as their own prediction");
         }
+    }
+
+    [Test]
+    [TestCase(false)]
+    [TestCase(true, Description = "Into something on the shooter, such as a pocket, so it stays with them")]
+    public async Task AGunLetGoOfDoesNotFinishItsBurst(bool putAway)
+    {
+        var gunUid = SEntMan.GetEntity(await PlaceInHands(TestBurstGun));
+        await SetCombatMode(true);
+        await RunSeconds(2f); // the pickup cooldown
+
+        await Server.WaitAssertion(() =>
+        {
+            var gunComponent = SEntMan.GetComponent<GunComponent>(gunUid);
+            var target = SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(new Vector2(40f, 0f));
+            Assert.That(SGun.AttemptShoot(SPlayer, (gunUid, gunComponent), target), Is.True);
+            Assert.That(gunComponent.BurstActivated, Is.True, "precondition: more of the burst is to come");
+        });
+
+        var ammoLeft = SGun.GetAmmoCount(gunUid);
+        await Server.WaitAssertion(() =>
+        {
+            var containerSystem = SEntMan.System<SharedContainerSystem>();
+            Assert.That(putAway
+                ? containerSystem.Insert(gunUid, containerSystem.EnsureContainer<Container>(SPlayer, "ks_test_pocket"))
+                : HandSys.TryDrop(SPlayer, gunUid), Is.True);
+        });
+        await RunSeconds(2f);
+        Assert.That(SGun.GetAmmoCount(gunUid), Is.EqualTo(ammoLeft), "the gun went on firing by itself");
     }
 }

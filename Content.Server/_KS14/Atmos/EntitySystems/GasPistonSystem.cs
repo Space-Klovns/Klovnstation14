@@ -6,7 +6,6 @@ using Robust.Server.GameObjects;
 using Content.Shared.Atmos;
 using Content.Shared._KS14.GenericSpriteFlick;
 using Content.Shared._KS14.Atmos.Components;
-using Robust.Shared.Physics.Events;
 using Content.Shared.Damage.Systems;
 using Content.Shared.FixedPoint;
 using Robust.Server.Audio;
@@ -48,7 +47,7 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
 
     private const LookupFlags InitLookupFlags = LookupFlags.Approximate | LookupFlags.Static | LookupFlags.Dynamic | LookupFlags.Uncontained;
 
-    // this horrible approach is taken because startcollideevent and endcollideevent dont like anchored objects
+    // looked up rather than kept from collide events, which dont like anchored objects
     [SubscribeLocalEvent]
     private void OnMapInit(Entity<GasPistonComponent> entity, ref MapInitEvent args)
     {
@@ -106,22 +105,6 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
         return false;
     }
 
-    private void OnStartCollide(Entity<GasPistonComponent> entity, ref StartCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Add(args.OtherEntity);
-    }
-
-    private void OnEndCollide(Entity<GasPistonComponent> entity, ref EndCollideEvent args)
-    {
-        if (args.OurFixtureId != entity.Comp.FixtureId)
-            return;
-
-        entity.Comp.CollidingUids.Remove(args.OtherEntity);
-    }
-
     [SubscribeLocalEvent]
     private void OnUpdate(Entity<GasPistonComponent> entity, ref AtmosDeviceUpdateEvent args)
     {
@@ -171,10 +154,10 @@ public sealed partial class GasPistonSystem : SharedGasPistonSystem
             _damageableSystem.ChangeDamage(collidingUid, damage, origin: entity.Owner);
             _throwingSystem.TryThrow(collidingUid, throwVector, baseThrowSpeed: throwForce, user: entity.Owner, predicted: false);
 
-            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damageto {ToPrettyString(entity.Owner):target} via piston, power-scale: {fraction}x");
+            _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):user} dealt {totalDamage:total} damage to {ToPrettyString(collidingUid):target} via piston, power-scale: {fraction}x");
         }
 
-        if (entity.Comp.CollidingUids.Count == 0 &&
+        if (entity.Comp.CollidingUids.Count > 0 &&
             totalDamage >= 10)
             _adminLogManager.Add(LogType.Damaged, $"{ToPrettyString(entity.Owner):gas-piston} pushed and damaged {entity.Comp.CollidingUids.Count} entities, power-scale: {fraction}x");
 

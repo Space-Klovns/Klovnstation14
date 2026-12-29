@@ -6,7 +6,10 @@ namespace Content.Server._KS14.Packet.States;
 
 public abstract class DeviceCall
 {
-    public void UpdateCall(EntityUid entity,
+    /// <summary>
+    /// Only for the game.
+    /// </summary>
+    internal void UpdateCall(EntityUid entity,
         PacketSystem packetSystem,
         EntityManager entityManager,
         IPrototypeManager prototypeManager,

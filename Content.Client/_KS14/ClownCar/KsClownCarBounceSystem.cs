@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Numerics;
 using Content.Shared._KS14.ClownCar;
 using Content.Shared.Movement.Components;
@@ -16,37 +15,37 @@ public sealed partial class KsClownCarBounceSystem : EntitySystem
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private SpriteSystem _spriteSystem = default!;
 
-    private readonly Dictionary<EntityUid, Vector2> _originalScales = new();
-    private readonly List<EntityUid> _staleScales = new();
+    [Dependency] private EntityQuery<KsClownCarBounceComponent> _bounceQuery = default!;
+    [Dependency] private EntityQuery<KsClownCarComponent> _carQuery = default!;
 
     public override void FrameUpdate(float frameTime)
     {
         base.FrameUpdate(frameTime);
-        _staleScales.Clear();
-        foreach (var uid in _originalScales.Keys)
-        {
-            if (TerminatingOrDeleted(uid) || !HasComp<KsClownCarComponent>(uid))
-                _staleScales.Add(uid);
-        }
 
-        foreach (var uid in _staleScales)
-            RestoreScale(uid);
+        // Cars that are no longer ones.
+        var bouncingQuery = EntityQueryEnumerator<KsClownCarBounceComponent>();
+        while (bouncingQuery.MoveNext(out var bouncingUid, out var bouncingComponent))
+        {
+            if (!_carQuery.HasComp(bouncingUid))
+                RemCompDeferred(bouncingUid, bouncingComponent);
+        }
 
         var query = EntityQueryEnumerator<KsClownCarComponent, SpriteComponent>();
         while (query.MoveNext(out var uid, out var car, out var sprite))
         {
             if (!IsMoving(uid, car))
             {
-                RestoreScale(uid);
+                RemComp<KsClownCarBounceComponent>(uid);
                 continue;
             }
 
-            if (!_originalScales.TryGetValue(uid, out var original))
+            if (!_bounceQuery.TryComp(uid, out var bounceComponent))
             {
-                original = sprite.Scale;
-                _originalScales[uid] = original;
+                bounceComponent = AddComp<KsClownCarBounceComponent>(uid);
+                bounceComponent.OriginalScale = sprite.Scale;
             }
 
+            var original = bounceComponent.OriginalScale;
             var phase = (float) _gameTiming.CurTime.TotalSeconds * car.MoveBounceFrequency * MathF.Tau;
             var wave = MathF.Sin(phase) * car.MoveBounceAmplitude;
             _spriteSystem.SetScale((uid, sprite),
@@ -66,18 +65,10 @@ public sealed partial class KsClownCarBounceSystem : EntitySystem
                physics.LinearVelocity.LengthSquared() > 0.01f;
     }
 
-    private void RestoreScale(EntityUid uid)
+    [SubscribeLocalEvent]
+    private void OnBounceShutdown(Entity<KsClownCarBounceComponent> entity, ref ComponentShutdown args)
     {
-        if (!_originalScales.Remove(uid, out var original))
-            return;
-
-        if (TryComp<SpriteComponent>(uid, out var sprite))
-            _spriteSystem.SetScale((uid, sprite), original);
-    }
-
-    public override void Shutdown()
-    {
-        base.Shutdown();
-        _originalScales.Clear();
+        if (TryComp<SpriteComponent>(entity.Owner, out var spriteComponent))
+            _spriteSystem.SetScale((entity.Owner, spriteComponent), entity.Comp.OriginalScale);
     }
 }

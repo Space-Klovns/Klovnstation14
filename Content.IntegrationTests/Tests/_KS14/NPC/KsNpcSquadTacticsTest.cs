@@ -7,9 +7,11 @@ using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
 using Content.Server._KS14.NPC.LineOfFire;
 using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Squad.Tactics.Hunt;
 using Content.Server._KS14.NPC.Squad;
 using Content.Server._KS14.NPC.Squad.Tactics;
 using Content.Server._KS14.NPC.Squad.Tactics.Orders;
+using Content.Server._KS14.NPC.Squad.Tactics.Plan;
 using Content.Server.NPC.Systems;
 using Content.Shared._KS14.NPC;
 using Content.Shared.Storage.EntitySystems;
@@ -772,28 +774,80 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             var farUid = hunt.StagedMembers.Single(pair => hunt.Entrances[pair.Value.EntranceIndex].StageCoordinates.Position.X > 3f).Key;
             var farStaging = hunt.StagedMembers[farUid];
 
-            Assert.That(farStaging.Waypoints, Is.Not.Empty, "the far door is not in a straight line round the room, so there should be turns");
-            Assert.That(farStaging.Waypoints.Any(tile => hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile)), Is.False,
-                "no turn on the way round should be in the room, or in one of its doorways");
-
-            // Every stretch between turns stays outside the room too.
-            var from = scene.EntManager.GetComponent<TransformComponent>(farUid).Coordinates.Position;
-            foreach (var tile in farStaging.Waypoints.Append(hunt.Entrances[farStaging.EntranceIndex].StageTile))
-            {
-                var to = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
-                for (var step = 0f; step <= 1f; step += 0.05f)
-                {
-                    var point = Vector2.Lerp(from, to, step);
-                    var pointTile = new Vector2i((int) System.MathF.Floor(point.X), (int) System.MathF.Floor(point.Y));
-                    Assert.That(hunt.RoomTiles.Contains(pointTile), Is.False, $"the way round crosses the room at {pointTile}");
-                }
-
-                from = to;
-            }
+            AssertGoesRoundTheRoom(scene, hunt, farUid, farStaging);
 
             Assert.That(scene.OrderSystem.TryGetOrder(farUid, out var order) && order.Kind == NpcOrderKind.Stage);
             Assert.That(order.Coordinates.TryDistance(scene.EntManager, scene.TransformSystem, hunt.Entrances[farStaging.EntranceIndex].StageCoordinates, out var toDoor) && toDoor > 1f,
                 "it should be sent to its first turn, not straight at the far door");
+        });
+    }
+
+    /// <summary>
+    ///     A member's way to its spot has turns, and neither they nor the stretches between them are in the room.
+    /// </summary>
+    private static void AssertGoesRoundTheRoom(Scene scene, NpcHunt hunt, EntityUid memberUid, NpcHuntStaging staging)
+    {
+        Assert.That(staging.Waypoints, Is.Not.Empty, "its spot is not in a straight line round the room, so there should be turns");
+        Assert.That(staging.Waypoints.Any(tile => hunt.RoomTiles.Contains(tile) || hunt.ThresholdTiles.Contains(tile)), Is.False,
+            "no turn on the way round should be in the room, or in one of its doorways");
+
+        // Every stretch between turns stays outside the room too.
+        var from = scene.EntManager.GetComponent<TransformComponent>(memberUid).Coordinates.Position;
+        foreach (var tile in staging.Waypoints.Append(hunt.Entrances[staging.EntranceIndex].StageTile))
+        {
+            var to = new Vector2(tile.X + 0.5f, tile.Y + 0.5f);
+            for (var step = 0f; step <= 1f; step += 0.05f)
+            {
+                var point = Vector2.Lerp(from, to, step);
+                var pointTile = new Vector2i((int) System.MathF.Floor(point.X), (int) System.MathF.Floor(point.Y));
+                Assert.That(hunt.RoomTiles.Contains(pointTile), Is.False, $"the way round crosses the room at {pointTile}");
+            }
+
+            from = to;
+        }
+    }
+
+    /// <summary>
+    ///     A member too far from every way in to be given one comes up to where one that has is waiting, round the room and not
+    ///         through it, until the squad searches, when it is given something to do like the rest.
+    /// </summary>
+    [Test]
+    public async Task TestMemberTooFarToStackUpComesUpRoundTheRoom()
+    {
+        // Nobody can open the east door, right by the far one.
+        var scene = await SetUpSquadOutsideRoom(squadMob: NearStagingMob, eastDoor: "AirlockCommandLocked");
+
+        await Pair.Server.WaitAssertion(() =>
+        {
+            scene.TransformSystem.SetCoordinates(scene.MemberUid, new EntityCoordinates(scene.GridUid, new Vector2(10.5f, 2.5f)));
+            StageLost(scene, scene.LeaderUid, moving: false);
+            scene.TacticsSystem.UpdateNow();
+
+            var hunt = scene.TacticsSystem.GetHunt(scene.SquadUid)!;
+            Assert.That(hunt.StagedMembers.Keys, Is.EquivalentTo(new[] { scene.LeaderUid }), "the test needs only one of them near enough to stack up");
+            Assert.That(hunt.Followers.TryGetValue(scene.MemberUid, out var staging), "the other should come up behind it");
+            AssertGoesRoundTheRoom(scene, hunt, scene.MemberUid, staging!);
+
+            // Turn by turn to the spot, and not only while the rest stack up, but on while they break in.
+            var phases = new[] { NpcHuntPhase.Stage, NpcHuntPhase.Breach, NpcHuntPhase.Entry };
+            var stops = staging!.Waypoints.Select(tile => new Vector2(tile.X + 0.5f, tile.Y + 0.5f))
+                .Append(hunt.Entrances[staging.EntranceIndex].StageCoordinates.Position)
+                .ToArray();
+            Assert.That(stops, Has.Length.GreaterThanOrEqualTo(phases.Length), "the test needs a stop for every phase");
+
+            for (var i = 0; i < stops.Length; i++)
+            {
+                var phase = phases[System.Math.Min(i, phases.Length - 1)];
+                hunt.Phase = phase;
+                scene.TacticsSystem.UpdateNow();
+                Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var stopOrder) && stopOrder.Kind == NpcOrderKind.Regroup, $"it should be told to come up in {phase}");
+                Assert.That(stopOrder.Coordinates.Position, Is.EqualTo(stops[i]), $"by the next stop on its way in {phase}");
+                scene.TransformSystem.SetCoordinates(scene.MemberUid, new EntityCoordinates(scene.GridUid, stops[i]));
+            }
+
+            hunt.Phase = NpcHuntPhase.Search;
+            scene.TacticsSystem.UpdateNow();
+            Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind != NpcOrderKind.Regroup, "it should search with the rest, not wait outside");
         });
     }
 
@@ -1113,7 +1167,7 @@ public sealed class KsNpcSquadTacticsTest : GameTest
             Assert.That(scene.OrderSystem.TryGetOrder(scene.MemberUid, out var order) && order.Kind == NpcOrderKind.Search && order.TargetUid == disposalUid,
                 $"the member nearest it should be sent to empty it, but has {order.Kind}");
 
-            scene.TacticsSystem.NoteEmptied(scene.MemberUid, disposalUid);
+            scene.EntManager.System<NpcHuntSearchSystem>().NoteEmptied(scene.MemberUid, disposalUid);
             scene.TacticsSystem.UpdateNow();
             Assert.That(hunt.Phase, Is.EqualTo(NpcHuntPhase.Exhausted), "emptied, it is searched, and with everything searched the squad gives up");
         });

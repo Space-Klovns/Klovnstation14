@@ -32,8 +32,8 @@ public abstract partial class SharedAtmosphereSystem
     }
 
     /// <summary>
-    ///     The fluid half of <see cref="Merge"/>. A receiver that cannot hold fluid (a tile, say) must never be handed any:
-    ///         every route from a device into a tile detaches it first. Reaching here means one did not, so this asserts
+    ///     The fluid half of <see cref="Merge"/>. Tile air takes vapor, but must never be handed liquid or solid:
+    ///         every route from a device into a tile detaches them first. Failing here means one did not, so this asserts
     ///         in Debug, logs, and drops the fluid.
     /// </summary>
     private void KsMergeFluid(GasMixture receiver, GasMixture giver)

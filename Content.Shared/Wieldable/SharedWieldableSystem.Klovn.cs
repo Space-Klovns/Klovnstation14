@@ -24,8 +24,17 @@ public abstract partial class SharedWieldableSystem
         return result;
     }
 
+    /// <summary>
+    ///     Sets whether the item counts as wielded, whoever holds it if anyone, and without the wield events. A gun takes
+    ///         its wield bonus along.
+    /// </summary>
     public void KsSetWieldedUnsafe(Entity<WieldableComponent> entity, bool wielded)
-        => SetWielded(entity, wielded);
+    {
+        SetWielded(entity, wielded);
+
+        if (HasComp<GunWieldBonusComponent>(entity))
+            _gun.RefreshModifiers(entity.Owner);
+    }
 
     /// <summary>
     ///     Adds the difference between the gun's own spread and its one-handed one, so that it adds up with whatever else
