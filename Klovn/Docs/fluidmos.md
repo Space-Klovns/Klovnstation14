@@ -8,7 +8,7 @@ three guidebook pages, which are the best summary of the intended behaviour. Rea
 - `Resources/ServerInfo/_KS14/Guidebook/Engineering/FluidDevices.xml`
 - `Resources/ServerInfo/_KS14/Guidebook/Engineering/Refrigeration.xml`
 
-Each section below starts from a guidebook claim and says what makes it true. If you change a mechanic, change the
+Many sections below start from a guidebook claim and say what makes it true. If you change a mechanic, change the
 guidebook page (both `en-US` and `ru-RU`) in the same commit.
 
 ## The idea in one paragraph
@@ -26,8 +26,9 @@ These decide most "why is it like this" questions. Keep them when changing anyth
 - **Dry tiles pay nothing, dry pipes pay nothing.** `GasMixture.Fluid` is null unless the mixture holds reagents, and a
   dry mixture costs one null check.
 - **No prototype lookups on the hot path.** Reagent properties are resolved once into a table
-  (`KsFluidmosPropertiesSystem`), and every constant is a `const` in `KsFluidmos.cs`, not a cvar. The
-  cvars of vapor in tile air are the exception.
+  (`KsFluidmosPropertiesSystem`), and the constants of the physics are `const`s in `KsFluidmos.cs`, not cvars. What gets
+  tuned on a live server has cvars, all in `KsCCVars.Atmos.cs`: vapor in tile air, pump heat, the cook-off spray, and how
+  puddles radiate and waste away.
 - **One explicit step per update.** The phase step never iterates or recurses within a tick. Every rate is capped so
   it can't overshoot equilibrium, and a single step's latent heat may move the temperature by at most
   `KsFluidmos.MaxPhaseDeltaT`.
@@ -52,10 +53,12 @@ These decide most "why is it like this" questions. Keep them when changing anyth
 ### Which mixtures hold fluid
 
 Any mixture that isn't immutable takes unlinked vapor. Liquid and solid need `GasMixture.FluidCapable`, which is
-**opt-in**, because tile mixtures are reassigned in too many places for an opt-out to be safe. It is set by the owner and is not saved, so the owner sets it again on every load:
+**opt-in**, because tile mixtures are reassigned in too many places for an opt-out to be safe. It is set by the owner and is
+not saved, so the owner sets it again on every load:
 
 - pipe nets, in `PipeNet.cs` (a `KS14 start` block);
-- canisters, portable scrubbers and gas tanks, in `KsFluidmosCapabilitySystem`.
+- canisters, portable scrubbers and gas tanks, in `KsFluidmosCapabilitySystem`;
+- the nuclear reactor's coolant, in `NuclearReactorSystem.cs`.
 
 Packets split off a capable mixture inherit the flag, and so does `GasMixture.CopyFrom`. Immutable mixtures never hold
 fluid. `SharedAtmosphereSystem.Klovn.Fluidmos.cs` has the fluid half of `Merge`: merging liquid or solid into a
@@ -176,6 +179,31 @@ A mixture whose last step moved almost nothing is marked settled, and skipped un
 composition changes. A dry mixture only wakes if a linked gas in it is past saturation, so steam pumped into a cold
 pipe can condense.
 
+### Non-ideal mixing
+
+Raoult's mole fraction is an activity, `x γ`, in the phase step and at radiator walls (`ComputeActivities` in
+`KsLiquidMixtureSystem.cs`). A mixture with no non-ideal reagent skips this and does no lookups.
+
+- **Margules.** `ln γ_i = Σ_j A_ij x_j - ½ Σ_j Σ_k A_jk x_j x_k`, with `A(T) = A * 298 / T`, clamped to 2, past which
+  the two-suffix model predicts a false liquid split.
+- **Where A comes from.** A `ksFluidPairInteraction` for two named reagents, else their `ksFluidMixingFamily` entries,
+  else zero. A reagent joins a family with `mixingFamily` in its Fluidmos block. Prefer families: they avoid an N×N table.
+- **Immiscible families** form separate liquid phases: `x` is taken within the phase, so each keeps its full vapor
+  pressure, which is steam distillation. A reagent in no family dissolves in every phase.
+- **Flashing.** A boiling liquid flashes down to its bubble point, where `Σ x_i γ_i Psat_i(T) = P`, by a few Newton steps
+  (`KsPhaseMath.BubbleTemperature`). A single reagent still boils at its own `Tb(P)`.
+
+Ethanol and water are fitted to their real azeotrope, about 89 mol% ethanol. Past it the vapor is poorer in ethanol than
+the liquid.
+
+#### Freezing-point depression
+
+`Tm' = Tm / (1 - ln(x γ) / k_fus)`, with `k_fus` from the optional `fusionEntropy` (default water's 2.65). `x` counts the
+reagent's own solid as if it had melted and `x γ` is floored at 0.1, so ice dropped into a solvent doesn't melt all at
+once. That also means a reagent past its depressed point freezes entirely, rather than down to a solubility limit. The
+same equation is ideal solubility, which is how wax crystallises out of chilled gas oil; paraffin wax sets a real
+`fusionEntropy` of 20 for this.
+
 ### Supercritical solvents
 
 > Heat a gas past its critical temperature and squeeze it past its critical pressure [...] it dissolves other reagents
@@ -225,6 +253,9 @@ This applies to all of atmos, not only fluid-carrying mixtures.
 
 Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no device has heat logic of its own.
 
+- **What can't be powered** recovers `KsCCVars.AtmosUnpoweredHeatRecovery` (default 0.95) instead. A filter or mixer has no
+  power receiver, and would otherwise heat its room far more than a pump doing the same work. A device that has a receiver
+  but no power recovers nothing.
 - **The bill.** What the device doesn't recover is what it pays: gas heat plus room heat, divided by the heat scale,
   since `Apply` works in unscaled joules and a device's watts are scaled. Its load is its idle load plus that, up to
   `AtmosPumpMaxLoadMultiplier` times the idle load on top. Past that the work goes unpaid: throughput never changes.
@@ -241,6 +272,33 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   with it, and the component stays until the load is back at idle, or each reload would ratchet the idle upward.
 - **The readout.** `KsPumpHeatFootnote` reads the networked component, so a window only places it. The numbers are
   smoothed over 5 s, on the load's scale, so gas plus room is what the device is billed.
+
+## Reactions in pipes
+
+`ksFluidReaction` prototypes (`Content.Shared/_KS14/Fluidmos/Reactions/`) run inside fluid mixtures, at a rate, stepped by
+`KsFluidReactionSystem` from the top of `UpdatePhases`, so whatever they make settles into its phase the same tick.
+Beaker `ReactionPrototype`s never run in pipes, and these never run in beakers. Keep it that way: a refinery
+intermediate in an upstream recipe is a way round the refinery, and `KsRefineryReactionTests` rejects one.
+
+- **Rate.** `ξ = n (1 - exp(-k dt))`, where `n` is the reaction units the limiting reactant allows and
+  `k = rate * exp(activationTemperature * (1/referenceTemperature - 1/T))`. Exact first order, so it never overshoots.
+  An extent too small to leave a product the reagent table would keep isn't run: it waits on the mixture
+  (`KsFluidMixture.DeferredExtent`) until it's big enough, so a trace product isn't lost to the table's minimum.
+- **Heat.** `enthalpy` is J per unit of reaction, game scale, positive endothermic. One step moves the temperature at
+  most `MaxReactionDeltaT` (20 K), counting what it does to the heat capacity as well, so a runaway takes several ticks. Energy is kept as the phase step keeps it, with
+  each reagent's offset by phase (fusion heat as liquid, fusion plus latent as vapor), so a reaction that makes vapor
+  from liquid pays to boil it, and `enthalpy` is only the chemistry.
+- **Linked reagents** react from and into gas moles. Candidates are found from the fluid table, so every reaction
+  needs at least one unlinked or condensed reactant. Only a reagent's entry with no extra data takes part.
+- **Idle cost.** Candidates are cached on the mixture against the table's `KeysVersion`; a mixture colder than every
+  candidate's `minTemp` returns after one comparison. Otherwise at most one step per `StepInterval` (0.5 s).
+- **Gates.** `minTemp`/`maxTemp`, `minPartialPressure`, and `catalystReagent` (present, not consumed, such as steam).
+
+A reaction with a `catalyst` runs only from a `KsCatalyticReactor`: an inline pipe vessel with one straight-through node
+and a slot for a bed (`KsFluidCatalystComponent`). It steps the bed's reactions on its own pipe net with
+`dt * share * activity`, where `share` is `BedVolume / net volume`, capped at 1. It has no chamber or flow setting: pumps
+either side set the residence time. The bed also takes up the `poisons` of its `ksFluidCatalyst`, which leave the
+mixture and cost it activity.
 
 ## Moving liquid through devices
 
@@ -272,14 +330,17 @@ all.
 
 ### The fluid devices
 
-All are in `Content.Server/_KS14/Fluidmos/Devices/`, with prototypes in `Entities/devices.yml`. Each can be built with
-the RPD and the pipe layer.
+All are in `Content.Server/_KS14/Fluidmos/Devices/`, with prototypes in
+`Resources/Prototypes/_KS14/Fluidmos/Entities/devices.yml`. Each comes in the three pipe layers, and the RPD builds it,
+apart from the high-rate fluid port (`KsFluidPortAdvanced`), which has the same code and a bigger tank and `rate`. The
+fourth device, the catalytic reactor, is under *Reactions in pipes*.
 
 - **Fluid port** (`KsFluidPortSystem`): the only place pipes meet plumbing. Injects its tank's solution into the pipe
   as liquid, or, switched to extract, draws the pipe's liquid into its tank. Liquid only: ice and gas stay. While
   extracting it refuses plumbing input, so a plumbing loop can't feed it its own output.
 - **Phase separator** (`KsPhaseSeparatorSystem`): pumps gas and vapor through and liquid out of its side. It needs
-  power (`ApcPowerReceiver`, 200 W) and has no pressure limit beyond that. Put a heater ahead of it and it is a still:
+  power (`ApcPowerReceiver`). It pumps gas until its outlet is at `targetPressure`, as a pressure pump does, and pushes
+  liquid out at `liquidRate` whatever the pressure there. Put a heater ahead of it and it is a still:
   the vapor over a warm mixture is enriched in whatever is most volatile (Raoult's law).
 - **Expansion valve** (`KsExpansionValveSystem`, UI in `Content.Client/_KS14/Fluidmos/Devices/`): passes liquid to a
   lower pressure, where the flash in the next phase step chills it to the boiling point there. With no liquid at its
@@ -327,10 +388,11 @@ tile mixture.**
 - **`QueueSpill`** defers puddle work out of atmos callbacks to the system's `Update`. Its vapor goes into the tile's air
   then, through `KsTileVaporSystem.ReleaseVapor`. What condenses has a queue of its own (*Vapor that condenses*).
 
-**Spills on destruction.** A pipe broken or destroyed by damage spills its share of the net's fluid once
-(`KsFluidmosDestructionSystem`, on `DestructionEventArgs`). A pipe that is merely *deleted* (an admin, a deconstruct)
-spills nothing, the same as gas. Canisters, gas tanks and portable scrubbers follow the same rule: a broken one spills
-what it held, and a deleted one takes it along.
+**Spills on destruction.** A pipe destroyed by damage spills its share of the net's fluid once
+(`KsFluidmosDestructionSystem`, on `DestructionEventArgs`). One that is only broken or unwrenched leaks that share through
+`AtmosUnsafeUnanchorSystem.LeakGas` instead. A pipe that is merely *deleted* (by an admin, say) spills nothing, the same as
+gas. Canisters, gas tanks and portable scrubbers follow the same rule: a broken one spills what it held, and a deleted one
+takes it along.
 
 **Cook-off in pipes** (`KsPipeCookOffSystem`, `KsPipeRuptureSystem`). A pipe net whose fluid holds explosive reagents
 (`ksExplosivePower`) and is hotter than the lowest `ksCookOffTemperature` among them rattles some of its pipes with
@@ -370,7 +432,7 @@ own.
   its heat along.
 - **The awake list** (`KsTileVaporComponent`, on the grid) holds the tiles that share or condense. A tile holding vapor is added
   while LINDA has it active and at the moment LINDA lets go of it, so vapor put into calm air doesn't freeze in place. It
-  leaves the list once it is even with its neighbours, holds no trace and has nothing to condense. A grid without vapor never gets the component.
+  leaves the list once it is even with its neighbours (`klovn.atmos.vapor.settled_ratio`), holds no trace and has nothing to condense. A grid without vapor never gets the component.
   Every list here is a plain one, and the tile itself knows which it is in (`TileAtmosphere.KsVaporLists`), so nothing walks or
   searches a list outside the time budget.
 - **A pair shares once per cycle**: `TileAtmosphere.KsVaporCycle` is the cycle the tile last shared in.
@@ -475,8 +537,7 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
   - `KsHazeEdgeSystem` (server) works out three bits per tile (`KsHazeEdges`) for the 8 by 8 chunks with vapor haze or visible
     gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
     deletion, a grid split. `KsVaporHazeSenderSystem` sends them in the same message as the haze.
-  - They cost about 11 bytes a chunk: 253 bytes for a grid of 30 by 17 tiles full of rooms with haze in 8 chunks, next to 1089
-    for that haze. A chunk is sent once to each player near it, and again when something in it changes. In component state
+  - They cost a small part of what the haze itself does: about a quarter, on a small grid full of rooms. A chunk is sent once to each player near it, and again when something in it changes. In component state
     they would go to everyone, and would tell a modified client about every door on the grid.
   - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
     drawn as before.
@@ -499,14 +560,8 @@ canisters and the air of a whole map are drawn as before.
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it
 would take marked lines in the tile's data, its constructor, its comparison and where it is filled in, on the server, and
 where it fades and is drawn, on the client. It would also resend temperatures and gases with each change of haze. Our own chunks take
-no upstream line. Measured serialized, for two clouds spreading in a 24 by 24 room (9 chunks, two reagents):
-
-| | Own chunks | Gas overlay with two bytes more a tile |
-| --- | --- | --- |
-| A chunk | about 200 B | about 650 B |
-| All 9, as for someone joining | 1.8 KB | 5.8 KB |
-| 200 updates while it spreads | 258 KB, 1.3 KB each | 906 KB, 4.5 KB each |
-| Settled | nothing | nothing for the haze |
+no upstream line, and cost about a third of what two more bytes a tile on the gas overlay would, for one chunk, for somebody
+joining and while clouds spread. Once the clouds settle they cost nothing.
 
 ## Puddles and ice: the tile's fluid
 
@@ -560,6 +615,12 @@ no mixture at all, refuses.
 - **Below the boiling floor**, a puddle radiating there can cool past the point it could boil, so `FreezeTileEffect` lets it
   freeze. In mutable air, a reagent below its triple point still never freezes.
 
+**Wasting away.** Boiling and evaporating cool a puddle until it stalls, so in vacuum some would lie there for ever.
+`KsFluidDissipationSystem` takes some of every puddle and ice sheet each second, whatever it is made of:
+`klovn.atmos.puddle_vacuum_dissipation_rate` (5u a second) in air thinner than `klovn.atmos.puddle_vacuum_pressure` (1 kPa),
+and `klovn.atmos.puddle_exposed_dissipation_rate` (0.1u) where a map's own air reaches it, as weather would. It leaves as
+the reagent's gas if it has one, or is gone. 0 turns either off.
+
 **Simultaneous exchanges split their capacity.** Puddle–neighbour, puddle–air and ice–air/puddle steps all start from
 the same temperatures and are applied together. Each one may only work with its share of a body's heat capacity, which
 is the capacity divided by the number of contacts the body actually has (`CountHeatContacts`; what's over a puddle
@@ -585,83 +646,6 @@ established convention throughout the puddle code, not a bug.
 - **Guidebook calculator** (`KsGuidePhaseCalculatorEmbed`, on the Liquids in Pipes page): boiling point at a pressure,
   vapor pressure at a temperature, melting point and a linked gas's critical point, all from the same `KsPhaseMath` curve
   and property table as the pipes.
-
-## Adding a reagent
-
-1. Give the reagent a `boilingPoint` and `meltingPoint` in kelvin.
-2. Add a `!PartialOnly reagent` entry to `Resources/Prototypes/_KS14/Fluidmos/Partials/reagents.yml` with a `fluidmos:`
-   block. Every field is optional:
-   - `vaporizationEntropy` (real ΔH_vap / (R Tb), default 10.6);
-   - `molarMass` (g/mol, default 100, ignored when linked);
-   - `latentHeat` and `fusionHeat` (J/u, default from the ratios);
-   - `molesPerUnit`;
-   - `gas`, to link it.
-3. To link it to a gas:
-   - Add the gas's van der Waals `ksVanDerWaalsA`/`ksVanDerWaalsB` in `Partials/gases.yml`, or it is ideal and has no
-     Tc.
-   - Add a `KsCondensationReaction` gas reaction in `reactions.yml`, with `maximumTemperature` set to 8a / (27 R b).
-     `KsCondensationTests` checks every linked gas has one and that it matches.
-   - Give the reagent tile effects so its puddles boil and evaporate into the gas (`BoilTileEffect`), and freeze if it
-     can (`FreezeTileEffect`).
-   - Check every prototype that holds the gas. A canister of a gas that condenses at room temperature now arrives as
-     liquid, or as solid for CO2. Fill it with the phase it should hold (`Partials/canisters.yml`), or
-     `KsCanisterFillTests` fails on the drift.
-4. Before linking, ask whether the gas condenses at station conditions. If it does and the station relies on it as a
-   gas, don't link it, or give it a critical temperature well below room temperature (see plasma, above).
-
-## Reactions in pipes
-
-`ksFluidReaction` prototypes (`Content.Shared/_KS14/Fluidmos/Reactions/`) run inside fluid mixtures, at a rate, stepped by
-`KsFluidReactionSystem` from the top of `UpdatePhases`, so whatever they make settles into its phase the same tick.
-Beaker `ReactionPrototype`s never run in pipes, and these never run in beakers. Keep it that way: a refinery
-intermediate in an upstream recipe is a way round the refinery, and `KsRefineryReactionTests` rejects one.
-
-- **Rate.** `ξ = n (1 - exp(-k dt))`, where `n` is the reaction units the limiting reactant allows and
-  `k = rate * exp(activationTemperature * (1/referenceTemperature - 1/T))`. Exact first order, so it never overshoots.
-- **Heat.** `enthalpy` is J per unit of reaction, game scale, positive endothermic. One step moves the temperature at
-  most `MaxReactionDeltaT` (20 K), so a runaway takes several ticks. Energy is kept as the phase step keeps it, with
-  each reagent's offset by phase (fusion heat as liquid, fusion plus latent as vapor), so a reaction that makes vapor
-  from liquid pays to boil it, and `enthalpy` is only the chemistry.
-- **Linked reagents** react from and into gas moles. Candidates are found from the fluid table, so every reaction
-  needs at least one unlinked or condensed reactant. Only a reagent's entry with no extra data takes part.
-- **Idle cost.** Candidates are cached on the mixture against the table's `KeysVersion`; a mixture colder than every
-  candidate's `minTemp` returns after one comparison. Otherwise at most one step per `StepInterval` (0.5 s).
-- **Gates.** `minTemp`/`maxTemp`, `minPartialPressure`, and `catalystReagent` (present, not consumed, such as steam).
-
-A reaction with a `catalyst` runs only from a `KsCatalyticReactor`: an inline pipe vessel with one straight-through node
-and a slot for a bed (`KsFluidCatalystComponent`). It steps the bed's reactions on its own pipe net with
-`dt * share * activity`, where `share` is `BedVolume / net volume`, capped at 1. It has no chamber or flow setting: pumps
-either side set the residence time. The bed also takes up the `poisons` of its `ksFluidCatalyst`, which leave the
-mixture and cost it activity.
-
-A step's extent is capped so the temperature moves at most `MaxReactionDeltaT`, counting both the reaction's heat and what
-it does to the heat capacity. An extent too small to leave a product the reagent table would keep isn't run: it waits on
-the mixture (`KsFluidMixture.DeferredExtent`) until it's big enough, so a trace product isn't lost to the table's minimum.
-
-## Non-ideal mixing
-
-Raoult's mole fraction is now an activity, `x γ`, in the phase step and at radiator walls (`ComputeActivities` in
-`KsLiquidMixtureSystem.cs`). A mixture with no non-ideal reagent takes the old path and does no lookups.
-
-- **Margules.** `ln γ_i = Σ_j A_ij x_j - ½ Σ_j Σ_k A_jk x_j x_k`, with `A(T) = A * 298 / T`, clamped to 2, past which
-  the two-suffix model predicts a false liquid split.
-- **Where A comes from.** A `ksFluidPairInteraction` for two named reagents, else their `ksFluidMixingFamily` entries,
-  else zero. A reagent joins a family with `mixingFamily` in its Fluidmos block. Prefer families: they avoid an N×N table.
-- **Immiscible families** form separate liquid phases: `x` is taken within the phase, so each keeps its full vapor
-  pressure, which is steam distillation. A reagent in no family dissolves in every phase.
-- **Flashing.** A boiling liquid flashes down to its bubble point, where `Σ x_i γ_i Psat_i(T) = P`, by a few Newton steps
-  (`KsPhaseMath.BubbleTemperature`). A single reagent still boils at its own `Tb(P)`.
-
-Ethanol and water are fitted to their real azeotrope, about 89 mol% ethanol. Past it the vapor is poorer in ethanol than
-the liquid.
-
-### Freezing-point depression
-
-`Tm' = Tm / (1 - ln(x γ) / k_fus)`, with `k_fus` from the optional `fusionEntropy` (default water's 2.65). `x` counts the
-reagent's own solid as if it had melted and `x γ` is floored at 0.1, so ice dropped into a solvent doesn't melt all at
-once. That also means a reagent past its depressed point freezes entirely, rather than down to a solubility limit. The
-same equation is ideal solubility, which is how wax crystallises out of chilled gas oil; paraffin wax sets a real
-`fusionEntropy` of 20 for this.
 
 ## Inseparable groups and the refinery
 
@@ -699,11 +683,35 @@ layout on an uninitialised map and saved it, and is the reference for the settin
 - **A pump doesn't limit feed**: a net just holds more until the same flow passes. The fluid port's `rate` does.
 - **Crude chills itself as it flashes**, and wax will freeze in the feed line without a preheater.
 
+## Adding a reagent
+
+1. Give the reagent a `boilingPoint` and `meltingPoint` in kelvin.
+2. Add a `!PartialOnly reagent` entry to `Resources/Prototypes/_KS14/Fluidmos/Partials/reagents.yml` with a `fluidmos:`
+   block. Every field is optional:
+   - `vaporizationEntropy` (real ΔH_vap / (R Tb), default 10.6);
+   - `molarMass` (g/mol, default 100, ignored when linked);
+   - `latentHeat` and `fusionHeat` (J/u, default from the ratios);
+   - `molesPerUnit`;
+   - `gas`, to link it.
+3. To link it to a gas:
+   - Add the gas's van der Waals `ksVanDerWaalsA`/`ksVanDerWaalsB` in `Partials/gases.yml`, or it is ideal and has no
+     Tc.
+   - Add a `KsCondensationReaction` gas reaction in `reactions.yml`, with `maximumTemperature` set to 8a / (27 R b).
+     `KsCondensationTests` checks every linked gas has one and that it matches.
+   - Give the reagent tile effects so its puddles boil and evaporate into the gas (`BoilTileEffect`), and freeze if it
+     can (`FreezeTileEffect`).
+   - Check every prototype that holds the gas. A canister of a gas that condenses at room temperature now arrives as
+     liquid, or as solid for CO2. Fill it with the phase it should hold (`Partials/canisters.yml`), or
+     `KsCanisterFillTests` fails on the drift.
+4. Before linking, ask whether the gas condenses at station conditions. If it does and the station relies on it as a
+   gas, don't link it, or give it a critical temperature well below room temperature (see plasma, above).
+
 ## Merging upstream
 
 Every file of upstream or another fork that Fluidmos edits. After a merge, go down the files it touched and check that each
 `KS14` marker is still there and still does what the table says. Then build, and run the `_KS14.Fluidmos`, `KsPumpHeatTests`,
-`KsTransferThermoTests`, `KsGridSplitTest` and `ExtinguishEnergyConservationTest` tests.
+`KsTransferThermoTests`, `KsGridSplitTest`, `KsInseparableGroupTests`, `KsReagentTemperatureUnitsTest` and
+`ExtinguishEnergyConservationTest` tests.
 
 **Test that notices** names the test class that failed when the line was taken out. With a *, the message names the file and
 the lost line too; the others only show the broken behaviour.
@@ -713,15 +721,19 @@ the lost line too; the others only show the broken behaviour.
   by eye.
 - "none known", or a part of the second column that isn't mentioned: nobody has tried.
 
-To list the files again (the reagents aside), run this. A few classes elsewhere have an `InitialiseKlovn` of their own.
+To list the files again (the reagents, `AtmosSensorData.cs` and the hydrogen lists aside), run this. A few classes elsewhere
+have an `InitialiseKlovn` of their own.
 
 ```sh
-git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
+git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|HeatDevice|[Kk]sReagentSeparation|KsTryDiscardGroup|KsAllowWholeGroups|KsTryDrawAsHaze|BoilingPoint is in Kelvin|units documented' \
   -- 'Content.*' Resources/Prototypes ':!*_KS14/*' ':!*Klovn*' ':!*_KsModule*' ':!*.Ks.*' ':!Content.IntegrationTests/*'
 ```
 
 Fires (`SparkPuddle` in `ExplosionSystem.Processing.cs`) and the heat that smoke and sprays trade with puddles
-(`SmokeSystem.cs`, `VaporSystem.cs`, `SpillIfPuddlePresentTileReaction.cs`) are features of their own, and not listed.
+(`SmokeSystem.cs`, `VaporSystem.cs`, `SpillIfPuddlePresentTileReaction.cs`) are features of their own, and not listed. Nor are
+Evaporin, foam and how far each reagent spreads, which share files with ours, nor pipe nets on a grid without an atmosphere.
+Two more are not about fluids but carry them: `Solution.AddReagent` mixes temperatures by exact heat capacity, and
+`PlumbingPullSystem.cs` moves reagents with their data and heat.
 
 Air and mixtures:
 
@@ -733,7 +745,7 @@ Air and mixtures:
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor; `OnGridSplit` calls `KsMoveSplitAir` instead of its own loop | Opening a door copies its neighbours' vapor; what splits off a grid loses its air and vapor | `KsTileVaporTests`*, `KsGridSplitTest` (the split) | Upstream no longer giving the same packet to both sides: then remove our line. Upstream carrying air over with the right tile indices: then drop ours, if it moves the mixture rather than copying it |
 | `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`, and equality*, by which a map save merges tiles), `KsFluidMixtureTests` (the rest, by reading) | Any new member that copies, scales, compares or empties `Moles` |
 | `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Gases.cs` | `Merge` and heat capacity count fluid; the pressure helpers count vapor and `FreeVolume`; `RemoveVolumeAtPressure` can leave liquid | Merging destroys fluid and its heat; transfers overshoot or stall in wet pipes | `KsFluidMixtureTests` (by reading), `KsFluidPressureTransferTests` (the helpers) | A new merge, heat capacity or pressure helper that reads `TotalMoles` and `Volume` |
-| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` takes vapor (`KsMoveVaporTo`) and pays compression work | Split pipe nets lose fluid; valves dump it into tile air; no scrubber takes fumes | `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release), `KsTileVaporReleaseTests`* (the vapor) | New arguments or early returns in these methods |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `React` calls `UpdatePhases`; `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` takes vapor (`KsMoveVaporTo`) and pays compression work | Nothing boils, condenses, freezes or reacts in pipes, canisters or tanks; split pipe nets lose fluid; valves dump it into tile air; no scrubber takes fumes | `KsFluidmosCycleTests` (`UpdatePhases`, by reading; `KsFluidmosPhaseTests` calls it directly, so can't notice), `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release), `KsTileVaporReleaseTests`* (the vapor) | New arguments or early returns in these methods |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.API.cs` | `MergeContainingMixture`, `MergeTileMixture` call `ReleaseToTile` | Whatever merges a device's liquid through them asserts and loses it | none | New merge helpers that end in tile air |
 | `Content.Server/NodeContainer/NodeGroups/PipeNet.cs` | Pipe nets are `FluidCapable` | No pipe holds liquid | `KsFluidmosDeviceTests` (by reading) | A new place that assigns or makes `Air` |
 
@@ -748,7 +760,7 @@ Devices:
 | `Content.Server/Atmos/Monitor/Systems/AtmosMonitoringSystem.cs` | Fills in `KsVaporMoles` | Air alarms show no fumes | `KsTileVaporReleaseTests`* | `AtmosSensorData` being built elsewhere |
 | `Content.Shared/Atmos/Monitor/AtmosSensorData.cs` | `partial`, for `KsVaporMoles` | Doesn't compile | the build | The type becoming a record or struct |
 | `Content.Server/Atmos/Piping/EntitySystems/AtmosUnsafeUnanchorSystem.cs` | The buffer is `FluidCapable`, throttled and released to the tile | Unwrenching or breaking a wet pipe loses its fluid | `KsFluidmosDeviceTests` (the release) | The buffer's merge |
-| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressurePumpSystem.cs` | `TransferMoles`, `FreeVolume`, pump work | Pure liquid doesn't pump, a wet outlet overfills, pumping makes no heat | `KsFluidmosMixerTests` (`FreeVolume`). Pump work: none | The moles formula |
+| `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressurePumpSystem.cs` | `TransferMoles`, `FreeVolume`, pump work | Pure liquid doesn't pump, a wet outlet overfills, pumping makes no heat | `KsFluidmosMixerTests` (`FreeVolume`), `KsFluidmosPhaseTests` (`FreeVolume`, by reading). Pump work: none | The moles formula |
 | `Content.Server/Atmos/Piping/Binary/EntitySystems/GasVolumePumpSystem.cs` | Pump work, `TransferMoles`, leaks to the tile | Pumping makes no heat; an overclocked pump's leak loses fluid | `KsPumpHeatTests`, `KsFluidmosCycleTests` (pump work). The leak: none | The leak branch |
 | `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPassiveGateSystem.cs` | Throttling, and liquid by the orifice law | Liquid rides with the gas | `KsTransferThermoTests` | How the transfer is worked out |
 | `Content.Server/Atmos/Piping/Binary/EntitySystems/GasPressureRegulatorSystem.cs` | Vapor counted, throttling, liquid by the orifice law | A net packed with liquid or vapor never relieves | `KsTransferThermoTests` (liquid), `KsFluidmosDeviceConservationTests` (vapor). Throttling: none known | Threshold logic |
@@ -787,7 +799,7 @@ Breathing, puddles, reagents and interface:
 | `Content.Server/Fluids/EntitySystems/PuddleSystem.cs` | `InitialiseKlovn`: the puddle tile cache and tile effects | Spills and condensate find no puddle | `KsFluidmosDeviceTests`, `KsCondensationTests` and many more | `Initialize`; other ways to make a puddle |
 | `Content.Server/Chemistry/TileReactions/ExtinguishTileReaction.cs` | Water boils off with its latent heat, by kelvin | Extinguishing destroys heat | `ExtinguishEnergyConservationTest` | The heat formula |
 | `Content.Shared/Chemistry/Reagent/ReagentPrototype.cs` | `boilingPoint` and `meltingPoint` documented as kelvin | Someone enters Celsius | none | Upstream using the fields itself |
-| `Resources/Prototypes/Reagents/**.yml` | `boilingPoint` and `meltingPoint` in kelvin | Reagents boil or freeze at the wrong temperature | none | New reagents with either field: upstream writes Celsius |
+| `Resources/Prototypes/Reagents/**.yml` | `boilingPoint` and `meltingPoint` in kelvin | Reagents boil or freeze at the wrong temperature | `KsReagentTemperatureUnitsTest` (by reading), but only for a value at or below absolute zero, or a melting point above the boiling point | New reagents with either field: upstream writes Celsius. A lone value such as 78 gets past the test |
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
 | `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
@@ -796,10 +808,29 @@ Breathing, puddles, reagents and interface:
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasVolumePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
+| `Content.Client/Atmos/UI/GasFilterBoundUserInterface.cs` | Sets the window's `HeatDevice` | The footnote stays empty | none known (`KsPumpHeatTests` opens the windows without it) | The window being made elsewhere |
+| `Content.Client/Atmos/UI/GasMixerBoundUserInteface.cs` | Sets the window's `HeatDevice` | The footnote stays empty | none known (`KsPumpHeatTests` opens the windows without it) | The window being made elsewhere |
+| `Content.Client/Atmos/UI/GasPressurePumpBoundUserInterface.cs` | Sets the window's `HeatDevice` | The footnote stays empty | none known (`KsPumpHeatTests` opens the windows without it) | The window being made elsewhere |
+| `Content.Client/Atmos/UI/GasVolumePumpBoundUserInterface.cs` | Sets the window's `HeatDevice` | The footnote stays empty | none known (`KsPumpHeatTests` opens the windows without it) | The window being made elsewhere |
 | `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml` | The containers for pipe reactions | Doesn't compile | the build | The card's sections |
 | `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml.cs` | Calls `KsGenerateFluidReactions` | Cards don't show pipe reactions | `KsFluidGuidebookTests` | The order the sections are filled in |
 | `Resources/Prototypes/Guidebook/engineering.yml` | Links the Fluidmos pages | The pages can't be reached | none | The Atmospherics entry's children |
 | `Resources/Prototypes/_StarLight/Entities/Objects/Tools/tools.yml` | The RPD builds the Fluidmos devices | They can't be built | none | The tool's recipe list |
+
+Inseparable groups and hydrogen gas:
+
+| File | What ours does there | If it is lost | Test that notices | When upstream changes it, look for |
+| --- | --- | --- | --- | --- |
+| `Content.Server/Chemistry/EntitySystems/ChemMasterSystem.cs` | Transfer and discard take a whole group | A ChemMaster separates crude | `KsInseparableGroupTests` (by reading) | The two transfer branches |
+| `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingPullSystem.cs` | A target or a filter takes a whole group, in proportion (`KsAllowWholeGroups`) | Plumbing separates crude | `KsInseparableGroupTests` (by reading) | Pulling reagent by reagent elsewhere |
+| `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingReactorSystem.cs` | Targets and output keep a group whole | A plumbing reactor separates crude | `KsInseparableGroupTests` (by reading) | How the output is chosen |
+| `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingSmartFridgeSystem.cs` | Dispenses a whole group | The smart fridge separates crude | `KsInseparableGroupTests` (by reading) | How a jug is filled |
+| `Content.Shared/Chemistry/EntitySystems/InjectorSystem.cs` | `ExpandToGroups` on the reagent whitelist | A whitelisted injector separates crude | `KsInseparableGroupTests` calls `ExpandToGroups` itself. The line: none known | How the whitelist is used |
+| `Content.Shared/Atmos/Atmospherics.cs` | `Gas.Hydrogen`, and the number of gases | Doesn't compile | the build | A new upstream gas taking the same number |
+| `Content.Shared/Atmos/Piping/Unary/Components/SharedVentScrubberComponent.cs` | Hydrogen in the default filter | Scrubbers leave hydrogen in the room | none known | The default list. `PortableScrubberComponent.cs` has the same line |
+
+Hydrogen is also listed, with the fork's other gases, in `Entities/Structures/Specific/Atmospherics/sensor.yml` and `vox.yml`,
+`Entities/Objects/Specific/Mech/mechs.yml` and `Paintables/canister_groups.yml`.
 
 One thing hangs on upstream without a line of ours: `KsHazeEdgeSystem` listens to `AirtightChanged` and reads
 `AirtightComponent`. If upstream stops raising it for a change, haze keeps stopping where it did before; `KsHazeEdgeTests`
@@ -809,6 +840,7 @@ Our own code sits next to upstream's in these `partial` files, which never confl
 what they use:
 
 - `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.Klovn.Vapor.cs`
+- `Content.Client/Atmos/EntitySystems/GasTileOverlaySystem.Klovn.Haze.cs`
 - `Content.Client/Guidebook/Controls/GuideReagentEmbed.Klovn.FluidReactions.cs`
 - `Content.Client/Guidebook/Controls/GuideReagentReaction.Klovn.Fluid.cs`
 - `Content.Server/Atmos/Components/HeatExchangerComponent.Klovn.Fluidmos.cs`
@@ -817,10 +849,14 @@ what they use:
 - `Content.Server/Atmos/EntitySystems/HeatExchangerSystem.Klovn.Fluidmos.cs`
 - `Content.Server/Atmos/Piping/Unary/EntitySystems/GasCanisterSystem.Klovn.Fluidmos.cs`
 - `Content.Server/Body/Systems/RespiratorSystem.Klovn.Vapor.cs`
+- `Content.Server/Chemistry/EntitySystems/ChemMasterSystem.Klovn.Separation.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.AirHeatExchange.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.Conduction.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.PuddleTileCache.cs`
 - `Content.Server/Fluids/EntitySystems/PuddleSystem.Klovn.TileEffects.cs`
+- `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingPullSystem.Klovn.Separation.cs`
+- `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingReactorSystem.Klovn.Separation.cs`
+- `Content.Server/_Starlight/Plumbing/EntitySystems/PlumbingSmartFridgeSystem.Klovn.Separation.cs`
 - `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Klovn.Fluidmos.cs`
 - `Content.Shared/Atmos/GasMixture.Klovn.Fluid.cs`
 - `Content.Shared/Atmos/Monitor/AtmosSensorData.Klovn.Vapor.cs`
@@ -829,24 +865,35 @@ what they use:
 - `Content.Shared/Body/Systems/LungSystem.Klovn.Fluidmos.cs`
 - `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Fluidmos.cs`
 - `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.Separation.cs`
+- `Content.Shared/Chemistry/Reagent/ReagentPrototype.Klovn.TileEffects.cs`
 - `Content.Shared/Fluids/SharedPuddleSystem.Klovn.Fluidmos.cs`
 - `Content.Shared/Fluids/SharedPuddleSystem.Klovn.TileEffects.cs`
 
 ## Testing
 
-Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
+Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`, or in the folder next to it that the table names:
 
 | File | Covers |
 | --- | --- |
-| `KsPhaseMathTests`, `KsFluidMixtureTests` | The curve and the data type |
+| `KsPhaseMathTests`, `KsFluidMixtureTests`, `KsLatentHeatLimitTests` | The curve, the data type and the ceiling on latent heat |
 | `KsFluidmosPhaseTests` | Boiling, condensing, freezing, flash, triple point, critical temperature |
-| `KsCondensationTests`, `KsPuddlePhaseTests`, `KsIceSheetTests` | The tile side |
+| `KsActivityCoefficientTests`, `KsFreezingPointDepressionTests` | Non-ideal mixing and freezing-point depression |
+| `KsFluidReactionTests`, `KsCatalyticReactorTests`, `KsRefineryReactionTests` | Reactions in pipes, beds, the refinery's chain |
+| `KsPetroleumTests`, `KsPetroleumProductsTests`, `KsRefineryGridTests`, `Chemistry/KsInseparableGroupTests` | Crude and its cuts, what they are used for, the demonstration refinery, inseparable groups |
+| `KsHydrogenGasTests` | Hydrogen boiling into its gas, and burning |
+| `KsCondensationTests`, `KsPuddlePhaseTests`, `KsSmallPuddleDryingTests` | Puddles: condensing, boiling, freezing, drying to the last drop |
+| `KsIceSheetTests`, `KsIceSheetExposureTests`, `KsIceSheetVisualTests` | Ice sheets, wasting away in vacuum and planet air, how a sheet is drawn |
+| `Chemistry/KsReagentTemperatureUnitsTest` | Boiling and melting points in kelvin |
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporCondensationTests`, `KsTileVaporCondensationLawTests` | Vapor turning into puddles: matter, a few tiles a tick, where it can't, when it starts, stops and wakes; its rate, heat, rounding and what dries |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
+| `KsFluidPortThermalTests` | The fluid port's heat |
+| `KsFluidmosDeviceConservationTests`, `KsFluidmosMixerTests`, `KsFluidmosTegTests`, `KsFluidPressureTransferTests` | Upstream devices neither lose nor make fluid; mixers, vents and pumps in wet pipes; the TEG; the pressure helpers |
+| `KsInternalsVaporTests` | Vapor breathed from a tank |
+| `KsPipeCookOffTest` | Cook-off, rupture and spray |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
 | `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
@@ -854,7 +901,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsCanisterFillTests`, `Atmos/KsRpdPipeLayerTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |
 | `KsSupercriticalTests` | Supercritical extraction, drop-out, selectivity, the wall, the analyzer readouts, the guidebook calculator |
 | `KsFluidGuidebookTests` | Pipe reactions on reagent cards and the Oil Refining page |
-| `Atmos/KsAirHeatExchangeTests`, `Atmos/KsPumpHeatTests` | Heat with the air; pump recovery, load and APC safety |
+| `Atmos/KsAirHeatExchangeTests`, `Atmos/KsImmutableAirTests`, `Atmos/KsTransferThermoTests`, `Atmos/KsPumpHeatTests` | Heat with the air; air that never changes; compression and throttling; pump recovery, load and APC safety |
 
 The cycle tests are what the Refrigeration guidebook page is built from. If one starts failing after a balance pass,
 the page probably needs updating too. Each loop uses a **volume pump** as the compressor: a pressure pump has no
@@ -865,8 +912,8 @@ The usual repo rules apply, and they've all mattered here:
 - Run in Debug, because the `HeatContainer` temperature assert is how negative-kelvin bugs show up.
 - Read the trx, since a failed `GameTest` in a batch can show as `NotExecuted`.
 
-Phase 6 benchmarks (`KsAtmosStationBenchmark`, `GasReactionBenchmark`, `HeatCapacityBenchmark`) showed no
-measurable cost on a full station. Rerun them after touching `UpdatePhases`, `Merge` or the heat capacity.
+The benchmarks (`KsAtmosStationBenchmark`, `GasReactionBenchmark`, `HeatCapacityBenchmark`) should show no cost worth
+measuring on a full station. Rerun them after touching `UpdatePhases`, `Merge` or the heat capacity.
 
 ## Out of scope
 
