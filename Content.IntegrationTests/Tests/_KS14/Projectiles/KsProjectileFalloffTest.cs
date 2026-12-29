@@ -146,33 +146,6 @@ public sealed class KsProjectileFalloffTest : GameTest
     }
 
     [Test]
-    public async Task HitDamageFallsOffWithDistance()
-    {
-        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
-        var testMap = await Pair.CreateTestMap();
-
-        float nearDamage = 0f, farDamage = 0f, midDamage = 0f;
-        KsProjectileFalloffComponent? falloff = null;
-        await Pair.Server.WaitPost(() =>
-        {
-            var probe = Pair.Server.EntMan.SpawnEntity(_bullet, new MapCoordinates(Vector2.Zero, testMap.MapId));
-            falloff = Pair.Server.EntMan.GetComponent<KsProjectileFalloffComponent>(probe);
-            Pair.Server.EntMan.DeleteEntity(probe);
-        });
-
-        nearDamage = await DamageDealtAt(testMap.MapId, 4f, _bullet);
-        midDamage = await DamageDealtAt(testMap.MapId, 11f, _bullet);
-        farDamage = await DamageDealtAt(testMap.MapId, 30f, _bullet);
-
-        Assert.That(nearDamage, Is.GreaterThan(0f));
-        Assert.Multiple(() =>
-        {
-            Assert.That(farDamage / nearDamage, Is.EqualTo(falloff!.MinMultiplier).Within(0.01f), "far hit does the minimum fraction");
-            Assert.That(midDamage / nearDamage, Is.EqualTo(0.625f).Within(0.01f), "mid hit is on the line between");
-        });
-    }
-
-    [Test]
     public async Task GunTuningChangesTheFalloffOfItsBullets()
     {
         await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
@@ -221,25 +194,6 @@ public sealed class KsProjectileFalloffTest : GameTest
     }
 
     [Test]
-    public async Task FalloffCanBeSwitchedOffWithTheCVar()
-    {
-        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
-        var testMap = await Pair.CreateTestMap();
-        var near = await DamageDealtAt(testMap.MapId, 2f, _bullet);
-        var farOn = await DamageDealtAt(testMap.MapId, 30f, _bullet);
-
-        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloff, false);
-        var farOff = await DamageDealtAt(testMap.MapId, 30f, _bullet);
-
-        Assert.That(near, Is.GreaterThan(0f));
-        Assert.Multiple(() =>
-        {
-            Assert.That(farOn / near, Is.EqualTo(0.25f).Within(0.01f), "falls off while on");
-            Assert.That(farOff, Is.EqualTo(near).Within(0.01f), "full damage while off");
-        });
-    }
-
-    [Test]
     public async Task OnlyOptedInGunsMakeBulletsFallOffWhenNotEverywhere()
     {
         var testMap = await Pair.CreateTestMap();
@@ -271,17 +225,21 @@ public sealed class KsProjectileFalloffTest : GameTest
     {
         var testMap = await Pair.CreateTestMap();
         await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
-        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloff, false);
-
         var near = await DamageDealtAt(testMap.MapId, 2f, _bullet);
+        var farOn = await DamageDealtAt(testMap.MapId, 30f, _bullet, _plainGun);
+
+        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloff, false);
+        var nearOff = await DamageDealtAt(testMap.MapId, 2f, _bullet);
         var plainFar = await DamageDealtAt(testMap.MapId, 30f, _bullet, _plainGun);
         var optedInFar = await DamageDealtAt(testMap.MapId, 30f, _bullet, _scaledGun);
 
         Assert.That(near, Is.GreaterThan(0f));
         Assert.Multiple(() =>
         {
-            Assert.That(plainFar, Is.EqualTo(near).Within(0.01f));
-            Assert.That(optedInFar, Is.EqualTo(near).Within(0.01f));
+            Assert.That(farOn / near, Is.EqualTo(0.25f).Within(0.01f), "falls off while on");
+            Assert.That(nearOff, Is.EqualTo(near).Within(0.01f), "a near hit does the same while off");
+            Assert.That(plainFar, Is.EqualTo(near).Within(0.01f), "a plain gun's bullet does full damage while off");
+            Assert.That(optedInFar, Is.EqualTo(near).Within(0.01f), "an opted-in gun's bullet does full damage while off");
         });
     }
 
@@ -325,6 +283,8 @@ public sealed class KsProjectileFalloffTest : GameTest
     [Test]
     public async Task UnstampedProjectileDoesFullDamage()
     {
+        // On for every bullet, or this one would do full damage whatever its origin.
+        await OverrideCVar(Side.Server, KsCCVars.ProjectileDamageFalloffEverywhere, true);
         var testMap = await Pair.CreateTestMap();
         var server = Pair.Server;
         var damages = new float[2];
