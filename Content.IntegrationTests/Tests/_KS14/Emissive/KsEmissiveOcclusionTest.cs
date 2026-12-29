@@ -173,11 +173,13 @@ public sealed class KsEmissiveOcclusionTest : GameTest
     }
 
     [Test]
-    public async Task ItemOnEmitterIsGatheredAfterIt()
+    public async Task OnlyWhatCoversTheEmitterIsGatheredAfterIt()
     {
         var holder = await Setup();
         var machine = await SpawnAt(holder, _machine, 0.5f, 0.5f);
         var item = await SpawnAt(holder, _item, 0.5f, 0.5f);
+        var floorThing = await SpawnAt(holder, _floorThing, 0.5f, 0.5f);
+        var distantItem = await SpawnAt(holder, _item, 3.5f, 0.5f);
         await Pair.RunTicksSync(10);
 
         await Client.WaitAssertion(() =>
@@ -187,36 +189,13 @@ public sealed class KsEmissiveOcclusionTest : GameTest
             var itemIndex = IndexOf(gathered, ToClientUid(item));
             Assert.That(machineIndex, Is.GreaterThanOrEqualTo(0), "the emitter is gathered");
             Assert.That(itemIndex, Is.GreaterThan(machineIndex), "the item on it is gathered, drawn after it");
-        });
-    }
 
-    [Test]
-    public async Task SpritesBelowTheEmitterAreNotGathered()
-    {
-        var holder = await Setup();
-        await SpawnAt(holder, _machine, 0.5f, 0.5f);
-        var floorThing = await SpawnAt(holder, _floorThing, 0.5f, 0.5f);
-        await Pair.RunTicksSync(10);
+            Assert.That(IndexOf(gathered, ToClientUid(floorThing)), Is.EqualTo(-1), "a floor sprite is drawn under the emitter");
 
-        await Client.WaitAssertion(() =>
-            Assert.That(IndexOf(Gather(holder), ToClientUid(floorThing)), Is.EqualTo(-1), "a floor sprite is drawn under the emitter"));
-    }
-
-    [Test]
-    public async Task DistantItemIsNotGathered()
-    {
-        var holder = await Setup();
-        await SpawnAt(holder, _machine, 0.5f, 0.5f);
-        var item = await SpawnAt(holder, _item, 3.5f, 0.5f);
-        await Pair.RunTicksSync(10);
-
-        await Client.WaitAssertion(() =>
-        {
-            var found = new List<ComponentTreeEntry<SpriteComponent>>();
             Assert.That(CEntMan.GetComponent<Robust.Client.ComponentTrees.SpriteTreeComponent>(holder.Map.CGridUid).Tree
-                .QueryAabb(new Box2(-100, -100, 100, 100), approx: true).Any(entry => entry.Uid == ToClientUid(item)),
-                Is.True, "precondition: the item is in the grid's sprite tree");
-            Assert.That(IndexOf(Gather(holder), ToClientUid(item)), Is.EqualTo(-1), "an item three tiles away covers nothing");
+                .QueryAabb(new Box2(-100, -100, 100, 100), approx: true).Any(entry => entry.Uid == ToClientUid(distantItem)),
+                Is.True, "precondition: the distant item is in the grid's sprite tree");
+            Assert.That(IndexOf(gathered, ToClientUid(distantItem)), Is.EqualTo(-1), "an item three tiles away covers nothing");
         });
     }
 

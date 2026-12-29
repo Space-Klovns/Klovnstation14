@@ -218,20 +218,13 @@ public sealed class KsChemMasterTest : GameTest
     }
 
     [Test]
-    public async Task RejectsLongLabel()
+    public async Task RejectsBadLabel()
     {
         await WithMachine(false, () =>
         {
             Create(10, 1, new string('x', (int) SharedChemMaster.LabelMaxLength + 1));
             AssertUnchanged();
-        });
-    }
 
-    [Test]
-    public async Task RejectsNullLabel()
-    {
-        await WithMachine(false, () =>
-        {
             Create(10, 1, null!);
             AssertUnchanged();
         });
