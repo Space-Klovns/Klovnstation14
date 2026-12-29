@@ -125,40 +125,36 @@ public sealed class KsTtsSpeechTests : GameTest
         }
     }
 
+    /// <summary>
+    ///     One speaker's lines in a row: one with nothing to voice, which leaves them free to talk, the line right after
+    ///         it, one too soon after that, and a long one once the cooldown has passed.
+    /// </summary>
     [Test]
-    public async Task CooldownLimitsBurstsOfLines()
+    public async Task CooldownLimitsBurstsOfVoicedLines()
     {
-        await Say("first line");
+        var longLine = string.Concat(Enumerable.Range(0, 8).Select(i => $"word{i}ten "));
+        Assert.That(longLine, Has.Length.GreaterThan(60), "precondition: the long line is over the limit");
+
+        await Say("\U0001F600 \U0001F600");
+        await Say("right after");
         await Pair.RunTicksSync(3);
         await Say("second line, too soon");
         await Settle();
 
         // The cooldown is 0.5 s plus 21 ms per character; a few seconds is well clear of it.
         await Pair.RunTicksSync(Server.Timing.TickRate * 3);
-        await Say("third line, later");
+        await Say(longLine);
         await Settle();
 
         Assert.Multiple(() =>
         {
-            Assert.That(_endpoint.RequestsFor("first line"), Has.Count.EqualTo(1));
+            Assert.That(_endpoint.RequestsFor("right after"), Has.Count.EqualTo(1),
+                "a line with nothing to voice sends nothing and leaves the speaker free to talk");
             Assert.That(_endpoint.RequestsFor("second line, too soon"), Is.Empty,
                 "a line a few ticks after the last one is inside the cooldown");
-            Assert.That(_endpoint.RequestsFor("third line, later"), Has.Count.EqualTo(1),
-                "and once it has passed, lines are voiced again");
+            Assert.That(_endpoint.RequestsFor(longLine[..50]), Has.Count.EqualTo(1),
+                "once the cooldown has passed, lines are voiced again, a long one cut to its first 50 characters");
         });
-    }
-
-    [Test]
-    public async Task LongLinesKeepTheirStart()
-    {
-        var line = string.Concat(Enumerable.Range(0, 8).Select(i => $"word{i}ten "));
-        Assert.That(line, Has.Length.GreaterThan(60));
-
-        await Say(line);
-        await Settle();
-
-        Assert.That(_endpoint.Requests.Select(request => request.Text), Does.Contain(line[..50]),
-            "a long line is cut to its first 50 characters");
     }
 
     [TestCase("latin", "Hi 42, ok! ab 5")]
@@ -174,17 +170,6 @@ public sealed class KsTtsSpeechTests : GameTest
 
         // RequestsFor, since the preview manager is asking the same endpoint for its own lines.
         Assert.That(_endpoint.RequestsFor(voiced), Has.Count.EqualTo(1));
-    }
-
-    [Test]
-    public async Task UnvoiceableLinesCostNoCooldown()
-    {
-        await Say("\U0001F600 \U0001F600");
-        await Say("right after");
-        await Settle();
-
-        Assert.That(_endpoint.RequestsFor("right after"), Has.Count.EqualTo(1),
-            "a line with nothing to voice sends nothing and leaves the speaker free to talk");
     }
 
     private async Task<int> ClientPlayedClips()
