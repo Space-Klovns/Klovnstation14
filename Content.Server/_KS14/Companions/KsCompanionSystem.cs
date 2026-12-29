@@ -51,6 +51,14 @@ public sealed partial class KsCompanionSystem : EntitySystem
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
     [Dependency] private EntityQuery<ScenarioFactionMemberComponent> _scenarioMemberQuery = default!;
 
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        // So that physics steps a companion in the tick it is spawned.
+        UpdatesBefore.Add(typeof(SharedPhysicsSystem));
+    }
+
     #region API
 
     /// <summary>

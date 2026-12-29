@@ -185,6 +185,23 @@ public sealed class KsAnomalyGasConsumptionTest : GameTest
     }
 
     /// <summary>
+    ///     Clients are told only of changes they could notice, or every anomaly breathing gas would send its state all the time.
+    /// </summary>
+    [Test]
+    public async Task TestOnlyChangesThatMatterAreSent()
+    {
+        await SetUpAnomaly();
+        var consumer = SEntMan.GetComponent<AnomalyGasConsumerComponent>(_anomalyUid);
+
+        await BreatheAsync((PrimaryGas, 60f));
+        await Server.WaitAssertion(() => Assert.That(consumer.PrimaryScalingFactor, Is.EqualTo(0.5f).Within(0.001f)));
+        await BreatheAsync((PrimaryGas, 62f));
+        await Server.WaitAssertion(() => Assert.That(consumer.PrimaryScalingFactor, Is.EqualTo(0.5f).Within(0.001f), "A change too small to notice was sent."));
+        await BreatheAsync((PrimaryGas, 90f));
+        await Server.WaitAssertion(() => Assert.That(consumer.PrimaryScalingFactor, Is.EqualTo(0.8f).Within(0.001f), "A large change wasn't sent."));
+    }
+
+    /// <summary>
     ///     A second gas too thin to count, or without an effect, takes no part; a main one like that ends every effect.
     /// </summary>
     [Test]
