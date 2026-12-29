@@ -90,61 +90,86 @@ public sealed partial class KsExtractionRuleSystem : GameRuleSystem<KsExtraction
         switch (component.Phase)
         {
             case KsRaidPhase.Intermission:
-                if (now < component.PhaseEnd)
-                    break;
-
-                if (HasRaidsLeft(rule))
-                    BeginGeneration(rule);
-                else
-                    Finish(rule);
-
+                TickIntermission(rule, now);
                 break;
             case KsRaidPhase.Active:
-                if (component.RaidMapUid is not { } activeMapUid)
-                    break;
-
-                while (component.NextWarning < component.SortedWarnings.Count
-                       && component.PhaseEnd - now <= component.SortedWarnings[component.NextWarning])
-                {
-                    var warningEv = new KsRaidWarningEvent(uid, activeMapUid, component.SortedWarnings[component.NextWarning]);
-                    component.NextWarning++;
-                    RaiseLocalEvent(ref warningEv);
-                }
-
-                if (now < component.PhaseEnd)
-                    break;
-
-                component.NextPurgeDamage = now;
-                SetPhase(rule, KsRaidPhase.Collapsing, now + component.CollapseGrace);
-
-                var endingEv = new KsRaidEndingEvent(uid, activeMapUid, component.RaidIndex);
-                RaiseLocalEvent(ref endingEv);
+                TickActive(rule, now);
                 break;
             case KsRaidPhase.Collapsing:
-                while (component.NextPurgeDamage <= now && component.NextPurgeDamage < component.PhaseEnd)
-                {
-                    ApplyPurgeDamage(rule);
-                    component.NextPurgeDamage += component.PurgeDamageInterval > TimeSpan.Zero
-                        ? component.PurgeDamageInterval
-                        : component.CollapseGrace;
-                }
-
-                if (now < component.PhaseEnd)
-                    break;
-
-                TearDownRaid(rule);
-                component.RaidsCompleted++;
-                component.RaidIndex++;
-
-                if (!HasRaidsLeft(rule))
-                {
-                    Finish(rule);
-                    break;
-                }
-
-                SetPhase(rule, KsRaidPhase.Intermission, now + component.Intermission);
+                TickCollapsing(rule, now);
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Makes the next raid once the wait is over, or ends the rule after the last.
+    /// </summary>
+    private void TickIntermission(Entity<KsExtractionRuleComponent> rule, TimeSpan now)
+    {
+        if (now < rule.Comp.PhaseEnd)
+            return;
+
+        if (HasRaidsLeft(rule))
+            BeginGeneration(rule);
+        else
+            Finish(rule);
+    }
+
+    /// <summary>
+    ///     Gives the warnings that have come due, and starts the purge once the raid's time is up.
+    /// </summary>
+    private void TickActive(Entity<KsExtractionRuleComponent> rule, TimeSpan now)
+    {
+        var component = rule.Comp;
+        if (component.RaidMapUid is not { } activeMapUid)
+            return;
+
+        while (component.NextWarning < component.SortedWarnings.Count
+               && component.PhaseEnd - now <= component.SortedWarnings[component.NextWarning])
+        {
+            var warningEv = new KsRaidWarningEvent(rule.Owner, activeMapUid, component.SortedWarnings[component.NextWarning]);
+            component.NextWarning++;
+            RaiseLocalEvent(ref warningEv);
+        }
+
+        if (now < component.PhaseEnd)
+            return;
+
+        component.NextPurgeDamage = now;
+        SetPhase(rule, KsRaidPhase.Collapsing, now + component.CollapseGrace);
+
+        var endingEv = new KsRaidEndingEvent(rule.Owner, activeMapUid, component.RaidIndex);
+        RaiseLocalEvent(ref endingEv);
+    }
+
+    /// <summary>
+    ///     Hurts whoever is still in the raid while the purge runs, then takes the raid down and moves on to the next.
+    /// </summary>
+    private void TickCollapsing(Entity<KsExtractionRuleComponent> rule, TimeSpan now)
+    {
+        var component = rule.Comp;
+        while (component.NextPurgeDamage <= now && component.NextPurgeDamage < component.PhaseEnd)
+        {
+            ApplyPurgeDamage(rule);
+            component.NextPurgeDamage += component.PurgeDamageInterval > TimeSpan.Zero
+                ? component.PurgeDamageInterval
+                : component.CollapseGrace;
+        }
+
+        if (now < component.PhaseEnd)
+            return;
+
+        TearDownRaid(rule);
+        component.RaidsCompleted++;
+        component.RaidIndex++;
+
+        if (!HasRaidsLeft(rule))
+        {
+            Finish(rule);
+            return;
+        }
+
+        SetPhase(rule, KsRaidPhase.Intermission, now + component.Intermission);
     }
 
     protected override void AppendRoundEndText(EntityUid uid, KsExtractionRuleComponent component, GameRuleComponent gameRule, ref RoundEndTextAppendEvent args)
