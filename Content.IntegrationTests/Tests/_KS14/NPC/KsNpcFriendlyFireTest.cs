@@ -45,9 +45,16 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
     public readonly List<Shot> Shots = new();
 
     /// <summary>
-    ///     A shot as it was fired. <paramref name="FollowUp"/>: a round of a burst after the first, fired by the gun on its own.
+    ///     The kind of friendly hit (<see cref="Classify"/>) that is nobody's fault.
     /// </summary>
-    public readonly record struct Shot(EntityUid User, Vector2 From, Vector2 To, TimeSpan At, Angle Cone, bool FollowUp, bool Clear, string Others = "");
+    public const string WentIn = "went in";
+
+    /// <summary>
+    ///     A shot as it was fired. <paramref name="FollowUp"/>: a round of a burst after the first, fired by the gun on its own.
+    ///         <paramref name="Courses"/>: where each of the <see cref="Watched"/> was, and how it was going.
+    /// </summary>
+    public readonly record struct Shot(EntityUid User, Vector2 From, Vector2 To, TimeSpan At, Angle Cone, bool FollowUp, bool Clear,
+        Dictionary<EntityUid, (Vector2 Position, Vector2 Velocity)> Courses, string Others = "");
 
     /// <summary>
     ///     Those to note, for each shot, where they were from the shooter, and whether a wall was in between.
@@ -88,6 +95,13 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
         var clear = !EntityManager.TrySystem<NpcSquadFireLaneSystem>(out var fireLaneSystem) ||
             fireLaneSystem.IsShotClear(args.User, from, to);
 
+        var courses = new Dictionary<EntityUid, (Vector2, Vector2)>();
+        foreach (var watchedUid in Watched)
+        {
+            if (TryComp<PhysicsComponent>(watchedUid, out var physicsComponent) && !TerminatingOrDeleted(watchedUid))
+                courses[watchedUid] = (_transformSystem.GetWorldPosition(watchedUid), physicsComponent.LinearVelocity);
+        }
+
         var others = new StringBuilder();
         if (EntityManager.TrySystem<Content.Server._KS14.NPC.LineOfFire.NpcLineOfFireSystem>(out var lineOfFireSystem))
         {
@@ -106,12 +120,14 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
             }
         }
 
-        Shots.Add(new Shot(args.User, from.Position, to.Position, now, gunEntity.Comp.CurrentAngle, followUp, clear, others.ToString()));
+        Shots.Add(new Shot(args.User, from.Position, to.Position, now, gunEntity.Comp.CurrentAngle, followUp, clear, courses, others.ToString()));
     }
 
     /// <summary>
     ///     Why each friendly hit happened, going by the shot of its shooter's that best explains it:
     ///     <list type="bullet">
+    ///         <item><see cref="WentIn"/>: the one hit left its course by more than the check allows for, as with a dive begun
+    ///             after the shot, which nothing could tell when it was fired;</item>
     ///         <item>muzzle: the one hit stood within a tile of the shooter;</item>
     ///         <item>burst: a round of a burst after the first, which nothing checked;</item>
     ///         <item>past target: a miss that carried on past what was aimed at;</item>
@@ -156,7 +172,8 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
                 var along = Vector2.Dot(offset, direction);
                 var lateral = System.MathF.Abs(offset.X * direction.Y - offset.Y * direction.X);
 
-                kind = offset.Length() < 1f ? "muzzle"
+                kind = LeftItsCourse(match, targetUid, targetPosition, at) ? WentIn
+                    : offset.Length() < 1f ? "muzzle"
                     : match.FollowUp ? "burst"
                     : along > aimDistance + 0.5f ? "past target"
                     : lateral > 0.45f ? "cone"
@@ -171,6 +188,21 @@ public sealed partial class KsFriendlyFireProbeSystem : EntitySystem
         }
 
         return log.ToString();
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="targetUid"/> got further off where it was heading when <paramref name="shot"/> was fired than
+    ///         <see cref="NpcSquadFireLaneSystem"/> reckons a friend may.
+    /// </summary>
+    private bool LeftItsCourse(Shot shot, EntityUid targetUid, Vector2 targetPosition, TimeSpan at)
+    {
+        if (!shot.Courses.TryGetValue(targetUid, out var course))
+            return false;
+
+        // A tick over, as the hit is noted up to one after the round got there.
+        var flight = (float) (at - shot.At + _gameTiming.TickPeriod).TotalSeconds;
+        var strayed = (targetPosition - course.Position - course.Velocity * (float) (at - shot.At).TotalSeconds).Length();
+        return strayed > NpcSquadFireLaneSystem.MovingFriendManeuverSpeed * flight;
     }
 }
 
@@ -285,7 +317,8 @@ public sealed class KsNpcFriendlyFireTest : GameTest
     /// <summary>
     ///     A firefight in an open room: a squad against a hostile that will not go down, moving across their front. Some
     ///         squads put members on both sides of it. Nobody may hit a squadmate: not with the gun's spread, not with a miss
-    ///         that carries on past the hostile, not with the rest of a burst. And they still fire.
+    ///         that carries on past the hostile, not with the rest of a burst; but for one that throws itself into a round
+    ///         already on its way. And they still fire.
     /// </summary>
     [TestCase("KsRandomHumanoidSpawnerOperativeRedacted", "KsRandomHumanoidSpawnerOperativeRedacted", "KsSquadTestMobSyndicate", false)]
     [TestCase("KsRandomHumanoidSpawnerOperativeRedacted", "KsRandomHumanoidSpawnerOperativeRedacted", "KsSquadTestMobSyndicate", true)]
@@ -363,6 +396,7 @@ public sealed class KsNpcFriendlyFireTest : GameTest
         }
 
         var friendlyHits = 0;
+        var avoidableHits = 0;
         var hostileHits = 0;
         var shots = 0;
         var report = string.Empty;
@@ -373,12 +407,13 @@ public sealed class KsNpcFriendlyFireTest : GameTest
             shots = probe.Shots.Count(shot => mobs.Contains(shot.User));
             probe.HitDetails.RemoveAll(hit => !mobs.Contains(hit.Target) || !mobs.Contains(hit.Shooter));
             var classified = probe.Classify(out var counts);
+            avoidableHits = friendlyHits - counts.GetValueOrDefault(KsFriendlyFireProbeSystem.WentIn);
             report = $"{shots} shots, {hostileHits} on the hostile, {friendlyHits} on squadmates: " +
                 $"{string.Join(", ", counts.Select(pair => $"{pair.Value} {pair.Key}"))}\n{classified}";
         });
 
         // In the message, as CI shows no console output.
-        Assert.That(friendlyHits, Is.Zero, $"nobody should hit a squadmate. {report}");
+        Assert.That(avoidableHits, Is.Zero, $"nobody should hit a squadmate that kept its course. {report}");
         Assert.That(hostileHits, Is.GreaterThan(0), "but the hostile should still be shot: holding fire is not never firing");
     }
 
