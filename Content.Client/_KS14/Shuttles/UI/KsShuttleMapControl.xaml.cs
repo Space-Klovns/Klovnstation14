@@ -268,7 +268,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
 
         foreach (var contact in contacts)
         {
-            if (KsIsAlly(contact))
+            if (contact.IsAlly())
                 return true;
         }
 
@@ -359,18 +359,6 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         }
     }
 
-    /// <summary>Whether the contact is a datalink self-report: a source mounted on the contact's own grid.</summary>
-    private static bool KsIsAlly(KsSensorContactState contact)
-    {
-        foreach (var source in contact.Sources)
-        {
-            if (source.SourceGrid == contact.Grid)
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     ///     Live position-fixed contacts as tier-coloured markers. Live fixes only: a
     ///         bearing-only track has no charted position, and memory ghosts belong to
@@ -391,7 +379,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
             if (!contact.Live || contact.Quality != KsPositionQuality.Exact)
                 continue;
 
-            var ally = KsIsAlly(contact);
+            var ally = contact.IsAlly();
             if (alliesOnly && !ally)
                 continue;
 

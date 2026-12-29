@@ -506,7 +506,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         foreach (var contact in _ksContacts)
         {
-            var isAlly = KsIsAlly(contact);
+            var isAlly = contact.IsAlly();
 
             // Colour by the sensor tier that found it, an ally self-report overriding
             // to the friendly colour.
@@ -751,18 +751,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         var progress = (float) ((curTime - start) / KsHud.PingDuration);
         KsInstrumentDraw.DrawPing(handle, pos, progress, colour, UIScale, KsHud.PingAlpha);
-    }
-
-    /// <summary>Whether the contact is a datalink self-report: a source mounted on the contact's own grid.</summary>
-    private static bool KsIsAlly(KsSensorContactState contact)
-    {
-        foreach (var source in contact.Sources)
-        {
-            if (source.SourceGrid == contact.Grid)
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>
