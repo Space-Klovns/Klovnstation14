@@ -4465,3 +4465,12 @@ Entries:
       message: A room with several escape pods counts as one exit on the EXFIL panel.
   id: 364
   time: '2026-12-29T11:52:58.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Tweak
+      message: >-
+        The gases around an anomaly now change how often and how hard it pulses.
+        Tritium and zipion make it worse; frezon, carbon dioxide and nitrous
+        oxide calm it.
+  id: 365
+  time: '2026-12-29T12:26:10.0000000+00:00'
