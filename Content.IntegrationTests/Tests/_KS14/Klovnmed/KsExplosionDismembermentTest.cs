@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -64,6 +65,7 @@ public sealed class KsExplosionDismembermentTest : GameTest
 ";
 
     private static readonly EntProtoId Human = "MobHuman";
+    private static readonly ProtoId<OrganCategoryPrototype> Head = "Head";
     private readonly ProtoId<ExplosionPrototype> _explosion = "KsTestDismemberExplosion";
     private readonly ProtoId<ExplosionPrototype> _structuralExplosion = "KsTestDismemberStructuralExplosion";
 
@@ -92,6 +94,54 @@ public sealed class KsExplosionDismembermentTest : GameTest
         {
             AssertHurt(victimUid, threshold * 0.8f);
             Assert.That(LimbCount(victimUid), Is.EqualTo(limbs), "a blast under the threshold should take nothing off");
+        });
+    }
+
+    /// <summary>
+    ///     Any arm, hand, leg or foot is as likely as the others to come off, however far away the blast was, and never the
+    ///         head.
+    /// </summary>
+    [Test]
+    public async Task AnyLimbButTheHeadIsAsLikely([Values(0f, 8f)] float distance)
+    {
+        // Enough to tell a skewed choice from chance.
+        const int victims = 800;
+
+        var (firstUid, threshold) = await SpawnVictim();
+        var victimUids = new List<EntityUid> { firstUid };
+        var intensity = threshold * 1.2f;
+        await Server.WaitPost(() =>
+        {
+            var coordinates = SEntMan.GetComponent<TransformComponent>(firstUid).Coordinates;
+            while (victimUids.Count < victims)
+                victimUids.Add(SEntMan.SpawnEntity(Human, coordinates));
+
+            // Strong enough at the victims, wherever it is set off.
+            var epicenter = SEntMan.System<SharedTransformSystem>().GetMapCoordinates(firstUid).Offset(new Vector2(distance, 0f));
+            SEntMan.System<ExplosionSystem>().QueueExplosion(epicenter, _explosion, totalIntensity: intensity * 500f, slope: intensity, maxTileIntensity: intensity, cause: null);
+        });
+        await Server.WaitRunTicks(30);
+
+        await Server.WaitAssertion(() =>
+        {
+            AssertHurt(firstUid, threshold);
+            Assert.That(victimUids.All(uid => Limbs(uid).Any(limbUid => SEntMan.GetComponent<OrganComponent>(limbUid).Category == Head)), "nobody should lose their head");
+
+            // What came off by itself, and not with the limb it is on.
+            var lost = new Dictionary<ProtoId<OrganCategoryPrototype>, int>();
+            var organEnumerator = SEntMan.AllEntityQueryEnumerator<OrganComponent, TransformComponent>();
+            while (organEnumerator.MoveNext(out var organComponent, out var transformComponent))
+            {
+                if (organComponent.HierarchyUid == null && organComponent.Category is { } category && !SEntMan.HasComponent<OrganComponent>(transformComponent.ParentUid))
+                    lost[category] = lost.GetValueOrDefault(category) + 1;
+            }
+
+            var spread = string.Join(", ", lost);
+            Assert.That(lost, Has.Count.EqualTo(8), $"two arms, hands, legs and feet should each come off: {spread}");
+
+            // Chi-squared with seven degrees of freedom: an even choice goes over this about once in a million runs.
+            var mean = lost.Values.Sum() / 8f;
+            Assert.That(lost.Values.Sum(count => (count - mean) * (count - mean) / mean), Is.LessThan(40f), $"some limbs are likelier than others: {spread}");
         });
     }
 
