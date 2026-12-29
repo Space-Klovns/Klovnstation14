@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Fluidmos.Vapor;
 using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
@@ -119,6 +120,14 @@ public abstract class KsTileVaporTestBase : GameTest
         });
 
         return room;
+    }
+
+    /// <summary>
+    ///     Keeps vapor in the air however cold or thick it is, for tests of how it spreads.
+    /// </summary>
+    protected Task KeepVaporFromCondensing()
+    {
+        return OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporCondenseMinimumUnits, float.PositiveInfinity);
     }
 
     protected GridEntity Resolve(EntityUid gridUid)

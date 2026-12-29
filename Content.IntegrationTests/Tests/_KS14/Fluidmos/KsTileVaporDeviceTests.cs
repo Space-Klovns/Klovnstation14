@@ -159,6 +159,7 @@ public sealed class KsTileVaporDeviceTests : KsTileVaporTestBase
     [Test]
     public async Task AtmosOutOfTimeFinishesTheCycleNextTick()
     {
+        await KeepVaporFromCondensing();
         // More tiles than one chunk (AtmosphereSystem.LagCheckIterations), and fewer than two.
         const int size = 7;
         await OverrideCVar(Side.Server, CCVars.AtmosMaxProcessTime, 0f);
