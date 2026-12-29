@@ -202,6 +202,29 @@ public sealed class KsMinigameReadyTest : KsMinigameTestBase
         await Server.WaitAssertion(() => Assert.That(TestSystem.StartedCount, Is.EqualTo(1), "nobody had to touch ready again"));
     }
 
+    /// <summary>The members' windows are only sent the rearmed countdown if rearming says it started one.</summary>
+    [Test]
+    public async Task RearmingSaysWhetherItStartedACountdown()
+    {
+        var sessions = await GhostSessions(2);
+        await Server.WaitAssertion(() =>
+        {
+            var countdown = Server.EntMan.System<KsMinigameCountdownSystem>();
+            var lobby = CreateLobby(sessions[0]);
+            Lobbies.Join(sessions[1], lobby.Comp.Id);
+
+            TestSystem.CancelStart = true;
+            Lobbies.SetReady(sessions[0], true);
+            Lobbies.SetReady(sessions[1], true);
+            Assert.That(countdown.TryRearm(lobby), Is.False, "the type still refuses");
+
+            TestSystem.CancelStart = false;
+            Assert.That(countdown.TryRearm(lobby), Is.True);
+            Assert.That(lobby.Comp.StartAt, Is.Not.Null);
+            Assert.That(countdown.TryRearm(lobby), Is.False, "it already runs");
+        });
+    }
+
     [Test]
     public async Task SetReadyIsRefusedOutsideTheGatheringPhaseAndForNonMembers()
     {

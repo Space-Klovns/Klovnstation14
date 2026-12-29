@@ -3,9 +3,6 @@ using Content.Client._KS14.Particles;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.GroundEffect;
 using Content.Shared._KS14.Particles;
-using Content.Shared.Fluids;
-using Content.Shared.Fluids.Components;
-using Content.Shared.Maps;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -32,11 +29,6 @@ namespace Content.Client._KS14.GroundEffect;
 /// </remarks>
 public sealed partial class KsGroundEffectSystem : EntitySystem
 {
-    /// <summary>
-    ///     The effect of any tile with a puddle on it, whatever the tile, tinted by the puddle.
-    /// </summary>
-    public static readonly ProtoId<KsGroundEffectPrototype> PuddleEffect = "KsGroundEffectPuddle";
-
     /// <summary>
     ///     Metres a contact may move in one frame before it counts as a jump (a teleport, a correction) and emits
     ///         nothing.
@@ -74,42 +66,16 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     /// </summary>
     public const float IdleLifetime = 5f;
 
-    // Boxed once: the appearance data is keyed by Enum, and boxing it on every lookup would allocate.
-    private static readonly Enum SolutionColorKey = PuddleVisuals.SolutionColor;
-
     [Dependency] private IConfigurationManager _configurationManager = default!;
-    [Dependency] private ITileDefinitionManager _tileDefinitionManager = default!;
+    [Dependency] private KsGroundEffectLookupSystem _lookupSystem = default!;
     [Dependency] private KsParticlesSystem _particlesSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
-    [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private SharedAppearanceSystem _appearanceSystem = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
-    [Dependency] private EntityQuery<PuddleComponent> _puddleQuery = default!;
-    [Dependency] private EntityQuery<KsGroundEffectSourceComponent> _sourceQuery = default!;
-    [Dependency] private EntityQuery<AppearanceComponent> _appearanceQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
     [Dependency] private EntityQuery<KsParticlesComponent> _particlesQuery = default!;
     [Dependency] private EntityQuery<KsParticleEmitterComponent> _particleEmitterQuery = default!;
 
     private bool _cull = true;
-
-    /// <summary>
-    ///     Every effect, densely, so a contact keeps a small index rather than a reference.
-    /// </summary>
-    private KsGroundEffectPrototype[] _effects = Array.Empty<KsGroundEffectPrototype>();
-
-    /// <summary>
-    ///     The effect index of each tile type id, or -1.
-    /// </summary>
-    private short[] _effectByTileId = Array.Empty<short>();
-
-    /// <summary>
-    ///     The effect index of each effect id, for <see cref="KsGroundEffectSourceComponent"/>s.
-    /// </summary>
-    private readonly Dictionary<string, short> _effectIndexById = new();
-
-    private short _puddleEffect = -1;
-    private bool _tablesDirty = true;
 
     /// <summary>
     ///     Particles emitted since the system started, for tests and VV.
@@ -152,10 +118,8 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
-        if (!args.WasModified<KsGroundEffectPrototype>() && !args.WasModified<ContentTileDefinition>())
+        if (!KsGroundEffectLookupSystem.IsAffected(args))
             return;
-
-        _tablesDirty = true;
 
         // Indices may now mean other effects: start every entity afresh.
         var query = AllEntityQuery<KsGroundEffectStateComponent>();
@@ -179,43 +143,6 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
         state.EmitterCount = 0;
     }
 
-    /// <summary>
-    ///     Builds the dense effect list and the tile lookup, the first time and after a reload.
-    /// </summary>
-    private void EnsureTables()
-    {
-        if (!_tablesDirty && _effectByTileId.Length == _tileDefinitionManager.Count)
-            return;
-
-        _tablesDirty = false;
-
-        var effects = new List<KsGroundEffectPrototype>();
-        var indexById = _effectIndexById;
-        indexById.Clear();
-        foreach (var effect in ProtoMan.EnumeratePrototypes<KsGroundEffectPrototype>())
-        {
-            indexById[effect.ID] = (short)effects.Count;
-            effects.Add(effect);
-        }
-
-        _effects = effects.ToArray();
-        _puddleEffect = indexById.TryGetValue(PuddleEffect, out var puddleIndex) ? puddleIndex : (short)-1;
-
-        _effectByTileId = new short[_tileDefinitionManager.Count];
-        Array.Fill(_effectByTileId, (short)-1);
-        foreach (var definition in _tileDefinitionManager)
-        {
-            if (definition is not ContentTileDefinition { KsGroundEffect: { } effectId } ||
-                definition.TileId >= _effectByTileId.Length)
-                continue;
-
-            if (indexById.TryGetValue(effectId, out var index))
-                _effectByTileId[definition.TileId] = index;
-            else
-                Log.Error($"Tile '{definition.ID}' names unknown ground effect '{effectId}'.");
-        }
-    }
-
     #endregion
 
     #region Per frame
@@ -227,8 +154,7 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
         if (!_particlesSystem.Enabled || _particlesSystem.Density <= 0f)
             return;
 
-        EnsureTables();
-        if (_effects.Length == 0)
+        if (_lookupSystem.GetEffectCount() == 0)
             return;
 
         var query = EntityQueryEnumerator<KsGroundEffectStateComponent, KsGroundEffectEmitterComponent, TransformComponent>();
@@ -245,54 +171,9 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
         if (state.EmitterCount > 0)
             AgeEmitters(state, frameTime);
 
-        // Another map (a z-level, an interior, back from out of view) or another parent: start again there. World
-        //      particles left on the old map would show at the same coordinates on the new one.
-        if (transformComponent.MapID != state.PrevMap || transformComponent.ParentUid != state.PrevParent)
-        {
-            if (transformComponent.MapID != state.PrevMap)
-                ClearEmitters(state);
-
-            state.PrevMap = transformComponent.MapID;
-            state.PrevParent = transformComponent.ParentUid;
-            state.Valid = false;
+        if (!ResolveGround(state, transformComponent, out var gridUid) ||
+            !TryTakeMovement(state, transformComponent, frameTime, out var elapsed))
             return;
-        }
-
-        // Standing on a grid, not in space, a container, a seat or someone's hands.
-        if (transformComponent.GridUid is not { } gridUid || gridUid != transformComponent.ParentUid)
-        {
-            state.Valid = false;
-            return;
-        }
-
-        var localPosition = transformComponent.LocalPosition;
-        var localRotation = transformComponent.LocalRotation;
-        state.SinceMoved += frameTime;
-
-        if (state.Valid && localPosition == state.PrevLocalPosition && localRotation == state.PrevLocalRotation)
-        {
-            if (!state.Settled && state.SinceMoved > StillTimeout)
-            {
-                state.Settled = true;
-                for (var i = 0; i < state.Contacts.Length; i++)
-                {
-                    state.Contacts[i].Speed = 0f;
-                    state.Contacts[i].Accumulator = 0f;
-                }
-            }
-
-            return;
-        }
-
-        // The time this movement took: since the last change, which for a remote entity is the last network state.
-        var elapsed = MathF.Min(state.SinceMoved, StillTimeout);
-        state.SinceMoved = 0f;
-        state.Settled = false;
-        state.PrevLocalPosition = localPosition;
-        state.PrevLocalRotation = localRotation;
-
-        var wasValid = state.Valid;
-        state.Valid = true;
 
         // Flying, thrown or jumping: nothing touches the ground.
         var inAir = _physicsQuery.TryComp(uid, out var physicsComponent) && physicsComponent.BodyStatus == BodyStatus.InAir;
@@ -304,94 +185,219 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
 
         var (gridPosition, gridRotation) = _transformSystem.GetWorldPositionRotation(gridUid);
         var (gridSin, gridCos) = MathF.SinCos((float)gridRotation.Theta);
+        var movement = new Movement(
+            uid,
+            state,
+            (gridUid, gridComponent),
+            gridPosition,
+            gridSin,
+            gridCos,
+            elapsed,
+            emitterComponent.MinSpeed,
+            _particlesSystem.Density * emitterComponent.Amount);
 
-        if (_cull && !KsGroundEffectMath.IsInAnyView(
-                _particlesSystem.RecordedViews,
-                _particlesSystem.RecordedViewCount,
-                _particlesSystem.RecordedViewsOverflowed,
-                transformComponent.MapID,
-                gridPosition + Rotate(localPosition, gridSin, gridCos),
-                ViewMargin))
+        // Coming into view starts afresh rather than emitting everything since it left.
+        if (_cull && !IsInView(transformComponent.MapID, movement.ToWorld(transformComponent.LocalPosition)))
         {
-            // Coming into view starts afresh rather than emitting everything since it left.
             InvalidateContacts(state);
             return;
         }
-
-        if (!wasValid)
-            InvalidateContacts(state);
 
         var points = emitterComponent.ContactPoints;
         if (state.Contacts.Length != points.Count)
             state.Contacts = new KsGroundContact[points.Count];
 
-        var (sin, cos) = MathF.SinCos((float)localRotation.Theta);
-        var tileSize = (float)gridComponent.TileSize;
-        var density = _particlesSystem.Density * emitterComponent.Amount;
-
+        var (sin, cos) = MathF.SinCos((float)transformComponent.LocalRotation.Theta);
         for (var i = 0; i < points.Count; i++)
         {
-            ref var contact = ref state.Contacts[i];
-            var local = localPosition + Rotate(points[i], sin, cos);
-
-            if (!contact.Valid)
-            {
-                contact.Valid = true;
-                contact.PrevLocal = local;
-                contact.Speed = 0f;
-                contact.Accumulator = 0f;
-                contact.Effect = -1;
-                contact.RetileTimer = 0f;
-                contact.Tile = new Vector2i(int.MinValue, int.MinValue);
-                continue;
-            }
-
-            var delta = local - contact.PrevLocal;
-            var distance = delta.Length();
-            if (distance > MaxJump)
-            {
-                contact.PrevLocal = local;
-                contact.Speed = 0f;
-                contact.Accumulator = 0f;
-                continue;
-            }
-
-            contact.Speed = KsGroundEffectMath.SmoothSpeed(contact.Speed, distance / elapsed, elapsed, SpeedSmoothing);
-
-            var tile = new Vector2i((int)MathF.Floor(local.X / tileSize), (int)MathF.Floor(local.Y / tileSize));
-            contact.RetileTimer -= elapsed;
-            if (tile != contact.Tile || contact.RetileTimer <= 0f)
-            {
-                contact.Tile = tile;
-                contact.RetileTimer = RetileInterval;
-                contact.Effect = ResolveEffect(gridUid, gridComponent, tile, out contact.Tint);
-            }
-
-            var effectIndex = contact.Effect;
-            if (effectIndex < 0 || effectIndex >= _effects.Length)
-            {
-                contact.Accumulator = 0f;
-                contact.PrevLocal = local;
-                continue;
-            }
-
-            var effect = _effects[effectIndex];
-            var minSpeed = effect.IgnoreEmitterMinSpeed ? effect.MinSpeed : MathF.Max(effect.MinSpeed, emitterComponent.MinSpeed);
-            var perMetre = KsGroundEffectMath.Density(effect.PerMetre, minSpeed, effect.FullSpeed, effect.SlowFactor, contact.Speed) * density;
-            var count = KsGroundEffectMath.TakeEmitCount(ref contact.Accumulator, perMetre, distance, PerFrameCap);
-
-            if (count > 0 && ResolveEmitter(uid, state, effectIndex, effect) is { } emitter)
-            {
-                var from = gridPosition + Rotate(contact.PrevLocal, gridSin, gridCos);
-                var to = gridPosition + Rotate(local, gridSin, gridCos);
-                var inherited = Rotate(delta * (-effect.Throw / elapsed), gridSin, gridCos);
-                var speedScale = KsGroundEffectMath.ThrowSpeedScale(contact.Speed, effect.FullSpeed);
-                TotalEmitted += _particlesSystem.Emit(emitter, from, to, inherited, speedScale, contact.Tint, count);
-                state.IdleTime[effectIndex] = 0f;
-            }
-
-            contact.PrevLocal = local;
+            UpdateContact(movement, ref state.Contacts[i], transformComponent.LocalPosition + Rotate(points[i], sin, cos));
         }
+    }
+
+    /// <summary>
+    ///     The grid an entity stands on, if it stood in the same place last frame: on another map or parent it starts
+    ///         afresh.
+    /// </summary>
+    /// <remarks>
+    ///     Notes the map and parent it is on now, and clears its emitters if the map changed.
+    /// </remarks>
+    private bool ResolveGround(KsGroundEffectStateComponent state, TransformComponent transformComponent, out EntityUid gridUid)
+    {
+        gridUid = transformComponent.GridUid ?? EntityUid.Invalid;
+
+        // Another map (a z-level, an interior, back from out of view) or another parent: start again there. World
+        //      particles left on the old map would show at the same coordinates on the new one.
+        if (transformComponent.MapID != state.PrevMap || transformComponent.ParentUid != state.PrevParent)
+        {
+            if (transformComponent.MapID != state.PrevMap)
+                ClearEmitters(state);
+
+            state.PrevMap = transformComponent.MapID;
+            state.PrevParent = transformComponent.ParentUid;
+            state.Valid = false;
+            return false;
+        }
+
+        // Standing on a grid, not in space, a container, a seat or someone's hands.
+        if (transformComponent.GridUid == null || gridUid != transformComponent.ParentUid)
+        {
+            state.Valid = false;
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Whether the entity moved or turned since the last call, and notes where it is now. Forgets the contacts' speeds
+    ///         once it has stood still for <see cref="StillTimeout"/>.
+    /// </summary>
+    /// <param name="elapsed">Seconds the movement took: since the last change, which for a remote entity is the last
+    ///         network state.</param>
+    private static bool TryTakeMovement(KsGroundEffectStateComponent state, TransformComponent transformComponent, float frameTime, out float elapsed)
+    {
+        state.SinceMoved += frameTime;
+        elapsed = MathF.Min(state.SinceMoved, StillTimeout);
+
+        if (state.Valid && transformComponent.LocalPosition == state.PrevLocalPosition && transformComponent.LocalRotation == state.PrevLocalRotation)
+        {
+            if (!state.Settled && state.SinceMoved > StillTimeout)
+                Settle(state);
+
+            return false;
+        }
+
+        // What the contacts hold is from before it left the ground, or another grid's.
+        if (!state.Valid)
+            InvalidateContacts(state);
+
+        state.SinceMoved = 0f;
+        state.Settled = false;
+        state.PrevLocalPosition = transformComponent.LocalPosition;
+        state.PrevLocalRotation = transformComponent.LocalRotation;
+        state.Valid = true;
+        return true;
+    }
+
+    private static void Settle(KsGroundEffectStateComponent state)
+    {
+        state.Settled = true;
+        for (var i = 0; i < state.Contacts.Length; i++)
+        {
+            state.Contacts[i].Speed = 0f;
+            state.Contacts[i].Accumulator = 0f;
+        }
+    }
+
+    private bool IsInView(MapId mapId, Vector2 worldPosition)
+    {
+        return KsGroundEffectMath.IsInAnyView(
+            _particlesSystem.RecordedViews,
+            _particlesSystem.RecordedViewCount,
+            _particlesSystem.RecordedViewsOverflowed,
+            mapId,
+            worldPosition,
+            ViewMargin);
+    }
+
+    /// <summary>
+    ///     Moves one contact point to <paramref name="local"/> in the grid's frame, and emits along the way.
+    /// </summary>
+    private void UpdateContact(in Movement movement, ref KsGroundContact contact, Vector2 local)
+    {
+        if (!contact.Valid)
+        {
+            contact = new KsGroundContact
+            {
+                Valid = true,
+                PrevLocal = local,
+                Effect = -1,
+                Tile = new Vector2i(int.MinValue, int.MinValue),
+            };
+            return;
+        }
+
+        var distance = (local - contact.PrevLocal).Length();
+        if (distance > MaxJump)
+        {
+            contact.PrevLocal = local;
+            contact.Speed = 0f;
+            contact.Accumulator = 0f;
+            return;
+        }
+
+        contact.Speed = KsGroundEffectMath.SmoothSpeed(contact.Speed, distance / movement.Elapsed, movement.Elapsed, SpeedSmoothing);
+        UpdateContactEffect(movement, ref contact, local);
+
+        if (_lookupSystem.TryGetEffect(contact.Effect, out var effect))
+            EmitAlong(movement, ref contact, effect, local, distance);
+        else
+            contact.Accumulator = 0f;
+
+        contact.PrevLocal = local;
+    }
+
+    /// <summary>
+    ///     Looks up what a contact is on, when it enters a tile and every <see cref="RetileInterval"/> on the same one.
+    /// </summary>
+    private void UpdateContactEffect(in Movement movement, ref KsGroundContact contact, Vector2 local)
+    {
+        var tileSize = (float)movement.Grid.Comp.TileSize;
+        var tile = new Vector2i((int)MathF.Floor(local.X / tileSize), (int)MathF.Floor(local.Y / tileSize));
+
+        contact.RetileTimer -= movement.Elapsed;
+        if (tile == contact.Tile && contact.RetileTimer > 0f)
+            return;
+
+        contact.Tile = tile;
+        contact.RetileTimer = RetileInterval;
+        contact.Effect = _lookupSystem.ResolveEffect(movement.Grid, tile, out contact.Tint);
+    }
+
+    /// <summary>
+    ///     Emits what a contact owes for the stretch from where it was to <paramref name="local"/>.
+    /// </summary>
+    private void EmitAlong(in Movement movement, ref KsGroundContact contact, KsGroundEffectPrototype effect, Vector2 local, float distance)
+    {
+        var minSpeed = effect.IgnoreEmitterMinSpeed ? effect.MinSpeed : MathF.Max(effect.MinSpeed, movement.MinSpeed);
+        var perMetre = KsGroundEffectMath.Density(effect.PerMetre, minSpeed, effect.FullSpeed, effect.SlowFactor, contact.Speed) * movement.Density;
+        var count = KsGroundEffectMath.TakeEmitCount(ref contact.Accumulator, perMetre, distance, PerFrameCap);
+
+        if (count <= 0 || ResolveEmitter(movement.Uid, movement.State, contact.Effect, effect) is not { } emitter)
+            return;
+
+        var inherited = movement.ToWorldDirection((local - contact.PrevLocal) * (-effect.Throw / movement.Elapsed));
+        var speedScale = KsGroundEffectMath.ThrowSpeedScale(contact.Speed, effect.FullSpeed);
+        TotalEmitted += _particlesSystem.Emit(emitter,
+            movement.ToWorld(contact.PrevLocal),
+            movement.ToWorld(local),
+            inherited,
+            speedScale,
+            contact.Tint,
+            count);
+        movement.State.IdleTime[contact.Effect] = 0f;
+    }
+
+    /// <summary>
+    ///     What an entity's contact points share for one frame's movement.
+    /// </summary>
+    /// <param name="Elapsed">Seconds the movement took.</param>
+    /// <param name="MinSpeed">The entity's own least speed to throw anything up at.</param>
+    /// <param name="Density">Multiplies every effect's particles per metre.</param>
+    private readonly record struct Movement(
+        EntityUid Uid,
+        KsGroundEffectStateComponent State,
+        Entity<MapGridComponent> Grid,
+        Vector2 GridPosition,
+        float GridSin,
+        float GridCos,
+        float Elapsed,
+        float MinSpeed,
+        float Density)
+    {
+        public Vector2 ToWorld(Vector2 local) => GridPosition + ToWorldDirection(local);
+
+        public Vector2 ToWorldDirection(Vector2 local) => Rotate(local, GridSin, GridCos);
     }
 
     private static Vector2 Rotate(Vector2 vector, float sin, float cos)
@@ -408,57 +414,15 @@ public sealed partial class KsGroundEffectSystem : EntitySystem
     }
 
     /// <summary>
-    ///     The effect index on a tile: an anchored <see cref="KsGroundEffectSourceComponent"/>'s (deep water) if there
-    ///         is one, else a puddle's, else the tile's, else -1.
-    /// </summary>
-    /// <remarks>
-    ///     One walk of the tile's anchored entities, a chunk lookup and a few component checks, and only when a contact
-    ///         enters the tile or every <see cref="RetileInterval"/>.
-    /// </remarks>
-    private short ResolveEffect(EntityUid gridUid, MapGridComponent gridComponent, Vector2i tile, out Color tint)
-    {
-        tint = Color.White;
-
-        var puddleUid = EntityUid.Invalid;
-        var anchored = _mapSystem.GetAnchoredEntities(gridUid, gridComponent, tile);
-        while (anchored.MoveNext(out var anchoredUid))
-        {
-            if (_sourceQuery.TryComp(anchoredUid.Value, out var sourceComponent))
-            {
-                if (_effectIndexById.TryGetValue(sourceComponent.Effect, out var sourceEffect))
-                    return sourceEffect;
-
-                continue;
-            }
-
-            if (_puddleEffect >= 0 && !puddleUid.IsValid() && _puddleQuery.HasComp(anchoredUid.Value))
-                puddleUid = anchoredUid.Value;
-        }
-
-        if (puddleUid.IsValid())
-        {
-            if (_appearanceQuery.TryComp(puddleUid, out var appearanceComponent) &&
-                _appearanceSystem.TryGetData<Color>(puddleUid, SolutionColorKey, out var color, appearanceComponent))
-                tint = color.WithAlpha(1f);
-
-            return _puddleEffect;
-        }
-
-        if (!_mapSystem.TryGetTile(gridComponent, tile, out var tileData) || tileData.TypeId >= _effectByTileId.Length)
-            return -1;
-
-        return _effectByTileId[tileData.TypeId];
-    }
-
-    /// <summary>
     ///     The entity's emitter for an effect, spawned the first time it is needed.
     /// </summary>
     private Entity<KsParticlesComponent, KsParticleEmitterComponent>? ResolveEmitter(EntityUid uid, KsGroundEffectStateComponent state, short effectIndex, KsGroundEffectPrototype effect)
     {
-        if (state.Emitters.Length != _effects.Length)
+        var effectCount = _lookupSystem.GetEffectCount();
+        if (state.Emitters.Length != effectCount)
         {
-            Array.Resize(ref state.Emitters, _effects.Length);
-            Array.Resize(ref state.IdleTime, _effects.Length);
+            Array.Resize(ref state.Emitters, effectCount);
+            Array.Resize(ref state.IdleTime, effectCount);
         }
 
         if (state.Emitters[effectIndex] is { } existingUid)
