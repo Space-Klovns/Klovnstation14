@@ -13,6 +13,7 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 ///         next one. The first of these is also what a directional fan does.
 /// </summary>
 [TestOf(typeof(KsHazeSplitCell))]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class KsHazeEdgeMeshTests
 {
     /// <summary>
