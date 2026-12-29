@@ -237,4 +237,31 @@ public sealed class KsAdminMenuGatingTest
             Assert.That(without.RoundId, Is.EqualTo(9));
         });
     }
+
+    [Test]
+    public void ABareNumberIsABanIdAndNotAnAddress()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(KsAdminMenuSystem.TryParseAddressSearch("12", out _), Is.False, "12 parses as 0.0.0.12 but is a ban number");
+            Assert.That(KsAdminMenuSystem.TryParseAddressSearch("12.5", out _), Is.False);
+            Assert.That(KsAdminMenuSystem.TryParseAddressSearch("203.0.113.7", out var address), Is.True);
+            Assert.That(address?.ToString(), Is.EqualTo("203.0.113.7"));
+            Assert.That(KsAdminMenuSystem.TryParseAddressSearch("::1", out _), Is.True);
+        });
+    }
+
+    [Test]
+    public void APageFoundByAddressIsNotSentOnceTheAdminLosesPii()
+    {
+        // The flags are read again after the database answers, so these are the flags as they are by then.
+        Assert.Multiple(() =>
+        {
+            Assert.That(KsAdminMenuSystem.MayBeSentBans(AdminFlags.Ban | AdminFlags.Pii, foundByAddress: true), Is.True);
+            Assert.That(KsAdminMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: true), Is.False, "Pii was revoked while the database worked");
+            Assert.That(KsAdminMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: false), Is.True, "a search that is no address needs no Pii");
+            Assert.That(KsAdminMenuSystem.MayBeSentBans(AdminFlags.Pii, foundByAddress: true), Is.False, "and nothing is sent without Ban");
+            Assert.That(KsAdminMenuSystem.MayBeSentBans(AdminFlags.None, foundByAddress: false), Is.False);
+        });
+    }
 }
