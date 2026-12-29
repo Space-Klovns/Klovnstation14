@@ -23,6 +23,12 @@ public sealed partial class KsItemLimbComponent : Component
 
     [DataField, AutoNetworkedField]
     public ProtoId<KsItemLimbRulePrototype> Rule;
+
+    /// <summary>
+    ///     Whether the item couldn't be damaged before, so what lets it be is taken off again with the rest.
+    /// </summary>
+    [DataField]
+    public bool MadeDamageable;
 }
 
 [Serializable, NetSerializable]

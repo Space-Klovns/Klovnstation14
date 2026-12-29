@@ -65,10 +65,10 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
     [SubscribeLocalEvent]
     private void OnCollisionChange(ref CollisionChangeEvent args)
     {
-        // A door stays in the way of growth without collision, so opening one makes no room.
+        // Most doors stay in the way of carpet without collision, so opening one makes no room. A firelock does.
         // Anchored first: most bodies are loose, and this is every body in the game.
         if (!args.CanCollide && EntityManager.TransformQuery.TryComp(args.BodyUid, out var transformComponent) &&
-            transformComponent.Anchored && !_buildingSystem.BlocksGrowth(args.BodyUid))
+            transformComponent.Anchored && !_buildingSystem.BlocksCarpet(args.BodyUid))
             WakeAround(transformComponent);
     }
 
@@ -135,6 +135,7 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
         if (transformComponent.GridUid is not { } gridUid || !_gridQuery.TryComp(gridUid, out var gridComponent))
             return false;
 
+        Entity<MapGridComponent> grid = (gridUid, gridComponent);
         var origin = _mapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
         var neighbours = KsFloodTileSystem.Neighbours;
         var start = _random.Next(neighbours.Length);
@@ -147,10 +148,13 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
             for (var i = 0; i < neighbours.Length; i++)
             {
                 var offset = current + neighbours[(start + i) % neighbours.Length];
-                if (!IsInReach(offset, seed.Comp.SpreadRadius) || !_visited.Add(offset))
+                // A tile behind a thin window may still be reached from its other side, so it is not visited yet.
+                if (!IsInReach(offset, seed.Comp.SpreadRadius) || _visited.Contains(offset) ||
+                    _buildingSystem.HasBarrierBetween(grid, origin + current, origin + offset))
                     continue;
 
-                if (IsPatchTile((gridUid, gridComponent), origin + offset, seed))
+                _visited.Add(offset);
+                if (IsPatchTile(grid, origin + offset, seed))
                     _frontier.Enqueue(offset);
                 else if (TryGrow(seed, offset))
                     return true;
@@ -191,7 +195,7 @@ public sealed partial class KsFloodSpreadSystem : EntitySystem
         var isPatch = false;
         foreach (var anchoredUid in _mapSystem.GetAnchoredEntities(grid, tile))
         {
-            if (_buildingSystem.BlocksGrowth(anchoredUid))
+            if (_buildingSystem.BlocksCarpet(anchoredUid))
                 return false;
 
             isPatch |= _carpetQuery.TryComp(anchoredUid, out var carpetComponent) && carpetComponent.Seed == seedUid;

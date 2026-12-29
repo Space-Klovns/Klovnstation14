@@ -1,0 +1,21 @@
+# Airlocks that the Flood must fight its way through. Losing one to space would also vent the nest.
+- type: !PartialOnly entity
+  id: AirlockExternal
+  components:
+  - type: KsFloodUnconvertible
+
+- type: !PartialOnly entity
+  id: AirlockShuttle
+  components:
+  - type: KsFloodUnconvertible
+
+- type: !PartialOnly entity
+  id: HighSecDoor
+  components:
+  - type: KsFloodUnconvertible
+
+# An airlock by its components, but only a pane along one edge of its tile.
+- type: !PartialOnly entity
+  id: BaseWindoor
+  components:
+  - type: KsFloodUnconvertible

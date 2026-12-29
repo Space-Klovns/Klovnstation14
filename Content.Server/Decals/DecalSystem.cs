@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Server._KS14.Maps; // KS14
 using Content.Server.Administration.Logs;
 using Content.Server.Administration.Managers;
 using Content.Shared.Administration;
@@ -24,7 +25,7 @@ public sealed partial class DecalSystem : SharedDecalSystem
 
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery;
 
-    private static readonly Vector2 _boundsMinExpansion = new(0.01f, 0.01f);
+    private static readonly Vector2 _boundsMinExpansion = new(0.51f, 0.51f); // KS14: 0.01 -> 0.51, a decal's middle is on its tile, and its corner up to half a tile off
     private static readonly Vector2 _boundsMaxExpansion = new(1.01f, 1.01f);
 
     public override void Initialize()
@@ -87,20 +88,21 @@ public sealed partial class DecalSystem : SharedDecalSystem
 
     private void OnGridSplit(ref PostGridSplitEvent ev)
     {
-        if (!_gridQuery.HasComp(ev.OldGrid) || !_gridQuery.TryComp(ev.Grid, out var grid))
+        if (!_gridQuery.TryComp/* KS14: HasComp -> TryComp */(ev.OldGrid, out var oldGrid /* KS14: added */) || !_gridQuery.TryComp(ev.Grid, out var grid))
             return;
 
+        var tileOffset = _mapSystem.KsGetSplitTileOffset((ev.OldGrid, oldGrid), (ev.Grid, grid)); // KS14: a split changes tile indices
         var moved = new HashSet<DecalIndex>();
         var toMove = new List<(DecalIndex Id, Decal Decal)>();
 
         foreach (var tile in _mapSystem.GetAllTilesEnumerator(ev.Grid, grid))
         {
-            var tilePos = (Vector2) tile.GridIndices;
+            var tilePos = (Vector2) (tile.GridIndices + tileOffset /* KS14: added */);
             var bounds = new Box2(tilePos - _boundsMinExpansion, tilePos + _boundsMaxExpansion);
 
             foreach (var (id, decal) in GetDecalsIntersecting(ev.OldGrid, bounds))
             {
-                if (moved.Add(id))
+                if (KsGetTile(decal) == tile.GridIndices + tileOffset && /* KS14: added, not those of the tiles next to it */ moved.Add(id))
                     toMove.Add((id, decal));
             }
         }
@@ -108,7 +110,8 @@ public sealed partial class DecalSystem : SharedDecalSystem
         foreach (var (id, decal) in toMove)
         {
             RemoveDecal(ev.OldGrid, id);
-            TryAddDecal(decal, new EntityCoordinates(ev.Grid, decal.Coordinates), out _);
+            var newDecal = decal.WithCoordinates(decal.Coordinates - tileOffset); // KS14: added
+            TryAddDecal(newDecal /* KS14: decal -> newDecal */, new EntityCoordinates(ev.Grid, newDecal/* KS14: decal -> newDecal */.Coordinates + grid.TileSizeHalfVector /* KS14: added, its corner may be over space */), out _);
         }
     }
 
@@ -125,10 +128,15 @@ public sealed partial class DecalSystem : SharedDecalSystem
                 continue;
 
             var tilePos = (Vector2) change.GridIndices;
-            var bounds = new Box2(tilePos, tilePos + Vector2.One);
+            var bounds = new Box2(tilePos - _boundsMinExpansion /* KS14: added */, tilePos + Vector2.One);
 
-            foreach (var (id, _) in GetDecalsIntersecting(args.Entity, bounds))
+            foreach (var (id, decal /* KS14: _ -> decal */) in GetDecalsIntersecting(args.Entity, bounds))
             {
+                // KS14 start: the bounds reach the corners of the tiles to the east and north, where their decals are
+                if (KsGetTile(decal) != change.GridIndices)
+                    continue;
+                // KS14 end
+
                 toDelete.Add(id);
             }
         }

@@ -99,6 +99,9 @@
     - KsFloodActionReanimate
   - type: KsFloodAssignment
     seeksCorpses: true
+    foraging:
+      crowdLimit: 6
+      groupSize: 4
   - type: KsFloodForm
     form: Infector
     hiveHelp: ks-flood-help-infector

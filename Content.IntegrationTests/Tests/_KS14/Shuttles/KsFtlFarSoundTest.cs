@@ -168,10 +168,12 @@ public sealed class KsFtlFarSoundTest : GameTest
         return result;
     }
 
+    // The client has to keep up: once it is over 20 ticks behind, the server logs an error for any mob it no longer
+    //     controls whose alerts changed.
     private async Task RunUntilFtlDone(Setup setup)
     {
         for (var i = 0; i < 600 && SEntMan.HasComponent<FTLComponent>(setup.Origin.Grid); i++)
-            await Server.WaitRunTicks(1);
+            await Pair.RunTicksSync(1);
     }
 
     [Test]
@@ -179,7 +181,7 @@ public sealed class KsFtlFarSoundTest : GameTest
     {
         var setup = await MakeSetup(observerOffsetFromHull: (Range.X + Range.Y) / 2f, targetMap: false);
         await StartFtl(setup);
-        await Server.WaitRunTicks(1);
+        await Pair.RunTicksSync(1);
 
         await Server.WaitAssertion(() =>
         {
@@ -194,7 +196,7 @@ public sealed class KsFtlFarSoundTest : GameTest
         // After the jump the shuttle is gone from this map; the sound must not have gone with it.
         await Server.WaitPost(() => { });
         for (var i = 0; i < 600 && SEntMan.GetComponent<FTLComponent>(setup.Origin.Grid).State == FTLState.Starting; i++)
-            await Server.WaitRunTicks(1);
+            await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SEntMan.GetComponent<TransformComponent>(setup.Origin.Grid).MapUid, Is.Not.EqualTo(setup.Origin.MapUid), "the shuttle jumped");
@@ -224,7 +226,7 @@ public sealed class KsFtlFarSoundTest : GameTest
     {
         var setup = await MakeSetup(observerOffsetFromHull: Range.X / 2f, targetMap: false);
         await StartFtl(setup);
-        await Server.WaitRunTicks(2);
+        await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() => Assert.That(AudioWith(DepartPath), Is.Empty));
         await RunUntilFtlDone(setup);
     }
@@ -235,7 +237,7 @@ public sealed class KsFtlFarSoundTest : GameTest
         // observer stands on the target map; the departure is on the origin map
         var setup = await MakeSetup(observerOffsetFromHull: (Range.X + Range.Y) / 2f, targetMap: true);
         await StartFtl(setup);
-        await Server.WaitRunTicks(2);
+        await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() => Assert.That(AudioWith(DepartPath), Is.Empty));
         await RunUntilFtlDone(setup);
     }
@@ -245,7 +247,7 @@ public sealed class KsFtlFarSoundTest : GameTest
     {
         var setup = await MakeSetup(observerOffsetFromHull: (Range.X + Range.Y) / 2f, targetMap: false, silent: true);
         await StartFtl(setup);
-        await Server.WaitRunTicks(2);
+        await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() => Assert.That(AudioWith(DepartPath), Is.Empty));
         await RunUntilFtlDone(setup);
     }
@@ -264,7 +266,7 @@ public sealed class KsFtlFarSoundTest : GameTest
                 tileSystem.SetTile(grid, mapGrid, new Vector2i(x, 0), new Tile(1));
         });
         await StartFtl(setup);
-        await Server.WaitRunTicks(1);
+        await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
         {
             var grid = SEntMan.GetComponent<MapGridComponent>(setup.Origin.Grid);
@@ -293,7 +295,7 @@ public sealed class KsFtlFarSoundTest : GameTest
             hullSize: new Vector2i(20, 10));
         Assert.That(setup.Radius, Is.EqualTo(10f).Within(0.01f), "setup: wider side of a 20x10 hull");
         await StartFtl(setup);
-        await Server.WaitRunTicks(1);
+        await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
         {
             var audio = AudioWith(DepartPath);
@@ -311,7 +313,7 @@ public sealed class KsFtlFarSoundTest : GameTest
             targetMap: false,
             profile: _overrideProfile);
         await StartFtl(setup);
-        await Server.WaitRunTicks(1);
+        await Pair.RunTicksSync(1);
 
         await Server.WaitAssertion(() =>
         {
@@ -352,7 +354,7 @@ public sealed class KsFtlFarSoundTest : GameTest
             targetMap: false,
             profile: _silentProfile);
         await StartFtl(setup);
-        await Server.WaitRunTicks(2);
+        await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() =>
         {
             Assert.That(AudioWith(DefaultDepartPath), Is.Empty, "a YAML silent shuttle plays no default departure");
@@ -385,7 +387,7 @@ range: 70, 60
         var offset = SharedAudioSystem.DefaultSoundRange + 10f;
         var departure = await MakeSetup(observerOffsetFromHull: offset, targetMap: false, noComponent: true);
         await StartFtl(departure);
-        await Server.WaitRunTicks(1);
+        await Pair.RunTicksSync(1);
         await Server.WaitAssertion(() =>
         {
             Assert.That(AudioWith(DefaultDepartPath), Has.Count.EqualTo(1), "the default departure plays without the component");
@@ -403,7 +405,7 @@ range: 70, 60
         // The default arrival is shorter than the FTL cooldown, so assert it as it lands instead of waiting for the
         //     cooldown to finish and the sound to expire.
         for (var i = 0; i < 600 && AudioWith(DefaultArrivePath).Count == 0; i++)
-            await Server.WaitRunTicks(1);
+            await Pair.RunTicksSync(1);
 
         await Server.WaitAssertion(() =>
         {
@@ -418,7 +420,7 @@ range: 70, 60
         var offset = SharedAudioSystem.DefaultSoundRange + 10f;
         var departure = await MakeSetup(observerOffsetFromHull: offset, targetMap: false, profile: _noDepartureProfile);
         await StartFtl(departure);
-        await Server.WaitRunTicks(2);
+        await Pair.RunTicksSync(2);
         await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultDepartPath), Is.Empty, "a null departure disables the default departure"));
         await RunUntilFtlDone(departure);
 

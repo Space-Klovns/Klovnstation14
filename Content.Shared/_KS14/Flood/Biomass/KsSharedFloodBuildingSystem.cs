@@ -4,6 +4,7 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.PopupLocalization;
 using Content.Shared.Actions;
+using Content.Shared.Atmos;
 using Content.Shared.Doors.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
@@ -34,8 +35,11 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     [Dependency] private KsSharedFloodFormSystem _formSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private EntityQuery<DoorComponent> _doorQuery = default!;
+    [Dependency] private EntityQuery<FirelockComponent> _firelockQuery = default!;
+    [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
     [Dependency] private EntityQuery<KsFloodBiomassComponent> _biomassQuery = default!;
     [Dependency] private EntityQuery<KsFloodCarpetComponent> _carpetQuery = default!;
+    [Dependency] private EntityQuery<KsFloodPermeableComponent> _permeableQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
     [Dependency] private EntityQuery<PhysicsComponent> _physicsQuery = default!;
 
@@ -47,17 +51,92 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
     private static readonly LocId TooFar = "ks-flood-refused-far";
     private static readonly LocId OutOfReach = "ks-flood-refused-reach";
 
+    /// <summary>
+    /// How much of a tile something along its edge can fill and still leave room for carpet.
+    /// </summary>
+    private const float MaxBarrierThickness = 0.5f;
+
     private readonly HashSet<Entity<MobStateComponent>> _mobs = new();
 
     /// <summary>
-    /// Whether an entity anchored to a tile keeps Flood structures off it.
+    /// Whether an entity anchored to a tile keeps carpet off it.
     /// </summary>
-    public virtual bool BlocksGrowth(EntityUid uid)
+    /// <remarks>
+    /// A pane along one edge leaves the tile open, and is asked about with <see cref="HasBarrierBetween"/> instead.
+    /// </remarks>
+    public bool BlocksCarpet(EntityUid uid)
+    {
+        if (_permeableQuery.HasComp(uid) || IsThinBarrier(uid, out _))
+            return false;
+
+        // Unlike other doors, a firelock stands open until something is wrong.
+        return _firelockQuery.HasComp(uid) ? CanCollide(uid) : BlocksStructures(uid);
+    }
+
+    /// <summary>
+    /// Whether an entity anchored to a tile keeps every Flood structure but carpet off it.
+    /// </summary>
+    private bool BlocksStructures(EntityUid uid)
     {
         return _doorQuery.HasComp(uid) ||
+               GetAirtightSides(uid) != AtmosDirection.Invalid ||
                _physicsQuery.TryComp(uid, out var physicsComponent) && physicsComponent.CanCollide &&
                (physicsComponent.CollisionLayer & (int)CollisionGroup.Impassable) != 0;
     }
+
+    /// <summary>
+    /// The sides an entity is airtight on while it is shut, before its rotation. Invalid if it is not airtight.
+    /// </summary>
+    protected abstract AtmosDirection GetAirtightSides(EntityUid uid);
+
+    /// <summary>
+    /// Whether a thin window, windoor or the like stands on the edge between two neighbouring tiles, so that carpet
+    /// cannot cross it.
+    /// </summary>
+    public bool HasBarrierBetween(Entity<MapGridComponent> grid, Vector2i tile, Vector2i neighbour)
+        => HasBarrierTowards(grid, tile, neighbour - tile) || HasBarrierTowards(grid, neighbour, tile - neighbour);
+
+    private bool HasBarrierTowards(Entity<MapGridComponent> grid, Vector2i tile, Vector2i offset)
+    {
+        foreach (var anchoredUid in _mapSystem.GetAnchoredEntities(grid, grid.Comp, tile))
+        {
+            if (IsThinBarrier(anchoredUid, out var side) &&
+                (side.ToAngle() + Transform(anchoredUid).LocalRotation).GetCardinalDir().ToIntVec() == offset &&
+                (!_firelockQuery.HasComp(anchoredUid) || CanCollide(anchoredUid)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an entity is a pane along one side of its tile, leaving the rest of the tile open.
+    /// </summary>
+    /// <param name="uid">The entity.</param>
+    /// <param name="side">Which side, before its rotation.</param>
+    private bool IsThinBarrier(EntityUid uid, out AtmosDirection side)
+    {
+        side = GetAirtightSides(uid);
+        if (side is not (AtmosDirection.North or AtmosDirection.South or AtmosDirection.East or AtmosDirection.West) ||
+            !_fixturesQuery.TryComp(uid, out var fixturesComponent))
+            return false;
+
+        // A docking airlock is airtight on one side too, but fills its tile.
+        foreach (var fixture in fixturesComponent.Fixtures.Values)
+        {
+            if (!fixture.Hard)
+                continue;
+
+            var bounds = fixture.Shape.ComputeAABB(Robust.Shared.Physics.Transform.Empty, 0);
+            if (MathF.Min(bounds.Width, bounds.Height) > MaxBarrierThickness)
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool CanCollide(EntityUid uid)
+        => _physicsQuery.TryComp(uid, out var physicsComponent) && physicsComponent.CanCollide;
 
     /// <summary>
     /// Whether the hive has reached an infestation stage, as far as a builder's peer knows.
@@ -129,7 +208,7 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         needsCarpet = !isCarpet;
         foreach (var anchoredUid in _mapSystem.GetAnchoredEntities(grid, grid.Comp, tile))
         {
-            if (BlocksGrowth(anchoredUid))
+            if (isCarpet ? BlocksCarpet(anchoredUid) : BlocksStructures(anchoredUid))
                 return Occupied;
 
             if (!_biomassQuery.HasComp(anchoredUid))
@@ -272,7 +351,10 @@ public abstract partial class KsSharedFloodBuildingSystem : EntitySystem
         if (ev.CarpetAround)
         {
             foreach (var offset in KsFloodTileSystem.Neighbours)
-                TryBuildCarpet(grid, tile + offset);
+            {
+                if (!HasBarrierBetween(grid, tile, tile + offset))
+                    TryBuildCarpet(grid, tile + offset);
+            }
         }
 
         return true;

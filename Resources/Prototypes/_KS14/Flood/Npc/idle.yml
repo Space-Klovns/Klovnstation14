@@ -1,8 +1,22 @@
-# Hold distinct, server-selected guard posts only when not fighting or
+# Go where an attacker of the nest was last seen, or hold a post that the server selected, only when not fighting or
 # following an overseer's command. Combat and leaving danger retain priority.
 - type: htnCompound
   id: KsFloodDefend
   branches:
+  # Whoever attacked the nest was last seen there.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodAlertPosition
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodAlertPosition
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: KsFloodAlertPosition
+        rangeKey: MeleeRange
   - tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MoveToOperator
@@ -25,6 +39,64 @@
       - !type:CoordinatesInRangePrecondition
         targetKey: KsFloodGuardPosition
         rangeKey: MovementRangeClose
+
+  # There is no way there.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodAbandonPostOperator
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodGuardPosition
+
+# Go back to the nest after a chase that led too far. Ranked above fighting, as the fight is what led it away. The hive
+# takes the key away while an enemy is within reach or near the nest, and for good once the form is back and has waited
+# for a while, or whoever led it away could do so again.
+- type: htnCompound
+  id: KsFloodReturn
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodReturnPosition
+        rangeKey: MeleeRange
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodReturnPosition
+      - !type:CoordinatesNotInRangePrecondition
+        targetKey: KsFloodReturnPosition
+        rangeKey: MeleeRange
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:StaticWaitOperator
+        key: MinimumIdleTime
+      recheckPreconditions: true
+      preconditions:
+      - !type:CoordinatesInRangePrecondition
+        targetKey: KsFloodReturnPosition
+        rangeKey: MeleeRange
+
+# Leave a crowd for somewhere the hive picked. Reaching it, or giving up, is for the hive to see: it takes the key away.
+- type: htnCompound
+  id: KsFloodForage
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodForagePosition
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodForagePosition
+  # There is no way there.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodAbandonForagingOperator
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodForagePosition
 
 # Both branches start the cooldown, so it is one roll per cooldown rather than one per plan.
 - type: htnCompound

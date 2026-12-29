@@ -112,12 +112,23 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
     /// Picks up an upgrade in reach and makes its hand active, dropping something worse only if a hand is needed.
     /// </summary>
     public bool TryPickupUpgrade(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
+        => TryPickupUpgrade(entity, itemUid, out _);
+
+    /// <inheritdoc cref="TryPickupUpgrade(Entity{KsFloodWeaponUserComponent?}, EntityUid)"/>
+    /// <param name="entity">The form.</param>
+    /// <param name="itemUid">The weapon.</param>
+    /// <param name="refused">Whether it was there and able to act, but its hands cannot take the weapon. Trying again soon
+    /// would end the same way.</param>
+    public bool TryPickupUpgrade(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid, out bool refused)
     {
+        refused = false;
         if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false) ||
             !_formSystem.IsAutonomous(entity) || WeaponUpgradeScore(entity, itemUid) <= 0 ||
-            !_interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange))
+            !_interactionSystem.InRangeUnobstructed(entity.Owner, itemUid, entity.Comp.PickupRange) ||
+            !_actionBlockerSystem.CanInteract(entity.Owner, itemUid))
             return false;
 
+        refused = true;
         if (!_handsSystem.TryGetEmptyHand(entity.Owner, out _))
         {
             // Keep the best fallback regardless of hand order. A failed pickup must not empty both hands.
@@ -143,6 +154,7 @@ public sealed partial class KsFloodWeaponSystem : EntitySystem
             return false;
 
         _handsSystem.TrySetActiveHand(entity.Owner, hand);
+        refused = false;
         return true;
     }
 

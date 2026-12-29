@@ -1,3 +1,4 @@
+using System.Numerics;
 using Content.Shared.Decals;
 using Robust.Shared.Collections;
 using Robust.Shared.GameStates;
@@ -6,6 +7,14 @@ namespace Content.Server.Decals;
 
 public sealed partial class DecalSystem : SharedDecalSystem
 {
+    /// <summary>
+    ///     The tile a decal is on, which is the one its middle is on: its coordinates are those of its south-west corner.
+    /// </summary>
+    private static Vector2i KsGetTile(Decal decal)
+    {
+        return (decal.Coordinates + new Vector2(0.5f, 0.5f)).Floored();
+    }
+
     /// <summary>
     ///     This is preferred over GetDecalsIntersecting and then
     ///         spamming RemoveDecals, as this gets straight to the point.

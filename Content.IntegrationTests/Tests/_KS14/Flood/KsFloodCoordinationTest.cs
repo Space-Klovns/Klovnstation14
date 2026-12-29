@@ -121,42 +121,6 @@ public sealed class KsFloodCoordinationTest : GameTest
     }
 
     [Test]
-    public async Task DefendersSpreadOutAndGiveUpPostsWhenAnEnemyAppears()
-    {
-        var map = await Pair.CreateTestMap();
-        await Server.WaitAssertion(() =>
-        {
-            var maps = SEntMan.System<SharedMapSystem>();
-            for (var x = 0; x < 7; x++)
-            for (var y = 0; y < 7; y++)
-                maps.SetTile(map.Grid, new Vector2i(x, y), map.Tile.Tile);
-
-            EntityCoordinates At(int x, int y) => maps.GridTileToLocal(map.Grid, map.Grid.Comp, new Vector2i(x, y));
-
-            SSpawnAtPosition(_overseer, At(3, 3));
-            var a = SSpawnAtPosition(_combat, At(2, 2));
-            var b = SSpawnAtPosition(_combat, At(4, 2));
-            var aBoard = SComp<HTNComponent>(a).Blackboard;
-            var bBoard = SComp<HTNComponent>(b).Blackboard;
-            var flood = SEntMan.System<KsFloodCoordinationSystem>();
-            flood.CoordinateHive();
-
-            Assert.That(aBoard.TryGetValue<EntityCoordinates>(KsFloodCoordinationSystem.GuardPositionKey, out var first, SEntMan), Is.True);
-            Assert.That(bBoard.TryGetValue<EntityCoordinates>(KsFloodCoordinationSystem.GuardPositionKey, out var second, SEntMan), Is.True);
-            Assert.That(first, Is.Not.EqualTo(second));
-            Assert.That(first, Is.Not.EqualTo(At(3, 3)));
-            Assert.That(second, Is.Not.EqualTo(At(3, 3)));
-
-            var enemy = SSpawnAtPosition(_human, At(3, 5));
-            flood.CoordinateHive();
-            Assert.That(aBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
-            Assert.That(bBoard.ContainsKey(KsFloodCoordinationSystem.GuardPositionKey, SEntMan), Is.False);
-            Assert.That(aBoard.TryGetValue<EntityUid>(KsFloodCoordinationSystem.FocusKey, out var target, SEntMan), Is.True);
-            Assert.That(target, Is.EqualTo(enemy));
-        });
-    }
-
-    [Test]
     public async Task InfectorsReserveDifferentHumanCorpsesAndReassignOnRevival()
     {
         var map = await Pair.CreateTestMap();

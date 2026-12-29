@@ -178,7 +178,8 @@ public sealed partial class KsGridSpawnerSystem : EntitySystem
 
         foreach (var index in affectedIndices)
         {
-            _decalSystem.KsRemoveDecalsIntersecting(planetUid, Box2.FromDimensions(index.X, index.Y, 1f, 1f));
+            // Around the corner of the tile, where its decals are, and short of those of its neighbours.
+            _decalSystem.KsRemoveDecalsIntersecting(planetUid, Box2.CenteredAround(index, new Vector2(0.99f, 0.99f)));
         }
 
         // Marking each tile as modified is what stops LoadChunk generating there.

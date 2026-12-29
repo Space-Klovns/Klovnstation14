@@ -114,6 +114,32 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
     }
 
     /// <summary>
+    /// How many times faster than the smallest hive this one converts the station. Follows the carpet that is alive now,
+    /// so that burning it away slows the hive down again.
+    /// </summary>
+    public float GetConversionSpeed()
+    {
+        var state = GetState();
+        var size = Math.Clamp((float)CountCarpet() / Math.Max(1, state.MaxConversionSpeedCarpet), 0f, 1f);
+        return MathHelper.Lerp(1f, state.MaxConversionSpeed, size);
+    }
+
+    /// <summary>
+    /// Whether anything of the Flood is alive, players included.
+    /// </summary>
+    public bool HasLivingForms()
+    {
+        var query = EntityQueryEnumerator<KsFloodFormComponent>();
+        while (query.MoveNext(out var uid, out _))
+        {
+            if (!TerminatingOrDeleted(uid) && _formSystem.IsLiving(uid))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Whether one more autonomous form may live.
     /// </summary>
     /// <param name="infectors">Whether to ask about infectors, or about every other form.</param>
@@ -219,7 +245,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
         return (living, units, infectors);
     }
 
-    private int CountCarpet(HashSet<EntityUid> stations)
+    private int CountCarpet(HashSet<EntityUid>? stations = null)
     {
         var total = 0;
         var query = EntityQueryEnumerator<KsFloodCarpetGridComponent>();
@@ -229,7 +255,7 @@ public sealed partial class KsFloodHiveSystem : EntitySystem
                 continue;
 
             total += carpetGridComponent.Carpet.Count;
-            if (_stationSystem.GetOwningStation(gridUid) is { } stationUid)
+            if (stations != null && _stationSystem.GetOwningStation(gridUid) is { } stationUid)
                 stations.Add(stationUid);
         }
 

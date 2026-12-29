@@ -1,0 +1,5 @@
+- type: !PartialOnly paintableGroupCategory
+  id: Airlocks
+  groups:
+  - KsAirlockDestiny
+  - KsAirlockDestinyGlass

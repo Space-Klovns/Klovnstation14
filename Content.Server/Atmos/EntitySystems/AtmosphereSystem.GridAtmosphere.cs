@@ -61,6 +61,7 @@ public sealed partial class AtmosphereSystem
 
     private void OnGridSplit(EntityUid uid, GridAtmosphereComponent originalGridAtmos, ref GridSplitEvent args)
     {
+        var originalGrid = Comp<MapGridComponent>(uid); // KS14: added
         foreach (var newGrid in args.NewGrids)
         {
             // Make extra sure this is a valid grid.
@@ -71,6 +72,9 @@ public sealed partial class AtmosphereSystem
             if (!TryComp(newGrid, out GridAtmosphereComponent? newGridAtmos))
                 newGridAtmos = AddComp<GridAtmosphereComponent>(newGrid);
 
+            KsMoveSplitAir((uid, originalGrid, originalGridAtmos), (newGrid, mapGrid, newGridAtmos)); // KS14: added
+            // KS14: replaced by the above, a split changes tile indices and the new atmosphere has no tiles yet
+            /*
             // We assume the tiles on the new grid have the same coordinates as they did on the old grid...
             var enumerator = _mapSystem.GetAllTilesEnumerator(newGrid, mapGrid);
 
@@ -104,6 +108,7 @@ public sealed partial class AtmosphereSystem
                 originalGridAtmos.InvalidatedCoords.Add(indices);
                 newGridAtmos.InvalidatedCoords.Add(indices);
             }
+            */
         }
     }
 

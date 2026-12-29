@@ -8,3 +8,4 @@ ks-flood-examine-converting = It is converting a corpse. Kill the skittering sac
 ks-flood-examine-feeding = It is feeding on a living host, which can still shake it off.
 ks-flood-examine-host-dead = A skittering sac is converting this corpse.
 ks-flood-examine-host-living = A skittering sac is latched onto this living host.
+ks-flood-examine-door-digested = Living tissue is working its way into the frame. Clear away the carpet beside it to stop it.
