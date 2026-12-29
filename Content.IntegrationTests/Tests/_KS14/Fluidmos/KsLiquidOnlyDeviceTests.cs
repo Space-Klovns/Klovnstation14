@@ -2,8 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Server.Atmos.Piping.Binary.EntitySystems;
-using Content.Server.Power.Components;
-using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Piping.Binary.Components;
@@ -179,19 +177,6 @@ public sealed class KsLiquidOnlyDeviceTests : KsFluidmosDeviceTestBase
         {
             Assert.That(Water(NodeAir(valveUid, valveComponent.OutletName)), Is.GreaterThan(0f), "An open valve kept liquid from the other pipe.");
         });
-    }
-
-    private async Task<EntityUid> SpawnPowered(TestMapData testMap, EntProtoId prototype)
-    {
-        var deviceUid = await SpawnDevice(testMap, prototype);
-        var server = Pair.Server;
-        await server.WaitPost(() =>
-        {
-            if (server.EntMan.HasComponent<ApcPowerReceiverComponent>(deviceUid))
-                server.System<PowerReceiverSystem>().SetNeedsPower(deviceUid, false);
-        });
-        await server.WaitRunTicks(5);
-        return deviceUid;
     }
 
     private List<GasMixture> SetUp(EntityUid deviceUid, Device device)
