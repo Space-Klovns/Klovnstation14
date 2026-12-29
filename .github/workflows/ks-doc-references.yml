@@ -41,11 +41,11 @@ jobs:
           if [ "$HAS_TOKEN" = "true" ]; then
             git config --global url."https://x-access-token:${{ secrets.SECREPO_PAT }}@github.com/".insteadOf "https://github.com/"
             git submodule sync --recursive
-            git submodule update --init --recursive
+            Tools/_KS14/ks-ci-update-submodules.sh --recursive
           else
             echo "::notice::No SECREPO_PAT (a PR from a fork?); private modules aren't checked out, so misses only warn."
             git submodule sync RobustToolbox
-            git submodule update --init RobustToolbox
+            Tools/_KS14/ks-ci-update-submodules.sh RobustToolbox
           fi
 
       - name: Check references
