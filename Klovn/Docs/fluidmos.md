@@ -324,8 +324,9 @@ kept hot to go off.
 ## Vapor in tile air
 
 Unlinked vapor in a tile sits in the `KsFluidMixture` of the tile's `GasMixture`. Whatever moves a whole mixture carries it
-along: Monstermos, excited groups evening out, breaches, lockers, disposals, breathing, map saves. Only LINDA doesn't,
-since it shares gas by gas and lets air of even gas sleep, however uneven its vapor. So vapor has a pass of its own.
+along: Monstermos, excited groups evening out, breaches, lockers, disposals, breathing, map saves, grid splits. Only LINDA
+doesn't, since it shares gas by gas and lets air of even gas sleep, however uneven its vapor. So vapor has a pass of its
+own.
 
 - **`KsTileVaporSystem`** runs after LINDA in the active tiles stage, once per atmos cycle and grid, within atmos's time
   budget. Each reagent moves between two tiles by its own difference over the number of neighbours plus one, and takes
@@ -338,6 +339,9 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   instead of thinning out over the station. Traces of that size can stay behind anywhere, except beside space.
 - **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
   keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
+- **Grid splits.** The tiles that break off a grid bring their whole mixture, linked vapor included, and any gas fire
+  (`KsMoveSplitAir`). It is moved, not copied, so the old grid has none left to vent. The new grid's first update makes
+  its tiles active, which wakes the vapor.
 - **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind.
   Switched on again, every tile holding vapor wakes.
 - **Known limit: vapor doesn't strain windows.** Delta pressure works from gas moles only
@@ -541,7 +545,7 @@ layout on an uninitialised map and saved it, and is the reference for the settin
 
 Every file of upstream or another fork that Fluidmos edits. After a merge, go down the files it touched and check that each
 `KS14` marker is still there and still does what the table says. Then build, and run the `_KS14.Fluidmos`, `KsPumpHeatTests`,
-`KsTransferThermoTests` and `ExtinguishEnergyConservationTest` tests.
+`KsTransferThermoTests`, `KsGridSplitTest` and `ExtinguishEnergyConservationTest` tests.
 
 **Test that notices** names the test class that failed when the line was taken out. With a *, the message names the file and
 the lost line too; the others only show the broken behaviour.
@@ -568,7 +572,7 @@ Air and mixtures:
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Processing.cs` | `ProcessActiveTiles` ends in `KsProcessTileVapor(ent)` | Vapor in tile air never spreads | `KsTileVaporTests`* | A new last line or an early return in `ProcessActiveTiles`; the call has to be reached whenever the stage finishes |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.LINDA.cs` | `RemoveActiveTile` calls `KsWakeTileVapor` | A cloud put into calm air freezes in place | `KsTileVaporTests`* | Another way for a tile to leave `ActiveTiles`; LINDA starting to share `Fluid` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Monstermos.cs` | `FinalizeEq` moves air with `KsMoveTileAir`; `ExplosivelyDepressurize` cools only a tile with gas (`TotalMoles > 0`) | A vapor table per packet of wind, and vapor on a sleeping tile stays asleep; a breach gives air of only vapor a NaN temperature | `KsTileVaporTests`* | Other `Merge(x, y.Remove(n))` between tiles; other divisions by `TotalMoles` |
-| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor | Opening a door copies its neighbours' vapor | `KsTileVaporTests`* | Upstream no longer giving the same packet to both sides: then remove our line |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor; `OnGridSplit` calls `KsMoveSplitAir` instead of its own loop | Opening a door copies its neighbours' vapor; what splits off a grid loses its air and vapor | `KsTileVaporTests`*, `KsGridSplitTest` (the split) | Upstream no longer giving the same packet to both sides: then remove our line. Upstream carrying air over with the right tile indices: then drop ours, if it moves the mixture rather than copying it |
 | `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`, and equality*, by which a map save merges tiles), `KsFluidMixtureTests` (the rest, by reading) | Any new member that copies, scales, compares or empties `Moles` |
 | `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Gases.cs` | `Merge` and heat capacity count fluid; the pressure helpers count vapor and `FreeVolume`; `RemoveVolumeAtPressure` can leave liquid | Merging destroys fluid and its heat; transfers overshoot or stall in wet pipes | `KsFluidMixtureTests` (by reading), `KsFluidPressureTransferTests` (the helpers) | A new merge, heat capacity or pressure helper that reads `TotalMoles` and `Volume` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` pays compression work | Split pipe nets lose fluid; valves dump it into tile air | `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release) | New arguments or early returns in these methods |
