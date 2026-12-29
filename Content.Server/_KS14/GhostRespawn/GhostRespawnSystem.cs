@@ -48,10 +48,23 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     [Dependency] private MindSystem _mindSystem = default!;
     [Dependency] private PopupSystem _popupSystem = default!;
 
-    /// <param name="Time">When the player may respawn.</param>
-    /// <param name="BodyUid">The body whose loss started the timer. May be gone, or invalid if none did.</param>
-    /// <param name="LeftAliveAt">When they left that body, if they left it alive.</param>
-    private record struct PendingRespawn(TimeSpan Time, EntityUid BodyUid, GameTick? LeftAliveAt);
+    /// <summary>
+    ///     A running respawn timer.
+    /// </summary>
+    /// <param name="time">When the player may respawn.</param>
+    /// <param name="bodyUid">The body whose loss started the timer. May be gone, or invalid if none did.</param>
+    /// <param name="leftAliveAt">When they left that body, if they left it alive.</param>
+    private sealed class PendingRespawn(TimeSpan time, EntityUid bodyUid, GameTick? leftAliveAt)
+    {
+        public TimeSpan Time = time;
+        public EntityUid BodyUid = bodyUid;
+        public readonly GameTick? LeftAliveAt = leftAliveAt;
+
+        /// <summary>
+        ///     What last refused the respawn, as it was sent; null while nothing does.
+        /// </summary>
+        public GhostRespawnGate? Gate;
+    }
 
     /// <summary>
     ///     Penalty to be added to respawn time for each player. Like the rest of what is remembered here, by user and
@@ -62,14 +75,6 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     ///     The running timers.
     /// </summary>
     private readonly Dictionary<NetUserId, PendingRespawn> _pendingRespawns = [];
-    /// <summary>
-    ///     What last refused a pending player's respawn, as it was sent; no entry while nothing does.
-    /// </summary>
-    private readonly Dictionary<NetUserId, GhostRespawnGate> _gates = [];
-    /// <summary>
-    ///     Scratch list for <see cref="Update"/>.
-    /// </summary>
-    private readonly List<NetUserId> _gatesToRecheck = [];
 
     /// <summary>
     ///     The settings as the cvars give them, before <see cref="KsRefreshGhostRespawnSettingsEvent"/>.
@@ -110,20 +115,13 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     {
         base.Update(frameTime);
 
-        if (_gates.Count == 0)
-            return;
-
         // A gate that said when it opens is asked again then; anything else that changes it calls RefreshGates.
         var curTime = _gameTiming.CurTime;
-        _gatesToRecheck.Clear();
-        foreach (var (userId, gate) in _gates)
+        foreach (var (userId, pending) in _pendingRespawns)
         {
-            if (gate.OpensAt is { } opensAt && opensAt <= curTime)
-                _gatesToRecheck.Add(userId);
+            if (pending.Gate?.OpensAt is { } opensAt && opensAt <= curTime)
+                RefreshGate(userId, pending);
         }
-
-        foreach (var userId in _gatesToRecheck)
-            RefreshGate(userId);
     }
 
     [Pure]
@@ -193,12 +191,10 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
     private void ShiftPendingTimers(TimeSpan delta)
     {
-        foreach (var userId in _pendingRespawns.Keys)
+        foreach (var (userId, pending) in _pendingRespawns)
         {
-            ref var pending = ref CollectionsMarshal.GetValueRefOrNullRef(_pendingRespawns, userId);
             pending.Time += delta;
-
-            SendRespawnTime(userId, pending.Time);
+            SendRespawnTime(userId, pending);
         }
     }
 
@@ -208,40 +204,31 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     /// </summary>
     public void RefreshGates()
     {
-        foreach (var userId in _pendingRespawns.Keys)
-            RefreshGate(userId);
+        foreach (var (userId, pending) in _pendingRespawns)
+            RefreshGate(userId, pending);
     }
 
-    private void RefreshGate(NetUserId userId)
+    private void RefreshGate(NetUserId userId, PendingRespawn pending)
     {
         // Nobody to ask about or tell. Asked again when they are back.
         if (!TryGetConnectedSession(userId, out var session))
         {
-            _gates.Remove(userId);
+            pending.Gate = null;
             return;
         }
 
-        if (!_pendingRespawns.TryGetValue(userId, out var pending) || !UpdateGate(session))
-            return;
-
-        SendRespawnTime(userId, pending.Time);
+        if (UpdateGate(session, pending))
+            SendRespawnTime(userId, pending);
     }
 
     /// <summary>
     ///     Stores what refuses the session's respawn now. True if that changed.
     /// </summary>
-    private bool UpdateGate(ICommonSession session)
+    private bool UpdateGate(ICommonSession session, PendingRespawn pending)
     {
-        var gate = GetGate(session);
-        var hadGate = _gates.TryGetValue(session.UserId, out var oldGate);
-
-        if (gate is { } newGate)
-        {
-            _gates[session.UserId] = newGate;
-            return !hadGate || oldGate != newGate;
-        }
-
-        return _gates.Remove(session.UserId);
+        var oldGate = pending.Gate;
+        pending.Gate = GetGate(session);
+        return pending.Gate != oldGate;
     }
 
     /// <summary>
@@ -255,20 +242,18 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
         var respawnTime = _gameTiming.CurTime + Settings.Cooldown + _penalties.GetValueOrDefault(userId);
 
-        _pendingRespawns[userId] = new PendingRespawn(respawnTime, bodyUid, leftAliveAt);
+        var pending = new PendingRespawn(respawnTime, bodyUid, leftAliveAt);
+        _pendingRespawns[userId] = pending;
         if (TryGetConnectedSession(userId, out var session))
-            UpdateGate(session);
+            UpdateGate(session, pending);
 
-        SendRespawnTime(userId, respawnTime);
+        SendRespawnTime(userId, pending);
     }
 
     private void ClearRespawnTimer(NetUserId userId)
     {
-        if (!_pendingRespawns.Remove(userId))
-            return;
-
-        _gates.Remove(userId);
-        SendRespawnTime(userId, null);
+        if (_pendingRespawns.Remove(userId))
+            SendRespawnTime(userId, null);
     }
 
     private bool TryGetConnectedSession(NetUserId userId, [NotNullWhen(true)] out ICommonSession? session)
@@ -279,13 +264,12 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
     ///         no channel to send on, and the stored time is resent when they reach
     ///         <see cref="SessionStatus.InGame"/> again.
     /// </summary>
-    private void SendRespawnTime(NetUserId userId, TimeSpan? time)
+    private void SendRespawnTime(NetUserId userId, PendingRespawn? pending)
     {
         if (!TryGetConnectedSession(userId, out var session))
             return;
 
-        GhostRespawnGate? gate = time != null && _gates.TryGetValue(userId, out var storedGate) ? storedGate : null;
-        RaiseNetworkEvent(new GhostRespawnTimeMessage(time, gate), session);
+        RaiseNetworkEvent(new GhostRespawnTimeMessage(pending?.Time, pending?.Gate), session);
     }
 
     // After the minds are wiped, which takes the absent out of their bodies.
@@ -297,7 +281,6 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
 
         _penalties.Clear();
         _pendingRespawns.Clear();
-        _gates.Clear();
     }
 
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
@@ -312,8 +295,8 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
             return;
 
         // Gates aren't kept up to date for the disconnected.
-        UpdateGate(args.Session);
-        SendRespawnTime(args.Session.UserId, pending.Time);
+        UpdateGate(args.Session, pending);
+        SendRespawnTime(args.Session.UserId, pending);
     }
 
     [SubscribeNetworkEvent]
@@ -330,7 +313,7 @@ public sealed partial class GhostRespawnSystem : SharedGhostRespawnSystem
         // Refused for now: nothing is charged, and the ghost is told why (its button may have been a tick behind).
         if (GetGate(session) is { } gate)
         {
-            RefreshGate(session.UserId);
+            RefreshGate(session.UserId, pending);
 
             if (session.AttachedEntity is { } attachedUid)
                 _popupSystem.PopupEntity(KsPopupMessage.Create(gate.Reason), attachedUid, attachedUid, type: PopupType.MediumCaution);

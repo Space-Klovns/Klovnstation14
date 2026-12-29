@@ -95,7 +95,7 @@ public sealed partial class GhostRespawnSystem
             return;
         }
 
-        _pendingRespawns[userId.Value] = pending with { BodyUid = args.NewEntity };
+        pending.BodyUid = args.NewEntity;
         ClearTimerIfRegained(userId.Value, args.NewEntity);
     }
 
