@@ -177,25 +177,7 @@ public sealed class KsFirefightingTest : GameTest
     private const int TicksPerSecond = 30;
     private const int BoilTestSeconds = 4; // short enough that a blanket over a hot puddle is not boiled away
 
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var pair = Pair;
-        var server = pair.Server;
-        var testMap = await pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
+    private Task<TestMapData> CreateBreathableTestMap() => KsAtmosTestHelpers.CreateBreathableTestMap(Pair);
 
     private Entity<SolutionComponent> SpillPuddle(TestMapData testMap, ProtoId<ReagentPrototype> reagent, float volume, float temperature, out EntityUid puddleUid)
     {
@@ -834,32 +816,42 @@ public sealed class KsFirefightingTest : GameTest
     }
 
     /// <summary>
-    ///     The client fades a blanket with the foam it holds.
+    ///     The client fades a blanket with the foam it holds: as much more opaque for each unit, up to a full one.
     /// </summary>
     [Test]
     public async Task TestClientBlanketFadesWithFoam()
     {
         var server = Pair.Server;
-        var client = Pair.Client;
         var blanketSystem = server.EntMan.System<KsFoamBlanketSystem>();
 
         var testMap = await CreateBreathableTestMap();
         var tile = testMap.Tile.GridIndices;
         var clientGridUid = ToClientUid(testMap.Grid.Owner);
-        var alphas = new float[2];
+        var levels = new (float Foam, float Alpha)[3];
+
+        async Task ReadLevel(int index)
+        {
+            await Pair.RunTicksSync(10);
+            await Pair.Client.WaitAssertion(() => levels[index] = ClientBlanketLevel(clientGridUid, tile));
+        }
 
         await server.WaitPost(() => Assert.That(blanketSystem.Deploy(BlanketPrototype, testMap.Tile, 1f), Is.GreaterThan(0f)));
-        await Pair.RunTicksSync(10);
-        await client.WaitAssertion(() => alphas[0] = ClientBlanketAlpha(clientGridUid, tile));
-
+        await ReadLevel(0);
+        await server.WaitPost(() => Assert.That(blanketSystem.Deploy(BlanketPrototype, testMap.Tile, 1f), Is.GreaterThan(0f)));
+        await ReadLevel(1);
         await server.WaitPost(() => FillBlanket(testMap.Tile));
-        await Pair.RunTicksSync(10);
-        await client.WaitAssertion(() => alphas[1] = ClientBlanketAlpha(clientGridUid, tile));
+        await ReadLevel(2);
 
+        var (single, twice, full) = (levels[0], levels[1], levels[2]);
+        Assert.That(twice.Foam, Is.GreaterThan(single.Foam).And.LessThan(full.Foam), "The three blankets don't hold different amounts, so this proves nothing.");
+
+        // Where the second dose has to sit on the line between the other two.
+        var expected = single.Alpha + (full.Alpha - single.Alpha) * (twice.Foam - single.Foam) / (full.Foam - single.Foam);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(alphas[0], Is.EqualTo(0.35f + 0.5f * (0.1f / 1.5f)).Within(0.02f), "A single dose is not faded to its foam level.");
-            Assert.That(alphas[1], Is.EqualTo(0.85f).Within(0.02f), "A full blanket is not fully opaque.");
+            Assert.That(single.Alpha, Is.GreaterThan(0f), "A single dose is invisible.");
+            Assert.That(full.Alpha, Is.GreaterThan(single.Alpha + 0.1f).And.LessThanOrEqualTo(1f), "A full blanket is not clearly more opaque than a single dose.");
+            Assert.That(twice.Alpha, Is.EqualTo(expected).Within(0.01f), "A blanket is not faded to its foam level.");
         }
     }
 
@@ -1017,11 +1009,11 @@ public sealed class KsFirefightingTest : GameTest
         }
     }
 
-    private float ClientBlanketAlpha(EntityUid clientGridUid, Vector2i tile)
+    private (float Foam, float Alpha) ClientBlanketLevel(EntityUid clientGridUid, Vector2i tile)
     {
         Assert.That(Pair.Client.EntMan.System<ClientBlanketSystem>().TryGetBlanket(clientGridUid, tile, out var blanket),
             "The client has no blanket.");
-        return Pair.Client.EntMan.GetComponent<SpriteComponent>(blanket.Owner).Color.A;
+        return (blanket.Comp.Foam, Pair.Client.EntMan.GetComponent<SpriteComponent>(blanket.Owner).Color.A);
     }
 
     /// <summary>

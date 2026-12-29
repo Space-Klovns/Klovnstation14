@@ -202,16 +202,29 @@ public sealed class KsThresholdGateTests : GameTest
     }
 
     [Test]
-    public async Task IgnoresAModeThatDoesNotExist()
+    public async Task TakesEveryCriteriaButNoValueThatDoesNotExist()
     {
         var server = Pair.Server;
         var gateUid = await SpawnGate(enabled: true);
-        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetTemperatureMode(gate, KsThresholdGateTemperatureMode.Range));
-        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetTemperatureMode(gate, (KsThresholdGateTemperatureMode)200));
 
         await server.WaitAssertion(() =>
         {
-            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range), "An undefined mode replaced the one the gate had.");
+            var gateSystem = server.System<KsThresholdGateSystem>();
+            var gate = (gateUid, server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid));
+
+            gateSystem.SetTemperatureMode(gate, KsThresholdGateTemperatureMode.Range);
+            gateSystem.SetTemperatureMode(gate, (KsThresholdGateTemperatureMode)200);
+            Assert.That(gate.Item2.TemperatureMode, Is.EqualTo(KsThresholdGateTemperatureMode.Range), "An undefined mode replaced the one the gate had.");
+
+            foreach (var criteria in Enum.GetValues<KsThresholdGateCriteria>())
+            {
+                gateSystem.SetCriteria(gate, criteria);
+                Assert.That(gate.Item2.Criteria, Is.EqualTo(criteria), $"A full gate refused {criteria}.");
+            }
+
+            gateSystem.SetCriteria(gate, KsThresholdGateCriteria.Both);
+            gateSystem.SetCriteria(gate, (KsThresholdGateCriteria)200);
+            Assert.That(gate.Item2.Criteria, Is.EqualTo(KsThresholdGateCriteria.Both), "An undefined criteria replaced the one the gate had.");
         });
     }
 
@@ -476,30 +489,6 @@ public sealed class KsThresholdGateTests : GameTest
     }
 
     [Test]
-    public async Task AFullGateAllowsEveryCriteria()
-    {
-        var server = Pair.Server;
-        var gateUid = await SpawnGateOf(GatePrototype);
-        foreach (var criteria in Enum.GetValues<KsThresholdGateCriteria>())
-        {
-            await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, criteria));
-            await server.WaitAssertion(() =>
-                Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).Criteria, Is.EqualTo(criteria)));
-        }
-    }
-
-    [Test]
-    public async Task AnUndefinedCriteriaIsIgnored()
-    {
-        var server = Pair.Server;
-        var gateUid = await SpawnGateOf(GatePrototype);
-        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, KsThresholdGateCriteria.Both));
-        await Configure(gateUid, (gateSystem, gate) => gateSystem.SetCriteria(gate, (KsThresholdGateCriteria)200));
-        await server.WaitAssertion(() =>
-            Assert.That(server.EntMan.GetComponent<KsThresholdGateComponent>(gateUid).Criteria, Is.EqualTo(KsThresholdGateCriteria.Both), "An undefined criteria replaced the one the gate had."));
-    }
-
-    [Test]
     public async Task PressureThresholdIsClamped()
     {
         var server = Pair.Server;
@@ -521,39 +510,35 @@ public sealed class KsThresholdGateTests : GameTest
     }
 
     /// <summary>
-    ///     Maps still name the gate as it was called, and have to find it under its new name.
+    ///     Maps still name the gate as it was called, and have to find it under its new name. They may also still carry
+    ///         the old gate's component, which is ignored, so loading them neither errors nor needs a stub; its settings
+    ///         are lost.
     /// </summary>
-    [TestCase("KsTemperatureGate", "KsThresholdGate")]
-    [TestCase("KsTemperatureGateAlt1", "KsThresholdGateAlt1")]
-    [TestCase("KsTemperatureGateAlt2", "KsThresholdGateAlt2")]
-    public async Task OldPrototypeIdsMigrate(string oldId, string newId)
+    [Test]
+    public async Task OldMapsLoadTheGateUnderItsNewName()
     {
         var server = Pair.Server;
         await server.WaitAssertion(() =>
         {
             var ev = new Robust.Shared.Map.Events.BeforeEntityReadEvent();
             server.EntMan.EventBus.RaiseEvent(Robust.Shared.GameObjects.EventSource.Local, ev);
-
-            ev.RenamedPrototypes.TryGetValue(oldId, out var renamed);
-            Assert.That(renamed, Is.EqualTo(newId), "A map's old gate isn't renamed.");
-            Assert.That(server.ProtoMan.HasIndex<EntityPrototype>(newId), "The migration points at nothing.");
-            Assert.That(server.ProtoMan.HasIndex<EntityPrototype>(oldId), Is.False, "The old gate still exists beside the new one.");
-        });
-    }
-
-    /// <summary>
-    ///     Saved maps may still carry the old gate's component. It is ignored, so loading them neither errors nor
-    ///         needs a stub; its settings are lost.
-    /// </summary>
-    [Test]
-    public async Task TheOldGateComponentIsIgnored()
-    {
-        var server = Pair.Server;
-        await server.WaitAssertion(() =>
-        {
             var factory = server.EntMan.ComponentFactory;
-            Assert.That(factory.IsIgnored("KsTemperatureGate"), "A saved old gate would fail to load.");
-            Assert.That(factory.TryGetRegistration("KsTemperatureGate", out _), Is.False, "A stub of the old component exists.");
+
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var suffix in new[] { "", "Alt1", "Alt2" })
+                {
+                    var oldId = "KsTemperatureGate" + suffix;
+                    var newId = "KsThresholdGate" + suffix;
+                    ev.RenamedPrototypes.TryGetValue(oldId, out var renamed);
+                    Assert.That(renamed, Is.EqualTo(newId), $"A map's {oldId} isn't renamed.");
+                    Assert.That(server.ProtoMan.HasIndex<EntityPrototype>(newId), $"The migration of {oldId} points at nothing.");
+                    Assert.That(server.ProtoMan.HasIndex<EntityPrototype>(oldId), Is.False, $"{oldId} still exists beside the new gate.");
+                }
+
+                Assert.That(factory.IsIgnored("KsTemperatureGate"), "A saved old gate would fail to load.");
+                Assert.That(factory.TryGetRegistration("KsTemperatureGate", out _), Is.False, "A stub of the old component exists.");
+            }
         });
     }
 

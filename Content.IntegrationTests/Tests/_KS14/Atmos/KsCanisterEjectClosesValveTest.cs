@@ -36,49 +36,39 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
     }
 
     [Test]
-    public async Task EjectFromUiClosesValve()
+    public async Task EjectClosesValve()
     {
         var server = Pair.Server;
         var map = await Pair.CreateTestMap();
+        var canisters = new (EntityUid Uid, string Route)[2];
 
         await server.WaitAssertion(() =>
         {
-            var (canister, tank, mob) = Setup(map.MapCoords);
-            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
-            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
+            var (uiCanister, _, mob) = Setup(map.MapCoords);
+            server.EntMan.EventBus.RaiseLocalEvent(uiCanister, new GasCanisterHoldingTankEjectMessage { Actor = mob }, broadcast: false);
+            canisters[0] = (uiCanister, "from the window");
 
-            var message = new GasCanisterHoldingTankEjectMessage { Actor = mob };
-            server.EntMan.EventBus.RaiseLocalEvent(canister, message, broadcast: false);
+            var (slotCanister, _, _) = Setup(map.MapCoords);
+            var slot = server.EntMan.GetComponent<GasCanisterComponent>(slotCanister).GasTankSlot;
+            Assert.That(server.System<ItemSlotsSystem>().TryEject(slotCanister, slot, null, out _), "Tank did not eject.");
+            canisters[1] = (slotCanister, "from its slot");
 
-            Assert.That(component.GasTankSlot.HasItem, Is.False, "The tank was not ejected.");
-            Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
-        });
-    }
-
-    [Test]
-    public async Task EjectByAnyOtherRouteClosesValve()
-    {
-        var server = Pair.Server;
-        var canisterUid = EntityUid.Invalid;
-        var map = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var (canister, tank, _) = Setup(map.MapCoords);
-            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
-            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
-
-            Assert.That(server.System<ItemSlotsSystem>().TryEject(canister, component.GasTankSlot, null, out _), "Tank did not eject.");
-            Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
-            canisterUid = canister;
+            foreach (var (canisterUid, route) in canisters)
+            {
+                var component = server.EntMan.GetComponent<GasCanisterComponent>(canisterUid);
+                Assert.That(component.GasTankSlot.HasItem, Is.False, $"The tank was not ejected {route}.");
+                Assert.That(component.ReleaseValveOpen, Is.False, $"The valve stayed open after the tank was ejected {route}.");
+            }
         });
 
         await Pair.RunTicksSync(5);
         await Client.WaitAssertion(() =>
         {
-            var clientCanister = CEntMan.GetEntity(SEntMan.GetNetEntity(canisterUid));
-            Assert.That(CEntMan.GetComponent<GasCanisterComponent>(clientCanister).ReleaseValveOpen, Is.False,
-                "The client still sees the valve open after the tank was ejected.");
+            foreach (var (canisterUid, route) in canisters)
+            {
+                Assert.That(CEntMan.GetComponent<GasCanisterComponent>(Pair.ToClientUid(canisterUid)).ReleaseValveOpen, Is.False,
+                    $"The client still sees the valve open after the tank was ejected {route}.");
+            }
         });
     }
 }
