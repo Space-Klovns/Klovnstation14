@@ -327,7 +327,8 @@ public sealed class KsSensorConfigTest : GameTest
         await client.WaitAssertion(() =>
         {
             var clientLocalizationManager = client.ResolveDependency<ILocalizationManager>();
-            var radarControl = new KsRadarControl();
+            var contactText = new KsContactText(client.ResolveDependency<IPrototypeManager>(), clientLocalizationManager,
+                client.ResolveDependency<ContentLocalizationManager>());
 
             var english = clientLocalizationManager.GetString("ks-sensor-intel-size-small");
             using (client.ResolveDependency<ContentLocalizationManager>().BeginCultureScope("ru-RU"))
@@ -337,11 +338,11 @@ public sealed class KsSensorConfigTest : GameTest
                 Assert.Multiple(() =>
                 {
                     Assert.That(readout.Value, Is.Null, "the band's readout gives the exact area away");
-                    Assert.That(radarControl.KsReadoutText(readout), Is.EqualTo(russian), "the readout didn't follow the reader's language");
+                    Assert.That(contactText.Readout(readout), Is.EqualTo(russian), "the readout didn't follow the reader's language");
                     Assert.That(sensorName.Prototype?.Id, Is.EqualTo("KsCfgIntelSensor"),
                         "the sensor's name was sent as text, in the server's language");
-                    Assert.That(radarControl.KsSensorNameText(sensorName), Is.EqualTo("test intel array"));
-                    Assert.That(radarControl.KsSensorNameText(renamedName), Is.EqualTo("Old Faithful"), "a renamed sensor lost its name");
+                    Assert.That(contactText.SensorName(sensorName), Is.EqualTo("test intel array"));
+                    Assert.That(contactText.SensorName(renamedName), Is.EqualTo("Old Faithful"), "a renamed sensor lost its name");
                 });
             }
         });
