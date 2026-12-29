@@ -262,121 +262,135 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         // with nothing to show.
         KsDrawJammedIndicator(handle);
 
-        if (_coordinates == null || _rotation == null)
+        if (_coordinates is not { } coordinates || _rotation is not { } rotation)
+            return;
+
+        if (!EntManager.TryGetComponent(coordinates.EntityId, out TransformComponent? shuttleTransform)
+            || shuttleTransform.MapID == MapId.Nullspace)
         {
             return;
         }
 
-        var xformQuery = EntManager.GetEntityQuery<TransformComponent>();
-        var fixturesQuery = EntManager.GetEntityQuery<FixturesComponent>();
-
-        if (!xformQuery.TryGetComponent(_coordinates.Value.EntityId, out var xform)
-            || xform.MapID == MapId.Nullspace)
-        {
-            return;
-        }
-
-        var mapPos = _transform.ToMapCoordinates(_coordinates.Value);
-        var posMatrix = Matrix3Helpers.CreateTransform(_coordinates.Value.Position, _rotation.Value);
-        var ourEntRot = RotateWithEntity ? _transform.GetWorldRotation(xform) : _rotation.Value;
-        var ourEntMatrix = Matrix3Helpers.CreateTransform(_transform.GetWorldPosition(xform), ourEntRot);
-        var shuttleToWorld = Matrix3x2.Multiply(posMatrix, ourEntMatrix);
+        var centre = _transform.ToMapCoordinates(coordinates).Position;
+        var shuttleRotation = RotateWithEntity ? _transform.GetWorldRotation(shuttleTransform) : rotation;
+        var shuttleMatrix = Matrix3Helpers.CreateTransform(_transform.GetWorldPosition(shuttleTransform), shuttleRotation);
+        var shuttleToWorld = Matrix3x2.Multiply(Matrix3Helpers.CreateTransform(coordinates.Position, rotation), shuttleMatrix);
         Matrix3x2.Invert(shuttleToWorld, out var worldToShuttle);
         var shuttleToView = Matrix3x2.CreateScale(new Vector2(MinimapScale, -MinimapScale)) * Matrix3x2.CreateTranslation(MidPointVector);
         var frame = new KsScopeFrame(PixelSize, UIScale, worldToShuttle * shuttleToView, _timing.CurTime, _cfg.GetCVar(KsCCVars.HudReducedMotion), KsHud);
 
-        var ourGridId = xform.GridUid;
-        if (EntManager.TryGetComponent<MapGridComponent>(ourGridId, out var ourGrid))
-        {
-            var ourGridToWorld = _transform.GetWorldMatrix(ourGridId.Value);
-            var ourGridToShuttle = Matrix3x2.Multiply(ourGridToWorld, worldToShuttle);
-            var ourGridToView = ourGridToShuttle * shuttleToView;
-            var color = _shuttles.GetIFFColor(ourGridId.Value, self: true);
-
-            KsDrawInterests(handle, ourGridToView, (ourGridId.Value, ourGrid));
-
-            // Coverage fans, under the hull and contacts.
-            KsDrawSensorRegions(handle, frame, ourGridToView, EntManager.GetNetEntity(ourGridId.Value));
-
-            if (fixturesQuery.HasComponent(ourGridId.Value))
-            {
-                DrawGrid(handle, ourGridToView, (ourGridId.Value, ourGrid), color);
-                DrawDocks(handle, ourGridId.Value, ourGridToView);
-            }
-        }
-
-        const float radarVertRadius = 2f;
-        var radarPosVerts = new Vector2[]
-        {
-            ScalePosition(new Vector2(0f, -radarVertRadius)),
-            ScalePosition(new Vector2(radarVertRadius / 2f, 0f)),
-            ScalePosition(new Vector2(0f, radarVertRadius)),
-            ScalePosition(new Vector2(radarVertRadius / -2f, 0f)),
-        };
-
-        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, radarPosVerts, KsHud.SelfPosition);
-
-        var rot = ourEntRot + _rotation.Value;
-        var viewBounds = new Box2Rotated(new Box2(-WorldRange, -WorldRange, WorldRange, WorldRange).Translated(mapPos.Position), rot, mapPos.Position);
-        var viewAABB = viewBounds.CalcBoundingBox();
-
-        _grids.Clear();
-        _mapSystem.FindGridsIntersecting(xform.MapID, new Box2(mapPos.Position - MaxRadarRangeVector, mapPos.Position + MaxRadarRangeVector), ref _grids, approx: true, includeMap: false);
-
-        _ksRealDrawn.Clear();
-
-        // Full fog of war: a foreign grid renders as a real hull only when the console's
-        // grid has a live sensor track on it; everything else is the contact layer's job.
-        // Replaces the vanilla CanDraw/IFF loop, so IFF hiding no longer gates rendering.
-        // A console with an open picture has no contacts to go by, and draws as upstream's does.
-        foreach (var grid in _grids)
-        {
-            var gUid = grid.Owner;
-            if (gUid == ourGridId || !fixturesQuery.HasComponent(gUid))
-                continue;
-
-            var ksGridNet = EntManager.GetNetEntity(gUid);
-            EntManager.TryGetComponent<IFFComponent>(gUid, out var iff);
-            var gridBody = EntManager.GetComponent<PhysicsComponent>(gUid);
-
-            if (!KsIsForeignGridShown(KsOpenPicture, _shuttles.CanDraw(gUid, gridBody, iff), _ksLiveContacts.Contains(ksGridNet)))
-                continue;
-
-            _ksRealDrawn.Add(ksGridNet);
-
-            var curGridToWorld = _transform.GetWorldMatrix(gUid);
-            var curGridToView = curGridToWorld * worldToShuttle * shuttleToView;
-            var labelColor = _shuttles.GetIFFColor(grid, self: false, iff);
-
-            if (KsOpenPicture)
-                KsDrawIffLabel(handle, grid, gridBody, iff, curGridToView, xform, labelColor);
-
-            var gridAABB = curGridToWorld.TransformBox(grid.Comp.LocalAABB);
-
-            if (!gridAABB.Intersects(viewAABB))
-                continue;
-
-            DrawGrid(handle, curGridToView, grid, labelColor);
-            DrawDocks(handle, gUid, curGridToView);
-        }
-
-        // An extra marker when the controlling console sits on a different grid to the
-        // shuttle, so the player can place themselves relative to it.
-        if (_consoleEntity != null && xformQuery.TryGetComponent(_consoleEntity, out var consoleXform))
-        {
-            if (consoleXform.ParentUid != _coordinates.Value.EntityId)
-            {
-                var consolePositionWorld = _transform.GetWorldPosition((EntityUid)_consoleEntity);
-                var p = Vector2.Transform(consolePositionWorld, worldToShuttle * shuttleToView);
-                handle.DrawCircle(p, 5, Color.ToSrgb(KsHud.OffGrid), true);
-            }
-        }
+        KsDrawOwnGrid(handle, frame, shuttleTransform.GridUid, worldToShuttle, shuttleToView);
+        KsDrawSelfMarker(handle);
+        KsDrawForeignGrids(handle, shuttleTransform, centre, shuttleRotation + rotation, worldToShuttle, shuttleToView);
+        KsDrawConsoleMarker(handle, frame, coordinates.EntityId);
 
         // Contact layer and hover tooltip on top of everything. Ranges are read from the radar's own centre.
-        _ksContactText.RangeOrigin = mapPos.Position;
+        _ksContactText.RangeOrigin = centre;
         _ksRadarContacts.Draw(handle, frame, _ksContacts, _ksRealDrawn);
         _ksLifeSignDots.Draw(handle, frame, _ksLifeSigns, _ksContacts);
         _ksContactTooltip.Draw(handle, frame, _ksRadarContacts.Hits);
+    }
+
+    /// <summary>The console's own grid: its radar interests and coverage fans, then the hull and its docks.</summary>
+    private void KsDrawOwnGrid(DrawingHandleScreen handle, in KsScopeFrame frame, EntityUid? gridUid, Matrix3x2 worldToShuttle, Matrix3x2 shuttleToView)
+    {
+        if (gridUid is not { } uid || !EntManager.TryGetComponent<MapGridComponent>(uid, out var gridComponent))
+            return;
+
+        var gridToView = _transform.GetWorldMatrix(uid) * worldToShuttle * shuttleToView;
+
+        KsDrawInterests(handle, gridToView, (uid, gridComponent));
+
+        // Coverage fans, under the hull and contacts.
+        KsDrawSensorRegions(handle, frame, gridToView, EntManager.GetNetEntity(uid));
+
+        if (!EntManager.HasComponent<FixturesComponent>(uid))
+            return;
+
+        DrawGrid(handle, gridToView, (uid, gridComponent), _shuttles.GetIFFColor(uid, self: true));
+        DrawDocks(handle, uid, gridToView);
+    }
+
+    /// <summary>The diamond at the radar's own centre.</summary>
+    private void KsDrawSelfMarker(DrawingHandleScreen handle)
+    {
+        const float radius = 2f;
+        var verts = new Vector2[]
+        {
+            ScalePosition(new Vector2(0f, -radius)),
+            ScalePosition(new Vector2(radius / 2f, 0f)),
+            ScalePosition(new Vector2(0f, radius)),
+            ScalePosition(new Vector2(radius / -2f, 0f)),
+        };
+
+        handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, verts, KsHud.SelfPosition);
+    }
+
+    /// <summary>
+    ///     Full fog of war: a foreign grid renders as a real hull only when the console's
+    ///         grid has a live sensor track on it; everything else is the contact layer's job.
+    ///         Replaces the vanilla CanDraw/IFF loop, so IFF hiding no longer gates rendering.
+    ///         A console with an open picture has no contacts to go by, and draws as upstream's does.
+    /// </summary>
+    private void KsDrawForeignGrids(
+        DrawingHandleScreen handle,
+        TransformComponent shuttleTransform,
+        Vector2 centre,
+        Angle viewRotation,
+        Matrix3x2 worldToShuttle,
+        Matrix3x2 shuttleToView)
+    {
+        var viewBounds = new Box2Rotated(new Box2(-WorldRange, -WorldRange, WorldRange, WorldRange).Translated(centre), viewRotation, centre);
+        var viewAABB = viewBounds.CalcBoundingBox();
+
+        _grids.Clear();
+        _mapSystem.FindGridsIntersecting(shuttleTransform.MapID, new Box2(centre - MaxRadarRangeVector, centre + MaxRadarRangeVector), ref _grids, approx: true, includeMap: false);
+
+        _ksRealDrawn.Clear();
+
+        foreach (var grid in _grids)
+        {
+            if (grid.Owner == shuttleTransform.GridUid || !EntManager.HasComponent<FixturesComponent>(grid.Owner))
+                continue;
+
+            var gridNetEntity = EntManager.GetNetEntity(grid.Owner);
+            EntManager.TryGetComponent<IFFComponent>(grid.Owner, out var iff);
+            var gridBody = EntManager.GetComponent<PhysicsComponent>(grid.Owner);
+
+            if (!KsIsForeignGridShown(KsOpenPicture, _shuttles.CanDraw(grid.Owner, gridBody, iff), _ksLiveContacts.Contains(gridNetEntity)))
+                continue;
+
+            _ksRealDrawn.Add(gridNetEntity);
+
+            var gridToWorld = _transform.GetWorldMatrix(grid.Owner);
+            var gridToView = gridToWorld * worldToShuttle * shuttleToView;
+            var color = _shuttles.GetIFFColor(grid, self: false, iff);
+
+            if (KsOpenPicture)
+                KsDrawIffLabel(handle, grid, gridBody, iff, gridToView, shuttleTransform, color);
+
+            if (!gridToWorld.TransformBox(grid.Comp.LocalAABB).Intersects(viewAABB))
+                continue;
+
+            DrawGrid(handle, gridToView, grid, color);
+            DrawDocks(handle, grid.Owner, gridToView);
+        }
+    }
+
+    /// <summary>
+    ///     An extra marker when the controlling console sits on a different grid to the
+    ///         shuttle, so the player can place themselves relative to it.
+    /// </summary>
+    private void KsDrawConsoleMarker(DrawingHandleScreen handle, in KsScopeFrame frame, EntityUid shuttleUid)
+    {
+        if (_consoleEntity is not { } consoleUid
+            || !EntManager.TryGetComponent(consoleUid, out TransformComponent? consoleTransform)
+            || consoleTransform.ParentUid == shuttleUid)
+        {
+            return;
+        }
+
+        handle.DrawCircle(frame.ToView(_transform.GetWorldPosition(consoleUid)), 5, Color.ToSrgb(KsHud.OffGrid), true);
     }
 
     /// <summary>
