@@ -49,6 +49,57 @@ public readonly record struct KsScopeFrame(
     }
 
     /// <summary>
+    ///     Where the ray from <paramref name="origin"/> along <paramref name="delta"/>
+    ///         LAST intersects the view box (the exit point), by the standard
+    ///         slab test. False when the ray misses the view box entirely.
+    /// </summary>
+    public bool TryGetRayExit(Vector2 origin, Vector2 delta, out Vector2 exit)
+    {
+        exit = default;
+
+        var tMin = 0f;
+        var tMax = 1f;
+
+        for (var axis = 0; axis < 2; axis++)
+        {
+            var o = axis == 0 ? origin.X : origin.Y;
+            var d = axis == 0 ? delta.X : delta.Y;
+            var s = axis == 0 ? PixelSize.X : PixelSize.Y;
+
+            if (MathF.Abs(d) < 1e-6f)
+            {
+                if (o < 0f || o > s)
+                    return false;
+
+                continue;
+            }
+
+            var t1 = -o / d;
+            var t2 = (s - o) / d;
+            tMin = MathF.Max(tMin, MathF.Min(t1, t2));
+            tMax = MathF.Min(tMax, MathF.Max(t1, t2));
+        }
+
+        if (tMax < tMin)
+            return false;
+
+        exit = origin + delta * tMax;
+        return true;
+    }
+
+    /// <summary>
+    ///     Unit direction, in view space, of a world-space angle taken at a world origin.
+    ///         Transforming a one-unit probe through the view matrix picks up the
+    ///         display's own rotation (ship-heading-up) for free.
+    /// </summary>
+    public Vector2 ViewDirection(Vector2 worldOrigin, float worldAngle)
+    {
+        var probe = ToView(worldOrigin + new Vector2(MathF.Cos(worldAngle), MathF.Sin(worldAngle)));
+        var direction = probe - ToView(worldOrigin);
+        return direction.LengthSquared() > 0f ? Vector2.Normalize(direction) : Vector2.UnitY;
+    }
+
+    /// <summary>
     ///     The corners of a contact's last-known bounding rectangle, in view, with its centre of mass at
     ///         <paramref name="estimatedPosition"/>. The estimate tracks the centre of mass, so corners are taken
     ///         relative to <see cref="KsSensorContactState.LocalCenter"/>, not the rectangle's centre.

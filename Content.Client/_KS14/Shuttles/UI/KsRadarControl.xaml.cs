@@ -99,10 +99,10 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private bool _ksJammed;
     private readonly HashSet<NetEntity> _ksLiveContacts = new();
     private readonly HashSet<NetEntity> _ksRealDrawn = new();
-    private readonly List<(Vector2 ScreenPos, KsSensorContactState Contact)> _ksContactHits = new();
 
     private readonly KsContactText _ksContactText;
     private readonly KsContactLabels _ksContactLabels;
+    private readonly KsRadarContacts _ksRadarContacts;
     private readonly KsContactTooltip _ksContactTooltip;
     private readonly string _ksJammedText = Loc.GetString("ks-sensor-jammed");
 
@@ -110,9 +110,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private Vector2[] _ksRegionVerts = Array.Empty<Vector2>();
 
     private readonly KsLifeSignDots _ksLifeSignDots = new();
-
-    /// <summary>Liveness edge detector driving the contact ping and the ghost fade.</summary>
-    private readonly KsContactTransitions _ksTransitions = new();
 
     /// <summary>
     ///     Themes the instrument face only (background, range rings, ring labels).
@@ -143,6 +140,8 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksFont = IoCManager.Resolve<IResourceCache>()
             .GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody + 2);
         _ksContactLabels = new KsContactLabels(_ksFont, _ksContactText, _protoManager);
+        _ksRadarContacts = new KsRadarContacts(EntManager, _transform, _ksContactLabels,
+            (handle, gridToView, grid, color) => DrawGrid(handle, gridToView, grid, color));
         _ksContactTooltip = new KsContactTooltip(_ksFont, _ksContactText);
     }
 
@@ -237,7 +236,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksSensorRegions = state.KsSensorNav?.Regions;
         _ksLifeSigns = state.KsSensorNav?.LifeSigns;
         _ksJammed = state.KsSensorNav?.Jammed ?? false;
-        _ksTransitions.Update(_ksContacts, _timing.CurTime);
+        _ksRadarContacts.Update(_ksContacts, _timing.CurTime);
         _ksContactText.Update(_ksContacts);
         _ksLiveContacts.Clear();
         if (_ksContacts != null)
@@ -375,9 +374,9 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         // Contact layer and hover tooltip on top of everything. Ranges are read from the radar's own centre.
         _ksContactText.RangeOrigin = mapPos.Position;
-        KsDrawContacts(handle, frame);
+        _ksRadarContacts.Draw(handle, frame, _ksContacts, _ksRealDrawn);
         _ksLifeSignDots.Draw(handle, frame, _ksLifeSigns, _ksContacts);
-        _ksContactTooltip.Draw(handle, frame, _ksContactHits);
+        _ksContactTooltip.Draw(handle, frame, _ksRadarContacts.Hits);
     }
 
     /// <summary>
@@ -447,326 +446,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     {
         base.MouseExited();
         _ksContactTooltip.MousePosition = null;
-    }
-
-    /// <summary>
-    ///     Draws the sensor contact layer: blips or silhouette outlines with their intel
-    ///         readout, and registers hover hit points for the tooltip.
-    /// </summary>
-    private void KsDrawContacts(DrawingHandleScreen handle, in KsScopeFrame frame)
-    {
-        var worldToView = frame.WorldToView;
-        _ksContactHits.Clear();
-
-        if (_ksContacts == null)
-            return;
-
-        var curTime = frame.CurTime;
-        var reduced = frame.ReducedMotion;
-
-        foreach (var contact in _ksContacts)
-        {
-            var isAlly = contact.IsAlly();
-
-            // Colour by the sensor tier that found it, an ally self-report overriding
-            // to the friendly colour.
-            var baseColor = isAlly ? KsHud.Ally : KsHud.GetContactColor(contact.Type);
-            var color = KsContactDisplayColor(contact, baseColor, curTime, reduced);
-
-            // A bearing-quality contact has no position at all (the state's position
-            // block is zeroed server-side): it renders purely as its single wedge.
-            if (contact.Quality == KsPositionQuality.Bearing)
-            {
-                KsDrawBearingContact(handle, frame, contact, color, curTime, reduced);
-                continue;
-            }
-
-            // Dead-reckoned between pushes: every drawn element of this contact (blip,
-            // outline, markers, anchors) uses the same estimate so nothing shears apart.
-            var estPos = contact.EstimatedPosition(curTime);
-
-            // Real hull already drawn this frame: use the live client-side centre of
-            // mass (fresher than the 0.5s snapshot) for its marker, hit point and
-            // edge test.
-            if (_ksRealDrawn.Contains(contact.Grid))
-            {
-                if (!EntManager.TryGetEntity(contact.Grid, out var gridUid) ||
-                    !EntManager.TryGetComponent(gridUid.Value, out PhysicsComponent? gridPhysics))
-                    continue;
-
-                var centre = Vector2.Transform(Vector2.Transform(gridPhysics.LocalCenter, _transform.GetWorldMatrix(gridUid.Value)), worldToView);
-
-                // Off the view box: pin a compact rim marker (name + coords).
-                if (frame.ClampToRim(centre, out var rimCentre))
-                {
-                    handle.DrawCircle(rimCentre, 3f, color, true);
-                    _ksContactLabels.DrawRimLabel(handle, frame, contact, rimCentre, color);
-                    KsDrawContactPing(handle, rimCentre, contact.Grid, baseColor, curTime, reduced);
-                    _ksContactHits.Add((rimCentre, contact));
-                    continue;
-                }
-
-                KsDrawContactPing(handle, centre, contact.Grid, baseColor, curTime, reduced);
-                _ksContactHits.Add((centre, contact));
-
-                // Fog of war removed the stock IFF label, so the readout carries the
-                // name and coordinates for live hulls too.
-                _ksContactLabels.DrawReadout(handle, frame, contact, estPos, color, besideHull: true);
-
-                continue;
-            }
-
-            var pos = Vector2.Transform(estPos, worldToView);
-
-            // Off the view box: same compact rim marker. Nothing is culled; a contact
-            // that leaves the box is pinned to the edge, not hidden.
-            if (frame.ClampToRim(pos, out var rimPos))
-            {
-                handle.DrawCircle(rimPos, 3f, color, true);
-                _ksContactLabels.DrawRimLabel(handle, frame, contact, rimPos, color);
-                KsDrawContactPing(handle, rimPos, contact.Grid, baseColor, curTime, reduced);
-                _ksContactHits.Add((rimPos, contact));
-                continue;
-            }
-
-            // The body. A silhouette is drawn only when the sensor is authorized to
-            // reveal it (RenderMode.Outline): the real hull frozen at the last-seen
-            // pose when the grid is loaded, otherwise the last-known bounding rectangle
-            // from the replicated state. A withheld silhouette (RenderMode.Blip, e.g.
-            // RevealSilhouette off) is only ever an anonymous dot, never the real hull,
-            // even if the grid is loaded.
-            if (contact.RenderMode == KsContactRenderMode.Outline)
-            {
-                if (KsTryGetLoadedGrid(contact.Grid, out var bodyUid, out var bodyGrid))
-                {
-                    DrawGrid(handle, KsFrozenGridToView(contact, estPos, worldToView), (bodyUid, bodyGrid), color);
-                }
-                else
-                {
-                    // Fallback beyond PVS. The estimate tracks the centre of mass, so
-                    // corners are taken relative to LocalCenter, not the AABB centre.
-                    var b = contact.LocalBounds;
-                    var c = contact.LocalCenter;
-                    var verts = new[]
-                    {
-                        Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Left, b.Bottom) - c), worldToView),
-                        Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Right, b.Bottom) - c), worldToView),
-                        Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Right, b.Top) - c), worldToView),
-                        Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Left, b.Top) - c), worldToView),
-                        Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(b.Left, b.Bottom) - c), worldToView),
-                    };
-
-                    handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, verts, color);
-                }
-
-                handle.DrawCircle(pos, 2f, color, true);
-            }
-            else
-            {
-                handle.DrawCircle(pos, 4f, color, true);
-            }
-
-            if (contact.Live && !contact.Static)
-            {
-                var headingEnd = Vector2.Transform(estPos + contact.Rotation.RotateVec(new Vector2(0f, -4f)), worldToView);
-                handle.DrawLine(pos, headingEnd, color);
-
-                if (contact.LinearVelocity.LengthSquared() > 0.01f)
-                {
-                    var velEnd = Vector2.Transform(estPos + contact.LinearVelocity * 3f, worldToView);
-                    handle.DrawLine(pos, velEnd, color.WithAlpha(0.5f));
-                }
-            }
-
-            _ksContactLabels.DrawReadout(handle, frame, contact, estPos, color, besideHull: false);
-
-            KsDrawContactPing(handle, pos, contact.Grid, baseColor, curTime, reduced);
-            _ksContactHits.Add((pos, contact));
-        }
-    }
-
-    /// <summary>
-    ///     The contact's colour this frame: the tier colour riding the phosphor afterglow
-    ///         while live, or the memory-ghost tone, reached through a short fade when the
-    ///         client saw the track go stale rather than an instant snap.
-    /// </summary>
-    private Color KsContactDisplayColor(KsSensorContactState contact, Color baseColor, TimeSpan curTime, bool reduced)
-    {
-        if (contact.Live)
-        {
-            var glow = KsHud.Afterglow.Eval(Math.Max(0d, (curTime - contact.LastSeen).TotalSeconds), reduced);
-            return new Color(
-                Math.Clamp(baseColor.R * glow, 0f, 1f),
-                Math.Clamp(baseColor.G * glow, 0f, 1f),
-                Math.Clamp(baseColor.B * glow, 0f, 1f),
-                baseColor.A);
-        }
-
-        var dimmed = KsHud.Dim(baseColor);
-        if (_ksTransitions.BecameGhost(contact.Grid) is not { } ghostAt || reduced || KsHud.GhostFade <= TimeSpan.Zero)
-            return dimmed;
-
-        var fade = (float) Math.Clamp((curTime - ghostAt) / KsHud.GhostFade, 0d, 1d);
-        return Color.InterpolateBetween(baseColor, dimmed, fade);
-    }
-
-    /// <summary>
-    ///     One frame of the expanding ring around a contact that just appeared or came
-    ///         back live, timed by the client-side transition tracker.
-    /// </summary>
-    private void KsDrawContactPing(DrawingHandleScreen handle, Vector2 pos, NetEntity grid, Color colour, TimeSpan curTime, bool reduced)
-    {
-        if (reduced || KsHud.PingDuration <= TimeSpan.Zero || _ksTransitions.BecameLive(grid) is not { } start)
-            return;
-
-        var progress = (float) ((curTime - start) / KsHud.PingDuration);
-        KsInstrumentDraw.DrawPing(handle, pos, progress, colour, UIScale, KsHud.PingAlpha);
-    }
-
-    /// <summary>
-    ///     Resolves a contact's grid to a loaded client-side entity with tile data.
-    ///         Beyond PVS there is no such entity, so callers fall back to the
-    ///         last-known bounds.
-    /// </summary>
-    private bool KsTryGetLoadedGrid(NetEntity net, out EntityUid uid, out MapGridComponent grid)
-    {
-        uid = default;
-        grid = default!;
-
-        if (!EntManager.TryGetEntity(net, out var resolved) ||
-            !EntManager.TryGetComponent(resolved.Value, out MapGridComponent? gridComp))
-            return false;
-
-        uid = resolved.Value;
-        grid = gridComp;
-        return true;
-    }
-
-    /// <summary>
-    ///     Places a target grid's local frame at the contact's estimated pose (centre of
-    ///         mass at <paramref name="estPos"/>, the dead-reckoned fix) and then into
-    ///         view, so its real tiles draw where the track puts it, not where the
-    ///         still-moving grid now is.
-    /// </summary>
-    private static Matrix3x2 KsFrozenGridToView(KsSensorContactState contact, Vector2 estPos, Matrix3x2 worldToView)
-    {
-        var gridToWorld = Matrix3x2.CreateTranslation(-contact.LocalCenter) * Matrix3Helpers.CreateTransform(estPos, contact.Rotation);
-        return gridToWorld * worldToView;
-    }
-
-    /// <summary>
-    ///     Draws a Bearing-quality contact: a wedge from the measuring grid along the
-    ///         measured direction, its half-width the sensor's accuracy, plus a rim
-    ///         marker and label where the centreline leaves the view. Range is unknown,
-    ///         so nothing is drawn AT the target and the label shows a bearing instead
-    ///         of coordinates. A strobe-less contact (a bearing relayed by an ally this
-    ///         grid cannot place) draws nothing. Only a live track earns the wedge;
-    ///         a memory strobe keeps just the rim marker and label.
-    /// </summary>
-    private void KsDrawBearingContact(DrawingHandleScreen handle, in KsScopeFrame frame, KsSensorContactState contact, Color color, TimeSpan curTime, bool reduced)
-    {
-        var worldToView = frame.WorldToView;
-        if (contact.Bearing is not { } strobe)
-            return;
-
-        var apex = Vector2.Transform(strobe.Origin, worldToView);
-
-        var bearing = (float) strobe.Bearing.Theta;
-
-        // Far enough that every ray crosses the rim from anywhere in the view; the
-        // control clips its own drawing, so overshoot costs nothing.
-        var reachPx = PixelSize.X + PixelSize.Y;
-
-        var centreEnd = apex + KsViewDirection(strobe.Origin, bearing, worldToView, apex) * reachPx;
-
-        // The filled wedge is an emission claim, so once the track goes stale it
-        // fades out with the ghost transition instead of squatting on the scope
-        // forever; the rim marker and label below stay as the remembered bearing.
-        var wedgeAlpha = 1f;
-        if (!contact.Live)
-        {
-            wedgeAlpha = _ksTransitions.BecameGhost(contact.Grid) is { } ghostAt && !reduced && KsHud.GhostFade > TimeSpan.Zero
-                ? 1f - (float) Math.Clamp((curTime - ghostAt) / KsHud.GhostFade, 0d, 1d)
-                : 0f;
-        }
-
-        if (wedgeAlpha > 0f)
-        {
-            var half = MathHelper.DegreesToRadians(MathF.Max(0.5f, strobe.AccuracyDeg));
-            var leftEnd = apex + KsViewDirection(strobe.Origin, bearing - half, worldToView, apex) * reachPx;
-            var rightEnd = apex + KsViewDirection(strobe.Origin, bearing + half, worldToView, apex) * reachPx;
-
-            // Translucent fill and dim edges echo the sensor-cone style so the wedge
-            // reads as "somewhere in this direction"; the centreline is the actual track.
-            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, new[] { apex, leftEnd, rightEnd }, color.WithAlpha(KsHud.ConeFillAlpha * wedgeAlpha));
-            handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, new[] { leftEnd, apex, rightEnd }, color.WithAlpha(KsHud.ConeLineAlpha * wedgeAlpha));
-            handle.DrawLine(apex, centreEnd, color.WithAlpha(color.A * wedgeAlpha));
-        }
-
-        // Marked where the centreline actually leaves the view box: a relayed apex can
-        // sit off-screen with only part of the ray crossing, where a naive centre-clamp
-        // would float the marker mid-view. Doubles as the hover spot.
-        if (!KsRayViewExit(apex, centreEnd - apex, out var rimPos))
-            return;
-
-        handle.DrawCircle(rimPos, 3f, color, true);
-
-        _ksContactLabels.DrawBearingRimLabel(handle, frame, contact, strobe, rimPos, color);
-
-        KsDrawContactPing(handle, rimPos, contact.Grid, color, curTime, reduced);
-        _ksContactHits.Add((rimPos, contact));
-    }
-
-    /// <summary>
-    ///     Where the ray from <paramref name="origin"/> along <paramref name="delta"/>
-    ///         LAST intersects the control rectangle (the exit point), by the standard
-    ///         slab test. False when the ray misses the view box entirely.
-    /// </summary>
-    private bool KsRayViewExit(Vector2 origin, Vector2 delta, out Vector2 exit)
-    {
-        exit = default;
-        var size = (Vector2) PixelSize;
-
-        var tMin = 0f;
-        var tMax = 1f;
-
-        for (var axis = 0; axis < 2; axis++)
-        {
-            var o = axis == 0 ? origin.X : origin.Y;
-            var d = axis == 0 ? delta.X : delta.Y;
-            var s = axis == 0 ? size.X : size.Y;
-
-            if (MathF.Abs(d) < 1e-6f)
-            {
-                if (o < 0f || o > s)
-                    return false;
-
-                continue;
-            }
-
-            var t1 = -o / d;
-            var t2 = (s - o) / d;
-            tMin = MathF.Max(tMin, MathF.Min(t1, t2));
-            tMax = MathF.Min(tMax, MathF.Max(t1, t2));
-        }
-
-        if (tMax < tMin)
-            return false;
-
-        exit = origin + delta * tMax;
-        return true;
-    }
-
-    /// <summary>
-    ///     Unit direction, in view space, of a world-space angle taken at a world origin.
-    ///         Transforming a one-unit probe through the view matrix picks up the
-    ///         display's own rotation (ship-heading-up) for free.
-    /// </summary>
-    private static Vector2 KsViewDirection(Vector2 worldOrigin, float worldAngle, Matrix3x2 worldToView, Vector2 apexView)
-    {
-        var probe = Vector2.Transform(worldOrigin + new Vector2(MathF.Cos(worldAngle), MathF.Sin(worldAngle)), worldToView);
-        var dir = probe - apexView;
-        return dir.LengthSquared() > 0f ? Vector2.Normalize(dir) : Vector2.UnitY;
     }
 
     /// <summary>
