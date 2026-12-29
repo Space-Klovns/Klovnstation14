@@ -90,7 +90,7 @@ public sealed class KsTeslaGateSoundTest : GameTest
         Assert.That(gateComponent.CurrentlyShocking, Is.False, "precondition: an unpowered gate does not shock");
 
         await Server.WaitPost(() => SEntMan.System<SharedPowerReceiverSystem>().SetNeedsPower(gate, false));
-        var sounds = await Record(Ticks(gateComponent.PulseInterval * 2));
+        var sounds = await Record(Ticks(gateComponent.PulseInterval * 1.5));
 
         Assert.That(sounds, Has.Some.Contain("lightningshock"), "the first zap after power came on made no sound");
 
@@ -99,7 +99,7 @@ public sealed class KsTeslaGateSoundTest : GameTest
         await WaitOutTheZaps();
 
         await Server.WaitPost(() => SEntMan.System<SharedTeslaGateSystem>().Enable((gate, gateComponent)));
-        sounds = await Record(Ticks(gateComponent.PulseInterval * 2));
+        sounds = await Record(Ticks(gateComponent.PulseInterval * 1.5));
 
         Assert.That(sounds, Has.Some.Contain("lightningshock"), "the first zap after the gate was switched on made no sound");
     }

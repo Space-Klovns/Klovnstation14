@@ -152,8 +152,9 @@ public sealed class KsTtsSpeechTests : GameTest
                 "a line with nothing to voice sends nothing and leaves the speaker free to talk");
             Assert.That(_endpoint.RequestsFor("second line, too soon"), Is.Empty,
                 "a line a few ticks after the last one is inside the cooldown");
-            Assert.That(_endpoint.RequestsFor(longLine[..50]), Has.Count.EqualTo(1),
-                "once the cooldown has passed, lines are voiced again, a long one cut to its first 50 characters");
+            var longRequests = _endpoint.Requests.Where(request => request.Text.StartsWith("word0ten")).Select(request => request.Text).ToList();
+            Assert.That(longRequests, Has.Count.EqualTo(1), "once the cooldown has passed, lines are voiced again");
+            Assert.That(longRequests, Has.All.EqualTo(longLine[..50]), "a long line is cut to its first 50 characters");
         });
     }
 

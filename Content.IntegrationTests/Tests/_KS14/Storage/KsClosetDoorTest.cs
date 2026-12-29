@@ -79,9 +79,33 @@ public sealed class KsClosetDoorTest : InteractionTest
         }
     }
 
-    private Task WaitOutSwing()
+    private async Task WaitOutSwing()
     {
-        return RunUntil(() => !CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset), "the swing finished");
+        await RunUntil(SwingOver(), "the swing finished");
+        // What the end of the swing left behind has to stay.
+        await RunTicks(3);
+    }
+
+    /// <summary>
+    ///     A condition for <see cref="RunUntil"/>: whether the closet's swing is over. Fails if it ends before its duration
+    ///         or goes on for a whole tick after it.
+    /// </summary>
+    private Func<bool> SwingOver()
+    {
+        var overdue = false;
+        return () =>
+        {
+            var due = Client.Timing.RealTime >= ClientDoor.AnimationStart + ClientDoor.Duration;
+            if (!CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset))
+            {
+                Assert.That(due, Is.True, "the swing ended before its duration was up");
+                return true;
+            }
+
+            Assert.That(overdue, Is.False, "the swing went on after its duration was up");
+            overdue = due;
+            return false;
+        };
     }
 
     /// <summary>
@@ -175,6 +199,7 @@ public sealed class KsClosetDoorTest : InteractionTest
 
         await SetOpen(false, ticks: 0);
         var sawSwing = false;
+        var swingOver = SwingOver();
         await RunUntil(() =>
         {
             // The close hasn't reached the client yet.
@@ -187,13 +212,16 @@ public sealed class KsClosetDoorTest : InteractionTest
                 "at some point in the swing shut, neither the overlay's door nor the sprite's was drawn");
             Assert.That(animating || LayerVisible(LockVisualLayers.Lock), Is.True,
                 "at some point in the swing shut, the lock was on neither the door nor the sprite");
-            return !animating;
+            return swingOver();
         }, "the door finished swinging shut");
+        await RunTicks(3);
 
         await Client.WaitAssertion(() =>
         {
             Assert.That(sawSwing, Is.True, "the door never swung shut");
             Assert.That(ClientDoor.HiddenLayers, Is.Empty);
+            Assert.That(DoorLayerVisible(), Is.True, "the shut door went away again after the swing");
+            Assert.That(LayerVisible(LockVisualLayers.Lock), Is.True, "the lock went away again after the swing");
         });
     }
 

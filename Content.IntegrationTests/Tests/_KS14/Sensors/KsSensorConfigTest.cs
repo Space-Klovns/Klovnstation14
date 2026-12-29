@@ -30,6 +30,8 @@ namespace Content.IntegrationTests.Tests._KS14.Sensors;
 /// </summary>
 public sealed class KsSensorConfigTest : GameTest
 {
+    private static readonly ProtoId<KsSensorIntelPrototype> LiveSize = "KsIntelSize";
+
     [TestPrototypes]
     private const string Prototypes = @"
 - type: entity
@@ -253,6 +255,7 @@ public sealed class KsSensorConfigTest : GameTest
             Assert.That(massive, Is.Not.Null, "the evaluator returned no banded readout for the massive grid");
 
             var smallReadouts = small!;
+            var liveSize = server.ResolveDependency<IPrototypeManager>().Index(LiveSize);
 
             Assert.Multiple(() =>
             {
@@ -266,6 +269,21 @@ public sealed class KsSensorConfigTest : GameTest
                     "a 20x20 grid (area 400) sits on the second bound, so it should classify into the large band");
                 Assert.That(massive!["KsCfgIntelBandedArea"].Format(locMan), Is.EqualTo(locMan.GetString("ks-sensor-intel-size-massive")),
                     "a 40x40 grid (area 1600) sits on the last bound, so it should reach the catch-all band");
+
+                // The live SIZE readout, whatever its bounds are tuned to: a static grid
+                // has no mass, so banding by anything but the area would call all of these small.
+                foreach (var (gridUid, physicsComponent, gridComponent, area) in new[]
+                         {
+                             (gridSmall.Owner, smallPhysics, smallGrid, 64f),
+                             (gridMedium.Owner, mediumPhysics, mediumGrid, 100f),
+                             (gridLarge.Owner, largePhysics, largeGrid, 400f),
+                             (gridMassive.Owner, massivePhysics, massiveGrid, 1600f),
+                         })
+                {
+                    var band = liveSize.Thresholds.First(threshold => area < threshold.Below);
+                    var live = intelSystem.Evaluate(new List<ProtoId<KsSensorIntelPrototype>> { LiveSize }, gridUid, physicsComponent, gridComponent);
+                    Assert.That(live![LiveSize].Format(locMan), Is.EqualTo(locMan.GetString(band.Label)), $"the live size readout of a grid of area {area}");
+                }
 
                 // { $value } is replaced by the rounded metric; the mass check keeps
                 // a broken zero-mass from passing.

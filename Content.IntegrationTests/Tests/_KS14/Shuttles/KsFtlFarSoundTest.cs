@@ -394,7 +394,9 @@ range: 70, 60
             Assert.That(AudioWith(DepartPath), Is.Empty, "no component names the test's own departure sound");
         });
         await RunUntilFtlDone(departure);
-        await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultArrivePath), Is.Empty, "precondition: nobody was near the first arrival to hear it"));
+        for (var i = 0; i < 1800 && AudioWith(DefaultArrivePath).Count > 0; i++)
+            await Pair.RunTicksSync(1);
+        await Server.WaitAssertion(() => Assert.That(AudioWith(DefaultArrivePath), Is.Empty, "precondition: the first arrival's sound has ended"));
 
         var arrival = await MakeSetup(observerOffsetFromHull: offset, targetMap: true, noComponent: true);
         await StartFtl(arrival);

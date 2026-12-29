@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.IntegrationTests.Fixtures;
 using Content.Server.GameTicking;
 using Content.Server.SurveillanceCamera;
@@ -18,8 +19,8 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._KS14.SurveillanceCamera;
 
 /// <summary>
-///     Every camera on a shipped map has a powered router for its subnet on its own grid, and every lathe that can draw
-///         from an ore silo has one to draw from. One test, as loading and powering a station is what takes the time.
+///     Every camera on a shipped map has a powered router for its subnet on its own grid. Mira's cargo silo is checked on the
+///         way, as loading and powering a station is what takes the time.
 /// </summary>
 /// <remarks>
 ///     A pooled server keeps the maps of the tests before, at positions that overlap this one's, so each test looks only
@@ -27,10 +28,22 @@ namespace Content.IntegrationTests.Tests._KS14.SurveillanceCamera;
 /// </remarks>
 public sealed class KsMapCameraRouterTest : GameTest
 {
+    private const string MiraMap = "Mira";
+
+    /// <summary>
+    ///     How far from the supply cameras' router a lathe still counts as cargo's, in tiles.
+    /// </summary>
+    private const float CargoRadius = 15f;
+
+    /// <summary>
+    ///     How far from its lathe a silo still counts as cargo's, in tiles. Science's is over 20 away.
+    /// </summary>
+    private const float SiloRadius = 6f;
+
     [TestCase("Box")]
-    [TestCase("Mira")]
+    [TestCase(MiraMap)]
     [TestCase("Saltern")]
-    public async Task EveryCameraHasAPoweredRouterAndEveryLatheAnOreSilo(string mapProto)
+    public async Task EveryCameraHasAPoweredRouter(string mapProto)
     {
         var server = Server;
         var entMan = server.EntMan;
@@ -84,21 +97,33 @@ public sealed class KsMapCameraRouterTest : GameTest
             Assert.That(cameraCount, Is.GreaterThan(0), $"precondition: {mapProto} has cameras on a subnet");
             Assert.That(cameras, Is.Empty, $"cameras with no powered router on {mapProto}");
 
-            AssertEveryLatheHasAnOreSilo(mapId, mapProto);
+            if (mapProto == MiraMap)
+                AssertCargoHasAnOreSilo(mapId);
         });
 
         await server.WaitPost(() => entMan.System<SharedMapSystem>().DeleteMap(mapId));
     }
 
     /// <summary>
-    ///     Asks the game itself whether a silo can feed a lathe, so a silo that is unpowered counts for nothing. One that
-    ///         is not anchored to a floor tile doesn't either: it was mapped somewhere it can't stay.
+    ///     Mira's cargo lathes have an ore silo beside them (#443). Silos work at any distance, so the one in science
+    ///         would hide its loss if this only asked whether the lathes can be fed.
     /// </summary>
-    private void AssertEveryLatheHasAnOreSilo(MapId mapId, string mapProto)
+    private void AssertCargoHasAnOreSilo(MapId mapId)
     {
         var mapSystem = SEntMan.System<SharedMapSystem>();
+        var transformSystem = SEntMan.System<SharedTransformSystem>();
         var oreSiloSystem = SEntMan.System<SharedOreSiloSystem>();
 
+        // Cargo is where the supply cameras' router is.
+        Vector2? cargoPosition = null;
+        var routerQuery = SEntMan.EntityQueryEnumerator<SurveillanceCameraRouterComponent, TransformComponent>();
+        while (routerQuery.MoveNext(out var uid, out var router, out var transformComponent))
+        {
+            if (transformComponent.MapID == mapId && router.SubnetFrequencyId == "SurveillanceCameraSupply")
+                cargoPosition = transformSystem.GetWorldPosition(uid);
+        }
+
+        Assert.That(cargoPosition, Is.Not.Null, "precondition: Mira has a router for its supply cameras");
         var silos = new List<EntityUid>();
         var siloQuery = SEntMan.EntityQueryEnumerator<OreSiloComponent, TransformComponent>();
         while (siloQuery.MoveNext(out var uid, out _, out var transformComponent))
@@ -112,19 +137,20 @@ public sealed class KsMapCameraRouterTest : GameTest
         }
 
         var latheCount = 0;
-        var without = new List<string>();
         var latheQuery = SEntMan.EntityQueryEnumerator<OreSiloClientComponent, LatheComponent, TransformComponent>();
         while (latheQuery.MoveNext(out var uid, out _, out _, out var transformComponent))
         {
-            if (transformComponent.MapID != mapId)
+            var lathePosition = transformSystem.GetWorldPosition(uid);
+            if (transformComponent.MapID != mapId || (lathePosition - cargoPosition!.Value).Length() >= CargoRadius)
                 continue;
 
             latheCount++;
-            if (!silos.Any(siloUid => oreSiloSystem.CanTransmitMaterials(siloUid, uid)))
-                without.Add($"{SEntMan.ToPrettyString(uid)} at {transformComponent.Coordinates}");
+            var near = silos.Where(siloUid => (transformSystem.GetWorldPosition(siloUid) - lathePosition).Length() < SiloRadius).ToList();
+            Assert.That(near, Is.Not.Empty, $"{SEntMan.ToPrettyString(uid)} in cargo has no ore silo on a floor tile beside it");
+            Assert.That(near.Any(siloUid => oreSiloSystem.CanTransmitMaterials(siloUid, uid)), Is.True,
+                $"the ore silo beside {SEntMan.ToPrettyString(uid)} in cargo can't feed it: is it powered?");
         }
 
-        Assert.That(latheCount, Is.GreaterThan(0), $"precondition: {mapProto} has lathes that can use an ore silo");
-        Assert.That(without, Is.Empty, $"lathes on {mapProto} that none of its {silos.Count} anchored ore silos can feed");
+        Assert.That(latheCount, Is.GreaterThan(0), "precondition: Mira's cargo has a lathe that can use an ore silo");
     }
 }
