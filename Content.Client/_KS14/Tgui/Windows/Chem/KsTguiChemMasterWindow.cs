@@ -24,14 +24,10 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IEntityManager _entityManager = default!;
 
-    private readonly KsTguiSection _inputSection;
-    private readonly KsTguiSection _bufferSection;
-    private readonly KsTguiSection _outputSection;
     private readonly KsTguiReagentList _inputList = new();
     private readonly KsTguiReagentList _bufferList = new();
     private readonly KsTguiReagentList _outputList = new();
     private readonly KsTguiChemMasterPackaging _packaging;
-    private readonly KsTguiButton _sortButton;
 
     public event Action<ItemSlotButtonPressedEvent>? OnInputEjectPressed;
     public event Action<ItemSlotButtonPressedEvent>? OnOutputEjectPressed;
@@ -56,7 +52,11 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     private readonly BoxContainer _inputLabelRow;
 
-    private readonly LineEdit _inputLabelEdit;
+    private readonly LineEdit _inputLabelEdit = new()
+    {
+        HorizontalExpand = true,
+        PlaceHolder = Loc.GetString("ks-tgui-chem-container-label-placeholder"),
+    };
 
     /// <summary>
     ///     The longest label the machine writes, from its <c>KsSlotLabeler</c>.
@@ -74,57 +74,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         MinSize = new Vector2(640f, 360f);
         SetSize = new Vector2(640f, 760f);
 
-        // Input container.
-        ValveButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-valve-closed") };
-        ValveButton.OnPressed += _ => OnToggleValveButtonPressed?.Invoke();
-        InputEjectButton = new KsTguiItemSlotButton { SlotId = SharedChemMaster.InputSlotName };
-        InputEjectButton.SlotPressed += message => OnInputEjectPressed?.Invoke(message);
-        _inputSection = new KsTguiSection
-        {
-            Title = Loc.GetString("ks-tgui-chem-input-container"),
-            Buttons = MakeRow(ValveButton, InputEjectButton),
-        };
-
-        // Relabelling the container in the slot, sent on Enter or the button.
-        _inputLabelEdit = new LineEdit
-        {
-            HorizontalExpand = true,
-            PlaceHolder = Loc.GetString("ks-tgui-chem-container-label-placeholder"),
-        };
-        _inputLabelEdit.OnTextEntered += args => OnRelabel?.Invoke(args.Text);
-        var relabelButton = new KsTguiButton { Text = Loc.GetString("ks-tgui-chem-container-relabel"), Icon = KsTguiIcons.Edit };
-        relabelButton.OnPressed += _ => OnRelabel?.Invoke(_inputLabelEdit.Text);
-        _inputLabelRow = MakeRow(_inputLabelEdit, relabelButton);
-        _inputLabelRow.Margin = new Thickness(0f, 0f, 0f, 4f);
-        _inputSection.AddChild(_inputLabelRow);
-        _inputList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, false);
-        _inputSection.AddChild(_inputList);
-
-        // Buffer.
-        _sortButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-sort-type-none"), Icon = KsTguiIcons.Exchange };
-        _sortButton.OnPressed += _ => OnSortPressed?.Invoke();
-        BufferTransferButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-transfer-button"), Icon = KsTguiIcons.Exchange };
-        BufferTransferButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Transfer);
-        BufferDiscardButton = new KsTguiButton { Text = Loc.GetString("chem-master-window-discard-button"), Icon = KsTguiIcons.Trash };
-        BufferDiscardButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Discard);
-        _bufferSection = new KsTguiSection
-        {
-            Title = Loc.GetString("chem-master-window-buffer-text"),
-            Buttons = MakeRow(_sortButton, BufferTransferButton, BufferDiscardButton),
-        };
-        _bufferList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, true);
-        _bufferSection.AddChild(_bufferList);
-
-        // Output container.
-        OutputEjectButton = new KsTguiItemSlotButton { SlotId = SharedChemMaster.OutputSlotName };
-        OutputEjectButton.SlotPressed += message => OnOutputEjectPressed?.Invoke(message);
-        _outputSection = new KsTguiSection
-        {
-            Title = Loc.GetString("ks-tgui-chem-output-container"),
-            Buttons = OutputEjectButton,
-        };
-        _outputSection.AddChild(_outputList);
-
+        _inputLabelRow = MakeInputLabelRow();
         _packaging = new KsTguiChemMasterPackaging(_prototypeManager, _entityManager.System<SpriteSystem>());
         _packaging.OnDrawSourcePressed += source => OnDrawSourcePressed?.Invoke(source);
         _packaging.OnPillTypePressed += type => OnPillTypePressed?.Invoke(type);
@@ -139,9 +89,9 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
             Margin = new Thickness(6f),
             HorizontalExpand = true,
         };
-        root.AddChild(_inputSection);
-        root.AddChild(_bufferSection);
-        root.AddChild(_outputSection);
+        root.AddChild(MakeInputSection());
+        root.AddChild(MakeBufferSection());
+        root.AddChild(MakeOutputSection());
         root.AddChild(_packaging);
 
         // Window.Content scrollable is overflow-y: scroll, so the bar's column is there whether or not anything overflows.
@@ -150,15 +100,74 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         ContentsContainer.AddChild(scroll);
     }
 
-    public KsTguiButton ValveButton { get; }
+    private KsTguiSection MakeInputSection()
+    {
+        ValveButton.OnPressed += _ => OnToggleValveButtonPressed?.Invoke();
+        InputEjectButton.SlotPressed += message => OnInputEjectPressed?.Invoke(message);
+        _inputList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, false);
 
-    public KsTguiItemSlotButton InputEjectButton { get; }
+        var section = new KsTguiSection
+        {
+            Title = Loc.GetString("ks-tgui-chem-input-container"),
+            Buttons = MakeRow(ValveButton, InputEjectButton),
+        };
+        section.AddChild(_inputLabelRow);
+        section.AddChild(_inputList);
+        return section;
+    }
 
-    public KsTguiItemSlotButton OutputEjectButton { get; }
+    /// <summary>
+    ///     Relabelling the container in the slot, sent on Enter or the button.
+    /// </summary>
+    private BoxContainer MakeInputLabelRow()
+    {
+        var relabelButton = new KsTguiButton { Text = Loc.GetString("ks-tgui-chem-container-relabel"), Icon = KsTguiIcons.Edit };
+        relabelButton.OnPressed += _ => OnRelabel?.Invoke(_inputLabelEdit.Text);
+        _inputLabelEdit.OnTextEntered += args => OnRelabel?.Invoke(args.Text);
 
-    public KsTguiButton BufferTransferButton { get; }
+        var row = MakeRow(_inputLabelEdit, relabelButton);
+        row.Margin = new Thickness(0f, 0f, 0f, 4f);
+        return row;
+    }
 
-    public KsTguiButton BufferDiscardButton { get; }
+    private KsTguiSection MakeBufferSection()
+    {
+        SortButton.OnPressed += _ => OnSortPressed?.Invoke();
+        BufferTransferButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Transfer);
+        BufferDiscardButton.OnPressed += _ => OnModePressed?.Invoke(ChemMasterMode.Discard);
+        _bufferList.OnAmountPressed += (reagent, amount) => OnReagentButtonPressed?.Invoke(reagent, amount, true);
+
+        var section = new KsTguiSection
+        {
+            Title = Loc.GetString("chem-master-window-buffer-text"),
+            Buttons = MakeRow(SortButton, BufferTransferButton, BufferDiscardButton),
+        };
+        section.AddChild(_bufferList);
+        return section;
+    }
+
+    private KsTguiSection MakeOutputSection()
+    {
+        OutputEjectButton.SlotPressed += message => OnOutputEjectPressed?.Invoke(message);
+
+        var section = new KsTguiSection
+        {
+            Title = Loc.GetString("ks-tgui-chem-output-container"),
+            Buttons = OutputEjectButton,
+        };
+        section.AddChild(_outputList);
+        return section;
+    }
+
+    public KsTguiButton ValveButton { get; } = new() { Text = Loc.GetString("chem-master-window-valve-closed") };
+
+    public KsTguiItemSlotButton InputEjectButton { get; } = new() { SlotId = SharedChemMaster.InputSlotName };
+
+    public KsTguiItemSlotButton OutputEjectButton { get; } = new() { SlotId = SharedChemMaster.OutputSlotName };
+
+    public KsTguiButton BufferTransferButton { get; } = new() { Text = Loc.GetString("chem-master-window-transfer-button"), Icon = KsTguiIcons.Exchange };
+
+    public KsTguiButton BufferDiscardButton { get; } = new() { Text = Loc.GetString("chem-master-window-discard-button"), Icon = KsTguiIcons.Trash };
 
     public KsTguiButton OutputBufferDraw => _packaging.BufferDraw;
 
@@ -168,7 +177,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
 
     public KsTguiButton CreateBottleButton => _packaging.CreateBottleButton;
 
-    public KsTguiButton SortButton => _sortButton;
+    public KsTguiButton SortButton { get; } = new() { Text = Loc.GetString("chem-master-window-sort-type-none"), Icon = KsTguiIcons.Exchange };
 
     public KsTguiImageButton[] PillTypeButtons => _packaging.PillTypeButtons;
 
@@ -226,7 +235,7 @@ public sealed partial class KsTguiChemMasterWindow : FancyWindow
         ShowContainer(_outputList, state.OutputContainerInfo, canMove: false);
         ShowBuffer(state);
 
-        _sortButton.Text = state.SortingType switch
+        SortButton.Text = state.SortingType switch
         {
             ChemMasterSortingType.Alphabetical => Loc.GetString("chem-master-window-sort-type-alphabetical"),
             ChemMasterSortingType.Quantity => Loc.GetString("chem-master-window-sort-type-quantity"),
