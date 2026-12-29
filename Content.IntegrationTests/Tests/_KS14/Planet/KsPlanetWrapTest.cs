@@ -340,8 +340,13 @@ public sealed partial class KsPlanetWrapTest : GameTest
         await server.WaitAssertion(() => Assert.That(Seams(mapId), Is.Zero, "gone with the chunks"));
 
         // The control: a viewer at the same edge of a planet that doesn't wrap.
-        var (_, flatMapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
-        await server.WaitAssertion(() => Assert.That(Seams(flatMapId), Is.Zero, "a planet that doesn't wrap has no seams"));
+        var (flatPlanet, flatMapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
+        await server.WaitAssertion(() =>
+        {
+            var flatGrid = server.EntMan.GetComponent<Robust.Shared.Map.Components.MapGridComponent>(flatPlanet);
+            Assert.That(server.System<SharedMapSystem>().GetAllTiles(flatPlanet, flatGrid).Any(), Is.True, "precondition: the flat planet streamed in around its viewer");
+            Assert.That(Seams(flatMapId), Is.Zero, "a planet that doesn't wrap has no seams");
+        });
     }
 
     [Test]

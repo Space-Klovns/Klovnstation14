@@ -242,6 +242,7 @@ public sealed class KsPlanetStreamingTest : GameTest
         var made = new EntityUid[300];
         long before = 0;
         long afterMaking = 0;
+        long afterFirstVisit = 0;
         long afterIdling = 0;
 
         await server.WaitPost(() =>
@@ -256,7 +257,10 @@ public sealed class KsPlanetStreamingTest : GameTest
             afterMaking = GC.GetAllocatedBytesForCurrentThread();
         });
 
-        await Pair.RunTicksSync(30);
+        const int idleTicks = 30;
+        await Pair.RunTicksSync(idleTicks);
+        await server.WaitPost(() => afterFirstVisit = GC.GetAllocatedBytesForCurrentThread());
+        await Pair.RunTicksSync(idleTicks);
 
         await server.WaitAssertion(() =>
         {
@@ -275,14 +279,16 @@ public sealed class KsPlanetStreamingTest : GameTest
 
         // What the server's thread allocated, which other tests running and the garbage collector don't move.
         var makingEach = (afterMaking - before) / 1024f / made.Length;
-        var idlingEach = (afterIdling - afterMaking) / 1024f / made.Length;
-        TestContext.Out.WriteLine($"an idle 2048x2048 planet allocates {makingEach:F1} KB when made and {idlingEach:F1} KB over the next 30 ticks");
+        var firstVisitEach = (afterFirstVisit - afterMaking) / 1024f / made.Length;
+        var idlingEach = (afterIdling - afterFirstVisit) / 1024f / made.Length;
+        TestContext.Out.WriteLine($"an idle 2048x2048 planet allocates {makingEach:F1} KB when made, {firstVisitEach:F1} KB when first visited and {idlingEach:F1} KB over {idleTicks} ticks after that");
         Assert.Multiple(() =>
         {
             // Building one region of terrain takes several times this.
             Assert.That(makingEach, Is.LessThan(100f), "making a planet does no terrain work");
-            // Nearly all of it in the one tick that first visits the new planets.
-            Assert.That(idlingEach, Is.LessThan(600f), "an idle planet costs next to no memory");
+            // All in the one tick that first visits the new planets.
+            Assert.That(firstVisitEach, Is.LessThan(400f), "a new planet nobody is on costs little memory");
+            Assert.That(idlingEach, Is.LessThan(10f), "a planet that goes on idling costs next to nothing");
         });
     }
 

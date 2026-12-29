@@ -297,6 +297,7 @@ public sealed class KsSalvageTabletUiTest : GameTest
         Label? requestedText = null;
         PanelContainer? trackedOutline = null;
         KsTguiButton? amountButton = null;
+        PanelContainer? lowRow = null;
         PanelContainer? plainRow = null;
         Label? plainText = null;
         PanelContainer? plainOutline = null;
@@ -320,6 +321,10 @@ public sealed class KsSalvageTabletUiTest : GameTest
                     {
                         Color = KsTguiColor.Transparent,
                         StyleClasses = { KsSalvageTabletStyleClasses.AmountButton },
+                    }),
+                    (lowRow = new PanelContainer
+                    {
+                        StyleClasses = { KsSalvageTabletStyleClasses.MaterialRow, KsSalvageTabletStyleClasses.Low },
                     }),
                     // The same without the state's class.
                     (plainRow = new PanelContainer { StyleClasses = { KsSalvageTabletStyleClasses.MaterialRow } }),
@@ -346,6 +351,8 @@ public sealed class KsSalvageTabletUiTest : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(requestedColor, Is.Not.Null.And.Not.EqualTo(Border(plainRow!)), "An asked-for material must be outlined in a colour of its own.");
+                Assert.That(Border(lowRow!), Is.Not.EqualTo(requestedColor).And.Not.EqualTo(Border(plainRow!)),
+                    "A material that is running low must not look like one that was asked for, nor like any other.");
                 Assert.That(TextColor(requestedText!), Is.EqualTo(requestedColor).And.Not.EqualTo(TextColor(plainText!)),
                     "An asked-for material's text must be in the same colour as its outline.");
                 Assert.That(trackedColor, Is.Not.Null.And.Not.EqualTo(Border(plainOutline!)).And.Not.EqualTo(requestedColor),

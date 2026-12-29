@@ -5,6 +5,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared.Atmos;
 using Content.Server._KS14.Power;
 using Content.Server._KS14.Power.Bus;
+using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Power.Components;
 using Content.Shared.Power.EntitySystems;
@@ -213,6 +214,32 @@ public sealed partial class KsRaidPowerChainTest : GameTest
             () => SEntMan.DeleteEntity(CableAt(chain, x, prototype)),
             () => SEntMan.SpawnAtPosition(prototype, SEntMan.System<SharedMapSystem>().GridTileToLocal(chain.Grid.Owner, chain.Grid.Comp, new Vector2i(x, 0))),
             $"cutting the {kind} cable");
+    }
+
+    /// <summary>
+    ///     With nothing else on the chain, the relay's own draw still empties the batteries: a sector with nothing running in
+    ///         it goes dark too. How long that takes comes from the live batteries and the relay's load.
+    /// </summary>
+    [Test]
+    public async Task AnIdleChainGoesDarkToo()
+    {
+        var chain = await BuildChain(loaded: false);
+        var switchSystem = Server.System<KsPowerSwitchSystem>();
+        var maxTicks = 0;
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(RelayLive(chain), Is.True, "precondition: the relay is live");
+            var charge = SComp<BatteryComponent>(chain.SubstationUid).MaxCharge + SComp<BatteryComponent>(chain.ApcUid).MaxCharge;
+            var load = SComp<ApcPowerReceiverComponent>(chain.RelayUid).Load;
+            Assert.That(load, Is.GreaterThan(0f), "the relay draws no power, so an idle chain never empties");
+            maxTicks = (int)(2f * charge / load * Server.Timing.TickRate) + MaxLagTicks;
+            switchSystem.SetOn(chain.GeneratorUid, false);
+        });
+
+        Assert.That(await TicksUntilRelay(chain, live: false, maxTicks: maxTicks), Is.GreaterThanOrEqualTo(0),
+            $"an idle chain should go dark within {maxTicks} ticks of its generator");
+        await Server.WaitPost(() => switchSystem.SetOn(chain.GeneratorUid, true));
+        Assert.That(await TicksUntilRelay(chain, live: true, maxTicks: maxTicks), Is.GreaterThanOrEqualTo(0), "the relay should come back");
     }
 
     /// <summary>
