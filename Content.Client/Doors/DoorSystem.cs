@@ -12,6 +12,7 @@ public sealed partial class DoorSystem : SharedDoorSystem
     [Dependency] private AnimationPlayerSystem _animationSystem = default!;
     [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private SpriteSystem _sprite = default!;
+    [Dependency] private Content.Client._KS14.Doors.KsDoorEffectsSystem _ksDoorEffectsSystem = default!; // KS14
 
     public override void Initialize()
     {
@@ -217,5 +218,6 @@ public sealed partial class DoorSystem : SharedDoorSystem
             return;
 
         _sprite.SetBaseRsi(sprite.AsNullable(), targetSprite.BaseRSI);
+        _ksDoorEffectsSystem.Refresh(sprite.AsNullable()); // KS14: overlays follow the new style
     }
 }

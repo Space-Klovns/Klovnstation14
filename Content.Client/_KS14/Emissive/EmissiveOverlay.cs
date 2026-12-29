@@ -188,6 +188,9 @@ public sealed partial class EmissiveOverlay : Overlay
 
     private void DrawLightTarget()
     {
+        // TODO KS14 EMISSIVE: layers drawn over an emissive layer, on the same sprite included, don't block the light it
+        //      casts here; only its bloom is covered (DrawEmissionMap). So a lamp hidden under another layer, such as a
+        //      door's open maintenance panel, still lights what is around it.
         ShaderInstance? currentShader = null;
         foreach (var draw in _draws)
         {

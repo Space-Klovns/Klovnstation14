@@ -36,29 +36,37 @@ public sealed class KsFirelockAnimationTest : GameTest
 
                 // The prototype's own sprite has no RSI loaded; a spawned one does.
                 var uid = Client.EntMan.SpawnEntity(prototype.ID, MapCoordinates.Nullspace);
-                var rsi = Client.EntMan.TryGetComponent<SpriteComponent>(uid, out var sprite) ? sprite.BaseRSI : null;
-                Client.EntMan.DeleteEntity(uid);
-
-                if (rsi == null)
+                if (!Client.EntMan.TryGetComponent<SpriteComponent>(uid, out var sprite) || sprite.BaseRSI == null)
+                {
+                    Client.EntMan.DeleteEntity(uid);
                     continue;
+                }
 
                 checkedCount++;
 
-                var states = new (string State, TimeSpan Played)[]
+                var states = new (DoorVisualLayers Layer, string State, TimeSpan Played)[]
                 {
-                    (door.OpeningSpriteState, door.OpeningAnimationTime),
-                    (firelock.OpeningLightSpriteState, door.OpeningAnimationTime),
-                    (door.ClosingSpriteState, door.ClosingAnimationTime),
-                    (firelock.ClosingLightSpriteState, door.ClosingAnimationTime),
+                    (DoorVisualLayers.Base, door.OpeningSpriteState, door.OpeningAnimationTime),
+                    (DoorVisualLayers.BaseUnlit, firelock.OpeningLightSpriteState, door.OpeningAnimationTime),
+                    (DoorVisualLayers.Base, door.ClosingSpriteState, door.ClosingAnimationTime),
+                    (DoorVisualLayers.BaseUnlit, firelock.ClosingLightSpriteState, door.ClosingAnimationTime),
                 };
 
-                foreach (var (stateId, played) in states)
+                foreach (var (layer, stateId, played) in states)
                 {
-                    Assert.That(rsi.TryGetState(stateId, out var state), Is.True, $"{prototype.ID} has no state {stateId}");
+                    // A layer may draw from an RSI of its own, as the lights do.
+                    var spriteSystem = Client.EntMan.System<SpriteSystem>();
+                    var index = spriteSystem.LayerMapGet((uid, sprite), layer);
+                    var rsi = ((SpriteComponent.Layer)sprite[index]).ActualRsi;
+
+                    Assert.That(rsi, Is.Not.Null, $"{prototype.ID} has no RSI on {layer}");
+                    Assert.That(rsi!.TryGetState(stateId, out var state), Is.True, $"{prototype.ID} has no state {stateId}");
 
                     if (state!.AnimationLength > played.TotalSeconds + 0.01)
                         tooLong.Add($"{prototype.ID}: {stateId} lasts {state.AnimationLength} s, played for {played.TotalSeconds} s");
                 }
+
+                Client.EntMan.DeleteEntity(uid);
             }
 
             Assert.That(checkedCount, Is.GreaterThan(0), "no firelock prototype was looked at");
