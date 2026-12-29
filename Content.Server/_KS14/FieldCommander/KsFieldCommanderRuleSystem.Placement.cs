@@ -1,7 +1,8 @@
 using System.Numerics;
 using Content.Server.Spawners.Components;
-using Content.Shared._KS14.RCD;
+using Content.Server._KS14.NPC.Utility;
 using Content.Shared.Physics;
+using Content.Shared._KS14.RCD;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Random;
@@ -53,7 +54,7 @@ public sealed partial class KsFieldCommanderRuleSystem
     {
         foreach (var zone in component.SafeZones)
         {
-            if (IsWithin(zone.Center, coordinates, zone.Radius + margin))
+            if (NpcCoordinates.IsWithin(zone.Center, coordinates, zone.Radius + margin))
                 return true;
         }
 
@@ -98,19 +99,11 @@ public sealed partial class KsFieldCommanderRuleSystem
 
     #region Distances
 
-    /// <summary>
-    ///     Whether two points are on the same map and closer than <paramref name="range"/>.
-    /// </summary>
-    public static bool IsWithin(MapCoordinates a, MapCoordinates b, float range)
-    {
-        return a.MapId == b.MapId && (a.Position - b.Position).LengthSquared() < range * range;
-    }
-
     private static bool IsNearAny(MapCoordinates coordinates, List<MapCoordinates> others, float range)
     {
         foreach (var other in others)
         {
-            if (IsWithin(other, coordinates, range))
+            if (NpcCoordinates.IsWithin(other, coordinates, range))
                 return true;
         }
 
@@ -255,7 +248,7 @@ public sealed partial class KsFieldCommanderRuleSystem
     {
         foreach (var defender in defenders)
         {
-            if (IsWithin(defender, coordinates, component.DefenderSightRange) &&
+            if (NpcCoordinates.IsWithin(defender, coordinates, component.DefenderSightRange) &&
                 _npcLineOfSightSystem.InLineOfSight(defender, coordinates, component.DefenderSightRange))
                 return true;
         }

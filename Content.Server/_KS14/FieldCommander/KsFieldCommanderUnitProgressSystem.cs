@@ -1,11 +1,12 @@
-using Content.Server._KS14.NPC;
-using Content.Server._KS14.NPC.Perception;
-using Content.Server._KS14.NPC.Systems;
-using Content.Server._KS14.SupplyPod.Passengers;
-using Content.Server._KS14.WeldedParts;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.NPC;
+using Content.Server._KS14.NPC.Perception;
+using Content.Server._KS14.NPC.Systems;
+using Content.Server._KS14.NPC.Utility;
+using Content.Server._KS14.SupplyPod.Passengers;
+using Content.Server._KS14.WeldedParts;
 using Content.Shared.Buckle;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Containers;
@@ -104,11 +105,11 @@ public sealed partial class KsFieldCommanderUnitProgressSystem : EntitySystem
         }
 
         bool progressed;
-        if (unitComponent.GoalCoordinates is not { } oldGoal || !KsFieldCommanderRuleSystem.IsWithin(oldGoal, goal, component.StuckProgressDistance))
+        if (unitComponent.GoalCoordinates is not { } oldGoal || !NpcCoordinates.IsWithin(oldGoal, goal, component.StuckProgressDistance))
         {
             // Going somewhere new: nothing to measure against yet, so getting anywhere at all counts.
             progressed = unitComponent.CheckedCoordinates is not { } oldPosition ||
-                         !KsFieldCommanderRuleSystem.IsWithin(oldPosition, position, component.StuckProgressDistance);
+                         !NpcCoordinates.IsWithin(oldPosition, position, component.StuckProgressDistance);
             unitComponent.GoalCoordinates = goal;
             unitComponent.BestDistance = distance;
         }
@@ -200,7 +201,7 @@ public sealed partial class KsFieldCommanderUnitProgressSystem : EntitySystem
         if (steeringComponent != null)
             arrived = MathF.Max(arrived, steeringComponent.Range + ArrivedRangeSlack);
         else if (unitComponent.ArrivedCoordinates is { } arrivedCoordinates &&
-                 KsFieldCommanderRuleSystem.IsWithin(arrivedCoordinates, goal, component.StuckProgressDistance))
+                 NpcCoordinates.IsWithin(arrivedCoordinates, goal, component.StuckProgressDistance))
             arrived = MathF.Max(arrived, unitComponent.ArrivedRange + ArrivedRangeSlack);
 
         return arrived;
@@ -231,7 +232,7 @@ public sealed partial class KsFieldCommanderUnitProgressSystem : EntitySystem
         // Units with no perception of their own (a borg) are in a fight when a defender is close and in sight.
         foreach (var defender in defenders)
         {
-            if (KsFieldCommanderRuleSystem.IsWithin(defender, position, component.StuckContactRange) &&
+            if (NpcCoordinates.IsWithin(defender, position, component.StuckContactRange) &&
                 _npcLineOfSightSystem.InLineOfSight(defender, position, component.StuckContactRange))
                 return true;
         }

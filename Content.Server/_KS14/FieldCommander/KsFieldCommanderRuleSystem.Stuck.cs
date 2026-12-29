@@ -1,8 +1,9 @@
 using System.Linq;
-using Content.Server._KS14.Dissolve;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
+using Content.Server._KS14.Dissolve;
+using Content.Server._KS14.NPC.Utility;
 using Robust.Shared.Map;
 
 namespace Content.Server._KS14.FieldCommander;
@@ -149,7 +150,7 @@ public sealed partial class KsFieldCommanderRuleSystem
             foreach (var anchor in battlefield.Anchors)
             {
                 if (anchor.MapId != position.MapId ||
-                    IsWithin(anchor, goal, component.StuckArrivedDistance) ||
+                    NpcCoordinates.IsWithin(anchor, goal, component.StuckArrivedDistance) ||
                     IsInSafeZone(component, anchor))
                     continue;
 

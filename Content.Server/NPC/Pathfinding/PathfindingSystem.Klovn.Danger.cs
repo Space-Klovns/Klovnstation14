@@ -2,13 +2,10 @@
 using System.Numerics;
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server._KS14.NPC.Pathfinding;
-using Content.Server.Atmos.EntitySystems;
 using Content.Shared.NPC.Components;
-using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
-using Robust.Shared.Prototypes;
 
 namespace Content.Server.NPC.Pathfinding;
 
@@ -34,15 +31,10 @@ namespace Content.Server.NPC.Pathfinding;
 /// </remarks>
 public sealed partial class PathfindingSystem
 {
-    private static readonly TimeSpan TileDangerRefreshInterval = TimeSpan.FromSeconds(0.5);
-
-    [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
-
     [Dependency] private NpcFactionSystem _npcFactionSystem = default!;
 
     [Dependency] private EntityQuery<NpcAvoidsTileDangerComponent> _avoidsTileDangerQuery = default!;
     [Dependency] private EntityQuery<NpcFactionMemberComponent> _factionMemberQuery = default!;
-    [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
 
     /// <summary>
     ///     Dangers that are a wall to a path that avoids them, not a cost: no NPC means to cross one, even with no other way.
@@ -78,21 +70,6 @@ public sealed partial class PathfindingSystem
     ///         at most, and only when an NPC that avoids one of them asks.
     /// </summary>
     private readonly TileDangerLayer _sweptDangers = new();
-
-    /// <summary>
-    ///     Every <see cref="NpcTileDangerComponent"/> posing an <see cref="ImpassableDangers">impassable</see> danger right now.
-    ///         Kept by <see cref="SetTileDangers"/> and the component's own startup and shutdown, not by a sweep.
-    /// </summary>
-    private readonly HashSet<EntityUid> _impassableDangerSources = new();
-
-    /// <summary>
-    ///     Whether <see cref="_impassableDangers"/> is out of date with <see cref="_impassableDangerSources"/>.
-    /// </summary>
-    private bool _impassableDangersDirty;
-
-    private readonly List<(EntityUid Grid, Vector2i Tile)> _gasFires = new();
-
-    private TimeSpan _nextTileDangerRefresh;
 
     /// <summary>
     ///     How many times <see cref="_sweptDangers"/> has been swept for: fires, blasts and all. For tests.

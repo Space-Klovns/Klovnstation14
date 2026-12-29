@@ -1,6 +1,7 @@
 // KS14: added in this fork
 using Content.Server._KS14.NPC.Dangers;
 using Content.Server._KS14.NPC.Pathfinding;
+using Content.Server.Atmos.EntitySystems;
 using Content.Shared.NPC.Prototypes;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -10,6 +11,27 @@ namespace Content.Server.NPC.Pathfinding;
 // Where the dangers in PathfindingSystem.Klovn.Danger.cs come from: keeping up with their sources, and sweeping for them.
 public sealed partial class PathfindingSystem
 {
+    private static readonly TimeSpan TileDangerRefreshInterval = TimeSpan.FromSeconds(0.5);
+
+    [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
+
+    [Dependency] private EntityQuery<NpcTileDangerComponent> _tileDangerQuery = default!;
+
+    /// <summary>
+    ///     Every <see cref="NpcTileDangerComponent"/> posing an <see cref="ImpassableDangers">impassable</see> danger right now.
+    ///         Kept by <see cref="SetTileDangers"/> and the component's own startup and shutdown, not by a sweep.
+    /// </summary>
+    private readonly HashSet<EntityUid> _impassableDangerSources = new();
+
+    /// <summary>
+    ///     Whether <see cref="_impassableDangers"/> is out of date with <see cref="_impassableDangerSources"/>.
+    /// </summary>
+    private bool _impassableDangersDirty;
+
+    private readonly List<(EntityUid Grid, Vector2i Tile)> _gasFires = new();
+
+    private TimeSpan _nextTileDangerRefresh;
+
     /// <summary>
     ///     Sets what <paramref name="source"/> poses, keeping the impassable dangers up to date with it: the one way, besides
     ///         adding and removing the component, that a source should start or stop posing one.
