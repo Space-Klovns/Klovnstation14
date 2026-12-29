@@ -111,6 +111,23 @@ public sealed class KsVaporHazeTests : KsVaporHazeTestBase
     }
 
     /// <summary>
+    ///     Haze is only worked out again where the vapor changed, which this doesn't.
+    /// </summary>
+    [Test]
+    public async Task SettledHazeFollowsItsCvars()
+    {
+        var room = await CreateSeenRoom();
+        var half = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeHalfUnits);
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVaporMinimumMoles, 1000f);
+        await AddUnits(room, Middle, Red, half, 1);
+        await RunHaze();
+        var before = (await Shown(room, Middle)).W;
+        await OverrideCVar(Side.Server, KsCCVars.AtmosVaporHazeHalfUnits, half * 10f);
+        await RunHaze();
+        Assert.That((await Shown(room, Middle)).W, Is.LessThan(before / 2f), "Haze that is there keeps the thickness it had.");
+    }
+
+    /// <summary>
     ///     The cvars are read by both sides, and a mistyped one must not stop either.
     /// </summary>
     [Test]

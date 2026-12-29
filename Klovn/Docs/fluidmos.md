@@ -450,7 +450,8 @@ out of the air and puts it into the puddle. `KsTileCondensation` is the law, one
 
 - **`KsVaporHazeSystem` (server)** works out a haze per tile every `klovn.atmos.vapor.haze_interval` (0.5 s). It looks at the
   tiles the pass handled since the last time (`KsTileVaporComponent.Handled`), and again at every tile that has haze, because
-  its vapor can go without waking anything. A grid without vapor is never looked at.
+  its vapor can go without waking anything. Where neither the fluid nor its version changed since
+  (`TileAtmosphere.KsHazeSource`), the haze stays as it is. A grid without vapor is never looked at.
 - **A tile is 16 bits** (`KsVaporHazeTile`): 15 steps of thickness and of red, green and blue. A value has to move three
   quarters of a step to be sent again, so one hovering between two steps isn't. Haze appears right above the minimum, and stays
   until a quarter of that is gone again, for the same reason.
