@@ -423,7 +423,7 @@ has to be the gas.
   apart from an empty component change of a few bytes when haze changes. While a replay is paused the haze stands still, so
   what one jumps to shows once it runs again.
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
-  middle of the next (`KsVaporHazeMesh`), with no shader. So haze reaches to the middle of a wall,
+  middle of the next (`KsVaporHazeMesh`). So haze reaches to the middle of a wall,
   window or closed door, not the room behind it.
 - **Edges.** Haze stops right at the edge of its tile, from both sides, where something thin and airtight is between it and the
   next one, on either tile: a directional fan or window, a closed windoor. It creeps halfway into a tile that is filled: by one
@@ -439,6 +439,17 @@ has to be the gas.
     they would go to everyone, and would tell a modified client about every door on the grid.
   - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
     drawn as before.
+
+- **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
+  the game is paused. They set in as haze thickens; thin haze is smooth. This is the client's alone, a shader
+  (`vapor_haze.swsl`) over a noise texture that repeats, `cloud_noise.png`.
+  - The noise is sampled twice, at sizes that don't fit into each other, so no repeat is seen. It lies over the grid, so it
+    turns and moves with it and goes on across chunks.
+  - As much is added as taken away, so on average haze hides what it did before, and never more than
+    `haze_maximum_opacity`. Haze near that has little room left to vary in, so its shade varies too.
+  - `klovn.atmos.vapor.haze_unevenness` (0.5) is how strong it is; at 0 there is no shader. `klovn.atmos.vapor.haze_drift_seconds`
+    (180) is how slow. Sizes and thresholds are on the shader's prototype, `KsVaporHaze`.
+  - Visible gases stay as they are: they have a texture of their own.
 
 **Visible gases look alike.** On trial: `KsGasHaze` draws plasma, tritium and the like through the same mesh, each with its own
 texture and as opaque as the server says, and they stop at the same edges. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
@@ -791,7 +802,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsCondensationTests`, `KsPuddlePhaseTests`, `KsIceSheetTests` | The tile side |
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
-| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
+| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |

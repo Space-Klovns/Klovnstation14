@@ -8,6 +8,7 @@ using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.Fluidmos.Vapor;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
@@ -151,6 +152,42 @@ public sealed class KsVaporHazeTests : KsVaporHazeTestBase
     /// <summary>
     ///     Overlays of one depth are drawn in no set order, and would swap from one start of the game to the next.
     /// </summary>
+    /// <summary>
+    ///     A mistake in the settings next to it only shows once it is drawn, which no test does.
+    /// </summary>
+    [Test]
+    public async Task TheNoiseInHazeLoads()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(Pair.Client.ResolveDependency<IResourceCache>().TryGetResource<TextureResource>(KsVaporHazeOverlay.NoisePath, out _), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task PatchesInHazeDriftUnlessTheGameIsPaused()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            var hazeSystem = Pair.Client.System<KsVaporHazeSystem>();
+            var gameTiming = Pair.Client.ResolveDependency<IGameTiming>();
+            var paused = gameTiming.Paused;
+            gameTiming.Paused = true;
+            var before = hazeSystem.Drift;
+            hazeSystem.FrameUpdate(1f);
+            Assert.That(hazeSystem.Drift, Is.EqualTo(before), "Patches move while the game is paused.");
+
+            gameTiming.Paused = false;
+            hazeSystem.FrameUpdate(1f);
+            Assert.That(hazeSystem.Drift, Is.Not.EqualTo(before), "Patches don't move.");
+
+            // They repeat after one, so nothing is seen of it starting over; anything past that is a jump sooner or later.
+            hazeSystem.FrameUpdate(100000f);
+            Assert.That(hazeSystem.Drift, Is.InRange(0f, 1f));
+            gameTiming.Paused = paused;
+        });
+    }
+
     [Test]
     public async Task HazeHasItsDepthToItself()
     {

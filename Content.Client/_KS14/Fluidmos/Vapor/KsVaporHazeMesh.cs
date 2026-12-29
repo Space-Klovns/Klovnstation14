@@ -219,9 +219,9 @@ public sealed class KsVaporHazeMesh
     /// <summary>
     ///     Makes the next batch out of what <see cref="Gather"/> took in.
     /// </summary>
-    /// <param name="uv">Part of the texture to lay over each cell.</param>
+    /// <param name="uv">Part of the texture to lay over each cell, or null to lay it over the grid, one of it to a tile.</param>
     /// <returns>False once there are no more.</returns>
-    public bool BuildBatch(float maximumOpacity, Box2 uv = default)
+    public bool BuildBatch(float maximumOpacity, Box2? uv = null)
     {
         _batchCells = 0;
         var columns = _tiles.Width - 1;
@@ -245,7 +245,7 @@ public sealed class KsVaporHazeMesh
     /// <summary>
     ///     The four tiles around a cell in turn, starting with the bottom left one, whose middle is <paramref name="position"/>.
     /// </summary>
-    private void AddCell(Vector2 position, Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, float maximumOpacity, Box2 uv)
+    private void AddCell(Vector2 position, Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, float maximumOpacity, Box2? uv)
     {
         var thickness = first.W + second.W + third.W + fourth.W;
         if (!(thickness > 0f))
@@ -255,16 +255,22 @@ public sealed class KsVaporHazeMesh
         var middle = (first * first.W + second * second.W + third * third.W + fourth * fourth.W) / thickness;
         var vertex = _batchCells++ * VerticesPerCell;
 
-        Vertices[vertex] = Corner(position, uv.BottomLeft, first);
-        Vertices[vertex + 1] = Corner(position + new Vector2(1f, 0f), uv.BottomRight, second);
-        Vertices[vertex + 2] = Corner(position + new Vector2(1f, 1f), uv.TopRight, third);
-        Vertices[vertex + 3] = Corner(position + new Vector2(0f, 1f), uv.TopLeft, fourth);
-        Vertices[vertex + 4] = Vertex(position + new Vector2(0.5f, 0.5f), uv.Center, middle, thickness / 4f);
+        Vertices[vertex] = Corner(new Vector2(0f, 0f), first);
+        Vertices[vertex + 1] = Corner(new Vector2(1f, 0f), second);
+        Vertices[vertex + 2] = Corner(new Vector2(1f, 1f), third);
+        Vertices[vertex + 3] = Corner(new Vector2(0f, 1f), fourth);
+        Vertices[vertex + 4] = Vertex(position, new Vector2(0.5f, 0.5f), middle with { W = thickness / 4f }, maximumOpacity, uv);
         return;
 
-        DrawVertexUV2DColor Corner(Vector2 corner, Vector2 cornerUv, Vector4 haze) => Vertex(corner, cornerUv, haze.W > 0f ? haze : middle, haze.W);
+        DrawVertexUV2DColor Corner(Vector2 offset, Vector4 haze) => Vertex(position, offset, haze.W > 0f ? haze : middle with { W = 0f }, maximumOpacity, uv);
+    }
 
-        DrawVertexUV2DColor Vertex(Vector2 corner, Vector2 cornerUv, Vector4 color, float share) => new(corner, cornerUv, new Color(color with { W = share * maximumOpacity }));
+    /// <param name="position">The cell's bottom left corner.</param>
+    /// <param name="offset">Where in the cell, from 0 to 1.</param>
+    private static DrawVertexUV2DColor Vertex(Vector2 position, Vector2 offset, Vector4 haze, float maximumOpacity, Box2? uv)
+    {
+        var place = position + offset;
+        return new DrawVertexUV2DColor(place, uv is { } region ? region.BottomLeft + offset * region.Size : place, new Color(haze with { W = haze.W * maximumOpacity }));
     }
 
     /// <param name="sample">The bottom left tile of the cell.</param>
@@ -288,7 +294,7 @@ public sealed class KsVaporHazeMesh
     /// <summary>
     ///     The quarters of <see cref="_splitCell"/>. Two of the four triangles of each are flat and draw nothing.
     /// </summary>
-    private void AddSplitCell(Vector2 position, float maximumOpacity, Box2 uv)
+    private void AddSplitCell(Vector2 position, float maximumOpacity, Box2? uv)
     {
         for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
         {
@@ -302,19 +308,19 @@ public sealed class KsVaporHazeMesh
                 continue;
 
             var vertex = _batchCells++ * VerticesPerCell;
-            Vertices[vertex] = Vertex(Corner(tile), haze);
-            Vertices[vertex + 1] = Vertex((Corner(tile) + Corner(next)) / 2f, nextSide);
-            Vertices[vertex + 2] = Vertex(new Vector2(0.5f, 0.5f), middle);
-            Vertices[vertex + 3] = Vertex((Corner(tile) + Corner(previous)) / 2f, previousSide);
+            Vertices[vertex] = QuarterVertex(Corner(tile), haze);
+            Vertices[vertex + 1] = QuarterVertex((Corner(tile) + Corner(next)) / 2f, nextSide);
+            Vertices[vertex + 2] = QuarterVertex(new Vector2(0.5f, 0.5f), middle);
+            Vertices[vertex + 3] = QuarterVertex((Corner(tile) + Corner(previous)) / 2f, previousSide);
             Vertices[vertex + 4] = Vertices[vertex + 2];
 
             // One without haze takes the color of what is in the quarter, as it has none.
-            DrawVertexUV2DColor Vertex(Vector2 offset, Vector4 color)
+            DrawVertexUV2DColor QuarterVertex(Vector2 offset, Vector4 color)
             {
                 if (color.W <= 0f)
                     color = (middle.W > 0f ? middle : nextSide.W > 0f ? nextSide : previousSide.W > 0f ? previousSide : haze) with { W = 0f };
 
-                return new(position + offset, uv.BottomLeft + offset * uv.Size, new Color(color with { W = color.W * maximumOpacity }));
+                return Vertex(position, offset, color, maximumOpacity, uv);
             }
         }
 

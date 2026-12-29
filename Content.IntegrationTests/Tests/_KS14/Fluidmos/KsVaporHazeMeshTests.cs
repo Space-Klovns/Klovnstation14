@@ -152,6 +152,18 @@ public sealed class KsVaporHazeMeshTests
     }
 
     /// <summary>
+    ///     So a pattern on it goes on from cell to cell, and turns and moves with the grid.
+    /// </summary>
+    [Test]
+    public void WithoutAPartOfOneTheTextureLiesOverTheGrid()
+    {
+        foreach (var vertex in Build(Shown((new Vector2i(7, 3), Color.Red, 1f), (new Vector2i(-9, 3), Color.Blue, 1f))))
+        {
+            Assert.That(vertex.UV, Is.EqualTo(vertex.Position));
+        }
+    }
+
+    /// <summary>
     ///     A gas drawn as haze has its texture upright and whole on every cell, from its own part of an atlas.
     /// </summary>
     [Test]
