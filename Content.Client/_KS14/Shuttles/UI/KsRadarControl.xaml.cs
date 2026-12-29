@@ -101,9 +101,9 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private readonly HashSet<NetEntity> _ksRealDrawn = new();
     private readonly List<(Vector2 ScreenPos, KsSensorContactState Contact)> _ksContactHits = new();
 
-    private Vector2? _ksMousePos;
     private readonly KsContactText _ksContactText;
     private readonly KsContactLabels _ksContactLabels;
+    private readonly KsContactTooltip _ksContactTooltip;
     private readonly string _ksJammedText = Loc.GetString("ks-sensor-jammed");
 
     /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
@@ -143,6 +143,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksFont = IoCManager.Resolve<IResourceCache>()
             .GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody + 2);
         _ksContactLabels = new KsContactLabels(_ksFont, _ksContactText, _protoManager);
+        _ksContactTooltip = new KsContactTooltip(_ksFont, _ksContactText);
     }
 
     public void SetMatrix(EntityCoordinates? coordinates, Angle? angle)
@@ -376,7 +377,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksContactText.RangeOrigin = mapPos.Position;
         KsDrawContacts(handle, frame);
         _ksLifeSignDots.Draw(handle, frame, _ksLifeSigns, _ksContacts);
-        KsDrawContactTooltip(handle);
+        _ksContactTooltip.Draw(handle, frame, _ksContactHits);
     }
 
     /// <summary>
@@ -439,13 +440,13 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     protected override void MouseMove(GUIMouseMoveEventArgs args)
     {
         base.MouseMove(args);
-        _ksMousePos = args.RelativePosition * UIScale;
+        _ksContactTooltip.MousePosition = args.RelativePosition * UIScale;
     }
 
     protected override void MouseExited()
     {
         base.MouseExited();
-        _ksMousePos = null;
+        _ksContactTooltip.MousePosition = null;
     }
 
     /// <summary>
@@ -766,80 +767,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var probe = Vector2.Transform(worldOrigin + new Vector2(MathF.Cos(worldAngle), MathF.Sin(worldAngle)), worldToView);
         var dir = probe - apexView;
         return dir.LengthSquared() > 0f ? Vector2.Normalize(dir) : Vector2.UnitY;
-    }
-
-    /// <summary>Hover tooltip attributing a contact to the sensors and ships that see it.</summary>
-    private void KsDrawContactTooltip(DrawingHandleScreen handle)
-    {
-        if (_ksMousePos is not { } mousePos || _ksContactHits.Count == 0)
-            return;
-
-        KsSensorContactState? best = null;
-        var bestDist = 20f * UIScale;
-
-        foreach (var (pos, contact) in _ksContactHits)
-        {
-            var dist = (pos - mousePos).Length();
-            if (dist < bestDist)
-            {
-                bestDist = dist;
-                best = contact;
-            }
-        }
-
-        if (best == null)
-            return;
-
-        var curTime = _timing.CurTime;
-
-        // A bearing contact's position block is zeroed, so the coordinate line would
-        // print a (0, 0) lie; show the bearing instead. A hit point only ever exists
-        // for a bearing contact with a strobe, so the fallthrough cannot leak.
-        var whereLine = best.Quality == KsPositionQuality.Bearing && best.Bearing is { } strobe
-            ? _ksContactText.Bearing(strobe)
-            : _ksContactText.PositionAndRange(best, curTime);
-
-        var lines = new List<(string Text, Color Color)>
-        {
-            (_ksContactText.Name(best), KsHud.TooltipText),
-            best.Live
-                ? (_ksContactText.LiveText, KsHud.Live)
-                : (_ksContactText.LastSeen(best, curTime), KsHud.Memory),
-            (whereLine, KsHud.TooltipDetail),
-        };
-
-        foreach (var source in best.Sources)
-        {
-            lines.Add((_ksContactText.SourceLine(source), KsHud.TooltipDetail));
-        }
-
-        var width = 0f;
-        var height = 6f;
-        var dims = new List<Vector2>(lines.Count);
-
-        foreach (var (text, _) in lines)
-        {
-            var d = handle.GetDimensions(_ksFont, text, 0.8f);
-            dims.Add(d);
-            width = Math.Max(width, d.X);
-            height += d.Y + 2f;
-        }
-
-        width += 12f;
-
-        var origin = mousePos + new Vector2(16f, 8f);
-        origin = Vector2.Clamp(origin, Vector2.Zero, Vector2.Max(Vector2.Zero, (Vector2)PixelSize - new Vector2(width, height)));
-
-        var box = new UIBox2(origin, origin + new Vector2(width, height));
-        handle.DrawRect(box, KsHud.TooltipBackground);
-        handle.DrawRect(box, KsHud.TooltipBorder, false);
-
-        var linePos = origin + new Vector2(6f, 4f);
-        for (var i = 0; i < lines.Count; i++)
-        {
-            handle.DrawString(_ksFont, linePos, lines[i].Text, 0.8f, lines[i].Color);
-            linePos += new Vector2(0f, dims[i].Y + 2f);
-        }
     }
 
     /// <summary>
