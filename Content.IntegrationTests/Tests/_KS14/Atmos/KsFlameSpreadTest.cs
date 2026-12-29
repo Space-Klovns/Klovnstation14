@@ -21,7 +21,7 @@ using Content.IntegrationTests.Fixtures.Attributes;
 namespace Content.IntegrationTests.Tests._KS14.Atmos;
 
 /// <summary>
-///     Flame runs across a cold fuel spill from one lit tile (<c>PuddleSystem.Klovn.FlameSpread.cs</c>), quickly but not
+///     Flame runs across a cold fuel spill from one lit tile (<c>KsPuddleFlameSpreadSystem</c>), quickly but not
 ///         all at once, and stops at anything a flame can't light.
 /// </summary>
 public sealed class KsFlameSpreadTest : GameTest

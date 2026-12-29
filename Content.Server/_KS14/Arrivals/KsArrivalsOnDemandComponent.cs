@@ -1,5 +1,4 @@
 using System.Numerics;
-using Content.Server.Shuttles.Systems;
 
 namespace Content.Server._KS14.Arrivals;
 
@@ -7,7 +6,7 @@ namespace Content.Server._KS14.Arrivals;
 ///     Marks an arrivals shuttle that waits on a holding map until someone spawns aboard it, rather than looping
 ///         to a terminal.
 /// </summary>
-[RegisterComponent, Access(typeof(ArrivalsSystem))]
+[RegisterComponent, Access(typeof(KsOnDemandArrivalsSystem))]
 public sealed partial class KsArrivalsOnDemandComponent : Component
 {
     /// <summary>

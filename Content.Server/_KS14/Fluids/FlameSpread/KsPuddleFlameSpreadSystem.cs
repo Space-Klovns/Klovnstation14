@@ -1,7 +1,12 @@
+using Content.Server.Fluids.EntitySystems;
 using Content.Shared._KS14.Atmos.ChemicalFire;
+using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.TileEffects;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Fluids.Components;
+using Robust.Shared.Configuration;
 
-namespace Content.Server.Fluids.EntitySystems;
+namespace Content.Server._KS14.Fluids.FlameSpread;
 
 /// <summary>
 ///     Flame running across a spill. A burning tile is an open flame to the puddles next to it, so anything an open flame
@@ -14,12 +19,15 @@ namespace Content.Server.Fluids.EntitySystems;
 ///         the last update and the spread rate, with the fraction of a tile carried over, so how often puddles update
 ///         doesn't change how fast the flame moves.
 /// </remarks>
-public sealed partial class PuddleSystem
+public sealed partial class KsPuddleFlameSpreadSystem : EntitySystem
 {
-    [Dependency] private EntityQuery<ChemicalFireGridComponent> _chemicalFireGridQuery = default!;
+    [Dependency] private IConfigurationManager _configurationManager = default!;
+    [Dependency] private KsTileEffectSystem _tileEffectSystem = default!;
+    [Dependency] private PuddleSystem _puddleSystem = default!;
+    [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
 
     /// <summary>
-    ///     <see cref="Content.Shared._KS14.CCVar.KsCCVars.AtmosFlameSpreadRate"/>.
+    ///     <see cref="KsCCVars.AtmosFlameSpreadRate"/>.
     /// </summary>
     private float _flameSpreadRate;
 
@@ -61,7 +69,18 @@ public sealed partial class PuddleSystem
     /// </param>
     private record struct SpreadFlame(float Temperature, int StepsLeft);
 
-    private void UpdateFlameSpread(TimeSpan curTime)
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        Subs.CVar(_configurationManager, KsCCVars.AtmosFlameSpreadRate, value => _flameSpreadRate = value, invokeImmediately: true);
+    }
+
+    /// <summary>
+    ///     Spreads the flame for the time since this last ran. <see cref="PuddleSystem"/> calls it at the start of each
+    ///         scheduled tile-effect update, for those effects to read with <see cref="GetFlameTemperature"/>.
+    /// </summary>
+    public void UpdateFlameSpread(TimeSpan curTime, TimeSpan tileEffectUpdateInterval)
     {
         foreach (var tileFlames in _spreadFlames.Values)
         {
@@ -71,67 +90,88 @@ public sealed partial class PuddleSystem
 
         _spreadFlames.Clear();
 
+        var steps = TakeEarnedSteps(curTime, tileEffectUpdateInterval);
+        if (_flameSpreadRate <= 0f)
+            return;
+
+        var query = AllEntityQuery<ChemicalFireGridComponent>();
+        while (query.MoveNext(out var gridUid, out var chemicalFireGridComponent))
+        {
+            if (chemicalFireGridComponent.Tiles.Count > 0 && _puddleSystem.TryGetCachedGridPuddles(gridUid, out var tilePuddles))
+                SpreadFlamesOnGrid((gridUid, chemicalFireGridComponent), steps, tilePuddles);
+        }
+    }
+
+    /// <summary>
+    ///     The whole tiles the flame moves for the time since the last update, keeping the fraction for the next.
+    /// </summary>
+    private int TakeEarnedSteps(TimeSpan curTime, TimeSpan tileEffectUpdateInterval)
+    {
         // At most two intervals' worth, so a long pause (a paused or lagging server) doesn't send it across a whole spill
         var elapsed = _lastFlameSpreadUpdate == TimeSpan.MinValue
-            ? _tileEffectUpdateInterval
+            ? tileEffectUpdateInterval
             : curTime - _lastFlameSpreadUpdate;
-        if (elapsed > _tileEffectUpdateInterval * 2)
-            elapsed = _tileEffectUpdateInterval * 2;
+        if (elapsed > tileEffectUpdateInterval * 2)
+            elapsed = tileEffectUpdateInterval * 2;
 
         _lastFlameSpreadUpdate = curTime;
 
         if (_flameSpreadRate <= 0f)
         {
             _flameSpreadProgress = 0f;
-            return;
+            return 0;
         }
 
         _flameSpreadProgress += _flameSpreadRate * (float)elapsed.TotalSeconds;
         var steps = (int)MathF.Floor(_flameSpreadProgress);
         _flameSpreadProgress -= steps;
+        return steps;
+    }
 
-        foreach (var (gridUid, tilePuddles) in _gridPuddleCache)
+    private void SpreadFlamesOnGrid(Entity<ChemicalFireGridComponent> grid, int steps, IReadOnlyDictionary<Vector2i, Entity<PuddleComponent>> tilePuddles)
+    {
+        CollectBurningTiles(grid.Comp);
+        if (_burningTiles.Count == 0)
+            return;
+
+        if (!_spreadFlamePool.TryPop(out var tileFlames))
+            tileFlames = new Dictionary<Vector2i, SpreadFlame>();
+
+        _spreadFlames[grid.Owner] = tileFlames;
+
+        // An update that earned no whole tile moves the flame nowhere new, but burning tiles still light each other.
+        //      Without that, a puddle the flame lit while still cold would go out before the flame next moved.
+        if (steps == 0)
         {
-            if (!_chemicalFireGridQuery.TryComp(gridUid, out var chemicalFireGridComponent) ||
-                chemicalFireGridComponent.Tiles.Count == 0)
-                continue;
-
-            _burningTiles.Clear();
-            foreach (var (burningTile, tileFires) in chemicalFireGridComponent.Tiles)
-            {
-                var flameTemperature = 0f;
-                foreach (var fire in tileFires.Fires.Values)
-                    flameTemperature = MathF.Max(flameTemperature, fire.Comp.Temperature);
-
-                if (flameTemperature > 0f)
-                    _burningTiles.Add((burningTile, flameTemperature));
-            }
-
-            if (_burningTiles.Count == 0)
-                continue;
-
-            _burningTiles.Sort(HottestFirst);
-
-            if (!_spreadFlamePool.TryPop(out var tileFlames))
-                tileFlames = new Dictionary<Vector2i, SpreadFlame>();
-
-            _spreadFlames[gridUid] = tileFlames;
-
-            // An update that earned no whole tile moves the flame nowhere new, but burning tiles still light each other.
-            //      Without that, a puddle the flame lit while still cold would go out before the flame next moved.
-            if (steps == 0)
-            {
-                HoldFlamesBetweenBurningTiles(chemicalFireGridComponent, tilePuddles, tileFlames);
-                continue;
-            }
-
-            foreach (var (burningTile, flameTemperature) in _burningTiles)
-                SpreadFlameFrom(burningTile, flameTemperature, steps, tilePuddles, tileFlames);
+            HoldFlamesBetweenBurningTiles(grid.Comp, tilePuddles, tileFlames);
+            return;
         }
+
+        foreach (var (burningTile, flameTemperature) in _burningTiles)
+            SpreadFlameFrom(burningTile, flameTemperature, steps, tilePuddles, tileFlames);
+    }
+
+    /// <summary>
+    ///     Fills <see cref="_burningTiles"/> with the grid's burning tiles, each with its hottest fire.
+    /// </summary>
+    private void CollectBurningTiles(ChemicalFireGridComponent chemicalFireGridComponent)
+    {
+        _burningTiles.Clear();
+        foreach (var (burningTile, tileFires) in chemicalFireGridComponent.Tiles)
+        {
+            var flameTemperature = 0f;
+            foreach (var fire in tileFires.Fires.Values)
+                flameTemperature = MathF.Max(flameTemperature, fire.Comp.Temperature);
+
+            if (flameTemperature > 0f)
+                _burningTiles.Add((burningTile, flameTemperature));
+        }
+
+        _burningTiles.Sort(HottestFirst);
     }
 
     private void SpreadFlameFrom(Vector2i burningTile, float flameTemperature, int steps,
-        Dictionary<Vector2i, Entity<PuddleComponent>> tilePuddles, Dictionary<Vector2i, SpreadFlame> tileFlames)
+        IReadOnlyDictionary<Vector2i, Entity<PuddleComponent>> tilePuddles, Dictionary<Vector2i, SpreadFlame> tileFlames)
     {
         _flameSpreadQueue.Clear();
         _flameSpreadQueue.Enqueue((burningTile, steps));
@@ -153,10 +193,7 @@ public sealed partial class PuddleSystem
                     continue;
 
                 // A flame at least as hot has lit it already, so it can be lit; otherwise check this one can.
-                if (!reached &&
-                    (!tilePuddles.TryGetValue(tile, out var puddle) ||
-                     !_solutionContainerSystem.ResolveSolution(puddle.Owner, puddle.Comp.SolutionName, ref puddle.Comp.Solution, out var solution) ||
-                     !_tileEffectSystem.CanBeLitByFlame(solution, flameTemperature)))
+                if (!reached && !CanFlameLightTile(tile, flameTemperature, tilePuddles))
                     continue;
 
                 tileFlames[tile] = new SpreadFlame(reached ? spreadFlame.Temperature : flameTemperature, stepsLeft);
@@ -170,7 +207,7 @@ public sealed partial class PuddleSystem
     ///         reaching any tile not already alight.
     /// </summary>
     private void HoldFlamesBetweenBurningTiles(ChemicalFireGridComponent chemicalFireGridComponent,
-        Dictionary<Vector2i, Entity<PuddleComponent>> tilePuddles, Dictionary<Vector2i, SpreadFlame> tileFlames)
+        IReadOnlyDictionary<Vector2i, Entity<PuddleComponent>> tilePuddles, Dictionary<Vector2i, SpreadFlame> tileFlames)
     {
         // Hottest first, so each tile keeps the hottest flame next to it
         foreach (var (burningTile, flameTemperature) in _burningTiles)
@@ -180,9 +217,7 @@ public sealed partial class PuddleSystem
                 var tile = burningTile + offset;
                 if (tileFlames.ContainsKey(tile) ||
                     !chemicalFireGridComponent.Tiles.ContainsKey(tile) ||
-                    !tilePuddles.TryGetValue(tile, out var puddle) ||
-                    !_solutionContainerSystem.ResolveSolution(puddle.Owner, puddle.Comp.SolutionName, ref puddle.Comp.Solution, out var solution) ||
-                    !_tileEffectSystem.CanBeLitByFlame(solution, flameTemperature))
+                    !CanFlameLightTile(tile, flameTemperature, tilePuddles))
                     continue;
 
                 tileFlames[tile] = new SpreadFlame(flameTemperature, StepsLeft: 0);
@@ -191,14 +226,24 @@ public sealed partial class PuddleSystem
     }
 
     /// <summary>
+    ///     Whether the tile has a puddle that an open flame this hot lights.
+    /// </summary>
+    private bool CanFlameLightTile(Vector2i tile, float flameTemperature, IReadOnlyDictionary<Vector2i, Entity<PuddleComponent>> tilePuddles)
+    {
+        return tilePuddles.TryGetValue(tile, out var puddle) &&
+               _solutionContainerSystem.ResolveSolution(puddle.Owner, puddle.Comp.SolutionName, ref puddle.Comp.Solution, out var solution) &&
+               _tileEffectSystem.CanBeLitByFlame(solution, flameTemperature);
+    }
+
+    /// <summary>
     ///     The temperature of flame reaching this puddle from a burning tile nearby, if any does.
     /// </summary>
-    private float? GetSpreadFlameTemperature(EntityUid puddleUid)
+    public float? GetFlameTemperature(EntityUid puddleUid)
     {
-        if (!_puddleCacheLocations.TryGetValue(puddleUid, out var location) ||
-            !_spreadFlames.TryGetValue(location.GridUid, out var tileFlames))
+        if (!_puddleSystem.TryGetCachedPuddleTile(puddleUid, out var gridUid, out var tile) ||
+            !_spreadFlames.TryGetValue(gridUid, out var tileFlames))
             return null;
 
-        return tileFlames.TryGetValue(location.Indices, out var spreadFlame) ? spreadFlame.Temperature : null;
+        return tileFlames.TryGetValue(tile, out var spreadFlame) ? spreadFlame.Temperature : null;
     }
 }

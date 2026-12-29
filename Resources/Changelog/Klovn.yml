@@ -4440,3 +4440,9 @@ Entries:
       message: AI Flood no longer keep turning back for a weapon they can't pick up.
   id: 362
   time: '2026-12-29T01:58:00.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: Anomaly scanners can show some data as unknown again.
+  id: 363
+  time: '2026-12-29T08:54:16.0000000+00:00'
