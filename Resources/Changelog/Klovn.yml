@@ -4382,3 +4382,11 @@ Entries:
         it moves, instead of mol/s.
   id: 358
   time: '2026-12-28T21:11:01.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        Steam and other vapors condense on tiles at their proper rate, up to
+        nine times faster than before.
+  id: 359
+  time: '2026-12-28T22:46:40.0000000+00:00'
