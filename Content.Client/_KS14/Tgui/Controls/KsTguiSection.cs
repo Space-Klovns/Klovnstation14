@@ -12,6 +12,7 @@ namespace Content.Client._KS14.Tgui.Controls;
 ///         stacked in a window are 6 apart in tgui (<see cref="Gap"/>): give the box holding them that
 ///         <c>SeparationOverride</c>.
 /// </summary>
+[Virtual]
 public class KsTguiSection : KsSectionPanel
 {
     /// <summary>
