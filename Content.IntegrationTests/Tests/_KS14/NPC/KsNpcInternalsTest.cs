@@ -2,8 +2,10 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.NPC.Internals;
 using Content.Server.Atmos.EntitySystems;
+using Content.Server.Body.Components;
 using Content.Server.Body.Systems;
 using Content.Server.Fluids.EntitySystems;
+using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Body.Components;
@@ -210,6 +212,28 @@ public sealed class KsNpcInternalsTest : GameTest
     }
 
     /// <summary>
+    ///     Reagent vapor in otherwise good air puts them on, and the last traces of it don't.
+    /// </summary>
+    [Test]
+    public async Task TestFumesPutThemOn([Values] bool enough)
+    {
+        var (mobUid, _, mapUid) = await SetUp(breathable: true);
+
+        await Server.WaitAssertion(() =>
+        {
+            var air = MakeBreathable(mapUid);
+            var units = SEntMan.GetComponent<NpcInternalsUserComponent>(mobUid).FumesUnits * (enough ? 1.1f : 0.9f);
+            var moles = units * Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(Reagent);
+            air.Fluid = new KsFluidMixture();
+            air.Fluid.SetAmount(new KsFluidReagentKey(Reagent, null), new KsFluidAmount(0f, 0f, moles));
+
+            var inhaleEvent = new InhaleLocationEvent(air, SEntMan.GetComponent<RespiratorComponent>(mobUid));
+            SEntMan.EventBus.RaiseLocalEvent(mobUid, ref inhaleEvent);
+            Assert.That(Server.System<InternalsSystem>().AreInternalsWorking(mobUid), Is.EqualTo(enough));
+        });
+    }
+
+    /// <summary>
     ///     Smoke that carries nothing is no reason to put them on.
     /// </summary>
     [Test]
@@ -267,11 +291,14 @@ public sealed class KsNpcInternalsTest : GameTest
         return (mobUid, tankUid, testMap.MapUid);
     }
 
-    private void MakeBreathable(EntityUid mapUid)
+    /// <returns>A copy of the map's new air.</returns>
+    private GasMixture MakeBreathable(EntityUid mapUid)
     {
         var moles = new float[Atmospherics.AdjustedNumberOfGases];
         moles[(int) Gas.Oxygen] = 21.824779f;
         moles[(int) Gas.Nitrogen] = 82.10312f;
-        Server.System<AtmosphereSystem>().SetMapAtmosphere(mapUid, space: false, new GasMixture(moles, Atmospherics.T20C));
+        var air = new GasMixture(moles, Atmospherics.T20C);
+        Server.System<AtmosphereSystem>().SetMapAtmosphere(mapUid, space: false, air.Clone());
+        return air;
     }
 }

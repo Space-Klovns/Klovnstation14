@@ -3,6 +3,7 @@ using Content.Server.Atmos.EntitySystems;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
+using Content.Shared.FixedPoint;
 using Robust.Shared.Configuration;
 
 namespace Content.Server._KS14.Fluidmos.Vapor;
@@ -15,7 +16,7 @@ namespace Content.Server._KS14.Fluidmos.Vapor;
 /// <remarks>
 ///     <c>AtmosphereSystem.Klovn.Vapor.cs</c> calls it, once per cycle and grid, within atmos's time budget. A tile holding
 ///         vapor is woken whenever LINDA has it active or lets go of it, which every change to a tile's air makes happen,
-///         and sleeps once it is even with its neighbours.
+///         and sleeps once it is even with its neighbours and has no traces left to fade.
 /// </remarks>
 public sealed partial class KsTileVaporSystem : EntitySystem
 {
@@ -37,6 +38,7 @@ public sealed partial class KsTileVaporSystem : EntitySystem
 
     private float _minimumMoles;
     private float _settledRatio;
+    private float _traceSeconds;
 
     /// <summary>
     ///     Whether vapor spreads. Off, it stays where it is.
@@ -49,6 +51,7 @@ public sealed partial class KsTileVaporSystem : EntitySystem
 
         Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporMinimumMoles, value => _minimumMoles = MathF.Max(value, Atmospherics.GasMinMoles), invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporSettledRatio, value => _settledRatio = Math.Clamp(value, 0f, MaxSettledRatio), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosTileVaporTraceSeconds, value => _traceSeconds = value, invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.AtmosTileVapor, SetEnabled, invokeImmediately: true);
     }
 
@@ -68,14 +71,32 @@ public sealed partial class KsTileVaporSystem : EntitySystem
         if (!(moles > 0f) || _atmosphereSystem.GetGridTileMixture(gridUid, indices, excite: true) is not { Immutable: false } air)
             return false;
 
-        air.Fluid ??= new KsFluidMixture();
-        air.Fluid.TryGetAmount(key, out var amount);
-        amount.Vapor += moles;
-        air.Fluid.SetAmount(key, amount);
-        if (air.Fluid.IsEmpty)
-            air.Fluid = null;
-
+        var vapor = new KsFluidMixture(capacity: 1);
+        vapor.SetAmount(key, new KsFluidAmount(0f, 0f, moles));
+        MergeVapor(air, vapor, air.Temperature);
         return true;
+    }
+
+    /// <summary>
+    ///     Lets vapor out over a tile. It goes where gas let out there would: into the tile's air, or lost to the sky of a
+    ///         planet or to space.
+    /// </summary>
+    /// <param name="gridUid">The tile's grid, or null off any grid.</param>
+    /// <param name="mapUid">The map the tile is on, whose air it has if it has none of its own.</param>
+    /// <returns>False if the tile has no air at all, as inside a wall, so that nothing was let out.</returns>
+    public bool ReleaseVapor(EntityUid? gridUid, EntityUid? mapUid, Vector2i indices, KsFluidMixture vapor, float temperature)
+    {
+        if (_atmosphereSystem.GetTileMixture(gridUid, mapUid, indices, excite: true) is not { } air)
+            return false;
+
+        MergeVapor(air, vapor, temperature);
+        return true;
+    }
+
+    private void MergeVapor(GasMixture air, KsFluidMixture vapor, float temperature)
+    {
+        if (!vapor.IsEmpty)
+            _atmosphereSystem.Merge(air, new GasMixture(air.Volume) { Temperature = temperature, Fluid = vapor });
     }
 
     /// <summary>
@@ -117,11 +138,38 @@ public sealed partial class KsTileVaporSystem : EntitySystem
 
         while (tiles-- > 0 && vaporComponent.Run.TryDequeue(out var tile))
         {
-            if (tile.Air is not { Fluid: not null, Immutable: false } air || !Spread(vaporComponent, tile, air, cycle))
+            vaporComponent.Handled.Add(tile.GridIndices);
+            if (tile.Air is not { Fluid: not null, Immutable: false } air)
+            {
+                vaporComponent.Awake.Remove(tile);
+                continue;
+            }
+
+            var unsettled = Spread(vaporComponent, tile, air, cycle);
+            var fading = FadeTraces(air);
+            if (!unsettled && !fading)
                 vaporComponent.Awake.Remove(tile);
         }
 
         return vaporComponent.Run.Count == 0;
+    }
+
+    /// <summary>
+    ///     Fades what is too little of a reagent for a solution to hold, which nobody could breathe in or clean up.
+    ///         Slowly, so that a leak of less than that at a time still builds up.
+    /// </summary>
+    /// <returns>Whether any is left to fade.</returns>
+    private bool FadeTraces(GasMixture air)
+    {
+        if (air.Fluid is not { } fluid || !(_traceSeconds > 0f))
+            return false;
+
+        var traceUnits = (float)FixedPoint2.Epsilon;
+        var fading = fluid.Reagents.FadeVaporTraces(traceUnits, traceUnits * _atmosphereSystem.RealAtmosTime() / _traceSeconds, _propertiesSystem);
+        if (fluid.IsEmpty)
+            air.Fluid = null;
+
+        return fading;
     }
 
     /// <returns>Whether the tile is still uneven with a neighbour.</returns>

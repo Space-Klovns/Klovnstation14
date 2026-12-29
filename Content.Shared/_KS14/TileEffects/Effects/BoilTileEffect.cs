@@ -11,7 +11,7 @@ namespace Content.Shared._KS14.TileEffects.Effects;
 
 /// <summary>
 ///     Boils the reagent off a solution hotter than the reagent's boiling point at the tile's pressure, into the tile's
-///         air as gas, or as smoke when it has no gas. Boiling takes <see cref="LatentHeat"/> out of the solution for every
+///         air as gas, or as vapor when it has no gas. Boiling takes <see cref="LatentHeat"/> out of the solution for every
 ///         unit, which is how water cools a hot puddle far more than its heat capacity alone would: it is the puddle-side
 ///         counterpart of the latent heat <c>ExtinguishTileReaction</c> takes out of the air.
 /// </summary>
@@ -97,11 +97,11 @@ public sealed partial class BoilTileEffect : KsTileEffect
     public bool Evaporate;
 
     /// <summary>
-    ///     Whether the reagent boils into smoke over the tile instead of into a gas, for volatile reagents with none: a hot
-    ///         puddle of fuel boils into a cloud.
+    ///     Whether the reagent boils into vapor in the tile's air instead of into a gas, for volatile reagents with none: a
+    ///         hot puddle of fuel boils into fumes.
     /// </summary>
     [DataField]
-    public bool Smoke;
+    public bool Vapor;
 
     public override bool Execute(TileRef tileRef, float scale, ref KsTileEffectContext context)
     {
@@ -110,7 +110,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
             return false;
 
         Gas? gas = null;
-        if (!Smoke && (gas = GetGas(reagentPrototype)) == null)
+        if (!Vapor && (gas = GetGas(reagentPrototype)) == null)
             return false;
 
         var latentHeat = GetLatentHeat(reagentPrototype);
@@ -165,7 +165,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
     }
 
     /// <summary>
-    ///     Boils what a solution above its boiling point can on its own heat, cooling it, into gas or smoke.
+    ///     Boils what a solution above its boiling point can on its own heat, cooling it, into gas or vapor.
     /// </summary>
     /// <returns>The units that boiled.</returns>
     private float BoilOnOwnHeat(in BoilState state, Gas? gas, ReagentId reagent)
@@ -179,7 +179,7 @@ public sealed partial class BoilTileEffect : KsTileEffect
         var boiled = gas is { } hotGas
             ? RaiseBoil(state.TileRef, hotGas, hotUnits, state.MolesPerUnit, state.SpecificHeat * temperature,
                 latentEnergyPerUnitFromAir: 0f, Atmospherics.TCMB)
-            : RaiseSmoke(state.TileRef, reagent, hotUnits, state.LocalBoilingPoint);
+            : RaiseVapor(state.TileRef, reagent, hotUnits, temperature);
 
         // Temperature is intensive, so removing the boiled units afterwards leaves this in place.
         if (boiled > 0f)
@@ -302,16 +302,16 @@ public sealed partial class BoilTileEffect : KsTileEffect
     }
 
     /// <summary>
-    ///     Asks the server to put up to <paramref name="units"/> into smoke over the tile.
+    ///     Asks the server to put up to <paramref name="units"/> into the tile's air as vapor.
     /// </summary>
     /// <returns>The units that went.</returns>
-    private float RaiseSmoke(TileRef tileRef, ReagentId reagent, float units, float temperature)
+    private float RaiseVapor(TileRef tileRef, ReagentId reagent, float units, float temperature)
     {
         units = (float)FixedPoint2.New(units);
         if (units <= 0f)
             return 0f;
 
-        var ev = new KsTileEffectSmokeEvent(tileRef.GridUid, tileRef.GridIndices, reagent, units, temperature);
+        var ev = new KsTileEffectVaporEvent(tileRef.GridUid, tileRef.GridIndices, reagent, units, temperature);
         EntityManager.EventBus.RaiseEvent(EventSource.Local, ref ev);
         return ev.Handled ? units : 0f;
     }

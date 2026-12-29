@@ -1,4 +1,4 @@
-# Light ends: boil away at room temperature, so a spill leaves as smoke.
+# Light ends: boil away at room temperature, so a spill leaves as fumes.
 
 - type: reagent
   parent: KsBaseHydrocarbon
@@ -15,7 +15,7 @@
     mixingFamily: KsHydrocarbon
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
 
 - type: reagent
   parent: KsBaseHydrocarbon
@@ -32,7 +32,7 @@
     mixingFamily: KsHydrocarbon
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true
 
 - type: reagent
   parent: KsBaseHydrocarbon
@@ -54,4 +54,4 @@
     mixingFamily: KsHydrocarbon
   tileEffects:
   - !type:BoilTileEffect
-    smoke: true
+    vapor: true

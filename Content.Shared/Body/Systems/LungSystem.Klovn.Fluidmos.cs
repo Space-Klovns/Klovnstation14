@@ -9,7 +9,11 @@ namespace Content.Shared.Body.Systems;
 public sealed partial class LungSystem
 {
     [Dependency] private KsFluidmosPropertiesSystem _ksFluidmosPropertiesSystem = default!;
-    [Dependency] private SharedBloodstreamSystem _bloodstreamSystem = default!;
+
+    /// <summary>
+    ///     What a solution holds may round to this much more than it should.
+    /// </summary>
+    private const float KsRoundingUnits = 0.01f;
 
     /// <summary>
     ///     Breathes in a gas mixture's unlinked vapor, adding it to the lung's solution as reagents in physical units
@@ -20,7 +24,8 @@ public sealed partial class LungSystem
     ///     <para>
     ///         The breath holds vapor only (<c>GasTankSystem.RemoveAirOutput</c> leaves liquid and solid behind). A
     ///         solution holds whole 0.01u, so the fraction of a step a breath doesn't fill waits in the lung's
-    ///         <see cref="KsLungVaporComponent"/> for the next breath: a dilute tank delivers over many breaths.
+    ///         <see cref="KsLungVaporComponent"/> for the next breath: a dilute tank delivers over many breaths. What the
+    ///         lung has no room for beside the breath's gas waits there too, or it would push out the oxygen.
     ///         Condensed fluid in the breath is left on the gas for the merge guard to report rather than silently
     ///         deleted.
     ///     </para>
@@ -32,19 +37,23 @@ public sealed partial class LungSystem
     /// <returns>What was added to the lung's solution, or null if nothing was.</returns>
     public Solution? KsInhaleUnlinkedVapor(Entity<LungComponent> entity, GasMixture gas)
     {
-        if (gas.Fluid is not { } fluid || fluid.CondensedUnits > 0f)
+        if (gas.Fluid is { CondensedUnits: > 0f })
             return null;
 
         var (uid, lung) = entity;
-        var pending = EnsureComp<KsLungVaporComponent>(uid).Pending;
-        pending.Add(fluid);
-        gas.Fluid = null;
+        if (gas.Fluid is { } fluid)
+        {
+            EnsureComp<KsLungVaporComponent>(uid).Pending.Add(fluid);
+            gas.Fluid = null;
+        }
 
-        if (pending.VaporMoles <= 0f ||
+        // A breath without vapor takes in what waits as well.
+        if (!TryComp<KsLungVaporComponent>(uid, out var vaporComponent) || vaporComponent.Pending is not { VaporMoles: > 0f } pending ||
             !_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var solution))
             return null;
 
-        var inhaledSolution = pending.TakeVaporAsSolution(pending.VaporMoles, _ksFluidmosPropertiesSystem);
+        var share = MathF.Min(KsGetRoomBesideGas(lung, solution, gas) / pending.GetVaporUnits(_ksFluidmosPropertiesSystem), 1f);
+        var inhaledSolution = pending.TakeVaporAsSolution(pending.VaporMoles * share, _ksFluidmosPropertiesSystem);
         if (inhaledSolution.Volume <= FixedPoint2.Zero)
             return null;
 
@@ -54,14 +63,41 @@ public sealed partial class LungSystem
     }
 
     /// <summary>
+    ///     How many units of vapor a lung can take along with the gas in <paramref name="breath"/>, besides what already
+    ///         waits in its <see cref="KsLungVaporComponent"/>. Any vapor in the breath itself doesn't count.
+    /// </summary>
+    public float KsGetRoomForVapor(Entity<LungComponent> entity, GasMixture breath)
+    {
+        var (uid, lung) = entity;
+        if (!_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var solution))
+            return 0f;
+
+        var waiting = TryComp<KsLungVaporComponent>(uid, out var vaporComponent)
+            ? vaporComponent.Pending.GetVaporUnits(_ksFluidmosPropertiesSystem)
+            : 0f;
+        return MathF.Max(KsGetRoomBesideGas(lung, solution, breath) - waiting, 0f);
+    }
+
+    /// <summary>
+    ///     Units a lung's solution still has room for once the gas in the lung and in <paramref name="breath"/> is in it.
+    /// </summary>
+    private float KsGetRoomBesideGas(LungComponent lung, Solution solution, GasMixture breath)
+    {
+        var gasSolution = new Solution();
+        GasToReagent(lung.Air, gasSolution);
+        GasToReagent(breath, gasSolution);
+        return MathF.Max((float)(solution.AvailableVolume - gasSolution.Volume) - KsRoundingUnits, 0f);
+    }
+
+    /// <summary>
     ///     Moves what <see cref="KsInhaleUnlinkedVapor"/> added to the lung's solution, and the lung did not pass on, to the
-    ///         body's bloodstream, whole and unscaled, so nothing is deleted when the lung is cleared on exhale. Lungs
+    ///         body's bloodstream, unscaled, so nothing is deleted when the lung is cleared on exhale. Lungs
     ///         only pass on 0.25u of a reagent per breath (<c>MetabolismSolutionEntry.TransferRate</c>), which is less
     ///         than a breath of vapor carries.
     /// </summary>
     /// <remarks>
-    ///     Call it after the lung has metabolized. Without a body or bloodstream, or if the bloodstream is full, nothing
-    ///         moves, and the exhale clears the lung as before.
+    ///     Call it after the lung has metabolized. What the bloodstream has no room for waits in the lung's
+    ///         <see cref="KsLungVaporComponent"/> for the next breath, and so does all of it without a bloodstream.
     /// </remarks>
     public void KsPassInhaledVaporToBloodstream(Entity<LungComponent> entity, Solution? inhaledVapor)
     {
@@ -69,11 +105,10 @@ public sealed partial class LungSystem
             return;
 
         var (uid, lung) = entity;
-        if (!TryComp<OrganComponent>(uid, out var organ) || organ.Body is not { } body ||
-            !_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var lungSolution))
+        if (!_solutionContainerSystem.ResolveSolution(uid, lung.SolutionName, ref lung.Solution, out var lungSolution))
             return;
 
-        var toBlood = new Solution();
+        var leftOver = new Solution();
         foreach (var (reagent, inhaled) in inhaledVapor.Contents)
         {
             var left = lungSolution.GetReagentQuantity(reagent);
@@ -82,13 +117,20 @@ public sealed partial class LungSystem
                 continue;
 
             _solutionContainerSystem.RemoveReagent(lung.Solution.Value, reagent, quantity);
-            toBlood.AddReagent(reagent, quantity);
+            leftOver.AddReagent(reagent, quantity);
         }
 
-        if (toBlood.Volume <= FixedPoint2.Zero)
+        if (leftOver.Volume <= FixedPoint2.Zero)
             return;
 
-        _bloodstreamSystem.TryAddToBloodstream(body, toBlood);
+        // Takes what fits out of it.
+        if (TryComp<OrganComponent>(uid, out var organ) && organ.Body is { } body &&
+            TryComp<BloodstreamComponent>(body, out var bloodstreamComponent) &&
+            _solutionContainerSystem.TryGetSolution(body, bloodstreamComponent.BloodSolutionName, out var bloodEntity, out var bloodSolution) &&
+            bloodSolution.AvailableVolume > FixedPoint2.Zero)
+            _solutionContainerSystem.TryTransferSolution(bloodEntity.Value, leftOver, leftOver.Volume);
+
+        EnsureComp<KsLungVaporComponent>(uid).Pending.AddSolutionAsVapor(leftOver, _ksFluidmosPropertiesSystem);
     }
 
     /// <summary>

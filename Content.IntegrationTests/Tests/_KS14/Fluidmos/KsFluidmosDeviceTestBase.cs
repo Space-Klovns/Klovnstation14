@@ -10,7 +10,6 @@ using Content.Shared._KS14.Fluidmos;
 using Content.Shared.Atmos;
 using Content.Shared.Atmos.Components;
 using Content.Shared.Chemistry.Components;
-using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
 using Robust.Shared.GameObjects;
@@ -85,20 +84,28 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
                solution.Comp.Solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero;
     }
 
-    protected bool AnySmokeHas(ProtoId<ReagentPrototype> reagent)
+    /// <summary>
+    ///     Stops the grid's atmos, so that vapor let out over the test map's one tile isn't off to the map's sky before it can
+    ///         be counted. <see cref="UpdateDevice"/> still works devices by hand.
+    /// </summary>
+    protected void FreezeAir(TestMapData testMap)
     {
-        var entityManager = Pair.Server.EntMan;
-        var solutionContainerSystem = entityManager.System<SharedSolutionContainerSystem>();
-        var query = entityManager.AllEntityQueryEnumerator<SmokeComponent>();
+        Pair.Server.System<AtmosphereSystem>().SetAtmosphereSimulation((testMap.Grid.Owner, Pair.Server.EntMan.GetComponent<GridAtmosphereComponent>(testMap.Grid.Owner)), false);
+    }
 
-        while (query.MoveNext(out var smokeUid, out _))
-        {
-            if (solutionContainerSystem.TryGetSolution(smokeUid, SmokeComponent.SolutionName, out _, out var solution) &&
-                solution.GetTotalPrototypeQuantity(reagent) > FixedPoint2.Zero)
-                return true;
-        }
+    protected GasMixture TileAir(TestMapData testMap)
+    {
+        return Pair.Server.System<AtmosphereSystem>().GetTileMixture(testMap.Grid.Owner, null, testMap.Tile.GridIndices)!;
+    }
 
-        return false;
+    /// <summary>
+    ///     Units of ethanol that a mixture holds as vapor.
+    /// </summary>
+    protected float EthanolVapor(GasMixture? air)
+    {
+        return air?.Fluid != null && air.Fluid.TryGetAmount(EthanolKey, out var amount)
+            ? amount.Vapor / Pair.Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(EthanolReagent)
+            : 0f;
     }
 
     protected PipeNode PipeNode(EntityUid pipeUid)

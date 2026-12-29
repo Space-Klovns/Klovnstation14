@@ -1,4 +1,5 @@
 using Content.Client._KS14.Atmos.GasOverlayFade;
+using Content.Shared._KS14.CCVar;
 using Content.Shared.Atmos;
 using Content.Shared.CCVar;
 using Robust.Shared.Timing;
@@ -24,6 +25,7 @@ public sealed partial class GasTileOverlaySystem
     private void KsInitializeFades()
     {
         Subs.CVar(ConfMan, CCVars.NetGasOverlayTickRate, value => _ksFadeDuration = value > 1f ? 1f / value : 1f, true);
+        Subs.CVar(ConfMan, KsCCVars.AtmosGasHaze, value => _ksGasHaze = value, invokeImmediately: true);
     }
 
     /// <summary>

@@ -1,0 +1,142 @@
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
+using Content.Client._KS14.Fluidmos.Vapor;
+using Content.Shared._KS14.Atmos.HazeEdges;
+using Content.Shared._KS14.Fluidmos.Vapor;
+using Robust.Shared.Maths;
+
+namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
+
+/// <summary>
+///     Puts haze and what stops it on tiles, and reads what <see cref="KsVaporHazeMesh"/> draws of it.
+/// </summary>
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // Tests run at the same time, and each has its own haze.
+public abstract class KsHazeMeshTestBase
+{
+    /// <summary>
+    ///     Off any line the triangles are cut along.
+    /// </summary>
+    protected const float Off = 0.013f;
+
+    /// <summary>
+    ///     In a chunk, and at its corners, where the next tile is in another chunk.
+    /// </summary>
+    protected static readonly Vector2i[] Tiles = [new(3, 3), new(0, 0), new(7, 7), new(-1, 0)];
+
+    protected static readonly Vector2i[] Directions = [new(0, 1), new(1, 0), new(0, -1), new(-1, 0)];
+
+    protected readonly Dictionary<Vector2i, KsVaporHazeFade> Fades = new();
+    protected readonly Dictionary<Vector2i, KsHazeEdgeChunk> Edges = new();
+    protected KsHazeSight? Sight;
+
+    /// <summary>
+    ///     Looks from the middle of a tile, or some tiles from there. What is filled blocks sight, and so does a diagonal wall.
+    /// </summary>
+    protected void LookFrom(Vector2i tile, Vector2 offset = default, bool blocksSight = true)
+    {
+        LookFrom(tile + new Vector2(0.5f, 0.5f) + offset, blocksSight);
+    }
+
+    /// <param name="position">In tiles.</param>
+    protected void LookFrom(Vector2 position, bool blocksSight = true)
+    {
+        var blocking = new HashSet<Vector2i>();
+        foreach (var (index, chunk) in Edges)
+        {
+            for (var i = 0; i < KsVaporHazeChunk.Size * KsVaporHazeChunk.Size; i++)
+            {
+                if (blocksSight && ((chunk.Get(i) & KsHazeEdges.Full) != 0 || SolidCorner(chunk.Get(i)) != Vector2.Zero))
+                    blocking.Add(index * KsVaporHazeChunk.Size + new Vector2i(i % KsVaporHazeChunk.Size, i / KsVaporHazeChunk.Size));
+            }
+        }
+
+        Sight = new KsHazeSight(position, default, (_, other) => blocking.Contains(other));
+    }
+
+    /// <returns>Which corner a tile with two blocked sides that meet is solid at, from its middle. Zero if it isn't such a tile.</returns>
+    protected static Vector2 SolidCorner(KsHazeEdges edges)
+    {
+        if (BitOperations.PopCount((uint)edges) != 2)
+            return Vector2.Zero;
+
+        var x = ((edges & KsHazeEdges.East) != 0 ? 1f : 0f) - ((edges & KsHazeEdges.West) != 0 ? 1f : 0f);
+        var y = ((edges & KsHazeEdges.North) != 0 ? 1f : 0f) - ((edges & KsHazeEdges.South) != 0 ? 1f : 0f);
+        return x == 0f || y == 0f ? Vector2.Zero : new Vector2(x, y);
+    }
+
+    protected void SetHaze(Vector2i tile, Color color, float thickness)
+    {
+        var chunk = new KsVaporHazeChunk(KsVaporHazeChunk.GetIndex(tile));
+        if (!Fades.TryGetValue(chunk.Index, out var fade))
+            Fades[chunk.Index] = fade = new KsVaporHazeFade();
+
+        fade.Shown[chunk.GetTileIndex(tile)] = color.RGBA with { W = thickness };
+    }
+
+    protected void AddEdges(Vector2i tile, KsHazeEdges edges)
+    {
+        var index = KsVaporHazeChunk.GetIndex(tile);
+        if (!Edges.TryGetValue(index, out var chunk))
+            Edges[index] = chunk = new KsHazeEdgeChunk(index);
+
+        var tileIndex = new KsVaporHazeChunk(index).GetTileIndex(tile);
+        chunk.Set(tileIndex, chunk.Get(tileIndex) | edges);
+    }
+
+    /// <summary>
+    ///     Something thin on a tile, on the side that faces that way.
+    /// </summary>
+    protected void Block(Vector2i tile, Vector2i direction)
+    {
+        AddEdges(tile, (direction.X, direction.Y) switch
+        {
+            (0, 1) => KsHazeEdges.North,
+            (1, 0) => KsHazeEdges.East,
+            (0, -1) => KsHazeEdges.South,
+            _ => KsHazeEdges.West,
+        });
+    }
+
+    /// <summary>
+    ///     A tile and the two beside it, as if along a corridor's width.
+    /// </summary>
+    protected static Vector2i[] Row(Vector2i tile, Vector2i direction)
+    {
+        var beside = new Vector2i(direction.Y, direction.X);
+        return [tile - beside, tile, tile + beside];
+    }
+
+    protected void SetRow(Vector2i tile, Vector2i direction, Color color, float thickness)
+    {
+        foreach (var other in Row(tile, direction))
+        {
+            SetHaze(other, color, thickness);
+        }
+    }
+
+    protected void BlockRow(Vector2i tile, Vector2i direction, Vector2i facing)
+    {
+        foreach (var other in Row(tile, direction))
+        {
+            Block(other, facing);
+        }
+    }
+
+    /// <summary>
+    ///     How thick haze is every twentieth of a tile, from the middle of a tile to just short of that of the next.
+    /// </summary>
+    protected float[] Profile(Vector2i tile, Vector2i direction)
+    {
+        return Enumerable.Range(0, 19).Select(i => At(tile, direction, i / 20f + 0.03f).W).ToArray();
+    }
+
+    /// <param name="distance">Tiles from the middle of the tile.</param>
+    protected Vector4 At(Vector2i tile, Vector2i direction, float distance)
+    {
+        var point = (Vector2)tile + new Vector2(0.5f + Off, 0.5f + 2f * Off) + (Vector2)direction * distance;
+        return KsHazeTriangles.At(KsHazeTriangles.Build(Fades, Edges, sight: Sight), point.X, point.Y);
+    }
+}

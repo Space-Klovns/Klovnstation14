@@ -1,0 +1,5 @@
+# What a portable scrubber took in can be drawn off into a beaker. KsReagentTapTests runs the real one.
+- type: !PartialOnly entity
+  id: PortableScrubber
+  components:
+  - type: KsReagentTap

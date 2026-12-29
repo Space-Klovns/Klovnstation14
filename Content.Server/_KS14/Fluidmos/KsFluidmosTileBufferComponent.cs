@@ -4,7 +4,7 @@ using Content.Shared.Chemistry.Components;
 namespace Content.Server._KS14.Fluidmos;
 
 /// <summary>
-///     Fluid a device has released towards its tile, held until there is enough to be worth a puddle or a puff of smoke.
+///     Fluid a device has released towards its tile, held until there is enough to be worth a puddle.
 ///         Flushed when the device shuts down.
 /// </summary>
 [RegisterComponent, Access(typeof(KsFluidmosTileSystem))]
@@ -15,12 +15,6 @@ public sealed partial class KsFluidmosTileBufferComponent : Component
     /// </summary>
     [DataField]
     public Solution Liquid = new();
-
-    /// <summary>
-    ///     Unlinked vapor, as the units it came from, waiting to become smoke.
-    /// </summary>
-    [DataField]
-    public Solution Vapor = new();
 
     /// <summary>
     ///     What a release held too little of to make the 0.01u a solution stores, carried into the next release rather

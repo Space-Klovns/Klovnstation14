@@ -219,9 +219,10 @@ namespace Content.Server.Atmos.EntitySystems
         /// <summary>
         ///     Scrubs specified gases from a gas mixture into a <see cref="destination"/> gas mixture.
         /// </summary>
-        public void ScrubInto(GasMixture mixture, GasMixture destination, IReadOnlyCollection<Gas> filterGases, float? ksInletPressure = null, GasMixture? ksHeatSink = null /* KS14: added, compresses what is scrubbed from this pressure, shedding heat into the sink */, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */)
+        public void ScrubInto(GasMixture mixture, GasMixture destination, IReadOnlyCollection<Gas> filterGases, float? ksInletPressure = null, GasMixture? ksHeatSink = null /* KS14: added, compresses what is scrubbed from this pressure, shedding heat into the sink */, EntityUid? ksDeviceUid = null /* KS14: added, the device doing it, which is billed for the work */, bool ksScrubVapor = false /* KS14: added, whether it takes the reagent vapor too */)
         {
             var buffer = new GasMixture(mixture.Volume) { Temperature = mixture.Temperature };
+            if (ksScrubVapor) mixture.KsMoveVaporTo(buffer); // KS14
 
             foreach (var gas in filterGases)
             {

@@ -18,7 +18,7 @@
 
   Boiling takes heat and condensing gives it back. A pipe full of boiling liquid stays cold until the liquid is gone, and one that is condensing stays warm.
 
-  Some of these liquids are gases you already know. Liquid water boils into water vapor, liquid oxygen into oxygen, liquid nitrogen into nitrogen, and the same goes for nitrous oxide, ammonia, hydrogen and plasma. Other reagents, such as ethanol, boil into a vapor that only exists in the pipe, and leave it as smoke.
+  Some of these liquids are gases you already know. Liquid water boils into water vapor, liquid oxygen into oxygen, liquid nitrogen into nitrogen, and the same goes for nitrous oxide, ammonia, hydrogen and plasma. Other reagents, such as ethanol, boil into a vapor with no gas of its own. In a pipe it moves with the gas, and in a room it hangs in the air as fumes.
 
   ## Where it boils
   Pressure moves the boiling point a long way, so the number on a reagent's card only holds at one atmosphere. A [color=yellow]gas analyzer[/color] shows where each reagent in a pipe boils at that pipe's pressure, and where it melts. Or work it out here: pick a substance, then type a pressure to see its boiling point there, or a temperature to see its vapor pressure.
@@ -46,8 +46,9 @@
   - The [textlink="fluid devices" link="KsFluidDevices"] put reagents into pipes and take them out again.
 
   ## Out of the pipe
-  Whatever leaves a pipe for the room keeps its phase. Liquid lands as a puddle, a cold liquid boils off into its gas, and a reagent with no gas of its own rises as smoke.
-  - [bold]Vents and leaks[/bold] spill their liquid on the floor. A siphoning vent drains a puddle back into the pipe, and a scrubber takes in smoke.
+  Whatever leaves a pipe for the room keeps its phase. Liquid lands as a puddle, a cold liquid boils off into its gas, and a reagent with no gas of its own goes into the air as fumes. Fumes spread, stay until something takes them out of the air, and work on whoever breathes them. The fumes of acids eat at bare skin too. Thick fumes show as a haze in the color of what is in them, thin ones don't show at all.
+  - [bold]Vents and leaks[/bold] spill their liquid on the floor. A siphoning vent drains a puddle back into the pipe, and a scrubber takes in fumes and smoke. A gas analyzer names the fumes in a room. An air alarm only tells that there are some.
+  - [bold]A portable scrubber[/bold] gives back what it took in. Use a beaker on it to draw off the liquid, fumes and gases inside as reagents. Examine it to see how much there is.
   - [bold]A broken canister or tank[/bold] spills what it held.
   - [bold]Water puddles[/bold] slowly dry into humidity, and dry far slower in a room that is already humid. In vacuum they boil away, and what is left cools until it freezes.
   - [bold]Humid air on a cold floor[/bold] condenses into a puddle.
