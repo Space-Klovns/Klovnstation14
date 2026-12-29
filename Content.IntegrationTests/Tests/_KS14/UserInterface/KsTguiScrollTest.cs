@@ -611,6 +611,69 @@ public sealed class KsTguiScrollTest : GameTest
         });
     }
 
+    /// <summary>
+    ///     A strip that gets more room, or loses tabs, doesn't stay scrolled past its end, and one that stops scrolling
+    ///         starts over.
+    /// </summary>
+    [Test]
+    public async Task TheScrollIsHeldToTheStripAndForgottenWithIt()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var tabs = Strip(10, 300f);
+            var wheel = typeof(Control).GetMethod("MouseWheel", Any)!;
+            GUIMouseWheelEventArgs Notch(float x, float y) => new(new Vector2(x, y), tabs, Vector2.Zero, default, Vector2.Zero, Vector2.Zero);
+
+            wheel.Invoke(tabs, [Notch(0f, -1000f)]);
+            LayoutStrip(tabs);
+            var end = tabs.ScrollOffset;
+            Assert.That(end, Is.GreaterThan(100f));
+            Assert.That(tabs.RightFade, Is.Zero, "A wheel can't pass the end.");
+
+            tabs.Parent!.MaxWidth = 350f;
+            LayoutStrip(tabs);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(end - 50f).Within(0.01f), "50px more room, 50px less to scroll.");
+            Assert.That(tabs.ScrollTarget, Is.EqualTo(tabs.ScrollOffset));
+
+            wheel.Invoke(tabs, [Notch(-1f, 0.5f)]);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(end - 150f).Within(0.01f), "A sideways wheel goes the way it is turned.");
+
+            tabs.Scrollable = false;
+            Assert.That(tabs.ScrollOffset, Is.Zero);
+            Assert.That(tabs.ScrollTarget, Is.Zero);
+            Assert.That(tabs.ScrollButtonsShown, Is.EqualTo((false, false)));
+
+            tabs.Parent!.Orphan();
+        });
+    }
+
+    /// <summary>
+    ///     The first tab to be centred is there at once, and the next is scrolled to.
+    /// </summary>
+    [Test]
+    public async Task OnlyALaterSelectionIsScrolledToSmoothly()
+    {
+        await Client.WaitAssertion(() =>
+        {
+            var tabs = Strip(10, 300f);
+            var frame = typeof(Control).GetMethod("FrameUpdate", Any)!;
+            var args = new Robust.Shared.Timing.FrameEventArgs(1f / 60f);
+
+            tabs.Select((KsTguiTabItem)tabs.GetChild(5));
+            frame.Invoke(tabs, [args]);
+            var first = tabs.ScrollOffset;
+            Assert.That(first, Is.GreaterThan(0f));
+            Assert.That(tabs.ScrollTarget, Is.EqualTo(first));
+
+            tabs.Select((KsTguiTabItem)tabs.GetChild(0));
+            frame.Invoke(tabs, [args]);
+            Assert.That(tabs.ScrollTarget, Is.Zero);
+            Assert.That(tabs.ScrollOffset, Is.EqualTo(first * MathF.Exp(-15f / 60f)).Within(0.01f), "An ease-out by time");
+
+            tabs.Parent!.Orphan();
+        });
+    }
+
     [Test]
     public async Task ScrollableIsOffForVerticalTabsAndLeavesTheChildrenAlone()
     {
