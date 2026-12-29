@@ -5,14 +5,12 @@ using Content.Client.CrewManifest;
 using Content.Client.GameTicking.Managers;
 using Content.Client.Lobby;
 using Content.Client.Players.PlayTimeTracking;
-using Content.Client.Stylesheets.Fonts;
 using Content.Client.UserInterface.Controls;
 using Content.Shared.CCVar;
 using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Robust.Client.Console;
 using Robust.Client.GameObjects;
-using Robust.Client.Graphics;
 using Robust.Client.State;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
@@ -34,49 +32,6 @@ public sealed partial class KsTguiLateJoinWindow : FancyWindow
 {
     private const int ColumnCount = 3;
     private const int CardGap = 6;
-
-    private static readonly ProtoId<DepartmentPrototype> CommandDepartment = "Command";
-
-    /// <summary>
-    ///     tgui's department colours, sampled from its late join screen, by department prototype id. Specific is SS14's
-    ///         catch-all, which is tgui's "No Department".
-    /// </summary>
-    private static readonly Dictionary<string, Color> DepartmentColors = new()
-    {
-        ["Command"] = Color.FromHex("#FCD203"),
-        ["Security"] = Color.FromHex("#D92626"),
-        ["Engineering"] = Color.FromHex("#F26C0D"),
-        ["Medical"] = Color.FromHex("#00B3B3"),
-        ["Science"] = Color.FromHex("#B333CC"),
-        ["Cargo"] = Color.FromHex("#A96A3C"),
-        ["Civilian"] = Color.FromHex("#1FAD4E"),
-        ["Silicon"] = Color.FromHex("#D9268E"),
-        ["Specific"] = Color.FromHex("#9689DB"),
-    };
-
-    /// <summary>
-    ///     The card colour of a department and the colour of the text on it: black on tgui's bright colours.
-    /// </summary>
-    public static (Color Card, Color Text) DepartmentLook(DepartmentPrototype department)
-    {
-        if (DepartmentColors.TryGetValue(department.ID, out var known))
-            return (known, Color.Black);
-
-        // Another department: its own colour, with whichever of black and white reads better on it.
-        var card = department.Color;
-        var luminance = 0.2126f * card.R + 0.7152f * card.G + 0.0722f * card.B;
-        return (card, luminance > 0.5f ? Color.Black : Color.White);
-    }
-
-    /// <summary>
-    ///     How the cards look under Baron: Baron's dark translucent panel, with the department's colour only as an accent
-    ///         (the card's border, the title's underline and a bar beside each job), as tgui's solid colours would clash with
-    ///         Baron's grain.
-    /// </summary>
-    public static readonly Color BaronCardBackground = Color.FromHex("#1B1B1E").WithAlpha(0.55f);
-    public static readonly Color BaronTitleBackground = Color.FromHex("#141416").WithAlpha(0.8f);
-    public static readonly Color BaronTitleText = Color.FromHex("#E6E8EA");
-    public static readonly Color BaronSlotsText = Color.FromHex("#A9B0B6");
 
     [Dependency] private IPrototypeManager _prototypeManager = default!;
     [Dependency] private IClientConsoleHost _consoleHost = default!;
@@ -274,6 +229,42 @@ public sealed partial class KsTguiLateJoinWindow : FancyWindow
             cards.Add((BuildCard(id, department, jobs, available, view), jobs.Count + 2));
         }
 
+        view.Root = LayOutColumns(cards);
+        return view;
+    }
+
+    private KsTguiLateJoinCard BuildCard(
+        NetEntity stationId,
+        DepartmentPrototype department,
+        List<JobPrototype> jobs,
+        Dictionary<ProtoId<JobPrototype>, int?> available,
+        StationView view)
+    {
+        var card = new KsTguiLateJoinCard(department, _fonts, _baron);
+        var profile = (HumanoidCharacterProfile?)_preferencesManager.Preferences?.SelectedCharacter;
+
+        foreach (var job in jobs)
+        {
+            var icon = _sprites.Frame0(_prototypeManager.Index(job.Icon).Icon);
+            var entry = card.AddJob(job, icon, available[job.ID]);
+
+            if (!_jobRequirements.IsAllowed(job, profile, out var reason))
+                entry.Lock(reason);
+            else if (!string.IsNullOrEmpty(job.LocalizedDescription))
+                entry.SetDescription(job.LocalizedDescription);
+
+            entry.OnPressed += _ => _onSelected(stationId, entry.JobId);
+            view.Entries.Add(entry);
+        }
+
+        return card;
+    }
+
+    /// <summary>
+    ///     Spreads the cards over the columns by their height, in rows.
+    /// </summary>
+    private static BoxContainer LayOutColumns(List<(Control Card, int Height)> cards)
+    {
         // Fill the columns in order, as CSS columns do: the next one starts once the share is used up.
         var columns = new List<BoxContainer>();
         var share = cards.Sum(card => card.Height) / (float)ColumnCount;
@@ -312,133 +303,7 @@ public sealed partial class KsTguiLateJoinWindow : FancyWindow
         foreach (var columnBox in columns)
             row.AddChild(columnBox);
 
-        view.Root = row;
-        return view;
-    }
-
-    private Control BuildCard(
-        NetEntity stationId,
-        DepartmentPrototype department,
-        List<JobPrototype> jobs,
-        Dictionary<ProtoId<JobPrototype>, int?> available,
-        StationView view)
-    {
-        var (color, textColor) = DepartmentLook(department);
-        var titleText = _baron ? BaronTitleText : textColor;
-        var titleLabel = new Label
-        {
-            Text = Loc.GetString(department.Name),
-            FontOverride = _fonts.GetFont(15, FontKind.Bold),
-            FontColorOverride = titleText,
-            HorizontalExpand = true,
-            VerticalAlignment = VAlignment.Center,
-            ClipText = true,
-        };
-
-        var slotsLabel = new Label
-        {
-            FontOverride = _fonts.GetFont(13),
-            FontColorOverride = _baron ? BaronSlotsText : textColor,
-            VerticalAlignment = VAlignment.Center,
-        };
-
-        var titleRow = new BoxContainer { Orientation = LayoutOrientation.Horizontal };
-        titleRow.AddChild(titleLabel);
-        titleRow.AddChild(slotsLabel);
-
-        var title = new PanelContainer
-        {
-            PanelOverride = new StyleBoxFlat
-            {
-                BackgroundColor = _baron ? BaronTitleBackground : color,
-                BorderColor = _baron ? color : Darken(color, 50f),
-                BorderThickness = new Thickness(0f, 0f, 0f, 2f),
-                ContentMarginLeftOverride = 6f,
-                ContentMarginRightOverride = 6f,
-                ContentMarginTopOverride = 4f,
-                ContentMarginBottomOverride = 4f,
-            },
-        };
-        title.AddChild(titleRow);
-
-        var list = new BoxContainer
-        {
-            Orientation = LayoutOrientation.Vertical,
-            SeparationOverride = 4,
-            Margin = new Thickness(6f, 6f, 6f, 6f),
-        };
-
-        var entries = new List<KsTguiJobEntry>();
-        var profile = (HumanoidCharacterProfile?)_preferencesManager.Preferences?.SelectedCharacter;
-        var isCommand = department.ID == CommandDepartment.Id;
-
-        void RefreshSlots()
-        {
-            slotsLabel.Text = SlotsText(entries.Select(entry => entry.Amount));
-        }
-
-        foreach (var job in jobs)
-        {
-            var icon = _sprites.Frame0(_prototypeManager.Index(job.Icon).Icon);
-            var entry = new KsTguiJobEntry(job.ID, job.LocalizedName, color, textColor, isCommand, icon, _fonts, _baron);
-            entry.SetAmount(available[job.ID]);
-
-            if (!_jobRequirements.IsAllowed(job, profile, out var reason))
-                entry.Lock(reason);
-            else if (!string.IsNullOrEmpty(job.LocalizedDescription))
-                entry.SetDescription(job.LocalizedDescription);
-
-            entry.OnPressed += _ => _onSelected(stationId, entry.JobId);
-            entry.AmountChanged += RefreshSlots;
-            entries.Add(entry);
-            list.AddChild(entry);
-        }
-
-        RefreshSlots();
-        view.Entries.AddRange(entries);
-
-        var card = new PanelContainer
-        {
-            PanelOverride = _baron
-                ? new StyleBoxFlat
-                {
-                    BackgroundColor = BaronCardBackground,
-                    BorderColor = Darken(color, 40f),
-                    BorderThickness = new Thickness(1f),
-                }
-                : new StyleBoxFlat { BackgroundColor = color },
-            ToolTip = Loc.GetString("late-join-gui-jobs-amount-in-department-tooltip",
-                ("departmentName", Loc.GetString(department.Name))),
-        };
-
-        var box = new BoxContainer { Orientation = LayoutOrientation.Vertical };
-        box.AddChild(title);
-        box.AddChild(list);
-        card.AddChild(box);
-        return card;
-    }
-
-    private static string SlotsText(IEnumerable<int?> amounts)
-    {
-        var total = 0;
-        foreach (var amount in amounts)
-        {
-            if (amount == null)
-                return Loc.GetString("ks-tgui-late-join-slots-unlimited");
-
-            total += amount.Value;
-        }
-
-        return Loc.GetString("ks-tgui-late-join-slots", ("count", total));
-    }
-
-    /// <summary>
-    ///     tgui-core's <c>Color.darken</c>: each channel scaled down by the percentage.
-    /// </summary>
-    public static Color Darken(Color color, float percent)
-    {
-        var scale = 1f - percent / 100f;
-        return new Color(color.R * scale, color.G * scale, color.B * scale, color.A);
+        return row;
     }
 
     private void JobsAvailableUpdated(IReadOnlyDictionary<NetEntity, Dictionary<ProtoId<JobPrototype>, int?>> updatedJobs)

@@ -146,7 +146,7 @@ public sealed class KsTguiLateJoinTest : GameTest
                 var entry = window.JobEntries.Single();
                 var department = Client.ResolveDependency<IPrototypeManager>().EnumeratePrototypes<DepartmentPrototype>()
                     .First(department => department.Roles.Contains(JanitorJob));
-                var (departmentColor, _) = KsTguiLateJoinWindow.DepartmentLook(department);
+                var (departmentColor, _) = KsTguiLateJoinCard.DepartmentLook(department);
 
                 var rowBox = (StyleBoxFlat) entry.StyleBoxOverride;
                 Control parent = entry;
@@ -168,9 +168,9 @@ public sealed class KsTguiLateJoinTest : GameTest
                 }
                 else
                 {
-                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinWindow.BaronCardBackground),
+                    Assert.That(cardBox.BackgroundColor, Is.EqualTo(KsTguiLateJoinCard.BaronCardBackground),
                         "Baron's card is its dark panel");
-                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinWindow.Darken(departmentColor, 10f)),
+                    Assert.That(rowBox.BackgroundColor, Is.Not.EqualTo(KsTguiLateJoinCard.Darken(departmentColor, 10f)),
                         "Baron's row is not filled with the department's colour");
                     Assert.That(rowBox.BorderColor, Is.EqualTo(departmentColor), "Baron's row has a bar in the department's colour");
                     Assert.That(rowBox.BorderThickness.Left, Is.GreaterThan(0f));
