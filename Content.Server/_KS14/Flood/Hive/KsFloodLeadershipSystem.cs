@@ -37,6 +37,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodSpawnSiteSystem _spawnSiteSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodOutcomeSystem _outcomeSystem = default!;
     [Dependency] private KsFloodSuccessionSystem _successionSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private MovementModStatusSystem _movementModStatusSystem = default!;
@@ -65,7 +66,7 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
                 mapSurvived |= !TerminatingOrDeleted(mapUid);
 
             _pendingLostOverseerMaps.Clear();
-            if (mapSurvived && !HasLivingOverseer() && (_hiveSystem.TryGetHive(out _) || HasLivingForms()))
+            if (mapSurvived && !HasLivingOverseer() && (_hiveSystem.TryGetHive(out _) || _hiveSystem.HasLivingForms()))
                 LoseOverseer();
         }
 
@@ -226,6 +227,9 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
         if (!CanLead() && TryComp<GhostRoleMobSpawnerComponent>(entity, out var spawnerComponent))
             spawnerComponent.Prototype = entity.Comp.FollowerPrototype;
 
+        if (entity.Comp.FromRule)
+            _outcomeSystem.MarkFromRule();
+
         // Crew have moved since the spawner was placed, and the ghost role system spawns where it is now.
         _spawnSiteSystem.Reconsider(entity);
     }
@@ -237,18 +241,6 @@ public sealed partial class KsFloodLeadershipSystem : EntitySystem
             transmitterComponent.Channels.Add(ChorusChannel);
 
         _popupSystem.PopupEntity(KsPopupMessage.Create("ks-flood-recovered"), entity, entity);
-    }
-
-    private bool HasLivingForms()
-    {
-        var query = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (query.MoveNext(out var uid, out _))
-        {
-            if (!TerminatingOrDeleted(uid) && _formSystem.IsLiving(uid))
-                return true;
-        }
-
-        return false;
     }
 
     private bool IsRecovering()

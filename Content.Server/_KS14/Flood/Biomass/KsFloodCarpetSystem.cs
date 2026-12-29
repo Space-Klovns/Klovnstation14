@@ -44,11 +44,18 @@ public sealed partial class KsFloodCarpetSystem : KsSharedFloodCarpetSystem
     /// </summary>
     private void LayCarpetAround(EntityUid uid, int count)
     {
+        var transformComponent = Transform(uid);
+        if (transformComponent.GridUid is not { } gridUid || !GridQuery.TryComp(gridUid, out var gridComponent))
+            return;
+
+        var tile = MapSystem.TileIndicesFor(gridUid, gridComponent, transformComponent.Coordinates);
         var neighbours = KsFloodTileSystem.Neighbours;
         var start = _random.Next(neighbours.Length);
         for (var i = 0; i < neighbours.Length && count > 0; i++)
         {
-            if (_buildingSystem.TryBuild(uid, CarpetPrototype, neighbours[(start + i) % neighbours.Length]))
+            var offset = neighbours[(start + i) % neighbours.Length];
+            if (!_buildingSystem.HasBarrierBetween((gridUid, gridComponent), tile, tile + offset) &&
+                _buildingSystem.TryBuild(uid, CarpetPrototype, offset))
                 count--;
         }
     }

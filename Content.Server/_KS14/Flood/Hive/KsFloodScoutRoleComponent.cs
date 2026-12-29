@@ -33,4 +33,10 @@ public sealed partial class KsFloodScoutRoleComponent : Component
     /// </summary>
     [DataField]
     public bool Relocatable;
+
+    /// <summary>
+    /// Whether a game rule placed the spawner, which makes the outbreak it starts the rule's.
+    /// </summary>
+    [DataField]
+    public bool FromRule;
 }

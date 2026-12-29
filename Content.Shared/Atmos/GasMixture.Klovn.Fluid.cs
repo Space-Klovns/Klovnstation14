@@ -63,17 +63,34 @@ public sealed partial class GasMixture
     public float KsGasAndVaporMoles => TotalMoles + (Fluid?.VaporMoles ?? 0f);
 
     /// <summary>
+    ///     What a device that works its flow out in moles has to draw from: gas and unlinked vapor, which sweep the liquid along
+    ///         (<see cref="KsRemoveGasShare"/>), or the liquid by <see cref="TransferMoles"/> when it is all there is.
+    /// </summary>
+    [ViewVariables]
+    public float KsDrawableMoles => KsGasAndVaporMoles > 0f ? KsSweepingMoles : TransferMoles;
+
+    /// <summary>
+    ///     The gas and unlinked vapor <see cref="Pressure"/> stands for: more than there is where the pressure is
+    ///         <see cref="KsFluidmos.MinLiquidPressure"/>. A flow worked out from that pressure is a share of this.
+    /// </summary>
+    private float KsSweepingMoles => Fluid is { LiquidUnits: > 0f }
+        ? MathF.Max(KsGasAndVaporMoles, KsFluidmos.MinLiquidPressure * FreeVolume / (Atmospherics.R * Temperature))
+        : KsGasAndVaporMoles;
+
+    /// <summary>
     ///     Pressure with fluid present: gas and vapor over the free volume, plus a hydraulic term once liquid and solid
-    ///         overfill past the free-volume floor.
+    ///         overfill past the free-volume floor. Never below <see cref="KsFluidmos.MinLiquidPressure"/> with liquid.
     /// </summary>
     private float KsFluidPressure(KsFluidMixture fluid)
     {
-        return KsPressureWithCondensedUnits(fluid.CondensedUnits);
+        var pressure = KsPressureWithCondensedUnits(fluid.CondensedUnits);
+        return fluid.LiquidUnits > 0f ? MathF.Max(pressure, KsFluidmos.MinLiquidPressure) : pressure;
     }
 
     /// <summary>
     ///     What <see cref="Pressure"/> would be if this mixture held <paramref name="condensedUnits"/> of liquid and solid,
-    ///         with its gas, vapor and temperature unchanged. For flows that must not overshoot.
+    ///         with its gas, vapor and temperature unchanged, and without <see cref="KsFluidmos.MinLiquidPressure"/>. For
+    ///         flows that must not overshoot.
     /// </summary>
     public float KsPressureWithCondensedUnits(float condensedUnits)
     {
@@ -114,12 +131,15 @@ public sealed partial class GasMixture
     /// </summary>
     /// <remarks>
     ///     Taking such a flow by <see cref="TransferMoles"/>, which counts liquid too, would move only a sliver of that gas
-    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid.
+    ///         out of a net holding much liquid, and a condenser full of refrigerant would choke on its own liquid. Below
+    ///         <see cref="KsFluidmos.MinLiquidPressure"/> the flow is worked out from more gas than there is, so it is a share
+    ///         of that: a share of the trace there is would be all of the liquid, back and forth every update.
     /// </remarks>
     public GasMixture KsRemoveGasShare(float moles)
     {
-        var gasAndVaporMoles = KsGasAndVaporMoles;
-        return gasAndVaporMoles > 0f ? RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f)) : Remove(moles);
+        return KsGasAndVaporMoles > 0f
+            ? RemoveRatio(MathF.Min(moles / KsSweepingMoles, 1f))
+            : Remove(moles);
     }
 
     /// <summary>

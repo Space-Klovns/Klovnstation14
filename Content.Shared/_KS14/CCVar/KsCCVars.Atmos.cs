@@ -248,6 +248,18 @@ public sealed partial class KsCCVars
         CVarDef.Create("klovn.atmos.vapor.haze_interval", 0.5f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
+    ///     How much denser and thinner the patches in thick haze are, as a share of it, up to 1. At 0 haze is even.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosVaporHazeUnevenness =
+        CVarDef.Create("klovn.atmos.vapor.haze_unevenness", 0.5f, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
+    ///     Seconds until those patches, which drift, are all back where they started. More is slower, and at 0 they stay put.
+    /// </summary>
+    public static readonly CVarDef<float> AtmosVaporHazeDriftSeconds =
+        CVarDef.Create("klovn.atmos.vapor.haze_drift_seconds", 180f, CVar.CLIENTONLY | CVar.ARCHIVE);
+
+    /// <summary>
     ///     Whether visible gases are drawn like that haze, blended from tile to tile, instead of as a square on each. Fire
     ///         isn't, and neither is the air of a whole map. On trial.
     /// </summary>

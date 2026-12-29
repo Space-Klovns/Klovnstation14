@@ -22,6 +22,8 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Doors.Components;
+using Content.Shared.Doors.Systems;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Damage;
@@ -58,6 +60,7 @@ public sealed class KsFloodAiTest : GameTest
     internal const float OrderHoldSeconds = 10f;
 
     private const float OrdinaryConversionSeconds = 8f;
+    private const float DoorConversionSeconds = 6f;
     private const float ReinforcedConversionSeconds = 20f;
     private const int ReinforcedStage = 2;
 
@@ -82,15 +85,16 @@ public sealed class KsFloodAiTest : GameTest
         Blunt: 15
   - type: KsFloodAssignment
     radius: 8
-    guardRingTiles: 2
-    guardSightRange: 3
-    maxGuardsPerAnchor: 4
-    growthGuardPenalty: 65
+    # Never sent off by itself.
+    foraging:
+      crowdLimit: 1000
+      groupSize: 1
   - type: KsFloodWeaponUser
     pickupRange: 1.5
     fightRange: 5
     fightingSearchRange: 3
     ignoreDuration: 10
+    refusedDuration: 60
   - type: HTN
     blackboard:
       NavPry: !type:Bool
@@ -123,6 +127,12 @@ public sealed class KsFloodAiTest : GameTest
     orderDuration: {OrderDurationSeconds}
     orderTargetMemory: {OrderMemorySeconds}
     orderHoldDuration: {OrderHoldSeconds}
+  - type: KsFloodNest
+    importance: 3
+    guards: 2
+    alarmedGuards: 4
+    postRange: 5
+    recruitRange: 10
   # It acts on its own too, and may walk up to and hit whoever a test has it point at.
   - type: MovementSpeedModifier
     baseWalkSpeed: 3
@@ -215,6 +225,11 @@ public sealed class KsFloodAiTest : GameTest
       - Window
       replacement: KsFloodWindow
       duration: {OrdinaryConversionSeconds}
+    - whitelist:
+        components:
+        - Airlock
+      replacement: KsFloodDoor
+      duration: {DoorConversionSeconds}
   - type: HTN
     blackboard:
       NavPry: !type:Bool
@@ -253,6 +268,12 @@ public sealed class KsFloodAiTest : GameTest
   parent: KsFloodGrowth
   id: {GrowthId}
   components:
+  - type: KsFloodNest
+    importance: 1
+    guards: 1
+    alarmedGuards: 3
+    postRange: 5
+    recruitRange: 10
   - type: KsFloodGrowth
     spawnInterval: 10000
     carpetLaying:
@@ -260,6 +281,14 @@ public sealed class KsFloodAiTest : GameTest
       tiles: 1
       limit: 1
       range: 1
+
+# More hands than a form has.
+- type: entity
+  parent: {AxeId}
+  id: KsTestFloodHeavyAxe
+  components:
+  - type: MultiHandedItem
+    handsNeeded: 5
 
 - type: entity
   parent: ExGrenade
@@ -293,11 +322,13 @@ public sealed class KsFloodAiTest : GameTest
     private readonly EntProtoId _growth = GrowthId;
     private readonly EntProtoId _grenade = GrenadeId;
     private readonly EntProtoId _axe = AxeId;
+    private readonly EntProtoId _heavyAxe = "KsTestFloodHeavyAxe";
     private readonly ProtoId<HTNCompoundPrototype> _findWeapon = "KsFloodFindWeapon";
 
     private static readonly EntProtoId LiveConstructor = "KsFloodConstructor";
     private static readonly EntProtoId Window = "Window";
     private static readonly EntProtoId Pistol = "WeaponPistolMk58";
+    private static readonly EntProtoId Airlock = "Airlock";
     private static readonly EntProtoId OrdinaryWall = "WallSolid";
     private static readonly EntProtoId ReinforcedWall = "WallReinforced";
     private static readonly EntProtoId FloodWall = "KsFloodWall";
@@ -352,8 +383,8 @@ public sealed class KsFloodAiTest : GameTest
             SSpawnAtPosition(_growth, At(map, 2, 3));
             form = SSpawnAtPosition(_combat, At(map, 3, 3));
             SSpawnAtPosition(Window, At(map, 9, 3));
-            SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
         });
+        await RunUntil(Server.Timing.TickRate * 5, () => SComp<KsFloodAssignmentComponent>(form).GuardPosition != null);
         await Server.WaitAssertion(() =>
         {
             Assert.That(SComp<KsFloodAssignmentComponent>(form).GuardPosition, Is.Not.Null, "The form should be a guard.");
@@ -385,12 +416,15 @@ public sealed class KsFloodAiTest : GameTest
         var map = await CreateRoom(21, 21);
         EntityUid form = default;
         EntityUid grenade = default;
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition(_growth, At(map, 10, 8));
+            form = SSpawnAtPosition(_combat, At(map, 10, 10));
+        });
+        await RunUntil(Server.Timing.TickRate * 5, () => SComp<KsFloodAssignmentComponent>(form).GuardPosition != null);
         await Server.WaitAssertion(() =>
         {
             // A guard holds its post, so only the danger can move it: an idle form may wander off by chance.
-            SSpawnAtPosition(_growth, At(map, 10, 8));
-            form = SSpawnAtPosition(_combat, At(map, 10, 10));
-            SEntMan.System<KsFloodCoordinationSystem>().CoordinateHive();
             var post = SComp<KsFloodAssignmentComponent>(form).GuardPosition;
             Assert.That(post, Is.Not.Null, "The form should be a guard.");
 
@@ -406,32 +440,6 @@ public sealed class KsFloodAiTest : GameTest
         {
             Assert.That(SEntMan.Deleted(grenade), Is.True, "The grenade should have gone off.");
             Assert.That(IsDamaged(form), Is.False, "The thrower should have left the blast before it went off.");
-        });
-    }
-
-    [Test]
-    public async Task GuardKeepsItsPostWhenAnotherPasses()
-    {
-        var map = await CreateRoom(21, 7);
-        await Server.WaitAssertion(() =>
-        {
-            var transformSystem = SEntMan.System<SharedTransformSystem>();
-            // Spawned first, so it is also assigned first.
-            var passer = SSpawnAtPosition(_combat, At(map, 0, 3));
-            SSpawnAtPosition(_overseer, At(map, 15, 3));
-            var guard = SSpawnAtPosition(_combat, At(map, 13, 3));
-            var coordinationSystem = SEntMan.System<KsFloodCoordinationSystem>();
-
-            coordinationSystem.CoordinateHive();
-            var post = SComp<KsFloodAssignmentComponent>(guard).GuardPosition;
-            Assert.That(post, Is.Not.Null);
-            Assert.That(SComp<KsFloodAssignmentComponent>(passer).GuardPosition, Is.Null, "The passer starts out of reach.");
-
-            transformSystem.SetCoordinates(passer, post!.Value);
-            coordinationSystem.CoordinateHive();
-
-            Assert.That(SComp<KsFloodAssignmentComponent>(guard).GuardPosition, Is.EqualTo(post), "The post was taken over.");
-            Assert.That(SComp<KsFloodAssignmentComponent>(passer).GuardPosition, Is.Not.Null.And.Not.EqualTo(post));
         });
     }
 
@@ -556,6 +564,32 @@ public sealed class KsFloodAiTest : GameTest
         });
     }
 
+#pragma warning disable RA0002 // Only read.
+    [Test]
+    public async Task AWeaponThatCannotBeTakenIsLeftForLonger()
+    {
+        var map = await CreateRoom(12, 5);
+        EntityUid form = default;
+        EntityUid axe = default;
+        // Until the navmesh is there, it is given up on for having no way to it.
+        await RunUntil(Server.Timing.TickRate * 2, () => false);
+        await Server.WaitPost(() =>
+        {
+            axe = SSpawnAtPosition(_heavyAxe, At(map, 7, 2));
+            form = SSpawnAtPosition(_combat, At(map, 2, 2));
+        });
+
+        // Ignoring it for no longer than it takes to walk away and back would have the form turn around for it for good.
+        await RunUntil(Server.Timing.TickRate * 10, () => SComp<KsFloodWeaponUserComponent>(form).IgnoredWeapons.ContainsKey(axe));
+        await Server.WaitAssertion(() =>
+        {
+            var weaponUser = SComp<KsFloodWeaponUserComponent>(form);
+            Assert.That(weaponUser.IgnoredWeapons.TryGetValue(axe, out var until), Is.True, "It never tried to take the axe.");
+            Assert.That(until, Is.GreaterThan(Server.Timing.CurTime + weaponUser.IgnoreDuration), "It should not come back for it soon.");
+        });
+    }
+#pragma warning restore RA0002
+
     [Test]
     public async Task UnreachableWeaponDoesNotHideAReachableOne()
     {
@@ -604,6 +638,9 @@ public sealed class KsFloodAiTest : GameTest
             upgrades.Clear();
             weaponSystem.GetUpgrades(form, 8f, upgrades);
             Assert.That(upgrades, Does.Not.Contain(axe), "It went straight back for a weapon it could not take.");
+            var weaponUser = SComp<KsFloodWeaponUserComponent>(form);
+            Assert.That(weaponUser.IgnoredWeapons[axe], Is.LessThanOrEqualTo(Server.Timing.CurTime + weaponUser.IgnoreDuration),
+                "Its hands could take it, so it should try again soon.");
         });
     }
 
@@ -752,6 +789,35 @@ public sealed class KsFloodAiTest : GameTest
             Assert.That(maps.GetAnchoredEntities(map.Grid, map.Grid.Comp, new Vector2i(4, 2))
                 .Any(uid => SComp<MetaDataComponent>(uid).EntityPrototype?.ID == FloodWall.Id), Is.True);
         });
+    }
+
+    // A body never leaves a door by itself, so waiting for it would be the last thing the constructor does.
+    [Test]
+    public async Task ConstructorDoesNotWaitForABodyInADoor()
+    {
+        var map = await CreateRoom(9, 5);
+        EntityUid door = default;
+        EntityUid wall = default;
+        await Server.WaitPost(() =>
+        {
+            SSpawnAtPosition(_constructor, At(map, 3, 2));
+            door = SSpawnAtPosition(Airlock, At(map, 4, 2));
+            // A shut one would push the body out.
+            SEntMan.System<SharedDoorSystem>().StartOpening(door);
+            wall = SSpawnAtPosition(OrdinaryWall, At(map, 0, 2));
+        });
+
+        // Once the work has begun, so that only its patience can run out.
+        await RunUntil(Server.Timing.TickRate * 5, () => SEntMan.HasComponent<KsFloodWallClaimComponent>(door) &&
+                                                         SComp<DoorComponent>(door).State == DoorState.Open);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(SEntMan.HasComponent<KsFloodWallClaimComponent>(door), "It never started on the door.");
+            var corpse = SSpawnAtPosition(_human, At(map, 4, 2));
+            SEntMan.System<MobStateSystem>().ChangeMobState(corpse, MobState.Dead);
+        });
+        await AssertConverts(wall);
+        await Server.WaitAssertion(() => Assert.That(SEntMan.EntityExists(door), "The body was shut into the door."));
     }
 
     [Test]

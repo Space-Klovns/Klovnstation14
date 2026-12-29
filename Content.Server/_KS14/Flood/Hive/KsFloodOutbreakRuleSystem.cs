@@ -59,7 +59,9 @@ public sealed partial class KsFloodOutbreakRuleSystem : StationEventSystem<KsFlo
         }
 
         var spawnerUid = SpawnAtPosition(entity.Comp.Spawner, pick.Coordinates);
-        Comp<KsFloodScoutRoleComponent>(spawnerUid).Relocatable = true;
+        var spawnerRoleComponent = Comp<KsFloodScoutRoleComponent>(spawnerUid);
+        spawnerRoleComponent.Relocatable = true;
+        spawnerRoleComponent.FromRule = true;
         entity.Comp.PendingGrid = null;
     }
 }

@@ -4390,3 +4390,39 @@ Entries:
         nine times faster than before.
   id: 359
   time: '2026-12-28T22:46:40.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Sharp weapons can hack off a chosen limb, or the head of someone who
+        can't resist, through the new Dismember verb.
+    - type: Tweak
+      message: >-
+        Limbs come off more easily the more brute and heat damage a body has,
+        but a fresh one takes more to lose any.
+    - type: Tweak
+      message: Verbs that can't be used are faded in the right-click menu.
+    - type: Tweak
+      message: Slash damage can now take limbs off, not just piercing.
+  id: 360
+  time: '2026-12-29T00:36:26.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Added Destiny airlocks, in solid and glass styles. The spray painter can
+        repaint them between Destiny styles.
+    - type: Tweak
+      message: Airlocks and firelocks now slide smoothly.
+    - type: Fix
+      message: >-
+        Fixed maintenance panels hanging in mid-air in open doorways. They now
+        move with the door.
+    - type: Fix
+      message: Fixed syndicate hatches changing colour while moving.
+    - type: Fix
+      message: >-
+        Fixed the high-security door's maintenance panel being in the wrong
+        place.
+  id: 361
+  time: '2026-12-29T01:36:59.0000000+00:00'

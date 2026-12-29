@@ -143,6 +143,9 @@ public sealed class KsFloodSpawnRuleTest : GameTest
             var scouts = SEntMan.AllEntities<KsFloodScoutComponent>().ToList();
             Assert.That(scouts, Has.Count.EqualTo(1));
             Assert.That(Math.Abs(TileOf(scouts[0], map.Grid).X - crewTile.X), Is.GreaterThanOrEqualTo((int)MinCrewDistance));
+
+            Assert.That(SEntMan.System<KsFloodHiveSystem>().TryGetHive(out var hive), Is.True);
+            Assert.That(SComp<KsFloodOutcomeComponent>(hive).FromRule, Is.True, "The outbreak should count as the rule's.");
         });
     }
 

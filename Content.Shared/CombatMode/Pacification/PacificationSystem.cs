@@ -100,7 +100,8 @@ public sealed partial class PacificationSystem : EntitySystem
         if (PacifiedCanAttack(uid, args.Target.Value, out var reason))
             return;
 
-        ShowPopup((uid, component), args.Target.Value, reason);
+        if (!args.Pure) // KS14: only asking isn't an attack to be told about
+            ShowPopup((uid, component), args.Target.Value, reason);
         args.Cancel();
     }
 

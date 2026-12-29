@@ -33,12 +33,26 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
     /// </summary>
     public float MaximumOpacity { get; private set; }
 
+    /// <summary>
+    ///     How much denser and thinner the patches in thick haze are, as a share of it. 0 for none.
+    /// </summary>
+    public float Unevenness { get; private set; }
+
+    /// <summary>
+    ///     How far along the patches are on their way back to where they started, from 0 to 1. Stands still with the game.
+    /// </summary>
+    public float Drift { get; private set; }
+
+    private float _driftSeconds;
+
     public override void Initialize()
     {
         base.Initialize();
 
         Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeInterval, value => _fadeSeconds = Math.Clamp(KsCCVars.AtmosVaporHazeInterval.KsFiniteOrDefault(value), 0.1f, 2f), invokeImmediately: true);
         Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeMaximumOpacity, value => MaximumOpacity = Math.Clamp(KsCCVars.AtmosVaporHazeMaximumOpacity.KsFiniteOrDefault(value), 0f, 0.8f), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeUnevenness, value => Unevenness = Math.Clamp(KsCCVars.AtmosVaporHazeUnevenness.KsFiniteOrDefault(value), 0f, 1f), invokeImmediately: true);
+        Subs.CVar(_configurationManager, KsCCVars.AtmosVaporHazeDriftSeconds, value => _driftSeconds = MathF.Max(KsCCVars.AtmosVaporHazeDriftSeconds.KsFiniteOrDefault(value), 0f), invokeImmediately: true);
         _systemCollectionHookManager.HookAction(OnDependenciesReady);
     }
 
@@ -130,6 +144,9 @@ public sealed partial class KsVaporHazeSystem : EntitySystem
 
         if (_gameTiming.Paused)
             return;
+
+        if (_driftSeconds > 0f)
+            Drift = (Drift + frameTime / _driftSeconds) % 1f;
 
         var fraction = 1f - MathF.Pow(LeftAfterUpdate, frameTime / _fadeSeconds);
         var query = AllEntityQuery<KsVaporHazeFadeComponent>();

@@ -35,6 +35,10 @@
       tiles: 1
       limit: 12
       range: 4
+  - type: KsFloodNest
+    importance: 1
+    guards: 1
+    alarmedGuards: 3
   - type: KsFloodGasEmitter
     maxPressure: 150
     emissions:

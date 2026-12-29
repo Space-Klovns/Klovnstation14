@@ -33,4 +33,16 @@ public sealed partial class KsFloodAbilityUserComponent : Component
     /// </summary>
     [DataField]
     public int NearbyBuilderLimit = 2;
+
+    /// <summary>
+    /// No infector is made while <see cref="NearbyInfectorLimit"/> are this close.
+    /// </summary>
+    [DataField]
+    public float InfectorRange = 7f;
+
+    /// <summary>
+    /// With this many infectors nearby, every member of a swarm counted, the NPC spawns no more.
+    /// </summary>
+    [DataField]
+    public int NearbyInfectorLimit = 6;
 }

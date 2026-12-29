@@ -101,8 +101,13 @@ public sealed partial class PhosphorNightVisionComponent : Component
     public float ConeDistanceFeather = 0.05f;
 
     /// <summary>
-    ///     How long putting the goggles on or taking them off takes: a wipe to black and back, with the night vision
-    ///         image swapped in or out at its darkest, halfway.
+    ///     How the night vision image comes and goes.
+    /// </summary>
+    [DataField]
+    public PhosphorNightVisionAnimation Animation = PhosphorNightVisionAnimation.Wipe;
+
+    /// <summary>
+    ///     How long <see cref="Animation"/> takes, either way.
     /// </summary>
     [DataField]
     public TimeSpan WearAnimationDuration = TimeSpan.FromSeconds(0.5d);
@@ -118,6 +123,23 @@ public sealed partial class PhosphorNightVisionComponent : Component
     /// </summary>
     [DataField]
     public SoundSpecifier? OffSound;
+}
+
+/// <summary>
+///     How a night vision image comes and goes.
+/// </summary>
+public enum PhosphorNightVisionAnimation : byte
+{
+    /// <summary>
+    ///     As goggles are put on and taken off: a wipe to black and back, with the image swapped in or out at its
+    ///         darkest, halfway.
+    /// </summary>
+    Wipe,
+
+    /// <summary>
+    ///     The image fades in and out over the plain scene, for eyes that see in the dark by themselves.
+    /// </summary>
+    Fade,
 }
 
 public sealed partial class TogglePhosphorNightVisionEvent : InstantActionEvent;

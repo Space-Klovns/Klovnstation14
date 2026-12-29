@@ -1,11 +1,13 @@
 using Content.Server._KS14.NPC.Utility;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
+using Content.Server._KS14.Flood.Swarm;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.ActionBlocker;
 using Content.Shared.Actions;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Containers;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
@@ -20,6 +22,7 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodSwarmSystem _swarmSystem = default!;
     [Dependency] private MobStateSystem _mobStateSystem = default!;
     [Dependency] private SharedActionsSystem _actionsSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
@@ -76,30 +79,33 @@ public sealed partial class KsFloodAbilityUseSystem : EntitySystem
                 _actionsSystem.GetEvent(action.Owner) is not KsFloodSpawnActionEvent spawnEvent)
                 continue;
 
-            var isInfector = _hiveSystem.IsInfector(spawnEvent.Prototype);
-            if (!isInfector &&
-                ProtoMan.Index(spawnEvent.Prototype).TryGetComponent<KsFloodFormComponent>(out var spawnedComponent, Factory) &&
-                !NeedsMore(entity, spawnedComponent.Form))
-                continue;
-
             // A fresh AI waits one production cycle. Ghosts taking over the same body inherit the remaining
             // delay on the granted action.
-            if (isInfector && !entity.Comp.ProductionStarted)
+            if (!entity.Comp.ProductionStarted && _hiveSystem.IsInfector(spawnEvent.Prototype))
                 _actionsSystem.StartUseDelay((action, action));
-            else if (canAct)
+            else if (canAct && NeedsMore(entity, spawnEvent.Prototype))
                 _actionsSystem.PerformAction(entity.Owner, action, spawnEvent, predicted: false);
         }
     }
 
-    private bool NeedsMore(Entity<KsFloodAbilityUserComponent> entity, KsFloodFormKind form)
+    private bool NeedsMore(Entity<KsFloodAbilityUserComponent> entity, EntProtoId prototype)
     {
+        if (!ProtoMan.Index(prototype).TryGetComponent<KsFloodFormComponent>(out var spawnedComponent, Factory))
+            return true;
+
+        var (range, limit) = spawnedComponent.Form == KsFloodFormKind.Infector
+            ? (entity.Comp.InfectorRange, entity.Comp.NearbyInfectorLimit)
+            : (entity.Comp.BuilderRange, entity.Comp.NearbyBuilderLimit);
         var count = 0;
         _nearbyForms.Clear();
-        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, entity.Comp.BuilderRange, _nearbyForms);
+        _entityLookupSystem.GetEntitiesInRange(Transform(entity).Coordinates, range, _nearbyForms);
         foreach (var (otherUid, formComponent) in _nearbyForms)
         {
-            if (formComponent.Form == form &&
-                _mobStateSystem.IsAlive(otherUid) && ++count >= entity.Comp.NearbyBuilderLimit)
+            if (formComponent.Form != spawnedComponent.Form || !_mobStateSystem.IsAlive(otherUid))
+                continue;
+
+            count += _swarmSystem.GetMembers(otherUid);
+            if (count >= limit)
                 return false;
         }
 

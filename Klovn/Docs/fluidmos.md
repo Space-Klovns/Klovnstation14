@@ -110,6 +110,11 @@ Frezon are unlinked.
 - Pressure is gas and unlinked vapor over the free volume, plus a hydraulic term of `HydraulicStiffness` kPa per percent
   overfilled past that floor, capped at `MaxHydraulicPressure`. The cap exists because overfill is unbounded (a deleted
   pipe shrinks its net, a merge never checks capacity), and an infinite pressure becomes NaN in the transfer helpers.
+- **A pipe of only liquid is close to a vacuum, but never quite one**: with any liquid, `Pressure` is at least
+  `MinLiquidPressure` (0.02 kPa). Upstream's pumps take 0.01 kPa and less for an empty pipe, so they would never draw
+  liquid with no gas over it. The floor is here so that no device needs a check of its own. It is flat, not the liquid's
+  weight: scaled by how full the pipe is, the last drops would fall under a pump's threshold, and two half-full nets
+  would push liquid at each other. The orifice law's own pressures (`KsPressureWithCondensedUnits`) don't have it.
 - `TransferMoles` is what a transfer divides by: gas moles, plus unlinked vapor, plus liquid at
   `LiquidPseudoMolesPerUnit` moles per unit. `TotalMoles` stays gas-only, so gas fractions keep their meaning.
 - **Solids never move with a transfer.** `RemoveRatio` leaves them behind, which is why "ice in a pipe stays put" and
@@ -244,7 +249,9 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
 
 - **Pumps and filters** move liquid as part of the packet, through `TransferMoles`.
 - **Mixers and TEG circulators** work out their flow from gas and vapor, and sweep along the same share of the liquid
-  (`KsRemoveGasShare`).
+  (`KsRemoveGasShare`). A mixer draws an inlet of only liquid by its pseudo-moles (`KsDrawableMoles`). A flow worked
+  out from `MinLiquidPressure` is a share of the gas that pressure would be, or a radiator holding a trace of gas would
+  throw all its liquid back and forth.
 - **Passive devices** (passive gate, regulator, pressure-controlled valve, passive vent) move liquid separately, by the
   orifice law, in `KsLiquidFlowSystem.Transfer`: `conductance * √ΔP * dt` units, bisected so the flow can't overshoot
   the pressures it equalises. `DefaultLiquidConductance` gives 100 u/s at 100 kPa. The regulator passes
@@ -254,6 +261,11 @@ Every device goes through `Apply`, and `KsPumpHeatSystem` keeps the books, so no
   pressure (`KsWallCondensationSystem.ExchangeAtWall`), with the latent heat going to their tile, bounded by
   `KsLatentHeatTransferScale` (1/64) of their heat transfer. Unbounded, a condenser condensed at exactly ambient, and
   the chain's pressure drop re-boiled its liquid before the valve.
+
+What forces its flow (pumps, filters, mixers, the injector, the phase separator) draws a pipe of only liquid until it is
+empty. What only lets it pass (passive gates, regulators, valves, vents, radiators, circulators) doesn't, against any
+pressure: there is nothing to push with. A manual valve joins its nets, so it shares liquid anyway, and a passive vent
+lets the room's air in, which then drives the liquid out. `KsLiquidOnlyDeviceTests` runs each of them.
 
 Every upstream device that touches this carries a `KS14` marker. *Merging upstream*, below, lists them
 all.
@@ -273,6 +285,22 @@ the RPD and the pipe layer.
   lower pressure, where the flash in the next phase step chills it to the boiling point there. With no liquid at its
   inlet it passes vapor, so an empty loop still starts. "Hold outlet pressure" opens and closes it to keep the outlet
   at a set pressure. Since the outlet pressure sets the boiling point, that sets the evaporator's temperature.
+
+### Drawing reagents off by hand
+
+> Examine a portable scrubber to see how much can be drawn off it, and use a beaker on it to take some.
+
+`KsReagentTapComponent` (`KsReagentTapSystem`, same folder) does this for any device with air inside, which its own
+system hands over through `KsGetTappedMixtureEvent`. Only the portable scrubber has it, through
+`Partials/portables.yml`.
+
+- It draws liquid with its reagent data, unlinked vapor, and linked gas turned back into its reagent, in proportion.
+  `liquid` and `vapor` switch either off. Ice stays, and so does gas that is no reagent's vapor.
+- It acts on `AfterInteractUsingEvent`, so whatever else an item does to the device comes first. It takes only
+  containers with a transfer amount, and asks both sides with `SolutionTransferAttemptEvent`, so a sealed one refuses.
+- **Condensing in the beaker gives off its latent heat, and none is lost**: the drawn solution and the tile's air warm by
+  the same number of degrees. In a room that is a degree or two; in vacuum the solution keeps all of it and comes out
+  hot. What is left in the device keeps its temperature.
 
 ## Out of the pipe: the device–tile interface
 
@@ -333,8 +361,9 @@ It gets there from devices, leaks and broken pipes and containers (above), and f
 upstream's.
 
 Unlinked vapor in a tile sits in the `KsFluidMixture` of the tile's `GasMixture`. Whatever moves a whole mixture carries it
-along: Monstermos, excited groups evening out, breaches, lockers, disposals, breathing, map saves. Only LINDA doesn't,
-since it shares gas by gas and lets air of even gas sleep, however uneven its vapor. So vapor has a pass of its own.
+along: Monstermos, excited groups evening out, breaches, lockers, disposals, breathing, map saves, grid splits. Only LINDA
+doesn't, since it shares gas by gas and lets air of even gas sleep, however uneven its vapor. So vapor has a pass of its
+own.
 
 - **`KsTileVaporSystem`** runs after LINDA in the active tiles stage, once per atmos cycle and grid, within atmos's time
   budget. Each reagent moves between two tiles by its own difference over the number of neighbours plus one, and takes
@@ -367,6 +396,9 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   the dark. See *Showing vapor* below.
 - **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
   keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
+- **Grid splits.** The tiles that break off a grid bring their whole mixture, linked vapor included, and any gas fire
+  (`KsMoveSplitAir`). It is moved, not copied, so the old grid has none left to vent. The new grid's first update makes
+  its tiles active, which wakes the vapor.
 - **The kill switch** is `klovn.atmos.vapor.enabled`. Off, the pass doesn't run and vapor stays put or goes with the wind. It
   doesn't condense either.
   Its haze goes too. Switched on again, every tile holding vapor wakes, and is seen again.
@@ -421,14 +453,36 @@ has to be the gas.
   apart from an empty component change of a few bytes when haze changes. While a replay is paused the haze stands still, so
   what one jumps to shows once it runs again.
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
-  middle of the next (`KsVaporHazeMesh`), with no shader. So haze reaches to the middle of a wall,
+  middle of the next (`KsVaporHazeMesh`). So haze reaches to the middle of a wall,
   window or closed door, not the room behind it.
-- **Known limit: thin barriers.** Across something airtight on the edge of a tile, such as a directional window, haze still
-  fades out over the first half of the dry tile behind it, and a little past the corner where two walls only touch. The client isn't told what is airtight (`AirtightComponent` is the
-  server's), and a tile has no bits to spare for it.
+- **Edges.** Haze stops right at the edge of its tile, from both sides, where something thin and airtight is between it and the
+  next one, on either tile: a directional fan or window, a closed windoor. It creeps halfway into a tile that is filled: by one
+  thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air. It
+  doesn't slip through where two walls only touch, nor come out of a closed airlock, which can hold vapor of its own.
+  - It all follows from `AirtightComponent`, so a new entity needs nothing to be set for it. A tiny fan blocks every side of
+    its tile, so it counts as filling it.
+  - `KsHazeEdgeSystem` (server) works out three bits per tile (`KsHazeEdges`) for the 8 by 8 chunks with vapor haze or visible
+    gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
+    deletion, a grid split. `KsVaporHazeSenderSystem` sends them in the same message as the haze.
+  - They cost about 11 bytes a chunk: 253 bytes for a grid of 30 by 17 tiles full of rooms with haze in 8 chunks, next to 1089
+    for that haze. A chunk is sent once to each player near it, and again when something in it changes. In component state
+    they would go to everyone, and would tell a modified client about every door on the grid.
+  - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
+    drawn as before.
+
+- **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
+  the game is paused. They set in as haze thickens; thin haze is smooth. This is the client's alone, a shader
+  (`vapor_haze.swsl`) over a noise texture that repeats, `cloud_noise.png`.
+  - The noise is sampled twice, at sizes that don't fit into each other, so no repeat is seen. It lies over the grid, so it
+    turns and moves with it and goes on across chunks.
+  - As much is added as taken away, so on average haze hides what it did before, and never more than
+    `haze_maximum_opacity`. Haze near that has little room left to vary in, so its shade varies too.
+  - `klovn.atmos.vapor.haze_unevenness` (0.5) is how strong it is; at 0 there is no shader. `klovn.atmos.vapor.haze_drift_seconds`
+    (180) is how slow. Sizes and thresholds are on the shader's prototype, `KsVaporHaze`.
+  - Visible gases stay as they are: they have a texture of their own.
 
 **Visible gases look alike.** On trial: `KsGasHaze` draws plasma, tritium and the like through the same mesh, each with its own
-texture and as opaque as the server says. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
+texture and as opaque as the server says, and they stop at the same edges. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
 canisters and the air of a whole map are drawn as before.
 
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it
@@ -638,7 +692,7 @@ layout on an uninitialised map and saved it, and is the reference for the settin
 
 Every file of upstream or another fork that Fluidmos edits. After a merge, go down the files it touched and check that each
 `KS14` marker is still there and still does what the table says. Then build, and run the `_KS14.Fluidmos`, `KsPumpHeatTests`,
-`KsTransferThermoTests` and `ExtinguishEnergyConservationTest` tests.
+`KsTransferThermoTests`, `KsGridSplitTest` and `ExtinguishEnergyConservationTest` tests.
 
 **Test that notices** names the test class that failed when the line was taken out. With a *, the message names the file and
 the lost line too; the others only show the broken behaviour.
@@ -651,7 +705,7 @@ the lost line too; the others only show the broken behaviour.
 To list the files again (the reagents aside), run this. A few classes elsewhere have an `InitialiseKlovn` of their own.
 
 ```sh
-git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
+git grep -lE 'KsFluid|_ksFluidmos|KsTransferThermo|KsPumpHeat|FluidCapable|includeLiquid|TransferMoles|FreeVolume|KsLiquidCond|KsScrubAerosols|KsCopyFluid|KsMoveVaporTo|ksScrubVapor|KsBreatheInVapor|KsVaporMoles|KsUpdateFumes|KsRemoveGasShare|KsGasAndVapor|KsDrawableMoles|TileVapor|KsMoveTileAir|\.Fluid\b|UnlinkedVapor|ThroughFluidmos|KsOnReagentsReloaded|InitialiseKlovn|KsGenerateFluid|KsLiquidsInPipes|BoilingPoint is in Kelvin|units documented' \
   -- 'Content.*' Resources/Prototypes ':!*_KS14/*' ':!*Klovn*' ':!*_KsModule*' ':!*.Ks.*' ':!Content.IntegrationTests/*'
 ```
 
@@ -665,7 +719,7 @@ Air and mixtures:
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Processing.cs` | `ProcessActiveTiles` ends in `KsProcessTileVapor(ent)` | Vapor in tile air never spreads | `KsTileVaporTests`* | A new last line or an early return in `ProcessActiveTiles`; the call has to be reached whenever the stage finishes |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.LINDA.cs` | `RemoveActiveTile` calls `KsWakeTileVapor` | A cloud put into calm air freezes in place | `KsTileVaporTests`* | Another way for a tile to leave `ActiveTiles`; LINDA starting to share `Fluid` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Monstermos.cs` | `FinalizeEq` moves air with `KsMoveTileAir`; `ExplosivelyDepressurize` cools only a tile with gas (`TotalMoles > 0`) | A vapor table per packet of wind, and vapor on a sleeping tile stays asleep; a breach gives air of only vapor a NaN temperature | `KsTileVaporTests`* | Other `Merge(x, y.Remove(n))` between tiles; other divisions by `TotalMoles` |
-| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor | Opening a door copies its neighbours' vapor | `KsTileVaporTests`* | Upstream no longer giving the same packet to both sides: then remove our line |
+| `Content.Server/Atmos/EntitySystems/AtmosphereSystem.GridAtmosphere.cs` | `GridFixTileVacuum` drops the new tile's vapor; `OnGridSplit` calls `KsMoveSplitAir` instead of its own loop | Opening a door copies its neighbours' vapor; what splits off a grid loses its air and vapor | `KsTileVaporTests`*, `KsGridSplitTest` (the split) | Upstream no longer giving the same packet to both sides: then remove our line. Upstream carrying air over with the right tile indices: then drop ours, if it moves the mixture rather than copying it |
 | `Content.Shared/Atmos/GasMixture.cs` | `Fluid` in pressure, `Remove`, `RemoveRatio`, `RemoveVolume`, `CopyFrom` (`KsCopyFluid`), `Clear`, `Multiply`, equality and `Clone`; `includeLiquid` | Fluid is lost, doubled or weightless wherever air is split or copied | `KsTileVaporTests`* (`CopyFrom`), `KsTileVaporTests` (`Clear`, `Multiply`, and equality*, by which a map save merges tiles), `KsFluidMixtureTests` (the rest, by reading) | Any new member that copies, scales, compares or empties `Moles` |
 | `Content.Shared/Atmos/EntitySystems/SharedAtmosphereSystem.Gases.cs` | `Merge` and heat capacity count fluid; the pressure helpers count vapor and `FreeVolume`; `RemoveVolumeAtPressure` can leave liquid | Merging destroys fluid and its heat; transfers overshoot or stall in wet pipes | `KsFluidMixtureTests` (by reading), `KsFluidPressureTransferTests` (the helpers) | A new merge, heat capacity or pressure helper that reads `TotalMoles` and `Volume` |
 | `Content.Server/Atmos/EntitySystems/AtmosphereSystem.Gases.cs` | `DivideInto` shares fluid; `ReleaseGasTo` counts `TransferMoles`, throttles and releases to the tile; `ScrubInto` takes vapor (`KsMoveVaporTo`) and pays compression work | Split pipe nets lose fluid; valves dump it into tile air; no scrubber takes fumes | `KsFluidMixtureTests` (`DivideInto`), `KsFluidmosDeviceConservationTests` (the release), `KsTileVaporReleaseTests`* (the vapor) | New arguments or early returns in these methods |
@@ -693,7 +747,7 @@ Devices:
 | `Content.Server/Atmos/Piping/Trinary/Components/PressureControlledValveComponent.cs` | `KsLiquidConductance` | Doesn't compile | the build | As above |
 | `Content.Server/Atmos/Piping/Trinary/EntitySystems/PressureControlledValveSystem.cs` | Throttling, and liquid by the orifice law | Liquid doesn't cross, or rides with the gas | none | How the transfer is worked out |
 | `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasFilterSystem.cs` | Pump work on both outlets | Filtering makes no heat | none | The two merges |
-| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs` | Gas and vapor moles, `KsRemoveGasShare`, `FreeVolume`, pump work | Wrong ratios with vapor, and a flooded outlet overfills | `KsFluidmosMixerTests`. Pump work: none known | The ratio formula |
+| `Content.Server/Atmos/Piping/Trinary/EntitySystems/GasMixerSystem.cs` | `KsDrawableMoles`, `KsRemoveGasShare`, `FreeVolume`, pump work | Wrong ratios with vapor, an inlet of only liquid isn't drawn, and a flooded outlet overfills | `KsFluidmosMixerTests`, `KsLiquidOnlyDeviceTests`. Pump work: none known | The ratio formula |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentPumpSystem.cs` | `FreeVolume`; releases to the tile; siphoning absorbs puddles; compression heat | Vents lose liquid; siphons leave puddles and overfill | `KsFluidmosMixerTests` (`FreeVolume`). The release and the siphoned puddle: none | The release and siphon branches |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasVentScrubberSystem.cs` | `Scrub` gives up by `TransferMoles` and passes `ksScrubVapor` on; draws in smoke; compression heat | Vapor without gas is thrown away; fumes and smoke stay | `KsTileVaporDeviceTests`* (`TransferMoles`), `KsTileVaporReleaseTests`* (`ksScrubVapor`). The rest: none | `Scrub` returning early after it removed air |
 | `Content.Server/Atmos/Piping/Unary/EntitySystems/GasPassiveVentSystem.cs` | `KsReleaseLiquid`, by the orifice law; releases to the tile | Liquid stays in or pours out | `KsFluidmosDeviceTests` | The merge of pipe and room |
@@ -726,7 +780,7 @@ Breathing, puddles, reagents and interface:
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
 | `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
-| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
+| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze, up to its edges | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
 | `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
@@ -735,6 +789,10 @@ Breathing, puddles, reagents and interface:
 | `Content.Client/Guidebook/Controls/GuideReagentEmbed.xaml.cs` | Calls `KsGenerateFluidReactions` | Cards don't show pipe reactions | `KsFluidGuidebookTests` | The order the sections are filled in |
 | `Resources/Prototypes/Guidebook/engineering.yml` | Links the Fluidmos pages | The pages can't be reached | none | The Atmospherics entry's children |
 | `Resources/Prototypes/_StarLight/Entities/Objects/Tools/tools.yml` | The RPD builds the Fluidmos devices | They can't be built | none | The tool's recipe list |
+
+One thing hangs on upstream without a line of ours: `KsHazeEdgeSystem` listens to `AirtightChanged` and reads
+`AirtightComponent`. If upstream stops raising it for a change, haze keeps stopping where it did before; `KsHazeEdgeTests`
+notices.
 
 Our own code sits next to upstream's in these `partial` files, which never conflict but stop compiling when upstream renames
 what they use:
@@ -775,8 +833,11 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporCondensationTests` | Vapor turning into puddles: matter, rate, heat, when it starts, stops and wakes |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
-| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades and triangles |
+| `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
+| `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
+| `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
+| `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |
 | `KsRadiatorFluidTests` | Radiator sweep and wall exchange |
 | `KsFluidmosCycleTests` | Whole refrigeration loops: ammonia, N2O in space, a Linde nitrogen liquefier, the loop's energy balance |
 | `KsCanisterFillTests`, `Atmos/KsRpdPipeLayerTests`, `KsFluidListControlTests` | Canister fills, RPD, the analyzer UI |

@@ -48,6 +48,10 @@
     form: Overseer
     hiveHelp: ks-flood-help-overseer
   - type: KsFloodOverseer
+  - type: KsFloodNest
+    importance: 3
+    guards: 2
+    alarmedGuards: 4
   - type: KsFloodAbilityUser
   - type: KsFloodBuilder
   - type: KsFloodAutoBuilder

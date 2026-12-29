@@ -5,10 +5,14 @@ using Content.Shared._KS14.Flood.Forms;
 using Content.Shared._KS14.Flood.Hive;
 using Content.Shared._KS14.Prototypes;
 using Content.Shared.Actions.Components;
+using Content.Shared.Atmos;
 using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Serialization.Markdown.Mapping;
+using Robust.Shared.Serialization.Markdown.Sequence;
+using Robust.Shared.Serialization.Markdown.Value;
 using Robust.Shared.Timing;
 
 namespace Content.Client._KS14.Flood.Biomass;
@@ -36,31 +40,50 @@ public sealed partial class KsFloodBuildingSystem : KsSharedFloodBuildingSystem
     }
 
     private const string AirtightComponentName = "Airtight";
+    private const string AirtightSidesField = "airBlockedDirection";
 
-    private readonly Dictionary<string, bool> _airtightPrototypes = new();
+    private readonly Dictionary<string, AtmosDirection> _airtightSides = new();
 
     /// <inheritdoc/>
-    public override bool BlocksGrowth(EntityUid uid)
-        => base.BlocksGrowth(uid) || Prototype(uid) is { } prototype && IsAirtight(prototype.ID);
-
-    /// <summary>
+    /// <remarks>
     /// Airtightness is a server-only component, so it is read from the prototype's resolved YAML.
-    /// </summary>
-    private bool IsAirtight(string prototypeId)
+    /// </remarks>
+    protected override AtmosDirection GetAirtightSides(EntityUid uid)
     {
-        if (_airtightPrototypes.TryGetValue(prototypeId, out var airtight))
-            return airtight;
+        if (Prototype(uid) is not { } prototype)
+            return AtmosDirection.Invalid;
 
-        airtight = ProtoMan.KsTryGetRawComponent(prototypeId, AirtightComponentName, out _);
-        _airtightPrototypes[prototypeId] = airtight;
-        return airtight;
+        if (_airtightSides.TryGetValue(prototype.ID, out var sides))
+            return sides;
+
+        sides = ProtoMan.KsTryGetRawComponent(prototype.ID, AirtightComponentName, out var mapping)
+            ? ReadSides(mapping)
+            : AtmosDirection.Invalid;
+        _airtightSides[prototype.ID] = sides;
+        return sides;
+    }
+
+    private static AtmosDirection ReadSides(MappingDataNode airtightMapping)
+    {
+        // The component's own default.
+        if (!airtightMapping.TryGet<SequenceDataNode>(AirtightSidesField, out var sideNodes))
+            return AtmosDirection.All;
+
+        var sides = AtmosDirection.Invalid;
+        foreach (var node in sideNodes.Sequence)
+        {
+            if (node is ValueDataNode sideNode && Enum.TryParse<AtmosDirection>(sideNode.Value, out var side))
+                sides |= side;
+        }
+
+        return sides;
     }
 
     [SubscribeLocalEvent]
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         if (args.WasModified<EntityPrototype>())
-            _airtightPrototypes.Clear();
+            _airtightSides.Clear();
     }
 
     /// <inheritdoc/>

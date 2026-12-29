@@ -1,5 +1,4 @@
 using Content.Server._KS14.ChatLine;
-using Content.Server.GameTicking;
 using Content.Server.Objectives.Systems;
 using Content.Server.Roles;
 using Content.Shared._KS14.Flood.Forms;
@@ -16,7 +15,7 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Flood.Hive;
 
 /// <summary>
-/// Gives players who enter a Flood body their role, briefing and objective, and reports the outcome at round end.
+/// Gives players who enter a Flood body their role, briefing and objective.
 /// </summary>
 public sealed partial class KsFloodObjectiveSystem : EntitySystem
 {
@@ -78,14 +77,6 @@ public sealed partial class KsFloodObjectiveSystem : EntitySystem
     {
         var target = _numberObjectiveSystem.GetTarget(entity.Owner);
         args.Progress = target <= 0 ? 1f : Math.Min(1f, (float)_hiveSystem.GetState().InfectedHosts / target);
-    }
-
-    [SubscribeLocalEvent]
-    private void OnRoundEndTextAppend(RoundEndTextAppendEvent args)
-    {
-        var state = _hiveSystem.GetState();
-        if (state.OutbreakStarted || state.InfectedHosts > 0)
-            args.AddLine(Loc.GetString("ks-flood-round-end", ("count", state.InfectedHosts)));
     }
 
     private void JoinHive(Entity<MindComponent> mind)

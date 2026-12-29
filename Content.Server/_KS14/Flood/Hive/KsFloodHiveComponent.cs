@@ -1,6 +1,8 @@
 using Content.Shared._KS14.Flood;
+using Content.Shared.Whitelist;
 using Robust.Shared.Audio;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
 namespace Content.Server._KS14.Flood.Hive;
@@ -18,6 +20,12 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan CoordinationInterval = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>
+    /// The largest share of its autonomous fighters that guard nests, rounded up. The others look for hosts.
+    /// </summary>
+    [DataField]
+    public float MaxGuardShare = 0.5f;
 
     /// <summary>
     /// Whether a player has joined the Flood this round.
@@ -54,6 +62,24 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public int PopulationCap = 30;
+
+    /// <summary>
+    /// How many times faster than the smallest hive the largest one converts walls, windows and doors.
+    /// </summary>
+    [DataField]
+    public float MaxConversionSpeed = 3f;
+
+    /// <summary>
+    /// Living carpet tiles at which the hive converts at <see cref="MaxConversionSpeed"/>. Rises evenly until then.
+    /// </summary>
+    [DataField]
+    public int MaxConversionSpeedCarpet = 300;
+
+    /// <summary>
+    /// How carpet converts the doors beside it.
+    /// </summary>
+    [DataField(required: true)]
+    public KsFloodDoorDigestion DoorDigestion = new();
 
     /// <summary>
     /// Who the announcement of a new stage is signed by.
@@ -120,6 +146,43 @@ public sealed partial class KsFloodHiveComponent : Component
     /// </summary>
     [DataField]
     public SoundSpecifier JoinSound = KsFloodSounds.Path("/Audio/_KS14/Flood/join.ogg");
+}
+
+/// <summary>
+/// How carpet turns the doors beside it into the Flood's own.
+/// </summary>
+[DataDefinition]
+public sealed partial class KsFloodDoorDigestion
+{
+    /// <summary>
+    /// The doors it works on.
+    /// </summary>
+    [DataField(required: true)]
+    public EntityWhitelist? Whitelist;
+
+    /// <summary>
+    /// Those among them that it leaves alone.
+    /// </summary>
+    [DataField]
+    public EntityWhitelist? Blacklist;
+
+    /// <summary>
+    /// What a door is replaced with.
+    /// </summary>
+    [DataField(required: true)]
+    public EntProtoId Replacement;
+
+    /// <summary>
+    /// How long a door takes the smallest hive. A larger one is faster.
+    /// </summary>
+    [DataField]
+    public TimeSpan Duration = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How often the doors are looked at.
+    /// </summary>
+    [DataField]
+    public TimeSpan Interval = TimeSpan.FromSeconds(10);
 }
 
 /// <summary>

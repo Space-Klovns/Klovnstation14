@@ -15,7 +15,7 @@
     - mode: OpenClose
       tooltip: &TextOpenClose door-remote-open-close-text
       icon: &IconOpenClose
-        sprite: /Textures/Structures/Doors/Airlocks/Standard/basic.rsi
+        sprite: /Textures/_KS14/Structures/Doors/Airlocks/Standard/basic.rsi # KS14: added _KS14/
         state: assembly
     - mode: ToggleBolts
       tooltip: &TextToggleBolt door-remote-toggle-bolt-text

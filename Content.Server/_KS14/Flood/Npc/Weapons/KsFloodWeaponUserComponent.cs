@@ -40,7 +40,14 @@ public sealed partial class KsFloodWeaponUserComponent : Component
     public TimeSpan IgnoreDuration = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// Weapons it could not get to, and when it may try each again.
+    /// How long it ignores a weapon it got to but could not take. Longer than a walk there and back, or it would turn back
+    /// for the same one each time it passes.
+    /// </summary>
+    [DataField]
+    public TimeSpan RefusedDuration = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// Weapons it could not get to or take, and when it may try each again.
     /// </summary>
     [ViewVariables]
     public Dictionary<EntityUid, TimeSpan> IgnoredWeapons = new();

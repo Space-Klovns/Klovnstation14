@@ -8,6 +8,14 @@
   components:
   - type: KsFloodHive
     alertSender: ks-flood-alert-sender
+    doorDigestion:
+      whitelist:
+        components:
+        - Airlock
+      blacklist:
+        components:
+        - KsFloodUnconvertible
+      replacement: KsFloodDoor
     stages:
     - carpet: 20
       infectedHosts: 2
@@ -21,6 +29,9 @@
       infectedHosts: 12
       announcement: ks-flood-alert-3
       announcementColor: Orange
+  - type: KsFloodOutcome
+    allClearAnnouncement: ks-flood-alert-clear
+    evacuationReason: ks-flood-evacuation-reason
 
 - type: entity
   parent: BaseAction

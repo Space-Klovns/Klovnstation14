@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Atmos.HazeEdges;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
 
@@ -35,6 +36,11 @@ public sealed class KsVaporHazeUpdateEvent : EntityEventArgs
     ///     By grid, chunks that cleared up or went out of range.
     /// </summary>
     public Dictionary<NetEntity, List<Vector2i>> Removed = new();
+
+    /// <summary>
+    ///     By grid, what stops haze there. In the same message so that no haze is seen without it.
+    /// </summary>
+    public Dictionary<NetEntity, List<KsHazeEdgeChunk>> Edges = new();
 }
 
 [Serializable, NetSerializable]

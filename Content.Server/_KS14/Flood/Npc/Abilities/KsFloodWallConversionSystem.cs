@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Numerics;
+using Content.Server._KS14.Flood.Biomass;
 using Content.Server._KS14.Flood.Forms;
 using Content.Server._KS14.Flood.Hive;
 using Content.Server._KS14.NPC.Utility;
@@ -8,25 +9,22 @@ using Content.Shared.ActionBlocker;
 using Content.Shared.Actions.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Whitelist;
-using Content.Shared._KS14.Flood;
 using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Tiles;
 using Content.Shared._KS14.Planet;
-using Robust.Shared.Audio;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Timing;
 
 namespace Content.Server._KS14.Flood.Npc.Abilities;
 
 /// <summary>
-/// Replaces station walls and windows with biomass, as listed on <see cref="KsFloodWallConverterComponent"/>. Only the server's autonomous constructor plan performs this work.
+/// Replaces station walls, windows and doors with biomass, as listed on <see cref="KsFloodWallConverterComponent"/>. Only the server's autonomous constructor plan performs this work.
 /// </summary>
 public sealed partial class KsFloodWallConversionSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
     [Dependency] private KsFloodFormSystem _formSystem = default!;
     [Dependency] private KsFloodHiveSystem _hiveSystem = default!;
+    [Dependency] private KsFloodReplacementSystem _replacementSystem = default!;
     [Dependency] private KsFloodTileSystem _tileSystem = default!;
     [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
     [Dependency] private EntityWhitelistSystem _whitelistSystem = default!;
@@ -39,8 +37,6 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
 
     private readonly HashSet<EntityUid> _nearbyStructures = new();
     private readonly List<Vector2> _searchCentres = new();
-
-    private static readonly SoundSpecifier ConvertSound = KsFloodSounds.Collection("KsFloodBuild");
 
     /// <summary>
     /// Adds everything within range that is worth setting off for: the constructor could convert it, nobody else is, and
@@ -99,8 +95,22 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     }
 
     private bool Matches(KsFloodWallConversion conversion, EntityUid wall, string? prototypeId)
-        => prototypeId != null && conversion.Prototypes.Contains(prototypeId) ||
-           _whitelistSystem.IsWhitelistPass(conversion.Whitelist, wall);
+        => (prototypeId != null && conversion.Prototypes.Contains(prototypeId) ||
+            _whitelistSystem.IsWhitelistPass(conversion.Whitelist, wall)) &&
+           _whitelistSystem.IsWhitelistFailOrNull(conversion.Blacklist, wall);
+
+    /// <summary>
+    /// How long a conversion takes the hive as large as it is now.
+    /// </summary>
+    public TimeSpan GetDuration(KsFloodWallConversion conversion)
+        => conversion.Duration / _hiveSystem.GetConversionSpeed();
+
+    /// <summary>
+    /// Whether a constructor should go on waiting for somebody to leave a door that it finished with at a given time.
+    /// </summary>
+    public bool WaitsForOccupant(Entity<KsFloodWallConverterComponent?> builder, TimeSpan finishTime)
+        => _converterQuery.Resolve(builder.Owner, ref builder.Comp, logMissing: false) &&
+           _gameTiming.CurTime < finishTime + builder.Comp.OccupiedPatience;
 
     private bool IsStageReached(KsFloodWallConversion conversion)
         => conversion.BuildAction is not { } buildAction ||
@@ -169,16 +179,12 @@ public sealed partial class KsFloodWallConversionSystem : EntitySystem
     }
 
     /// <summary>
-    /// The final conversion revalidates the target so two constructors cannot replace the same wall.
+    /// The final conversion revalidates the target so two constructors cannot replace the same wall. Also fails while
+    /// somebody is standing in a door.
     /// </summary>
     public bool TryConvert(EntityUid builderUid, EntityUid wall)
     {
-        if (!CanWork(builderUid, wall) || !TryGetConversion(builderUid, wall, out var conversion))
-            return false;
-
-        var coordinates = Transform(wall).Coordinates;
-        Del(wall);
-        _audioSystem.PlayPvs(ConvertSound, SpawnAtPosition(conversion.Replacement, coordinates));
-        return true;
+        return CanWork(builderUid, wall) && TryGetConversion(builderUid, wall, out var conversion) &&
+               _replacementSystem.TryReplace(wall, conversion.Replacement);
     }
 }

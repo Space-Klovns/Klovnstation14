@@ -1,3 +1,4 @@
+using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared._KS14.Fluidmos.Vapor;
 using Content.Shared.Chunking;
 using Microsoft.Extensions.ObjectPool;
@@ -6,32 +7,30 @@ using Robust.Shared;
 using Robust.Shared.Configuration;
 using Robust.Shared.Enums;
 using Robust.Shared.Player;
-using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Server._KS14.Fluidmos.Vapor;
 
 /// <summary>
-///     Sends each player the chunks of <see cref="KsVaporHazeComponent"/> in range that they don't have as they are now, and
-///         nothing when there are none.
+///     Sends each player the chunks of <see cref="KsVaporHazeComponent"/> and <see cref="KsHazeEdgesComponent"/> in range that
+///         they don't have as they are now, and nothing when there are none.
 /// </summary>
 public sealed partial class KsVaporHazeSenderSystem : EntitySystem
 {
     [Dependency] private ChunkingSystem _chunkingSystem = default!;
     [Dependency] private IConfigurationManager _configurationManager = default!;
     [Dependency] private IPlayerManager _playerManager = default!;
+    [Dependency] private EntityQuery<KsHazeEdgesComponent> _edgesQuery = default!;
     [Dependency] private EntityQuery<KsVaporHazeComponent> _hazeQuery = default!;
 
     private readonly ObjectPool<HashSet<Vector2i>> _indexPool = new DefaultObjectPool<HashSet<Vector2i>>(new DefaultPooledObjectPolicy<HashSet<Vector2i>>());
     private readonly ObjectPool<Dictionary<NetEntity, HashSet<Vector2i>>> _rangePool =
         new DefaultObjectPool<Dictionary<NetEntity, HashSet<Vector2i>>>(new DefaultPooledObjectPolicy<Dictionary<NetEntity, HashSet<Vector2i>>>());
 
-    /// <summary>
-    ///     The chunks each player has, by grid, and the <see cref="KsVaporHazeChunk.LastUpdate"/> they had when sent.
-    /// </summary>
-    private readonly Dictionary<ICommonSession, Dictionary<NetEntity, Dictionary<Vector2i, GameTick>>> _sent = new();
+    private readonly KsSentChunks<KsVaporHazeChunk> _sentHaze = new(chunk => chunk.LastUpdate);
+    private readonly KsSentChunks<KsHazeEdgeChunk> _sentEdges = new(chunk => chunk.LastUpdate);
 
     private readonly List<Entity<KsVaporHazeComponent>> _hazyGrids = new();
+    private readonly List<Entity<KsHazeEdgesComponent>> _edgedGrids = new();
 
     /// <summary>
     ///     What the player at hand gets. Kept for the next one while it is empty.
@@ -60,27 +59,42 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
     /// </summary>
     private void OnPlayerStatusChanged(object? sender, SessionStatusEventArgs args)
     {
-        if (args.NewStatus != SessionStatus.InGame)
-            _sent.Remove(args.Session);
+        if (args.NewStatus == SessionStatus.InGame)
+            return;
+
+        _sentHaze.Forget(args.Session);
+        _sentEdges.Forget(args.Session);
     }
 
     public void SendUpdates()
     {
-        _hazyGrids.Clear();
-        var query = AllEntityQuery<KsVaporHazeComponent>();
-        while (query.MoveNext(out var gridUid, out var hazeComponent))
-        {
-            if (hazeComponent.Chunks.Count > 0)
-                _hazyGrids.Add((gridUid, hazeComponent));
-        }
-
-        if (_hazyGrids.Count == 0 && _sent.Count == 0)
+        CollectGrids();
+        if (_hazyGrids.Count == 0 && _edgedGrids.Count == 0 && _sentHaze.IsEmpty && _sentEdges.IsEmpty)
             return;
 
         foreach (var session in _playerManager.Sessions)
         {
             if (session.Status == SessionStatus.InGame)
                 SendUpdate(session);
+        }
+    }
+
+    private void CollectGrids()
+    {
+        _hazyGrids.Clear();
+        var hazeQuery = AllEntityQuery<KsVaporHazeComponent>();
+        while (hazeQuery.MoveNext(out var gridUid, out var hazeComponent))
+        {
+            if (hazeComponent.Chunks.Count > 0)
+                _hazyGrids.Add((gridUid, hazeComponent));
+        }
+
+        _edgedGrids.Clear();
+        var edgesQuery = AllEntityQuery<KsHazeEdgesComponent>();
+        while (edgesQuery.MoveNext(out var gridUid, out var edgesComponent))
+        {
+            if (edgesComponent.Chunks.Count > 0)
+                _edgedGrids.Add((gridUid, edgesComponent));
         }
     }
 
@@ -92,70 +106,38 @@ public sealed partial class KsVaporHazeSenderSystem : EntitySystem
 
         foreach (var grid in _hazyGrids)
         {
-            CollectUpdated(session, grid, range);
+            _sentHaze.CollectUpdated(session, GetNetEntity(grid.Owner), grid.Comp.Chunks, range, _update.Updated);
         }
 
-        CollectRemoved(session, range);
+        foreach (var grid in _edgedGrids)
+        {
+            _sentEdges.CollectUpdated(session, GetNetEntity(grid.Owner), grid.Comp.Chunks, range, _update.Edges);
+        }
+
+        _sentHaze.CollectRemoved(session, TryGetHaze, range, _update.Removed);
+        // Without haze over them they do nothing, so the client keeps those until it is sent newer ones.
+        _sentEdges.CollectRemoved(session, TryGetEdges, range, removed: null);
         Return(range);
 
-        if (_update.Updated.Count == 0 && _update.Removed.Count == 0)
+        if (_update.Updated.Count == 0 && _update.Removed.Count == 0 && _update.Edges.Count == 0)
             return;
 
         RaiseNetworkEvent(_update, session.Channel);
         _update = new KsVaporHazeUpdateEvent();
     }
 
-    private void CollectUpdated(ICommonSession session, Entity<KsVaporHazeComponent> grid, Dictionary<NetEntity, HashSet<Vector2i>>? range)
+    private bool TryGetHaze(NetEntity gridNetEntity, out Dictionary<Vector2i, KsVaporHazeChunk>? chunks)
     {
-        var gridNetEntity = GetNetEntity(grid.Owner);
-        foreach (var (index, chunk) in grid.Comp.Chunks)
-        {
-            if (!InRange(range, gridNetEntity, index))
-                continue;
-
-            var sentChunks = _sent.GetOrNew(session).GetOrNew(gridNetEntity);
-            if (sentChunks.TryGetValue(index, out var sentUpdate) && sentUpdate == chunk.LastUpdate)
-                continue;
-
-            sentChunks[index] = chunk.LastUpdate;
-            _update.Updated.GetOrNew(gridNetEntity).Add(chunk);
-        }
+        var exists = TryGetEntity(gridNetEntity, out var gridUid);
+        chunks = _hazeQuery.CompOrNull(gridUid ?? EntityUid.Invalid)?.Chunks;
+        return exists;
     }
 
-    private void CollectRemoved(ICommonSession session, Dictionary<NetEntity, HashSet<Vector2i>>? range)
+    private bool TryGetEdges(NetEntity gridNetEntity, out Dictionary<Vector2i, KsHazeEdgeChunk>? chunks)
     {
-        if (!_sent.TryGetValue(session, out var sent))
-            return;
-
-        foreach (var (gridNetEntity, sentChunks) in sent)
-        {
-            if (!TryGetEntity(gridNetEntity, out var gridUid))
-            {
-                sent.Remove(gridNetEntity);
-                continue;
-            }
-
-            _hazeQuery.TryComp(gridUid, out var hazeComponent);
-            foreach (var index in sentChunks.Keys)
-            {
-                if (hazeComponent?.Chunks.ContainsKey(index) == true && InRange(range, gridNetEntity, index))
-                    continue;
-
-                sentChunks.Remove(index);
-                _update.Removed.GetOrNew(gridNetEntity).Add(index);
-            }
-
-            if (sentChunks.Count == 0)
-                sent.Remove(gridNetEntity);
-        }
-
-        if (sent.Count == 0)
-            _sent.Remove(session);
-    }
-
-    private static bool InRange(Dictionary<NetEntity, HashSet<Vector2i>>? range, NetEntity gridNetEntity, Vector2i index)
-    {
-        return range == null || range.TryGetValue(gridNetEntity, out var indices) && indices.Contains(index);
+        var exists = TryGetEntity(gridNetEntity, out var gridUid);
+        chunks = _edgesQuery.CompOrNull(gridUid ?? EntityUid.Invalid)?.Chunks;
+        return exists;
     }
 
     private void Return(Dictionary<NetEntity, HashSet<Vector2i>>? range)

@@ -7,14 +7,13 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.Fluidmos.Vapor;
-using Robust.Client.Console;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
-using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Components.GridAtmosphereComponent, Content.Shared.Atmos.Components.GasTileOverlayComponent, Robust.Shared.Map.Components.MapGridComponent, Robust.Shared.GameObjects.TransformComponent>;
@@ -26,80 +25,9 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 ///         can't be tested here; <see cref="KsVaporHazeMeshTests"/> has the triangles.
 /// </summary>
 [TestOf(typeof(Content.Server._KS14.Fluidmos.Vapor.KsVaporHazeSystem))]
-public sealed class KsVaporHazeTests : KsTileVaporTestBase
+public sealed class KsVaporHazeTests : KsVaporHazeTestBase
 {
-    [TestPrototypes]
-    private const string HazePrototypes = @"
-- type: reagent
-  id: KsVaporHazeTestRed
-  name: reagent-name-water
-  desc: reagent-desc-water
-  physicalDesc: reagent-physical-desc-translucent
-  color: '#FF0000'
-
-- type: reagent
-  id: KsVaporHazeTestBlue
-  name: reagent-name-water
-  desc: reagent-desc-water
-  physicalDesc: reagent-physical-desc-translucent
-  color: '#0000FF'
-";
-
-    private static readonly KsFluidReagentKey Red = new("KsVaporHazeTestRed", null);
-    private static readonly KsFluidReagentKey Blue = new("KsVaporHazeTestBlue", null);
-
-    private static readonly Vector2i Middle = new(2, 2);
     private static readonly Vector2 Far = new(500f, 500f);
-
-    private EntityUid _viewerUid;
-
-    private async Task<GridEntity> CreateSeenRoom(Vector2? viewerPosition = null)
-    {
-        // The engine keeps what PVS last sent a player, and asserts on it if PVS was off in between, as it is from one test to
-        //      the next. A player who just joined was sent nothing.
-        await Reconnect();
-        // Pooled pairs send everything to everyone otherwise.
-        await OverrideCVar(Side.Server, CVars.NetPVS, true);
-        var room = await CreateRoom();
-        await Pair.Server.WaitPost(() =>
-        {
-            _viewerUid = Pair.Server.EntMan.SpawnEntity(null, new MapCoordinates(viewerPosition ?? Vector2.Zero, room.Comp4.MapID));
-            AttachViewer();
-        });
-        await RunHaze();
-        await Pair.Client.WaitPost(() => Updates.Clear());
-        return room;
-    }
-
-    private void AttachViewer()
-    {
-        Pair.Server.PlayerMan.SetAttachedEntity(Pair.Server.PlayerMan.Sessions.Single(), _viewerUid);
-    }
-
-    private List<KsVaporHazeUpdateEvent> Updates => Pair.Client.System<KsVaporHazeProbeSystem>().Updates;
-
-    /// <summary>
-    ///     Long enough for the haze to be looked at, sent, and have faded to what it is now.
-    /// </summary>
-    private async Task RunHaze()
-    {
-        var interval = Pair.Server.CfgMan.GetCVar(KsCCVars.AtmosVaporHazeInterval);
-        await Pair.RunTicksSync((int)(interval * 5f * (float)Pair.Server.ResolveDependency<IGameTiming>().TickRate) + 10);
-    }
-
-    private float MolesOf(KsFluidReagentKey key, float units)
-    {
-        return units * Pair.Server.System<KsFluidmosPropertiesSystem>().GetMolesPerUnit(key.Prototype);
-    }
-
-    private async Task AddUnits(GridEntity room, Vector2i indices, KsFluidReagentKey key, float units, int cycles)
-    {
-        await Pair.Server.WaitPost(() =>
-        {
-            Add(room, indices, key, MolesOf(key, units));
-            Cycle(room, cycles);
-        });
-    }
 
     /// <summary>
     ///     A tile's haze as the client has it on screen: color in linear space, and thickness.
@@ -224,6 +152,42 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
     /// <summary>
     ///     Overlays of one depth are drawn in no set order, and would swap from one start of the game to the next.
     /// </summary>
+    /// <summary>
+    ///     A mistake in the settings next to it only shows once it is drawn, which no test does.
+    /// </summary>
+    [Test]
+    public async Task TheNoiseInHazeLoads()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(Pair.Client.ResolveDependency<IResourceCache>().TryGetResource<TextureResource>(KsVaporHazeOverlay.NoisePath, out _), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task PatchesInHazeDriftUnlessTheGameIsPaused()
+    {
+        await Pair.Client.WaitAssertion(() =>
+        {
+            var hazeSystem = Pair.Client.System<KsVaporHazeSystem>();
+            var gameTiming = Pair.Client.ResolveDependency<IGameTiming>();
+            var paused = gameTiming.Paused;
+            gameTiming.Paused = true;
+            var before = hazeSystem.Drift;
+            hazeSystem.FrameUpdate(1f);
+            Assert.That(hazeSystem.Drift, Is.EqualTo(before), "Patches move while the game is paused.");
+
+            gameTiming.Paused = false;
+            hazeSystem.FrameUpdate(1f);
+            Assert.That(hazeSystem.Drift, Is.Not.EqualTo(before), "Patches don't move.");
+
+            // They repeat after one, so nothing is seen of it starting over; anything past that is a jump sooner or later.
+            hazeSystem.FrameUpdate(100000f);
+            Assert.That(hazeSystem.Drift, Is.InRange(0f, 1f));
+            gameTiming.Paused = paused;
+        });
+    }
+
     [Test]
     public async Task HazeHasItsDepthToItself()
     {
@@ -245,11 +209,11 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
         await Pair.Client.WaitAssertion(() => Assert.That(Updates, Is.Empty, "A player nowhere near is sent haze."));
 
         var transformSystem = Pair.Server.System<SharedTransformSystem>();
-        await Pair.Server.WaitPost(() => transformSystem.SetWorldPosition(_viewerUid, Vector2.Zero));
+        await Pair.Server.WaitPost(() => transformSystem.SetWorldPosition(ViewerUid, Vector2.Zero));
         await RunHaze();
         Assert.That((await Shown(room, Middle)).W, Is.GreaterThan(0f), "A player who walks up to settled haze doesn't see it.");
 
-        await Pair.Server.WaitPost(() => transformSystem.SetWorldPosition(_viewerUid, Far));
+        await Pair.Server.WaitPost(() => transformSystem.SetWorldPosition(ViewerUid, Far));
         await RunHaze();
         await Pair.Client.WaitAssertion(() => Assert.That(Pair.Client.EntMan.GetComponent<KsVaporHazeComponent>(Pair.ToClientUid(room.Owner)).Chunks, Is.Empty,
             "The client keeps haze that is out of range."));
@@ -267,18 +231,6 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
         await Pair.Server.WaitPost(AttachViewer);
         await RunHaze();
         Assert.That((await Shown(room, Middle)).W, Is.GreaterThan(0f), "A player who joined after the haze settled doesn't see it.");
-    }
-
-    private async Task Reconnect()
-    {
-        var client = Pair.Client;
-        await client.WaitPost(() => client.ResolveDependency<IClientConsoleHost>().ExecuteCommand("disconnect"));
-        await Pair.RunTicksSync(5);
-        client.SetConnectTarget(Pair.Server);
-        await client.WaitPost(() => client.ResolveDependency<IClientNetManager>().ClientConnect(null!, 0, null!));
-        await Pair.RunTicksSync(10);
-        await Task.WhenAll(client.WaitIdleAsync(), Pair.Server.WaitIdleAsync());
-        Assert.That(client.ResolveDependency<IClientNetManager>().IsConnected, Is.True, "The client did not reconnect.");
     }
 
     [Test]
@@ -370,8 +322,7 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     A piece that splits off loses its air, as upstream has it (<see cref="KsTileVaporTests"/>), so what it had is gone,
-    ///         and what gets into its new air is seen on it.
+    ///     A piece that splits off takes its vapor along, so its haze goes with it, and what is added to it is seen on it too.
     /// </summary>
     [Test]
     public async Task HazeStaysRightWhenAGridSplits()
@@ -401,10 +352,12 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
             gone = new Vector2i(2, 0);
 
         await RunHaze();
+        var brought = await Shown(piece, gone);
         using (Assert.EnterMultipleScope())
         {
             Assert.That((await Shown(room, gone)).W, Is.Zero, "The haze of tiles that split off stayed.");
-            Assert.That((await Shown(piece, gone)).W, Is.Zero, "The piece shows haze it has no vapor for.");
+            Assert.That(brought.W, Is.GreaterThan(0f), "The piece doesn't show the vapor it brought along.");
+            Assert.That(brought.Z, Is.Zero, "precondition: nothing blue on the piece yet");
         }
 
         await Pair.Server.WaitPost(() =>
@@ -413,7 +366,7 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
             RunPassAlone(piece, 1);
         });
         await RunHaze();
-        Assert.That((await Shown(piece, gone)).Z, Is.GreaterThan(0f), "The piece that split off never shows haze.");
+        Assert.That((await Shown(piece, gone)).Z, Is.GreaterThan(0f), "The piece that split off doesn't show what is added to it.");
     }
 
     /// <summary>

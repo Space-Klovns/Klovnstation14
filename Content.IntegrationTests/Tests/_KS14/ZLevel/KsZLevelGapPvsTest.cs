@@ -333,7 +333,7 @@ public sealed class KsZLevelGapPvsTest : GameTest
                     pieceUid = gridUid;
             }
 
-            // Painted on by hand once it is off: a split renumbers the tiles of a piece, which can lose the decals on them.
+            // Painted on once it is off, so this doesn't lean on a split bringing decals along.
             var decalPosition = SEntMan.GetComponent<MapGridComponent>(pieceUid).LocalAABB.Center;
             Assert.That(SEntMan.System<DecalSystem>().TryAddDecal("BrickTileDarkBox", new EntityCoordinates(pieceUid, decalPosition), out _));
             Assert.That(SEntMan.System<ServerChunkEntitySystem>().TryGetChunk(pieceUid, ChunkEntitySystem.GetChunkIndices(decalPosition), out var chunk));
