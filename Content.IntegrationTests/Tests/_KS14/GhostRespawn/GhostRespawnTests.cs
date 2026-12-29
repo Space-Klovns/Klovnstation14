@@ -6,7 +6,6 @@ using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.GhostRespawn;
 using Content.Server.GameTicking;
 using Content.Shared._KS14.CCVar;
-using Content.Shared._KS14.GhostRespawn;
 using Content.Shared.Mind;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Systems;
@@ -109,20 +108,6 @@ public sealed class KsGhostRespawnTest : GameTest
     }
 
     [Test]
-    public async Task TheServersRespawnTimeReachesTheClient()
-    {
-        var time = TimeSpan.FromMinutes(5);
-
-        await Server.WaitPost(() => SEntMan.EntityNetManager.SendSystemNetworkMessage(new GhostRespawnTimeMessage(time), ServerSession!.Channel));
-        await Pair.RunTicksSync(3);
-        await Client.WaitAssertion(() => Assert.That(ClientRespawn.LocalRespawnTime, Is.EqualTo(time)));
-
-        await Server.WaitPost(() => SEntMan.EntityNetManager.SendSystemNetworkMessage(new GhostRespawnTimeMessage(null), ServerSession!.Channel));
-        await Pair.RunTicksSync(3);
-        await Client.WaitAssertion(() => Assert.That(ClientRespawn.LocalRespawnTime, Is.Null, "and so does clearing it"));
-    }
-
-    [Test]
     [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnEnabled), true)]
     [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnAlwaysStartTimer), false)]
     [EnsureCVar(Side.Server, typeof(KsCCVars), nameof(KsCCVars.GhostRespawnCooldownSeconds), CooldownSeconds)]
@@ -145,7 +130,7 @@ public sealed class KsGhostRespawnTest : GameTest
         await SetMobStateAsync(mob, MobState.Alive);
 
         await Server.WaitAssertion(() => Assert.That(ServerRespawn.IsSessionPendingRespawn(ServerSession!), Is.False, "revived, so no longer pending"));
-        await Client.WaitAssertion(() => Assert.That(ClientRespawn.LocalRespawnTime, Is.Null));
+        await Client.WaitAssertion(() => Assert.That(ClientRespawn.LocalRespawnTime, Is.Null, "the client is told that the timer was cleared"));
     }
 
     [Test]

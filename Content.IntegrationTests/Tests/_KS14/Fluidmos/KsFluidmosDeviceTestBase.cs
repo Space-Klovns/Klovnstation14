@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Atmos;
 using Content.Server._KS14.Fluidmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
@@ -41,24 +42,7 @@ public abstract class KsFluidmosDeviceTestBase : GameTest
     /// </summary>
     protected const float UpdateSeconds = 0.5f;
 
-    protected async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
+    protected Task<TestMapData> CreateBreathableTestMap() => KsAtmosTestHelpers.CreateBreathableTestMap(Pair);
 
     /// <summary>
     ///     Water liquid and ethanol vapor, at a pressure that pushes them out of the device.

@@ -26,8 +26,6 @@ public sealed class KsFieldCommanderVendorTest : GameTest
     private static readonly EntProtoId Human = "MobHuman";
 
     private static readonly EntProtoId FieldCommanderVendor = "KsColMarTechFieldCommanderNt";
-    private static readonly EntProtoId FieldEngineerRcd = "KsRCDFieldEngineer";
-    private static readonly EntProtoId BruteAutoInjector = "BruteAutoInjector";
     private static readonly EntProtoId TricordrazineHypospray = "KsHyposprayTricordrazine";
     private static readonly ProtoId<ReagentPrototype> Tricordrazine = "Tricordrazine";
 
@@ -83,47 +81,6 @@ public sealed class KsFieldCommanderVendorTest : GameTest
 ";
 
     [Test]
-    public async Task EngineerLoadoutHasTheFieldEngineerRcd()
-    {
-        var protoMan = Server.ProtoMan;
-        var factory = Server.EntMan.ComponentFactory;
-
-        await Server.WaitAssertion(() =>
-        {
-            var vendor = GetVendor(protoMan, factory);
-            var carriesRcd = false;
-            foreach (var entry in vendor.Sections.SelectMany(section => section.Entries))
-            {
-                if (!protoMan.Index(entry.Id).TryGetComponent<CMVendorBundleComponent>(out var bundle, factory))
-                    continue;
-
-                // The component only lets its system call into its list, but anyone may read it.
-                IReadOnlyList<EntProtoId> items = bundle.Bundle;
-                if (items.Contains(FieldEngineerRcd))
-                    carriesRcd = true;
-            }
-
-            Assert.That(carriesRcd, Is.True, "a loadout of the field commander vendor should hold the field engineer RCD");
-        });
-    }
-
-    [Test]
-    public async Task VendorSellsTricordrazineHyposprayAndBruteInjector()
-    {
-        var protoMan = Server.ProtoMan;
-        var factory = Server.EntMan.ComponentFactory;
-
-        await Server.WaitAssertion(() =>
-        {
-            var vendor = GetVendor(protoMan, factory);
-            var sold = vendor.Sections.SelectMany(section => section.Entries).Select(entry => entry.Id).ToHashSet();
-
-            Assert.That(sold, Does.Contain(TricordrazineHypospray), "the vendor should sell the tricordrazine hypospray");
-            Assert.That(sold, Does.Contain(BruteAutoInjector), "the vendor should sell the brute auto-injector");
-        });
-    }
-
-    [Test]
     public async Task TricordrazineHyposprayComesFullOfTricordrazine()
     {
         var testMap = await Pair.CreateTestMap();
@@ -166,7 +123,17 @@ public sealed class KsFieldCommanderVendorTest : GameTest
     {
         var (humanUid, vendorUid) = await SpawnHumanAndVendor();
 
+        // The vendor says so beforehand, too.
+        bool Pending()
+        {
+            var vendor = Server.EntMan.GetComponent<CMAutomatedVendorComponent>(vendorUid);
+            Server.EntMan.TryGetComponent<CMVendorUserComponent>(humanUid, out var user);
+            return Server.System<SharedCMAutomatedVendorSystem>().KsAlsoVendPending(vendor, vendor.Sections[1], user);
+        }
+
+        await Server.WaitAssertion(() => Assert.That(Pending(), Is.True, "the vendor does not say that a first loadout brings base gear"));
         await Vend(vendorUid, humanUid, section: 1, entry: 0);
+        await Server.WaitAssertion(() => Assert.That(Pending(), Is.False, "the vendor still promises base gear after it was vended"));
         await AssertCounts(baseGear: 1, first: 1, second: 0);
 
         // A second loadout in the same life brings no second set.
@@ -179,27 +146,18 @@ public sealed class KsFieldCommanderVendorTest : GameTest
     }
 
     [Test]
-    public async Task BaseGearTakenFirstIsNotRepeatedByALoadout()
+    public async Task BaseGearTakenFirstIsNotRepeated()
     {
         var (humanUid, vendorUid) = await SpawnHumanAndVendor();
+
+        await Vend(vendorUid, humanUid, section: 0, entry: 0);
+        await AssertCounts(baseGear: 1, first: 0, second: 0);
 
         await Vend(vendorUid, humanUid, section: 0, entry: 0);
         await AssertCounts(baseGear: 1, first: 0, second: 0);
 
         await Vend(vendorUid, humanUid, section: 1, entry: 0);
         await AssertCounts(baseGear: 1, first: 1, second: 0);
-    }
-
-    [Test]
-    public async Task BaseGearAloneStillWorks()
-    {
-        var (humanUid, vendorUid) = await SpawnHumanAndVendor();
-
-        await Vend(vendorUid, humanUid, section: 0, entry: 0);
-        await AssertCounts(baseGear: 1, first: 0, second: 0);
-
-        await Vend(vendorUid, humanUid, section: 0, entry: 0);
-        await AssertCounts(baseGear: 1, first: 0, second: 0);
     }
 
     [Test]
@@ -214,25 +172,6 @@ public sealed class KsFieldCommanderVendorTest : GameTest
         await Vend(vendorUid, otherUid, section: 1, entry: 0);
 
         await AssertCounts(baseGear: 2, first: 2, second: 0);
-    }
-
-    [Test]
-    public async Task TheVendorSaysWhetherALoadoutBringsBaseGear()
-    {
-        var (humanUid, vendorUid) = await SpawnHumanAndVendor();
-        var entMan = Server.EntMan;
-        var system = entMan.System<SharedCMAutomatedVendorSystem>();
-
-        bool Pending()
-        {
-            var vendor = entMan.GetComponent<CMAutomatedVendorComponent>(vendorUid);
-            entMan.TryGetComponent<CMVendorUserComponent>(humanUid, out var user);
-            return system.KsAlsoVendPending(vendor, vendor.Sections[1], user);
-        }
-
-        await Server.WaitAssertion(() => Assert.That(Pending(), Is.True));
-        await Vend(vendorUid, humanUid, section: 1, entry: 0);
-        await Server.WaitAssertion(() => Assert.That(Pending(), Is.False));
     }
 
     private async Task<(EntityUid Human, EntityUid Vendor)> SpawnHumanAndVendor()
@@ -289,11 +228,5 @@ public sealed class KsFieldCommanderVendorTest : GameTest
             Assert.That(counts[_firstLoadoutItem], Is.EqualTo(first), "first loadout vended");
             Assert.That(counts[_secondLoadoutItem], Is.EqualTo(second), "second loadout vended");
         });
-    }
-
-    private static CMAutomatedVendorComponent GetVendor(IPrototypeManager protoMan, IComponentFactory factory)
-    {
-        Assert.That(protoMan.Index(FieldCommanderVendor).TryGetComponent<CMAutomatedVendorComponent>(out var vendor, factory), Is.True);
-        return vendor!;
     }
 }

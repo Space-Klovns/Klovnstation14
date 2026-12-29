@@ -44,24 +44,7 @@ public sealed class KsFoamContestTest : GameTest
     /// </summary>
     private const float MaxSteadyWinSeconds = 9f;
 
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
+    private Task<TestMapData> CreateBreathableTestMap() => KsAtmosTestHelpers.CreateBreathableTestMap(Pair);
 
     /// <summary>
     ///     Lays foam on the tile until the blanket is full.

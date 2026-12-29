@@ -253,22 +253,6 @@ public sealed class KsLitterDespawnTest : InteractionTest
         Assert.That(Gone(gunUid), Is.False, "A gun in someone's hand dissolved.");
     }
 
-    /// <summary>
-    ///     Something with a gun of its own that nobody can carry, a mob that spits or a machine with a gun built in, is
-    ///         not a gun left on the floor, however long it stands there.
-    /// </summary>
-    [Test]
-    public async Task ArmedMobOnTheFloorStays()
-    {
-        await Server.WaitPost(StartRule);
-        EntityUid mobUid = default;
-        await Server.WaitPost(() => mobUid = SEntMan.SpawnEntity(_armedMob, SEntMan.GetCoordinates(TargetCoords)));
-
-        await RunSeconds(ItemDelay + DissolveSlack);
-        Assert.That(Gone(mobUid), Is.False, "A mob with a gun of its own dissolved as a gun left on the floor.");
-        Assert.That(SEntMan.HasComponent<KsLitterTimerComponent>(mobUid), Is.False, "A mob with a gun of its own was timed as litter.");
-    }
-
     [Test]
     public async Task SpentCasingDissolves()
     {
@@ -294,47 +278,42 @@ public sealed class KsLitterDespawnTest : InteractionTest
         Assert.That(Gone(gunUid), Is.False, "The gun in the player's hand dissolved with the casing.");
     }
 
+    /// <summary>
+    ///     A dead unit dissolves. One that came back to life doesn't, nor a player in one, nor something with a gun of its own
+    ///         that nobody can carry (a mob that spits, a machine with a gun built in), which is not a gun left on the floor
+    ///         however long it stands there.
+    /// </summary>
     [Test]
-    public async Task DeadUnitDissolvesAndRevivedOneStays()
+    public async Task OnlyADeadUnitNobodyPlaysDissolvesOfTheMobs()
     {
         await Server.WaitPost(StartRule);
         EntityUid deadUid = default;
         EntityUid revivedUid = default;
+        EntityUid armedUid = default;
         await Server.WaitPost(() =>
         {
+            // The dead unit is beside the player's: only being played tells them apart.
             var coordinates = SEntMan.GetCoordinates(PlayerCoords);
             deadUid = SEntMan.SpawnEntity(_unit, coordinates);
             revivedUid = SEntMan.SpawnEntity(_unit, coordinates);
+            armedUid = SEntMan.SpawnEntity(_armedMob, SEntMan.GetCoordinates(TargetCoords));
+            SEntMan.EnsureComponent<Content.Server._KS14.FieldCommander.KsFieldCommanderUnitComponent>(SPlayer);
+
             var mobStateSystem = SEntMan.System<MobStateSystem>();
             mobStateSystem.ChangeMobState(deadUid, MobState.Dead);
+            mobStateSystem.ChangeMobState(SPlayer, MobState.Dead);
             mobStateSystem.ChangeMobState(revivedUid, MobState.Dead);
             mobStateSystem.ChangeMobState(revivedUid, MobState.Alive);
         });
 
-        await RunSeconds(BodyDelay + DissolveSlack);
-        Assert.That(Gone(deadUid), Is.True, "A dead unit never dissolved.");
-        Assert.That(Gone(revivedUid), Is.False, "A unit that came back to life dissolved.");
-    }
-
-    [Test]
-    public async Task DeadPlayerBodyStays()
-    {
-        await Server.WaitPost(StartRule);
-
-        // A player in one of the commander's units, and a unit nobody plays beside them: only being played tells them apart.
-        var unplayedUid = EntityUid.Invalid;
-        await Server.WaitPost(() =>
+        await RunSeconds(MathF.Max(ItemDelay, BodyDelay) + DissolveSlack);
+        using (Assert.EnterMultipleScope())
         {
-            SEntMan.EnsureComponent<Content.Server._KS14.FieldCommander.KsFieldCommanderUnitComponent>(SPlayer);
-            unplayedUid = SEntMan.SpawnEntity(_unit, SEntMan.GetCoordinates(PlayerCoords));
-
-            var mobStateSystem = SEntMan.System<MobStateSystem>();
-            mobStateSystem.ChangeMobState(SPlayer, MobState.Dead);
-            mobStateSystem.ChangeMobState(unplayedUid, MobState.Dead);
-        });
-
-        await RunSeconds(BodyDelay + DissolveSlack);
-        Assert.That(Gone(unplayedUid), Is.True, "A dead unit nobody plays never dissolved.");
-        Assert.That(Gone(SPlayer), Is.False, "A player's body dissolved.");
+            Assert.That(Gone(deadUid), Is.True, "A dead unit nobody plays never dissolved.");
+            Assert.That(Gone(revivedUid), Is.False, "A unit that came back to life dissolved.");
+            Assert.That(Gone(SPlayer), Is.False, "A player's body dissolved.");
+            Assert.That(Gone(armedUid), Is.False, "A mob with a gun of its own dissolved as a gun left on the floor.");
+            Assert.That(SEntMan.HasComponent<KsLitterTimerComponent>(armedUid), Is.False, "A mob with a gun of its own was timed as litter.");
+        }
     }
 }

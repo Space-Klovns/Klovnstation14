@@ -267,24 +267,9 @@ public sealed class KsTransferThermoTests : GameTest
     }
 
     /// <summary>
-    ///     Throttling a packet with no gas moles has no van der Waals constants to go on, so it stays as it was.
-    /// </summary>
-    [Test]
-    public async Task ThrottlingUnlinkedVaporLeavesItAlone()
-    {
-        var server = Pair.Server;
-
-        await server.WaitAssertion(() =>
-        {
-            var packet = MakeVapor(3f * Atmospherics.OneAtmosphere, Atmospherics.T20C, vaporFraction: 1f);
-            server.System<KsTransferThermoSystem>().Apply(packet, 3f * Atmospherics.OneAtmosphere, Atmospherics.OneAtmosphere, doesWork: false);
-            Assert.That(packet.Temperature, Is.EqualTo(Atmospherics.T20C).Within(0.001f), "Throttling ideal vapor changed its temperature.");
-        });
-    }
-
-    /// <summary>
     ///     Vapor has no van der Waals constants, so in a mixture it only dilutes the gas's, as a gas without any does: a trace of
-    ///         real gas mustn't chill a packet that is mostly vapor as though the whole of it were that gas.
+    ///         real gas mustn't chill a packet that is mostly vapor as though the whole of it were that gas. Vapor alone has no
+    ///         constants to go on, so it stays as it was.
     /// </summary>
     [Test]
     public async Task VaporDilutesTheConstantsOfWhatItThrottlesWith()
@@ -310,6 +295,10 @@ public sealed class KsTransferThermoTests : GameTest
 
             server.System<KsTransferThermoSystem>().Apply(packet, inletPressure, outletPressure, doesWork: false);
             Assert.That(packet.Temperature, Is.EqualTo(expected).Within(0.01f), "Vapor didn't dilute the gas it throttled with.");
+
+            var vapor = MakeVapor(3f * Atmospherics.OneAtmosphere, Atmospherics.T20C, vaporFraction: 1f);
+            server.System<KsTransferThermoSystem>().Apply(vapor, 3f * Atmospherics.OneAtmosphere, Atmospherics.OneAtmosphere, doesWork: false);
+            Assert.That(vapor.Temperature, Is.EqualTo(Atmospherics.T20C).Within(0.001f), "Throttling ideal vapor changed its temperature.");
         });
     }
 

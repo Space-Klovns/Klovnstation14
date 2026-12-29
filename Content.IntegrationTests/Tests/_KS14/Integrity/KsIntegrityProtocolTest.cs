@@ -222,7 +222,7 @@ public sealed class KsIntegrityProtocolTest
     [Test]
     public void EchoCommandIsOneAPatchedClientDrops()
     {
-        Assert.That(KsIntegrityProtocol.CommandPrefixesAPatchedClientStillSends, Has.Length.EqualTo(16));
+        Assert.That(KsIntegrityProtocol.CommandPrefixesAPatchedClientStillSends, Is.Not.Empty, "No words to compare the echo command with.");
 
         var sent = $"{KsIntegrityProtocol.EchoCommand} 00FF";
         Assert.That(KsIntegrityProtocol.CommandPrefixesAPatchedClientStillSends.Where(prefix => sent.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)),

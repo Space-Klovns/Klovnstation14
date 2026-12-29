@@ -82,17 +82,6 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
         return files;
     }
 
-    private string[] SoundFiles(SoundSpecifier sound)
-    {
-        return sound switch
-        {
-            SoundPathSpecifier path => [path.Path.ToString()],
-            SoundCollectionSpecifier { Collection: { } collection } =>
-                SProtoMan.Index<SoundCollectionPrototype>(collection).PickFiles.Select(path => path.ToString()).ToArray(),
-            _ => [],
-        };
-    }
-
     [Test]
     public async Task CrashPlaysConfiguredCrashAssets()
     {
@@ -126,7 +115,7 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
     }
 
     [Test]
-    public async Task MovingDriverRevPlaysAndRespectsCooldown()
+    public async Task MovingDriverWobblesTheCarAndRevsWithACooldown()
     {
         var map = await CreateMapAsync();
         var scene = await SpawnCarAsync(map, _liveCar);
@@ -139,6 +128,8 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
             Assert.That(ServerAudioFiles(scene.Car).Any(file => revFiles.Contains(file)), Is.False,
                 "a parked driver does not rev the engine");
             Assert.That(scene.Comp.RevEngineNext, Is.EqualTo(TimeSpan.Zero), "precondition: the rev throttle is unused");
+            Assert.That(SEntMan.HasComponent<JitteringComponent>(scene.Car), Is.False,
+                "a parked car does not wobble");
         });
 
         await SetCarMoveAsync(scene, true);
@@ -154,6 +145,14 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
             Assert.That(remaining, Is.LessThanOrEqualTo(cooldown));
             Assert.That(ServerAudioFiles(scene.Car).Any(file => revFiles.Contains(file)), Is.True,
                 "a moving driver plays the configured rev engine sound");
+
+            Assert.That(SEntMan.HasComponent<JitteringComponent>(scene.Car), Is.True,
+                "a moving driver gives the car a playful wobble");
+            var jitter = SEntMan.GetComponent<JitteringComponent>(scene.Car);
+            Assert.That(jitter.Amplitude, Is.EqualTo(scene.Comp.MoveWobbleAmplitude).Within(0.001f),
+                "the wobble amplitude comes from the car's MoveWobbleAmplitude");
+            Assert.That(jitter.Frequency, Is.EqualTo(scene.Comp.MoveWobbleFrequency).Within(0.001f),
+                "the wobble frequency comes from the car's MoveWobbleFrequency");
         });
 
         await RunTicksSync(1);
@@ -163,33 +162,6 @@ public sealed class KsClownCarSfxTest : KsClownCarTestBase
                 "the cooldown blocks another rev on the next tick");
             Assert.That(ServerAudioFiles(scene.Car).Count(file => revFiles.Contains(file)), Is.EqualTo(1),
                 "only one rev engine sound plays within the cooldown");
-        });
-        await SetCarMoveAsync(scene, false);
-    }
-
-    [Test]
-    public async Task MovingDriverWobblesCarWithConfiguredJitter()
-    {
-        var map = await CreateMapAsync();
-        var scene = await SpawnCarAsync(map, _liveCar);
-        var driver = await SpawnMobAsync(map, new Vector2(2.5f, 0.5f));
-        await EnterAsDriverAsync(scene, driver);
-
-        await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.HasComponent<JitteringComponent>(scene.Car), Is.False,
-                "a parked car does not wobble"));
-
-        await SetCarMoveAsync(scene, true);
-        await RunTicksSync(1);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(SEntMan.HasComponent<JitteringComponent>(scene.Car), Is.True,
-                "a moving driver gives the car a playful wobble");
-            var jitter = SEntMan.GetComponent<JitteringComponent>(scene.Car);
-            Assert.That(jitter.Amplitude, Is.EqualTo(scene.Comp.MoveWobbleAmplitude).Within(0.001f),
-                "the wobble amplitude comes from the car's MoveWobbleAmplitude");
-            Assert.That(jitter.Frequency, Is.EqualTo(scene.Comp.MoveWobbleFrequency).Within(0.001f),
-                "the wobble frequency comes from the car's MoveWobbleFrequency");
         });
         await SetCarMoveAsync(scene, false);
     }

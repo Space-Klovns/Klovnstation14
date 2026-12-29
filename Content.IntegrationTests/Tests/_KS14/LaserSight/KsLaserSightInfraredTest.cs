@@ -31,7 +31,6 @@ public sealed class KsLaserSightInfraredTest : GameTest
     private readonly EntProtoId _infraredLaserPrototype = "KsTestInfraredLaser";
     private readonly EntProtoId _visibleLaserPrototype = "KsTestVisibleLaser";
     private readonly EntProtoId _viewerPrototype = "KsTestInfraredViewer";
-    private readonly EntProtoId _gogglesPrototype = "KsTestInfraredGoggles";
     private readonly EntProtoId _slowGogglesPrototype = "KsTestInfraredSlowGoggles";
 
     private static readonly EntProtoId HumanPrototype = "MobHuman";
@@ -62,19 +61,11 @@ public sealed class KsLaserSightInfraredTest : GameTest
     enabled: false
 
 - type: entity
-  id: KsTestInfraredGoggles
+  id: KsTestInfraredSlowGoggles
   components:
   - type: Clothing
     slots: [eyes]
   - type: Item
-  - type: PhosphorNightVision
-    enabled: false
-    relayOverlay: true
-
-- type: entity
-  parent: KsTestInfraredGoggles
-  id: KsTestInfraredSlowGoggles
-  components:
   - type: PhosphorNightVision
     enabled: false
     relayOverlay: true
@@ -111,39 +102,9 @@ public sealed class KsLaserSightInfraredTest : GameTest
     }
 
     /// <summary>
-    ///     As a player has it: goggles worn over the eyes and switched on, the night vision relayed from them.
-    /// </summary>
-    [Test]
-    public async Task InfraredBeamIsDrawnThroughWornGoggles()
-    {
-        var testMap = await Pair.CreateTestMap();
-        EntityUid gogglesUid = default, infraredUid = default, visibleUid = default;
-
-        await Server.WaitPost(() =>
-        {
-            var viewerUid = SEntMan.SpawnAtPosition(HumanPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            Server.PlayerMan.SetAttachedEntity(Pair.Player!, viewerUid);
-            gogglesUid = SEntMan.SpawnAtPosition(_gogglesPrototype, new EntityCoordinates(testMap.Grid, 0.5f, 0.5f));
-            Assert.That(SEntMan.System<InventorySystem>().TryEquip(viewerUid, gogglesUid, "eyes", silent: true, force: true), Is.True,
-                "precondition: the viewer wears the goggles");
-            infraredUid = SEntMan.SpawnAtPosition(_infraredLaserPrototype, new EntityCoordinates(testMap.Grid, 2.5f, 2.5f));
-            visibleUid = SEntMan.SpawnAtPosition(_visibleLaserPrototype, new EntityCoordinates(testMap.Grid, -1.5f, 2.5f));
-        });
-
-        await Pair.RunTicksSync(10);
-        var clientInfraredUid = Pair.ToClientUid(infraredUid);
-        var clientVisibleUid = Pair.ToClientUid(visibleUid);
-
-        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: false, "with the goggles switched off");
-
-        await Server.WaitPost(() => SEntMan.System<SharedPhosphorNightVisionSystem>().SetEnabled(gogglesUid, true));
-        await WaitForPhase(PhosphorNightVisionPhase.On);
-        await AssertDrawn(clientInfraredUid, clientVisibleUid, infraredDrawn: true, "with the goggles switched on");
-    }
-
-    /// <summary>
-    ///     Switching the goggles on plays the put-on animation first; the effect, and the infrared beams with it, only
-    ///         come once that has played. Switching them off hides the beams as the take-off animation starts.
+    ///     As a player has it: goggles worn over the eyes, the night vision relayed from them. Switching the goggles
+    ///         on plays the put-on animation first; the effect, and the infrared beams with it, only come once that has played.
+    ///         Switching them off hides the beams as the take-off animation starts.
     /// </summary>
     [Test]
     public async Task InfraredBeamWaitsForTheGogglesAnimation()

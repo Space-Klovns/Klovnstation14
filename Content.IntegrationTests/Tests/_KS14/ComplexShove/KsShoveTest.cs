@@ -866,52 +866,39 @@ public sealed class KsShoveTest : GameTest
     }
 
     /// <summary>
-    ///     An energy shield in hand stops shoves only while it's on.
+    ///     What stops shoves in a hand: an energy shield, only while it's on; a plain shield, even for someone with no
+    ///         inventory at all; and never clothing, which protects worn, not carried.
     /// </summary>
     [Test]
-    public async Task HeldEnergyShieldStopsShovesOnlyWhileOn()
+    public async Task HeldItemsProtectOnlyAsShields()
     {
-        var (shoverUid, targetUid, _) = await SetUp(_human);
+        var (_, targetUid, _) = await SetUp(_human);
+        var immuneSystem = SEntMan.System<KsShoveImmuneSystem>();
+
+        var vestUid = await PickUp(targetUid, _immuneVest, waitForShove: false);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(immuneSystem.IsShoveImmune(targetUid), Is.False, "A worn-only item carried in a hand stopped a shove.");
+            SEntMan.DeleteEntity(vestUid);
+        });
+
         var energyShieldUid = await PickUp(targetUid, _toggledShield, waitForShove: false);
-
         await Server.WaitAssertion(() =>
         {
-            var immune = SEntMan.System<KsShoveImmuneSystem>();
-            Assert.That(immune.IsShoveImmune(targetUid), Is.False, "A switched-off energy shield stopped a shove.");
+            Assert.That(immuneSystem.IsShoveImmune(targetUid), Is.False, "A switched-off energy shield stopped a shove.");
             Assert.That(SEntMan.System<ItemToggleSystem>().TryActivate(energyShieldUid, targetUid));
-            Assert.That(immune.IsShoveImmune(targetUid), Is.True, "A switched-on energy shield didn't stop a shove.");
+            Assert.That(immuneSystem.IsShoveImmune(targetUid), Is.True, "A switched-on energy shield didn't stop a shove.");
+            SEntMan.DeleteEntity(energyShieldUid);
         });
-    }
-
-    /// <summary>
-    ///     Clothing protects worn, not carried: held in a hand, it does nothing.
-    /// </summary>
-    [Test]
-    public async Task WornOnlyItemHeldInHandDoesNotProtect()
-    {
-        var (_, targetUid, _) = await SetUp(_human);
 
         await Server.WaitAssertion(() =>
         {
-            var armor = SEntMan.SpawnEntity(_immuneVest, SEntMan.GetComponent<TransformComponent>(targetUid).Coordinates);
-            Assert.That(SEntMan.System<SharedHandsSystem>().TryPickup(targetUid, armor), "Could not pick up the armour.");
-            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid), Is.False,
-                "A worn-only item carried in a hand stopped a shove.");
+            SEntMan.RemoveComponent<InventoryComponent>(targetUid);
+            Assert.That(immuneSystem.IsShoveImmune(targetUid), Is.False, "Empty hands stopped a shove, so the next check proves nothing.");
         });
-    }
-
-    /// <summary>
-    ///     A shield in hand protects someone with no inventory at all.
-    /// </summary>
-    [Test]
-    public async Task ShieldHeldByAMobWithoutAnInventoryProtects()
-    {
-        var (_, targetUid, _) = await SetUp(_human);
-        await Server.WaitPost(() => SEntMan.RemoveComponent<InventoryComponent>(targetUid));
         await PickUp(targetUid, _immuneShield, waitForShove: false);
-
         await Server.WaitAssertion(() =>
-            Assert.That(SEntMan.System<KsShoveImmuneSystem>().IsShoveImmune(targetUid),
+            Assert.That(immuneSystem.IsShoveImmune(targetUid),
                 "A shield held by someone with hands but no inventory didn't stop a shove."));
     }
 }

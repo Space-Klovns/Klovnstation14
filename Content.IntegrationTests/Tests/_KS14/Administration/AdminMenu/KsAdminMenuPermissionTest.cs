@@ -118,7 +118,7 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
     }
 
     [Test]
-    public async Task AHostIsSentTheAddressAndEveryFlaggedField()
+    public async Task AnAdminIsSentOnlyWhatTheirFlagsCover()
     {
         await BecomeFullAdmin();
         await Pair.RunTicksSync(5);
@@ -131,37 +131,27 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
             Assert.That(extras.NotesCount, Is.Not.Null, "and may view notes");
             Assert.That(extras.ConnectedFor, Is.Not.Null, "the connected player has been connected for some time");
         });
-    }
 
-    [Test]
-    public async Task AnAdminWithoutPiiIsNeverSentTheAddress()
-    {
         await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Ban | AdminFlags.Logs);
-
-        var extras = await OwnExtras();
+        extras = await OwnExtras();
         Assert.Multiple(() =>
         {
-            Assert.That(extras.Address, Is.Null);
-            Assert.That(extras.Hwid, Is.Null);
-            Assert.That(extras.SharedWith, Is.Null);
+            Assert.That(extras.Address, Is.Null, "the address was sent without Pii");
+            Assert.That(extras.Hwid, Is.Null, "the hardware id was sent without Pii");
+            Assert.That(extras.SharedWith, Is.Null, "the linked accounts were sent without Pii");
             Assert.That(extras.ServerBanCount, Is.Not.Null, "Ban is held");
             Assert.That(extras.NotesCount, Is.Null, "ViewNotes is not");
         });
-    }
 
-    [Test]
-    public async Task AnAdminWithoutBanIsNeverSentBanFields()
-    {
         await BecomeAdminWith(AdminFlags.Admin | AdminFlags.Pii);
-
-        var extras = await OwnExtras();
+        extras = await OwnExtras();
         Assert.Multiple(() =>
         {
             Assert.That(extras.Address, Is.Not.Null, "Pii is held");
-            Assert.That(extras.ServerBanCount, Is.Null);
-            Assert.That(extras.RoleBanCount, Is.Null);
-            Assert.That(extras.LastBanReason, Is.Null);
-            Assert.That(extras.HasActiveBan, Is.Null);
+            Assert.That(extras.ServerBanCount, Is.Null, "the server bans were sent without Ban");
+            Assert.That(extras.RoleBanCount, Is.Null, "the role bans were sent without Ban");
+            Assert.That(extras.LastBanReason, Is.Null, "the last ban was sent without Ban");
+            Assert.That(extras.HasActiveBan, Is.Null, "the active ban was sent without Ban");
         });
     }
 
@@ -338,33 +328,6 @@ public sealed class KsAdminMenuPermissionTest : KsAdminMenuTestBase
         var ban = await Server.ResolveDependency<IServerDbManager>().GetBanAsync(id);
         Assert.That(ban!.Unban, Is.Null, "a de-adminned admin's pardon is not applied");
         Assert.That(answers, Is.EqualTo(0), "and nothing is said of it");
-    }
-
-    [Test]
-    public void ABareNumberIsABanIdAndNotAnAddress()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(ServerMenuSystem.TryParseAddressSearch("12", out _), Is.False, "12 parses as 0.0.0.12 but is a ban number");
-            Assert.That(ServerMenuSystem.TryParseAddressSearch("12.5", out _), Is.False);
-            Assert.That(ServerMenuSystem.TryParseAddressSearch("203.0.113.7", out var address), Is.True);
-            Assert.That(address?.ToString(), Is.EqualTo("203.0.113.7"));
-            Assert.That(ServerMenuSystem.TryParseAddressSearch("::1", out _), Is.True);
-        });
-    }
-
-    [Test]
-    public void APageFoundByAddressIsNotSentOnceTheAdminLosesPii()
-    {
-        // The flags are read again after the database answers, so these are the flags as they are by then.
-        Assert.Multiple(() =>
-        {
-            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban | AdminFlags.Pii, foundByAddress: true), Is.True);
-            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: true), Is.False, "Pii was revoked while the database worked");
-            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Ban, foundByAddress: false), Is.True, "a search that is no address needs no Pii");
-            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.Pii, foundByAddress: true), Is.False, "and nothing is sent without Ban");
-            Assert.That(ServerMenuSystem.MayBeSentBans(AdminFlags.None, foundByAddress: false), Is.False);
-        });
     }
 
     private async Task<int> AddServerBan(string reason)

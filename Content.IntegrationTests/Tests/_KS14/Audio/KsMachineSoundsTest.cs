@@ -124,35 +124,16 @@ public sealed class KsMachineSoundsTest : GameTest
     }
 
     [Test]
-    public async Task ReclaimerPlaysMobSoundOnlyForMobs()
-    {
-        var crateReclaimer = SpawnUnpowered(_reclaimer);
-        var victimReclaimer = SpawnUnpowered(_reclaimer);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(Reclaim(crateReclaimer, _crate), Is.EqualTo("/Audio/Effects/saw.ogg"));
-            Assert.That(Reclaim(victimReclaimer, _victim), Is.EqualTo("/Audio/Effects/explosion1.ogg"));
-        });
-    }
-
-    [Test]
-    public async Task ReclaimerFallsBackToItsSoundWhenMobSoundIsUnset()
-    {
-        var reclaimerUid = SpawnUnpowered(_fallbackReclaimer);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(Reclaim(reclaimerUid, _victim), Is.EqualTo("/Audio/Effects/saw.ogg"),
-                "a mob without a mobSound uses the reclaimer's normal sound");
-        });
-    }
-
-    [Test]
     public async Task ReclaimerStopsItsPreviousSoundAndKeepsMobSoundTiming()
     {
         var reclaimerUid = SpawnUnpowered(_reclaimer);
+        var fallbackReclaimerUid = SpawnUnpowered(_fallbackReclaimer);
         EntityUid firstStream = default;
         await Server.WaitAssertion(() =>
         {
+            Assert.That(Reclaim(fallbackReclaimerUid, _victim), Is.EqualTo("/Audio/Effects/saw.ogg"),
+                "a mob without a mobSound uses the reclaimer's normal sound");
+
             firstStream = StartProcess(reclaimerUid, _crate)!.Value;
             Assert.That(SEntMan.GetComponent<AudioComponent>(firstStream).FileName, Is.EqualTo("/Audio/Effects/saw.ogg"));
 

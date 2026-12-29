@@ -13,7 +13,7 @@ public sealed class KsLockedShuttleConsoleDeconstructionTest : InteractionTest
     private const string ComputerFrame = "ComputerFrame";
 
     [Test]
-    public async Task LockedConsoleCannotBePried()
+    public async Task ConsoleCanBeTakenApartOnlyWhileUnlocked()
     {
         await SpawnTarget(IdLockedConsole);
         await SetLocked(true);
@@ -21,28 +21,16 @@ public sealed class KsLockedShuttleConsoleDeconstructionTest : InteractionTest
         await InteractUsing(Pry);
 
         AssertPrototype(IdLockedConsole);
-    }
 
-    [Test]
-    public async Task UnlockedConsoleCanBePried()
-    {
-        await SpawnTarget(IdLockedConsole);
+        await InteractUsing(Wrench);
+
+        Assert.That(Xform(Target!.Value).Anchored, Is.True, "a locked console must stay anchored");
+
         await SetLocked(false);
 
         await InteractUsing(Pry);
 
         AssertPrototype(ComputerFrame);
-    }
-
-    [Test]
-    public async Task LockedConsoleCannotBeUnanchored()
-    {
-        await SpawnTarget(IdLockedConsole);
-        await SetLocked(true);
-
-        await InteractUsing(Wrench);
-
-        Assert.That(Xform(Target!.Value).Anchored, Is.True, "a locked console must stay anchored");
     }
 
     private async Task SetLocked(bool locked)

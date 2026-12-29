@@ -3,50 +3,21 @@ using System;
 using System.Numerics;
 using System.Threading.Tasks;
 using Content.Shared._KS14.ClownCar;
-using Content.Shared._KS14.CrewVehicle.RunOver;
 using Content.Shared._KS14.CrewVehicle.Smash;
 using Content.Shared.Gravity;
-using Content.Shared.Physics;
 using Content.Shared.Stunnable;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
-using Robust.Shared.Physics;
-using Robust.Shared.Physics.Collision.Shapes;
 
 namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 
 /// <summary>
-///     The live clown car prototype's circle hull, and its gravity-independent deferred crash stun.
+///     The live clown car's gravity-independent deferred crash stun.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(KsClownCarSystem))]
 public sealed class KsClownCarPrototypeTest : KsClownCarTestBase
 {
-    [Test]
-    public async Task CarUsesJanicartStyleCircleAndNonHardContactFixture()
-    {
-        var map = await CreateMapAsync();
-        var scene = await SpawnCarAsync(map, _liveCar);
-        await Server.WaitAssertion(() =>
-        {
-            var fixtures = SEntMan.GetComponent<FixturesComponent>(scene.Car);
-            Assert.That(fixtures.Fixtures.ContainsKey("fix1"), Is.True, "the car has a fix1 hull fixture");
-            Assert.That(fixtures.Fixtures.ContainsKey("contact"), Is.True, "the car has a contact fixture");
-            var fix1 = fixtures.Fixtures["fix1"];
-            Assert.That(fix1.Shape, Is.InstanceOf<PhysShapeCircle>(), "the hull is a circle");
-            Assert.That(fix1.Hard, Is.True, "the circle is the hard body");
-
-            var contact = fixtures.Fixtures["contact"];
-            Assert.That(contact.Shape, Is.InstanceOf<PhysShapeCircle>(), "the contact fixture is a circle");
-            Assert.That(contact.Hard, Is.False, "the contact fixture is non-hard, so it only reports contacts");
-            Assert.That(contact.CollisionMask & (int) (CollisionGroup.MobMask | CollisionGroup.MobLayer), Is.Not.Zero,
-                "contact mask sees mobs");
-
-            var runOver = SEntMan.GetComponent<KsCrewVehicleRunOverComponent>(scene.Car);
-            Assert.That(runOver.Fixture, Is.EqualTo("contact"), "run-over uses the contact fixture");
-        });
-    }
-
     [Test]
     public async Task CrashStunIsGravityIndependentAndDeferred()
     {

@@ -33,9 +33,11 @@ public sealed class KsFortificationsContentTest : GameTest
 
     /// <summary>
     ///     The construction menu lists a recipe by the name the client works out for it when it starts.
+    ///         Editing a recipe's file while the game runs reloads its prototype, which starts without a name: the client
+    ///         has to work it out again, or the recipe is listed blank until a restart.
     /// </summary>
     [Test]
-    public async Task RecipesHaveNamesInTheConstructionMenu()
+    public async Task RecipesHaveNamesAndKeepThemThroughAHotReload()
     {
         await Client.WaitAssertion(() =>
         {
@@ -43,21 +45,12 @@ public sealed class KsFortificationsContentTest : GameTest
             {
                 foreach (var recipe in Recipes)
                 {
-                    var name = CProtoMan.Index(recipe).Name;
-                    Assert.That(name, Is.Not.Null.And.Not.Empty, $"the {recipe} recipe should have a name in the construction menu");
-                    TestContext.Out.WriteLine($"{recipe}: '{name}'");
+                    Assert.That(CProtoMan.Index(recipe).Name, Is.Not.Null.And.Not.Empty,
+                        $"the {recipe} recipe should have a name in the construction menu");
                 }
             });
         });
-    }
 
-    /// <summary>
-    ///     Editing a recipe's file while the game runs reloads its prototype, which starts without a name: the client has
-    ///         to work it out again, or the recipe is listed blank until a restart.
-    /// </summary>
-    [Test]
-    public async Task RecipeKeepsItsNameThroughAHotReload()
-    {
         await Client.WaitPost(() =>
         {
             var recipe = CProtoMan.Index(BarbedWireRecipe);
