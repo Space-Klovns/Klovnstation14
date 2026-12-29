@@ -37,7 +37,7 @@
 
   The hive gains evolution stages as the carpet expands and hosts are infected. On carpet, a lurching puppet that has not yet evolved can become a wiry loper at stage one or a lumbering bulwark at stage two. Hive status displays the stage, population and carpet coverage. The station's biohazard monitoring will issue escalating alerts as the infestation grows.
 
-  A shambling pod bursts when it strikes, dies or uses its release action. One without a player also bursts when it gets close to prey. A pod that is gibbed or destroyed outright releases nothing. If you control it when it bursts, you become a skittering sac. A growth releases pods periodically. A growth swells as its next pod nears, and goes dull while production is paused. Examine it for the time left or the reason. Move allied units away if the nest is crowded. Skittering sacs and pods without a player leave a crowded nest by themselves to look for hosts elsewhere.
+  A shambling pod bursts when it strikes, dies or uses its release action. One without a player also bursts when it gets close to prey. A pod that is gibbed or destroyed outright releases nothing. If you control it when it bursts, you become a skittering sac. A growth releases pods periodically. A growth swells as its next pod nears, and goes dull while production is paused. Examine it for the time left or the reason. Move allied units away if the nest is crowded. Skittering sacs, pods and puppets without a player leave a crowded nest by themselves to look for hosts elsewhere. Some fighters are called back to guard growths and the rooted mind instead. They watch the ways in, go after whoever attacks the nest, and turn back if they are led too far away.
 
   ## Leading the hive
   <GuideEntityEmbed Entity="KsFloodOverseer"/>

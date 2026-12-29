@@ -73,6 +73,9 @@
   - type: KsFloodAssignment
     focuses: true
     guards: true
+    foraging:
+      crowdLimit: 2
+      groupSize: 2
   - type: KsFloodWeaponUser
 
 - type: entity

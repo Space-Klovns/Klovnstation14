@@ -71,16 +71,16 @@ public sealed partial class KsFloodWeaponSystem
     }
 
     /// <summary>
-    /// Leaves a weapon out of its searches for a while, as it cannot get to it.
+    /// Leaves a weapon out of its searches for a while, as it cannot get to it, or got there and could not take it.
     /// </summary>
-    public void IgnoreWeapon(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid)
+    public void IgnoreWeapon(Entity<KsFloodWeaponUserComponent?> entity, EntityUid itemUid, bool refused = false)
     {
         if (!_weaponUserQuery.Resolve(entity.Owner, ref entity.Comp, logMissing: false))
             return;
 
         var now = _gameTiming.CurTime;
         NpcExpiringMap.PruneExpired(entity.Comp.IgnoredWeapons, now);
-        entity.Comp.IgnoredWeapons[itemUid] = now + entity.Comp.IgnoreDuration;
+        entity.Comp.IgnoredWeapons[itemUid] = now + (refused ? entity.Comp.RefusedDuration : entity.Comp.IgnoreDuration);
     }
 
     // Asked every tick while fetching a weapon, so the lookup and the rays are only done now and then. The coordination

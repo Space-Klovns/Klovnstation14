@@ -37,6 +37,9 @@
   - type: KsFloodAssignment
     focuses: true
     guards: true
+    foraging:
+      crowdLimit: 1
+      groupSize: 1
   - type: KsFloodForm
     form: Juggernaut
     hiveHelp: ks-flood-help-juggernaut

@@ -6,12 +6,13 @@ using Content.Server._KS14.NPC.Systems;
 using Content.Server.NPC;
 using Content.Server.NPC.Systems;
 using Content.Server._KS14.NPC.Queries.Considerations;
-using Content.Shared._KS14.Flood.Biomass;
 using Content.Shared._KS14.Flood.Forms;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared._KS14.Flood.Tiles;
+using Content.Shared.Interaction;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -20,7 +21,7 @@ namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
 /// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector,
-/// a guard post for each idle fighter and somewhere else to be for each form in a crowd. All but the corpse are mirrored
+/// guards for each nest and somewhere else to be for each form in a crowd. All but the corpse are mirrored
 /// onto each blackboard, where HTN reads them. An infector's plan still searches around itself, ruling out bodies reserved for others, so
 /// one with no reservation can go for an unclaimed body beyond the assignment radius.
 /// </summary>
@@ -38,7 +39,11 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     [Dependency] private NpcSensorSystem _sensorSystem = default!;
     [Dependency] private NPCSystem _npcSystem = default!;
     [Dependency] private SharedContainerSystem _containerSystem = default!;
+    [Dependency] private SharedInteractionSystem _interactionSystem = default!;
+    [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private EntityQuery<KsFloodFormComponent> _formQuery = default!;
+    [Dependency] private EntityQuery<MapGridComponent> _gridQuery = default!;
 
     /// <summary>
     /// Blackboard key for the target the form's group focuses on.
@@ -66,7 +71,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
     // Gathered once per pass: looking around each form would also go through every carpet tile of a nest.
     private readonly List<EntityUid> _corpses = new();
-    private readonly List<EntityUid> _guardAnchors = new();
 
     public override void Update(float frameTime)
     {
@@ -89,13 +93,10 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         _foragers.Clear();
         _threatVotes.Clear();
         _corpseClaims.Clear();
-        _guardSlots.Clear();
-        _guardCounts.Clear();
         _hasRoom = _hiveSystem.CanSpawn(infectors: false);
 
         GatherForms();
         GatherCorpses();
-        GatherGuardAnchors();
 
         // Stable iteration and tie-breaks stop NPCs constantly exchanging targets or guard posts.
         _corpseSeekers.Sort(static (a, b) => a.Entity.Owner.CompareTo(b.Entity.Owner));
@@ -109,13 +110,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
                 AssignFocus(entity, board);
         }
 
-        // Held posts are claimed before new ones are handed out, so nobody takes one from under another.
-        foreach (var (entity, _) in _fighters)
-            KeepGuardPost(entity);
-
-        foreach (var (entity, board) in _fighters)
-            AssignGuardPost(entity, board);
-
+        AssignGuards();
         AssignForaging();
     }
 
@@ -166,25 +161,6 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             if (IsUsableBody(uid))
                 _corpses.Add(uid);
         }
-    }
-
-    // Overseers and nests, which idle fighters stand guard over.
-    private void GatherGuardAnchors()
-    {
-        _guardAnchors.Clear();
-        if (_fighters.Count == 0)
-            return;
-
-        var formQuery = EntityQueryEnumerator<KsFloodFormComponent>();
-        while (formQuery.MoveNext(out var uid, out _))
-        {
-            if (IsLeader(uid))
-                _guardAnchors.Add(uid);
-        }
-
-        var growthQuery = EntityQueryEnumerator<KsFloodGrowthComponent>();
-        while (growthQuery.MoveNext(out var uid, out _))
-            _guardAnchors.Add(uid);
     }
 
     private bool CanBeAssigned(EntityUid uid, NPCBlackboard board)
@@ -268,8 +244,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
         {
             assignmentComponent.Focus = null;
             assignmentComponent.Corpse = null;
-            assignmentComponent.GuardPosition = null;
-            assignmentComponent.GuardAnchor = null;
+            ReleaseGuard((uid, assignmentComponent));
             assignmentComponent.ForagePosition = null;
         }
 
@@ -278,6 +253,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             : null;
         SetKey(uid, board, FocusKey, orderedUid);
         SetKey<EntityCoordinates>(uid, board, GuardPositionKey, null);
+        SetKey<EntityCoordinates>(uid, board, AlertPositionKey, null);
+        SetKey<EntityCoordinates>(uid, board, ReturnPositionKey, null);
         SetKey<EntityCoordinates>(uid, board, ForagePositionKey, null);
     }
 
