@@ -4515,3 +4515,15 @@ Entries:
         or burst from devices overfilling them.
   id: 368
   time: '2026-12-29T17:11:24.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Fix
+      message: >-
+        The shuttle console shows the right distance to other shuttles and
+        stations.
+    - type: Fix
+      message: Beacons near the edge of the shuttle map can be clicked.
+    - type: Fix
+      message: Dragging the shuttle map and radar follows the mouse at any UI scale.
+  id: 369
+  time: '2026-12-29T20:14:47.0000000+00:00'
