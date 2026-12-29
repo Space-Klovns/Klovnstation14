@@ -39,8 +39,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         Funds,
     }
 
-    private static readonly XColor Gold = XColor.FromHex("#FFD700");
-
     [Dependency] private IGameTiming _timing = default!;
 
     private readonly IEntityManager _entityManager;
@@ -143,7 +141,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         _statusSection = new KsTguiSection();
         _balanceLabel = new KsTguiAnimatedNumber
         {
-            FontColorOverride = Gold,
+            FontColorOverride = KsTguiCargoColors.Gold,
             Format = points => Loc.GetString("cargo-console-menu-points-amount", ("amount", (int)MathF.Round(points))),
             Value = 0f,
         };
@@ -236,7 +234,7 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         _unlimitedLabel = new Label
         {
             Text = Loc.GetString("ks-tgui-cargo-unlimited"),
-            FontColorOverride = Gold,
+            FontColorOverride = KsTguiCargoColors.Gold,
             Visible = false,
             Margin = new Thickness(8f, 0f, 0f, 0f),
         };
@@ -299,15 +297,6 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
             return null;
 
         return (ProtoId<CargoAccountPrototype>?)_actionOptions.SelectedMetadata;
-    }
-
-    private bool IsTransferValid(int value)
-    {
-        if (!_orderConsoleQuery.TryComp(_owner, out var console) ||
-            !_bankQuery.TryComp(_station, out var bank))
-            return true;
-
-        return value >= 0 && value <= (int)(console.TransferLimit * bank.Accounts[console.Account]);
     }
 
     private void SelectPage(Page page)
@@ -464,14 +453,74 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
         _checkoutTab.Attention = itemCount > 0;
         _clearButton.Visible = _page == Page.Requests && pending.Count > 0;
 
-        BuildOrderTable(_requestsBox, pending, requests: true);
-        BuildCheckoutTable(awaiting);
+        BuildRequests(pending);
+        BuildCheckout(awaiting);
+    }
+
+    private void BuildRequests(List<CargoOrderData> orders)
+    {
+        _requestsBox.RemoveAllChildren();
+
+        if (orders.Count == 0)
+        {
+            _requestsBox.AddChild(new KsTguiNoticeBox
+            {
+                Text = Loc.GetString("ks-tgui-cargo-no-requests"),
+                NoticeColor = KsTguiNoticeColor.Success,
+            });
+            return;
+        }
+
+        var orderConsole = _orderConsoleQuery.CompOrNull(_owner);
+        var canApprove = orderConsole != null && orderConsole.Mode != CargoOrderConsoleMode.SendToPrimary;
+
+        var table = new KsTguiCargoOrderTable(_protoManager, _spriteSystem, "ks-tgui-cargo-column-reason", "ks-tgui-cargo-column-actions");
+        foreach (var order in orders)
+        {
+            var reasonMessage = new FormattedMessage();
+            reasonMessage.AddText(!string.IsNullOrEmpty(order.Reason)
+                ? order.Reason
+                : Loc.GetString("cargo-console-menu-order-row-alerts-reason-absent"));
+            var reason = new RichTextLabel { HorizontalExpand = true, Modulate = XColor.LightGray };
+            reason.SetMessage(reasonMessage);
+
+            table.AddOrder(order.OrderId, order.Product, order.OrderQuantity, order.Requester, order.Account, reason, MakeRequestActions(order, canApprove));
+        }
+
+        _requestsBox.AddChild(table);
+    }
+
+    private BoxContainer MakeRequestActions(CargoOrderData order, bool canApprove)
+    {
+        var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 2 };
+        if (canApprove)
+        {
+            var approve = new KsTguiButton
+            {
+                Icon = KsTguiIcons.Check,
+                Color = KsTguiColor.Good,
+                Disabled = _orderCount >= _orderWindow.Capacity,
+                ToolTip = Loc.GetString("cargo-console-menu-order-row-button-approve"),
+            };
+            approve.OnPressed += _ => OnOrderApproved?.Invoke(order);
+            actions.AddChild(approve);
+        }
+
+        var deny = new KsTguiButton
+        {
+            Icon = KsTguiIcons.Times,
+            Color = KsTguiColor.Bad,
+            ToolTip = Loc.GetString("cargo-console-menu-order-row-button-cancel"),
+        };
+        deny.OnPressed += _ => OnOrderCanceled?.Invoke(order);
+        actions.AddChild(deny);
+        return actions;
     }
 
     /// <summary>
     ///     The goods waiting on a trade-station pallet or a telepad, and what a telepad has yet to send.
     /// </summary>
-    private void BuildCheckoutTable(List<KsCargoAwaitingOrder> awaiting)
+    private void BuildCheckout(List<KsCargoAwaitingOrder> awaiting)
     {
         _checkoutBox.RemoveAllChildren();
 
@@ -481,203 +530,26 @@ public sealed partial class KsTguiCargoConsoleWindow : FancyWindow
             return;
         }
 
-        var table = new KsTguiTable { HorizontalExpand = true };
-        var headerRow = new KsTguiTableRow { Header = true };
-        table.AddChild(headerRow);
-        AddHeader(headerRow, "ks-tgui-cargo-column-id", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-object", expand: true);
-        AddHeader(headerRow, "ks-tgui-cargo-column-orderer", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-approver", expand: true);
-        AddHeader(headerRow, "ks-tgui-cargo-column-account", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-cost", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-where", expand: false);
-
+        var table = new KsTguiCargoOrderTable(_protoManager, _spriteSystem, "ks-tgui-cargo-column-approver", "ks-tgui-cargo-column-where");
         foreach (var order in awaiting)
         {
-            var orderRow = new KsTguiTableRow { Candystripe = true };
-            table.AddChild(orderRow);
-
-            var productProto = _protoManager.Index(order.Product);
-            var product = _protoManager.Index<EntityPrototype>(productProto.Product);
-            var account = _protoManager.Index(order.Account);
-            var requester = !string.IsNullOrEmpty(order.Requester)
-                ? order.Requester
-                : Loc.GetString("cargo-console-menu-order-row-alerts-requester-unknown");
-
-            orderRow.AddChild(new Label { Text = $"#{order.OrderId}", FontColorOverride = KsTguiPalettes.Label });
-
-            var objectCell = new BoxContainer
-            {
-                Orientation = BoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 4,
-            };
-            objectCell.AddChild(new TextureRect
-            {
-                Texture = _spriteSystem.Frame0(product),
-                Stretch = TextureRect.StretchMode.KeepAspectCentered,
-                MinSize = new Vector2(24f, 24f),
-                MaxSize = new Vector2(24f, 24f),
-            });
-            objectCell.AddChild(new Label
-            {
-                Text = $"{productProto.Name} x{order.Total}",
-                VerticalAlignment = Control.VAlignment.Center,
-            });
-            orderRow.AddChild(objectCell);
-
-            orderRow.AddChild(new Label { Text = requester, FontColorOverride = XColor.White });
-            orderRow.AddChild(new Label
+            var approver = new Label
             {
                 Text = string.IsNullOrEmpty(order.Approver) ? "-" : order.Approver,
                 HorizontalExpand = true,
                 FontColorOverride = XColor.LightGray,
-            });
-            orderRow.AddChild(new Label { Text = Loc.GetString(account.Code), FontColorOverride = account.Color });
-            orderRow.AddChild(new Label
-            {
-                Text = Loc.GetString("cargo-console-menu-points-amount", ("amount", productProto.Cost * order.Total)),
-                FontColorOverride = Gold,
-            });
+            };
 
             var where = Loc.GetString(order.Where == KsCargoDeliveryPoint.Telepad
                 ? "ks-tgui-cargo-where-telepad"
                 : "ks-tgui-cargo-where-trade-station");
             if (order.Queued > 0)
                 where = Loc.GetString("ks-tgui-cargo-where-queued", ("where", where), ("count", order.Queued));
-            orderRow.AddChild(new Label { Text = where });
+
+            table.AddOrder(order.OrderId, order.Product, order.Total, order.Requester, order.Account, approver, new Label { Text = where });
         }
 
         _checkoutBox.AddChild(table);
-    }
-
-    private void BuildOrderTable(BoxContainer into, List<CargoOrderData> orders, bool requests)
-    {
-        into.RemoveAllChildren();
-
-        if (orders.Count == 0)
-        {
-            into.AddChild(new KsTguiNoticeBox
-            {
-                Text = Loc.GetString("ks-tgui-cargo-no-requests"),
-                NoticeColor = KsTguiNoticeColor.Success,
-            });
-            return;
-        }
-
-        var orderConsole = _orderConsoleQuery.CompOrNull(_owner);
-        var canApprove = requests && orderConsole != null && orderConsole.Mode != CargoOrderConsoleMode.SendToPrimary;
-        var full = _orderCount >= (_orderWindow.Capacity);
-
-        var table = new KsTguiTable { HorizontalExpand = true };
-        var headerRow = new KsTguiTableRow { Header = true };
-        table.AddChild(headerRow);
-        AddHeader(headerRow, "ks-tgui-cargo-column-id", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-object", expand: true);
-        AddHeader(headerRow, "ks-tgui-cargo-column-orderer", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-reason", expand: true);
-        AddHeader(headerRow, "ks-tgui-cargo-column-account", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-cost", expand: false);
-        AddHeader(headerRow, "ks-tgui-cargo-column-actions", expand: false);
-
-        foreach (var order in orders)
-        {
-            // tgui stripes the rows of the cart and the request list, the header row counting as the first.
-            var orderRow = new KsTguiTableRow { Candystripe = true };
-            table.AddChild(orderRow);
-
-            var productProto = _protoManager.Index(order.Product);
-            var product = _protoManager.Index<EntityPrototype>(productProto.Product);
-            var account = _protoManager.Index(order.Account);
-            var requester = !string.IsNullOrEmpty(order.Requester)
-                ? order.Requester
-                : Loc.GetString("cargo-console-menu-order-row-alerts-requester-unknown");
-
-            orderRow.AddChild(new Label { Text = $"#{order.OrderId}", FontColorOverride = KsTguiPalettes.Label });
-
-            var objectCell = new BoxContainer
-            {
-                Orientation = BoxContainer.LayoutOrientation.Horizontal,
-                HorizontalExpand = true,
-                SeparationOverride = 4,
-            };
-            objectCell.AddChild(new TextureRect
-            {
-                Texture = _spriteSystem.Frame0(product),
-                Stretch = TextureRect.StretchMode.KeepAspectCentered,
-                MinSize = new Vector2(24f, 24f),
-                MaxSize = new Vector2(24f, 24f),
-            });
-            objectCell.AddChild(new Label
-            {
-                Text = $"{productProto.Name} x{order.OrderQuantity}",
-                VerticalAlignment = Control.VAlignment.Center,
-            });
-            orderRow.AddChild(objectCell);
-
-            orderRow.AddChild(new Label { Text = requester, FontColorOverride = XColor.White });
-
-            var detail = order.Reason;
-            var detailMessage = new FormattedMessage();
-            detailMessage.AddText(!string.IsNullOrEmpty(detail)
-                ? detail
-                : Loc.GetString("cargo-console-menu-order-row-alerts-reason-absent"));
-            var detailLabel = new RichTextLabel { HorizontalExpand = true, Modulate = XColor.LightGray };
-            detailLabel.SetMessage(detailMessage);
-            orderRow.AddChild(detailLabel);
-
-            orderRow.AddChild(new Label { Text = Loc.GetString(account.Code), FontColorOverride = account.Color });
-            orderRow.AddChild(new Label
-            {
-                Text = Loc.GetString("cargo-console-menu-points-amount", ("amount", productProto.Cost * order.OrderQuantity)),
-                FontColorOverride = Gold,
-            });
-
-            if (requests)
-            {
-                var actions = new BoxContainer { Orientation = BoxContainer.LayoutOrientation.Horizontal, SeparationOverride = 2 };
-                if (canApprove)
-                {
-                    var approve = new KsTguiButton
-                    {
-                        Icon = KsTguiIcons.Check,
-                        Color = KsTguiColor.Good,
-                        Disabled = full,
-                        ToolTip = Loc.GetString("cargo-console-menu-order-row-button-approve"),
-                    };
-                    var approvedOrder = order;
-                    approve.OnPressed += _ => OnOrderApproved?.Invoke(approvedOrder);
-                    actions.AddChild(approve);
-                }
-
-                var deny = new KsTguiButton
-                {
-                    Icon = KsTguiIcons.Times,
-                    Color = KsTguiColor.Bad,
-                    ToolTip = Loc.GetString("cargo-console-menu-order-row-button-cancel"),
-                };
-                var deniedOrder = order;
-                deny.OnPressed += _ => OnOrderCanceled?.Invoke(deniedOrder);
-                actions.AddChild(deny);
-                orderRow.AddChild(actions);
-            }
-            else
-            {
-                orderRow.AddChild(new Label { Text = $"{order.NumDispatched}/{order.OrderQuantity}" });
-            }
-        }
-
-        into.AddChild(table);
-    }
-
-    private static void AddHeader(KsTguiTableRow headerRow, string key, bool expand)
-    {
-        headerRow.AddChild(new Label
-        {
-            Text = Loc.GetString(key),
-            FontColorOverride = XColor.Gray,
-            HorizontalExpand = expand,
-        });
     }
 
     private void PopulateAccountActions()
