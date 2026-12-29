@@ -95,6 +95,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
     private readonly KsRadarFace _ksRadarFace;
     private readonly KsCoverageFans _ksCoverageFans = new();
+    private readonly KsIffLabels _ksIffLabels;
     private readonly KsContactText _ksContactText;
     private readonly KsContactLabels _ksContactLabels;
     private readonly KsRadarContacts _ksRadarContacts;
@@ -131,6 +132,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksFont = IoCManager.Resolve<IResourceCache>()
             .GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody + 2);
         _ksRadarFace = new KsRadarFace(_ksFont);
+        _ksIffLabels = new KsIffLabels(_ksFont, _shuttles, _transform);
         _ksContactLabels = new KsContactLabels(_ksFont, _ksContactText, _protoManager);
         _ksRadarContacts = new KsRadarContacts(EntManager, _transform, _ksContactLabels,
             (handle, gridToView, grid, color) => DrawGrid(handle, gridToView, grid, color));
@@ -277,7 +279,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
         KsDrawOwnGrid(handle, frame, shuttleTransform.GridUid, worldToShuttle, shuttleToView);
         KsDrawSelfMarker(handle);
-        KsDrawForeignGrids(handle, shuttleTransform, centre, shuttleRotation + rotation, worldToShuttle, shuttleToView);
+        KsDrawForeignGrids(handle, frame, shuttleTransform, centre, shuttleRotation + rotation, worldToShuttle, shuttleToView);
         KsDrawConsoleMarker(handle, frame, coordinates.EntityId);
 
         // Contact layer and hover tooltip on top of everything. Ranges are read from the radar's own centre.
@@ -330,6 +332,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     /// </summary>
     private void KsDrawForeignGrids(
         DrawingHandleScreen handle,
+        in KsScopeFrame frame,
         TransformComponent shuttleTransform,
         Vector2 centre,
         Angle viewRotation,
@@ -363,7 +366,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             var color = _shuttles.GetIFFColor(grid, self: false, iff);
 
             if (KsOpenPicture)
-                KsDrawIffLabel(handle, grid, gridBody, iff, gridToView, shuttleTransform, color);
+                _ksIffLabels.Draw(handle, frame, (grid.Owner, grid.Comp, gridBody, iff), gridToView, MinimapScale, shuttleTransform, color);
 
             if (!gridToWorld.TransformBox(grid.Comp.LocalAABB).Intersects(viewAABB))
                 continue;
@@ -396,53 +399,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     public static bool KsIsForeignGridShown(bool openPicture, bool upstreamWouldDraw, bool liveContact)
     {
         return openPicture ? upstreamWouldDraw : liveContact;
-    }
-
-    /// <summary>
-    ///     Upstream's IFF label, kept to the edge of the scope for a grid off it: name and distance, and the coordinates when
-    ///         it's on the scope. A sensor console has its contact layer for this.
-    /// </summary>
-    private void KsDrawIffLabel(
-        DrawingHandleScreen handle,
-        Entity<MapGridComponent> grid,
-        PhysicsComponent gridBody,
-        IFFComponent? iff,
-        Matrix3x2 gridToView,
-        TransformComponent shuttleTransform,
-        Color labelColor)
-    {
-        if (_shuttles.GetIFFLabel(grid, self: false, iff) is not { } labelName)
-            return;
-
-        var gridCentre = Vector2.Transform(gridBody.LocalCenter, gridToView);
-        var gridDistance = (gridBody.LocalCenter - shuttleTransform.LocalPosition).Length();
-        var labelText = Loc.GetString("shuttle-console-iff-label", ("name", labelName), ("distance", $"{gridDistance:0.0}"));
-
-        var mapPosition = _transform.GetWorldPosition(grid.Owner);
-        var coordinatesText = $"({mapPosition.X:0.0}, {mapPosition.Y:0.0})";
-
-        var labelSize = handle.GetDimensions(_ksFont, labelText, 1f);
-        var coordinatesSize = handle.GetDimensions(_ksFont, coordinatesText, 0.7f);
-
-        // Below the grid, whichever way it's turned.
-        var gridBounds = grid.Comp.LocalAABB;
-        var offsetY = Math.Max(gridBounds.Height, gridBounds.Width) * MinimapScale / 1.8f;
-        var scaledPosition = gridCentre + new Vector2(0f, offsetY);
-
-        // Normalised rather than clamped, which keeps the direction and doesn't pile labels into the corners.
-        var offset = scaledPosition / PixelSize - new Vector2(0.5f, 0.5f);
-        var offsetMax = Math.Max(Math.Abs(offset.X), Math.Abs(offset.Y)) * 2f;
-        if (offsetMax > 1f)
-            scaledPosition = (offset / offsetMax + new Vector2(0.5f, 0.5f)) * PixelSize;
-
-        var labelPosition = Vector2.Clamp(scaledPosition - new Vector2(labelSize.X / 2f, 0f), Vector2.Zero, PixelSize - labelSize);
-        handle.DrawString(_ksFont, labelPosition, labelText, labelColor);
-
-        if (offsetMax < 1f)
-        {
-            var coordinatesColor = new Color(labelColor.R * 0.8f, labelColor.G * 0.8f, labelColor.B * 0.8f, 0.5f);
-            handle.DrawString(_ksFont, scaledPosition - new Vector2(coordinatesSize.X / 2f, -labelSize.Y), coordinatesText, 0.7f, coordinatesColor);
-        }
     }
 
     // Track the mouse for contact hover tooltips.
