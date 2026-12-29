@@ -199,6 +199,105 @@ public sealed class KsRaidExfilHudUnfoldTest : GameTest
     }
 
     /// <summary>
+    ///     The alert flashes, is blue rather than red once the override is stopped, and folds away with its words on it when
+    ///         its player leaves the raid. The panel is then as wide as it was before it.
+    /// </summary>
+    [Test]
+    public async Task AlertFlashesAndLeavesNothingBehind()
+    {
+        // In Russian the alert is the widest line of the panel, the more so without the time.
+        await OverrideCVar(Side.Client, KsCCVars.ClientLocale, "ru-RU");
+        await OverrideCVar(Side.Client, KsCCVars.ExtractionHudPulseTimer, false);
+
+        LayoutContainer parent = default!;
+        KsRaidExfilHudControl panel = default!;
+        KsRaidExfilRow[] rows = [new("01", "exit", "status", KsRaidExfilStatus.Ready, new Vector2(20f, 0f))];
+        var view = new KsRaidExfilHudView(rows, 1, new EntityUid(7), Vector2.Zero, Angle.Zero, TimeSpan.FromSeconds(700), false);
+
+        await Client.WaitPost(() =>
+        {
+            parent = new LayoutContainer { SetSize = new Vector2(1200f, 700f) };
+            panel = new KsRaidExfilHudControl();
+            parent.AddChild(panel);
+            Client.ResolveDependency<IUserInterfaceManager>().StateRoot.AddChild(parent);
+        });
+
+        async Task Settle()
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                await Client.WaitPost(() => panel.Apply(view, 1f));
+                await Pair.RunTicksSync(2);
+            }
+        }
+
+        Color GetAlertColor()
+        {
+            Control control = Descendants(panel).OfType<Label>().Single(label => label.Text == panel.AlertText);
+            while (control is not PanelContainer { PanelOverride: KsRaidExfilRowBox })
+            {
+                control = control.Parent!;
+            }
+
+            return ((KsRaidExfilRowBox)((PanelContainer)control).PanelOverride!).BackgroundColor;
+        }
+
+        await Settle();
+        var width = panel.Size.X;
+
+        view = view with { OverrideStage = KsRaidResonatorControlStage.Running };
+        await Settle();
+        await Client.WaitAssertion(() =>
+        {
+            var color = GetAlertColor();
+            Assert.That(color.R, Is.GreaterThan(color.B), "red while it is active");
+        });
+
+        view = view with { OverrideStage = KsRaidResonatorControlStage.Idle };
+        await Settle();
+        await Client.WaitAssertion(() =>
+        {
+            var color = GetAlertColor();
+            Assert.That(color.B, Is.GreaterThan(color.R), "blue once it is stopped");
+            Assert.That(panel.Size.X, Is.GreaterThan(width + 1f), "precondition: the alert widens the panel");
+        });
+
+        // The flash runs on real time.
+        var (lowest, highest) = (1f, 0f);
+        var end = DateTime.UtcNow + KsRaidExfilRowFlashes.FlashTime;
+        while (DateTime.UtcNow < end && highest - lowest < 0.3f)
+        {
+            await Client.WaitPost(() =>
+            {
+                panel.Apply(view, 0.01f);
+                lowest = MathF.Min(lowest, GetAlertColor().R);
+                highest = MathF.Max(highest, GetAlertColor().R);
+            });
+            await Task.Delay(20);
+        }
+
+        Assert.That(highest - lowest, Is.GreaterThanOrEqualTo(0.3f), "it flashes white");
+
+        view = view with { MapUid = new EntityUid(8) };
+        await Client.WaitAssertion(() =>
+        {
+            var text = panel.AlertText;
+            panel.Apply(view, 0.05f);
+            Assert.That(panel.AlertShare, Is.InRange(0.01f, 0.99f), "it folds away");
+            Assert.That(panel.AlertText, Is.Not.Null.And.EqualTo(text), "with its words on it");
+        });
+
+        await Settle();
+        await Client.WaitAssertion(() =>
+        {
+            Assert.That(panel.AlertText, Is.Null, "precondition: gone");
+            Assert.That(panel.Size.X, Is.EqualTo(width).Within(0.5f), "the panel is as wide as before");
+        });
+
+        await Client.WaitPost(() => parent.Orphan());
+    }
+
+    /// <summary>
     ///     A panel that shows what it showed last frame is not laid out again.
     /// </summary>
     [Test]

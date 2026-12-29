@@ -38,9 +38,10 @@ public sealed class KsRaidOverrideAlert
     /// </param>
     public void Update(TimeSpan now, EntityUid mapUid, KsRaidResonatorControlStage stage, bool isPurging)
     {
+        // Another raid's override was not stopped: what is out just folds away, with its words on it.
         if (mapUid != _mapUid)
         {
-            Clear();
+            IsOut = false;
             _mapUid = mapUid;
         }
 

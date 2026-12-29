@@ -302,7 +302,7 @@ public sealed partial class KsRaidExfilHudControl : BoxContainer
         UpdateAlert(shown, now, step);
 
         // All the lines of the open panel are as wide as the widest needs.
-        var alertWidth = _shownAlert == KsRaidOverrideAlertKind.None ? 0f : GetContentsWidth(_alert);
+        var alertWidth = _alertPanel.Visible ? GetContentsWidth(_alert) : 0f;
         _openWidth = MathF.Max(MathF.Max(OpenWidth, alertWidth), GetContentsWidth(_bar) + _timerBox.MinWidth);
         SetMinWidth(_bar, _openWidth - _timerBox.MinWidth);
 

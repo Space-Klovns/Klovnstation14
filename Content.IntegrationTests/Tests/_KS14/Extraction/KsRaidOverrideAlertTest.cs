@@ -128,6 +128,6 @@ public sealed class KsRaidOverrideAlertTest
     {
         Update(Start, KsRaidResonatorControlStage.Running);
         _alert.Update(Start + TimeSpan.FromSeconds(1), new EntityUid(8), KsRaidResonatorControlStage.Idle, isPurging: false);
-        Assert.That((_alert.IsOut, _alert.Kind), Is.EqualTo((false, KsRaidOverrideAlertKind.None)));
+        Assert.That((_alert.IsOut, _alert.Kind), Is.EqualTo((false, KsRaidOverrideAlertKind.Active)), "it folds away with its words on it");
     }
 }
