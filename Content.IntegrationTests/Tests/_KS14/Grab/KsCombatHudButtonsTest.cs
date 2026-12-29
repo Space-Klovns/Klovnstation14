@@ -30,7 +30,7 @@ public sealed class KsCombatHudButtonsTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, DummyTicker = false, Dirty = true };
 
     [Test]
-    public async Task ButtonsShowBesideTheHotbar()
+    public async Task ButtonsShowBesideTheHotbarUnlessTheOptionIsOff()
     {
         await Server.WaitAssertion(() =>
         {
@@ -41,12 +41,13 @@ public sealed class KsCombatHudButtonsTest : GameTest
 
         await Pair.RunTicksSync(10);
 
+        KsCombatHudButtons? buttons = null;
         await Client.WaitAssertion(() =>
         {
             var screen = Client.ResolveDependency<IUserInterfaceManager>().ActiveScreen;
             Assert.That(screen, Is.Not.Null);
 
-            var buttons = Find<KsCombatHudButtons>(screen!);
+            buttons = Find<KsCombatHudButtons>(screen!);
             Assert.That(buttons, Is.Not.Null, "The game screen must have the throw and resist buttons.");
             Assert.That(buttons!.Visible && buttons.ThrowButton.Visible && buttons.ResistButton.Visible,
                 "The buttons must show for a player who can throw.");
@@ -67,34 +68,15 @@ public sealed class KsCombatHudButtonsTest : GameTest
             Assert.That(index, Is.GreaterThan(0));
             Assert.That(siblings[index - 1].Name, Is.EqualTo("MainHotbar"), "The buttons must come right after the main hotbar slots.");
         });
-    }
 
-    /// <summary>
-    ///     The option in the Klovnstation 14 tab hides both buttons and brings them back, live.
-    /// </summary>
-    [Test]
-    public async Task OptionHidesTheButtons()
-    {
-        await Pair.RunTicksSync(10);
+        // The option in the Klovnstation 14 tab hides both and brings them back, live.
         var config = Client.ResolveDependency<IConfigurationManager>();
-        KsCombatHudButtons? buttons = null;
-
-        await Client.WaitAssertion(() =>
-        {
-            buttons = Find<KsCombatHudButtons>(Client.ResolveDependency<IUserInterfaceManager>().ActiveScreen!);
-            Assert.That(buttons, Is.Not.Null);
-            Assert.That(buttons!.Visible, "The buttons must show by default.");
-            config.SetCVar(KsCCVars.CombatHudButtons, false);
-        });
+        await Client.WaitPost(() => config.SetCVar(KsCCVars.CombatHudButtons, false));
         await Pair.RunTicksSync(2);
+        await Client.WaitAssertion(() => Assert.That(buttons!.Visible, Is.False, "Turning the option off must hide the buttons."));
 
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(buttons!.Visible, Is.False, "Turning the option off must hide the buttons.");
-            config.SetCVar(KsCCVars.CombatHudButtons, true);
-        });
+        await Client.WaitPost(() => config.SetCVar(KsCCVars.CombatHudButtons, true));
         await Pair.RunTicksSync(2);
-
         await Client.WaitAssertion(() =>
             Assert.That(buttons!.Visible && buttons.ResistButton.Visible, "Turning the option back on must show them again."));
     }

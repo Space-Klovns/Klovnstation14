@@ -50,7 +50,7 @@ public sealed class KsHydrogenGasTests : GameTest
     }
 
     [Test]
-    public async Task HydrogenBurnsToSteamInProportion()
+    public async Task HotHydrogenBurnsToSteamInProportion()
     {
         var server = Pair.Server;
         var atmosphereSystem = server.System<AtmosphereSystem>();
@@ -78,24 +78,14 @@ public sealed class KsHydrogenGasTests : GameTest
                 Assert.That(mixture.Temperature, Is.GreaterThan(500f), "Burning hydrogen gave off no heat.");
                 Assert.That(server.ProtoMan.Index(HydrogenGas).IsFuel, "Hydrogen doesn't count as a fuel, so a spark won't light it.");
             }
-        });
-    }
 
-    [Test]
-    public async Task ColdHydrogenDoesNotBurn()
-    {
-        var server = Pair.Server;
-        var atmosphereSystem = server.System<AtmosphereSystem>();
+            var coldMixture = new GasMixture(1000f) { Temperature = 293.15f };
+            coldMixture.SetMoles(Gas.Hydrogen, 10f);
+            coldMixture.SetMoles(Gas.Oxygen, 10f);
 
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(1000f) { Temperature = 293.15f };
-            mixture.SetMoles(Gas.Hydrogen, 10f);
-            mixture.SetMoles(Gas.Oxygen, 10f);
+            atmosphereSystem.React(coldMixture, null);
 
-            atmosphereSystem.React(mixture, null);
-
-            Assert.That(mixture.GetMoles(Gas.Hydrogen), Is.EqualTo(10f), "Hydrogen and oxygen burned at room temperature with nothing to light them.");
+            Assert.That(coldMixture.GetMoles(Gas.Hydrogen), Is.EqualTo(10f), "Hydrogen and oxygen burned at room temperature with nothing to light them.");
         });
     }
 }

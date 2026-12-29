@@ -180,7 +180,7 @@ public sealed class KsPetroleumProductsTests : GameTest
     }
 
     [Test]
-    public async Task SpilledWaxStopsPilingUpCandles()
+    public async Task SpilledWaxSetsIntoCandlesUpToItsLimit()
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
@@ -192,23 +192,10 @@ public sealed class KsPetroleumProductsTests : GameTest
             for (var i = 0; i < reaction.MaxOnTile * 3; i++)
             {
                 puddleSystem.DoTileReactions(testMap.Tile, Spilled(WaxReagent, Spill));
+                Assert.That(CountOnMap(testMap, CandlePrototype), Is.GreaterThan(0), "Spilled wax didn't set into a candle.");
             }
 
             Assert.That(CountOnMap(testMap, CandlePrototype), Is.EqualTo(reaction.MaxOnTile), "Wax piled up candles past its limit.");
-        });
-    }
-
-    [Test]
-    public async Task SpilledWaxSetsIntoACandle()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-        var puddleSystem = server.System<SharedPuddleSystem>();
-
-        await server.WaitAssertion(() =>
-        {
-            puddleSystem.DoTileReactions(testMap.Tile, Spilled(WaxReagent, Spill));
-            Assert.That(CountOnMap(testMap, CandlePrototype), Is.GreaterThan(0), "Spilled wax didn't set into a candle.");
         });
     }
 

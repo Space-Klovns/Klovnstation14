@@ -488,7 +488,7 @@ public sealed class ChemicalFireTest : GameTest
     #region Stacking
 
     [Test]
-    public async Task TestChemicalFiresWithDifferentKeysStack()
+    public async Task TestChemicalFiresStackByKeyAndReplaceTheirOwn()
     {
         var pair = Pair;
         var server = pair.Server;
@@ -517,35 +517,17 @@ public sealed class ChemicalFireTest : GameTest
                 Assert.That(entityManager.EntityExists(firstFire!.Value.Owner),
                     "First chemfire was removed by the second one stacking on it.");
             }
-        });
-    }
 
-    [Test]
-    public async Task TestChemicalFireReplacesOneSharingItsKey()
-    {
-        var pair = Pair;
-        var server = pair.Server;
-
-        var entityManager = server.EntMan;
-        var chemicalFireSystem = entityManager.System<SharedChemicalFireSystem>();
-
-        var testMap = await pair.CreateTestMap();
-        var gridUid = testMap.Grid.Owner;
-
-        await server.WaitAssertion(() =>
-        {
-            var replacedFire = chemicalFireSystem.SpawnChemicalFire(FireProto, (gridUid, null), FireTile);
             var replacementFire = chemicalFireSystem.SpawnChemicalFire(SharedKeyFireProto, (gridUid, null), FireTile);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(replacedFire, Is.Not.Null, "Chemfire failed to spawn.");
                 Assert.That(replacementFire, Is.Not.Null, "Replacement chemfire failed to spawn.");
-
-                Assert.That(entityManager.EntityExists(replacedFire!.Value.Owner), Is.False,
+                Assert.That(entityManager.EntityExists(firstFire!.Value.Owner), Is.False,
                     "A different prototype claiming the same connection key did not evict the incumbent.");
-
-                Assert.That(GetTileFireCount(chemicalFireSystem, gridUid), Is.EqualTo(1),
+                Assert.That(entityManager.EntityExists(secondFire!.Value.Owner),
+                    "The replacement also evicted a chemfire with another connection key.");
+                Assert.That(GetTileFireCount(chemicalFireSystem, gridUid), Is.EqualTo(2),
                     "Tile holds both chemfires despite them sharing a connection key.");
             }
         });
@@ -849,7 +831,6 @@ public sealed class ChemicalFireTest : GameTest
 
     #endregion
 
-
     #region Arbitration
 
     /// <summary>
@@ -1113,32 +1094,7 @@ public sealed class ChemicalFireTest : GameTest
     ///         tile with none of its gas - it would just self-extinguish on its first heat tick anyway.
     /// </summary>
     [Test]
-    public async Task TestChemicalFireWithGasConsumerRefusesToSpawnWithoutItsGas()
-    {
-        var pair = Pair;
-        var server = pair.Server;
-
-        var entityManager = server.EntMan;
-        var chemicalFireSystem = entityManager.System<SharedChemicalFireSystem>();
-
-        var testMap = await pair.CreateTestMap();
-        var gridUid = testMap.Grid.Owner;
-
-        await server.WaitAssertion(() =>
-        {
-            // A real (if empty) atmosphere, so the sustain check sees "no plasma" rather than "no atmosphere".
-            entityManager.EnsureComponent<GridAtmosphereComponent>(gridUid);
-
-            Assert.That(chemicalFireSystem.SpawnChemicalFire(GasFedFireProto, (gridUid, null), FireTile), Is.Null,
-                "Gas-fed chemfire spawned onto a tile with none of its gas.");
-
-            Assert.That(GetTileFireCount(chemicalFireSystem, gridUid), Is.Zero,
-                "A refused chemfire still ended up registered on the tile.");
-        });
-    }
-
-    [Test]
-    public async Task TestChemicalFireWithGasConsumerSpawnsWithItsGasPresent()
+    public async Task TestOnlyAChemicalFireWithGasConsumerNeedsItsGasToSpawn()
     {
         var pair = Pair;
         var server = pair.Server;
@@ -1152,37 +1108,33 @@ public sealed class ChemicalFireTest : GameTest
 
         await server.WaitAssertion(() =>
         {
-            atmosphereSystem.SetMapAtmosphere(testMap.MapUid, space: false, BurnableMixture());
+            // Deliberately no GridAtmosphereComponent at all yet - FireProto has no gas consumer, so it must not care.
+            var ungatedFire = chemicalFireSystem.SpawnChemicalFire(FireProto, (gridUid, null), FireTile);
+            Assert.That(ungatedFire, Is.Not.Null,
+                "A chemfire with no gas requirement was refused on a tile with no atmosphere at all.");
+            entityManager.DeleteEntity(ungatedFire!.Value.Owner);
+
+            // A real (if empty) atmosphere, so the sustain check sees "no plasma" rather than "no atmosphere".
             entityManager.EnsureComponent<GridAtmosphereComponent>(gridUid);
+
+            Assert.That(chemicalFireSystem.SpawnChemicalFire(GasFedFireProto, (gridUid, null), FireTile), Is.Null,
+                "Gas-fed chemfire spawned onto a tile with none of its gas.");
+
+            Assert.That(GetTileFireCount(chemicalFireSystem, gridUid), Is.Zero,
+                "A refused chemfire still ended up registered on the tile.");
         });
 
-        // Lets atmos build the grid's own per-tile air from the map atmosphere before the sustain check reads it.
+        // Lets atmos build the tile's own air.
         await server.WaitRunTicks(TicksPerSecond);
 
         await server.WaitAssertion(() =>
         {
+            var air = atmosphereSystem.GetTileMixture(gridUid, testMap.MapUid, FireTile, excite: true);
+            Assert.That(air, Is.Not.Null, "The tile has no air to put the gas in.");
+            air!.CopyFrom(BurnableMixture());
+
             Assert.That(chemicalFireSystem.SpawnChemicalFire(GasFedFireProto, (gridUid, null), FireTile), Is.Not.Null,
                 "Gas-fed chemfire failed to spawn despite its gas being present.");
-        });
-    }
-
-    [Test]
-    public async Task TestChemicalFireWithoutGasConsumerIgnoresAtmosphere()
-    {
-        var pair = Pair;
-        var server = pair.Server;
-
-        var entityManager = server.EntMan;
-        var chemicalFireSystem = entityManager.System<SharedChemicalFireSystem>();
-
-        var testMap = await pair.CreateTestMap();
-        var gridUid = testMap.Grid.Owner;
-
-        await server.WaitAssertion(() =>
-        {
-            // Deliberately no GridAtmosphereComponent at all - FireProto has no gas consumer, so it must not care.
-            Assert.That(chemicalFireSystem.SpawnChemicalFire(FireProto, (gridUid, null), FireTile), Is.Not.Null,
-                "A chemfire with no gas requirement was refused on a tile with no atmosphere at all.");
         });
     }
 

@@ -361,9 +361,10 @@ public sealed class KsAirHeatExchangeTests : GameTest
 
     /// <summary>
     ///     Air that isn't there isn't vacuum: a tile sealed by a wall has no mixture, and exchanges nothing.
+    ///         Nullspace has no air either, though asking for some answers with space's.
     /// </summary>
     [Test]
-    public async Task ASealedTileExchangesNothing()
+    public async Task ASealedTileAndNullspaceExchangeNothing()
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
@@ -386,25 +387,12 @@ public sealed class KsAirHeatExchangeTests : GameTest
                 beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
 
             Assert.That(heat, Is.Zero, "A sealed tile was treated as vacuum.");
-        });
-    }
 
-    /// <summary>
-    ///     Nullspace has no air either, though asking for some answers with space's.
-    /// </summary>
-    [Test]
-    public async Task NullspaceExchangesNothing()
-    {
-        var server = Pair.Server;
-        Entity<SolutionComponent> beaker = default;
+            var nullspaceBeaker = SpawnBeaker(MapCoordinates.Nullspace);
+            var nullspaceHeat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(nullspaceBeaker.Owner,
+                nullspaceBeaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
 
-        await server.WaitAssertion(() =>
-        {
-            beaker = SpawnBeaker(MapCoordinates.Nullspace);
-            var heat = server.System<KsAirHeatExchangeSystem>().ExchangeWithSurroundings(beaker.Owner,
-                beaker.Comp.Solution.GetHeatCapacity(server.ProtoMan), StartTemperature, conductance: 10f, radiatingArea: 0.5f, Seconds);
-
-            Assert.That(heat, Is.Zero, "An entity in nullspace exchanged heat with something.");
+            Assert.That(nullspaceHeat, Is.Zero, "An entity in nullspace exchanged heat with something.");
         });
     }
 

@@ -130,7 +130,7 @@ public sealed class KsFieldCommanderRcdBlockTest : GameTest
     }
 
     [Test]
-    public async Task RcdsAreBlockedWhileAUnitOfTheWaveLives()
+    public async Task RcdsAreBlockedWhileAUnitOfTheWaveLivesAndTheRuleRuns()
     {
         var server = Pair.Server;
         var (ruleUid, testMap) = await Start(_blockingRule);
@@ -149,6 +149,12 @@ public sealed class KsFieldCommanderRcdBlockTest : GameTest
         });
 
         await AssertBlocked(testMap, blocked: false, "the last unit of the wave is dead");
+
+        await ForceWave(ruleUid);
+        await AssertBlocked(testMap, blocked: true, "another wave is on the field");
+
+        await server.WaitPost(() => server.System<GameTicker>().EndGameRule(ruleUid));
+        await AssertBlocked(testMap, blocked: false, "the commander is gone, and takes its block with it");
     }
 
     [Test]
@@ -166,18 +172,5 @@ public sealed class KsFieldCommanderRcdBlockTest : GameTest
 
         await server.WaitPost(() => consoleHost.ExecuteCommand("ks_fcrcdblock false"));
         await AssertBlocked(testMap, blocked: false, "an admin switched the block off again");
-    }
-
-    [Test]
-    public async Task EndingTheRuleLiftsTheBlock()
-    {
-        var server = Pair.Server;
-        var (ruleUid, testMap) = await Start(_blockingRule);
-
-        await ForceWave(ruleUid);
-        await AssertBlocked(testMap, blocked: true, "a wave is on the field");
-
-        await server.WaitPost(() => server.System<GameTicker>().EndGameRule(ruleUid));
-        await AssertBlocked(testMap, blocked: false, "the commander is gone, and takes its block with it");
     }
 }

@@ -23,26 +23,14 @@ namespace Content.IntegrationTests.Tests._KS14.ClownCar;
 public sealed class KsClownCarOutsiderTest : KsClownCarTestBase
 {
     [Test]
-    public async Task LiveCarHasPartialOutsiderEjectChance()
-    {
-        var map = await CreateMapAsync();
-        var scene = await SpawnCarAsync(map, _liveCar);
-        await Server.WaitAssertion(() =>
-        {
-            Assert.That(scene.Comp.EjectDriverChance, Is.GreaterThan(0f).And.LessThan(1f),
-                "the live car's outsider click is a probabilistic driver pull, not always or never");
-            Assert.That(scene.Comp.EjectKnockdown, Is.GreaterThan(TimeSpan.Zero),
-                "the outsider eject has a knockdown duration");
-        });
-    }
-
-    [Test]
     public async Task SuccessfulOutsiderClickPullsOnlyDriverAndLeavesPassenger()
     {
         var (scene, driver, passenger) = await SpawnDriverAndPassengerAsync(_ejectAlwaysCar);
         var outsider = await SpawnMobAsync(scene.Map, new Vector2(1.5f, 0.5f));
         await Server.WaitAssertion(() =>
         {
+            Assert.That(SProtoMan.Index(_liveCar).TryComp<KsClownCarComponent>(out var liveComponent, SEntMan.ComponentFactory), Is.True);
+            Assert.That(liveComponent!.EjectDriverChance, Is.GreaterThan(0f).And.LessThan(1f), "the live car always does the same");
             Assert.That(scene.Comp.EjectDriverChance, Is.EqualTo(1f), "precondition: the test car always pulls the driver");
             ClickCar(scene, outsider);
 

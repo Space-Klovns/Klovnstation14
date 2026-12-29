@@ -78,6 +78,9 @@ public sealed class KsFluidListControlTests : GameTest
             Assert.That(rows[2][3], Is.Empty, "Water becomes water vapor, a gas, but has a vapor cell.");
             Assert.That(rows[3][3], Is.Not.Empty, "Ethanol's own vapor isn't shown.");
         }
+
+        rows = await Rows([new KsFluidEntry(WaterReagent, Solid: 3f, Liquid: 100f, Vapor: 0f, Linked: true)]);
+        Assert.That(rows[0], Has.Length.EqualTo(3), "Every reagent listed becomes a gas, but there is still a vapor column.");
     }
 
     /// <summary>
@@ -121,14 +124,6 @@ public sealed class KsFluidListControlTests : GameTest
 
             window.Close();
         });
-    }
-
-    [Test]
-    public async Task NoVaporColumnWhenEveryReagentBecomesGas()
-    {
-        var rows = await Rows([new KsFluidEntry(WaterReagent, Solid: 3f, Liquid: 100f, Vapor: 0f, Linked: true)]);
-
-        Assert.That(rows[0], Has.Length.EqualTo(3), "Every reagent listed becomes a gas, but there is still a vapor column.");
     }
 
     /// <summary>

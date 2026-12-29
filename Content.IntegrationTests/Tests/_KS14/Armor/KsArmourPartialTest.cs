@@ -33,12 +33,15 @@ public sealed class KsArmourPartialTest : GameTest
     }
 
     [Test]
-    public async Task SalvageSuitMergesForkValuesIntoUpstreamsArmour()
+    public async Task PartialsMergeIntoUpstreamsArmour()
     {
         await Pair.Server.WaitAssertion(() =>
         {
             var armor = Armor(SalvageSuit).Modifiers;
             var suit = SProtoMan.Index(SalvageSuit);
+            var goliath = Armor(GoliathSuit).Modifiers;
+            var santa = Armor(SantaSuit).Modifiers;
+            var child = Armor(BasicVest).Modifiers;
             Assert.That(suit.TryComp<ClothingSpeedModifierComponent>(out var speedModifier, SEntMan.ComponentFactory), "The suit lost its speed modifier.");
 
             using (Assert.EnterMultipleScope())
@@ -52,38 +55,14 @@ public sealed class KsArmourPartialTest : GameTest
                 // Upstream's, untouched by the partial.
                 Assert.That(armor.Coefficients.GetValueOrDefault(Cold, 1f), Is.LessThan(1f), "The suit lost upstream's cold resistance.");
                 Assert.That(armor.Coefficients.GetValueOrDefault(Radiation, 1f), Is.LessThan(1f), "The suit lost upstream's radiation resistance.");
-            }
-        });
-    }
 
-    [Test]
-    public async Task PartialRemovesWhatTheForkDropped()
-    {
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var goliath = Armor(GoliathSuit).Modifiers;
-            var santa = Armor(SantaSuit).Modifiers;
-
-            using (Assert.EnterMultipleScope())
-            {
+                // What the fork dropped is gone.
                 Assert.That(goliath.Coefficients.ContainsKey(Caustic), Is.False, "Goliath keeps upstream's caustic coefficient the fork removed.");
                 Assert.That(goliath.FlatReductions.GetValueOrDefault(Caustic), Is.GreaterThan(0f), "Goliath lost the fork's caustic flat.");
-
                 Assert.That(santa.FlatReductions, Is.Empty, "Santa's suit keeps the flat the fork removed.");
                 Assert.That(santa.Coefficients.GetValueOrDefault(Piercing, 1f), Is.LessThan(1f), "Santa's suit lost upstream's piercing coefficient.");
-            }
-        });
-    }
 
-    [Test]
-    public async Task ChildrenInheritTheMergedArmour()
-    {
-        await Pair.Server.WaitAssertion(() =>
-        {
-            var child = Armor(BasicVest).Modifiers;
-
-            using (Assert.EnterMultipleScope())
-            {
+                // Children inherit the merged armour.
                 Assert.That(child.FlatReductions.GetValueOrDefault(Blunt), Is.GreaterThan(0f), "A child of the base vest does not inherit the partial's flats.");
                 Assert.That(child.Coefficients.GetValueOrDefault(Blunt, 1f), Is.LessThan(1f), "A child of the base vest lost upstream's coefficients.");
             }

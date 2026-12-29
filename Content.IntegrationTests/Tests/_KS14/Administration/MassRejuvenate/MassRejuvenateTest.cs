@@ -110,37 +110,24 @@ public sealed class MassRejuvenateTest : GameTest
     }
 
     [Test]
-    public async Task TestMarkerHealsEntitiesInRange()
+    public async Task TestMarkerHealsOnlyWhatItIsSetToInRange()
     {
-        var (remainingDamage, markerSurvived) = await RunMarker(AllMarkerProto, targetOffset: 1f);
+        var near = await RunMarker(AllMarkerProto, targetOffset: 1f);
+        var far = await RunMarker(AllMarkerProto, targetOffset: 6f);
+        var playersOnly = await RunMarker(PlayersMarkerProto, targetOffset: 1f);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(remainingDamage, Is.EqualTo(FixedPoint2.Zero),
+            Assert.That(near.RemainingDamage, Is.EqualTo(FixedPoint2.Zero),
                 "A damaged entity one tile from the marker was not healed.");
-            Assert.That(markerSurvived, Is.False, "The marker did not clean itself up after firing.");
-        }
-    }
+            Assert.That(near.MarkerSurvived, Is.False, "The marker did not clean itself up after firing.");
 
-    [Test]
-    public async Task TestMarkerLeavesEntitiesOutOfRangeAlone()
-    {
-        var (remainingDamage, _) = await RunMarker(AllMarkerProto, targetOffset: 6f);
+            Assert.That(far.RemainingDamage, Is.EqualTo(DamageDealt),
+                "A damaged entity well outside the marker's radius was healed anyway.");
 
-        Assert.That(remainingDamage, Is.EqualTo(DamageDealt),
-            "A damaged entity well outside the marker's radius was healed anyway.");
-    }
-
-    [Test]
-    public async Task TestPlayerOnlyMarkerIgnoresUnpilotedEntities()
-    {
-        var (remainingDamage, markerSurvived) = await RunMarker(PlayersMarkerProto, targetOffset: 1f);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(remainingDamage, Is.EqualTo(DamageDealt),
+            Assert.That(playersOnly.RemainingDamage, Is.EqualTo(DamageDealt),
                 "A marker set to players only healed an entity with no player attached.");
-            Assert.That(markerSurvived, Is.False,
+            Assert.That(playersOnly.MarkerSurvived, Is.False,
                 "The marker did not clean itself up after finding nothing to heal.");
         }
     }

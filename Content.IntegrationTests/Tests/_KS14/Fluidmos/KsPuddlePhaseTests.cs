@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using Content.IntegrationTests.Fixtures;
+using Content.IntegrationTests.Tests._KS14.Atmos;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Fluids.EntitySystems;
 using Content.Shared._KS14.Fluidmos;
@@ -30,24 +31,7 @@ public sealed class KsPuddlePhaseTests : GameTest
     private static readonly ProtoId<ReagentPrototype> EthanolReagent = "Ethanol";
     private static readonly ProtoId<ReagentPrototype> AmmoniaReagent = "Ammonia";
 
-    private async Task<TestMapData> CreateBreathableTestMap()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var mixture = new GasMixture(Atmospherics.CellVolume) { Temperature = Atmospherics.T20C };
-            mixture.SetMoles(Gas.Oxygen, Atmospherics.OxygenMolesStandard);
-            mixture.SetMoles(Gas.Nitrogen, Atmospherics.NitrogenMolesStandard);
-
-            server.EntMan.System<AtmosphereSystem>().SetMapAtmosphere(testMap.MapUid, space: false, mixture);
-            server.EntMan.EnsureComponent<GridAtmosphereComponent>(testMap.Grid.Owner);
-        });
-
-        await server.WaitRunTicks(30);
-        return testMap;
-    }
+    private Task<TestMapData> CreateBreathableTestMap() => KsAtmosTestHelpers.CreateBreathableTestMap(Pair);
 
     private Entity<SolutionComponent> SpillPuddle(TestMapData testMap, ProtoId<ReagentPrototype> reagent, float volume, float temperature, out EntityUid puddleUid)
     {

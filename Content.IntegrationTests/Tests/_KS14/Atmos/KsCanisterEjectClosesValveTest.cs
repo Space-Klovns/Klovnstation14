@@ -36,49 +36,50 @@ public sealed class KsCanisterEjectClosesValveTest : GameTest
     }
 
     [Test]
-    public async Task EjectFromUiClosesValve()
+    public async Task EjectClosesValve()
     {
         var server = Pair.Server;
         var map = await Pair.CreateTestMap();
+        var canisters = new (EntityUid Uid, string Route)[2];
 
+        EntityUid uiCanister = default, slotCanister = default, mob = default;
         await server.WaitAssertion(() =>
         {
-            var (canister, tank, mob) = Setup(map.MapCoords);
-            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
-            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
-
-            var message = new GasCanisterHoldingTankEjectMessage { Actor = mob };
-            server.EntMan.EventBus.RaiseLocalEvent(canister, message, broadcast: false);
-
-            Assert.That(component.GasTankSlot.HasItem, Is.False, "The tank was not ejected.");
-            Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
+            (uiCanister, _, mob) = Setup(map.MapCoords);
+            (slotCanister, _, _) = Setup(map.MapCoords);
         });
-    }
-
-    [Test]
-    public async Task EjectByAnyOtherRouteClosesValve()
-    {
-        var server = Pair.Server;
-        var canisterUid = EntityUid.Invalid;
-        var map = await Pair.CreateTestMap();
+        await Pair.RunTicksSync(5);
+        await Client.WaitAssertion(() =>
+        {
+            foreach (var canisterUid in new[] { uiCanister, slotCanister })
+                Assert.That(CEntMan.GetComponent<GasCanisterComponent>(Pair.ToClientUid(canisterUid)).ReleaseValveOpen, Is.True, "precondition: the client sees the valve open");
+        });
 
         await server.WaitAssertion(() =>
         {
-            var (canister, tank, _) = Setup(map.MapCoords);
-            var component = server.EntMan.GetComponent<GasCanisterComponent>(canister);
-            Assert.That(component.ReleaseValveOpen, Is.True, "precondition: the valve is open before ejection");
+            server.EntMan.EventBus.RaiseLocalEvent(uiCanister, new GasCanisterHoldingTankEjectMessage { Actor = mob }, broadcast: false);
+            canisters[0] = (uiCanister, "from the window");
 
-            Assert.That(server.System<ItemSlotsSystem>().TryEject(canister, component.GasTankSlot, null, out _), "Tank did not eject.");
-            Assert.That(component.ReleaseValveOpen, Is.False, "The valve stayed open after the tank was ejected.");
-            canisterUid = canister;
+            var slot = server.EntMan.GetComponent<GasCanisterComponent>(slotCanister).GasTankSlot;
+            Assert.That(server.System<ItemSlotsSystem>().TryEject(slotCanister, slot, null, out _), "Tank did not eject.");
+            canisters[1] = (slotCanister, "from its slot");
+
+            foreach (var (canisterUid, route) in canisters)
+            {
+                var component = server.EntMan.GetComponent<GasCanisterComponent>(canisterUid);
+                Assert.That(component.GasTankSlot.HasItem, Is.False, $"The tank was not ejected {route}.");
+                Assert.That(component.ReleaseValveOpen, Is.False, $"The valve stayed open after the tank was ejected {route}.");
+            }
         });
 
         await Pair.RunTicksSync(5);
         await Client.WaitAssertion(() =>
         {
-            var clientCanister = CEntMan.GetEntity(SEntMan.GetNetEntity(canisterUid));
-            Assert.That(CEntMan.GetComponent<GasCanisterComponent>(clientCanister).ReleaseValveOpen, Is.False,
-                "The client still sees the valve open after the tank was ejected.");
+            foreach (var (canisterUid, route) in canisters)
+            {
+                Assert.That(CEntMan.GetComponent<GasCanisterComponent>(Pair.ToClientUid(canisterUid)).ReleaseValveOpen, Is.False,
+                    $"The client still sees the valve open after the tank was ejected {route}.");
+            }
         });
     }
 }

@@ -23,7 +23,6 @@ public sealed class KsGunDamageMultiplierTest : InteractionTest
     protected override string PlayerPrototype => "MobHuman";
 
     private const string RegalCondor = "KsWeaponPistolRegalCondor";
-    private const string DesertEagle = "KsWeaponPistolDeagle";
 
     [Test]
     public async Task RegalCondorBulletIsScaled()
@@ -39,14 +38,14 @@ public sealed class KsGunDamageMultiplierTest : InteractionTest
     }
 
     /// <summary>
-    ///     Control: a gun without the component fires its bullet untouched.
+    ///     Control: the same gun without the component fires its bullet untouched.
     /// </summary>
     [Test]
-    public async Task DesertEagleBulletIsNotScaled()
+    public async Task BulletIsNotScaledWithoutTheComponent()
     {
-        var (bulletDamage, prototypeDamage, multiplier) = await FireAndMeasure(DesertEagle);
+        var (bulletDamage, prototypeDamage, multiplier) = await FireAndMeasure(RegalCondor, removeMultiplier: true);
 
-        Assert.That(multiplier, Is.Null, "the Desert Eagle is the control and must have no damage multiplier");
+        Assert.That(multiplier, Is.Null, "the control still has a damage multiplier");
         Assert.That(bulletDamage, Is.EqualTo(prototypeDamage), "a gun with no damage multiplier changed its bullet's damage");
     }
 
@@ -54,9 +53,12 @@ public sealed class KsGunDamageMultiplierTest : InteractionTest
     ///     Fires one round from a freshly spawned gun. Returns the total damage of the bullet in flight, the total
     ///         its prototype has, and the gun's multiplier if it has one.
     /// </summary>
-    private async Task<(FixedPoint2 BulletDamage, FixedPoint2 PrototypeDamage, float? Multiplier)> FireAndMeasure(string gunPrototype)
+    private async Task<(FixedPoint2 BulletDamage, FixedPoint2 PrototypeDamage, float? Multiplier)> FireAndMeasure(string gunPrototype, bool removeMultiplier = false)
     {
-        await PlaceInHands(gunPrototype);
+        var gunUid = ToServer(await PlaceInHands(gunPrototype));
+        if (removeMultiplier)
+            await Server.WaitPost(() => SEntMan.RemoveComponent<KsGunDamageMultiplierComponent>(gunUid));
+
         await UseInHand(); // racks the slide, chambering a round from the magazine
         await SetCombatMode(true);
         await RunSeconds(1f);

@@ -80,20 +80,14 @@ public sealed class KsAmmoniaChemicalFireTest : GameTest
     [Test]
     public async Task AmmoniaPuddleBurnsOnlyAboveItsIgnitionPoint()
     {
+        // The fire is the partial's, the boiling what it was merged into.
         var ignition = IgnitionTemperature();
+        Assert.That(SProtoMan.Index(AmmoniaReagent).KsTileEffects.OfType<BoilTileEffect>(), Is.Not.Empty,
+            "The fluidmos boil effect was lost in the merge.");
 
         Assert.That(await SpillAndCheckBurning(ignition - 40f), Is.False,
             "A puddle below the ignition point must not burn.");
         Assert.That(await SpillAndCheckBurning(ignition + 40f), Is.True,
             "A puddle above the ignition point must burn as a chemical fire.");
-    }
-
-    [Test]
-    public void AmmoniaStillBoilsAndKeepsTheFire()
-    {
-        var effects = SProtoMan.Index(AmmoniaReagent).KsTileEffects;
-
-        Assert.That(effects.OfType<BoilTileEffect>(), Is.Not.Empty, "The fluidmos boil effect was lost in the merge.");
-        Assert.That(effects.OfType<LogicAndTileEffect>(), Is.Not.Empty, "The chemical fire effect was lost in the merge.");
     }
 }

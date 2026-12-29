@@ -158,6 +158,12 @@ public sealed class KsItemLimbTest : InteractionTest
                 Assert.That(SEntMan.HasComponent<KsItemLimbComponent>(blade), Is.False);
             });
         });
+
+        // A tiny one is a hand too.
+        var secondPatient = await SpawnPatient();
+        await RemoveOrgan(secondPatient, "HandRight");
+        var tinyBlade = await Attach(secondPatient, TinyBlade);
+        await Server.WaitAssertion(() => Assert.That(Organ(secondPatient, "HandRight"), Is.EqualTo(tinyBlade), "a tiny blade should be a hand too"));
     }
 
     [Test]
@@ -178,17 +184,6 @@ public sealed class KsItemLimbTest : InteractionTest
             SEntMan.System<SharedWieldableSystem>().KsSetWieldedUnsafe((wielded, SEntMan.GetComponent<WieldableComponent>(wielded)), true);
             Assert.That(melee.GetDamage(spear, patient).GetTotal(), Is.EqualTo(melee.GetDamage(wielded, patient).GetTotal()));
         });
-    }
-
-    [Test]
-    public async Task ATinyWeaponIsAHand()
-    {
-        var patient = await SpawnPatient();
-        await RemoveOrgan(patient, "HandRight");
-
-        var blade = await Attach(patient, TinyBlade);
-
-        await Server.WaitAssertion(() => Assert.That(Organ(patient, "HandRight"), Is.EqualTo(blade), "a tiny blade should be a hand too"));
     }
 
     /// <summary>

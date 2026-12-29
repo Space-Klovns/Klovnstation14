@@ -2,8 +2,8 @@
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Damage.Components;
 using Content.Shared.Lathe;
+using Content.Shared.Lathe.Prototypes;
 using Content.Shared.Materials;
-using Content.Shared.Research.Prototypes;
 using Content.Shared.Movement.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -21,6 +21,7 @@ public sealed class KsFieldCommanderLogisticsTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
     private static readonly EntProtoId TechFab = "KsFieldCommanderTechFab";
+    private static readonly ProtoId<LatheRecipePackPrototype> FieldRecipes = "KsFieldCommanderStatic";
     private static readonly EntProtoId Silo = "KsMaterialSiloFieldCommander";
     private static readonly EntProtoId BarbedWire = "KsBarbedWire";
     private static readonly EntProtoId Human = "MobHuman";
@@ -30,27 +31,8 @@ public sealed class KsFieldCommanderLogisticsTest : GameTest
     private static readonly ProtoId<MaterialPrototype> Plastic = "Plastic";
     private static readonly ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype> Blunt = "Blunt";
 
-    private static readonly ProtoId<LatheRecipePrototype>[] FieldRecipes = ["KsFieldRemoteDroneFpv", "Brutepack", "KsSandbag", "KsBarbedWireCoil"];
-
     [Test]
-    public async Task TechFabOffersFieldCommanderRecipes()
-    {
-        var server = Pair.Server;
-        var latheSystem = server.System<SharedLatheSystem>();
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var techFabUid = SSpawnAtPosition(TechFab, testMap.GridCoords);
-            var recipes = latheSystem.GetAllPossibleRecipes(SComp<LatheComponent>(techFabUid));
-
-            foreach (var recipe in FieldRecipes)
-                Assert.That(recipes, Does.Contain(recipe), $"the field tech fab should offer {recipe}");
-        });
-    }
-
-    [Test]
-    public async Task SiloCannotBeDamagedAndIsStockedWithPlastic()
+    public async Task SiloIsStockedAndCannotBeDamagedAndTheTechFabPrintsFieldRecipes()
     {
         var server = Pair.Server;
         var testMap = await Pair.CreateTestMap();
@@ -65,6 +47,10 @@ public sealed class KsFieldCommanderLogisticsTest : GameTest
             Assert.That(server.EntMan.Deleted(siloUid), Is.False, "the silo should be indestructible");
             Assert.That(damageableSystem.GetTotalDamage(siloUid), Is.EqualTo(Content.Shared.FixedPoint.FixedPoint2.Zero), "the silo should take no damage");
             Assert.That(server.System<SharedMaterialStorageSystem>().GetMaterialAmount(siloUid, Plastic.Id, localOnly: true), Is.GreaterThan(0), "the silo should start with plastic");
+
+            var techFabUid = SSpawnAtPosition(TechFab, testMap.GridCoords);
+            Assert.That(SProtoMan.Index(FieldRecipes).Recipes, Is.SubsetOf(server.System<SharedLatheSystem>().GetAllPossibleRecipes(SComp<LatheComponent>(techFabUid))),
+                "the field tech fab should print the field commander's recipes");
         });
     }
 

@@ -41,14 +41,9 @@ public sealed class KsFluidmosDeviceTests : KsFluidmosDeviceTestBase
     private static readonly ProtoId<DamageTypePrototype> BluntDamage = "Blunt";
 
     [Test]
-    public async Task OutletInjectorReleasesLiquidAsAPuddleAndVaporIntoTheAir()
+    public async Task InjectorAndVentReleaseLiquidAsAPuddleAndVaporIntoTheAir()
     {
         await ReleasesThroughDevice(OutletInjectorPrototype);
-    }
-
-    [Test]
-    public async Task PassiveVentReleasesLiquidAsAPuddleAndVaporIntoTheAir()
-    {
         await ReleasesThroughDevice(PassiveVentPrototype);
     }
 
