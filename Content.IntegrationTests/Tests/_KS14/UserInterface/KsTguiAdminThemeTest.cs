@@ -45,14 +45,19 @@ public sealed class KsTguiAdminThemeTest : GameTest
 
     /// <summary>
     ///     A window of every type on the list that can be made without arguments comes out with the admin sheet under tgui, and
-    ///         is back on the UI's own under Baron.
+    ///         is back on the UI's own under Baron. A window regular players see, a plain <see cref="FancyWindow"/> here, is not
+    ///         given the admin theme.
     /// </summary>
     [Test]
     public async Task AdminWindowsWearTheAdminSheetUnderTguiAndNothingUnderBaron()
     {
         var made = new List<BaseWindow>();
+        FancyWindow playerWindow = null!;
         await Client.WaitPost(() =>
         {
+            playerWindow = new FancyWindow();
+            playerWindow.OpenCentered();
+
             foreach (var type in KsTguiAdminWindows.WindowTypes)
             {
                 if (type.GetConstructor(Type.EmptyTypes) == null)
@@ -88,6 +93,10 @@ public sealed class KsTguiAdminThemeTest : GameTest
                     Assert.That(window.KsGetTheme(), Is.EqualTo(KsTguiWindowTheme.Admin), window.GetType().Name);
                     Assert.That(window.Stylesheet, Is.SameAs(sheet), window.GetType().Name + " sheet");
                 }
+
+                Assert.That(playerWindow.KsGetTheme(), Is.Null, "A player's window has no theme.");
+                Assert.That(((Control)playerWindow).Stylesheet, Is.Null, "A player's window has no sheet of its own."); // FancyWindow.Stylesheet is its own, by name
+                Assert.That(KsTguiAdminWindows.IsAdminWindow(playerWindow), Is.False, "A player's window is not an admin one.");
             });
         });
 
@@ -108,29 +117,8 @@ public sealed class KsTguiAdminThemeTest : GameTest
         {
             foreach (var window in made)
                 window.Close();
-        });
-    }
 
-    /// <summary>
-    ///     A window regular players see, a plain <see cref="FancyWindow"/> here, is not given the admin theme.
-    /// </summary>
-    [Test]
-    public async Task APlayerWindowIsNotThemed()
-    {
-        FancyWindow window = null!;
-        await Client.WaitPost(() =>
-        {
-            window = new FancyWindow();
-            window.OpenCentered();
-        });
-        await Pair.RunTicksSync(2);
-
-        await Client.WaitAssertion(() =>
-        {
-            Assert.That(window.KsGetTheme(), Is.Null);
-            Assert.That(((Control)window).Stylesheet, Is.Null); // FancyWindow.Stylesheet is its own, by name
-            Assert.That(KsTguiAdminWindows.IsAdminWindow(window), Is.False);
-            window.Close();
+            playerWindow.Close();
         });
     }
 
