@@ -19,7 +19,6 @@ namespace Content.Shared._KS14.Atmos.EntitySystems;
 [UsedImplicitly]
 public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
 {
-    [Dependency] private IComponentFactory _componentFactory = default!;
     [Dependency] private ISerializationManager _serializationManager = default!;
     [Dependency] private SharedPowerReceiverSystem _powerReceiverSystem = default!;
     [Dependency] private EmagSystem _emagSystem = default!;
@@ -32,6 +31,16 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
     [Dependency] private EntityQuery<MaterialStorageComponent> _materialStorageQuery = default!;
 
     private static readonly EntProtoId AirGrenadeId = "AirGrenade";
+
+    /// <summary>
+    ///     How much of the compressor's material rearming a grenade takes.
+    /// </summary>
+    private const int RearmMaterialCost = 1000;
+
+    /// <summary>
+    ///     The volume, in litres, of a rearmed grenade.
+    /// </summary>
+    private const float GrenadeVolume = 1000f;
 
     [SubscribeLocalEvent]
     private void OnPowerChanged(Entity<GasGrenadeCompressorComponent> entity, ref PowerChangedEvent args)
@@ -140,104 +149,84 @@ public abstract partial class SharedGasGrenadeCompressorSystem : EntitySystem
             return; // Not spent
 
         if (!_materialStorageQuery.TryGetComponent(entity, out var materialStorageComponent) ||
-            _materialStorageSystem.GetMaterialAmount(entity.Owner, entity.Comp.Material, materialStorageComponent) < 1000)
+            _materialStorageSystem.GetMaterialAmount(entity.Owner, entity.Comp.Material, materialStorageComponent) < RearmMaterialCost)
             return; // Not enough steel
 
-        // Consume steel
-        _materialStorageSystem.TryChangeMaterialAmount(entity.Owner, entity.Comp.Material, -1000, materialStorageComponent);
+        _materialStorageSystem.TryChangeMaterialAmount(entity.Owner, entity.Comp.Material, -RearmMaterialCost, materialStorageComponent);
 
         // Reset visuals to default
         _appearanceSystem.RemoveData(grenadeUid, ReleaseGasOnTriggerVisuals.Key);
         _appearanceSystem.SetData(grenadeUid, TriggerVisuals.VisualState, TriggerVisualState.Unprimed);
 
-        // Re-arm grenade using prototype specs to ensure correctness
-        if (ProtoMan.TryIndex<EntityPrototype>(AirGrenadeId, out var proto))
-        {
-            if (proto.TryGetComponent<ReleaseGasOnTriggerComponent>(out var protoRelease, _componentFactory))
-            {
-                var release = _serializationManager.CreateCopy(protoRelease, notNullableOverride: true);
-                release.Active = false;
-                release.StartingTotalMoles = 0;
-                if (release.Air != null)
-                {
-                    release.Air.Clear();
-                    release.Air.Volume = 1000f;
-                }
-                if (TryComp<ReleaseGasOnTriggerComponent>(grenadeUid, out var existingRelease))
-                {
-                    _serializationManager.CopyTo(release, ref existingRelease, notNullableOverride: true);
-                    Dirty(grenadeUid, existingRelease);
-                }
-                else
-                {
-                    AddComp(grenadeUid, release);
-                    Dirty(grenadeUid, release);
-                }
-            }
-
-            if (proto.TryGetComponent<TriggerOnUseComponent>(out var protoOnUse, _componentFactory))
-            {
-                var onUse = _serializationManager.CreateCopy(protoOnUse, notNullableOverride: true);
-                if (TryComp<TriggerOnUseComponent>(grenadeUid, out var existingOnUse))
-                {
-                    _serializationManager.CopyTo(onUse, ref existingOnUse, notNullableOverride: true);
-                    Dirty(grenadeUid, existingOnUse);
-                }
-                else
-                {
-                    AddComp(grenadeUid, onUse);
-                    Dirty(grenadeUid, onUse);
-                }
-            }
-
-            if (proto.TryGetComponent<TimerTriggerComponent>(out var protoTimer, _componentFactory))
-            {
-                var timer = _serializationManager.CreateCopy(protoTimer, notNullableOverride: true);
-                if (TryComp<TimerTriggerComponent>(grenadeUid, out var existingTimer))
-                {
-                    _serializationManager.CopyTo(timer, ref existingTimer, notNullableOverride: true);
-                    Dirty(grenadeUid, existingTimer);
-                }
-                else
-                {
-                    AddComp(grenadeUid, timer);
-                    Dirty(grenadeUid, timer);
-                }
-            }
-
-            if (proto.TryGetComponent<RemoveComponentsOnTriggerComponent>(out var protoRemove, _componentFactory))
-            {
-                var remove = _serializationManager.CreateCopy(protoRemove, notNullableOverride: true);
-                remove.Triggered = false;
-                if (TryComp<RemoveComponentsOnTriggerComponent>(grenadeUid, out var existingRemove))
-                {
-                    _serializationManager.CopyTo(remove, ref existingRemove, notNullableOverride: true);
-                    Dirty(grenadeUid, existingRemove);
-                }
-                else
-                {
-                    AddComp(grenadeUid, remove);
-                    Dirty(grenadeUid, remove);
-                }
-            }
-        }
+        if (ProtoMan.TryIndex(AirGrenadeId, out var grenadePrototype))
+            RearmFromPrototype(grenadeUid, grenadePrototype);
         else
-        {
-            // Fallback for non-standard grenades
-            var release = EnsureComp<ReleaseGasOnTriggerComponent>(grenadeUid);
-            release.Active = false;
-            release.StartingTotalMoles = 0;
-            release.KeysIn = new() { "timer" };
-            release.Air ??= new GasMixture(1000f);
-            Dirty(grenadeUid, release);
-
-            EnsureComp<TriggerOnUseComponent>(grenadeUid);
-            var timer = EnsureComp<TimerTriggerComponent>(grenadeUid);
-            timer.Delay = TimeSpan.FromSeconds(3);
-            Dirty(grenadeUid, timer);
-        }
+            RearmWithDefaults(grenadeUid);
 
         UpdateUserInterface(entity);
+    }
+
+    /// <summary>
+    ///     Gives a spent grenade back what going off took from it, as <paramref name="grenadePrototype"/> has it but with
+    ///         no gas in it.
+    /// </summary>
+    private void RearmFromPrototype(EntityUid grenadeUid, EntityPrototype grenadePrototype)
+    {
+        RestoreComponent<ReleaseGasOnTriggerComponent>(grenadeUid, grenadePrototype, release =>
+        {
+            release.Active = false;
+            release.StartingTotalMoles = 0;
+            if (release.Air != null)
+            {
+                release.Air.Clear();
+                release.Air.Volume = GrenadeVolume;
+            }
+        });
+        RestoreComponent<TriggerOnUseComponent>(grenadeUid, grenadePrototype);
+        RestoreComponent<TimerTriggerComponent>(grenadeUid, grenadePrototype);
+        RestoreComponent<RemoveComponentsOnTriggerComponent>(grenadeUid, grenadePrototype, remove => remove.Triggered = false);
+    }
+
+    /// <summary>
+    ///     Makes the grenade's <typeparamref name="T"/> a copy of the prototype's, changed by <paramref name="adjust"/>,
+    ///         adding it if the grenade has none. Does nothing if the prototype has none.
+    /// </summary>
+    private void RestoreComponent<T>(EntityUid grenadeUid, EntityPrototype grenadePrototype, Action<T>? adjust = null)
+        where T : Component, new()
+    {
+        if (!grenadePrototype.TryGetComponent<T>(out var prototypeComponent, Factory))
+            return;
+
+        var restored = _serializationManager.CreateCopy(prototypeComponent, notNullableOverride: true);
+        adjust?.Invoke(restored);
+
+        if (TryComp<T>(grenadeUid, out var existingComponent))
+        {
+            _serializationManager.CopyTo(restored, ref existingComponent, notNullableOverride: true);
+            Dirty(grenadeUid, existingComponent);
+            return;
+        }
+
+        AddComp(grenadeUid, restored);
+        Dirty(grenadeUid, restored);
+    }
+
+    /// <summary>
+    ///     Rearms a grenade without <see cref="AirGrenadeId"/> to go by.
+    /// </summary>
+    private void RearmWithDefaults(EntityUid grenadeUid)
+    {
+        var release = EnsureComp<ReleaseGasOnTriggerComponent>(grenadeUid);
+        release.Active = false;
+        release.StartingTotalMoles = 0;
+        release.KeysIn = new() { "timer" };
+        release.Air ??= new GasMixture(GrenadeVolume);
+        Dirty(grenadeUid, release);
+
+        EnsureComp<TriggerOnUseComponent>(grenadeUid);
+        var timer = EnsureComp<TimerTriggerComponent>(grenadeUid);
+        timer.Delay = TimeSpan.FromSeconds(3);
+        Dirty(grenadeUid, timer);
     }
 
     [SubscribeLocalEvent]
