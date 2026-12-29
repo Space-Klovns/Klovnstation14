@@ -5,12 +5,19 @@ using System.Numerics;
 using Content.Client._KS14.Extraction.ExfilHud;
 using Content.IntegrationTests.Fixtures;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Server._KS14.Extraction.Deployment;
+using Content.Server._KS14.Extraction.Exits;
 using Content.Server._KS14.Extraction.Generation;
 using Content.Server._KS14.Extraction.Rule;
+using Content.Server.Power.EntitySystems;
 using Content.Shared._KS14.CCVar;
+using Content.Shared._KS14.Extraction.Deployment;
 using Content.Shared._KS14.Extraction.ExfilHud;
+using Content.Shared._KS14.Extraction.Exits;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Prototypes;
 using Robust.UnitTesting.Pool;
@@ -70,8 +77,27 @@ public sealed class KsRaidExfilIntelTest : GameTest
       - KsTestRaidTheme
   - type: KsRaidPurgePresentation
     sequence: KsTestExfilHudPurgeSequence
+
+- type: entity
+  parent: KsRaidExtractionPointBase
+  id: KsTestExfilHudPodBay
+  name: test pod bay
+  components:
+  - type: ApcPowerReceiver
+  - type: KsEscapePodBay
+  - type: KsExtractionPoint
+    condition: ks-extraction-condition-power
+
+- type: entity
+  parent: KsTestExfilHudPodBay
+  id: KsTestExfilHudPodBayMain
+  components:
+  - type: KsExtractionPoint
+    condition: ks-extraction-condition-toll
 ";
 
+    private readonly EntProtoId _podBay = "KsTestExfilHudPodBay";
+    private readonly EntProtoId _mainPodBay = "KsTestExfilHudPodBayMain";
     private readonly EntProtoId _rule = "KsTestExtractionRuleExfilHud";
 
     private const float GenerationCapSeconds = 120f;
@@ -154,6 +180,9 @@ public sealed class KsRaidExfilIntelTest : GameTest
             Assert.That(RowOf(watcherEntries, _points[0]).Status, Is.Not.EqualTo(KsRaidExfilStatus.Unknown));
             Assert.That(RowOf(watcherEntries, _points[1]).Status, Is.EqualTo(KsRaidExfilStatus.Unknown), "and has not found the other");
             Assert.That(RowOf(watcherEntries, _points[1]).Point, Is.Null, "a point not found does not say what it is");
+            Assert.That(RowOf(watcherEntries, _points[1]).Position, Is.Null, "or where it is");
+            Assert.That(RowOf(watcherEntries, _points[0]).Position,
+                Is.EqualTo(Server.System<SharedTransformSystem>().GetWorldPosition(_points[0])), "one found does");
 
             Assert.That(RowOf(strangerEntries, _points[1]).Point?.Id, Is.EqualTo(secondPrototype), "each player has found their own");
             Assert.That(RowOf(strangerEntries, _points[0]).Status, Is.EqualTo(KsRaidExfilStatus.Unknown));
@@ -209,6 +238,10 @@ public sealed class KsRaidExfilIntelTest : GameTest
                 Assert.That(view.Rows.Where(row => row.State == KsRaidExfilStatus.Unknown).All(row => row.Status == "??:??:??"), Is.True,
                     "a point not found reads ??:??:??");
                 Assert.That(view.Rows.Where(row => row.State != KsRaidExfilStatus.Unknown).All(row => row.Name.Length > 0 && row.Status.Length > 0), Is.True);
+                var found = KsRaidExfilGuidance.GetNearestUsable(view.Rows, view.ViewerPosition);
+                Assert.That(found, Is.Not.Null, "the found point is the nearest usable one");
+                Assert.That((view.Rows[found!.Value].Position!.Value - view.ViewerPosition).Length(), Is.LessThan(DiscoveryRange),
+                    "and the player stands at it");
                 Assert.That(view.PulseRemaining, Is.Not.Null, "the time to the pulse is shown in the folded tab");
             });
         });
@@ -244,6 +277,140 @@ public sealed class KsRaidExfilIntelTest : GameTest
                 Assert.That(view.Rows.Count(row => row.State != KsRaidExfilStatus.Unknown), Is.EqualTo(2), "and shows both points as found");
             });
         });
+    }
+
+    /// <summary>
+    ///     A found exit's row follows whether the player could use it now, from wherever they are: an escape pod bay is
+    ///         ready with power, asks for it without, and is closed once spent. The panel is told each time.
+    /// </summary>
+    [Test]
+    public async Task AFoundExitFollowsWhatItAsks()
+    {
+        await SetUp();
+
+        var bayUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            bayUid = SEntMan.SpawnAtPosition(_podBay, SEntMan.GetComponent<TransformComponent>(_watcherUid).Coordinates);
+            _points.Add(bayUid);
+        });
+
+        async Task AssertStatus(KsRaidExfilStatus expected, string reason)
+        {
+            var revisionBefore = 0;
+            await Client.WaitPost(() =>
+            {
+                if (Client.System<KsRaidExfilHudSystem>().TryGetView(out var view))
+                    revisionBefore = view.Revision;
+            });
+            await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+            var number = RowOf(ServerEntries(_watcherUid), bayUid).Number;
+            await Client.WaitAssertion(() =>
+            {
+                Assert.That(Client.System<KsRaidExfilHudSystem>().TryGetView(out var view), Is.True);
+                Assert.That(view.Rows[number - 1].State, Is.EqualTo(expected), reason);
+                Assert.That(view.Revision, Is.GreaterThan(revisionBefore), "and the panel is told, which opens it");
+            });
+        }
+
+        // Found while standing on it, then left far behind.
+        await AssertStatus(KsRaidExfilStatus.Conditional, "without power it would turn them away");
+        await Server.WaitPost(() =>
+        {
+            Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[1]).Coordinates);
+            Server.System<PowerReceiverSystem>().SetNeedsPower(bayUid, false);
+        });
+        await AssertStatus(KsRaidExfilStatus.Ready, "with power it takes them");
+
+        await Server.WaitPost(() => Server.System<PowerReceiverSystem>().SetNeedsPower(bayUid, true));
+        await AssertStatus(KsRaidExfilStatus.Conditional, "power lost");
+
+        await Server.WaitPost(() =>
+            Server.System<KsExtractionPointSystem>().Retire((bayUid, SEntMan.GetComponent<KsExtractionPointComponent>(bayUid))));
+        await AssertStatus(KsRaidExfilStatus.Closed, "used up");
+    }
+
+    /// <summary>
+    ///     Points grouped as one exit have one row, found by finding any of them, named and placed by the main one, and
+    ///         usable while any of them is, whatever kind they are. A point of the same kind that is not grouped with
+    ///         them has its own.
+    /// </summary>
+    [Test]
+    public async Task GroupedPointsAreOneExit()
+    {
+        await SetUp();
+
+        var bays = new List<EntityUid>();
+        var mainUid = EntityUid.Invalid;
+        await Server.WaitPost(() =>
+        {
+            var raidMapComponent = SEntMan.GetComponent<KsRaidMapComponent>(_raidMapUid);
+            var gridUid = raidMapComponent.GridUid;
+            var gridComponent = SEntMan.GetComponent<MapGridComponent>(gridUid);
+            var room = raidMapComponent.Rooms.First(candidate => candidate.Tiles.Count >= 9);
+
+            EntityUid SpawnPoint(EntProtoId prototype, Vector2i tile)
+                => SEntMan.SpawnAtPosition(prototype, Server.System<SharedMapSystem>().GridTileToLocal(gridUid, gridComponent, tile));
+
+            // The main one comes last and stands furthest off, so neither order nor nearness picks it.
+            var tiles = room.Tiles.OrderBy(tile => (tile - room.Tiles[0]).LengthSquared).ToList();
+            Assert.That((tiles[^1] - tiles[0]).Length, Is.GreaterThan(DiscoveryRange), "precondition: out of reach from the first");
+            bays.Add(SpawnPoint(_podBay, tiles[0]));
+            bays.Add(SpawnPoint(_podBay, tiles[^2]));
+            mainUid = SpawnPoint(_mainPodBay, tiles[^1]);
+            bays.Add(mainUid);
+            Server.System<KsRaidExitGroupSystem>().Group(mainUid, bays);
+
+            SpawnPoint(_podBay, tiles[^3]);
+
+            Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(bays[0]).Coordinates);
+        });
+
+        async Task AssertRow(KsRaidExfilStatus expected, string reason)
+        {
+            await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+
+            var entries = ServerEntries(_watcherUid);
+            Assert.That(entries, Has.Count.EqualTo(_points.Count + 2), "a row for the three, and one for the other");
+            Assert.That(entries.Select(entry => entry.Number), Is.EqualTo(Enumerable.Range(1, entries.Count)), "numbered without a gap");
+
+            var found = entries.Where(entry => entry.Point == _podBay || entry.Point == _mainPodBay).ToList();
+            Assert.That(found, Has.Count.EqualTo(1), "the other is not found with them");
+            Assert.That(found[0].Point, Is.EqualTo(_mainPodBay), "named by the main one");
+            Assert.That(found[0].Position, Is.EqualTo(Server.System<SharedTransformSystem>().GetWorldPosition(mainUid)), "and where that is");
+            Assert.That(found[0].Status, Is.EqualTo(expected), reason);
+        }
+
+        async Task Spend(EntityUid bayUid)
+        {
+            await Server.WaitPost(() => Server.System<KsEscapePodBaySpendSystem>().SpendBay((bayUid, SEntMan.GetComponent<KsEscapePodBayComponent>(bayUid))));
+        }
+
+        await AssertRow(KsRaidExfilStatus.Conditional, "none has power");
+
+        await Server.WaitPost(() => Server.System<PowerReceiverSystem>().SetNeedsPower(bays[1], false));
+        await AssertRow(KsRaidExfilStatus.Ready, "one has");
+
+        await Spend(mainUid);
+        await AssertRow(KsRaidExfilStatus.Ready, "one that has gone doesn't close the exit");
+
+        await Spend(bays[1]);
+        await AssertRow(KsRaidExfilStatus.Conditional, "the one left has no power");
+        Assert.That(ServerEntries(_watcherUid).Single(entry => entry.Point == _mainPodBay).Condition, Is.EqualTo((LocId)"ks-extraction-condition-power"),
+            "it asks what the point left asks, not the main one that has gone");
+
+        await Spend(bays[0]);
+        await AssertRow(KsRaidExfilStatus.Closed, "all gone");
+
+        // Far from all of them, and the main one deleted.
+        await Server.WaitPost(() =>
+        {
+            Server.System<SharedTransformSystem>().SetCoordinates(_watcherUid, SEntMan.GetComponent<TransformComponent>(_points[0]).Coordinates);
+            SEntMan.DeleteEntity(mainUid);
+        });
+        await Pair.RunTicksSync(KsRaidTestHelpers.SecondsToTicks(Pair, 2f));
+        Assert.That(ServerEntries(_watcherUid).Count(entry => entry.Point == _podBay), Is.EqualTo(1), "still found, by the points it has left");
     }
 
     [Test]

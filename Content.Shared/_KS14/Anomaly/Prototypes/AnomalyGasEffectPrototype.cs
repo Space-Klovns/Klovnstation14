@@ -43,7 +43,7 @@ public sealed partial class AnomalyGasEffectPrototype : IPrototype
     public float PointMultiplier = 1f;
 
     /// <summary>
-    /// The multiplier applied to the time between pulses.
+    /// How many times as often the anomaly pulses: 2 halves the time between pulses, 0.5 doubles it.
     /// </summary>
     [DataField("pulseFrequencyMultiplier")]
     public float PulseFrequencyMultiplier = 1f;
@@ -56,7 +56,7 @@ public sealed partial class AnomalyGasEffectPrototype : IPrototype
     public float DecayBuffer = 1f;
 
     /// <summary>
-    /// Multiplier for the power/radius of the anomaly's pulse effects.
+    /// Multiplier for the power/radius of the anomaly's pulse effects. Going supercritical is not affected.
     /// </summary>
     [DataField("pulsePowerMultiplier")]
     public float PulsePowerMultiplier = 1f;

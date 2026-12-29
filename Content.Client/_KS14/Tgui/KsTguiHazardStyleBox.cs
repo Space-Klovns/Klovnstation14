@@ -56,7 +56,7 @@ public sealed class KsTguiHazardStyleBox : StyleBox
         // A box too small to have an inside (before layout) is all border.
         if (box.Width <= 2f * border || box.Height <= 2f * border)
         {
-            handle.DrawRect(box, BorderDark * handle.Modulate);
+            handle.DrawRect(box, BorderDark);
             return;
         }
 
@@ -67,7 +67,8 @@ public sealed class KsTguiHazardStyleBox : StyleBox
 
     private void DrawStripes(DrawingHandleScreen handle, UIBox2 inner, float uiScale)
     {
-        handle.DrawRect(inner, Yellow * handle.Modulate);
+        // DrawRect applies the handle's modulate itself; raw vertices don't get it.
+        handle.DrawRect(inner, Yellow);
 
         var count = StripeTriangles(inner, uiScale, Black * handle.Modulate, out var vertices);
         if (count > 0)

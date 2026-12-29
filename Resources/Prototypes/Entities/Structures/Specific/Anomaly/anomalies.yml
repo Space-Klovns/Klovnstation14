@@ -47,9 +47,9 @@
     sound:
       path: /Audio/Effects/teleport_arrival.ogg
   - type: SecretDataAnomaly
-  - type: AnomalyGasConsumer # KS14
     randomStartSecretMin: 0
     randomStartSecretMax: 2
+  - type: AnomalyGasConsumer # KS14
   - type: DamageOnInteract
     damage:
       types:

@@ -455,14 +455,10 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
     private void BeginEditing()
     {
         _editing = true;
-        _edit.Visible = true;
-        ShowValueInBox();
-        _openedText = _edit.Text;
+        // Before the box takes the focus: whatever had it may commit, and set this value, as it loses it.
         _openedValue = _value;
-        _edit.UpdateAlignment();
-        _edit.GrabKeyboardFocus();
-        _edit.CursorPosition = _edit.Text.Length;
-        _edit.SelectionStart = 0;
+        _openedText = FormatForBox();
+        _edit.OpenWith(_openedText);
         InvalidateArrange();
     }
 
@@ -472,9 +468,7 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
             return;
 
         _editing = false;
-        _edit.Visible = false;
-        if (_edit.HasKeyboardFocus())
-            _edit.ReleaseKeyboardFocus();
+        _edit.Close();
     }
 
     private float Clamp(float value)
@@ -484,8 +478,10 @@ public sealed class KsTguiNumberInput : KsTguiDragControl
 
     private void ShowValueInBox()
     {
-        _edit.Text = _value.ToString(_format, CultureInfo.CurrentCulture);
+        _edit.Text = FormatForBox();
     }
+
+    private string FormatForBox() => _value.ToString(_format, CultureInfo.CurrentCulture);
 
     private void RefreshContent()
     {

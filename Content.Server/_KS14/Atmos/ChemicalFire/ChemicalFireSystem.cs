@@ -18,6 +18,7 @@ public sealed partial class ChemicalFireSystem : SharedChemicalFireSystem
 {
     [Dependency] private AtmosphereSystem _atmosphereSystem = default!;
     [Dependency] private KsFoamBlanketSystem _foamBlanketSystem = default!;
+    [Dependency] private KsFoamSmotherSystem _foamSmotherSystem = default!;
     [Dependency] private KsTileFireSystem _tileFireSystem = default!;
     [Dependency] private PuddleSystem _puddleSystem = default!;
     [Dependency] private SharedSolutionContainerSystem _solutionContainerSystem = default!;
@@ -131,7 +132,7 @@ public sealed partial class ChemicalFireSystem : SharedChemicalFireSystem
 
         HeatTileAir(entity, ref args);
 
-        if (_foamBlanketSystem.ContestFire(entity, args.GridUid, args.Tile, args.Seconds))
+        if (_foamSmotherSystem.ContestFire(entity, args.GridUid, args.Tile, args.Seconds))
             return;
 
         _tileFireSystem.RaiseTileFire(args.GridUid, args.Tile, entity.Comp.Temperature, entity.Comp.ExposedVolume);

@@ -258,7 +258,7 @@ public sealed class KsTguiScrollTrackStyleBox : StyleBox
     protected override void DoDraw(DrawingHandleScreen handle, UIBox2 box, float uiScale)
     {
         if (_trackColor is { } track)
-            handle.DrawRect(Metrics.Column(box, _horizontal, uiScale), track * handle.Modulate);
+            handle.DrawRect(Metrics.Column(box, _horizontal, uiScale), track);
 
         DrawArrow(handle, box, end: false, uiScale);
         DrawArrow(handle, box, end: true, uiScale);
@@ -271,7 +271,6 @@ public sealed class KsTguiScrollTrackStyleBox : StyleBox
     private void DrawArrow(DrawingHandleScreen handle, UIBox2 bar, bool end, float uiScale)
     {
         var column = Metrics.Column(bar, _horizontal, uiScale);
-        var color = _arrowColor * handle.Modulate;
 
         var middle = _horizontal ? column.Center.Y : column.Center.X;
         var start = _horizontal ? column.Left : column.Top;
@@ -290,7 +289,7 @@ public sealed class KsTguiScrollTrackStyleBox : StyleBox
             var box = _horizontal
                 ? new UIBox2(along, middle - width / 2f, along + uiScale, middle + width / 2f)
                 : new UIBox2(middle - width / 2f, along, middle + width / 2f, along + uiScale);
-            handle.DrawRect(box, color);
+            handle.DrawRect(box, _arrowColor);
         }
     }
 }

@@ -11,7 +11,7 @@ namespace Content.Server._KS14.Atmos.FoamBlanket;
 ///         client to draw.
 /// </remarks>
 [RegisterComponent, AutoGenerateComponentPause]
-[Access(typeof(KsFoamBlanketSystem))]
+[Access(typeof(KsFoamSmotherSystem))]
 public sealed partial class KsFoamContestComponent : Component
 {
     /// <summary>

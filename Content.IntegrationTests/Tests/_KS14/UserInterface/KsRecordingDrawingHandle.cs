@@ -20,15 +20,31 @@ public sealed class KsRecordingDrawingHandle(Matrix3x2 transform) : DrawingHandl
 
     public readonly List<(UIBox2 Rect, Matrix3x2 Transform, Color Modulate)> Drawn = new();
 
+    /// <summary>
+    ///     Every colour as the engine would put it on screen: a rectangle's gets the modulate, a raw vertex's doesn't.
+    /// </summary>
+    public readonly List<Color> Colors = new();
+
     public override void SetTransform(in Matrix3x2 matrix) => _transform = matrix;
     public override Matrix3x2 GetTransform() => _transform;
     public override void UseShader(ShaderInstance shader) => _shader = shader;
     public override ShaderInstance GetShader() => _shader;
-    public override void DrawRect(UIBox2 rect, Color color, bool filled = true) => Drawn.Add((rect, _transform, Modulate));
+    public override void DrawRect(UIBox2 rect, Color color, bool filled = true) => AddRectangle(rect, color);
     public override void DrawTextureRectRegion(Texture texture, UIBox2 rect, UIBox2? subRegion = null, Color? modulate = null) =>
-        Drawn.Add((rect, _transform, Modulate));
+        AddRectangle(rect, modulate ?? Color.White);
 
-    public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture, ReadOnlySpan<DrawVertexUV2DColor> vertices) { }
+    private void AddRectangle(UIBox2 rect, Color color)
+    {
+        Drawn.Add((rect, _transform, Modulate));
+        Colors.Add(color * Modulate);
+    }
+
+    public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture, ReadOnlySpan<DrawVertexUV2DColor> vertices)
+    {
+        foreach (var vertex in vertices)
+            Colors.Add(vertex.Color);
+    }
+
     public override void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, Texture texture, ReadOnlySpan<ushort> indices, ReadOnlySpan<DrawVertexUV2DColor> vertices) { }
     public override void DrawCircle(Vector2 position, float radius, Color color, bool filled = true) { }
     public override void DrawLine(Vector2 from, Vector2 to, Color color) { }

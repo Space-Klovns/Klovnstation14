@@ -1,55 +1,29 @@
-using Content.Shared._KS14.Atmos.ChemicalFire;
-using Content.Shared._KS14.Atmos.Flammable;
-using Content.Shared.Atmos;
-using Content.Shared.Atmos.Components;
 using Content.Shared.FixedPoint;
-using Content.Shared.StepTrigger.Systems;
 using Content.Shared.Temperature.HeatContainer;
-using Robust.Shared.Audio.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Network;
-using Robust.Shared.Physics;
-using Robust.Shared.Physics.Events;
-using Robust.Shared.Physics.Systems;
-using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._KS14.Atmos.FoamBlanket;
 
 /// <summary>
-///     Lays foam blankets, smothers what burns under them, keeps the per-grid foam blanket cache, and keeps
-///         chemfires from starting under a blanket. Shared, since chemfires spawn through prediction and the client
-///         has to give the same answer, and so that a blanket can be laid and stepped on in prediction.
+///     Lays foam blankets, keeps count of their foam, and keeps the per-grid foam blanket cache. Shared, so that a blanket
+///         can be laid in prediction. What they do to fire is <see cref="KsSharedFoamSmotherSystem"/>'s, and to what lies
+///         in them <see cref="KsInFoamSystem"/>'s.
 /// </summary>
-/// <remarks>
-///     What only the server can see (atmos hotspots, the flammable component's fire state) is behind
-///         <see cref="SmotherTileAtmos"/> and <see cref="IsBurning"/>.
-/// </remarks>
 public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
 {
     [Dependency] private IGameTiming _gameTiming = default!;
     [Dependency] private INetManager _netManager = default!;
-    [Dependency] private ISharedPlayerManager _playerManager = default!;
-    [Dependency] private EntityLookupSystem _entityLookupSystem = default!;
-    [Dependency] private SharedAudioSystem _audioSystem = default!;
-    [Dependency] private SharedChemicalFireSystem _chemicalFireSystem = default!;
+    [Dependency] private KsSharedFoamSmotherSystem _foamSmotherSystem = default!;
+    [Dependency] private KsInFoamSystem _inFoamSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
-    [Dependency] private SharedPhysicsSystem _physicsSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
 
-    [Dependency] private EntityQuery<FixturesComponent> _fixturesQuery = default!;
-    [Dependency] private EntityQuery<FlammableComponent> _flammableQuery = default!;
-    [Dependency] private EntityQuery<KsFoamBlanketComponent> _blanketQuery = default!;
     [Dependency] private EntityQuery<KsFoamBlanketGridComponent> _blanketGridQuery = default!;
-    [Dependency] private EntityQuery<KsInFoamComponent> _inFoamQuery = default!;
     [Dependency] private EntityQuery<MapGridComponent> _mapGridQuery = default!;
-
-    private readonly HashSet<Entity<FlammableComponent>> _flammableEntities = [];
-    private readonly List<Entity<ChemicalFireComponent>> _smotheredFires = [];
-    private readonly List<Entity<ChemicalFireComponent>> _resistingFires = [];
-    private readonly List<EntityUid> _releasedOccupants = [];
 
     /// <summary>
     ///     The blanket on a tile, if there is one.
@@ -129,44 +103,11 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Whether something is on fire in a way a blanket can put out. The client only knows what the appearance
-    ///         data tells it, the server reads the flammable component.
-    /// </summary>
-    protected abstract bool IsBurning(Entity<FlammableComponent> flammable);
-
-    /// <summary>
-    ///     Puts out the atmos fire on a blanket's tile. Atmos is server-only, so nothing happens by default.
-    /// </summary>
-    /// <returns>Whether there was a fire to put out.</returns>
-    protected virtual bool SmotherTileAtmos(Entity<KsFoamBlanketComponent> blanket, EntityUid gridUid, Vector2i tile) => false;
-
-    /// <summary>
-    ///     Whether the blanket keeps what is in it from catching fire. Only the server, which has the air, ever says no.
-    /// </summary>
-    protected virtual bool ProtectsOccupants(Entity<KsFoamBlanketComponent> blanket) => true;
-
-    /// <summary>
-    ///     Foam has landed on a chemfire it does not put out at once: one that fights it
-    ///         (<see cref="ChemicalFireComponent.FoamSmotherResistance"/>), or one it cannot smother at all
-    ///         (<see cref="ChemicalFireComponent.FoamSmotherable"/>). The server runs the fight and tells whoever can see.
-    /// </summary>
-    protected virtual void OnFoamReachedResistingFire(Entity<ChemicalFireComponent> fire)
-    {
-    }
-
-    /// <summary>
     ///     Spawns a blanket the client lays ahead of the server and keeps until the server's arrives. Only the client
     ///         has such a thing; anywhere else it is the ordinary predicted spawn.
     /// </summary>
     protected virtual EntityUid SpawnPlaceholderBlanket(EntProtoId prototypeId, EntityCoordinates coordinates)
         => PredictedSpawnAttachedTo(prototypeId, coordinates);
-
-    /// <summary>
-    ///     Whether a blanket is a transient client placeholder that should stay on the cache until the server blanket
-    ///         actually replaces it.
-    /// </summary>
-    protected virtual bool IsPlaceholderBlanket(EntityUid blanketUid)
-        => false;
 
     /// <summary>
     ///     A shot laying placeholders has crossed a tile that already has a blanket. If it is the client's own
@@ -208,15 +149,7 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
 
         if (TryGetBlanket(gridUid, tile, out var blanket))
         {
-            used = (float)FixedPoint2.New(MathF.Min(MathF.Min(availableFoam, blanket.Comp.FoamPerTile), blanket.Comp.MaxFoam - blanket.Comp.Foam));
-            if (used > 0f)
-            {
-                var laidHeat = new HeatContainer(used * blanket.Comp.SpecificHeat, temperature ?? blanket.Comp.DefaultTemperature);
-                HeatContainerHelpers.MergeInto(ref blanket.Comp.Heat, ref laidHeat);
-                blanket.Comp.Foam += used;
-                Dirty(blanket);
-                OnBlanketUpdated(blanket);
-            }
+            used = TopUp(blanket, availableFoam, temperature);
 
             // Even when it is full and takes nothing: the server's vapor for this shot still lays foam here.
             if (placeholder)
@@ -224,283 +157,80 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
         }
         else
         {
-            if (!ProtoMan.Index(prototypeId).TryComp<KsFoamBlanketComponent>(out var prototypeComponent, Factory))
-            {
-                Log.Error($"Foam blanket prototype {prototypeId} has no {nameof(KsFoamBlanketComponent)}.");
-                return 0f;
-            }
-
-            used = (float)FixedPoint2.New(MathF.Min(MathF.Min(availableFoam, prototypeComponent.FoamPerTile), prototypeComponent.MaxFoam));
-            if (used < prototypeComponent.MinimumFoam)
+            if (LayBlanket(prototypeId, (gridUid, mapGridComponent), tile, availableFoam, placeholder, temperature) is not { } laidBlanket)
                 return 0f;
 
-            // The engine's predicted spawn: the server's blanket replaces the client's, and outlives it by a long way.
-            var blanketUid = placeholder
-                ? SpawnPlaceholderBlanket(prototypeId, coordinates)
-                : PredictedSpawnAttachedTo(prototypeId, coordinates);
-            if (!TryComp<KsFoamBlanketComponent>(blanketUid, out var blanketComponent))
-            {
-                Log.Error($"Foam blanket prototype {prototypeId} spawned an entity with no {nameof(KsFoamBlanketComponent)}.");
-                PredictedDel(blanketUid);
-                return 0f;
-            }
-
-            // Foam prototypes are anchored, so initialisation has usually already snapped the entity onto its tile;
-            //     anchoring it a second time would double-register it in the snap grid cell.
-            var transformComponent = EntityManager.TransformQuery.GetComponent(blanketUid);
-            if (!transformComponent.Anchored)
-                _transformSystem.AnchorEntity((blanketUid, transformComponent), (gridUid, mapGridComponent), tile);
-
-            blanketComponent.Foam = used;
-            blanketComponent.Heat = new HeatContainer(used * blanketComponent.SpecificHeat, temperature ?? blanketComponent.DefaultTemperature);
-            blanketComponent.NextUpdate = _gameTiming.CurTime + blanketComponent.UpdateInterval;
-            Dirty(blanketUid, blanketComponent);
-            blanket = (blanketUid, blanketComponent);
+            blanket = laidBlanket;
+            used = blanket.Comp.Foam;
         }
 
         // Smothers on a top-up as well: spraying a blanket again is how you put out what rolled back onto it.
-        Smother(blanket, gridUid, tile, coordinates, playSound);
+        _foamSmotherSystem.Smother(blanket, gridUid, tile, coordinates, playSound);
         return used;
     }
 
     /// <summary>
-    ///     Puts out the tile's fire and everything burning on it, with a sizzle if there was anything to put out.
-    ///         Chemfires that fight the foam are not put out here, but start losing to it (see
-    ///         <see cref="OnFoamReachedResistingFire"/>).
+    ///     Adds foam to a blanket already on its tile, as much as one pass may and it has room for.
     /// </summary>
-    private void Smother(Entity<KsFoamBlanketComponent> blanket, EntityUid gridUid, Vector2i tile, EntityCoordinates coordinates, bool playSound)
+    /// <returns>The units of foam used.</returns>
+    private float TopUp(Entity<KsFoamBlanketComponent> blanket, float availableFoam, float? temperature)
     {
-        var smothered = SmotherTileAtmos(blanket, gridUid, tile);
+        var used = (float)FixedPoint2.New(MathF.Min(MathF.Min(availableFoam, blanket.Comp.FoamPerTile), blanket.Comp.MaxFoam - blanket.Comp.Foam));
+        if (used <= 0f)
+            return used;
 
-        if (_chemicalFireSystem.GetTileChemicalFires((gridUid, null), tile) is { } tileFires)
+        var laidHeat = new HeatContainer(used * blanket.Comp.SpecificHeat, temperature ?? blanket.Comp.DefaultTemperature);
+        HeatContainerHelpers.MergeInto(ref blanket.Comp.Heat, ref laidHeat);
+        blanket.Comp.Foam += used;
+        Dirty(blanket);
+        OnBlanketUpdated(blanket);
+        return used;
+    }
+
+    /// <summary>
+    ///     Lays a new blanket on a tile that has none, or returns null if there is too little foam for one.
+    /// </summary>
+    private Entity<KsFoamBlanketComponent>? LayBlanket(EntProtoId prototypeId,
+        Entity<MapGridComponent> grid,
+        Vector2i tile,
+        float availableFoam,
+        bool placeholder,
+        float? temperature)
+    {
+        if (!ProtoMan.Index(prototypeId).TryComp<KsFoamBlanketComponent>(out var prototypeComponent, Factory))
         {
-            // Collected first: putting a fire out changes the tile's fire data.
-            _smotheredFires.Clear();
-            _resistingFires.Clear();
-            foreach (var fire in tileFires.Fires.Values)
-            {
-                if (fire.Comp.FoamSmotherable && fire.Comp.FoamSmotherResistance <= 0f)
-                    _smotheredFires.Add(fire);
-                else
-                    _resistingFires.Add(fire);
-            }
-
-            foreach (var fire in _smotheredFires)
-            {
-                _chemicalFireSystem.ExtinguishChemicalFire(fire);
-                smothered = true;
-            }
-
-            foreach (var fire in _resistingFires)
-            {
-                OnFoamReachedResistingFire(fire);
-                // It hisses against the foam; one that ignores the foam entirely does not, and only roars on.
-                smothered |= fire.Comp.FoamSmotherable;
-            }
-
-            _smotheredFires.Clear();
-            _resistingFires.Clear();
+            Log.Error($"Foam blanket prototype {prototypeId} has no {nameof(KsFoamBlanketComponent)}.");
+            return null;
         }
 
-        _flammableEntities.Clear();
-        _entityLookupSystem.GetLocalEntitiesIntersecting(gridUid, tile, _flammableEntities, flags: LookupFlags.Uncontained);
+        var used = (float)FixedPoint2.New(MathF.Min(MathF.Min(availableFoam, prototypeComponent.FoamPerTile), prototypeComponent.MaxFoam));
+        if (used < prototypeComponent.MinimumFoam)
+            return null;
 
-        foreach (var flammable in _flammableEntities)
-            smothered |= TryExtinguish(flammable);
+        var coordinates = _mapSystem.GridTileToLocal(grid.Owner, grid.Comp, tile);
 
-        _flammableEntities.Clear();
-
-        // No predicted user: Deploy is called by the server, or by a client that has chosen to stay quiet.
-        if (smothered && playSound)
-            _audioSystem.PlayPredicted(blanket.Comp.SmotherSound, coordinates, user: null);
-    }
-
-    private bool TryExtinguish(Entity<FlammableComponent> flammable)
-    {
-        if (!IsBurning(flammable))
-            return false;
-
-        // Smothering puts the fire out and zeroes the fire stacks, so there is nothing left to adjust them by.
-        var extinguishEvent = new ExtinguishEvent { FireStacksAdjustment = 0f, KsSmother = true };
-        RaiseLocalEvent(flammable.Owner, ref extinguishEvent);
-        return true;
-    }
-
-    [SubscribeLocalEvent]
-    private void OnStepTriggerAttempt(Entity<KsFoamBlanketComponent> entity, ref StepTriggerAttemptEvent args)
-    {
-        args.Continue = IsActive(entity);
-    }
-
-    /// <summary>
-    ///     Puts out whatever walks onto the blanket on fire.
-    /// </summary>
-    /// <remarks>
-    ///     Step triggers can be raised again when prediction re-runs; the client's audio system only plays a
-    ///         predicted sound on the first time predicted (<c>IsFirstTimePredicted</c>), so the sound is not repeated.
-    ///     Step triggers also run on the client outside prediction, for every tripper it can see, and
-    ///         <c>IsFirstTimePredicted</c> is true there. The server plays the sound to everyone but the tripper, so a
-    ///         client only plays it for its own player, or anyone watching would hear it twice.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnStepTriggered(Entity<KsFoamBlanketComponent> entity, ref StepTriggeredOffEvent args)
-    {
-        if (!IsActive(entity) ||
-            !_flammableQuery.TryComp(args.Tripper, out var flammableComponent) ||
-            !TryExtinguish((args.Tripper, flammableComponent)))
-            return;
-
-        if (_netManager.IsClient && _playerManager.LocalEntity != args.Tripper)
-            return;
-
-        _audioSystem.PlayPredicted(entity.Comp.SmotherSound, args.Tripper, args.Tripper);
-    }
-
-    /// <summary>
-    ///     A chemfire foam can smother cannot start, or be refreshed, under a blanket. One the foam cannot smother at
-    ///         all (an electrical fire) burns under it regardless.
-    /// </summary>
-    /// <remarks>
-    ///     A fire that fights the foam (<see cref="ChemicalFireComponent.FoamSmotherResistance"/>) and is already
-    ///         burning on the tile is still refreshed, so that it burns on while the fight lasts, rather than being put
-    ///         out by its own fuel no longer topping it up. Once the foam has won, nothing relights it while the foam
-    ///         holds.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnChemicalFireCanSustain(Entity<ChemicalFireComponent> entity, ref ChemicalFireCanSustainEvent args)
-    {
-        if (!entity.Comp.FoamSmotherable || !TryGetBlanket(args.GridUid, args.Tile, out _))
-            return;
-
-        if (entity.Comp.FoamSmotherResistance > 0f &&
-            _chemicalFireSystem.TryGetChemicalFire((args.GridUid, null), args.Tile, _chemicalFireSystem.GetConnectionKey(entity), out _))
-            return;
-
-        args.Deny();
-    }
-
-    /// <summary>
-    ///     Something flammable that touches an active blanket is in foam until it touches none.
-    /// </summary>
-    /// <remarks>
-    ///     Any of its fixtures counts, not only hard ones as for the step trigger: a flammable entity's own
-    ///         <c>flammable</c> fixture is non-hard, and is what an item lying in the foam touches it with.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnStartCollide(Entity<KsFoamBlanketComponent> entity, ref StartCollideEvent args)
-    {
-        var otherUid = args.OtherEntity;
-        if (!IsActive(entity) || !_flammableQuery.HasComp(otherUid) || TerminatingOrDeleted(otherUid))
-            return;
-
-        EnsureComp<KsInFoamComponent>(otherUid).Blankets.Add(entity.Owner);
-    }
-
-    /// <summary>
-    ///     Leaving a blanket, which for something touching it with several fixtures is when the last of them stops.
-    /// </summary>
-    /// <remarks>
-    ///     Also raised when the contact is destroyed with the blanket still touching, as it is when either entity
-    ///         is deleted or stops colliding (<c>SharedPhysicsSystem.DestroyContact</c>). Removing the component
-    ///         here touches no contacts, so it is safe even inside the client's state reset.
-    /// </remarks>
-    [SubscribeLocalEvent]
-    private void OnEndCollide(Entity<KsFoamBlanketComponent> entity, ref EndCollideEvent args)
-    {
-        var otherUid = args.OtherEntity;
-        if (!_inFoamQuery.TryComp(otherUid, out var inFoamComponent) ||
-            !inFoamComponent.Blankets.Contains(entity.Owner) ||
-            IsTouching(otherUid, entity.Owner))
-            return;
-
-        LeaveBlanket((otherUid, inFoamComponent), entity.Owner);
-    }
-
-    /// <summary>
-    ///     Whether any of the entity's contacts, other than ones being destroyed, is touching the blanket.
-    /// </summary>
-    private bool IsTouching(EntityUid uid, EntityUid blanketUid)
-    {
-        var contacts = _physicsSystem.GetContacts(uid);
-        while (contacts.MoveNext(out var contact))
+        // The engine's predicted spawn: the server's blanket replaces the client's, and outlives it by a long way.
+        var blanketUid = placeholder
+            ? SpawnPlaceholderBlanket(prototypeId, coordinates)
+            : PredictedSpawnAttachedTo(prototypeId, coordinates);
+        if (!TryComp<KsFoamBlanketComponent>(blanketUid, out var blanketComponent))
         {
-            if (contact.IsTouching && (contact.EntityA == blanketUid || contact.EntityB == blanketUid))
-                return true;
+            Log.Error($"Foam blanket prototype {prototypeId} spawned an entity with no {nameof(KsFoamBlanketComponent)}.");
+            PredictedDel(blanketUid);
+            return null;
         }
 
-        return false;
-    }
+        // Foam prototypes are anchored, so initialisation has usually already snapped the entity onto its tile;
+        //     anchoring it a second time would double-register it in the snap grid cell.
+        var transformComponent = EntityManager.TransformQuery.GetComponent(blanketUid);
+        if (!transformComponent.Anchored)
+            _transformSystem.AnchorEntity((blanketUid, transformComponent), grid, tile);
 
-    private void LeaveBlanket(Entity<KsInFoamComponent> entity, EntityUid blanketUid)
-    {
-        if (!entity.Comp.Blankets.Remove(blanketUid) || entity.Comp.Blankets.Count > 0)
-            return;
-
-        RemComp(entity.Owner, entity.Comp);
-    }
-
-    /// <summary>
-    ///     Takes a blanket that has stopped acting out of everything in foam because of it, whether or not they still
-    ///         touch it.
-    /// </summary>
-    private void ReleaseOccupants(EntityUid blanketUid)
-    {
-        // Without fixtures nothing ever touched it, and the physics system cannot list the contacts of what has none.
-        if (!_fixturesQuery.HasComp(blanketUid))
-            return;
-
-        // Including contacts being destroyed: this can run while the blanket is being deleted, part way through.
-        _releasedOccupants.Clear();
-        var contacts = _physicsSystem.GetContacts(blanketUid, includeDeleting: true);
-        while (contacts.MoveNext(out var contact))
-            _releasedOccupants.Add(contact.EntityA == blanketUid ? contact.EntityB : contact.EntityA);
-
-        // Collected first: removing a component while walking the contacts is not something to rely on.
-        foreach (var occupantUid in _releasedOccupants)
-        {
-            if (_inFoamQuery.TryComp(occupantUid, out var inFoamComponent))
-                LeaveBlanket((occupantUid, inFoamComponent), blanketUid);
-        }
-
-        _releasedOccupants.Clear();
-    }
-
-    /// <summary>
-    ///     Nothing that can be put out catches fire, or keeps burning, while it is in foam, unless the air over the foam
-    ///         is too hot for it (<see cref="ProtectsOccupants"/>), or a chemfire still burns on its tile
-    ///         (<see cref="HasChemicalFire"/>).
-    /// </summary>
-    [SubscribeLocalEvent]
-    private void OnInFoamBurnAttempt(Entity<KsInFoamComponent> entity, ref KsBurnAttemptEvent args)
-    {
-        if (args.Cancelled ||
-            !_flammableQuery.TryComp(entity, out var flammableComponent) ||
-            !flammableComponent.CanExtinguish)
-            return;
-
-        // Checked rather than trusted: a blanket that went without its occupants hearing of it must not keep them out.
-        foreach (var blanketUid in entity.Comp.Blankets)
-        {
-            if (!_blanketQuery.TryComp(blanketUid, out var blanketComponent) ||
-                !IsActive((blanketUid, blanketComponent)) ||
-                !ProtectsOccupants((blanketUid, blanketComponent)) ||
-                HasChemicalFire((blanketUid, blanketComponent)))
-                continue;
-
-            args.Cancel();
-            return;
-        }
-    }
-
-    /// <summary>
-    ///     Whether any chemfire burns on the blanket's tile, of any kind. Foam can't keep what stands in a fire from
-    ///         burning: until every chemfire there is out, whether the foam is smothering it, fighting it or can't touch it,
-    ///         the blanket protects nothing.
-    /// </summary>
-    private bool HasChemicalFire(Entity<KsFoamBlanketComponent> blanket)
-    {
-        return blanket.Comp.LocalGridUid is { } gridUid &&
-            _chemicalFireSystem.GetTileChemicalFires((gridUid, null), blanket.Comp.LocalTile) is { Fires.Count: > 0 };
+        blanketComponent.Foam = used;
+        blanketComponent.Heat = new HeatContainer(used * blanketComponent.SpecificHeat, temperature ?? blanketComponent.DefaultTemperature);
+        blanketComponent.NextUpdate = _gameTiming.CurTime + blanketComponent.UpdateInterval;
+        Dirty(blanketUid, blanketComponent);
+        return (blanketUid, blanketComponent);
     }
 
     /// <summary>
@@ -607,7 +337,7 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
     /// </remarks>
     protected virtual void OnBlanketSuperseded(EntityUid previousUid)
     {
-        ReleaseOccupants(previousUid);
+        _inFoamSystem.ReleaseOccupants(previousUid);
     }
 
     /// <summary>
@@ -623,7 +353,7 @@ public abstract partial class KsSharedFoamBlanketSystem : EntitySystem
             return;
 
         entity.Comp.LocalGridUid = null;
-        ReleaseOccupants(entity.Owner);
+        _inFoamSystem.ReleaseOccupants(entity.Owner);
 
         // Only drop the entry if it is still ours: a new blanket may have been laid on the tile since.
         if (_blanketGridQuery.TryComp(gridUid, out var gridComponent) &&

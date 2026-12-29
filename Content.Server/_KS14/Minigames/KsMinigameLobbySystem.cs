@@ -34,16 +34,15 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     [Dependency] private GameTicker _gameTicker = default!;
     [Dependency] private KsMinigameOptionsSystem _options = default!;
     [Dependency] private KsMinigameModifierSystem _modifiers = default!;
+    [Dependency] private KsMinigameCountdownSystem _countdown = default!;
+    [Dependency] private KsMinigameCreateCooldownSystem _createCooldowns = default!;
     [Dependency] private SharedPopupSystem _popupSystem = default!;
 
     private int _nextId = 1;
     private readonly Dictionary<ProtoId<KsMinigamePrototype>, int> _matchesStarted = new();
 
-    /// <summary>When each player may next create a lobby of each type, for the cooldowns still running.</summary>
-    private readonly Dictionary<(NetUserId User, ProtoId<KsMinigamePrototype> Type), TimeSpan> _createAllowedAt = new();
-
-    /// <summary>How many creation cooldowns the system is still keeping, running or not yet swept.</summary>
-    public int CreateCooldownCount => _createAllowedAt.Count;
+    /// <inheritdoc cref="KsMinigameCreateCooldownSystem.KeptCount"/>
+    public int CreateCooldownCount => _createCooldowns.KeptCount;
 
     #region Queries
 
@@ -131,15 +130,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
     public KsMinigameCreateBlock? GetCreateBlock(NetUserId user, KsMinigamePrototype prototype)
     {
         var full = prototype.MaxLobbies > 0 && GetLobbies().Count(lobby => lobby.Comp.Minigame == prototype.ID) >= prototype.MaxLobbies;
-        TimeSpan? availableAt = null;
-        if (_createAllowedAt.TryGetValue((user, prototype.ID), out var allowedAt))
-        {
-            if (allowedAt > _gameTiming.CurTime)
-                availableAt = allowedAt;
-            else
-                _createAllowedAt.Remove((user, prototype.ID));
-        }
-
+        var availableAt = _createCooldowns.GetEnd(user, prototype.ID);
         return full || availableAt != null ? new KsMinigameCreateBlock(full, availableAt) : null;
     }
 
@@ -159,19 +150,8 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         return KsMinigameRefusals.TypeFull(prototype.MaxLobbies);
     }
 
-    /// <summary>Why this lobby cannot start now (player count, then the type's own reasons), or null.</summary>
-    public KsPopupMessage? CanStart(Entity<KsMinigameLobbyComponent> lobby)
-    {
-        var (min, max) = _options.GetLimits(lobby);
-        if (lobby.Comp.Members.Count < min)
-            return KsMinigameRefusals.TooFewPlayers(min);
-        if (lobby.Comp.Members.Count > max)
-            return KsMinigameRefusals.TooManyPlayers(max);
-
-        var ev = new KsMinigameCanStartEvent(false, null);
-        RaiseLocalEvent(lobby, ref ev);
-        return ev.Cancelled ? ev.Reason ?? KsMinigameRefusals.NotGathering : null;
-    }
+    /// <inheritdoc cref="KsMinigameCountdownSystem.CanStart"/>
+    public KsPopupMessage? CanStart(Entity<KsMinigameLobbyComponent> lobby) => _countdown.CanStart(lobby);
 
     #endregion
 
@@ -184,9 +164,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
             return refusal;
 
         var prototype = ProtoMan.Index(type);
-        if (prototype.CreateCooldown > TimeSpan.Zero)
-            _createAllowedAt[(session.UserId, type)] = _gameTiming.CurTime + prototype.CreateCooldown;
-
+        _createCooldowns.Start(session.UserId, prototype);
         lobby = SpawnLobby(session, prototype);
         return null;
     }
@@ -225,7 +203,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
 
         lobby.Comp.Members.Add(session.UserId);
         lobby.Comp.Choices[session.UserId] = new Dictionary<string, string>();
-        UpdateCountdown(lobby);
+        _countdown.Refresh(lobby);
         Changed();
         return null;
     }
@@ -292,7 +270,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (!(ready ? lobby.Comp.Ready.Add(session.UserId) : lobby.Comp.Ready.Remove(session.UserId)))
             return null;
 
-        UpdateCountdown(lobby);
+        _countdown.Refresh(lobby);
         Changed();
         return null;
     }
@@ -310,12 +288,8 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
 
     private void ForceCountdown(Entity<KsMinigameLobbyComponent> lobby)
     {
-        if (lobby.Comp.StartForced)
-            return;
-
-        lobby.Comp.StartForced = true;
-        Hurry(lobby, ProtoMan.Index(lobby.Comp.Minigame));
-        Changed();
+        if (_countdown.Force(lobby))
+            Changed();
     }
 
     public KsPopupMessage? SetSetting(ICommonSession session, string optionId, string? value)
@@ -325,7 +299,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
         if (_options.SetSetting(lobby, optionId, value) is { } optionRefusal)
             return optionRefusal;
 
-        UpdateCountdown(lobby);
+        _countdown.Refresh(lobby);
         Changed();
         return null;
     }
@@ -406,7 +380,7 @@ public sealed partial class KsMinigameLobbySystem : EntitySystem
             Close(lobby, KsMinigameCloseReason.Empty);
         else
         {
-            UpdateCountdown(lobby);
+            _countdown.Refresh(lobby);
             Changed();
         }
     }
