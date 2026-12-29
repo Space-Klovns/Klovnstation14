@@ -26,6 +26,27 @@
         targetKey: KsFloodGuardPosition
         rangeKey: MovementRangeClose
 
+# Leave a crowd for somewhere the hive picked. Reaching it, or giving up, is for the hive to see: it takes the key away.
+- type: htnCompound
+  id: KsFloodForage
+  branches:
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MoveToOperator
+        targetKey: KsFloodForagePosition
+        removeKeyOnFinish: false
+      recheckPreconditions: true
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodForagePosition
+  # There is no way there.
+  - tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:KsFloodAbandonForagingOperator
+      preconditions:
+      - !type:KeyExistsPrecondition
+        key: KsFloodForagePosition
+
 # Both branches start the cooldown, so it is one roll per cooldown rather than one per plan.
 - type: htnCompound
   id: KsFloodIdleWindow

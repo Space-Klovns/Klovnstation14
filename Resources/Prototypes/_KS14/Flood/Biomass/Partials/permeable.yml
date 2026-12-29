@@ -1,0 +1,10 @@
+# Airtight, but carpet creeps under them.
+- type: !PartialOnly entity
+  id: HoloFan
+  components:
+  - type: KsFloodPermeable
+
+- type: !PartialOnly entity
+  id: PlasticFlapsBase
+  components:
+  - type: KsFloodPermeable

@@ -10,7 +10,12 @@ Player-facing rules are in the guidebook (`Resources/ServerInfo/_KS14/Guidebook/
 2. **The spawn.** The rule picks a place on the station's largest grid that crew can reach but are not watching, and puts a ghost role there. It keeps trying while the event lasts, and on its last attempt takes the best open floor even if crew are near or watching, so the event is never lost.
 3. **The scout.** Whoever wins the raffle is a drifting presence that moves through walls, looks for a nest and takes root as the overseer. If time runs out, or the scout is left without a player, it is placed for them, on any open floor if a few tries find no fair place.
 4. **Spread.** Infectors convert bodies, constructors build, growths release carriers. Conversions and carpet raise the hive's stage, which unlocks evolutions and triggers station alerts.
-5. **End.** The hive's objective counts converted hosts, and the outcome is reported at round end.
+5. **End.** `KsFloodOutcomeSystem` looks at the balance every `checkInterval`:
+   - **Evacuation.** Once living forms aboard, sacs and pods aside, outnumber the living crew aboard, the shuttle is called. This happens once a round, and the crew can recall it.
+   - **Takeover.** Once no crew is alive anywhere, the round ends as a Flood victory. It has to stay that way for `takeoverDelay`. Crew means living humanoids that are some player's, those in critical condition and those whose player lost connection too, but not those in cryosleep.
+   - **All clear.** Once nothing is left that the Flood could grow back from, the stations that had been warned are told so and the round goes on. If the Flood returns, another all-clear can follow, but the shuttle is not called a second time, and only a game rule's new outbreak can take over.
+
+   Evacuation needs the outbreak to have seen `minimumCrew` alive at once. A takeover needs it to have seen any crew at all, and, while `takeoverNeedsRule` is on, only counts for an outbreak that a game rule such as `KsFloodOutbreak` started: forms an admin spawned don't end the round. The round-end text says whether the Flood took over, was contained or was still spreading, and how many hosts it converted.
 
 ## Names
 
@@ -41,6 +46,7 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 - Converting spends the infector. A player infector moves into the new body if it has no mind. A swarm (merged infectors) spends one member instead.
 - An infector can instead revive a fallen combat form, once per body. This adds no conversion to the objective.
 - Infectors travel between unwelded vents on one pipe network, but not while latched.
+- Every form sees in the dark by itself: an amber tint that fades in and out as a player enters or leaves the body (`PhosphorNightVision` with `animation: Fade`), not the visor wipe and green of worn goggles.
 
 ### Hive, overseer and leadership
 
@@ -55,14 +61,20 @@ Players read diegetic names; code, prototype ids and admin spawn-menu suffixes u
 "Biomass" is all Flood tissue: carpet, walls, membranes, doors, growths and spore traps.
 
 - Carpet spreads by itself from the tiles that forms and growths lay. The Flood heal on it.
-- Constructors grow carpet, barriers, doors and spore traps within a short reach. From a later infestation stage (`minimumStage` on the build action) they can also grow a reinforced wall. Idle AI constructors also turn ordinary station walls into flesh walls and ordinary windows into see-through flesh windows. From the stage that lets them grow a reinforced wall, they also turn reinforced station walls into reinforced flesh walls, at half the pace (`duration` on that entry). What they convert, into what, how long it takes and which build action sets the stage is the `conversions` list on `KsFloodWallConverter`. They pass over walls on another grid, and leave one they cannot reach or work on alone for a while (`ignoreDuration` on `KsFloodWallConverter`), which starts again each time they give up on another, so that many such walls cannot keep them from the rest.
+- Carpet grows under open firelocks, holofans and plastic flaps (`KsFloodPermeable`), and on tiles with a thin window, windoor or edge firelock, but never across the closed side of one. Closed firelocks, whole-tile doors and lattice stop it. Barriers and doors of the Flood's own still need a tile free of all of these.
+- Carpet slowly turns the airlocks beside it into flesh doors (`doorDigestion` on `KsFloodHive`). Examining the door shows it, and clearing the carpet beside it undoes the progress. Without a living form it stops.
+- Turning walls, windows and airlocks into biomass, by carpet and by constructors, speeds up with the carpet alive now, up to `maxConversionSpeed`, and slows again as it is burned.
+- External, shuttle and high-security airlocks and windoors are never converted (`KsFloodUnconvertible`).
+- Constructors grow carpet, barriers, doors and spore traps within a short reach. From a later infestation stage (`minimumStage` on the build action) they can also grow a reinforced wall. Idle AI constructors also turn ordinary station walls into flesh walls, ordinary windows into see-through flesh windows and airlocks into flesh doors. From the stage that lets them grow a reinforced wall, they also turn reinforced station walls into reinforced flesh walls, at half the pace (`duration` on that entry). What they convert, into what, how long it takes and which build action sets the stage is the `conversions` list on `KsFloodWallConverter`. They pass over walls on another grid, and leave one they cannot reach or work on alone for a while (`ignoreDuration` on `KsFloodWallConverter`), which starts again each time they give up on another, so that many such walls cannot keep them from the rest. So is a door that somebody, dead or alive, is still in `occupiedPatience` after the work is done.
 - Doors open only for the Flood and close themselves.
 - A growth releases carriers on a timer, lays carpet around itself and gives off gas until the air around it reaches `maxPressure`. The Flood and ghosts see it swell as the next carrier nears, and go dull while release is paused.
 - A spore trap swells when a living creature outside the hive steps on it, then bursts into infectors and a small cloud of spores. Destroying it lets out the cloud alone.
 
 ### AI
 
-Forms with no player run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and a guard post per idle fighter. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, and AI carriers rupture beside prey.
+Forms with no player run HTN plans (`Npc/root.yml`), in the order of its branches: overseer orders, then fighting and their own work, then idling. A hive-wide pass hands out a shared enemy, a corpse per infector and a guard post per idle fighter. AI fighters fetch better weapons, preferring guns, then grenades, then strong melee weapons, and otherwise use natural attacks. AI constructors and overseers use their production actions, but make no more sacs while enough are near (`nearbyInfectorLimit` on `KsFloodAbilityUser`), and AI carriers rupture beside prey.
+
+Where more idle sacs or pods share an area than `foraging.crowdLimit` on their `KsFloodAssignment`, the coordination pass sends the surplus off in small groups to open floor some way away, preferring places without carpet and far from other idle sacs and pods. Orders, enemies and bodies come first. The pass picks from a few random places and makes one search at a time, and a form that finds no way there drops the place.
 
 ### What crew can do
 
@@ -79,7 +91,7 @@ Code is in `Content.{Shared,Server,Client}/_KS14/Flood/`, grouped by feature:
 - `Carrier`: rupture, and the release of infectors and spores.
 - `Forms`: kinds of body, looks, abilities, evolution and body replacement.
 - `Biomass`: carpet, construction, doors, growths, spore traps and gas.
-- `Hive`: shared state, outbreak rule, spawn site, objective, leadership, succession, alerts and the hive window.
+- `Hive`: shared state, outcome, outbreak rule, spawn site, objective, leadership, succession, alerts and the hive window.
 - `Overseer`: scout, view, orders and Flood-only visibility.
 - `Tiles`, `Labels` (client): which tiles the Flood can use, and world text.
 - `Npc` (server only): coordination, weapon choice, ability use and HTN.
@@ -90,6 +102,7 @@ These generic features came with the Flood and do not depend on it:
 - `_KS14/SpawnPicker` (server): `KsSpawnPickerSystem` chooses a fair place for something hostile to start, using `KsSpawnReachableSystem` for what can be walked to. The Flood feeds it through `KsFloodSpawnSiteSystem`, with settings on the scout's `KsFloodScoutRole`.
 - `_KS14/Weapons/AimedApart`: a shot aimed at a `KsAimedApartFromMount` creature passes the mob it is parented to, and other shots pass the creature while that mob stands. Infectors have it.
 - `_KS14/Weapons/Melee`: `KsMeleeImmuneTo` keeps listed attackers from striking or shoving its owner, and their wide swings pass over it; Flood creatures list `KsFloodKin`. `KsShoveOrSwing` gives an unarmed creature both the shove and the wide swing.
+- `_KS14/Weapons/Ranged`: `KsUnsteadyAim` widens the spread of guns held by a body while a player controls it. Combat forms have it.
 - `_KS14/ChatLine`: `KsChatLineSystem` prints a line in players' chats, each in their own language.
 
 ### Who owns what state
@@ -97,6 +110,8 @@ These generic features came with the Flood and do not depend on it:
 | State | Where | Who receives it |
 | --- | --- | --- |
 | Round-wide hive | `KsFloodHiveComponent`, a nullspace entity, `[Access]` to `KsFloodHiveSystem` | server only |
+| How the outbreak is going | `KsFloodOutcomeComponent` on the same entity, `[Access]` to `KsFloodOutcomeSystem` | server only |
+| Where a form forages | `KsFloodAssignmentComponent`, `[Access]` to `KsFloodCoordinationSystem` | server only |
 | A member's copy of the numbers and directive | `KsFloodHiveStatusComponent`, filled by `KsFloodHiveStatusSystem` | the member's own player |
 | Membership | `KsFloodFormComponent` | the owner |
 | Infector and overseer | `KsFloodInfectorComponent`, `KsFloodOverseerComponent` | the owner |
@@ -113,7 +128,7 @@ Abilities, latching, view movement, building, the directive and vent travel are 
 
 ### Prototypes, text and art
 
-- `Resources/Prototypes/_KS14/Flood/` is split by the same features, plus `Effects` for its sounds, particles, impact material and spores. Its `Partials` add to upstream prototypes: hostile factions, monkeys' converted form and target queries. Vent openings are added by `_KS14/VentCrawling/Partials`.
+- `Resources/Prototypes/_KS14/Flood/` is split by the same features, plus `Effects` for its sounds, particles, impact material and spores. Its `Partials` add to upstream prototypes: hostile factions, monkeys' converted form, target queries, and what carpet passes under or never converts. Vent openings are added by `_KS14/VentCrawling/Partials`.
 - Text is in `Resources/Locale/{en-US,ru-RU}/_KS14/flood/` and `vent-crawling/`.
 - Sprites are in `Resources/Textures/_KS14/Flood/`, sounds in `Resources/Audio/_KS14/Flood/`.
 - The on-fire sprites (`onfire.rsi`, `onfire_juggernaut.rsi`) are generated from the body sprites by `Tools/_KS14/generate_flood_fire.py`. Rerun it after changing a body sprite, and add an entry to its `MOBS` for a new mob. The big flames show above the mob's fire stack threshold.
@@ -153,6 +168,9 @@ All carry `KS14` markers; search for them.
 - **AI is separate from the abilities.** Coordination is advisory; a player-controlled form decides its own actions.
 - **Only idle AI constructors convert walls and windows**, and only ordinary ones at first. Reinforced, plasma, diagonal and directional windows are immune. Reinforced walls are immune until the hive reaches the stage that lets it build its own, read from that build action, so breaching armoured areas is a later threat. A grille under a converted window stays.
 - **Flood walls and windows smooth with the station's own**, so a half-converted stretch has no gaps. Reinforced walls join only each other. `Tools/_KS14/generate_flood_walls.py` draws the walls, and makes the window from the membrane.
+- **Only players aim badly.** A puppet costs nothing to replace and takes a lot of killing, so a good shot in one beat the crew at their own game. Fire rate and damage are untouched, and AI forms already miss enough.
+- **Sacs leave instead of being capped lower.** They look for bodies only nearby and wander only a little, so a nest used to fill to the hive's cap by itself. Spreading them keeps the hive's numbers but lets a nest be assaulted, at the price of small groups turning up elsewhere.
+- **Sacs and pods don't count towards the evacuation**, or the AI would call the shuttle by itself.
 - **Losing the overseer counts once its deletion has finished**, so a round cleanup never spawns a new hive.
 - **Structures are aimed, within a short reach.** Building underfoot shoved the builder off its own wall. Blocking structures are refused where any mob, alive or dead, is, so bodies are not sealed inside. Spore traps lie off the tile grid with a minimum spacing.
 - **The autonomous population, each growth's living carriers and trap crowding are capped** to bound both server load and how far a neglected hive can snowball.

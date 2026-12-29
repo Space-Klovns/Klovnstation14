@@ -76,6 +76,8 @@
     - KsFlood
   - type: PhosphorNightVision
     enabled: true
+    animation: Fade
+    phosphorColor: "#FF6A0A" # an amber like the spores; bright spots turn yellow as they saturate
   - type: Puller
     needsHands: false
   - type: Butcherable

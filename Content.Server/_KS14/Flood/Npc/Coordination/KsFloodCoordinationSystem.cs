@@ -19,9 +19,9 @@ using Robust.Shared.Timing;
 namespace Content.Server._KS14.Flood.Npc.Coordination;
 
 /// <summary>
-/// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector
-/// and a guard post for each idle fighter. The enemy and the post are mirrored onto each blackboard, where HTN reads
-/// them. A corpse is not: an infector's plan still searches around itself, ruling out bodies reserved for others, so
+/// Makes one decision pass for the whole hive: a shared enemy for nearby fighters, a corpse for each infector,
+/// a guard post for each idle fighter and somewhere else to be for each form in a crowd. All but the corpse are mirrored
+/// onto each blackboard, where HTN reads them. An infector's plan still searches around itself, ruling out bodies reserved for others, so
 /// one with no reservation can go for an unclaimed body beyond the assignment radius.
 /// </summary>
 public sealed partial class KsFloodCoordinationSystem : EntitySystem
@@ -86,6 +86,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
     {
         _fighters.Clear();
         _corpseSeekers.Clear();
+        _foragers.Clear();
         _threatVotes.Clear();
         _corpseClaims.Clear();
         _guardSlots.Clear();
@@ -114,6 +115,8 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
         foreach (var (entity, board) in _fighters)
             AssignGuardPost(entity, board);
+
+        AssignForaging();
     }
 
     private void GatherForms()
@@ -138,6 +141,9 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
 
             if (assignmentComponent.SeeksCorpses)
                 _corpseSeekers.Add(((uid, assignmentComponent), board));
+
+            if (assignmentComponent.Foraging != null)
+                _foragers.Add(((uid, assignmentComponent), board));
 
             if (!assignmentComponent.Focuses && !assignmentComponent.Guards)
                 continue;
@@ -264,6 +270,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             assignmentComponent.Corpse = null;
             assignmentComponent.GuardPosition = null;
             assignmentComponent.GuardAnchor = null;
+            assignmentComponent.ForagePosition = null;
         }
 
         EntityUid? orderedUid = board.TryGetValue<EntityUid>(NPCBlackboard.CurrentOrderedTarget, out var targetUid, EntityManager)
@@ -271,6 +278,7 @@ public sealed partial class KsFloodCoordinationSystem : EntitySystem
             : null;
         SetKey(uid, board, FocusKey, orderedUid);
         SetKey<EntityCoordinates>(uid, board, GuardPositionKey, null);
+        SetKey<EntityCoordinates>(uid, board, ForagePositionKey, null);
     }
 
     private void SetKey<T>(EntityUid uid, NPCBlackboard board, string key, T? value)

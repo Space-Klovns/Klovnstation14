@@ -9,3 +9,6 @@ ks-flood-round-end = Потоп заразил { $count } { $count ->
     [one] носителя
    *[other] носителей
 }.
+ks-flood-round-end-victory = Потоп захватил станцию. Остановить его было уже некому.
+ks-flood-round-end-contained = Вспышку удалось сдержать. От Потопа не осталось ничего живого.
+ks-flood-round-end-spreading = К концу смены Потоп всё ещё распространялся.
