@@ -254,7 +254,7 @@ public sealed class KsPopupLocalizationTests : GameTest
         });
     }
 
-    [Test]
+    [Test, Explicit("A benchmark: it asserts nothing and only reports times and sizes.")]
     public async Task MeasurePopupFormattingAndWireCosts()
     {
         const int iterations = 2000;
