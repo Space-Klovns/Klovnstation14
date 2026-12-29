@@ -25,7 +25,8 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 public sealed class KsTileVaporCondensationTests : KsTileVaporCondensationTestBase
 {
     private static readonly ProtoId<ContentTileDefinition> Lattice = "Lattice";
-    private static readonly ProtoId<GasReactionPrototype> WaterCondensation = "KsCondensationWaterVapor";
+    // Not static: the YAML linter looks those up on the client too, which has no gas reactions.
+    private readonly ProtoId<GasReactionPrototype> _waterCondensation = "KsCondensationWaterVapor";
 
     /// <summary>
     ///     Less than the flux takes 0.01u of in one turn: rounded down each time, it would hang in the air for good.
@@ -109,6 +110,70 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporCondensationTestBa
             Cycle(room, 1);
             server.EntMan.DeleteEntity(room.Owner);
             CondenseWaiting();
+        });
+    }
+
+    /// <summary>
+    ///     As fixgridatmos does. The old tiles still have their air, which nothing drains anymore.
+    /// </summary>
+    [Test]
+    public async Task TilesThatAtmosReplacedAreLetGo()
+    {
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                AddUnits(room, indices, Oil, 100f);
+            }
+
+            Cycle(room, 1);
+            Assert.That(Awake(room), Is.GreaterThan(0), "precondition: the cloud is awake");
+            Atmosphere.RebuildGridAtmosphere((room.Owner, room.Comp1, room.Comp3));
+            Assert.That(Total(room, Oil), Is.Zero, "precondition: the new tiles have fresh air");
+            CycleAndCondense(room, 60);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Awake(room), Is.Zero, "Tiles that are gone stay awake.");
+                Assert.That(Puddles(room), Is.Empty, "The air of tiles that are gone condensed.");
+            }
+        });
+    }
+
+    [Test]
+    public async Task SwitchedOffVaporStopsCondensing()
+    {
+        var server = Pair.Server;
+        // Put back to what it was after the test, which switches it itself: ticks in between would let the tiles condense.
+        await OverrideCVar(Side.Server, KsCCVars.AtmosTileVapor, true);
+        var room = await CreateRoom();
+        await server.WaitAssertion(() =>
+        {
+            foreach (var indices in Inside())
+            {
+                AddUnits(room, indices, Oil, 100f);
+            }
+
+            Cycle(room, 20);
+            server.CfgMan.SetCVar(KsCCVars.AtmosTileVapor, false);
+            var before = Total(room, Oil);
+            CondenseWaiting();
+            Assert.That(Total(room, Oil), Is.EqualTo(before), "Vapor that waited condensed after it was switched off.");
+        });
+    }
+
+    [Test]
+    public async Task VaporWakesAgainAfterItsComponentIsRemoved()
+    {
+        var entityManager = Pair.Server.EntMan;
+        var room = await CreateRoom();
+        await Pair.Server.WaitAssertion(() =>
+        {
+            AddUnits(room, Corner, Oil, 100f);
+            Cycle(room, 1);
+            Assert.That(entityManager.RemoveComponent<KsTileVaporComponent>(room.Owner), "precondition: the grid keeps track of its vapor");
+            Atmosphere.KsWakeAllTileVapor();
+            Assert.That(Awake(room), Is.GreaterThan(0), "The vapor is frozen for good.");
         });
     }
 
@@ -262,7 +327,7 @@ public sealed class KsTileVaporCondensationTests : KsTileVaporCondensationTestBa
             var tile = room.Comp1.Tiles[Corner];
             var air = tile.Air!;
             // The one atmos uses: a copy from a prototype reload has no dependencies.
-            var reaction = Atmosphere.GasReactions.Single(prototype => prototype.ID == WaterCondensation);
+            var reaction = Atmosphere.GasReactions.Single(prototype => prototype.ID == _waterCondensation);
             AddUnits(room, Corner, Oil, 100f);
             air.AdjustMoles(Gas.WaterVapor, 100f);
             Assert.That(Condensation.TryQueue(room.Owner, Corner, air, 5), "The same air doesn't condense over a floor either, so this shows nothing.");

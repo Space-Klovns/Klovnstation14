@@ -72,7 +72,7 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
     /// <returns>Whether there is.</returns>
     public bool TryQueue(EntityUid gridUid, Vector2i indices, GasMixture air, int cycles)
     {
-        if (air.Fluid is not { } fluid || !MayCondense(gridUid, indices, air, fluid))
+        if (!MayCondense(gridUid, indices, air))
             return false;
 
         _condensationSystem.Queue(gridUid, indices, gas: null, cycles * _atmosphereSystem.RealAtmosTime());
@@ -137,8 +137,11 @@ public sealed partial class KsTileVaporCondensationSystem : EntitySystem
     ///     Whether there is enough past saturation for a puddle, or any at all where there is one already. Else every tile of a
     ///         thin cloud would get a puddle of its own too small to see, where now it gathers in the few there are.
     /// </summary>
-    private bool MayCondense(EntityUid gridUid, Vector2i indices, GasMixture air, KsFluidMixture fluid)
+    public bool MayCondense(EntityUid gridUid, Vector2i indices, GasMixture air)
     {
+        if (air.Fluid is not { } fluid)
+            return false;
+
         var excessUnits = 0f;
         var heatRoom = false;
         for (var i = 0; i < fluid.Count; i++)

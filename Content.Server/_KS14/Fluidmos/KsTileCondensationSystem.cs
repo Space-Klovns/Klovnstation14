@@ -28,6 +28,7 @@ public sealed partial class KsTileCondensationSystem : EntitySystem
     [Dependency] private IRobustRandom _robustRandom = default!;
     [Dependency] private KsFluidmosPropertiesSystem _propertiesSystem = default!;
     [Dependency] private KsFluidmosTileSystem _tileSystem = default!;
+    [Dependency] private KsTileVaporSystem _tileVaporSystem = default!;
     [Dependency] private KsTileVaporCondensationSystem _vaporCondensationSystem = default!;
     [Dependency] private PuddleSystem _puddleSystem = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
@@ -85,6 +86,10 @@ public sealed partial class KsTileCondensationSystem : EntitySystem
         while (tiles-- > 0 && grid.Comp.Waiting.TryDequeue(out var key))
         {
             grid.Comp.Seconds.Remove(key, out var seconds);
+            // Vapor may have been switched off since.
+            if (key.Gas == null && !_tileVaporSystem.Enabled)
+                continue;
+
             if (_atmosphereSystem.GetGridTileMixture(grid.Owner, key.Tile) is not { Immutable: false } air || !_tileSystem.CanHoldPuddle(grid.Owner, key.Tile))
                 continue;
 
@@ -125,7 +130,7 @@ public sealed partial class KsTileCondensationSystem : EntitySystem
 
     /// <summary>
     ///     To hundredths of a unit, the least a puddle can take: up as often as makes the average right, but never to more than
-    ///         is there. Always down, a rate of 0.019u a turn would come to 0.01u.
+    ///         is there or its heat has room for, where it goes down. Always down, a rate of 0.019u a turn would come to 0.01u.
     /// </summary>
     public FixedPoint2 Round((float Units, float MaximumUnits) condensing)
     {
