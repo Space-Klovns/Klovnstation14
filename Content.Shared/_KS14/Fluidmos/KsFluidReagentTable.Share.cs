@@ -35,8 +35,8 @@ public sealed partial class KsFluidReagentTable
 
         if (pass.Moved)
         {
-            first?.Recount();
-            second?.Recount();
+            first?.RecountVapor();
+            second?.RecountVapor();
         }
 
         return pass.Result;
@@ -69,7 +69,7 @@ public sealed partial class KsFluidReagentTable
         }
 
         if (faded)
-            Recount();
+            RecountVapor();
 
         return left;
     }

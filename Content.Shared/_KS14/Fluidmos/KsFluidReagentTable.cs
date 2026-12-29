@@ -326,6 +326,14 @@ public sealed partial class KsFluidReagentTable
     {
         SolidTotal = NumericsHelpers.HorizontalAdd(_solid.AsSpan(0, _count));
         LiquidTotal = NumericsHelpers.HorizontalAdd(_liquid.AsSpan(0, _count));
+        RecountVapor();
+    }
+
+    /// <summary>
+    ///     <see cref="Recount"/> after changes to nothing but vapor.
+    /// </summary>
+    private void RecountVapor()
+    {
         VaporTotal = NumericsHelpers.HorizontalAdd(_vapor.AsSpan(0, _count));
         Version++;
     }
