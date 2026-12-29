@@ -343,14 +343,14 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   while LINDA has it active and at the moment LINDA lets go of it, so vapor put into calm air doesn't freeze in place. It
   leaves the list once it is even with its neighbours, holds no trace and has nothing to condense. A grid without vapor never gets the component.
 - **A pair shares once per cycle**: `TileAtmosphere.KsVaporCycle` is the cycle the tile last shared in.
-- **Fronts.** Less than `klovn.atmos.tile_vapor_minimum_moles` doesn't start a reagent on a tile without it, so clouds end
+- **Fronts.** Less than `klovn.atmos.vapor.minimum_moles` doesn't start a reagent on a tile without it, so clouds end
   instead of thinning out over the station.
 - **Traces fade.** Under 0.01u of a reagent on a tile is less than a solution can hold, so nobody could breathe it in. It
-  loses 0.01u per `klovn.atmos.tile_vapor_trace_seconds` (60) and keeps its tile awake until it is gone. This is the one
+  loses 0.01u per `klovn.atmos.vapor.trace_seconds` (60) and keeps its tile awake until it is gone. This is the one
   place matter is given up on purpose. It is slow so that a leak of a little at a time still builds up.
 - **Condensing.** Past saturation it becomes a puddle: oils rain out, solvents linger. See *Vapor that condenses* below.
 - **Breathing.** A breath is a 5000th of a tile, so `RespiratorSystem.KsBreatheInVapor` draws the vapor of
-  `klovn.atmos.vapor_breath_multiplier` (2000) times as much air: 40% of the tile's every 4 seconds, which is the 10% a second that
+  `klovn.atmos.vapor.breath_multiplier` (3500) times as much air: 70% of the tile's every 4 seconds, or 17.5% a second against the 10% a second that
   smoke gives. Unlike smoke's, it leaves the air. Lockers and cabins work the same, by their volume. Tanks don't: their
   vapor comes in proportion to their gas. Nobody draws in more than their lungs have room for beside the breath's gas and
   what waits in them (`LungSystem.KsGetRoomForVapor`): the rest stays in the air.
@@ -362,12 +362,12 @@ since it shares gas by gas and lets air of even gas sleep, however uneven its va
   (`AtmosSensorData.KsVaporMoles`), and raise no alarm for them. NPCs that use internals put
   them on for fumes as they do for smoke, from `NpcInternalsUserComponent.FumesUnits` (0.25u) in the air they breathe.
 - **Haze.** Vapor shows as a see-through haze in its reagents' colors, mixed by units. It is thicker the more there is: none up
-  to `klovn.atmos.vapor_haze_minimum_units` (0.25u a tile), the faintest right above that, half its thickest at `klovn.atmos.vapor_haze_half_units` (5u) more,
-  and never hiding more than `klovn.atmos.vapor_haze_maximum_opacity` (0.5). It blocks nobody's sight, NPCs included, and is dark in
+  to `klovn.atmos.vapor.haze_minimum_units` (0.25u a tile), the faintest right above that, half its thickest at `klovn.atmos.vapor.haze_half_units` (3u) more,
+  and never hiding more than `klovn.atmos.vapor.haze_maximum_opacity` (0.7). It blocks nobody's sight, NPCs included, and is dark in
   the dark. See *Showing vapor* below.
 - **Tables are reused.** `KsMoveTileAir` moves the vapor of a wind packet through one scratch mixture, and a tile's archive
   keeps its table (`KsCopyFluid`). Otherwise wind over a cloud makes one table per packet.
-- **The kill switch** is `klovn.atmos.tile_vapor`. Off, the pass doesn't run and vapor stays put or goes with the wind. It
+- **The kill switch** is `klovn.atmos.vapor.enabled`. Off, the pass doesn't run and vapor stays put or goes with the wind. It
   doesn't condense either.
   Its haze goes too. Switched on again, every tile holding vapor wakes, and is seen again.
 - **Known limit: vapor doesn't strain windows.** Delta pressure works from gas moles only
@@ -386,9 +386,9 @@ has to be the gas.
 - **How fast.** Hertz–Knudsen over one square metre, about 0.2 to 0.6% of the excess a second. So a thick cloud takes minutes, and
   scrubbers are far quicker. The last few units come to less than 0.01u a turn, which would round to nothing for good, so 0.01u
   goes as long as that much is past saturation.
-- **Turns.** A tile condenses once per `klovn.atmos.tile_vapor_condense_interval` (3 s), for that long at once and all its reagents
+- **Turns.** A tile condenses once per `klovn.atmos.vapor.condense_interval` (3 s), for that long at once and all its reagents
   together, and tiles take turns. This is only for cost: the rate stays the same.
-- **Starting a puddle** takes `klovn.atmos.tile_vapor_condense_minimum_units` (0.25u) past saturation, all reagents together.
+- **Starting a puddle** takes `klovn.atmos.vapor.condense_minimum_units` (0.25u) past saturation, all reagents together.
   Less stays in the air, too thin to see, and gathers in puddles there already are. Otherwise a cloud thinning out would
   leave a puddle nobody can see on every tile. Linked gas has no such minimum.
 - **Heat.** What condenses leaves at the air's temperature, and its latent heat warms the air, by the scaled heat capacity puddles
@@ -406,7 +406,7 @@ has to be the gas.
 
 ### Showing vapor
 
-- **`KsVaporHazeSystem` (server)** works out a haze per tile every `klovn.atmos.vapor_haze_interval` (0.5 s). It looks at the
+- **`KsVaporHazeSystem` (server)** works out a haze per tile every `klovn.atmos.vapor.haze_interval` (0.5 s). It looks at the
   tiles the pass handled since the last time (`KsTileVaporComponent.Handled`), and again at every tile that has haze, because
   its vapor can go without waking anything. A grid without vapor is never looked at.
 - **A tile is 16 bits** (`KsVaporHazeTile`): 15 steps of thickness and of red, green and blue. A value has to move three
@@ -426,6 +426,10 @@ has to be the gas.
 - **Known limit: thin barriers.** Across something airtight on the edge of a tile, such as a directional window, haze still
   fades out over the first half of the dry tile behind it, and a little past the corner where two walls only touch. The client isn't told what is airtight (`AirtightComponent` is the
   server's), and a tile has no bits to spare for it.
+
+**Visible gases look alike.** On trial: `KsGasHaze` draws plasma, tritium and the like through the same mesh, each with its own
+texture and as opaque as the server says. `klovn.atmos.gas_haze`, on the client, switches back to a square on each tile. Fires,
+canisters and the air of a whole map are drawn as before.
 
 **Why not the gas overlay.** `GasTileOverlaySystem` sends one opacity per visible gas and tile, and no color. Carrying haze on it
 would take marked lines in the tile's data, its constructor, its comparison and where it is filled in, on the server, and
@@ -722,6 +726,7 @@ Breathing, puddles, reagents and interface:
 | `Content.Shared/Atmos/Components/GasAnalyzerComponent.cs` | `GasMixEntry` carries the fluid list and solvent strength | Doesn't compile | the build | The record's arguments |
 | `Content.Client/Atmos/UI/GasAnalyzerWindow.xaml.cs` | Shows both | The analyzer shows no liquid | none | The window's layout code |
 | `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.xaml.cs` | The constructor, after the gases, and `ChangeData` call `KsUpdateFumes` | The stock air alarm window shows no fumes, or none until its next reading | `KsAirAlarmFumesTest`* | Readings shown elsewhere than in those two |
+| `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.cs` | Before the loop over chunks, `KsTryDrawAsHaze` draws the grid's gases as haze | Gases are drawn as a square on each tile again | none | Gases drawn elsewhere than in that callback |
 | `Content.Client/Atmos/UI/GasFilterWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasMixerWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |
 | `Content.Client/Atmos/UI/GasPressurePumpWindow.xaml` | `KsPumpHeatFootnote`, and its `xmlns` | The window doesn't say where the heat goes | the build | The window's layout |

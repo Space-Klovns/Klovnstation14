@@ -160,4 +160,24 @@ public sealed class KsVaporHazeMeshTests
 
         Assert.That(fade.Shown[0].W, Is.Zero, "Haze that is gone never finishes fading.");
     }
+
+    /// <summary>
+    ///     A gas drawn as haze has its texture upright and whole on every cell, from its own part of an atlas.
+    /// </summary>
+    [Test]
+    public void ATextureLiesWholeOnEveryCell()
+    {
+        var region = new Box2(0.25f, 0.5f, 0.5f, 0.75f);
+        var mesh = new KsVaporHazeMesh();
+        Assert.That(mesh.Gather(Shown((Vector2i.Zero, Color.White, 1f)), View));
+        Assert.That(mesh.BuildBatch(1f, region));
+        for (var i = 0; i < mesh.VertexCount; i += 5)
+        {
+            var origin = mesh.Vertices[i].Position;
+            for (var vertex = i; vertex < i + 5; vertex++)
+            {
+                Assert.That(mesh.Vertices[vertex].UV, Is.EqualTo(region.BottomLeft + (mesh.Vertices[vertex].Position - origin) * region.Size));
+            }
+        }
+    }
 }

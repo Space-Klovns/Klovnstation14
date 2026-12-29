@@ -174,49 +174,49 @@ public sealed partial class KsCCVars
     /// </summary>
     [CVarControl(AdminFlags.Server)]
     public static readonly CVarDef<bool> AtmosTileVapor =
-        CVarDef.Create("klovn.atmos.tile_vapor", true, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.enabled", true, CVar.SERVERONLY);
 
     /// <summary>
     ///     Least vapor, in moles, that spreads onto a tile without any of its reagent, and least difference between two tiles
     ///         that keeps them spreading. Higher makes clouds smaller and cheaper. Below the least moles a tile can hold, that is used.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporMinimumMoles =
-        CVarDef.Create("klovn.atmos.tile_vapor_minimum_moles", 0.001f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.minimum_moles", 0.001f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Difference between two tiles' vapor, as a share of what both hold, under which they stop spreading. From 0 to 0.5.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporSettledRatio =
-        CVarDef.Create("klovn.atmos.tile_vapor_settled_ratio", 0.01f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.settled_ratio", 0.01f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Seconds a trace of vapor in tile air, under the 0.01u a solution can hold, takes to fade. 0 or less keeps it.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporTraceSeconds =
-        CVarDef.Create("klovn.atmos.tile_vapor_trace_seconds", 60f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.trace_seconds", 60f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Seconds between two times that vapor past saturation condenses out of a tile's air, up to 60. The rate stays the same:
     ///         longer means fewer, bigger drops, and puddles that change less often. 0 is every atmos cycle.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporCondenseInterval =
-        CVarDef.Create("klovn.atmos.tile_vapor_condense_interval", 3f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.condense_interval", 3f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Units past saturation a tile's vapor needs to start a puddle. Less stays in the air, or gathers where there is a puddle
     ///         already. Keeps a thin cloud from leaving a puddle nobody can see on every tile.
     /// </summary>
     public static readonly CVarDef<float> AtmosTileVaporCondenseMinimumUnits =
-        CVarDef.Create("klovn.atmos.tile_vapor_condense_minimum_units", 0.25f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.condense_minimum_units", 0.25f, CVar.SERVERONLY);
 
     /// <summary>
     ///     How many times its own volume of air a breath draws vapor from, when breathing the air around one and not a tank.
     ///         A breath is a 5000th of a tile, so without this fumes would do next to nothing. At the default a breath, every
-    ///         4 seconds, takes 40% of the tile's vapor: 10% a second, as smoke gives. What is breathed in leaves the air.
+    ///         4 seconds, takes 70% of the tile's vapor: 17.5% a second, where smoke gives 10%. What is breathed in leaves the air.
     /// </summary>
     [CVarControl(AdminFlags.Server, min: 0f, max: 100000f)]
     public static readonly CVarDef<float> AtmosVaporBreathMultiplier =
-        CVarDef.Create("klovn.atmos.vapor_breath_multiplier", 2000f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.breath_multiplier", 3500f, CVar.SERVERONLY);
 
     /// <summary>
     ///     The most the haze of vapor in tile air hides of what is behind it, from 0, never drawn, to 0.8. The
@@ -224,14 +224,14 @@ public sealed partial class KsCCVars
     /// </summary>
     [CVarControl(AdminFlags.Server, min: 0f, max: 0.8f)]
     public static readonly CVarDef<float> AtmosVaporHazeMaximumOpacity =
-        CVarDef.Create("klovn.atmos.vapor_haze_maximum_opacity", 0.5f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("klovn.atmos.vapor.haze_maximum_opacity", 0.7f, CVar.SERVER | CVar.REPLICATED);
 
     /// <summary>
     ///     Units of vapor on a tile up to which there is no haze to see. Any more shows as the faintest there is, which stays
     ///         until a quarter of this is gone again.
     /// </summary>
     public static readonly CVarDef<float> AtmosVaporHazeMinimumUnits =
-        CVarDef.Create("klovn.atmos.vapor_haze_minimum_units", 0.25f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.haze_minimum_units", 0.25f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Units of vapor on a tile, over the minimum, that make half the thickest haze. Twice as many make three quarters
@@ -239,11 +239,18 @@ public sealed partial class KsCCVars
     /// </summary>
     [CVarControl(AdminFlags.Server, min: 0.01f, max: 1000f)]
     public static readonly CVarDef<float> AtmosVaporHazeHalfUnits =
-        CVarDef.Create("klovn.atmos.vapor_haze_half_units", 5f, CVar.SERVERONLY);
+        CVarDef.Create("klovn.atmos.vapor.haze_half_units", 3f, CVar.SERVERONLY);
 
     /// <summary>
     ///     Seconds between updates of the haze, up to 60, each sent only to players near what changed. Clients fade over the same time, within 0.1 to 2.
     /// </summary>
     public static readonly CVarDef<float> AtmosVaporHazeInterval =
-        CVarDef.Create("klovn.atmos.vapor_haze_interval", 0.5f, CVar.SERVER | CVar.REPLICATED);
+        CVarDef.Create("klovn.atmos.vapor.haze_interval", 0.5f, CVar.SERVER | CVar.REPLICATED);
+
+    /// <summary>
+    ///     Whether visible gases are drawn like that haze, blended from tile to tile, instead of as a square on each. Fire
+    ///         isn't, and neither is the air of a whole map. On trial.
+    /// </summary>
+    public static readonly CVarDef<bool> AtmosGasHaze =
+        CVarDef.Create("klovn.atmos.gas_haze", true, CVar.CLIENTONLY);
 }

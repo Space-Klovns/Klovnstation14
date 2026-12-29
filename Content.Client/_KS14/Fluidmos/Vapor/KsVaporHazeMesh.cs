@@ -24,6 +24,8 @@ public sealed class KsVaporHazeMesh
     private Vector4[] _samples = [];
 
     private Box2i _tiles;
+    private Box2i _visible;
+    private Box2i? _hazy;
     private int _nextCell;
     private int _batchCells;
 
@@ -64,39 +66,74 @@ public sealed class KsVaporHazeMesh
     /// <returns>Whether there may be any on screen.</returns>
     public bool Gather(Dictionary<Vector2i, KsVaporHazeFade> chunks, Box2 view)
     {
-        _nextCell = 0;
-        _batchCells = 0;
-
-        // A tile more on each side for the cells that stick out.
-        var visible = new Box2i((int)MathF.Floor(view.Left) - 1, (int)MathF.Floor(view.Bottom) - 1, (int)MathF.Ceiling(view.Right) + 1, (int)MathF.Ceiling(view.Top) + 1);
-        Box2i? hazy = null;
+        Begin(view);
         foreach (var index in chunks.Keys)
         {
-            var bounds = Bounds(index);
-            if (bounds.Left < visible.Right && bounds.Right > visible.Left && bounds.Bottom < visible.Top && bounds.Top > visible.Bottom)
-                hazy = hazy?.Union(bounds) ?? bounds;
+            Include(index);
         }
 
-        if (hazy is not { } tiles)
+        if (!Prepare())
+            return false;
+
+        foreach (var (index, fade) in chunks)
+        {
+            SetSamples(index, fade.Shown);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Starts over. <see cref="Include"/> every chunk with haze, then <see cref="Prepare"/>, then
+    ///         <see cref="SetSamples"/> for each of them.
+    /// </summary>
+    /// <param name="view">What is on screen, in tiles.</param>
+    public void Begin(Box2 view)
+    {
+        _nextCell = 0;
+        _batchCells = 0;
+        _hazy = null;
+
+        // A tile more on each side for the cells that stick out.
+        _visible = new Box2i((int)MathF.Floor(view.Left) - 1, (int)MathF.Floor(view.Bottom) - 1, (int)MathF.Ceiling(view.Right) + 1, (int)MathF.Ceiling(view.Top) + 1);
+    }
+
+    public bool IsVisible(Vector2i chunkIndex)
+    {
+        var bounds = Bounds(chunkIndex);
+        return bounds.Left < _visible.Right && bounds.Right > _visible.Left && bounds.Bottom < _visible.Top && bounds.Top > _visible.Bottom;
+    }
+
+    public void Include(Vector2i chunkIndex)
+    {
+        if (!IsVisible(chunkIndex))
+            return;
+
+        var bounds = Bounds(chunkIndex);
+        _hazy = _hazy?.Union(bounds) ?? bounds;
+    }
+
+    /// <summary>
+    ///     Clears the samples of every tile there may be haze on.
+    /// </summary>
+    /// <returns>Whether there may be any on screen.</returns>
+    public bool Prepare()
+    {
+        if (_hazy is not { } tiles)
             return false;
 
         // One of the empty tiles around the haze, for it to fade towards.
         _tiles = new Box2i(
-            Math.Max(tiles.Left - 1, visible.Left),
-            Math.Max(tiles.Bottom - 1, visible.Bottom),
-            Math.Min(tiles.Right + 1, visible.Right),
-            Math.Min(tiles.Top + 1, visible.Top));
+            Math.Max(tiles.Left - 1, _visible.Left),
+            Math.Max(tiles.Bottom - 1, _visible.Bottom),
+            Math.Min(tiles.Right + 1, _visible.Right),
+            Math.Min(tiles.Top + 1, _visible.Top));
 
         var count = _tiles.Width * _tiles.Height;
         if (_samples.Length < count)
             _samples = new Vector4[count];
         else
             Array.Clear(_samples, 0, count);
-
-        foreach (var (index, fade) in chunks)
-        {
-            CopySamples(Bounds(index), fade.Shown);
-        }
 
         return true;
     }
@@ -107,8 +144,10 @@ public sealed class KsVaporHazeMesh
         return new Box2i(origin, origin + new Vector2i(KsVaporHazeChunk.Size, KsVaporHazeChunk.Size));
     }
 
-    private void CopySamples(Box2i chunk, Vector4[] shown)
+    /// <param name="shown">The chunk's tiles, as in <see cref="KsVaporHazeFade.Shown"/>.</param>
+    public void SetSamples(Vector2i chunkIndex, Vector4[] shown)
     {
+        var chunk = Bounds(chunkIndex);
         var left = Math.Max(chunk.Left, _tiles.Left);
         var width = Math.Min(chunk.Right, _tiles.Right) - left;
         if (width <= 0)
@@ -128,8 +167,9 @@ public sealed class KsVaporHazeMesh
     /// <summary>
     ///     Makes the next batch out of what <see cref="Gather"/> took in.
     /// </summary>
+    /// <param name="uv">Part of the texture to lay over each cell.</param>
     /// <returns>False once there are no more.</returns>
-    public bool BuildBatch(float maximumOpacity)
+    public bool BuildBatch(float maximumOpacity, Box2 uv = default)
     {
         _batchCells = 0;
         var columns = _tiles.Width - 1;
@@ -140,7 +180,7 @@ public sealed class KsVaporHazeMesh
             var y = _tiles.Bottom + _nextCell / columns;
             var sample = SampleIndex(x, y);
             var above = sample + _tiles.Width;
-            AddCell(new Vector2(x + 0.5f, y + 0.5f), _samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], maximumOpacity);
+            AddCell(new Vector2(x + 0.5f, y + 0.5f), _samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], maximumOpacity, uv);
         }
 
         return _batchCells > 0;
@@ -149,7 +189,7 @@ public sealed class KsVaporHazeMesh
     /// <summary>
     ///     The four tiles around a cell in turn, starting with the bottom left one, whose middle is <paramref name="position"/>.
     /// </summary>
-    private void AddCell(Vector2 position, Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, float maximumOpacity)
+    private void AddCell(Vector2 position, Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, float maximumOpacity, Box2 uv)
     {
         var thickness = first.W + second.W + third.W + fourth.W;
         if (!(thickness > 0f))
@@ -159,15 +199,15 @@ public sealed class KsVaporHazeMesh
         var middle = (first * first.W + second * second.W + third * third.W + fourth * fourth.W) / thickness;
         var vertex = _batchCells++ * VerticesPerCell;
 
-        Vertices[vertex] = Corner(position, first);
-        Vertices[vertex + 1] = Corner(position + new Vector2(1f, 0f), second);
-        Vertices[vertex + 2] = Corner(position + new Vector2(1f, 1f), third);
-        Vertices[vertex + 3] = Corner(position + new Vector2(0f, 1f), fourth);
-        Vertices[vertex + 4] = Vertex(position + new Vector2(0.5f, 0.5f), middle, thickness / 4f);
+        Vertices[vertex] = Corner(position, uv.BottomLeft, first);
+        Vertices[vertex + 1] = Corner(position + new Vector2(1f, 0f), uv.BottomRight, second);
+        Vertices[vertex + 2] = Corner(position + new Vector2(1f, 1f), uv.TopRight, third);
+        Vertices[vertex + 3] = Corner(position + new Vector2(0f, 1f), uv.TopLeft, fourth);
+        Vertices[vertex + 4] = Vertex(position + new Vector2(0.5f, 0.5f), uv.Center, middle, thickness / 4f);
         return;
 
-        DrawVertexUV2DColor Corner(Vector2 corner, Vector4 haze) => Vertex(corner, haze.W > 0f ? haze : middle, haze.W);
+        DrawVertexUV2DColor Corner(Vector2 corner, Vector2 cornerUv, Vector4 haze) => Vertex(corner, cornerUv, haze.W > 0f ? haze : middle, haze.W);
 
-        DrawVertexUV2DColor Vertex(Vector2 corner, Vector4 color, float share) => new(corner, new Color(color with { W = share * maximumOpacity }));
+        DrawVertexUV2DColor Vertex(Vector2 corner, Vector2 cornerUv, Vector4 color, float share) => new(corner, cornerUv, new Color(color with { W = share * maximumOpacity }));
     }
 }
