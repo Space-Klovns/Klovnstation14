@@ -20,7 +20,7 @@ jobs:
     steps:
     - uses: actions/checkout@v4.2.2
     - name: Setup Submodule
-      run: git submodule update --init RobustToolbox
+      run: Tools/_KS14/ks-ci-update-submodules.sh RobustToolbox # KS14: was git submodule update --init, which now and then hangs
     - name: Pull engine updates
       uses: space-wizards/submodule-dependency@v0.1.5
     - uses: PaulRitter/yaml-schema-validator@v1
