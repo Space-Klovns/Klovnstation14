@@ -344,7 +344,7 @@ namespace Content.Server.Atmos.EntitySystems
                 }
             }
 
-            return true;
+            return KsProcessTileVapor(ent) /* KS14: true -> spreads the tiles' vapor, after LINDA */;
         }
 
         private bool ProcessExcitedGroups(

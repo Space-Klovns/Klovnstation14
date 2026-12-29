@@ -14,8 +14,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._KS14.Fluidmos;
 
 /// <summary>
-///     Where fluid meets a tile. Tile mixtures never hold fluid: a tile's liquid is its puddle, and its unlinked vapor is
-///         smoke. So every route from a device into a tile goes through <see cref="ReleaseToTile"/> first, and siphoning
+///     Where fluid meets a tile. Tile air can hold vapor but never liquid or solid, and devices still let their unlinked
+///         vapor out as smoke. So every route from a device into a tile goes through <see cref="ReleaseToTile"/> first, and siphoning
 ///         devices draw puddles and smoke back in through <see cref="AbsorbFromTile"/>.
 /// </summary>
 public sealed partial class KsFluidmosTileSystem : EntitySystem

@@ -190,6 +190,7 @@ namespace Content.Server.Atmos.EntitySystems
 
             tile.Excited = false;
             gridAtmosphere.ActiveTiles.Remove(tile);
+            KsWakeTileVapor(tile); // KS14: vapor goes on spreading through air LINDA is done with
 
             if (tile.ExcitedGroup == null)
                 return;

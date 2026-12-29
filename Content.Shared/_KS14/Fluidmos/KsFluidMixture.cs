@@ -237,6 +237,14 @@ public sealed partial class KsFluidMixture : IEquatable<KsFluidMixture>
     }
 
     /// <summary>
+    ///     <see cref="RemoveRatio"/> into a mixture used over and over, whose own contents it replaces.
+    /// </summary>
+    public void RemoveRatioInto(KsFluidMixture removed, float ratio)
+    {
+        Reagents.SplitInto(removed.Reagents, ratio, includeLiquid: true, includeVapor: true);
+    }
+
+    /// <summary>
     ///     Splits off <paramref name="ratio"/> of the liquid only into a new mixture.
     /// </summary>
     public KsFluidMixture RemoveLiquidRatio(float ratio)

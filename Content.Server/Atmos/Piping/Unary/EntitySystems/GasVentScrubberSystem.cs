@@ -122,7 +122,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
             var removed = tile.RemoveRatio(ratio);
 
             // Nothing left to remove from the tile.
-            if (MathHelper.CloseToPercent(removed.TotalMoles, 0f))
+            if (MathHelper.CloseToPercent(removed.TransferMoles /* KS14: TotalMoles -> TransferMoles, or vapor without gas is thrown away */, 0f))
                 return false;
 
             if (mode == ScrubberPumpDirection.Scrubbing)

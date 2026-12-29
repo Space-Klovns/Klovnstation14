@@ -35,7 +35,7 @@ namespace Content.Server.Atmos.Piping.Unary.EntitySystems
             var ksInletPressure = inlet.Air.Pressure; // KS14
             var ksEnvironmentPressure = environment.Pressure; // KS14
             var inletAir = inlet.Air.RemoveRatio(1f, includeLiquid: false /* KS14: the liquid leaves below, by its own law */);
-            var envAir = environment.RemoveRatio(1f);
+            var envAir = environment.KsRemoveAllGas(); // KS14: RemoveRatio(1f) -> KsRemoveAllGas, or the room's own vapor would leave as smoke below
 
             var mergeAir = new GasMixture(inletAir.Volume + envAir.Volume) { FluidCapable = true /* KS14: added */ };
             _atmosphereSystem.Merge(mergeAir, inletAir);

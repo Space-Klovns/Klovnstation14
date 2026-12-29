@@ -55,7 +55,7 @@ public sealed partial class AirFilterSystem : EntitySystem
         var ratio = MathF.Min(1f, args.dt * filter.TransferRate * _atmosphere.PumpSpeedup());
         var removed = air.RemoveRatio(ratio);
         // nothing left to remove from the volume
-        if (MathHelper.CloseToPercent(removed.TotalMoles, 0f))
+        if (MathHelper.CloseToPercent(removed.TransferMoles /* KS14: TotalMoles -> TransferMoles, or vapor without gas is thrown away */, 0f))
             return;
 
         // when oxygen gets too low start removing overflow gases (nitrogen) to maintain oxygen ratio
