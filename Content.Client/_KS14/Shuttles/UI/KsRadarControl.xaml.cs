@@ -96,26 +96,28 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private List<KsSensorContactState>? _ksContacts;
     private List<KsSensorRegionState>? _ksSensorRegions;
     private List<KsLifeSignState>? _ksLifeSigns;
+    /// <summary>Whether any radar on the console's grid is jammed.</summary>
     private bool _ksJammed;
     private readonly HashSet<NetEntity> _ksLiveContacts = new();
     private readonly HashSet<NetEntity> _ksRealDrawn = new();
 
+    private readonly KsRadarFace _ksRadarFace;
     private readonly KsContactText _ksContactText;
     private readonly KsContactLabels _ksContactLabels;
     private readonly KsRadarContacts _ksRadarContacts;
     private readonly KsContactTooltip _ksContactTooltip;
-    private readonly string _ksJammedText = Loc.GetString("ks-sensor-jammed");
 
     /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
     private Vector2[] _ksRegionVerts = Array.Empty<Vector2>();
 
     private readonly KsLifeSignDots _ksLifeSignDots = new();
 
-    /// <summary>
-    ///     Themes the instrument face only (background, range rings, ring labels).
-    ///         Contact and cone colours stay per-sensor-tier from the HUD prototype.
-    /// </summary>
-    public KsInstrumentPalette KsPalette { get; set; } = new();
+    /// <inheritdoc cref="KsRadarFace.Palette"/>
+    public KsInstrumentPalette KsPalette
+    {
+        get => _ksRadarFace.Palette;
+        set => _ksRadarFace.Palette = value;
+    }
 
     /// <summary>
     ///     The radar HUD colour/animation theme from YAML. Lazy so the prototype manager
@@ -139,6 +141,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         _ksContactText = new KsContactText(_protoManager, IoCManager.Resolve<ILocalizationManager>(), IoCManager.Resolve<ContentLocalizationManager>());
         _ksFont = IoCManager.Resolve<IResourceCache>()
             .GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody + 2);
+        _ksRadarFace = new KsRadarFace(_ksFont);
         _ksContactLabels = new KsContactLabels(_ksFont, _ksContactText, _protoManager);
         _ksRadarContacts = new KsRadarContacts(EntManager, _transform, _ksContactLabels,
             (handle, gridToView, grid, color) => DrawGrid(handle, gridToView, grid, color));
@@ -256,11 +259,15 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     {
         base.Draw(handle);
 
-        KsDrawInstrumentFace(handle);
+        var curTime = _timing.CurTime;
+        var reducedMotion = _cfg.GetCVar(KsCCVars.HudReducedMotion);
+
+        _ksRadarFace.Draw(handle, PixelSize, MidPointVector, WorldRange, MinimapScale, KsHud.RangeRingCount, UIScale);
 
         // Drawn before the nav picture so it survives when jamming has left the radar
         // with nothing to show.
-        KsDrawJammedIndicator(handle);
+        if (_ksJammed)
+            _ksRadarFace.DrawJammed(handle, KsHud, PixelSize.X, UIScale, curTime, reducedMotion);
 
         if (_coordinates is not { } coordinates || _rotation is not { } rotation)
             return;
@@ -277,7 +284,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var shuttleToWorld = Matrix3x2.Multiply(Matrix3Helpers.CreateTransform(coordinates.Position, rotation), shuttleMatrix);
         Matrix3x2.Invert(shuttleToWorld, out var worldToShuttle);
         var shuttleToView = Matrix3x2.CreateScale(new Vector2(MinimapScale, -MinimapScale)) * Matrix3x2.CreateTranslation(MidPointVector);
-        var frame = new KsScopeFrame(PixelSize, UIScale, worldToShuttle * shuttleToView, _timing.CurTime, _cfg.GetCVar(KsCCVars.HudReducedMotion), KsHud);
+        var frame = new KsScopeFrame(PixelSize, UIScale, worldToShuttle * shuttleToView, curTime, reducedMotion, KsHud);
 
         KsDrawOwnGrid(handle, frame, shuttleTransform.GridUid, worldToShuttle, shuttleToView);
         KsDrawSelfMarker(handle);
@@ -490,66 +497,6 @@ public sealed partial class KsRadarControl : BaseShuttleControl
 
             KsRegionDraw.Draw(handle, frame, region, gridToView, filled: mode == KsCoverageDisplayMode.Filled, ref _ksRegionVerts);
         }
-    }
-
-    /// <summary>
-    ///     The instrument face under the whole picture: palette background, labelled
-    ///         range rings at even fractions of the display range, faint radial spokes
-    ///         and the ticked compass rim on the outermost ring. Replaces the vanilla
-    ///         near-invisible DrawBacking/DrawCircles pair.
-    /// </summary>
-    private void KsDrawInstrumentFace(DrawingHandleScreen handle)
-    {
-        var size = (Vector2) PixelSize;
-        handle.DrawRect(new UIBox2(Vector2.Zero, size), KsPalette.Background);
-
-        if (WorldRange <= 0f)
-            return;
-
-        var centre = MidPointVector;
-        var count = Math.Max(1, KsHud.RangeRingCount);
-        var outerPx = WorldRange * MinimapScale;
-
-        // Faint radial spokes every 45 degrees, under the rings.
-        for (var deg = 0; deg < 360; deg += 45)
-        {
-            var dir = new Vector2(MathF.Sin(MathHelper.DegreesToRadians(deg)), -MathF.Cos(MathHelper.DegreesToRadians(deg)));
-            handle.DrawLine(centre, centre + dir * outerPx, KsPalette.AccentDim.WithAlpha(0.2f));
-        }
-
-        for (var i = 1; i <= count; i++)
-        {
-            var worldR = WorldRange * i / count;
-            var radiusPx = worldR * MinimapScale;
-
-            // The outermost ring is the compass rim and gets the tick pass; the
-            // inner rings stay quiet so the picture reads over them.
-            if (i == count)
-                KsInstrumentDraw.DrawRingTicks(handle, centre, radiusPx, UIScale, KsPalette.AccentDim.WithAlpha(0.55f), KsPalette.AccentDim, KsPalette.Accent);
-            else
-                handle.DrawCircle(centre, radiusPx, KsPalette.AccentDim.WithAlpha(0.3f), false);
-
-            KsInstrumentDraw.DrawRingLabel(handle, _ksFont, centre, radiusPx, worldR, size, UIScale, KsPalette.TextDim);
-        }
-    }
-
-    /// <summary>
-    ///     The "JAMMED" alarm text, top-centre, pulsing red, shown whenever any radar on
-    ///         the console's grid is jammed. Reduce-motion holds it steady at full
-    ///         strength: the alarm stays, only the blink goes.
-    /// </summary>
-    private void KsDrawJammedIndicator(DrawingHandleScreen handle)
-    {
-        if (!_ksJammed)
-            return;
-
-        var text = _ksJammedText;
-        var scale = KsHud.JammedTextScale;
-        var dims = handle.GetDimensions(_ksFont, text, scale);
-        var pos = new Vector2((PixelSize.X - dims.X) / 2f, 6f * UIScale);
-
-        var pulse = KsHud.JammedPulse.Eval(_timing.CurTime.TotalSeconds, _cfg.GetCVar(KsCCVars.HudReducedMotion));
-        handle.DrawString(_ksFont, pos, text, scale, KsHud.JammedColor.WithAlpha(Math.Clamp(pulse, 0f, 1f)));
     }
 
     private void KsDrawInterests(DrawingHandleScreen handle, Matrix3x2 curGridToViewMatrix, Entity<MapGridComponent> gridEntity)
