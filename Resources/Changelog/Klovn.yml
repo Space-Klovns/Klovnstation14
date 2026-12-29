@@ -4482,3 +4482,24 @@ Entries:
         still standing.
   id: 366
   time: '2026-12-29T14:56:30.0000000+00:00'
+- author: LaCumbiaDelCoronavirus
+  changes:
+    - type: Add
+      message: >-
+        Vapour from leaks, broken pipes and boiling puddles now stays in the air
+        as coloured fumes. It drifts, thins out and can be breathed in, scrubbed
+        or vented to space.
+    - type: Add
+      message: Air alarms show how much fumes are in the air.
+    - type: Tweak
+      message: Visible gases blend from tile to tile instead of showing as squares.
+    - type: Add
+      message: >-
+        Examine a portable scrubber to see how many units of reagents are in it,
+        and use a container on it to draw them off.
+    - type: Fix
+      message: Volumetric pumps and gas mixers move liquid from pipes that hold no gas.
+    - type: Tweak
+      message: Leaks and boiling puddles no longer make smoke.
+  id: 367
+  time: '2026-12-29T17:11:23.0000000+00:00'
