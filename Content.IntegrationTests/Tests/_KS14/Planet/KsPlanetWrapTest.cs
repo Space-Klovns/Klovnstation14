@@ -323,35 +323,25 @@ public sealed partial class KsPlanetWrapTest : GameTest
     }
 
     [Test]
-    public async Task SeamsComeAndGoWithTheirChunks()
+    public async Task SeamsComeAndGoWithTheirChunksOnAPlanetThatWraps()
     {
         var server = Pair.Server;
         await OverrideCVar(Side.Server, KsCCVars.PlanetUnloadDelay, 0.5f);
         var (planet, mapId, viewer) = await PlanetWithViewerAsync("KsTestWrapPlanet", new Vector2(0.5f, -Edge + 2f));
 
-        int Seams() => server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
-            .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == mapId);
+        int Seams(MapId id) => server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
+            .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == id);
 
-        await server.WaitAssertion(() => Assert.That(Seams(), Is.GreaterThan(0), "seams along the streamed edge"));
+        await server.WaitAssertion(() => Assert.That(Seams(mapId), Is.GreaterThan(0), "seams along the streamed edge"));
 
         var elsewhere = await Pair.CreateTestMap();
         await server.WaitPost(() => server.System<SharedTransformSystem>().SetMapCoordinates(viewer, new MapCoordinates(Vector2.Zero, elsewhere.MapId)));
         await RunSecondsAsync(2f);
-        await server.WaitAssertion(() => Assert.That(Seams(), Is.Zero, "gone with the chunks"));
-    }
+        await server.WaitAssertion(() => Assert.That(Seams(mapId), Is.Zero, "gone with the chunks"));
 
-    [Test]
-    public async Task PlanetThatDoesNotWrapHasNoSeams()
-    {
-        var server = Pair.Server;
-        var (_, mapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
-
-        await server.WaitAssertion(() =>
-        {
-            var seams = server.EntMan.EntityQuery<Content.Shared._KS14.Portal.KsPortalViewComponent>()
-                .Count(v => server.EntMan.GetComponent<TransformComponent>(v.Owner).MapID == mapId);
-            Assert.That(seams, Is.Zero);
-        });
+        // The control: a viewer at the same edge of a planet that doesn't wrap.
+        var (_, flatMapId, _) = await PlanetWithViewerAsync("KsTestFlatPlanet", new Vector2(0.5f, -Edge + 2f));
+        await server.WaitAssertion(() => Assert.That(Seams(flatMapId), Is.Zero, "a planet that doesn't wrap has no seams"));
     }
 
     [Test]
