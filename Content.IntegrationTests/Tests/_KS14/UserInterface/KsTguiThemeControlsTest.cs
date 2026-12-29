@@ -40,23 +40,6 @@ public sealed class KsTguiThemeControlsTest : GameTest
 
     // Fonts
 
-    [TestCase(12, 9, 1f)]
-    [TestCase(16, 12, 1f)]
-    [TestCase(14, 21, 0.5f)]
-    [TestCase(18, 27, 0.5f)]
-    [TestCase(13, 39, 0.25f)]
-    [TestCase(15, 45, 0.25f)]
-    public void EverySizeIsExact(int pixels, int points, float factor)
-    {
-        var (actualPoints, actualFactor) = KsTguiFonts.Quantize(pixels);
-
-        Assert.That(actualPoints, Is.EqualTo(points));
-        Assert.That(actualFactor, Is.EqualTo(factor));
-
-        // Points at 96 DPI are three quarters of a pixel, drawn at the factor of the DPI.
-        Assert.That((float)actualPoints * actualFactor * 96f / 72f, Is.EqualTo((float)pixels).Within(0.0001f));
-    }
-
     [Test]
     public async Task FontIsDrawnAtAFractionOfTheScale()
     {

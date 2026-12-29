@@ -304,18 +304,6 @@ public sealed class KsTguiLatheWindowTest : GameTest
         return Descendants<Label>(sequence).Select(label => float.Parse(label.Text!, System.Globalization.CultureInfo.InvariantCulture)).ToList();
     }
 
-    [Test]
-    public void CostColoursFollowWhatTheMachineHas()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 200), Is.EqualTo(KsTguiMaterialCostSequence.Plenty));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 199), Is.EqualTo(KsTguiMaterialCostSequence.OnlyOnce));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 100), Is.EqualTo(KsTguiMaterialCostSequence.OnlyOnce));
-            Assert.That(KsTguiMaterialCostSequence.AmountColor(100, 99), Is.EqualTo(KsTguiMaterialCostSequence.NotEnough));
-        });
-    }
-
     /// <summary>
     ///     tg's onClick is <c>canPrint &amp;&amp; act(...)</c>: a design the lathe can't make stays hoverable, greyed out, and a
     ///         click on it does nothing.

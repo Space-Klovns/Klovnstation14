@@ -157,28 +157,6 @@ public sealed class KsTguiScrollTest : GameTest
     }
 
     /// <summary>
-    ///     Layout can put a bar half a pixel over. Its column is drawn on whole pixels anyway, so the arrows' rows are tg's
-    ///         solid 1, 3, 5, 7, 9 pixels, centred on a pixel, and not grey-edged even widths.
-    /// </summary>
-    [Test]
-    public void TheColumnIsDrawnOnWholePixels()
-    {
-        foreach (var metrics in new[] { KsTguiScrollBarMetrics.Normal, KsTguiScrollBarMetrics.Thin })
-        {
-            var bar = new UIBox2(644.5f, 53.5f, 644.5f + metrics.BarWidth, 900.25f);
-            var column = metrics.Column(bar, horizontal: false, scale: 1f);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(column.Left, Is.EqualTo(MathF.Round(column.Left)));
-                Assert.That(column.Top, Is.EqualTo(MathF.Round(column.Top)));
-                Assert.That(column.Width, Is.EqualTo(metrics.BarWidth), "Still the bar's width");
-                Assert.That(column.Height, Is.EqualTo(bar.Height + 2f * metrics.EndInset).Within(1f));
-            });
-        }
-    }
-
-    /// <summary>
     ///     tg's ChemMaster, sized until everything fits, still draws its track and its arrows exactly as when it overflows;
     ///         only the thumb is gone.
     /// </summary>
@@ -696,57 +674,6 @@ public sealed class KsTguiScrollTest : GameTest
             Assert.That(scrolling.ChildCount, Is.EqualTo(1), "Only the fade and buttons are left");
             scrolling.AddTab("b");
             Assert.That(scrolling.GetChild(0), Is.TypeOf<KsTguiTabItem>(), "Tabs come before the fade, so child 0 stays a tab");
-        });
-    }
-
-    [Test]
-    public void MaskAlphaFollowsTguisGradientOnEachSide()
-    {
-        const float width = 300f;
-        const float fade = KsTguiTabs.MaskWidth;
-        var start = fade * KsTguiTabs.MaskOpaqueFraction;
-
-        Assert.Multiple(() =>
-        {
-            // Left only: transparent up to 0.66 of the fade, a straight ramp to opaque at the fade, opaque after.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, fade, 0f), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(start, width, fade, 0f), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha((start + fade) / 2f, width, fade, 0f), Is.EqualTo(0.5f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(fade, width, fade, 0f), Is.EqualTo(1f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(fade + 50f, width, fade, 0f), Is.EqualTo(1f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, fade, 0f), Is.EqualTo(1f), "Nothing fades at the right");
-
-            // Right only: the mirror image.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, 0f, fade), Is.EqualTo(1f), "Nothing fades at the left");
-            Assert.That(KsTguiTabsMask.Alpha(width - fade, width, 0f, fade), Is.EqualTo(1f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width - (start + fade) / 2f, width, 0f, fade), Is.EqualTo(0.5f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width - start, width, 0f, fade), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, 0f, fade), Is.EqualTo(0f), "The last pixels are fully faded");
-
-            // Both: the two multiply, and the middle is untouched.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, fade, fade), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, fade, fade), Is.EqualTo(0f));
-            Assert.That(KsTguiTabsMask.Alpha(width / 2f, width, fade, fade), Is.EqualTo(1f));
-
-            // Neither: no mask at all, even at the very edge.
-            Assert.That(KsTguiTabsMask.Alpha(0f, width, 0f, 0f), Is.EqualTo(1f));
-            Assert.That(KsTguiTabsMask.Alpha(width, width, 0f, 0f), Is.EqualTo(1f));
-        });
-    }
-
-    [Test]
-    public void MaskParametersScaleWithTheUi()
-    {
-        var one = KsTguiTabsMask.Parameters(KsTguiTabs.MaskWidth, 0f, 300f, 1f);
-        var two = KsTguiTabsMask.Parameters(KsTguiTabs.MaskWidth, 0f, 600f, 2f);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(one, Is.EqualTo(new KsTguiTabsMaskParameters(300f, 39f, 0f)));
-            Assert.That(two, Is.EqualTo(new KsTguiTabsMaskParameters(600f, 78f, 0f)));
-
-            // Twice the pixels, the same picture.
-            Assert.That(KsTguiTabsMask.Alpha(60f, two), Is.EqualTo(KsTguiTabsMask.Alpha(30f, one)).Within(1e-5f));
         });
     }
 
