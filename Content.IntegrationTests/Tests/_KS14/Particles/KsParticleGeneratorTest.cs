@@ -206,9 +206,37 @@ public sealed class KsParticleGeneratorSerializerTest : GameTest
     public override PoolSettings PoolSettings => new() { Connected = false };
 
     private static readonly ProtoId<KsParticlesPrototype> SmokePrototype = "KsSmoke";
-    private static readonly ProtoId<KsParticlesPrototype> SteamPrototype = "KsSteam";
     private static readonly ProtoId<KsParticlesPrototype> EmbersPrototype = "KsEmbers";
     private static readonly ProtoId<KsParticlesPrototype> SparksPrototype = "KsSparks";
+
+    private readonly ProtoId<KsParticlesPrototype> _parent = "KsTestParticleParent";
+    private readonly ProtoId<KsParticlesPrototype> _child = "KsTestParticleChild";
+
+    [TestPrototypes]
+    private const string Prototypes = @"
+- type: ksParticles
+  id: KsTestParticleParent
+  sprites:
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/smoke.rsi
+      state: smoke_1
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/smoke.rsi
+      state: smoke_2
+  drift:
+    kind: sphere
+    a: 0
+    b: 0.5
+  gravity: 0, 3
+
+- type: ksParticles
+  parent: KsTestParticleParent
+  id: KsTestParticleChild
+  sprites:
+  - sprite:
+      sprite: /Textures/_KS14/Effects/Particles/smoke.rsi
+      state: steam_1
+";
 
     private ISerializationManager SerializationManager => Server.ResolveDependency<ISerializationManager>();
 
@@ -333,22 +361,28 @@ public sealed class KsParticleGeneratorSerializerTest : GameTest
     }
 
     /// <summary>
-    ///     Every shipped prototype reads, and the generators it declares are the kinds its YAML names.
+    ///     The shipped effects other code names are there: the pair's start read them, and logs an error for any it can't.
     /// </summary>
     [Test]
     public void ShippedPrototypesLoad()
     {
         var prototypes = Server.ProtoMan.EnumeratePrototypes<KsParticlesPrototype>().Where(prototype => !prototype.Abstract).ToList();
         Assert.That(prototypes.Select(prototype => prototype.ID), Does.Contain(SmokePrototype.Id).And.Contain(EmbersPrototype.Id).And.Contain(SparksPrototype.Id));
+    }
 
-        var smoke = Server.ProtoMan.Index(SmokePrototype);
-        var steam = Server.ProtoMan.Index(SteamPrototype);
+    [Test]
+    public void AChildKeepsWhatItDoesNotRestateAndReplacesWhatItDoes()
+    {
+        var parent = Server.ProtoMan.Index(_parent);
+        var child = Server.ProtoMan.Index(_child);
         Assert.Multiple(() =>
         {
-            Assert.That(smoke.Drift.Kind, Is.EqualTo(KsParticleGeneratorKind.Sphere));
-            Assert.That(smoke.Sprites, Has.Count.EqualTo(3));
-            Assert.That(steam.Sprites, Has.Count.EqualTo(3), "!Clear replaces the parent's sprites rather than appending");
-            Assert.That(steam.Gravity, Is.EqualTo(smoke.Gravity), "a child inherits what it does not restate");
+            Assert.That(parent.Drift.Kind, Is.EqualTo(KsParticleGeneratorKind.Sphere), "a generator field reads as the kind its YAML names");
+            Assert.That(parent.Sprites, Has.Count.EqualTo(2), "the parent's own sprites");
+            Assert.That(child.Sprites, Has.Count.EqualTo(1), "a child's own sprites replace the parent's rather than adding to them");
+            Assert.That(parent.Gravity, Is.Not.EqualTo(Vector2.Zero), "the parent's gravity reads, or the next check proves nothing");
+            Assert.That(child.Gravity, Is.EqualTo(parent.Gravity), "a child inherits what it does not restate");
+            Assert.That(child.Drift, Is.EqualTo(parent.Drift), "a child inherits a generator it does not restate");
         });
     }
 }

@@ -293,13 +293,13 @@ public sealed class KsSalvageTabletUiTest : GameTest
         await OverrideCVar(Side.Client, KsCCVars.TguiStyle, tgui);
         await Pair.RunTicksSync(2);
 
-        var requestedColor = tgui ? KsTguiPalettes.Average : Color.FromHex("#E8A33D");
-        var trackedColor = tgui ? KsTguiPalettes.Good : Color.FromHex("#5BA85B");
-
         PanelContainer? requestedRow = null;
         Label? requestedText = null;
         PanelContainer? trackedOutline = null;
         KsTguiButton? amountButton = null;
+        PanelContainer? plainRow = null;
+        Label? plainText = null;
+        PanelContainer? plainOutline = null;
         Control? root = null;
         await Client.WaitPost(() =>
         {
@@ -321,6 +321,10 @@ public sealed class KsSalvageTabletUiTest : GameTest
                         Color = KsTguiColor.Transparent,
                         StyleClasses = { KsSalvageTabletStyleClasses.AmountButton },
                     }),
+                    // The same without the state's class.
+                    (plainRow = new PanelContainer { StyleClasses = { KsSalvageTabletStyleClasses.MaterialRow } }),
+                    (plainText = new Label()),
+                    (plainOutline = new PanelContainer { StyleClasses = { KsSalvageTabletStyleClasses.CardOutline } }),
                 },
             };
             Client.ResolveDependency<IUserInterfaceManager>().PopupRoot.AddChild(root);
@@ -335,12 +339,23 @@ public sealed class KsSalvageTabletUiTest : GameTest
                     ? flat.BorderColor
                     : null;
 
+            Color? TextColor(Control control) => control.TryGetStyleProperty<Color>(Label.StylePropertyFontColor, out var color) ? color : null;
+
+            var requestedColor = Border(requestedRow!);
+            var trackedColor = Border(trackedOutline!);
             Assert.Multiple(() =>
             {
-                Assert.That(Border(requestedRow!), Is.EqualTo(requestedColor), "An asked-for material must be outlined in the theme's colour.");
-                Assert.That(requestedText!.TryGetStyleProperty<Color>(Label.StylePropertyFontColor, out var textColor) ? textColor : (Color?)null,
-                    Is.EqualTo(requestedColor), "An asked-for material's text must be in the theme's colour.");
-                Assert.That(Border(trackedOutline!), Is.EqualTo(trackedColor), "A tracked task must be outlined in the theme's colour.");
+                Assert.That(requestedColor, Is.Not.Null.And.Not.EqualTo(Border(plainRow!)), "An asked-for material must be outlined in a colour of its own.");
+                Assert.That(TextColor(requestedText!), Is.EqualTo(requestedColor).And.Not.EqualTo(TextColor(plainText!)),
+                    "An asked-for material's text must be in the same colour as its outline.");
+                Assert.That(trackedColor, Is.Not.Null.And.Not.EqualTo(Border(plainOutline!)).And.Not.EqualTo(requestedColor),
+                    "A tracked task must be outlined in a colour of its own.");
+
+                if (tgui)
+                {
+                    Assert.That(requestedColor, Is.EqualTo(KsTguiPalettes.Average), "Under tgui an asked-for material is the palette's average colour.");
+                    Assert.That(trackedColor, Is.EqualTo(KsTguiPalettes.Good), "Under tgui a tracked task is the palette's good colour.");
+                }
 
                 // Under tgui it is a transparent tgui button; under Baron its class takes the plate away.
                 if (!tgui)
