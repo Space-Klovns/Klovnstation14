@@ -24,12 +24,12 @@ public sealed class KsDatalinkInteractionTest : InteractionTest
     private const string PublicBeacon = "KsMachineDatalinkPublicBeacon";
 
     [Test]
-    public async Task TestTransmitterBuiMessages()
+    public async Task TestBuiMessagesReachBothMachines()
     {
         await SpawnTarget(Transmitter);
-        var comp = SEntMan.GetComponent<KsDatalinkTransmitterComponent>(STarget!.Value);
+        var transmitterComponent = SEntMan.GetComponent<KsDatalinkTransmitterComponent>(STarget!.Value);
 
-        Assert.That(comp.Enabled, Is.True, "transmitter should start enabled");
+        Assert.That(transmitterComponent.Enabled, Is.True, "transmitter should start enabled");
 
         await Activate();
         Assert.That(IsUiOpen(KsDatalinkTransmitterUiKey.Key), "transmitter BUI failed to open");
@@ -42,19 +42,18 @@ public sealed class KsDatalinkInteractionTest : InteractionTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(comp.Enabled, Is.False, "toggle message did not flip Enabled");
-            Assert.That(comp.Frequency, Is.EqualTo(2500), "set-frequency message did not land");
-            Assert.That(comp.PowerFraction, Is.EqualTo(0.25f).Within(0.0001f), "set-power message did not land");
+            Assert.That(transmitterComponent.Enabled, Is.False, "the transmitter's toggle message did not flip Enabled");
+            Assert.That(transmitterComponent.Frequency, Is.EqualTo(2500), "the transmitter's set-frequency message did not land");
+            Assert.That(transmitterComponent.PowerFraction, Is.EqualTo(0.25f).Within(0.0001f), "the transmitter's set-power message did not land");
         });
-    }
 
-    [Test]
-    public async Task TestReceiverBuiMessages()
-    {
+        await Server.WaitPost(() => SEntMan.DeleteEntity(STarget!.Value));
+        await RunTicks(2);
+
         await SpawnTarget(Receiver);
-        var comp = SEntMan.GetComponent<KsDatalinkReceiverComponent>(STarget!.Value);
+        var receiverComponent = SEntMan.GetComponent<KsDatalinkReceiverComponent>(STarget!.Value);
 
-        Assert.That(comp.Enabled, Is.True, "receiver should start enabled");
+        Assert.That(receiverComponent.Enabled, Is.True, "receiver should start enabled");
 
         await Activate();
         Assert.That(IsUiOpen(KsDatalinkReceiverUiKey.Key), "receiver BUI failed to open");
@@ -64,8 +63,8 @@ public sealed class KsDatalinkInteractionTest : InteractionTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(comp.Enabled, Is.False, "toggle message did not flip Enabled");
-            Assert.That(comp.Frequency, Is.EqualTo(2600), "set-frequency message did not land");
+            Assert.That(receiverComponent.Enabled, Is.False, "the receiver's toggle message did not flip Enabled");
+            Assert.That(receiverComponent.Frequency, Is.EqualTo(2600), "the receiver's set-frequency message did not land");
         });
     }
 

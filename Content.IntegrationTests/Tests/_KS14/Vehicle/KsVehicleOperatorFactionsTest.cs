@@ -65,12 +65,13 @@ public sealed class KsVehicleOperatorFactionsTest : GameTest
     }
 
     /// <summary>
-    ///     Driven, it is on the driver's side; left, on nobody's.
+    ///     Driven, it is on the driver's side, and changes it with them; left, on nobody's.
     /// </summary>
     [Test]
     public async Task TestTakesTheDriversFactionsWhileDriven()
     {
         var (vehicleUid, driverUid) = await SpawnAsync(FactionVehicle, DriverNanoTrasen);
+        var npcFactionSystem = SEntMan.System<NpcFactionSystem>();
 
         await Pair.Server.WaitAssertion(() =>
         {
@@ -81,40 +82,8 @@ public sealed class KsVehicleOperatorFactionsTest : GameTest
 
             GetOut(vehicleUid);
             Assert.That(Factions(vehicleUid), Is.Empty, "and nobody's once they are out");
-        });
-    }
 
-    /// <summary>
-    ///     A vehicle with a side of its own goes back to it.
-    /// </summary>
-    [Test]
-    public async Task TestOwnFactionsWithNobodyDriving()
-    {
-        var (vehicleUid, driverUid) = await SpawnAsync(VehicleOwnSide, DriverSyndicate);
-
-        await Pair.Server.WaitAssertion(() =>
-        {
             Drive(vehicleUid, driverUid);
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { SyndicateFaction.Id }), "the driver's side, not its own");
-
-            GetOut(vehicleUid);
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { NanoTrasenFaction.Id }), "its own once they are out");
-        });
-    }
-
-    /// <summary>
-    ///     The driver changing sides in the seat takes the vehicle with them.
-    /// </summary>
-    [Test]
-    public async Task TestDriverChangingSidesInTheSeat()
-    {
-        var (vehicleUid, driverUid) = await SpawnAsync(FactionVehicle, DriverNanoTrasen);
-        var npcFactionSystem = SEntMan.System<NpcFactionSystem>();
-
-        await Pair.Server.WaitAssertion(() =>
-        {
-            Drive(vehicleUid, driverUid);
-
             npcFactionSystem.AddFaction(driverUid, SyndicateFaction);
             Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { NanoTrasenFaction.Id, SyndicateFaction.Id }), "a faction joined in the seat");
 
@@ -124,27 +93,43 @@ public sealed class KsVehicleOperatorFactionsTest : GameTest
     }
 
     /// <summary>
-    ///     A driver down in the seat is nobody's driver: the vehicle drops their side, and takes it back if they get up.
+    ///     A vehicle with a side of its own goes back to it whenever it has no driver: when they get out, when they are
+    ///         down in the seat (until they get up), and when the component is taken off while they drive.
     /// </summary>
     [Test]
-    public async Task TestDriverDownDropsTheSide()
+    public async Task TestGoesBackToItsOwnSideWithoutADriver()
     {
         var (vehicleUid, driverUid) = await SpawnAsync(VehicleOwnSide, DriverSyndicate);
         var mobStateSystem = SEntMan.System<MobStateSystem>();
+        var ownSide = new[] { NanoTrasenFaction.Id };
+        var driversSide = new[] { SyndicateFaction.Id };
 
         await Pair.Server.WaitAssertion(() =>
         {
             Drive(vehicleUid, driverUid);
+            Assert.That(Factions(vehicleUid), Is.EqualTo(driversSide), "the driver's side, not its own");
 
+            GetOut(vehicleUid);
+            Assert.That(Factions(vehicleUid), Is.EqualTo(ownSide), "its own once they are out");
+
+            Drive(vehicleUid, driverUid);
             mobStateSystem.ChangeMobState(driverUid, MobState.Critical);
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { NanoTrasenFaction.Id }), "its own side while the driver is critical");
+            Assert.That(Factions(vehicleUid), Is.EqualTo(ownSide), "its own side while the driver is critical");
 
             mobStateSystem.ChangeMobState(driverUid, MobState.Alive);
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { SyndicateFaction.Id }), "the driver's again once they recover");
+            Assert.That(Factions(vehicleUid), Is.EqualTo(driversSide), "the driver's again once they recover");
 
             mobStateSystem.ChangeMobState(driverUid, MobState.Dead);
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { NanoTrasenFaction.Id }), "its own once the driver is dead");
+            Assert.That(Factions(vehicleUid), Is.EqualTo(ownSide), "its own once the driver is dead");
+
+            mobStateSystem.ChangeMobState(driverUid, MobState.Alive);
+            Assert.That(Factions(vehicleUid), Is.EqualTo(driversSide), "precondition: the driver's again before the component goes");
+            SEntMan.RemoveComponent<KsVehicleOperatorFactionsComponent>(vehicleUid);
         });
+        await Pair.RunTicksSync(1);
+
+        await Pair.Server.WaitAssertion(() =>
+            Assert.That(Factions(vehicleUid), Is.EqualTo(ownSide), "its own side, the component gone, not the driver's for good"));
     }
 
     /// <summary>
@@ -164,25 +149,6 @@ public sealed class KsVehicleOperatorFactionsTest : GameTest
 
         await Pair.Server.WaitAssertion(() =>
             Assert.That(Factions(vehicleUid), Is.Empty, "nobody's once the driver is gone"));
-    }
-
-    /// <summary>
-    ///     The component taken off while driven leaves the vehicle on its own side, not the driver's for good.
-    /// </summary>
-    [Test]
-    public async Task TestComponentRemovedWhileDriven()
-    {
-        var (vehicleUid, driverUid) = await SpawnAsync(VehicleOwnSide, DriverSyndicate);
-
-        await Pair.Server.WaitPost(() =>
-        {
-            Drive(vehicleUid, driverUid);
-            SEntMan.RemoveComponent<KsVehicleOperatorFactionsComponent>(vehicleUid);
-        });
-        await Pair.RunTicksSync(1);
-
-        await Pair.Server.WaitAssertion(() =>
-            Assert.That(Factions(vehicleUid), Is.EqualTo(new[] { NanoTrasenFaction.Id }), "its own side, the component gone"));
     }
 
     /// <summary>

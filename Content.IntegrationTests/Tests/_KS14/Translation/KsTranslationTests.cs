@@ -121,7 +121,7 @@ public sealed class KsTranslationTests : GameTest
     }
 
     [Test]
-    public async Task TranslatesCrossLanguage()
+    public async Task TranslatesCrossLanguageWithItsContext()
     {
         var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
@@ -132,7 +132,13 @@ public sealed class KsTranslationTests : GameTest
         {
             var sys = Server.System<KsTranslationSystem>();
             sys.Translator = fake;
-            var ctx = new KsTranslationContext { SpeakerBase = "EN", Speaker = ServerSession!.UserId, Length = 5 };
+            var ctx = new KsTranslationContext
+            {
+                SpeakerBase = "EN",
+                Speaker = ServerSession!.UserId,
+                Length = 9,
+                Context = "setting-hint\nprior line",
+            };
             id = sys.TryReader("cross-msg", ctx, ServerSession!.Channel);
         });
         await Pair.RunTicksSync(10);
@@ -144,6 +150,8 @@ public sealed class KsTranslationTests : GameTest
             Assert.That(fake.Requests[0].Text, Is.EqualTo("cross-msg"));
             Assert.That(fake.Requests[0].Source, Is.EqualTo("EN"));
             Assert.That(fake.Requests[0].Target, Is.EqualTo("DE"));
+            Assert.That(fake.Requests[0].Context, Is.EqualTo("setting-hint\nprior line"),
+                "the per-message context must reach the translator");
         });
     }
 
@@ -199,7 +207,7 @@ public sealed class KsTranslationTests : GameTest
     }
 
     [Test]
-    public async Task CooldownBlocksRapidMessages()
+    public async Task CooldownBlocksRapidMessagesButNotTheSameText()
     {
         var fake = new KsFakeTranslator();
         await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
@@ -207,78 +215,29 @@ public sealed class KsTranslationTests : GameTest
         await Pair.RunTicksSync(10);
 
         var blocked = false;
-        await Server.WaitPost(() =>
-        {
-            var sys = Server.System<KsTranslationSystem>();
-            sys.Translator = fake;
-
-            // A real call for a DE reader, then apply the per-speaker cooldown.
-            var ctx = new KsTranslationContext { SpeakerBase = "EN", Speaker = ServerSession!.UserId, Length = 5 };
-            sys.TryReader("cool-msg", ctx, ServerSession!.Channel);
-            sys.EndMessage(ctx);
-
-            // The same speaker's immediate follow-up must be gated by the cooldown.
-            blocked = !sys.TryBeginSession(ChatChannel.OOC, "again", ServerSession!, out _);
-        });
-        await Pair.RunTicksSync(5);
-
-        Assert.That(blocked, Is.True, "a rapid follow-up from the same speaker must be blocked by the cooldown");
-    }
-
-    [Test]
-    public async Task CooldownAllowsSameTextCompanion()
-    {
-        var fake = new KsFakeTranslator();
-        await OverrideCVar(Side.Server, KsCCVars.TranslateEnabled, true);
-        await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
-        await Pair.RunTicksSync(10);
-
         var began = false;
         await Server.WaitPost(() =>
         {
             var sys = Server.System<KsTranslationSystem>();
             sys.Translator = fake;
 
-            // A local say starts a real call and applies the per-speaker cooldown...
+            // A local say starts a real call for a DE reader and applies the per-speaker cooldown.
             var ctx = new KsTranslationContext { SpeakerBase = "EN", Speaker = ServerSession!.UserId, Length = 9, Text = "relay-msg" };
             sys.TryReader("relay-msg", ctx, ServerSession!.Channel);
             sys.EndMessage(ctx);
+
+            // The same speaker's immediate follow-up must be gated by the cooldown...
+            blocked = !sys.TryBeginSession(ChatChannel.OOC, "again", ServerSession!, out _);
 
             // ...but the same utterance's radio copy carries identical text, so it must NOT be throttled.
             began = sys.TryBeginSession(ChatChannel.Radio, "relay-msg", ServerSession!, out _);
         });
         await Pair.RunTicksSync(5);
 
-        Assert.That(began, Is.True, "the same-text radio copy of a say must bypass the per-speaker cooldown");
-    }
-
-    [Test]
-    public async Task ContextThreadsToTranslator()
-    {
-        var fake = new KsFakeTranslator();
-        await OverrideCVar(Side.Client, KsCCVars.TranslateLanguage, "DE");
-        await Pair.RunTicksSync(10);
-
-        await Server.WaitPost(() =>
-        {
-            var sys = Server.System<KsTranslationSystem>();
-            sys.Translator = fake;
-            var ctx = new KsTranslationContext
-            {
-                SpeakerBase = "EN",
-                Speaker = ServerSession!.UserId,
-                Length = 12,
-                Context = "setting-hint\nprior line",
-            };
-            sys.TryReader("ctxthread-msg", ctx, ServerSession!.Channel);
-        });
-        await Pair.RunTicksSync(10);
-
         Assert.Multiple(() =>
         {
-            Assert.That(fake.Requests, Has.Count.EqualTo(1));
-            Assert.That(fake.Requests[0].Context, Is.EqualTo("setting-hint\nprior line"),
-                "the per-message context must reach the translator");
+            Assert.That(blocked, Is.True, "a rapid follow-up from the same speaker must be blocked by the cooldown");
+            Assert.That(began, Is.True, "the same-text radio copy of a say must bypass the per-speaker cooldown");
         });
     }
 

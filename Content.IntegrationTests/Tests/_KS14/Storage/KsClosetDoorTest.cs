@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Content.Client._KS14.Storage.ClosetDoor;
 using Content.Client.Lock.Visualizers;
@@ -27,6 +28,8 @@ public sealed class KsClosetDoorTest : InteractionTest
 
     private const string LockLayerId = "enum.LockVisualLayers.Lock";
 
+    private static readonly TimeSpan SwingTimeout = TimeSpan.FromSeconds(30);
+
     private EntityUid ClientCloset => CTarget!.Value;
 
     private KsClosetDoorVisualsComponent ClientDoor => CEntMan.GetComponent<KsClosetDoorVisualsComponent>(ClientCloset);
@@ -43,7 +46,7 @@ public sealed class KsClosetDoorTest : InteractionTest
         return LayerVisible(StorageVisualLayers.Door);
     }
 
-    private async Task SetOpen(bool open)
+    private async Task SetOpen(bool open, int ticks = 3)
     {
         await Server.WaitPost(() =>
         {
@@ -53,18 +56,56 @@ public sealed class KsClosetDoorTest : InteractionTest
             else
                 storageSystem.CloseStorage(STarget!.Value);
         });
+        await RunTicks(ticks);
+    }
+
+    /// <summary>
+    ///     Runs both sides until <paramref name="condition"/> holds on the client, up to a generous cap. A swing runs on
+    ///         real time, which ticks don't advance by much in a test, so this waits as well.
+    /// </summary>
+    private async Task RunUntil(Func<bool> condition, string description)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (true)
+        {
+            var met = false;
+            await Client.WaitAssertion(() => met = condition());
+            if (met)
+                return;
+
+            Assert.That(stopwatch.Elapsed, Is.LessThan(SwingTimeout), $"timed out waiting until {description}");
+            await Task.Delay(5);
+            await RunTicks(1);
+        }
+    }
+
+    private async Task WaitOutSwing()
+    {
+        await RunUntil(SwingOver(), "the swing finished");
+        // What the end of the swing left behind has to stay.
         await RunTicks(3);
     }
 
     /// <summary>
-    ///     Waits out a swing. It runs on real time, which ticks don't advance by much in a test.
+    ///     A condition for <see cref="RunUntil"/>: whether the closet's swing is over. Fails if it ends before its duration
+    ///         or goes on for a whole tick after it.
     /// </summary>
-    private async Task WaitOutSwing()
+    private Func<bool> SwingOver()
     {
-        TimeSpan duration = default;
-        await Client.WaitPost(() => duration = ClientDoor.Duration);
-        await Task.Delay(duration + TimeSpan.FromMilliseconds(100));
-        await RunTicks(3);
+        var overdue = false;
+        return () =>
+        {
+            var due = Client.Timing.RealTime >= ClientDoor.AnimationStart + ClientDoor.Duration;
+            if (!CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset))
+            {
+                Assert.That(due, Is.True, "the swing ended before its duration was up");
+                return true;
+            }
+
+            Assert.That(overdue, Is.False, "the swing went on after its duration was up");
+            overdue = due;
+            return false;
+        };
     }
 
     /// <summary>
@@ -102,7 +143,6 @@ public sealed class KsClosetDoorTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             var doorSystem = CEntMan.System<KsClosetDoorSystem>();
-            Assert.That(doorSystem.IsAnimating(ClientCloset), Is.False, "the swing never finished");
             Assert.That(ClientDoor.DoorDrawn, Is.True, "an open closet's door isn't drawn");
             Assert.That(doorSystem.GetDoorAngle((ClientCloset, ClientDoor)), Is.EqualTo(ClientDoor.MaxAngle));
             Assert.That(DoorLayerVisible(), Is.False);
@@ -122,7 +162,6 @@ public sealed class KsClosetDoorTest : InteractionTest
         await Client.WaitAssertion(() =>
         {
             var doorSystem = CEntMan.System<KsClosetDoorSystem>();
-            Assert.That(doorSystem.IsAnimating(ClientCloset), Is.False, "the swing never finished");
             Assert.That(ClientDoor.DoorDrawn, Is.False);
             Assert.That(doorSystem.GetDoorAngle((ClientCloset, ClientDoor)), Is.Zero);
             Assert.That(DoorLayerVisible(), Is.True, "the shut door didn't come back after the swing");
@@ -158,32 +197,31 @@ public sealed class KsClosetDoorTest : InteractionTest
 
         await WaitOutSwing();
 
-        TimeSpan duration = default;
-        await Client.WaitPost(() => duration = ClientDoor.Duration);
-
-        await SetOpen(false);
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        await SetOpen(false, ticks: 0);
         var sawSwing = false;
-        while (stopwatch.Elapsed < duration + TimeSpan.FromMilliseconds(200))
+        var swingOver = SwingOver();
+        await RunUntil(() =>
         {
-            await Task.Delay(5);
-            await RunTicks(1);
-            await Client.WaitAssertion(() =>
-            {
-                var animating = CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset);
-                sawSwing |= animating;
-                Assert.That(animating || DoorLayerVisible(), Is.True,
-                    $"{stopwatch.Elapsed.TotalMilliseconds:F0}ms into the swing shut, neither the overlay's door nor the sprite's was drawn");
-                Assert.That(animating || LayerVisible(LockVisualLayers.Lock), Is.True,
-                    $"{stopwatch.Elapsed.TotalMilliseconds:F0}ms into the swing shut, the lock was on neither the door nor the sprite");
-            });
-        }
+            // The close hasn't reached the client yet.
+            if (ClientDoor.Open != false)
+                return false;
+
+            var animating = CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset);
+            sawSwing |= animating;
+            Assert.That(animating || DoorLayerVisible(), Is.True,
+                "at some point in the swing shut, neither the overlay's door nor the sprite's was drawn");
+            Assert.That(animating || LayerVisible(LockVisualLayers.Lock), Is.True,
+                "at some point in the swing shut, the lock was on neither the door nor the sprite");
+            return swingOver();
+        }, "the door finished swinging shut");
+        await RunTicks(3);
 
         await Client.WaitAssertion(() =>
         {
             Assert.That(sawSwing, Is.True, "the door never swung shut");
-            Assert.That(CEntMan.System<KsClosetDoorSystem>().IsAnimating(ClientCloset), Is.False, "the swing never finished");
             Assert.That(ClientDoor.HiddenLayers, Is.Empty);
+            Assert.That(DoorLayerVisible(), Is.True, "the shut door went away again after the swing");
+            Assert.That(LayerVisible(LockVisualLayers.Lock), Is.True, "the lock went away again after the swing");
         });
     }
 

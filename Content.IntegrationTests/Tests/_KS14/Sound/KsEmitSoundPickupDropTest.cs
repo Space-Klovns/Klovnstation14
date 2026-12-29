@@ -425,56 +425,40 @@ public sealed class KsEmitSoundPickupDropTest : InteractionTest
         });
     }
 
+    /// <summary>
+    ///     An entity with both storage components behaves as an entity storage, not a bag.
+    /// </summary>
     [Test]
     public async Task TestEntityStorageTakeOutDoesNotPlayItemPickup()
     {
-        var player = SPlayer;
-        var coordinates = SEntMan.GetCoordinates(PlayerCoords);
-        EntityUid item = default;
-        EntityUid crate = default;
-        await Server.WaitPost(() =>
-        {
-            crate = SEntMan.SpawnAtPosition(_entityStoragePrototype, coordinates);
-            item = SEntMan.SpawnAtPosition(_itemPrototype, coordinates);
-            Assert.That(SEntMan.System<SharedEntityStorageSystem>().Insert(item, crate),
-                Is.True, "precondition: the item should enter the entity storage");
-        });
-
-        var takeOut = await Count(() =>
-        {
-            var hands = SEntMan.GetComponent<HandsComponent>(player);
-            Assert.That(HandSys.TryPickup(player, item, hands.ActiveHandId, false, false, false, hands),
-                Is.True, "precondition: the item should come into the hand");
-        });
-
-        Assert.That(takeOut, Is.EqualTo((0, 0)),
-            "Taking an item straight out of an entity storage must not play the item pickup sound.");
+        await AssertTakeOutIsSilent(_entityStoragePrototype, "Taking an item straight out of an entity storage must not play the item pickup sound.");
+        await AssertTakeOutIsSilent(_hybridStoragePrototype, "An entity with both storage components must behave as an entity storage, not a bag.");
     }
 
-    [Test]
-    public async Task TestHybridStorageTakeOutBehavesAsEntityStorage()
+    private async Task AssertTakeOutIsSilent(EntProtoId storagePrototype, string message)
     {
         var player = SPlayer;
         var coordinates = SEntMan.GetCoordinates(PlayerCoords);
         EntityUid item = default;
-        EntityUid hybrid = default;
         await Server.WaitPost(() =>
         {
-            hybrid = SEntMan.SpawnAtPosition(_hybridStoragePrototype, coordinates);
+            var storage = SEntMan.SpawnAtPosition(storagePrototype, coordinates);
             item = SEntMan.SpawnAtPosition(_itemPrototype, coordinates);
-            Assert.That(SEntMan.System<SharedEntityStorageSystem>().Insert(item, hybrid),
-                Is.True, "precondition: the item should enter the entity storage");
+            Assert.That(SEntMan.System<SharedEntityStorageSystem>().Insert(item, storage),
+                Is.True, $"precondition: the item should enter {storagePrototype}");
         });
 
         var takeOut = await Count(() =>
         {
             var hands = SEntMan.GetComponent<HandsComponent>(player);
             Assert.That(HandSys.TryPickup(player, item, hands.ActiveHandId, false, false, false, hands),
-                Is.True, "precondition: the item should come into the hand");
+                Is.True, $"precondition: the item should come from {storagePrototype} into the hand");
         });
 
-        Assert.That(takeOut, Is.EqualTo((0, 0)),
-            "An entity with both storage components must behave as an entity storage, not a bag.");
+        Assert.That(takeOut, Is.EqualTo((0, 0)), message);
+
+        // The hand is needed again.
+        await Server.WaitPost(() => SEntMan.DeleteEntity(item));
     }
 
     [Test]

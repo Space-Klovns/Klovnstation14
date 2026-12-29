@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Content.Client.Chat.UI;
 using Content.Client.UserInterface.Systems.Chat;
@@ -20,7 +21,18 @@ namespace Content.IntegrationTests.Tests._KS14.Translation;
 
 public sealed class KsTranslationBubbleTests : GameTest
 {
-    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true, Fresh = true };
+    public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
+
+    /// <summary>
+    ///     An id for each message, as the server gives them. The client's chat history outlives a test, and a translation
+    ///         goes to the first message with its id, so one used before would never be translated again.
+    /// </summary>
+    private static int _lastMessageId = 100000;
+
+    private static int NextMessageId()
+    {
+        return Interlocked.Increment(ref _lastMessageId);
+    }
 
     [TestCase(ChatChannel.Local, true)]
     [TestCase(ChatChannel.Local, false)]
@@ -41,11 +53,12 @@ public sealed class KsTranslationBubbleTests : GameTest
         {
             var controller = Client.Resolve<IUserInterfaceManager>().GetUIController<ChatUIController>();
             var senderUid = CEntMan.SpawnEntity(null, Robust.Shared.Map.MapCoordinates.Nullspace);
-            var message = CreateMessage(channel, senderUid, 100001);
+            var messageId = NextMessageId();
+            var message = CreateMessage(channel, senderUid, messageId);
             controller.ProcessChatMessage(message, speechBubble: false);
 
             var speechType = channel == ChatChannel.Whisper ? SpeechBubble.SpeechType.Whisper : SpeechBubble.SpeechType.Say;
-            var older = SpeechBubble.CreateSpeechBubble(speechType, CreateMessage(channel, senderUid, 100000), senderUid);
+            var older = SpeechBubble.CreateSpeechBubble(speechType, CreateMessage(channel, senderUid, NextMessageId()), senderUid);
             var bubble = SpeechBubble.CreateSpeechBubble(speechType, message, senderUid);
             var bubbles = (Dictionary<EntityUid, List<SpeechBubble>>) typeof(ChatUIController)
                 .GetField("_activeSpeechBubbles", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller)!;
@@ -58,7 +71,7 @@ public sealed class KsTranslationBubbleTests : GameTest
                 originalDeathTime = (TimeSpan) deathTime.GetValue(bubble)!;
                 originalHeight = bubble.ContentSize.Y;
                 translated = string.Join(" ", Enumerable.Repeat("привет", 50));
-                controller.OnReplaceChatMessage(new MsgReplaceChatMessage { MessageId = 100001, Message = translated });
+                controller.OnReplaceChatMessage(new MsgReplaceChatMessage { MessageId = messageId, Message = translated });
 
                 labels = Descendants(bubble).OfType<RichTextLabel>().Select(label => label.Text ?? "").ToArray();
                 displayedMessage = message.Message;
@@ -96,10 +109,11 @@ public sealed class KsTranslationBubbleTests : GameTest
         {
             var controller = Client.Resolve<IUserInterfaceManager>().GetUIController<ChatUIController>();
             var senderUid = CEntMan.SpawnEntity(null, Client.Resolve<IEyeManager>().CurrentEye.Position);
-            var swap = new MsgReplaceChatMessage { MessageId = 100002, Message = "привет" };
+            var messageId = NextMessageId();
+            var swap = new MsgReplaceChatMessage { MessageId = messageId, Message = "привет" };
             if (swapBeforeOriginal)
                 controller.OnReplaceChatMessage(swap);
-            var message = CreateMessage(ChatChannel.Local, senderUid, 100002);
+            var message = CreateMessage(ChatChannel.Local, senderUid, messageId);
             controller.ProcessChatMessage(message);
             if (!swapBeforeOriginal)
                 controller.OnReplaceChatMessage(swap);
