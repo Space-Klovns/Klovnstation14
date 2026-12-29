@@ -2,16 +2,21 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
+using Content.Client._KS14.Fluidmos.Vapor;
 using Content.IntegrationTests.Fixtures.Attributes;
+using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared._KS14.CCVar;
 using Content.Shared._KS14.Fluidmos;
 using Content.Shared._KS14.Fluidmos.Vapor;
 using Robust.Client.Console;
 using Robust.Shared;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Robust.UnitTesting.Pool;
 using GridEntity = Robust.Shared.GameObjects.Entity<Content.Shared.Atmos.Components.GridAtmosphereComponent, Content.Shared.Atmos.Components.GasTileOverlayComponent, Robust.Shared.Map.Components.MapGridComponent, Robust.Shared.GameObjects.TransformComponent>;
@@ -93,6 +98,35 @@ public abstract class KsVaporHazeTestBase : KsTileVaporTestBase
             Add(room, indices, key, MolesOf(key, units));
             Cycle(room, cycles);
         });
+    }
+
+    /// <summary>
+    ///     How thick haze is on the client, tiles away from the middle of the middle tile.
+    /// </summary>
+    /// <param name="eye">Whoever sees it, or null to see all there is.</param>
+    protected async Task<float> OpacityAt(GridEntity room, float distance, Vector2i direction, IEye? eye = null)
+    {
+        var opacity = 0f;
+        await Pair.Client.WaitPost(() =>
+        {
+            var gridUid = Pair.ToClientUid(room.Owner);
+            var vertices = KsHazeTriangles.Build(
+                Pair.Client.EntMan.GetComponent<KsVaporHazeFadeComponent>(gridUid).Chunks,
+                Pair.Client.EntMan.GetComponentOrNull<KsHazeEdgesComponent>(gridUid)?.Chunks,
+                sight: Pair.Client.System<KsHazeSightSystem>().Get(eye, gridUid));
+            var point = (Vector2)Middle + new Vector2(0.51f, 0.52f) + (Vector2)direction * distance;
+            opacity = KsHazeTriangles.At(vertices, point.X, point.Y).W;
+        });
+        return opacity;
+    }
+
+    protected EntityUid Spawn(GridEntity grid, EntProtoId prototype, Vector2i tile, Angle angle = default)
+    {
+        var entityManager = Pair.Server.EntMan;
+        var uid = entityManager.SpawnEntity(prototype, new EntityCoordinates(grid.Owner, tile.X + 0.5f, tile.Y + 0.5f));
+        entityManager.System<SharedTransformSystem>().SetLocalRotation(uid, angle);
+        Assert.That(entityManager.GetComponent<TransformComponent>(uid).Anchored, $"{prototype} is not anchored.");
+        return uid;
     }
 
     protected async Task Reconnect()

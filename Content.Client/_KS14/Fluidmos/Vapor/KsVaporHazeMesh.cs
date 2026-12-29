@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
 using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared._KS14.Fluidmos.Vapor;
 using Robust.Client.Graphics;
@@ -12,7 +13,8 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// <remarks>
 ///     A cell is the square between the middles of four tiles, drawn as four triangles around its own middle. Haze reaches
 ///         half a tile past its tiles, which is the middle of a wall. A cell with something airtight in it that holds haze
-///         back is drawn as its four quarters instead, each like a cell: see <see cref="KsHazeSplitCell"/>.
+///         back, or with a wall seen from behind, is drawn as its four quarters instead, each like a cell: see
+///         <see cref="KsHazeSplitCell"/> and <see cref="KsHazeCellSight"/>.
 /// </remarks>
 public sealed class KsVaporHazeMesh
 {
@@ -31,7 +33,9 @@ public sealed class KsVaporHazeMesh
     private KsHazeEdges[] _edges = [];
 
     private bool _hasEdges;
+    private KsHazeSight? _sight;
     private readonly KsHazeSplitCell _splitCell = new();
+    private readonly KsHazeCellSight _cellSight = new();
 
     private Box2i _tiles;
     private Box2i _visible;
@@ -146,6 +150,7 @@ public sealed class KsVaporHazeMesh
             Array.Clear(_samples, 0, count);
 
         _hasEdges = false;
+        _sight = null;
         return true;
     }
 
@@ -197,6 +202,15 @@ public sealed class KsVaporHazeMesh
         }
     }
 
+    /// <summary>
+    ///     Takes in from where the haze is seen, after <see cref="Prepare"/>. Without it, or without edges, it shows on every wall
+    ///         it creeps into.
+    /// </summary>
+    public void SetSight(KsHazeSight? sight)
+    {
+        _sight = sight;
+    }
+
     private void SetEdges(KsHazeEdgeChunk chunk)
     {
         _hasEdges = true;
@@ -233,7 +247,7 @@ public sealed class KsVaporHazeMesh
             var sample = SampleIndex(x, y);
             var above = sample + _tiles.Width;
             var position = new Vector2(x + 0.5f, y + 0.5f);
-            if (_hasEdges && TrySplit(sample, above))
+            if (_hasEdges && TrySplit(new Vector2i(x, y), sample, above))
                 AddSplitCell(position, maximumOpacity, uv);
             else
                 AddCell(position, _samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], maximumOpacity, uv);
@@ -273,9 +287,10 @@ public sealed class KsVaporHazeMesh
         return new DrawVertexUV2DColor(place, uv is { } region ? region.BottomLeft + offset * region.Size : place, new Color(haze with { W = haze.W * maximumOpacity }));
     }
 
-    /// <param name="sample">The bottom left tile of the cell.</param>
+    /// <param name="corner">The bottom left tile of the cell.</param>
+    /// <param name="sample">The sample of that.</param>
     /// <param name="above">The one above that.</param>
-    private bool TrySplit(int sample, int above)
+    private bool TrySplit(Vector2i corner, int sample, int above)
     {
         var first = _edges[sample];
         var second = _edges[sample + 1];
@@ -287,7 +302,15 @@ public sealed class KsVaporHazeMesh
         var filled = Bit(first, KsHazeEdges.Full) | Bit(second, KsHazeEdges.Full) << 1 | Bit(third, KsHazeEdges.Full) << 2 | Bit(fourth, KsHazeEdges.Full) << 3;
         var blockedNext = Bit(first, KsHazeEdges.East) | Bit(second, KsHazeEdges.North) << 1 | Bit(third, KsHazeEdges.West) << 2 | Bit(fourth, KsHazeEdges.South) << 3;
         var blockedPrevious = Bit(first, KsHazeEdges.North) | Bit(second, KsHazeEdges.West) << 1 | Bit(third, KsHazeEdges.South) << 2 | Bit(fourth, KsHazeEdges.East) << 3;
-        return _splitCell.TrySplit(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], filled, blockedNext, blockedPrevious);
+        _splitCell.Set(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], filled, blockedNext, blockedPrevious);
+
+        // Both, as a cell can be split for either.
+        var hides = _cellSight.Look(_sight, corner, _splitCell);
+        if (!hides && !_splitCell.IsHeldBack())
+            return false;
+
+        _splitCell.Blend();
+        return true;
 
         static int Bit(KsHazeEdges edges, KsHazeEdges edge) => (edges & edge) != 0 ? 1 : 0;
     }
@@ -297,14 +320,14 @@ public sealed class KsVaporHazeMesh
     /// </summary>
     private void AddSplitCell(Vector2 position, float maximumOpacity, Box2? uv)
     {
-        var middle = _splitCell.Middle;
         for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
         {
             var next = KsHazeSplitCell.Next(tile);
             var previous = KsHazeSplitCell.Previous(tile);
             var haze = _splitCell.Haze(tile);
-            var nextSide = _splitCell.Side(tile);
-            var previousSide = _splitCell.Side(previous);
+            var middle = Dimmed(_splitCell.Middle, _cellSight.Middle(tile));
+            var nextSide = Dimmed(_splitCell.Side(tile), _cellSight.Side(tile, tile));
+            var previousSide = Dimmed(_splitCell.Side(previous), _cellSight.Side(previous, tile));
             if (!(haze.W + nextSide.W + previousSide.W + middle.W > 0f))
                 continue;
 
@@ -316,6 +339,8 @@ public sealed class KsVaporHazeMesh
             Vertices[vertex + 4] = Vertices[vertex + 2];
         }
 
-        static Vector2 Corner(int tile) => new(tile is 1 or 2 ? 1f : 0f, tile >= 2 ? 1f : 0f);
+        static Vector2 Corner(int tile) => KsHazeSplitCell.Offset(tile);
+
+        static Vector4 Dimmed(Vector4 haze, float share) => haze with { W = haze.W * share };
     }
 }

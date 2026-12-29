@@ -1,8 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
-using Content.Client._KS14.Fluidmos.Vapor;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Atmos.HazeEdges;
 using Content.Server.Doors.Systems;
@@ -32,33 +30,6 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
     private static readonly Angle East = Angle.FromDegrees(90);
 
     private static readonly Direction[] Directions = [Direction.North, Direction.East, Direction.South, Direction.West];
-
-    /// <summary>
-    ///     How thick haze is on the client, tiles away from the middle of the middle tile.
-    /// </summary>
-    private async Task<float> OpacityAt(GridEntity room, float distance, Vector2i direction)
-    {
-        var opacity = 0f;
-        await Pair.Client.WaitPost(() =>
-        {
-            var gridUid = Pair.ToClientUid(room.Owner);
-            var vertices = KsHazeTriangles.Build(
-                Pair.Client.EntMan.GetComponent<KsVaporHazeFadeComponent>(gridUid).Chunks,
-                Pair.Client.EntMan.GetComponentOrNull<KsHazeEdgesComponent>(gridUid)?.Chunks);
-            var point = (Vector2)Middle + new Vector2(0.51f, 0.52f) + (Vector2)direction * distance;
-            opacity = KsHazeTriangles.At(vertices, point.X, point.Y).W;
-        });
-        return opacity;
-    }
-
-    private EntityUid Spawn(GridEntity grid, EntProtoId prototype, Vector2i tile, Angle angle = default)
-    {
-        var entityManager = Pair.Server.EntMan;
-        var uid = entityManager.SpawnEntity(prototype, new EntityCoordinates(grid.Owner, tile.X + 0.5f, tile.Y + 0.5f));
-        entityManager.System<SharedTransformSystem>().SetLocalRotation(uid, angle);
-        Assert.That(entityManager.GetComponent<TransformComponent>(uid).Anchored, $"{prototype} is not anchored.");
-        return uid;
-    }
 
     /// <summary>
     ///     A room with fans from top to bottom on the east side of the middle tiles, or something else on the very middle one,

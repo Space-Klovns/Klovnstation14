@@ -445,7 +445,23 @@ has to be the gas.
     for that haze. A chunk is sent once to each player near it, and again when something in it changes. In component state
     they would go to everyone, and would tell a modified client about every door on the grid.
   - The client's mesh draws a cell in which haze is held back as its four quarters (`KsHazeSplitCell`), which agree on how thick it is
-    where they meet. Every other cell is drawn as if there were no edges.
+    where they meet. Every other cell is drawn as if there were no edges, unless it has a wall seen from behind.
+- **Walls don't tell what is behind them.** With field of view on, haze that crept into a wall shows only as far as one is on the side it
+  came from, or the far half of the wall would give away a room that is otherwise black.
+
+  | The haze | Seen from behind |
+  | --- | --- |
+  | Crept into a tile that is filled and blocks sight, such as a wall or a closed solid door | Not at all. It comes up over the first quarter of a tile past the wall's side |
+  | The same at a corner | Only from inside of both sides that meet there |
+  | On a window, on an open tile, or a closed airlock's own | As ever |
+
+  - `KsHazeSightSystem` (client) knows whether the eye that is being drawn for has field of view, by the engine's own conditions,
+    where it is on the grid, and whether a tile has an `OccluderComponent` that is on. It is the eye of each viewport and pass, not
+    the player's: z-levels below and portals have no field of view, so nothing is hidden there.
+  - `KsHazeCellSight` works out how much shows on the walls of a cell, which is then drawn as its quarters. What is on a tile is
+    looked up only for cells with a filled tile seen from behind. Walls agree where they meet, so there is no step between them. There is one
+    where the wall begins, but from behind that is out of sight.
+  - It is for looks: clients are still sent the haze itself.
 
 - **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
   the game is paused. They set in as haze thickens; thin haze is smooth. This is the client's alone, a shader
@@ -774,7 +790,9 @@ notices.
 Our own code sits next to upstream's in these `partial` files, which never conflict but stop compiling when upstream renames
 what they use:
 
+- `Content.Client/Atmos/EntitySystems/GasTileOverlaySystem.Klovn.Haze.cs`
 - `Content.Client/Atmos/Monitor/UI/Widgets/SensorInfo.Klovn.Vapor.cs`
+- `Content.Client/Atmos/Overlays/GasTileVisibleGasOverlay.Klovn.Haze.cs`, which overrides `BeforeDraw`: an override of upstream's own has to go together with it
 - `Content.Client/Guidebook/Controls/GuideReagentEmbed.Klovn.FluidReactions.cs`
 - `Content.Client/Guidebook/Controls/GuideReagentReaction.Klovn.Fluid.cs`
 - `Content.Server/Atmos/Components/HeatExchangerComponent.Klovn.Fluidmos.cs`
@@ -811,6 +829,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
 | `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge, without a step |
+| `KsHazeSightTests` | Haze on real walls, doors and windows from inside and behind, on a turned grid too, and when nothing is hidden |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
 | `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |

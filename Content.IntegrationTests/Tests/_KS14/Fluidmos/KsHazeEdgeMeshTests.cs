@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
 using Content.Client._KS14.Fluidmos.Vapor;
 using Content.Shared._KS14.Atmos.HazeEdges;
 using Content.Shared._KS14.Fluidmos.Vapor;
@@ -11,9 +12,11 @@ namespace Content.IntegrationTests.Tests._KS14.Fluidmos;
 
 /// <summary>
 ///     Where haze stops: at the edge of its tile if something thin and airtight is on that tile, such as a directional fan, and
-///         in the middle of the next one otherwise, even if that has a fan facing it or is filled. It never ends in a step.
+///         in the middle of the next one otherwise, even if that has a fan facing it or is filled. It never ends in a step, except on
+///         a wall seen from behind, which has none.
 /// </summary>
 [TestOf(typeof(KsHazeSplitCell))]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)] // Tests run at the same time, and each has its own haze.
 public sealed class KsHazeEdgeMeshTests
 {
     /// <summary>
@@ -30,12 +33,24 @@ public sealed class KsHazeEdgeMeshTests
 
     private readonly Dictionary<Vector2i, KsVaporHazeFade> _fades = new();
     private readonly Dictionary<Vector2i, KsHazeEdgeChunk> _edges = new();
+    private KsHazeSight? _sight;
 
-    [SetUp]
-    public void Clear()
+    /// <summary>
+    ///     Looks from the middle of a tile, or some tiles from there. What is filled blocks sight.
+    /// </summary>
+    private void LookFrom(Vector2i tile, Vector2 offset = default, bool blocksSight = true)
     {
-        _fades.Clear();
-        _edges.Clear();
+        var blocking = new HashSet<Vector2i>();
+        foreach (var (index, chunk) in _edges)
+        {
+            for (var i = 0; i < KsVaporHazeChunk.Size * KsVaporHazeChunk.Size; i++)
+            {
+                if (blocksSight && (chunk.Get(i) & KsHazeEdges.Full) != 0)
+                    blocking.Add(index * KsVaporHazeChunk.Size + new Vector2i(i % KsVaporHazeChunk.Size, i / KsVaporHazeChunk.Size));
+            }
+        }
+
+        _sight = new KsHazeSight(tile + new Vector2(0.5f, 0.5f) + offset, default, (_, other) => blocking.Contains(other));
     }
 
     private void SetHaze(Vector2i tile, Color color, float thickness)
@@ -108,7 +123,7 @@ public sealed class KsHazeEdgeMeshTests
     private Vector4 At(Vector2i tile, Vector2i direction, float distance)
     {
         var point = (Vector2)tile + new Vector2(0.5f + Off, 0.5f + 2f * Off) + (Vector2)direction * distance;
-        return KsHazeTriangles.At(KsHazeTriangles.Build(_fades, _edges), point.X, point.Y);
+        return KsHazeTriangles.At(KsHazeTriangles.Build(_fades, _edges, sight: _sight), point.X, point.Y);
     }
 
     /// <summary>
@@ -238,11 +253,69 @@ public sealed class KsHazeEdgeMeshTests
         }
     }
 
+    [Test]
+    public void HazeOnAWallShowsOnlyFromTheSideItCameFrom([ValueSource(nameof(Tiles))] Vector2i tile, [ValueSource(nameof(Directions))] Vector2i direction)
+    {
+        SetRow(tile, direction, Color.Red, 1f);
+        foreach (var wall in Row(tile + direction, direction))
+        {
+            AddEdges(wall, KsHazeEdges.Full);
+        }
+
+        var all = Profile(tile, direction);
+        Assert.That(all[11], Is.GreaterThan(0f), "precondition: haze doesn't creep into the wall");
+
+        LookFrom(tile, -(Vector2)direction);
+        Assert.That(Profile(tile, direction), Is.EqualTo(all).Within(0.001f), "The wall has less haze seen from the same side.");
+
+        LookFrom(tile, (Vector2)direction * 3f);
+        var behind = Profile(tile, direction);
+        using (Assert.EnterMultipleScope())
+        {
+            // Profile's first ten are on the haze's own tile.
+            Assert.That(behind[..9], Is.EqualTo(all[..9]).Within(0.001f), "Haze on its own tile changes.");
+            Assert.That(behind[10..], Is.All.Zero, "Haze shows on the back of the wall.");
+        }
+
+        LookFrom(tile, (Vector2)direction * 3f, blocksSight: false);
+        Assert.That(Profile(tile, direction), Is.EqualTo(all).Within(0.001f), "Haze doesn't show through what doesn't block sight.");
+
+        // An eighth of a tile in front of the wall.
+        LookFrom(tile, (Vector2)direction * 0.375f);
+        Assert.That(Profile(tile, direction)[11], Is.EqualTo(all[11] / 2f).Within(0.01f), "Haze jumps into view on the way past the wall.");
+    }
+
+    /// <summary>
+    ///     The corner of a room, whose wall only touches the haze at a point. Going past either side of it hides that.
+    /// </summary>
+    [Test]
+    public void HazeOnTheWallInACornerShowsOnlyFromInside([ValueSource(nameof(Tiles))] Vector2i tile, [Values(-1, 1)] int x, [Values(-1, 1)] int y)
+    {
+        var corner = new Vector2i(x, y);
+        SetHaze(tile, Color.Red, 1f);
+        AddEdges(tile + new Vector2i(x, 0), KsHazeEdges.Full);
+        AddEdges(tile + new Vector2i(0, y), KsHazeEdges.Full);
+        AddEdges(tile + corner, KsHazeEdges.Full);
+        var all = At(tile, corner, 0.6f).W;
+        Assert.That(all, Is.GreaterThan(0f), "precondition: there is no haze in the corner");
+
+        LookFrom(tile);
+        Assert.That(At(tile, corner, 0.6f).W, Is.EqualTo(all).Within(0.001f), "Less haze in the corner from inside.");
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var offset in new[] { new Vector2(2f * x, 0f), new Vector2(0f, 2f * y), new Vector2(2f * x, 2f * y) })
+            {
+                LookFrom(tile, offset);
+                Assert.That(At(tile, corner, 0.6f).W, Is.Zero, $"Haze shows on the back of the corner, {offset} from inside.");
+            }
+        }
+    }
+
     /// <summary>
     ///     A closed airlock has air, so it can have haze, which fades out towards every side of it.
     /// </summary>
     [Test]
-    public void HazeInADoorStaysInIt([Values] bool wallsBeside)
+    public void HazeInADoorStaysInIt([Values] bool wallsBeside, [Values] bool withFov)
     {
         var door = new Vector2i(3, 3);
         SetHaze(door, Color.Red, 1f);
@@ -253,8 +326,12 @@ public sealed class KsHazeEdgeMeshTests
             AddEdges(door + new Vector2i(1, 0), KsHazeEdges.Full);
         }
 
+        // It is the door's own, so it shows from anywhere.
+        if (withFov)
+            LookFrom(door, new Vector2(3f, 5f));
+
         // Also off the line between the middles, where the corners show.
-        var vertices = KsHazeTriangles.Build(_fades, _edges);
+        var vertices = KsHazeTriangles.Build(_fades, _edges, sight: _sight);
         using (Assert.EnterMultipleScope())
         {
             for (var x = -0.95f; x < 2f; x += 0.1f)
@@ -272,14 +349,15 @@ public sealed class KsHazeEdgeMeshTests
     }
 
     /// <summary>
-    ///     Whatever is around, there is no step anywhere, whether between cells, split or not, or in one that is split.
+    ///     Whatever is around, there is no step anywhere, whether between cells, split or not, or in one that is split. With field
+    ///         of view, haze can end in one only where a wall begins, which is out of sight then.
     /// </summary>
     [Test]
-    public void HazeNeverHasAStep()
+    public void HazeNeverHasAStep([Values] bool withFov, [Values(1, 2, 3, 4)] int seed)
     {
         const int size = 12;
         const float near = 0.0005f;
-        var random = new System.Random(4);
+        var random = new System.Random(seed);
         for (var x = 0; x < size; x++)
         {
             for (var y = 0; y < size; y++)
@@ -298,7 +376,10 @@ public sealed class KsHazeEdgeMeshTests
             }
         }
 
-        var vertices = KsHazeTriangles.Build(_fades, _edges);
+        if (withFov)
+            LookFrom(new Vector2i(size / 2, size / 2), new Vector2(0.4f, 0.1f));
+
+        var vertices = KsHazeTriangles.Build(_fades, _edges, sight: _sight);
         using (Assert.EnterMultipleScope())
         {
             // Cells border on each other through the middles of tiles, and their quarters along the edges of tiles.
@@ -315,8 +396,14 @@ public sealed class KsHazeEdgeMeshTests
             }
         }
 
+        bool IsWall(Vector2 point) => _sight is { } sight && sight.BlocksSight(sight.Grid, point.Floored());
+
         void AssertSame(float x, float y, Vector2 offset)
         {
+            var point = new Vector2(x, y);
+            if (IsWall(point - offset) != IsWall(point + offset))
+                return;
+
             var before = KsHazeTriangles.At(vertices, x - offset.X, y - offset.Y).W;
             var after = KsHazeTriangles.At(vertices, x + offset.X, y + offset.Y).W;
             Assert.That(after, Is.EqualTo(before).Within(0.01f), $"There is a seam at {x}, {y}.");
@@ -336,6 +423,7 @@ public sealed class KsHazeEdgeMeshTests
             }
         }
 
+        LookFrom(Vector2i.Zero);
         var mesh = new KsVaporHazeMesh();
         Run();
         Assert.That(Run(), Is.Zero, "Drawing haze with edges allocates.");
@@ -345,6 +433,7 @@ public sealed class KsHazeEdgeMeshTests
             var start = GC.GetAllocatedBytesForCurrentThread();
             mesh.Gather(_fades, new Box2(-20f, -20f, 20f, 20f));
             mesh.SetEdges(_edges);
+            mesh.SetSight(_sight);
             while (mesh.BuildBatch(1f))
             {
             }

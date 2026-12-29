@@ -1,4 +1,5 @@
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
 using Content.Client._KS14.OverlayZIndex;
 using Content.Shared._KS14.Atmos.HazeEdges;
 using Robust.Client.Graphics;
@@ -22,6 +23,7 @@ public sealed partial class KsVaporHazeOverlay : Overlay
     [Dependency] private IResourceCache _resourceCache = default!;
     [Dependency] private SharedMapSystem _mapSystem = default!;
     [Dependency] private SharedTransformSystem _transformSystem = default!;
+    [Dependency] private KsHazeSightSystem _hazeSightSystem = default!;
     [Dependency] private KsVaporHazeSystem _hazeSystem = default!;
     [Dependency] private EntityQuery<KsHazeEdgesComponent> _edgesQuery = default!;
     [Dependency] private EntityQuery<KsVaporHazeFadeComponent> _fadeQuery = default!;
@@ -64,6 +66,7 @@ public sealed partial class KsVaporHazeOverlay : Overlay
                 continue;
 
             _mesh.SetEdges(_edgesQuery.CompOrNull(gridUid)?.Chunks);
+            _mesh.SetSight(_hazeSightSystem.Get(args.Viewport.Eye, gridUid));
             handle.SetTransform(worldMatrix);
             while (_mesh.BuildBatch(_hazeSystem.MaximumOpacity))
             {

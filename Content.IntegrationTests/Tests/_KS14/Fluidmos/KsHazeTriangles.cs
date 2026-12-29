@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Content.Client._KS14.Atmos.HazeSight;
 using Content.Client._KS14.Fluidmos.Vapor;
 using Content.Shared._KS14.Atmos.HazeEdges;
 using Robust.Client.Graphics;
@@ -17,7 +18,7 @@ public static class KsHazeTriangles
     private static readonly Box2 View = new(-20f, -20f, 20f, 20f);
 
     /// <returns>Every triangle, corner by corner.</returns>
-    public static List<DrawVertexUV2DColor> Build(Dictionary<Vector2i, KsVaporHazeFade> fades, Dictionary<Vector2i, KsHazeEdgeChunk>? edges, float maximumOpacity = 1f)
+    public static List<DrawVertexUV2DColor> Build(Dictionary<Vector2i, KsVaporHazeFade> fades, Dictionary<Vector2i, KsHazeEdgeChunk>? edges, float maximumOpacity = 1f, KsHazeSight? sight = null)
     {
         var mesh = new KsVaporHazeMesh();
         var vertices = new List<DrawVertexUV2DColor>();
@@ -25,6 +26,7 @@ public static class KsHazeTriangles
             return vertices;
 
         mesh.SetEdges(edges);
+        mesh.SetSight(sight);
         while (mesh.BuildBatch(maximumOpacity))
         {
             vertices.AddRange(mesh.Indices.Take(mesh.IndexCount).Select(index => mesh.Vertices[index]));

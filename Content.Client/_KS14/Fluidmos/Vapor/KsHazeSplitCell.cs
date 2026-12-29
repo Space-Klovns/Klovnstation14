@@ -3,8 +3,8 @@ using System.Numerics;
 namespace Content.Client._KS14.Fluidmos.Vapor;
 
 /// <summary>
-///     One cell of <see cref="KsVaporHazeMesh"/> that something airtight keeps haze from crossing, as the four quarters its
-///         tiles take up of it. Tiles are numbered around it.
+///     One cell of <see cref="KsVaporHazeMesh"/> with something airtight in it, as the four quarters its tiles take up of it. Tiles
+///         are numbered around it, starting with the bottom left one.
 /// </summary>
 /// <remarks>
 ///     Haze goes from its tile to the next one unless something thin on its own side of the edge is in the way. It also goes
@@ -32,8 +32,7 @@ public sealed class KsHazeSplitCell
     /// <param name="filled">A bit for each tile that is filled.</param>
     /// <param name="blockedNext">A bit for each tile with something thin on its own side facing the next one.</param>
     /// <param name="blockedPrevious">The same, for the previous one.</param>
-    /// <returns>Whether haze is held back anywhere in it. If not, it is drawn like any other, and this has nothing to give.</returns>
-    public bool TrySplit(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, int filled, int blockedNext, int blockedPrevious)
+    public void Set(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, int filled, int blockedNext, int blockedPrevious)
     {
         _haze[0] = first;
         _haze[1] = second;
@@ -42,12 +41,14 @@ public sealed class KsHazeSplitCell
         _filled = filled;
         _blockedNext = blockedNext;
         _blockedPrevious = blockedPrevious;
+    }
 
-        if (!IsHeldBack())
-            return false;
-
-        Blend();
-        return true;
+    /// <summary>
+    ///     Where a tile is from the first one.
+    /// </summary>
+    public static Vector2i Offset(int tile)
+    {
+        return new Vector2i(tile is 1 or 2 ? 1 : 0, tile >= 2 ? 1 : 0);
     }
 
     public static int Next(int tile)
@@ -76,7 +77,17 @@ public sealed class KsHazeSplitCell
         return _sides[tile];
     }
 
-    private bool IsHeldBack()
+    public bool HasFilled => _filled != 0;
+
+    public bool IsFilled(int tile)
+    {
+        return (_filled >> tile & 1) != 0;
+    }
+
+    /// <summary>
+    ///     Whether something keeps haze from crossing it anywhere. If not, <see cref="Blend"/> gives what any other cell has there.
+    /// </summary>
+    public bool IsHeldBack()
     {
         for (var tile = 0; tile < Tiles; tile++)
         {
@@ -91,9 +102,10 @@ public sealed class KsHazeSplitCell
     }
 
     /// <summary>
-    ///     Works out what is between the tiles. The colors are those an ordinary cell has there.
+    ///     Works out what is between the tiles: <see cref="Middle"/> and <see cref="Side"/>. There must be some haze. The colors
+    ///         are those an ordinary cell has there.
     /// </summary>
-    private void Blend()
+    public void Blend()
     {
         var color = Vector4.Zero;
         var thickness = 0f;
@@ -103,7 +115,6 @@ public sealed class KsHazeSplitCell
             thickness += haze.W;
         }
 
-        // Never zero, as something is held back.
         color /= thickness;
         Middle = color with { W = Thickness(AllTiles) };
 
@@ -182,10 +193,5 @@ public sealed class KsHazeSplitCell
 
         var blocked = other == Next(tile) ? _blockedNext : _blockedPrevious;
         return !IsFilled(tile) && (blocked >> tile & 1) == 0;
-    }
-
-    private bool IsFilled(int tile)
-    {
-        return (_filled >> tile & 1) != 0;
     }
 }
