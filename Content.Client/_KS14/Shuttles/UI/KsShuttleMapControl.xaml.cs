@@ -82,9 +82,6 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     /// <summary>Whether the SENSORS overlay (network cones + live contacts) is switched on. Default off.</summary>
     public bool KsShowSensors;
 
-    /// <summary>How far inside the chart edge an off-view ally's pin sits, leaving room for its chevron.</summary>
-    private const float KsEdgePinMarginPx = 12f;
-
     /// <summary>The console's sensor picture, pushed with the nav state. Null = no picture.</summary>
     private KsSensorNavState? _ksSensorNav;
 
@@ -93,6 +90,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     private KsInstrumentPalette KsPalette => KsHud.GetScreen("map");
 
     private readonly Font _ksFont;
+    private readonly KsMapSensors _ksMapSensors;
 
     public KsShuttleMapControl() : base(256f, 512f, 512f)
     {
@@ -106,6 +104,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
 
         _font = new VectorFont(cache.GetResource<FontResource>("/EngineFonts/NotoSans/NotoSans-Regular.ttf"), 10);
         _ksFont = cache.GetFont(KsInstrumentSheetlet.FontPath, KsInstrumentSheetlet.FontSizeBody);
+        _ksMapSensors = new KsMapSensors(_ksFont);
     }
 
     public void SetMap(MapId mapId, Vector2 offset, bool recentering = false)
@@ -259,21 +258,6 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
                && shuttleXform.MapID == ViewingMap;
     }
 
-    /// <summary>Whether the network holds a self-reporting member other than this ship.</summary>
-    private bool KsHasAllyContact()
-    {
-        if (_ksSensorNav?.Contacts is not { } contacts)
-            return false;
-
-        foreach (var contact in contacts)
-        {
-            if (contact.IsAlly())
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     ///     World space to chart pixels: the same -Offset -> scale(MinimapScale,
     ///         -MinimapScale) -> mid-point chain the stock draw applies step by step.
@@ -314,136 +298,6 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         }
     }
 
-    /// <summary>Per-frame scratch for the cone vertices.</summary>
-    private Vector2[] _ksConeVerts = Array.Empty<Vector2>();
-
-    /// <summary>
-    ///     The network's coverage cones, own and datalink-relayed alike: every apex
-    ///         arrives framed against the console's grid, so one matrix chain places
-    ///         them all (fan boundaries ride their apex as world-oriented offsets, see
-    ///         <see cref="KsSensorRegionState.WorldOffsets"/>). The radar tab
-    ///         deliberately does not draw the relayed ones.
-    /// </summary>
-    private void KsDrawSensorCones(DrawingHandleScreen handle, in KsScopeFrame frame)
-    {
-        if (_ksSensorNav?.Regions is not { } regions || _shuttleEntity is not { } shuttle)
-            return;
-
-        var gridToView = _xformSystem.GetWorldMatrix(shuttle) * frame.WorldToView;
-
-        foreach (var region in regions)
-        {
-            if (region.Points.Count < 3)
-                continue;
-
-            KsRegionDraw.Draw(handle, frame, region, gridToView, filled: true, ref _ksConeVerts);
-        }
-    }
-
-    /// <summary>
-    ///     Live position-fixed contacts as tier-coloured markers. Live fixes only: a
-    ///         bearing-only track has no charted position, and memory ghosts belong to
-    ///         the RADAR/ESM instruments. An off-view datalinked ally pins to the chart
-    ///         edge with an outward chevron so the operator always knows where the
-    ///         network is; every other off-view contact simply drops.
-    /// </summary>
-    private void KsDrawSensorContacts(DrawingHandleScreen handle, Matrix3x2 worldToView, bool alliesOnly)
-    {
-        if (_ksSensorNav?.Contacts is not { } contacts)
-            return;
-
-        var viewBounds = PixelRect;
-        var curTime = _timing.CurTime;
-
-        foreach (var contact in contacts)
-        {
-            if (!contact.Live || contact.Quality != KsPositionQuality.Exact)
-                continue;
-
-            var ally = contact.IsAlly();
-            if (alliesOnly && !ally)
-                continue;
-
-            var color = ally ? KsHud.Ally : KsHud.GetContactColor(contact.Type);
-            // Dead-reckoned like the radar scope, so a moving marker glides between
-            // sensor pushes instead of stepping.
-            var pos = Vector2.Transform(contact.EstimatedPosition(curTime), worldToView);
-
-            var onScreen = viewBounds.Contains(pos.Floored());
-            if (!onScreen && !ally)
-                continue;
-
-            if (!onScreen)
-            {
-                // The pin rides the ray from the view centre, so it sits on the true
-                // direction from wherever the operator has dragged the chart to.
-                var away = pos - MidPointVector;
-                if (away.LengthSquared() < 1e-6f)
-                    continue;
-
-                pos = KsClampToChartEdge(pos, KsEdgePinMarginPx * UIScale);
-                KsDrawEdgeChevron(handle, pos, Vector2.Normalize(away), color);
-            }
-
-            handle.DrawCircle(pos, 4f, color.WithAlpha(0.25f));
-            handle.DrawCircle(pos, 4f, color, false);
-
-            var label = contact.Designation ?? contact.Name;
-            if (label == null)
-                continue;
-
-            var labelPos = pos + new Vector2(6f, -6f);
-            if (!onScreen)
-            {
-                // A pinned label would run off the very edge its marker hugs, so it
-                // clamps back inside the chart like the range-ring labels do.
-                var dim = handle.GetDimensions(_ksFont, label, 0.8f);
-                labelPos = Vector2.Clamp(labelPos, Vector2.Zero, Vector2.Max(Vector2.Zero, (Vector2) PixelSize - dim));
-            }
-
-            handle.DrawString(_ksFont, labelPos, label, 0.8f, color);
-        }
-    }
-
-    /// <summary>
-    ///     Where the segment from the view centre toward <paramref name="pos"/> crosses
-    ///         the chart rect inset by <paramref name="margin"/>: the standard slab
-    ///         test, anchored at the centre so the pin holds its true bearing through
-    ///         chart drags and zooms.
-    /// </summary>
-    private Vector2 KsClampToChartEdge(Vector2 pos, float margin)
-    {
-        var origin = MidPointVector;
-        var d = pos - origin;
-        var t = 1f;
-
-        for (var axis = 0; axis < 2; axis++)
-        {
-            var o = axis == 0 ? origin.X : origin.Y;
-            var dv = axis == 0 ? d.X : d.Y;
-            var max = (axis == 0 ? PixelSize.X : PixelSize.Y) - margin;
-
-            if (MathF.Abs(dv) < 1e-6f)
-                continue;
-
-            var bound = dv > 0f ? max : margin;
-            t = MathF.Min(t, (bound - o) / dv);
-        }
-
-        return origin + d * MathF.Max(0f, t);
-    }
-
-    /// <summary>Two short strokes at a pinned marker, pointing off-chart along the contact's true direction.</summary>
-    private void KsDrawEdgeChevron(DrawingHandleScreen handle, Vector2 pos, Vector2 outward, Color color)
-    {
-        var perp = new Vector2(-outward.Y, outward.X);
-        var tip = pos + outward * 9f * UIScale;
-        var arm = 5f * UIScale;
-
-        handle.DrawLine(tip, tip - outward * arm + perp * arm, color);
-        handle.DrawLine(tip, tip - outward * arm - perp * arm, color);
-    }
-
     protected override void Draw(DrawingHandleScreen handle)
     {
         base.Draw(handle);
@@ -460,7 +314,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         // Allies survive the SENSORS toggle: a datalinked ship is telling you where it
         // is, not showing up as a sensor return, so the fleet stays plotted while the
         // operator declutters everything the sensors found.
-        var ksAllies = ksAvailable && !ksSensors && KsHasAllyContact();
+        var ksAllies = ksAvailable && !ksSensors && KsMapSensors.HasAlly(_ksSensorNav?.Contacts);
 
         // Fork change: an un-pinged chart with the sensor overlay on still shows the
         // live picture instead of NO SIGNAL; the ping objects and the sensor layer are
@@ -486,8 +340,8 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         KsDrawRangeRings(handle, ksFrame.WorldToView);
 
         // Coverage under everything else: the picture reads through it.
-        if (ksSensors)
-            KsDrawSensorCones(handle, ksFrame);
+        if (ksSensors && _shuttleEntity is { } shuttleUid)
+            _ksMapSensors.DrawCones(handle, ksFrame, _ksSensorNav?.Regions, _xformSystem.GetWorldMatrix(shuttleUid) * ksFrame.WorldToView);
 
         // Up here because the FTL range wants to layer below most things.
         if (FtlMode)
@@ -649,7 +503,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         // Live contacts sit over the pinged diamonds: fresher data wins the eye, and a
         // dot on a diamond reads as "pinged AND currently tracked".
         if (ksSensors || ksAllies)
-            KsDrawSensorContacts(handle, ksFrame.WorldToView, alliesOnly: !ksSensors);
+            _ksMapSensors.DrawContacts(handle, ksFrame, _ksSensorNav?.Contacts, MidPointVector, controlLocalBounds, alliesOnly: !ksSensors);
 
         var mousePos = _inputs.MouseScreenPosition;
         var mouseLocalPos = GetLocalPosition(mousePos);
