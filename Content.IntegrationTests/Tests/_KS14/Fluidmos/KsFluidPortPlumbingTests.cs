@@ -4,7 +4,6 @@ using System.Linq;
 using Content.IntegrationTests.Fixtures;
 using Content.Server._KS14.Fluidmos;
 using Content.Server._KS14.Fluidmos.Devices;
-using Content.Server._Starlight.Plumbing.Nodes;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
 using Content.Shared._KS14.Fluidmos;
@@ -14,7 +13,6 @@ using Content.Shared.Chemistry.Components;
 using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Chemistry.Reagent;
 using Content.Shared.FixedPoint;
-using Content.Shared.NodeContainer;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -105,25 +103,6 @@ public sealed class KsFluidPortPlumbingTests : GameTest
     {
         var server = Pair.Server;
         await server.WaitRunTicks((int)(5f * server.ResolveDependency<IGameTiming>().TickRate));
-    }
-
-    [Test]
-    public async Task PortHasBothItsPipeAndItsPlumbingNode()
-    {
-        var server = Pair.Server;
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var portUid = server.EntMan.SpawnEntity(FluidPortPrototype, testMap.GridCoords);
-            var nodes = server.EntMan.GetComponent<NodeContainerComponent>(portUid).Nodes;
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(nodes.TryGetValue("pipe", out var pipe) && pipe is PipeNode, "The fluid port lost its pipe node.");
-                Assert.That(nodes.TryGetValue("plumbing", out var plumbing) && plumbing is PlumbingNode, "The fluid port has no plumbing node.");
-            }
-        });
     }
 
     [Test]

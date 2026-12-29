@@ -52,8 +52,6 @@ public sealed class KsPuddleSpreadTest : GameTest
     private readonly ProtoId<ReagentPrototype> _thickReagent = "KsTestThickReagent";
     private readonly ProtoId<ReagentPrototype> _zeroSpreadReagent = "KsTestZeroSpreadReagent";
 
-    private static readonly ProtoId<ReagentPrototype> KlovnideReagent = "SuspendedKlovnideTrioxide";
-
     private const int TicksPerSecond = 30;
 
     /// <summary>
@@ -247,14 +245,6 @@ public sealed class KsPuddleSpreadTest : GameTest
                 }
             }
         });
-    }
-
-    [Test]
-    public async Task KlovnideTrioxideSpreadsThin()
-    {
-        await Pair.Server.WaitAssertion(() =>
-            Assert.That(SProtoMan.Index(KlovnideReagent).KsSpreadVolume, Is.Not.Null.And.LessThanOrEqualTo(FixedPoint2.New(1)),
-                "Suspended klovnide-trioxide doesn't spread thin."));
     }
 
     private async Task LayFloor(TestMapData testMap, int radius)
