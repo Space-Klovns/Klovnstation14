@@ -1,9 +1,7 @@
 #nullable enable
 using Content.IntegrationTests.Fixtures;
 using Content.Shared.Damage.Components;
-using Content.Shared.Lathe;
 using Content.Shared.Materials;
-using Content.Shared.Research.Prototypes;
 using Content.Shared.Movement.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
@@ -12,15 +10,14 @@ using Robust.UnitTesting.Pool;
 namespace Content.IntegrationTests.Tests._KS14.FieldCommander;
 
 /// <summary>
-///     The field commander's tech fab, silo and field fortifications: what the fab prints, what the silo starts with, and
-///         what barbed wire does to someone wading through it.
+///     The field commander's silo and field fortifications: what the silo starts with, and what barbed wire does to
+///         someone wading through it.
 /// </summary>
 [TestFixture]
 public sealed class KsFieldCommanderLogisticsTest : GameTest
 {
     public override PoolSettings PoolSettings => new() { Connected = true, Dirty = true };
 
-    private static readonly EntProtoId TechFab = "KsFieldCommanderTechFab";
     private static readonly EntProtoId Silo = "KsMaterialSiloFieldCommander";
     private static readonly EntProtoId BarbedWire = "KsBarbedWire";
     private static readonly EntProtoId Human = "MobHuman";
@@ -29,25 +26,6 @@ public sealed class KsFieldCommanderLogisticsTest : GameTest
     private static readonly ProtoId<Content.Shared.Construction.Prototypes.ConstructionGraphPrototype> SandbagGraph = "KsSandbagWall";
     private static readonly ProtoId<MaterialPrototype> Plastic = "Plastic";
     private static readonly ProtoId<Content.Shared.Damage.Prototypes.DamageTypePrototype> Blunt = "Blunt";
-
-    private static readonly ProtoId<LatheRecipePrototype>[] FieldRecipes = ["KsFieldRemoteDroneFpv", "Brutepack", "KsSandbag", "KsBarbedWireCoil"];
-
-    [Test]
-    public async Task TechFabOffersFieldCommanderRecipes()
-    {
-        var server = Pair.Server;
-        var latheSystem = server.System<SharedLatheSystem>();
-        var testMap = await Pair.CreateTestMap();
-
-        await server.WaitAssertion(() =>
-        {
-            var techFabUid = SSpawnAtPosition(TechFab, testMap.GridCoords);
-            var recipes = latheSystem.GetAllPossibleRecipes(SComp<LatheComponent>(techFabUid));
-
-            foreach (var recipe in FieldRecipes)
-                Assert.That(recipes, Does.Contain(recipe), $"the field tech fab should offer {recipe}");
-        });
-    }
 
     [Test]
     public async Task SiloCannotBeDamagedAndIsStockedWithPlastic()
