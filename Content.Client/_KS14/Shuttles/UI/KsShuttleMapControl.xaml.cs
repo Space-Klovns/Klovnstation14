@@ -320,7 +320,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         }
     }
 
-    /// <summary>Per-frame scratch for the cone vertices, sliced by BuildVerts' returned count.</summary>
+    /// <summary>Per-frame scratch for the cone vertices.</summary>
     private Vector2[] _ksConeVerts = Array.Empty<Vector2>();
 
     /// <summary>
@@ -330,30 +330,19 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
     ///         <see cref="KsSensorRegionState.WorldOffsets"/>). The radar tab
     ///         deliberately does not draw the relayed ones.
     /// </summary>
-    private void KsDrawSensorCones(DrawingHandleScreen handle, Matrix3x2 worldToView)
+    private void KsDrawSensorCones(DrawingHandleScreen handle, in KsScopeFrame frame)
     {
         if (_ksSensorNav?.Regions is not { } regions || _shuttleEntity is not { } shuttle)
             return;
 
-        var gridToView = _xformSystem.GetWorldMatrix(shuttle) * worldToView;
-        var reduced = _cfg.GetCVar(KsCCVars.HudReducedMotion);
+        var gridToView = _xformSystem.GetWorldMatrix(shuttle) * frame.WorldToView;
 
         foreach (var region in regions)
         {
             if (region.Points.Count < 3)
                 continue;
 
-            var tint = KsHud.GetContactColor(region.Type);
-
-            var pulse = region.Emitting
-                ? KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds, reduced)
-                : 1f;
-
-            var count = KsRegionDraw.BuildVerts(region, gridToView, worldToView, ref _ksConeVerts);
-
-            // verts[0] is the apex: the fan fills the cone, the stroked boundary skips it.
-            handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _ksConeVerts.AsSpan(0, count), tint.WithAlpha(KsHud.ConeFillAlpha * pulse));
-            handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, _ksConeVerts.AsSpan(1, count - 1), tint.WithAlpha(KsHud.ConeLineAlpha * pulse));
+            KsRegionDraw.Draw(handle, frame, region, gridToView, filled: true, ref _ksConeVerts);
         }
     }
 
@@ -499,12 +488,12 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         var viewportObjects = GetViewportMapObjects(matty, mapObjects);
         _viewportExclusions.Clear();
 
-        var ksWorldToView = KsWorldToView();
-        KsDrawRangeRings(handle, ksWorldToView);
+        var ksFrame = new KsScopeFrame(PixelSize, UIScale, KsWorldToView(), _timing.CurTime, _cfg.GetCVar(KsCCVars.HudReducedMotion), KsHud);
+        KsDrawRangeRings(handle, ksFrame.WorldToView);
 
         // Coverage under everything else: the picture reads through it.
         if (ksSensors)
-            KsDrawSensorCones(handle, ksWorldToView);
+            KsDrawSensorCones(handle, ksFrame);
 
         // Up here because the FTL range wants to layer below most things.
         if (FtlMode)
@@ -666,7 +655,7 @@ public sealed partial class KsShuttleMapControl : BaseShuttleControl
         // Live contacts sit over the pinged diamonds: fresher data wins the eye, and a
         // dot on a diamond reads as "pinged AND currently tracked".
         if (ksSensors || ksAllies)
-            KsDrawSensorContacts(handle, ksWorldToView, alliesOnly: !ksSensors);
+            KsDrawSensorContacts(handle, ksFrame.WorldToView, alliesOnly: !ksSensors);
 
         var mousePos = _inputs.MouseScreenPosition;
         var mouseLocalPos = GetLocalPosition(mousePos);

@@ -123,7 +123,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     private readonly string _ksLiveText = Loc.GetString("ks-sensor-contact-live");
     private readonly string _ksJammedText = Loc.GetString("ks-sensor-jammed");
 
-    /// <summary>Per-frame scratch for the coverage-fan vertices, sliced by BuildVerts' returned count.</summary>
+    /// <summary>Per-frame scratch for the coverage-fan vertices.</summary>
     private Vector2[] _ksRegionVerts = Array.Empty<Vector2>();
 
     /// <summary>Per-frame scratch for the batched life-sign dot triangles, one chunk's worth.</summary>
@@ -300,6 +300,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
         var shuttleToWorld = Matrix3x2.Multiply(posMatrix, ourEntMatrix);
         Matrix3x2.Invert(shuttleToWorld, out var worldToShuttle);
         var shuttleToView = Matrix3x2.CreateScale(new Vector2(MinimapScale, -MinimapScale)) * Matrix3x2.CreateTranslation(MidPointVector);
+        var frame = new KsScopeFrame(PixelSize, UIScale, worldToShuttle * shuttleToView, _timing.CurTime, _cfg.GetCVar(KsCCVars.HudReducedMotion), KsHud);
 
         var ourGridId = xform.GridUid;
         if (EntManager.TryGetComponent<MapGridComponent>(ourGridId, out var ourGrid))
@@ -312,7 +313,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             KsDrawInterests(handle, ourGridToView, (ourGridId.Value, ourGrid));
 
             // Coverage fans, under the hull and contacts.
-            KsDrawSensorRegions(handle, ourGridToView, worldToShuttle * shuttleToView, EntManager.GetNetEntity(ourGridId.Value));
+            KsDrawSensorRegions(handle, frame, ourGridToView, EntManager.GetNetEntity(ourGridId.Value));
 
             if (fixturesQuery.HasComponent(ourGridId.Value))
             {
@@ -1235,12 +1236,10 @@ public sealed partial class KsRadarControl : BaseShuttleControl
     ///         hold their world bearing while the ship spins, and a jammer wedge stays
     ///         fully grid-local because it follows its mount.
     /// </summary>
-    private void KsDrawSensorRegions(DrawingHandleScreen handle, Matrix3x2 gridToView, Matrix3x2 worldToView, NetEntity ourGridNet)
+    private void KsDrawSensorRegions(DrawingHandleScreen handle, in KsScopeFrame frame, Matrix3x2 gridToView, NetEntity ourGridNet)
     {
         if (_ksSensorRegions == null)
             return;
-
-        var reduced = _cfg.GetCVar(KsCCVars.HudReducedMotion);
 
         foreach (var region in _ksSensorRegions)
         {
@@ -1254,24 +1253,7 @@ public sealed partial class KsRadarControl : BaseShuttleControl
             if (mode == KsCoverageDisplayMode.Off)
                 continue;
 
-            // Tint to the type's contact colour so a cone reads as that sensor's reach.
-            var tint = KsHud.GetContactColor(region.Type);
-
-            // An emitting cone (radar / jammer) pulses as a reminder that running it
-            // exposes you to enemy ELINT; passive fans hold steady. Reduce-motion holds
-            // it at its peak instead of blinking.
-            var pulse = region.Emitting
-                ? KsHud.ConePulse.Eval(_timing.CurTime.TotalSeconds, reduced)
-                : 1f;
-
-            var count = KsRegionDraw.BuildVerts(region, gridToView, worldToView, ref _ksRegionVerts);
-
-            // verts[0] is the apex: the fan fills the star-shaped cone in Filled mode,
-            // and the boundary stroke skips the apex.
-            if (mode == KsCoverageDisplayMode.Filled)
-                handle.DrawPrimitives(DrawPrimitiveTopology.TriangleFan, _ksRegionVerts.AsSpan(0, count), tint.WithAlpha(KsHud.ConeFillAlpha * pulse));
-
-            handle.DrawPrimitives(DrawPrimitiveTopology.LineStrip, _ksRegionVerts.AsSpan(1, count - 1), tint.WithAlpha(KsHud.ConeLineAlpha * pulse));
+            KsRegionDraw.Draw(handle, frame, region, gridToView, filled: mode == KsCoverageDisplayMode.Filled, ref _ksRegionVerts);
         }
     }
 
