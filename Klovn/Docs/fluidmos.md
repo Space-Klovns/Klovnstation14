@@ -425,20 +425,27 @@ has to be the gas.
 - **The client** fades from one update to the next (`KsVaporHazeFade`) and blends from the middle of each tile to the
   middle of the next (`KsVaporHazeMesh`). So haze reaches to the middle of a wall,
   window or closed door, not the room behind it.
-- **Edges.** Haze stops right at the edge of its tile, from both sides, where something thin and airtight is between it and the
-  next one, on either tile: a directional fan or window, a closed windoor. It creeps halfway into a tile that is filled: by one
-  thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air. It
-  doesn't slip through where two walls only touch, nor come out of a closed airlock, which can hold vapor of its own.
+- **Edges.** What blocks air blocks haze, and haze never ends in a step. Which tile the thing is on decides where it fades:
+
+  | Beside the haze | What the haze does |
+  | --- | --- |
+  | Something thin on its own tile, facing out: a directional fan or window, a closed windoor | Fades to nothing within its own tile, from the middle to the edge |
+  | The same on the next tile, facing the haze | Fades across the edge, halfway onto the next tile, as if nothing were there |
+  | A tile that is filled: by one thing that blocks air on every side, such as a wall, a full window or a closed door, or by several that leave no air | Creeps halfway into it |
+
+  - With haze on both sides, what is held back fades to what the other side has, so two tiles alike have no dip. A
+    closed airlock can hold vapor of its own, which fades out within it. Haze doesn't slip through where two walls only touch,
+    nor go around a fan that stands alone to show up behind it.
   - It all follows from `AirtightComponent`, so a new entity needs nothing to be set for it. A tiny fan blocks every side of
     its tile, so it counts as filling it.
-  - `KsHazeEdgeSystem` (server) works out three bits per tile (`KsHazeEdges`) for the 8 by 8 chunks with vapor haze or visible
-    gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
+  - `KsHazeEdgeSystem` (server) works out five bits per tile (`KsHazeEdges`: its four sides, or that it is filled)
+    for the 8 by 8 chunks with vapor haze or visible gas and the chunks around those. It looks at a chunk again only after an `AirtightChanged` event in it: a door, a turn, a
     deletion, a grid split. `KsVaporHazeSenderSystem` sends them in the same message as the haze.
-  - They cost about 11 bytes a chunk: 253 bytes for a grid of 30 by 17 tiles full of rooms with haze in 8 chunks, next to 1089
+  - They cost about 13 bytes a chunk: 301 bytes for a grid of 30 by 17 tiles full of rooms with haze in 8 chunks, next to 1089
     for that haze. A chunk is sent once to each player near it, and again when something in it changes. In component state
     they would go to everyone, and would tell a modified client about every door on the grid.
-  - The client's mesh draws a cell in which haze is stopped as its four quarters (`KsHazeSplitCell`). Every other cell is
-    drawn as before.
+  - The client's mesh draws a cell in which haze is held back as its four quarters (`KsHazeSplitCell`), which agree on how thick it is
+    where they meet. Every other cell is drawn as if there were no edges.
 
 - **Thick haze is uneven.** It has soft patches a few tiles wide, denser and thinner, that drift slowly and stand still while
   the game is paused. They set in as haze thickens; thin haze is smooth. This is the client's alone, a shader
@@ -803,7 +810,7 @@ Tests live in `Content.IntegrationTests/Tests/_KS14/Fluidmos/`:
 | `KsTileVaporTests`, `KsTileVaporDeviceTests` | Vapor in tile air: spreading, wind, what carries it, the upstream lines it hangs on |
 | `KsTileVaporReleaseTests`, `KsTileVaporBreathingTests`, `Atmos/KsAirAlarmFumesTest` | Vapor let out, scrubbed, breathed, touched, fading and measured |
 | `KsVaporHazeTests`, `KsVaporHazeMeshTests` | Who is sent haze and when (PVS on), splits, replays, the kill switch, odd cvars; its depth, colors, fades, drift, noise texture and triangles |
-| `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge |
+| `KsHazeEdgeTests`, `KsHazeEdgeMeshTests` | Where haze stops: real fans, windoors and walls through to the client's triangles, visible gas, splits, replays; every way it can meet an edge, without a step |
 | `KsFluidmosDeviceTests`, `KsFluidmosNewDeviceTests`, `KsFluidPortPlumbingTests` | Device transfers, spills, the three devices |
 | `KsLiquidOnlyDeviceTests` | Every moving device with an inlet of liquid and no gas |
 | `KsReagentTapTests` | Drawing off by hand: proportions, data, heat, full and refusing containers, tools |

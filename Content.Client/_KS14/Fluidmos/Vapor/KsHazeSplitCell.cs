@@ -3,51 +3,51 @@ using System.Numerics;
 namespace Content.Client._KS14.Fluidmos.Vapor;
 
 /// <summary>
-///     One cell of <see cref="KsVaporHazeMesh"/> that something airtight runs through, as the four quarters its tiles take up
-///         of it. Tiles are numbered around it.
+///     One cell of <see cref="KsVaporHazeMesh"/> that something airtight keeps haze from crossing, as the four quarters its
+///         tiles take up of it. Tiles are numbered around it.
 /// </summary>
 /// <remarks>
-///     Haze goes from a tile to the next one if nothing is in between. It also goes into one that is filled, such as by a wall,
-///         but not on from there, nor out of one that has thicker haze of its own, such as a closed airlock. What is left
-///         in that one has a step around it, towards a wall beside it too.
+///     Haze goes from its tile to the next one unless something thin on its own side of the edge is in the way. It also goes
+///         into a tile that is filled, such as by a wall, but not on from there, nor out of one that has haze of its own, such
+///         as a closed airlock. Where it can't go on, it thins out on its own tile to what is there already. Quarters agree
+///         on how thick it is where they meet, so there is never a step.
 /// </remarks>
 public sealed class KsHazeSplitCell
 {
     public const int Tiles = 4;
 
-    /// <summary>
-    ///     Two filled tiles that only touch at the corner, with haze able to go neither way between the others.
-    /// </summary>
-    private const int OneDiagonal = 0b0101;
-
-    private const int OtherDiagonal = 0b1010;
+    private const int AllTiles = (1 << Tiles) - 1;
 
     private readonly Vector4[] _haze = new Vector4[Tiles];
+    private readonly Vector4[] _sides = new Vector4[Tiles];
     private int _filled;
-    private int _closed;
+    private int _blockedNext;
+    private int _blockedPrevious;
+
+    /// <summary>
+    ///     The haze in the middle of the cell.
+    /// </summary>
+    public Vector4 Middle { get; private set; }
 
     /// <param name="filled">A bit for each tile that is filled.</param>
-    /// <param name="closed">A bit for each tile with something thin between it and the next one.</param>
-    /// <returns>Whether haze is stopped anywhere in it. If not, it is drawn like any other.</returns>
-    public bool TrySplit(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, int filled, int closed)
+    /// <param name="blockedNext">A bit for each tile with something thin on its own side facing the next one.</param>
+    /// <param name="blockedPrevious">The same, for the previous one.</param>
+    /// <returns>Whether haze is held back anywhere in it. If not, it is drawn like any other, and this has nothing to give.</returns>
+    public bool TrySplit(Vector4 first, Vector4 second, Vector4 third, Vector4 fourth, int filled, int blockedNext, int blockedPrevious)
     {
         _haze[0] = first;
         _haze[1] = second;
         _haze[2] = third;
         _haze[3] = fourth;
         _filled = filled;
-        _closed = closed;
+        _blockedNext = blockedNext;
+        _blockedPrevious = blockedPrevious;
 
-        if (filled is OneDiagonal or OtherDiagonal)
-            return true;
+        if (!IsHeldBack())
+            return false;
 
-        for (var tile = 0; tile < Tiles; tile++)
-        {
-            if (!Passes(tile, Next(tile)))
-                return true;
-        }
-
-        return false;
+        Blend();
+        return true;
     }
 
     public static int Next(int tile)
@@ -60,113 +60,132 @@ public sealed class KsHazeSplitCell
         return (tile + Tiles - 1) % Tiles;
     }
 
+    /// <summary>
+    ///     The haze in the middle of a tile.
+    /// </summary>
     public Vector4 Haze(int tile)
     {
         return _haze[tile];
     }
 
     /// <summary>
-    ///     A tile's haze where it meets one beside it: halfway to the other's, or all of its own if it is stopped there.
+    ///     The haze halfway between a tile and the next one.
     /// </summary>
-    public Vector4 Side(int tile, int other)
+    public Vector4 Side(int tile)
     {
-        var haze = _haze[tile];
-        if (!Passes(tile, other))
-            return haze;
+        return _sides[tile];
+    }
 
-        var otherHaze = _haze[other];
-        // A tile without haze has no color.
-        if (haze.W <= 0f)
-            haze = otherHaze with { W = haze.W };
-        else if (otherHaze.W <= 0f)
-            otherHaze = haze with { W = otherHaze.W };
+    private bool IsHeldBack()
+    {
+        for (var tile = 0; tile < Tiles; tile++)
+        {
+            for (var other = 0; other < Tiles; other++)
+            {
+                if (_haze[tile].W > _haze[other].W && !Reaches(tile, other))
+                    return true;
+            }
+        }
 
-        return (haze + otherHaze) / 2f;
+        return false;
     }
 
     /// <summary>
-    ///     A tile's haze in the middle of the cell: that of every tile haze can get to from it within the cell, evened out.
+    ///     Works out what is between the tiles. The colors are those an ordinary cell has there.
     /// </summary>
-    public Vector4 Middle(int tile)
+    private void Blend()
     {
-        if (!IsFilled(tile))
-            return Average(tile);
-
-        // Haze may come in from two sides that don't meet.
-        var next = Next(tile);
-        var previous = Previous(tile);
-        var fromNext = Enters(next, tile);
-        var fromPrevious = Enters(previous, tile);
-        if (!fromNext && !fromPrevious)
-            return _haze[tile];
-
-        var nextHaze = fromNext ? Average(next) : default;
-        var previousHaze = fromPrevious ? Average(previous) : default;
-        return nextHaze.W > previousHaze.W ? nextHaze : previousHaze;
-    }
-
-    private Vector4 Average(int tile)
-    {
-        var reached = 1 << tile | Reach(tile, 1) | Reach(tile, Tiles - 1);
         var color = Vector4.Zero;
         var thickness = 0f;
-        for (var i = 0; i < Tiles; i++)
+        foreach (var haze in _haze)
         {
-            if ((reached >> i & 1) == 0)
-                continue;
-
-            color += _haze[i] * _haze[i].W;
-            thickness += _haze[i].W;
+            color += haze * haze.W;
+            thickness += haze.W;
         }
 
-        return thickness > 0f ? (color / thickness) with { W = thickness / BitOperations.PopCount((uint)reached) } : default;
+        // Never zero, as something is held back.
+        color /= thickness;
+        Middle = color with { W = Thickness(AllTiles) };
+
+        // A tile without haze has no color.
+        for (var tile = 0; tile < Tiles; tile++)
+        {
+            var haze = _haze[tile];
+            var nextHaze = _haze[Next(tile)];
+            var sideColor = haze.W <= 0f ? nextHaze : nextHaze.W <= 0f ? haze : (haze + nextHaze) / 2f;
+            if (sideColor.W <= 0f)
+                sideColor = color;
+
+            _sides[tile] = sideColor with { W = Thickness(1 << tile | 1 << Next(tile)) };
+        }
+
+        for (var tile = 0; tile < Tiles; tile++)
+        {
+            if (_haze[tile].W <= 0f)
+                _haze[tile] = color with { W = 0f };
+        }
     }
 
     /// <summary>
-    ///     A bit for each tile haze gets to by going one way around.
+    ///     How thick haze is where some tiles meet: the average of what gets to the one of them that the least gets to.
     /// </summary>
-    private int Reach(int tile, int step)
+    /// <param name="tiles">A bit for each of them.</param>
+    private float Thickness(int tiles)
     {
-        var reached = 0;
-        for (var i = 1; i < Tiles; i++)
+        var least = float.MaxValue;
+        for (var tile = 0; tile < Tiles; tile++)
         {
-            var other = (tile + step) % Tiles;
-            if (!Passes(tile, other))
-                break;
+            if ((tiles >> tile & 1) == 0)
+                continue;
 
-            reached |= 1 << other;
-            if (IsFilled(other))
-                break;
+            var sum = 0f;
+            for (var from = 0; from < Tiles; from++)
+            {
+                if ((tiles >> from & 1) != 0)
+                    sum += Reaches(from, tile) ? _haze[from].W : MathF.Min(_haze[from].W, _haze[tile].W);
+            }
 
-            tile = other;
+            least = MathF.Min(least, sum);
         }
 
-        return reached;
+        return least / BitOperations.PopCount((uint)tiles);
+    }
+
+    /// <summary>
+    ///     Whether a tile's haze gets to another. It gets to one beside it only straight across the edge between them, not the long
+    ///         way around, or it would show up behind a fan that stands alone.
+    /// </summary>
+    private bool Reaches(int tile, int other)
+    {
+        if (tile == other)
+            return true;
+
+        // What is in a closed airlock stays there.
+        if (IsFilled(tile))
+            return false;
+
+        var next = Next(tile);
+        var previous = Previous(tile);
+        if (other == next || other == previous)
+            return Passes(tile, other);
+
+        return Passes(tile, next) && Passes(next, other) || Passes(tile, previous) && Passes(previous, other);
+    }
+
+    /// <summary>
+    ///     Whether haze on one tile goes on to one beside it.
+    /// </summary>
+    private bool Passes(int tile, int other)
+    {
+        if (IsFilled(other))
+            return true;
+
+        var blocked = other == Next(tile) ? _blockedNext : _blockedPrevious;
+        return !IsFilled(tile) && (blocked >> tile & 1) == 0;
     }
 
     private bool IsFilled(int tile)
     {
         return (_filled >> tile & 1) != 0;
-    }
-
-    private bool Passes(int tile, int other)
-    {
-        if (IsFilled(tile) || IsFilled(other))
-        {
-            return IsFilled(tile) && IsFilled(other)
-                ? _haze[tile].W == _haze[other].W
-                : Enters(tile, other) || Enters(other, tile);
-        }
-
-        var side = other == Next(tile) ? tile : other;
-        return (_closed >> side & 1) == 0;
-    }
-
-    /// <summary>
-    ///     Whether haze goes from a tile that isn't filled into one that is.
-    /// </summary>
-    private bool Enters(int tile, int filled)
-    {
-        return !IsFilled(tile) && IsFilled(filled) && _haze[filled].W <= _haze[tile].W;
     }
 }

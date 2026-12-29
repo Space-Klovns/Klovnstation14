@@ -11,8 +11,8 @@ namespace Content.Client._KS14.Fluidmos.Vapor;
 /// </summary>
 /// <remarks>
 ///     A cell is the square between the middles of four tiles, drawn as four triangles around its own middle. Haze reaches
-///         half a tile past its tiles, which is the middle of a wall. A cell with something airtight in it that stops haze is
-///         drawn as its four quarters instead, each like a cell: see <see cref="KsHazeSplitCell"/>.
+///         half a tile past its tiles, which is the middle of a wall. A cell with something airtight in it that holds haze
+///         back is drawn as its four quarters instead, each like a cell: see <see cref="KsHazeSplitCell"/>.
 /// </remarks>
 public sealed class KsVaporHazeMesh
 {
@@ -285,8 +285,9 @@ public sealed class KsVaporHazeMesh
             return false;
 
         var filled = Bit(first, KsHazeEdges.Full) | Bit(second, KsHazeEdges.Full) << 1 | Bit(third, KsHazeEdges.Full) << 2 | Bit(fourth, KsHazeEdges.Full) << 3;
-        var closed = Bit(first, KsHazeEdges.East) | Bit(second, KsHazeEdges.North) << 1 | Bit(fourth, KsHazeEdges.East) << 2 | Bit(first, KsHazeEdges.North) << 3;
-        return _splitCell.TrySplit(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], filled, closed);
+        var blockedNext = Bit(first, KsHazeEdges.East) | Bit(second, KsHazeEdges.North) << 1 | Bit(third, KsHazeEdges.West) << 2 | Bit(fourth, KsHazeEdges.South) << 3;
+        var blockedPrevious = Bit(first, KsHazeEdges.North) | Bit(second, KsHazeEdges.West) << 1 | Bit(third, KsHazeEdges.South) << 2 | Bit(fourth, KsHazeEdges.East) << 3;
+        return _splitCell.TrySplit(_samples[sample], _samples[sample + 1], _samples[above + 1], _samples[above], filled, blockedNext, blockedPrevious);
 
         static int Bit(KsHazeEdges edges, KsHazeEdges edge) => (edges & edge) != 0 ? 1 : 0;
     }
@@ -296,32 +297,23 @@ public sealed class KsVaporHazeMesh
     /// </summary>
     private void AddSplitCell(Vector2 position, float maximumOpacity, Box2? uv)
     {
+        var middle = _splitCell.Middle;
         for (var tile = 0; tile < KsHazeSplitCell.Tiles; tile++)
         {
             var next = KsHazeSplitCell.Next(tile);
             var previous = KsHazeSplitCell.Previous(tile);
             var haze = _splitCell.Haze(tile);
-            var nextSide = _splitCell.Side(tile, next);
-            var previousSide = _splitCell.Side(tile, previous);
-            var middle = _splitCell.Middle(tile);
+            var nextSide = _splitCell.Side(tile);
+            var previousSide = _splitCell.Side(previous);
             if (!(haze.W + nextSide.W + previousSide.W + middle.W > 0f))
                 continue;
 
             var vertex = _batchCells++ * VerticesPerCell;
-            Vertices[vertex] = QuarterVertex(Corner(tile), haze);
-            Vertices[vertex + 1] = QuarterVertex((Corner(tile) + Corner(next)) / 2f, nextSide);
-            Vertices[vertex + 2] = QuarterVertex(new Vector2(0.5f, 0.5f), middle);
-            Vertices[vertex + 3] = QuarterVertex((Corner(tile) + Corner(previous)) / 2f, previousSide);
+            Vertices[vertex] = Vertex(position, Corner(tile), haze, maximumOpacity, uv);
+            Vertices[vertex + 1] = Vertex(position, (Corner(tile) + Corner(next)) / 2f, nextSide, maximumOpacity, uv);
+            Vertices[vertex + 2] = Vertex(position, new Vector2(0.5f, 0.5f), middle, maximumOpacity, uv);
+            Vertices[vertex + 3] = Vertex(position, (Corner(tile) + Corner(previous)) / 2f, previousSide, maximumOpacity, uv);
             Vertices[vertex + 4] = Vertices[vertex + 2];
-
-            // One without haze takes the color of what is in the quarter, as it has none.
-            DrawVertexUV2DColor QuarterVertex(Vector2 offset, Vector4 color)
-            {
-                if (color.W <= 0f)
-                    color = (middle.W > 0f ? middle : nextSide.W > 0f ? nextSide : previousSide.W > 0f ? previousSide : haze) with { W = 0f };
-
-                return Vertex(position, offset, color, maximumOpacity, uv);
-            }
         }
 
         static Vector2 Corner(int tile) => new(tile is 1 or 2 ? 1f : 0f, tile >= 2 ? 1f : 0f);

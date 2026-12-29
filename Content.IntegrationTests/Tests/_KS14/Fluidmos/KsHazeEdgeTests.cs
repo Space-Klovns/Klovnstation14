@@ -1,6 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using Content.Client._KS14.Fluidmos.Vapor;
 using Content.IntegrationTests.Fixtures.Attributes;
 using Content.Server._KS14.Atmos.HazeEdges;
@@ -30,10 +31,12 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
 
     private static readonly Angle East = Angle.FromDegrees(90);
 
+    private static readonly Direction[] Directions = [Direction.North, Direction.East, Direction.South, Direction.West];
+
     /// <summary>
-    ///     What a middle tile's row looks like at some distance along it, on the client.
+    ///     How thick haze is on the client, tiles away from the middle of the middle tile.
     /// </summary>
-    private async Task<float> OpacityAt(GridEntity room, float x)
+    private async Task<float> OpacityAt(GridEntity room, float distance, Vector2i direction)
     {
         var opacity = 0f;
         await Pair.Client.WaitPost(() =>
@@ -42,7 +45,8 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
             var vertices = KsHazeTriangles.Build(
                 Pair.Client.EntMan.GetComponent<KsVaporHazeFadeComponent>(gridUid).Chunks,
                 Pair.Client.EntMan.GetComponentOrNull<KsHazeEdgesComponent>(gridUid)?.Chunks);
-            opacity = KsHazeTriangles.At(vertices, x, Middle.Y + 0.51f).W;
+            var point = (Vector2)Middle + new Vector2(0.51f, 0.52f) + (Vector2)direction * distance;
+            opacity = KsHazeTriangles.At(vertices, point.X, point.Y).W;
         });
         return opacity;
     }
@@ -82,13 +86,44 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
 
     private async Task AssertStopped(GridEntity room, bool stopped, string message)
     {
-        var edge = Middle.X + 1f;
-        var before = await OpacityAt(room, edge - 0.05f);
-        var after = await OpacityAt(room, edge + 0.05f);
+        var before = await OpacityAt(room, 0.45f, new Vector2i(1, 0));
+        var after = await OpacityAt(room, 0.55f, new Vector2i(1, 0));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(before, Is.GreaterThan(0f), "There is no haze to stop.");
             Assert.That(after, stopped ? Is.Zero : Is.GreaterThan(0f), message);
+        }
+    }
+
+    /// <summary>
+    ///     Haze doesn't go past a fan on its own tile, but fades onto the next tile if the fan is there, facing it. Neither ends
+    ///         in a step.
+    /// </summary>
+    [Test]
+    public async Task WhichTileTheFanIsOnDecidesWhereHazeFades([ValueSource(nameof(Directions))] Direction towards, [Values] bool onNextTile)
+    {
+        var direction = towards.ToIntVec();
+        var room = await CreateSeenRoom();
+        await Pair.Server.WaitPost(() =>
+        {
+            var tile = onNextTile ? Middle + direction : Middle;
+            for (var i = 0; i < RoomSize; i++)
+            {
+                Spawn(room, Fan, direction.X == 0 ? tile with { X = i } : tile with { Y = i }, (onNextTile ? towards.GetOpposite() : towards).ToAngle());
+            }
+        });
+        await AddUnits(room, Middle - direction, Red, 500f, 300);
+        await RunHaze();
+
+        var middle = await OpacityAt(room, 0f, direction);
+        var before = await OpacityAt(room, 0.45f, direction);
+        var after = await OpacityAt(room, 0.55f, direction);
+        Assert.That(middle, Is.GreaterThan(0f), "There is no haze to stop.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before / middle, onNextTile ? Is.EqualTo(0.55f).Within(0.05f) : Is.EqualTo(0.1f).Within(0.05f), "Wrong just before the edge.");
+            Assert.That(after / middle, onNextTile ? Is.EqualTo(0.45f).Within(0.05f) : Is.Zero, "Wrong just past the edge.");
+            Assert.That(await OpacityAt(room, 1.1f, direction), Is.Zero, "Haze gets past the middle of the next tile.");
         }
     }
 
@@ -160,7 +195,7 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
         await AddUnits(room, new Vector2i(0, Middle.Y), Red, 500f, 300);
         await RunHaze();
         await AssertStopped(room, stopped: false, "Haze doesn't creep into a wall.");
-        Assert.That(await OpacityAt(room, Middle.X + 1.6f), Is.Zero, "Haze gets past a wall's middle.");
+        Assert.That(await OpacityAt(room, 1.1f, new Vector2i(1, 0)), Is.Zero, "Haze gets past a wall's middle.");
     }
 
     private async Task<KsHazeEdges> EdgesOnClient(GridEntity grid, Vector2i tile)
@@ -233,15 +268,14 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
         await RunHaze();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await EdgesOnClient(room, Middle), Is.EqualTo(KsHazeEdges.North | KsHazeEdges.East));
-            Assert.That(await EdgesOnClient(room, Middle - new Vector2i(1, 0)), Is.EqualTo(KsHazeEdges.East));
-            Assert.That(await EdgesOnClient(room, Middle - new Vector2i(0, 1)), Is.EqualTo(KsHazeEdges.North));
+            Assert.That(await EdgesOnClient(room, Middle), Is.EqualTo(KsHazeEdges.North | KsHazeEdges.East | KsHazeEdges.South | KsHazeEdges.West));
+            Assert.That(await EdgesOnClient(room, Middle - new Vector2i(1, 0)), Is.EqualTo(KsHazeEdges.None), "The next tile has the fan too.");
             Assert.That(await EdgesOnClient(room, new Vector2i(RoomSize, 0)), Is.EqualTo(KsHazeEdges.Full), "A wall doesn't fill its tile.");
         }
     }
 
     /// <summary>
-    ///     The side it blocks belongs to the tile to the west, which is in another chunk.
+    ///     There is no haze in that chunk, but what is next to it fades into it.
     /// </summary>
     [Test]
     public async Task AFanIsKnownInTheNextChunk()
@@ -258,7 +292,7 @@ public sealed class KsHazeEdgeTests : KsVaporHazeTestBase
                 entityManager.DeleteEntity(wallUid);
             }
 
-            fanUid = Spawn(room, Fan, tile, -East);
+            fanUid = Spawn(room, Fan, holder, East);
         });
         await AddUnits(room, tile, Red, 500f, 300);
         await RunHaze();

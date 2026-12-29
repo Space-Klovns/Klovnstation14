@@ -15,6 +15,8 @@ public sealed class KsHazeEdgeChunk(Vector2i index)
 
     public ulong North;
     public ulong East;
+    public ulong South;
+    public ulong West;
     public ulong Full;
 
     /// <summary>
@@ -23,24 +25,38 @@ public sealed class KsHazeEdgeChunk(Vector2i index)
     [NonSerialized]
     public GameTick LastUpdate;
 
-    public bool IsEmpty => (North | East | Full) == 0;
+    public bool IsEmpty => (North | East | South | West | Full) == 0;
 
     /// <param name="tileIndex">As in <see cref="KsVaporHazeChunk.Tiles"/>.</param>
     public KsHazeEdges Get(int tileIndex)
     {
-        return (KsHazeEdges)(North >> tileIndex & 1 | (East >> tileIndex & 1) << 1 | (Full >> tileIndex & 1) << 2);
+        return (KsHazeEdges)(Bit(North, 0) | Bit(East, 1) | Bit(South, 2) | Bit(West, 3) | Bit(Full, 4));
+
+        ulong Bit(ulong tiles, int edge) => (tiles >> tileIndex & 1) << edge;
     }
 
     public void Set(int tileIndex, KsHazeEdges edges)
     {
-        var bit = 1UL << tileIndex;
-        North = (edges & KsHazeEdges.North) != 0 ? North | bit : North & ~bit;
-        East = (edges & KsHazeEdges.East) != 0 ? East | bit : East & ~bit;
-        Full = (edges & KsHazeEdges.Full) != 0 ? Full | bit : Full & ~bit;
+        North = With(North, KsHazeEdges.North);
+        East = With(East, KsHazeEdges.East);
+        South = With(South, KsHazeEdges.South);
+        West = With(West, KsHazeEdges.West);
+        Full = With(Full, KsHazeEdges.Full);
+        return;
+
+        ulong With(ulong tiles, KsHazeEdges edge)
+        {
+            var bit = 1UL << tileIndex;
+            return (edges & edge) != 0 ? tiles | bit : tiles & ~bit;
+        }
     }
 
     public bool HasSameEdges(KsHazeEdgeChunk other)
     {
-        return North == other.North && East == other.East && Full == other.Full;
+        return North == other.North
+               && East == other.East
+               && South == other.South
+               && West == other.West
+               && Full == other.Full;
     }
 }
