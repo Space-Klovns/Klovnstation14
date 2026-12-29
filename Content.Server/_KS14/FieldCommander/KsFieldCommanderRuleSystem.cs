@@ -291,7 +291,7 @@ public sealed partial class KsFieldCommanderRuleSystem : GameRuleSystem<KsFieldC
     private void OnPassengerDisembarked(Entity<KsFieldCommanderUnitComponent> entity, ref KsSupplyPodPassengerDisembarkedEvent args)
     {
         // The time in the pod is no time spent stuck.
-        ResetStuck(entity.Comp);
+        _unitProgressSystem.Reset(entity.Comp);
 
         if (!entity.Comp.GiveOrders ||
             !TryComp<KsFieldCommanderRuleComponent>(entity.Comp.RuleUid, out var ruleComponent))

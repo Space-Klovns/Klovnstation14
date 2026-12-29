@@ -101,7 +101,7 @@ public sealed partial class KsFieldCommanderRuleSystem
     /// <summary>
     ///     Whether two points are on the same map and closer than <paramref name="range"/>.
     /// </summary>
-    private static bool IsWithin(MapCoordinates a, MapCoordinates b, float range)
+    public static bool IsWithin(MapCoordinates a, MapCoordinates b, float range)
     {
         return a.MapId == b.MapId && (a.Position - b.Position).LengthSquared() < range * range;
     }

@@ -5,7 +5,7 @@ namespace Content.Server._KS14.FieldCommander;
 /// <summary>
 ///     A unit sent by a field commander, counted towards how many it has alive and pointed at the defenders.
 /// </summary>
-[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsFieldCommanderRuleSystem))]
+[RegisterComponent, AutoGenerateComponentPause, Access(typeof(KsFieldCommanderRuleSystem), typeof(KsFieldCommanderUnitProgressSystem))]
 public sealed partial class KsFieldCommanderUnitComponent : Component
 {
     /// <summary>
