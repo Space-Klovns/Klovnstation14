@@ -67,7 +67,15 @@ public sealed partial class GasMixture
     ///         (<see cref="KsRemoveGasShare"/>), or the liquid by <see cref="TransferMoles"/> when it is all there is.
     /// </summary>
     [ViewVariables]
-    public float KsDrawableMoles => KsGasAndVaporMoles is > 0f and var moles ? moles : TransferMoles;
+    public float KsDrawableMoles => KsGasAndVaporMoles > 0f ? KsSweepingMoles : TransferMoles;
+
+    /// <summary>
+    ///     The gas and unlinked vapor <see cref="Pressure"/> stands for: more than there is where the pressure is
+    ///         <see cref="KsFluidmos.MinLiquidPressure"/>. A flow worked out from that pressure is a share of this.
+    /// </summary>
+    private float KsSweepingMoles => Fluid is { LiquidUnits: > 0f }
+        ? MathF.Max(KsGasAndVaporMoles, KsFluidmos.MinLiquidPressure * FreeVolume / (Atmospherics.R * Temperature))
+        : KsGasAndVaporMoles;
 
     /// <summary>
     ///     Pressure with fluid present: gas and vapor over the free volume, plus a hydraulic term once liquid and solid
@@ -129,14 +137,9 @@ public sealed partial class GasMixture
     /// </remarks>
     public GasMixture KsRemoveGasShare(float moles)
     {
-        var gasAndVaporMoles = KsGasAndVaporMoles;
-        if (gasAndVaporMoles <= 0f)
-            return Remove(moles);
-
-        if (Fluid is { LiquidUnits: > 0f })
-            gasAndVaporMoles = MathF.Max(gasAndVaporMoles, KsFluidmos.MinLiquidPressure * FreeVolume / (Atmospherics.R * Temperature));
-
-        return RemoveRatio(MathF.Min(moles / gasAndVaporMoles, 1f));
+        return KsGasAndVaporMoles > 0f
+            ? RemoveRatio(MathF.Min(moles / KsSweepingMoles, 1f))
+            : Remove(moles);
     }
 
     /// <summary>

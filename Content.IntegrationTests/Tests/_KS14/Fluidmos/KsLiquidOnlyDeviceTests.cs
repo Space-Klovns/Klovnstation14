@@ -66,10 +66,10 @@ public sealed class KsLiquidOnlyDeviceTests : KsFluidmosDeviceTestBase
     ];
 
     /// <summary>
-    ///     Against pressure, down to the last drop.
+    ///     Against pressure, down to the last drop, and no slower for a trace of gas.
     /// </summary>
     [Test]
-    public async Task DevicesThatDrawEmptyAPipeOfOnlyLiquid([ValueSource(nameof(Draining))] Device device)
+    public async Task DevicesThatDrawEmptyAPipeOfOnlyLiquid([ValueSource(nameof(Draining))] Device device, [Values(0f, 0.00001f)] float traceMoles)
     {
         var testMap = await CreateBreathableTestMap();
         var deviceUid = await SpawnPowered(testMap, device.Prototype);
@@ -77,6 +77,7 @@ public sealed class KsLiquidOnlyDeviceTests : KsFluidmosDeviceTestBase
         await Pair.Server.WaitAssertion(() =>
         {
             var inlets = SetUp(deviceUid, device);
+            inlets.ForEach(air => air.SetMoles(Gas.Nitrogen, traceMoles));
             var outlet = device.Outlet is { } outletName ? NodeAir(deviceUid, outletName) : null;
             if (outlet != null)
                 FillWithAir(outlet);

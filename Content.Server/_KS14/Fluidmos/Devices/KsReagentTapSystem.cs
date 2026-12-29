@@ -283,7 +283,8 @@ public sealed partial class KsReagentTapSystem : EntitySystem
     }
 
     /// <summary>
-    ///     Warms the solution and the air around the device by the same number of degrees.
+    ///     Warms the solution and the air around the device by the same number of degrees. Vapor hot enough takes heat to
+    ///         condense instead, which comes out of the solution alone: thin air could not give that much.
     /// </summary>
     private void SpreadHeat(EntityUid deviceUid, Solution solution, float heat)
     {
@@ -292,7 +293,7 @@ public sealed partial class KsReagentTapSystem : EntitySystem
 
         var air = _atmosphereSystem.GetContainingMixture(deviceUid, excite: true);
         // Vacuum takes none. Space reports a heat capacity even empty, so moles decide it.
-        var hasAir = air is { TotalMoles: > 0f };
+        var hasAir = heat > 0f && air is { TotalMoles: > 0f };
         // An immutable mixture with air in it (a planet's atmosphere) takes any heat unchanged.
         if (hasAir && air!.Immutable)
             return;

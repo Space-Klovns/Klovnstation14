@@ -370,8 +370,7 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
     }
 
     /// <summary>
-    ///     A piece that splits off loses its air, as upstream has it (<see cref="KsTileVaporTests"/>), so what it had is gone,
-    ///         and what gets into its new air is seen on it.
+    ///     A piece that splits off takes its vapor along, so its haze goes with it, and what is added to it is seen on it too.
     /// </summary>
     [Test]
     public async Task HazeStaysRightWhenAGridSplits()
@@ -401,10 +400,12 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
             gone = new Vector2i(2, 0);
 
         await RunHaze();
+        var brought = await Shown(piece, gone);
         using (Assert.EnterMultipleScope())
         {
             Assert.That((await Shown(room, gone)).W, Is.Zero, "The haze of tiles that split off stayed.");
-            Assert.That((await Shown(piece, gone)).W, Is.Zero, "The piece shows haze it has no vapor for.");
+            Assert.That(brought.W, Is.GreaterThan(0f), "The piece doesn't show the vapor it brought along.");
+            Assert.That(brought.Z, Is.Zero, "precondition: nothing blue on the piece yet");
         }
 
         await Pair.Server.WaitPost(() =>
@@ -413,7 +414,7 @@ public sealed class KsVaporHazeTests : KsTileVaporTestBase
             RunPassAlone(piece, 1);
         });
         await RunHaze();
-        Assert.That((await Shown(piece, gone)).Z, Is.GreaterThan(0f), "The piece that split off never shows haze.");
+        Assert.That((await Shown(piece, gone)).Z, Is.GreaterThan(0f), "The piece that split off doesn't show what is added to it.");
     }
 
     /// <summary>

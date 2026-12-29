@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using Content.Server._KS14.Fluidmos.Devices;
 using Content.Server.Atmos.EntitySystems;
 using Content.Server.Atmos.Portable;
@@ -137,6 +138,43 @@ public sealed class KsReagentTapTests : KsFluidmosDeviceTestBase
             {
                 Assert.That(propertiesSystem.TryGetProperties(reagent, out var properties));
                 return properties!.LatentHeat * (float)solution.GetTotalPrototypeQuantity(reagent);
+            }
+        });
+    }
+
+    /// <summary>
+    ///     A gas that holds less heat than its liquid takes more than its latent heat to condense once it is hot enough. Air
+    ///         this thin has none to give, and would end up with energy from nowhere.
+    /// </summary>
+    [Test]
+    public async Task VeryHotVaporTakesNoHeatFromThinAir()
+    {
+        var scene = await CreateScene(_containerPrototype);
+        var server = Pair.Server;
+        await server.WaitAssertion(() =>
+        {
+            var propertiesSystem = server.System<KsFluidmosPropertiesSystem>();
+            var properties = propertiesSystem.ByGas.FirstOrDefault(gas => gas != null && gas.VaporHeatCapacityPerUnit < gas.SpecificHeat);
+            Assert.That(properties, Is.Not.Null, "precondition: a gas that holds less heat than its liquid");
+            var hot = 1.5f * properties!.LatentHeat / (properties.SpecificHeat - properties.VaporHeatCapacityPerUnit);
+            Assert.That(hot, Is.LessThan(Atmospherics.Tmax), $"precondition: {properties.Id} can get that hot");
+            scene.Mixture.Clear();
+            scene.Mixture.Temperature = hot;
+            scene.Mixture.SetMoles(properties.GasIndex, 40f * properties.MolesPerUnit);
+
+            var tileAir = server.System<AtmosphereSystem>().GetContainingMixture(scene.Tap.Owner, excite: true)!;
+            tileAir.Clear();
+            tileAir.Temperature = Atmospherics.T20C;
+            tileAir.SetMoles(Gas.Nitrogen, 0.001f);
+
+            Use(scene);
+
+            var solution = Contents(scene.ContainerUid);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That((float)solution.Volume, Is.EqualTo(TransferAmount).Within(0.001f));
+                Assert.That(solution.Temperature, Is.LessThan(hot).And.GreaterThan(0f), "The solution didn't give the heat that condensing took.");
+                Assert.That(tileAir.Temperature, Is.EqualTo(Atmospherics.T20C).Within(0.01f), "Air gave heat it doesn't have.");
             }
         });
     }
